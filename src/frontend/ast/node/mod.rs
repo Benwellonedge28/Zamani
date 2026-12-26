@@ -610,11 +610,9 @@ pub mod types;
 // These modules operate on the native AST without becoming semantic or
 // backend-specific compiler layers.
 
-#[cfg(feature = "full")]
 pub mod traversal;
 #[cfg(feature = "full")]
 pub mod validation;
-#[cfg(feature = "full")]
 pub mod visitors;
 
 // =============================================================================

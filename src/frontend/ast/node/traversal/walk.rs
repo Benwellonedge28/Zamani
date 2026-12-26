@@ -622,7 +622,7 @@ impl WalkStatistics {
 /// list.
 enum Frame<'a, P>
 where
-    P: AstChildrenProvider + ?Sized,
+    P: AstChildrenProvider + ?Sized + 'a,
 {
     /// Enter a node.
     Enter { id: NodeId, depth: usize },
@@ -653,6 +653,10 @@ where
 /// - hardware-independent.
 ///
 /// [`VisitControl::Stop`] is reported as successful completion.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk<P, V>(
     provider: &P,
     root: NodeId,
@@ -672,6 +676,10 @@ where
 }
 
 /// Walks an AST using an explicit operational traversal configuration.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config<P, V>(
     provider: &P,
     root: NodeId,
@@ -689,6 +697,14 @@ where
 /// source.
 ///
 /// This is the most general traversal API.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one iterative loop over every frame kind"
+)]
 pub fn walk_with_config_and_cancellation<P, V, C>(
     provider: &P,
     root: NodeId,
@@ -712,7 +728,7 @@ where
         });
     }
 
-    let mut frames = Vec::new();
+    let mut frames: Vec<Frame<'_, P>> = Vec::new();
 
     frames.push(Frame::Enter { id: root, depth: 0 });
 
@@ -753,14 +769,10 @@ where
                     }
                 }
 
-                let node = match provider.node(id) {
-                    Some(node) => node,
+                let Some(node) = provider.node(id) else {
+                    active.remove(&id);
 
-                    None => {
-                        active.remove(&id);
-
-                        return Err(WalkError::MissingNode { id });
-                    }
+                    return Err(WalkError::MissingNode { id });
                 };
 
                 if node.id() != id {
@@ -833,14 +845,10 @@ where
                     return Err(WalkError::Cancelled);
                 }
 
-                let child_id = match children.next() {
-                    Some(child_id) => child_id,
-
-                    None => {
-                        // No more children. The corresponding Exit frame is
-                        // already below this frame on the stack.
-                        continue;
-                    }
+                let Some(child_id) = children.next() else {
+                    // No more children. The corresponding Exit frame is
+                    // already below this frame on the stack.
+                    continue;
                 };
 
                 if let Some(maximum) = config.max_edges {
@@ -936,7 +944,11 @@ mod tests {
         }
 
         fn add_node(&mut self, id: NodeId) {
-            self.nodes.insert(id, Node::default());
+            let template = Node::default();
+            self.nodes.insert(
+                id,
+                Node::without_metadata(id, template.kind_owned(), template.span_owned()),
+            );
         }
 
         fn set_children(&mut self, id: NodeId, children: Vec<NodeId>) {
@@ -948,12 +960,17 @@ mod tests {
         type Error = Infallible;
 
         type Children<'a>
-            = std::slice::Iter<'a, NodeId>
+            = std::iter::Copied<std::slice::Iter<'a, NodeId>>
         where
             Self: 'a;
 
-        fn children<'a>(&'a self, node_id: NodeId) -> Result<Self::Children<'a>, Self::Error> {
-            Ok(self.children.get(&node_id).unwrap_or(&self.empty).iter())
+        fn children(&self, node_id: NodeId) -> Result<Self::Children<'_>, Self::Error> {
+            Ok(self
+                .children
+                .get(&node_id)
+                .unwrap_or(&self.empty)
+                .iter()
+                .copied())
         }
     }
 
@@ -1358,9 +1375,18 @@ mod tests {
         let result = walk(&provider, node_id(1), &mut visitor)
             .expect("deep iterative traversal should succeed");
 
-        assert_eq!(result.nodes_visited, DEPTH as usize);
-        assert_eq!(result.edges_visited, (DEPTH - 1) as usize);
-        assert_eq!(result.maximum_depth, (DEPTH - 1) as usize);
+        assert_eq!(
+            result.nodes_visited,
+            usize::try_from(DEPTH).expect("test depth fits in usize")
+        );
+        assert_eq!(
+            result.edges_visited,
+            usize::try_from(DEPTH - 1).expect("test depth fits in usize")
+        );
+        assert_eq!(
+            result.maximum_depth,
+            usize::try_from(DEPTH - 1).expect("test depth fits in usize")
+        );
     }
 
     // -------------------------------------------------------------------------

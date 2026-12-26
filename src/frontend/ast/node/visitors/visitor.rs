@@ -462,6 +462,10 @@ pub trait AstVisitor {
     /// extension hook.
     ///
     /// `depth` is the logical structural depth supplied by the walker.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn enter(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error> {
         match node.kind() {
             NodeKind::Core(kind) => self.enter_core(node, *kind, depth),
@@ -474,6 +478,10 @@ pub trait AstVisitor {
     ///
     /// The default implementation dispatches to the appropriate core or
     /// extension hook.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn exit(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error> {
         match node.kind() {
             NodeKind::Core(kind) => self.exit_core(node, *kind, depth),
@@ -488,6 +496,10 @@ pub trait AstVisitor {
     ///
     /// `CoreNodeKind` remains intentionally coarse. Concrete computational
     /// technologies must not be added here merely because they are new.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn enter_core(
         &mut self,
         _node: &Node,
@@ -500,6 +512,10 @@ pub trait AstVisitor {
     /// Called when a native Zamani core node is exited.
     ///
     /// The default behavior succeeds without changing traversal state.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn exit_core(
         &mut self,
         _node: &Node,
@@ -518,6 +534,10 @@ pub trait AstVisitor {
     /// existing `NodeKind` API.
     ///
     /// Unknown extensions are therefore safe to observe by default.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn enter_extension(
         &mut self,
         _node: &Node,
@@ -530,6 +550,10 @@ pub trait AstVisitor {
     /// Called when an extension node is exited.
     ///
     /// The default behavior succeeds without changing traversal state.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn exit_extension(
         &mut self,
         _node: &Node,
@@ -611,25 +635,25 @@ impl<Enter, Exit> FnVisitor<Enter, Exit> {
 
     /// Returns the enter callback.
     #[inline]
-    pub fn enter_callback(&self) -> &Enter {
+    pub const fn enter_callback(&self) -> &Enter {
         &self.enter
     }
 
     /// Returns the exit callback.
     #[inline]
-    pub fn exit_callback(&self) -> &Exit {
+    pub const fn exit_callback(&self) -> &Exit {
         &self.exit
     }
 
     /// Returns mutable access to the enter callback.
     #[inline]
-    pub fn enter_callback_mut(&mut self) -> &mut Enter {
+    pub const fn enter_callback_mut(&mut self) -> &mut Enter {
         &mut self.enter
     }
 
     /// Returns mutable access to the exit callback.
     #[inline]
-    pub fn exit_callback_mut(&mut self) -> &mut Exit {
+    pub const fn exit_callback_mut(&mut self) -> &mut Exit {
         &mut self.exit
     }
 }
@@ -706,8 +730,8 @@ mod tests {
     #[test]
     fn fn_visitor_preserves_enter_and_exit_results() {
         let mut visitor = FnVisitor::new(
-            |_node, _depth| Ok::<_, TestError>(VisitControl::SkipChildren),
-            |_node, _depth| Ok::<_, TestError>(()),
+            |_node: &Node, _depth: usize| Ok::<_, TestError>(VisitControl::SkipChildren),
+            |_node: &Node, _depth: usize| Ok::<_, TestError>(()),
         );
 
         let node = Node::default();
@@ -720,8 +744,8 @@ mod tests {
     #[test]
     fn fn_visitor_preserves_errors() {
         let mut visitor = FnVisitor::new(
-            |_node, _depth| Err::<VisitControl, _>(TestError::Failure),
-            |_node, _depth| Err::<(), _>(TestError::Failure),
+            |_node: &Node, _depth: usize| Err::<VisitControl, _>(TestError::Failure),
+            |_node: &Node, _depth: usize| Err::<(), _>(TestError::Failure),
         );
 
         let node = Node::default();
@@ -734,8 +758,8 @@ mod tests {
     #[test]
     fn fn_visitor_callbacks_are_mutably_accessible() {
         let mut visitor = FnVisitor::new(
-            |_node, _depth| Ok::<_, TestError>(VisitControl::Continue),
-            |_node, _depth| Ok::<_, TestError>(()),
+            |_node: &Node, _depth: usize| Ok::<_, TestError>(VisitControl::Continue),
+            |_node: &Node, _depth: usize| Ok::<_, TestError>(()),
         );
 
         let _ = visitor.enter_callback_mut();

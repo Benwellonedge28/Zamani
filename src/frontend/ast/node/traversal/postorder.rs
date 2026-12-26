@@ -469,6 +469,10 @@ pub type PostorderResult<P, V> = Result<
 /// - imposes no artificial edge limit;
 /// - rejects repeated nodes;
 /// - checks cancellation.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk<P, V>(provider: &P, root: NodeId, visitor: &mut V) -> PostorderResult<P, V>
 where
     P: AstNodeProvider,
@@ -484,6 +488,10 @@ where
 }
 
 /// Performs iterative postorder traversal using explicit policy.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config<P, V>(
     provider: &P,
     root: NodeId,
@@ -503,6 +511,14 @@ where
 /// The cancellation abstraction is supplied by the existing AST traversal
 /// infrastructure and is deliberately independent of quantum/runtime
 /// cancellation implementations.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one iterative loop over every frame kind"
+)]
 pub fn walk_with_config_and_cancellation<P, V, C>(
     provider: &P,
     root: NodeId,

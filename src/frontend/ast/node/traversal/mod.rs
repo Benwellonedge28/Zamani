@@ -558,13 +558,13 @@ mod tests {
 
         assert_eq!(config.max_nodes, None);
         assert_eq!(config.max_edges, None);
+        assert_eq!(config.max_depth, None);
         assert!(config.reject_revisits);
-        assert!(config.check_cancellation);
     }
 
     #[test]
     fn canonical_public_types_are_reachable_from_facade() {
-        fn assert_provider<T: AstNodeProvider>() {}
+        fn assert_provider<T: AstWalkProvider>() {}
 
         fn assert_cancellation<T: Cancellation>() {}
 
@@ -578,24 +578,28 @@ mod tests {
     #[derive(Debug)]
     struct NeverProvider;
 
-    impl AstNodeProvider for NeverProvider {
+    impl super::children::AstChildrenProvider for NeverProvider {
         type Error = core::convert::Infallible;
 
+        type Children<'a>
+            = core::iter::Empty<crate::frontend::ast::node::node_id::NodeId>
+        where
+            Self: 'a;
+
+        fn children(
+            &self,
+            _id: crate::frontend::ast::node::node_id::NodeId,
+        ) -> Result<Self::Children<'_>, Self::Error> {
+            Ok(core::iter::empty())
+        }
+    }
+
+    impl AstWalkProvider for NeverProvider {
         fn node(
             &self,
             _id: crate::frontend::ast::node::node_id::NodeId,
         ) -> Option<&crate::frontend::ast::node::node::Node> {
             None
-        }
-
-        fn children<'a>(
-            &'a self,
-            _id: crate::frontend::ast::node::node_id::NodeId,
-        ) -> Result<
-            Box<dyn Iterator<Item = crate::frontend::ast::node::node_id::NodeId> + 'a>,
-            Self::Error,
-        > {
-            Ok(Box::new(core::iter::empty()))
         }
     }
 }

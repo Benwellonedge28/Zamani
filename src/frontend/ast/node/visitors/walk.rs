@@ -192,14 +192,14 @@ use crate::frontend::ast::node::node_id::NodeId;
 // =============================================================================
 
 /// Result returned by AST traversal.
-pub type WalkResult<T, E> = Result<T, WalkError<E>>;
+pub type WalkResult<T, E, P = core::convert::Infallible> = Result<T, WalkError<E, P>>;
 
 /// Errors produced by the traversal engine.
 ///
 /// Visitor errors are preserved rather than converted into traversal-specific
 /// errors so callers can recover the original visitor error.
 #[derive(Debug, PartialEq, Eq)]
-pub enum WalkError<E> {
+pub enum WalkError<E, P = core::convert::Infallible> {
     /// The provider could not resolve a referenced node.
     MissingNode {
         /// ID that could not be resolved.
@@ -246,9 +246,12 @@ pub enum WalkError<E> {
 
     /// The visitor returned an error.
     Visitor(E),
+
+    /// The node provider failed while listing a node's children.
+    Provider(P),
 }
 
-impl<E: fmt::Display> fmt::Display for WalkError<E> {
+impl<E: fmt::Display, P: fmt::Display> fmt::Display for WalkError<E, P> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingNode { id } => {
@@ -279,11 +282,25 @@ impl<E: fmt::Display> fmt::Display for WalkError<E> {
             Self::Cancelled => formatter.write_str("AST traversal was cancelled"),
 
             Self::Visitor(error) => write!(formatter, "AST visitor failed: {error}"),
+
+            Self::Provider(error) => write!(formatter, "AST provider failed: {error}"),
         }
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for WalkError<E> {}
+impl<E, P> std::error::Error for WalkError<E, P>
+where
+    E: std::error::Error + 'static,
+    P: std::error::Error + 'static,
+{
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Visitor(error) => Some(error),
+            Self::Provider(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 // =============================================================================
 // Provider contract
@@ -332,6 +349,10 @@ pub trait AstNodeProvider {
     ///
     /// A boxed iterator is intentionally avoided here because AST traversal is
     /// a hot path and should not require heap allocation for every node.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the node or its children.
     fn children<'a>(
         &'a self,
         id: NodeId,
@@ -571,11 +592,15 @@ enum Frame {
 ///   count.
 ///
 /// The implementation never allocates one Rust stack frame per AST node.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -593,12 +618,16 @@ where
 ///
 /// This is the preferred API for compiler infrastructure that needs explicit
 /// resource governance.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
     config: WalkConfig,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -609,13 +638,17 @@ where
 /// Walks an AST with explicit traversal policy and cancellation.
 ///
 /// This is the most general public traversal entry point.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config_and_cancellation<P, V, C>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
     config: WalkConfig,
     cancellation: &C,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -701,9 +734,7 @@ where
                     }
 
                     VisitControl::Continue => {
-                        let children = provider
-                            .children(id)
-                            .map_err(|error| WalkError::Provider(error))?;
+                        let children = provider.children(id).map_err(WalkError::Provider)?;
 
                         let mut child_ids = Vec::new();
 
@@ -767,8 +798,8 @@ where
 // Error adaptation
 // =============================================================================
 
-impl<E> From<ProviderWalkError<E>> for WalkError<E> {
-    fn from(error: ProviderWalkError<E>) -> Self {
+impl<E, P> From<ProviderWalkError<P>> for WalkError<E, P> {
+    fn from(error: ProviderWalkError<P>) -> Self {
         match error {
             ProviderWalkError::MissingNode { id } => Self::MissingNode { id },
             ProviderWalkError::Provider(error) => Self::Provider(error),
@@ -806,16 +837,6 @@ impl<E: fmt::Display> fmt::Display for ProviderWalkError<E> {
     }
 }
 
-/// Converts a provider error into the public walker error.
-///
-/// The provider itself remains responsible for defining the underlying error
-/// type.
-trait ProviderErrorAdapter {
-    type Error;
-
-    fn adapt(self) -> WalkError<Self::Error>;
-}
-
 // =============================================================================
 // Traversal helpers
 // =============================================================================
@@ -826,11 +847,15 @@ trait ProviderErrorAdapter {
 /// infrastructure that does not otherwise need a visitor implementation.
 ///
 /// The visitor still receives every event.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_statistics<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,

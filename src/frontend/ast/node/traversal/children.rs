@@ -480,7 +480,11 @@ pub trait AstChildrenProvider {
     ///
     /// Returning an error means the provider could not enumerate the requested
     /// node's children.
-    fn children<'a>(&'a self, node_id: NodeId) -> Result<Self::Children<'a>, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the node or its children.
+    fn children(&self, node_id: NodeId) -> Result<Self::Children<'_>, Self::Error>;
 }
 
 // =============================================================================
@@ -631,7 +635,7 @@ where
     /// the provider.
     #[inline]
     #[must_use]
-    pub fn new(iterator: I) -> Self {
+    pub const fn new(iterator: I) -> Self {
         Self {
             iterator,
             enumeration: ChildEnumeration::new(),
@@ -685,6 +689,10 @@ where
     /// fail while producing children should encode that failure at the
     /// provider boundary before constructing the cursor, or use a dedicated
     /// fallible iterator adapter in their storage layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChildCursorError`] when: the host `usize` representation cannot represent another child count.
     pub fn next_child(&mut self) -> Result<Option<NodeId>, ChildCursorError> {
         if let Some(maximum) = self.maximum {
             if self.enumeration.yielded() >= maximum {
@@ -736,18 +744,14 @@ where
     fn size_hint(&self) -> (usize, Option<usize>) {
         let (lower, upper) = self.iterator.size_hint();
 
-        match self.maximum {
-            None => (lower, upper),
+        self.maximum.map_or((lower, upper), |maximum| {
+            let remaining = maximum.saturating_sub(self.enumeration.yielded());
 
-            Some(maximum) => {
-                let remaining = maximum.saturating_sub(self.enumeration.yielded());
-
-                let lower = lower.min(remaining);
-                let upper = upper.map(|value| value.min(remaining));
-
-                (lower, upper)
-            }
-        }
+            (
+                lower.min(remaining),
+                upper.map(|value| value.min(remaining)),
+            )
+        })
     }
 }
 
@@ -768,7 +772,7 @@ where
 /// ```
 #[inline]
 #[must_use]
-pub fn child_cursor<I>(iterator: I) -> ChildCursor<I>
+pub const fn child_cursor<I>(iterator: I) -> ChildCursor<I>
 where
     I: Iterator<Item = NodeId>,
 {
@@ -780,7 +784,7 @@ where
 /// The maximum is an operational safety policy. It is not a language limit.
 #[inline]
 #[must_use]
-pub fn child_cursor_with_maximum<I>(iterator: I, maximum: Option<usize>) -> ChildCursor<I>
+pub const fn child_cursor_with_maximum<I>(iterator: I, maximum: Option<usize>) -> ChildCursor<I>
 where
     I: Iterator<Item = NodeId>,
 {
@@ -793,7 +797,7 @@ where
 ///
 /// It is intentionally allocation-free.
 #[inline]
-pub fn no_children() -> std::iter::Empty<NodeId> {
+pub const fn no_children() -> std::iter::Empty<NodeId> {
     std::iter::empty()
 }
 
@@ -805,8 +809,12 @@ pub fn no_children() -> std::iter::Empty<NodeId> {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn id(value: u64) -> NodeId {
-        NodeId::from_u64(value)
+        nid(value)
     }
 
     #[test]
@@ -860,11 +868,11 @@ mod tests {
 
     #[test]
     fn unlimited_cursor_has_no_artificial_limit() {
-        let children = (0_u64..10_000).map(NodeId::from_u64);
+        let children = (1_u64..=10_000).map(nid);
 
         let mut cursor = ChildCursor::new(children);
 
-        for expected in 0_u64..10_000 {
+        for expected in 1_u64..=10_000 {
             assert_eq!(cursor.next_child(), Ok(Some(id(expected))));
         }
 

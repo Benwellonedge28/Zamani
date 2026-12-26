@@ -182,7 +182,7 @@ pub mod walk;
 use core::fmt;
 use core::marker::PhantomData;
 
-use super::node::{AstNode, Node};
+use super::node::Node;
 use super::node_id::NodeId;
 use super::node_kind::NodeKind;
 use super::source::Span;
@@ -235,18 +235,21 @@ pub enum VisitDecision {
 impl VisitDecision {
     /// Returns `true` when traversal should continue.
     #[inline]
+    #[must_use]
     pub const fn should_continue(self) -> bool {
         matches!(self, Self::Continue | Self::SkipChildren)
     }
 
     /// Returns `true` when children should be visited.
     #[inline]
+    #[must_use]
     pub const fn should_visit_children(self) -> bool {
         matches!(self, Self::Continue)
     }
 
     /// Returns `true` when traversal should stop.
     #[inline]
+    #[must_use]
     pub const fn should_stop(self) -> bool {
         matches!(self, Self::Stop)
     }
@@ -274,24 +277,28 @@ pub enum VisitOutcome {
 impl VisitOutcome {
     /// Returns whether traversal completed without interruption.
     #[inline]
+    #[must_use]
     pub const fn is_complete(self) -> bool {
         matches!(self, Self::Complete)
     }
 
     /// Returns whether traversal stopped intentionally.
     #[inline]
+    #[must_use]
     pub const fn is_stopped(self) -> bool {
         matches!(self, Self::Stopped)
     }
 
     /// Returns whether traversal was cancelled.
     #[inline]
+    #[must_use]
     pub const fn is_cancelled(self) -> bool {
         matches!(self, Self::Cancelled)
     }
 
     /// Returns whether a configured resource limit was reached.
     #[inline]
+    #[must_use]
     pub const fn is_limit_exceeded(self) -> bool {
         matches!(self, Self::LimitExceeded)
     }
@@ -436,12 +443,14 @@ pub enum VisitPhase {
 impl VisitPhase {
     /// Returns whether this is the enter phase.
     #[inline]
+    #[must_use]
     pub const fn is_enter(self) -> bool {
         matches!(self, Self::Enter)
     }
 
     /// Returns whether this is the leave phase.
     #[inline]
+    #[must_use]
     pub const fn is_leave(self) -> bool {
         matches!(self, Self::Leave)
     }
@@ -466,25 +475,29 @@ impl<'a> NodeVisit<'a> {
 
     /// Returns the canonical node.
     #[inline]
+    #[must_use]
     pub const fn node(self) -> &'a Node {
         self.node
     }
 
     /// Returns the stable AST node ID.
     #[inline]
+    #[must_use]
     pub const fn id(self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
-    pub fn kind(self) -> &'a NodeKind {
+    #[must_use]
+    pub const fn kind(self) -> &'a NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
-    pub fn span(self) -> &'a Span {
+    #[must_use]
+    pub const fn span(self) -> &'a Span {
         self.node.span()
     }
 
@@ -492,19 +505,22 @@ impl<'a> NodeVisit<'a> {
     ///
     /// The root node has depth zero.
     #[inline]
+    #[must_use]
     pub const fn depth(self) -> u64 {
         self.depth
     }
 
     /// Returns whether this is an extension node.
     #[inline]
-    pub fn is_extension(self) -> bool {
+    #[must_use]
+    pub const fn is_extension(self) -> bool {
         self.node.is_extension()
     }
 
     /// Returns whether this is a native core node.
     #[inline]
-    pub fn is_core(self) -> bool {
+    #[must_use]
+    pub const fn is_core(self) -> bool {
         self.node.is_core()
     }
 }
@@ -522,55 +538,62 @@ pub struct NodeVisitMut<'a> {
 impl<'a> NodeVisitMut<'a> {
     /// Creates a mutable visit record.
     #[inline]
-    pub(crate) fn new(node: &'a mut Node, depth: u64) -> Self {
+    pub(crate) const fn new(node: &'a mut Node, depth: u64) -> Self {
         Self { node, depth }
     }
 
     /// Returns the canonical node.
     #[inline]
-    pub fn node(&self) -> &Node {
+    #[must_use]
+    pub const fn node(&self) -> &Node {
         self.node
     }
 
     /// Returns mutable access to the canonical node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         self.node
     }
 
     /// Returns the stable AST node ID.
     #[inline]
-    pub fn id(&self) -> NodeId {
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    #[must_use]
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
-    pub fn span(&self) -> &Span {
+    #[must_use]
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the traversal depth.
     #[inline]
+    #[must_use]
     pub const fn depth(&self) -> u64 {
         self.depth
     }
 
     /// Returns whether this is an extension node.
     #[inline]
-    pub fn is_extension(&self) -> bool {
+    #[must_use]
+    pub const fn is_extension(&self) -> bool {
         self.node.is_extension()
     }
 
     /// Returns whether this is a native core node.
     #[inline]
-    pub fn is_core(&self) -> bool {
+    #[must_use]
+    pub const fn is_core(&self) -> bool {
         self.node.is_core()
     }
 }
@@ -591,19 +614,21 @@ pub struct CancellationToken {
 impl CancellationToken {
     /// Creates a non-cancelled token.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self { cancelled: false }
     }
 
     /// Creates an already-cancelled token.
     #[inline]
+    #[must_use]
     pub const fn cancelled() -> Self {
         Self { cancelled: true }
     }
 
     /// Requests cancellation.
     #[inline]
-    pub fn cancel(&mut self) {
+    pub const fn cancel(&mut self) {
         self.cancelled = true;
     }
 
@@ -612,12 +637,13 @@ impl CancellationToken {
     /// The caller is responsible for ensuring that reusing a token is
     /// appropriate for the surrounding compilation operation.
     #[inline]
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.cancelled = false;
     }
 
     /// Returns whether cancellation has been requested.
     #[inline]
+    #[must_use]
     pub const fn is_cancelled(self) -> bool {
         self.cancelled
     }
@@ -641,6 +667,7 @@ pub struct VisitLimits {
 impl VisitLimits {
     /// Creates an unbounded traversal policy.
     #[inline]
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_nodes: None,
@@ -650,6 +677,7 @@ impl VisitLimits {
 
     /// Creates a bounded traversal policy.
     #[inline]
+    #[must_use]
     pub const fn bounded(max_nodes: Option<u64>, max_depth: Option<u64>) -> Self {
         Self {
             max_nodes,
@@ -659,6 +687,7 @@ impl VisitLimits {
 
     /// Returns the default visitor policy.
     #[inline]
+    #[must_use]
     pub const fn default_policy() -> Self {
         Self {
             max_nodes: DEFAULT_VISIT_NODE_LIMIT,
@@ -668,6 +697,7 @@ impl VisitLimits {
 
     /// Validates a proposed depth.
     #[inline]
+    #[must_use]
     pub const fn permits_depth(self, depth: u64) -> bool {
         match self.max_depth {
             Some(limit) => depth <= limit,
@@ -677,6 +707,7 @@ impl VisitLimits {
 
     /// Validates a proposed visited-node count.
     #[inline]
+    #[must_use]
     pub const fn permits_nodes(self, nodes: u64) -> bool {
         match self.max_nodes {
             Some(limit) => nodes <= limit,
@@ -708,7 +739,8 @@ pub struct VisitContext {
 impl VisitContext {
     /// Creates a traversal context with explicit limits.
     #[inline]
-    pub fn new(limits: VisitLimits) -> Self {
+    #[must_use]
+    pub const fn new(limits: VisitLimits) -> Self {
         Self {
             limits,
             visited: 0,
@@ -720,12 +752,14 @@ impl VisitContext {
 
     /// Creates an unlimited traversal context.
     #[inline]
-    pub fn unlimited() -> Self {
+    #[must_use]
+    pub const fn unlimited() -> Self {
         Self::new(VisitLimits::unlimited())
     }
 
     /// Returns the configured limits.
     #[inline]
+    #[must_use]
     pub const fn limits(&self) -> VisitLimits {
         self.limits
     }
@@ -734,42 +768,46 @@ impl VisitContext {
     ///
     /// This does not change the AST.
     #[inline]
-    pub fn set_limits(&mut self, limits: VisitLimits) {
+    pub const fn set_limits(&mut self, limits: VisitLimits) {
         self.limits = limits;
     }
 
     /// Returns the number of nodes observed by this context.
     #[inline]
+    #[must_use]
     pub const fn visited(&self) -> u64 {
         self.visited
     }
 
     /// Returns the current traversal depth.
     #[inline]
+    #[must_use]
     pub const fn depth(&self) -> u64 {
         self.depth
     }
 
     /// Returns the cancellation state.
     #[inline]
+    #[must_use]
     pub const fn is_cancelled(&self) -> bool {
         self.cancellation.is_cancelled()
     }
 
     /// Requests cancellation.
     #[inline]
-    pub fn cancel(&mut self) {
+    pub const fn cancel(&mut self) {
         self.cancellation.cancel();
     }
 
     /// Resets cancellation.
     #[inline]
-    pub fn reset_cancellation(&mut self) {
+    pub const fn reset_cancellation(&mut self) {
         self.cancellation.reset();
     }
 
     /// Returns the cancellation polling interval.
     #[inline]
+    #[must_use]
     pub const fn cancellation_check_interval(&self) -> u64 {
         self.cancellation_check_interval
     }
@@ -780,7 +818,7 @@ impl VisitContext {
     /// cancellation polling through a divide/modulo operation in a downstream
     /// implementation.
     #[inline]
-    pub fn set_cancellation_check_interval(&mut self, interval: u64) {
+    pub const fn set_cancellation_check_interval(&mut self, interval: u64) {
         self.cancellation_check_interval = if interval == 0 { 1 } else { interval };
     }
 
@@ -788,11 +826,15 @@ impl VisitContext {
     ///
     /// The increment is checked. Counter overflow is treated as exhaustion
     /// rather than wrapping around.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context's budget is exhausted or cancellation was requested.
     pub fn record_node(&mut self, node: Option<NodeId>) -> VisitResult {
         let next = self
             .visited
             .checked_add(1)
-            .ok_or_else(|| VisitError::NodeLimitExceeded {
+            .ok_or(VisitError::NodeLimitExceeded {
                 limit: u64::MAX,
                 visited: u64::MAX,
                 node,
@@ -811,9 +853,10 @@ impl VisitContext {
         if self
             .cancellation_check_interval
             .checked_sub(1)
-            .map(|_| true)
-            .unwrap_or(true)
-            && self.visited % self.cancellation_check_interval == 0
+            .is_none_or(|_| true)
+            && self
+                .visited
+                .is_multiple_of(self.cancellation_check_interval)
         {
             self.check_cancellation(node)?;
         }
@@ -825,6 +868,10 @@ impl VisitContext {
     ///
     /// The operation is checked before changing the context, so a failed
     /// operation leaves the context unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context's budget is exhausted or cancellation was requested.
     pub fn enter_depth(&mut self, node: Option<NodeId>) -> VisitResult {
         let next = self
             .depth
@@ -852,13 +899,17 @@ impl VisitContext {
     /// Saturation is used defensively rather than allowing an invalid
     /// underflow to panic.
     #[inline]
-    pub fn leave_depth(&mut self) {
+    pub const fn leave_depth(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 
     /// Checks cancellation explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context's budget is exhausted or cancellation was requested.
     #[inline]
-    pub fn check_cancellation(&self, node: Option<NodeId>) -> VisitResult {
+    pub const fn check_cancellation(&self, node: Option<NodeId>) -> VisitResult {
         if self.cancellation.is_cancelled() {
             Err(VisitError::Cancelled { node })
         } else {
@@ -901,6 +952,10 @@ pub trait Visit {
     /// Called when entering a node.
     ///
     /// Returning [`VisitDecision::SkipChildren`] prevents child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn enter(
         &mut self,
@@ -911,6 +966,10 @@ pub trait Visit {
     }
 
     /// Called after all children have been visited.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn leave(
         &mut self,
@@ -924,6 +983,10 @@ pub trait Visit {
     ///
     /// The default implementation treats extensions exactly like ordinary
     /// nodes. This means the visitor API remains forward-compatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`context`] when a structural invariant does not hold.
     #[inline]
     fn visit_extension(
         &mut self,
@@ -934,6 +997,10 @@ pub trait Visit {
     }
 
     /// Called for core/native nodes before normal child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`context`] when a structural invariant does not hold.
     #[inline]
     fn visit_core(
         &mut self,
@@ -955,6 +1022,10 @@ pub trait VisitMut {
     /// Called when entering a mutable node.
     ///
     /// Returning [`VisitDecision::SkipChildren`] prevents child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn enter(
         &mut self,
@@ -965,6 +1036,10 @@ pub trait VisitMut {
     }
 
     /// Called after all children have been visited.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn leave(
         &mut self,
@@ -975,6 +1050,10 @@ pub trait VisitMut {
     }
 
     /// Called for extension nodes before normal child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`context`] when a structural invariant does not hold.
     #[inline]
     fn visit_extension(
         &mut self,
@@ -985,6 +1064,10 @@ pub trait VisitMut {
     }
 
     /// Called for native/core nodes before normal child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`context`] when a structural invariant does not hold.
     #[inline]
     fn visit_core(
         &mut self,
@@ -1006,9 +1089,17 @@ pub trait VisitMut {
 /// process arbitrarily many nodes sequentially.
 pub trait Visitable {
     /// Visits this value using a read-only visitor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn visit<V: Visit>(&self, visitor: &mut V, context: &mut VisitContext) -> VisitResult;
 
     /// Visits this value using a mutable visitor.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn visit_mut<V: VisitMut>(
         &mut self,
         visitor: &mut V,
@@ -1029,7 +1120,7 @@ pub struct NodeVisitor<'a, V> {
 impl<'a, V> NodeVisitor<'a, V> {
     /// Creates a read-only visitor adapter.
     #[inline]
-    pub fn new(visitor: &'a mut V) -> Self {
+    pub const fn new(visitor: &'a mut V) -> Self {
         Self {
             visitor,
             marker: PhantomData,
@@ -1043,6 +1134,10 @@ impl<'a, V: Visit> NodeVisitor<'a, V> {
     /// This is intentionally limited to the node container. Child traversal
     /// belongs to concrete AST structures or the future canonical `walk`
     /// module.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
     pub fn visit_node(&mut self, node: &'a Node, context: &mut VisitContext) -> VisitResult {
         context.record_node(Some(node.id()))?;
 
@@ -1073,7 +1168,7 @@ pub struct NodeVisitorMut<'a, V> {
 impl<'a, V> NodeVisitorMut<'a, V> {
     /// Creates a mutable visitor adapter.
     #[inline]
-    pub fn new(visitor: &'a mut V) -> Self {
+    pub const fn new(visitor: &'a mut V) -> Self {
         Self {
             visitor,
             marker: PhantomData,
@@ -1083,6 +1178,10 @@ impl<'a, V> NodeVisitorMut<'a, V> {
 
 impl<'a, V: VisitMut> NodeVisitorMut<'a, V> {
     /// Visits a single canonical node without traversing children.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
     pub fn visit_node(&mut self, node: &'a mut Node, context: &mut VisitContext) -> VisitResult {
         let id = node.id();
         context.record_node(Some(id))?;
@@ -1115,12 +1214,14 @@ pub struct NodeCounter {
 impl NodeCounter {
     /// Creates a zero-count counter.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self { count: 0 }
     }
 
     /// Returns the number of visited nodes.
     #[inline]
+    #[must_use]
     pub const fn count(self) -> u64 {
         self.count
     }
@@ -1150,6 +1251,7 @@ pub struct FirstExtension {
 impl FirstExtension {
     /// Creates an empty extension detector.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             namespace: None,
@@ -1160,18 +1262,21 @@ impl FirstExtension {
 
     /// Returns the first extension node ID, if one was observed.
     #[inline]
+    #[must_use]
     pub const fn node_id(&self) -> Option<NodeId> {
         self.node
     }
 
     /// Returns the first extension namespace, if one was observed.
     #[inline]
+    #[must_use]
     pub fn namespace(&self) -> Option<&str> {
         self.namespace.as_deref()
     }
 
     /// Returns the first extension name, if one was observed.
     #[inline]
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
@@ -1208,7 +1313,7 @@ pub struct FindVisitor<F> {
 impl<F> FindVisitor<F> {
     /// Creates a finder from a node predicate.
     #[inline]
-    pub fn new(predicate: F) -> Self {
+    pub const fn new(predicate: F) -> Self {
         Self {
             predicate,
             found: None,
@@ -1251,7 +1356,8 @@ pub struct FindKindVisitor {
 impl FindKindVisitor {
     /// Creates a kind finder.
     #[inline]
-    pub fn new(target: NodeKind) -> Self {
+    #[must_use]
+    pub const fn new(target: NodeKind) -> Self {
         Self {
             target,
             found: None,
@@ -1260,13 +1366,15 @@ impl FindKindVisitor {
 
     /// Returns the first matching node ID.
     #[inline]
+    #[must_use]
     pub const fn found(&self) -> Option<NodeId> {
         self.found
     }
 
     /// Returns the requested node kind.
     #[inline]
-    pub fn target(&self) -> &NodeKind {
+    #[must_use]
+    pub const fn target(&self) -> &NodeKind {
         &self.target
     }
 }
@@ -1308,6 +1416,10 @@ impl VisitMut for NoopVisitorMut {}
 ///
 /// Keeping the dispatch here small prevents `mod.rs` from becoming a second
 /// AST implementation.
+///
+/// # Errors
+///
+/// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
 #[inline]
 pub fn visit<T, V>(root: &T, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
@@ -1318,6 +1430,10 @@ where
 }
 
 /// Visit all nodes using a caller-provided mutable visitor.
+///
+/// # Errors
+///
+/// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
 #[inline]
 pub fn visit_mut<T, V>(root: &mut T, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
@@ -1331,6 +1447,10 @@ where
 ///
 /// This helper does not invent child relationships. It is intended for
 /// foundational nodes and tests.
+///
+/// # Errors
+///
+/// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
 #[inline]
 pub fn visit_node<V>(node: &Node, visitor: &mut V, context: &mut VisitContext) -> VisitResult
 where
@@ -1341,6 +1461,10 @@ where
 }
 
 /// Mutably visit a single canonical node.
+///
+/// # Errors
+///
+/// Returns an error when the visit is cancelled, exceeds the context's node or depth budget, or the visitor fails.
 #[inline]
 pub fn visit_node_mut<V>(
     node: &mut Node,
@@ -1356,6 +1480,7 @@ where
 
 /// Returns the visitor infrastructure schema version.
 #[inline]
+#[must_use]
 pub const fn schema_version() -> u16 {
     AST_VISITOR_SCHEMA_VERSION
 }
@@ -1497,7 +1622,8 @@ mod tests {
 
         let result = visit_node(&node, &mut visitor, &mut context);
 
-        assert_eq!(result, Ok(VisitOutcome::Complete));
+        // Finding the kind ends the search early.
+        assert_eq!(result, Ok(VisitOutcome::Stopped));
         assert_eq!(visitor.found(), Some(NodeId::first()));
     }
 
