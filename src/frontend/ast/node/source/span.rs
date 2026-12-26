@@ -234,7 +234,10 @@ impl SourceOffset {
     ///
     /// This is checked so callers on a platform with a wider `usize` cannot
     /// silently truncate an offset.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `value` does not fit the canonical offset type.
     pub fn try_from_usize(value: usize) -> Result<Self, SpanError> {
         u64::try_from(value)
             .map(Self)
@@ -248,7 +251,10 @@ impl SourceOffset {
     }
 
     /// Returns the offset as `usize` when representable.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the offset does not fit in `usize` on this host.
     pub fn try_as_usize(self) -> Result<usize, SpanError> {
         usize::try_from(self.0).map_err(|_| SpanError::OffsetOverflow)
     }
@@ -331,8 +337,7 @@ impl fmt::Display for SpanError {
             Self::ReversedRange { start, end } => {
                 write!(
                     formatter,
-                    "source span has reversed range: start={} end={}",
-                    start, end
+                    "source span has reversed range: start={start} end={end}"
                 )
             }
             Self::OffsetOverflow => {
@@ -399,12 +404,27 @@ pub struct Span {
 }
 
 impl Span {
+    /// Checks that the span does not end before it starts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpanError::ReversedRange`] when `end` precedes `start`.
+    pub const fn validate(self) -> Result<(), SpanError> {
+        if self.start.as_raw() > self.end.as_raw() {
+            return Err(SpanError::ReversedRange {
+                start: self.start,
+                end: self.end,
+            });
+        }
+
+        Ok(())
+    }
+
     /// Creates a validated half-open source span.
     ///
     /// # Errors
     ///
     /// Returns [`SpanError::ReversedRange`] when `end < start`.
-    #[must_use]
     pub const fn new(
         source: SourceId,
         start: SourceOffset,
@@ -421,7 +441,10 @@ impl Span {
     ///
     /// This is the preferred parser convenience constructor when lexer/parser
     /// positions are represented by `usize`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when an offset does not fit or `end` precedes `start`.
     pub fn from_usize(source: SourceId, start: usize, end: usize) -> Result<Self, SpanError> {
         let start = SourceOffset::try_from_usize(start)?;
         let end = SourceOffset::try_from_usize(end)?;
@@ -440,7 +463,10 @@ impl Span {
     }
 
     /// Creates an empty span at a `usize` byte offset.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `offset` does not fit the canonical offset type.
     pub fn point_usize(source: SourceId, offset: usize) -> Result<Self, SpanError> {
         let offset = SourceOffset::try_from_usize(offset)?;
         Ok(Self::point(source, offset))
@@ -516,7 +542,7 @@ impl Span {
     /// Empty spans are treated according to the half-open coordinate model.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() <= other.start.as_raw()
             && other.end.as_raw() <= self.end.as_raw()
     }
@@ -526,7 +552,7 @@ impl Span {
     /// Equal spans are not considered strict containment.
     #[must_use]
     pub const fn strictly_contains(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() < other.start.as_raw()
             && other.end.as_raw() < self.end.as_raw()
     }
@@ -537,8 +563,12 @@ impl Span {
     ///
     /// Adjacent ranges such as `[0,4)` and `[4,8)` do not overlap.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the half-open overlap test compares each start with the other end"
+    )]
     pub const fn overlaps(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() < other.end.as_raw()
             && other.start.as_raw() < self.end.as_raw()
     }
@@ -552,7 +582,7 @@ impl Span {
     /// ```
     #[must_use]
     pub const fn is_adjacent(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && (self.end.as_raw() == other.start.as_raw()
                 || other.end.as_raw() == self.start.as_raw())
     }
@@ -624,7 +654,10 @@ impl Span {
     ///
     /// This method is intentionally fallible because `usize` is platform
     /// dependent while the canonical span coordinates are `u64`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when an offset does not fit in `usize` on this host.
     pub fn as_range_usize(self) -> Result<Range<usize>, SpanError> {
         let start = self.start.try_as_usize()?;
         let end = self.end.try_as_usize()?;
@@ -641,7 +674,10 @@ impl Span {
     /// Returns a span with the same source and a new end offset.
     ///
     /// The new end must not precede the existing start.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `end` precedes the span's start.
     pub const fn with_end(self, end: SourceOffset) -> Result<Self, SpanError> {
         Self::new(self.source, self.start, end)
     }
@@ -649,7 +685,10 @@ impl Span {
     /// Returns a span with the same source and a new start offset.
     ///
     /// The new start must not exceed the existing end.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `start` follows the span's end.
     pub const fn with_start(self, start: SourceOffset) -> Result<Self, SpanError> {
         Self::new(self.source, start, self.end)
     }
@@ -657,7 +696,10 @@ impl Span {
     /// Returns a span shifted by a signed byte delta.
     ///
     /// This operation is checked and never wraps.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the shift would move an offset below zero or past the largest offset.
     pub fn checked_shift(self, delta: i64) -> Result<Self, SpanError> {
         let start = shift_offset(self.start, delta)?;
         let end = shift_offset(self.end, delta)?;
@@ -668,7 +710,10 @@ impl Span {
     /// Returns a span expanded on the left by `amount` bytes.
     ///
     /// The operation is checked and never underflows.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the start would move below zero.
     pub fn checked_expand_left(self, amount: u64) -> Result<Self, SpanError> {
         let start = self
             .start
@@ -681,7 +726,10 @@ impl Span {
     /// Returns a span expanded on the right by `amount` bytes.
     ///
     /// The operation is checked and never wraps.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the end would move past the largest offset.
     pub fn checked_expand_right(self, amount: u64) -> Result<Self, SpanError> {
         let end = self
             .end

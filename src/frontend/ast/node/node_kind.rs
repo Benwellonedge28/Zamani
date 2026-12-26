@@ -124,7 +124,7 @@ const MAX_EXTENSION_IDENTIFIER_BYTES: usize = 16 * 1024;
 /// `NodeKind` is intentionally open-ended through [`NodeKind::Extension`].
 /// This prevents the core AST from becoming a closed enumeration of every
 /// future language or computational-domain construct.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum NodeKind {
     /// A construct belonging to the native Zamani language.
     Core(CoreNodeKind),
@@ -135,7 +135,34 @@ pub enum NodeKind {
     Extension(ExtensionNodeKind),
 }
 
+/// Defaults to the parser's error-recovery kind, so a node built from
+/// `Default` is never mistaken for a real construct.
+impl Default for NodeKind {
+    fn default() -> Self {
+        Self::Core(CoreNodeKind::Error)
+    }
+}
+
 impl NodeKind {
+    /// Checks that an extension kind's identifiers are still well formed,
+    /// for example after deserialization or manual construction in tests.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NodeKindError`] when an extension identifier is invalid.
+    pub fn validate(&self) -> Result<(), NodeKindError> {
+        match self {
+            Self::Core(_) => Ok(()),
+            Self::Extension(extension) => {
+                validate_extension_identifier(
+                    ExtensionIdentifierKind::Namespace,
+                    extension.namespace(),
+                )?;
+                validate_extension_identifier(ExtensionIdentifierKind::Name, extension.name())
+            }
+        }
+    }
+
     /// Creates a native Zamani node kind.
     #[must_use]
     pub const fn core(kind: CoreNodeKind) -> Self {
@@ -166,7 +193,7 @@ impl NodeKind {
 
     /// Returns the extension identifier when this is an extension node.
     #[must_use]
-    pub fn as_extension(&self) -> Option<&ExtensionNodeKind> {
+    pub const fn as_extension(&self) -> Option<&ExtensionNodeKind> {
         match self {
             Self::Core(_) => None,
             Self::Extension(kind) => Some(kind),
@@ -275,7 +302,9 @@ impl fmt::Display for NodeKind {
 /// technology does not require changing this enum.
 ///
 /// Technology-specific syntax belongs in [`ExtensionNodeKind`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 #[non_exhaustive]
 pub enum CoreNodeKind {
     /// Complete source/program root.
@@ -751,10 +780,29 @@ impl fmt::Display for CoreNodeKind {
 /// ```
 ///
 /// are distinct node kinds even when their names are identical.
-#[derive(Clone, Eq)]
+///
+/// Deserialization goes through [`ExtensionNodeKind::new`], so serialized
+/// data cannot carry identifiers the constructor would reject.
+#[derive(Clone, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ExtensionNodeKindFields")]
 pub struct ExtensionNodeKind {
     namespace: String,
     name: String,
+}
+
+/// Unvalidated serialized form of [`ExtensionNodeKind`].
+#[derive(serde::Deserialize)]
+struct ExtensionNodeKindFields {
+    namespace: String,
+    name: String,
+}
+
+impl TryFrom<ExtensionNodeKindFields> for ExtensionNodeKind {
+    type Error = NodeKindError;
+
+    fn try_from(fields: ExtensionNodeKindFields) -> Result<Self, Self::Error> {
+        Self::new(fields.namespace, fields.name)
+    }
 }
 
 impl ExtensionNodeKind {

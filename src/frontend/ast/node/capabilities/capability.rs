@@ -476,7 +476,7 @@ impl fmt::Display for CapabilityVersion {
 /// Source-level constraint on a capability version.
 ///
 /// This is intentionally independent of target capability negotiation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum CapabilityVersionConstraint {
     /// Any implementation version is acceptable.
     Any,

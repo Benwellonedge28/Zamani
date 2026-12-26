@@ -223,7 +223,8 @@ impl Node {
     ///
     /// Semantic analysis consumes the resulting node but must not add semantic
     /// state to this object.
-    pub fn new(id: NodeId, kind: NodeKind, span: Span, metadata: NodeMetadata) -> Self {
+    #[must_use]
+    pub const fn new(id: NodeId, kind: NodeKind, span: Span, metadata: NodeMetadata) -> Self {
         Self {
             id,
             kind,
@@ -239,19 +240,22 @@ impl Node {
     /// The constructor intentionally does not manufacture a source span or
     /// node ID. Those are required inputs because silently manufacturing either
     /// value would make deterministic compilation harder to reason about.
+    #[must_use]
     pub fn without_metadata(id: NodeId, kind: NodeKind, span: Span) -> Self {
         Self::new(id, kind, span, NodeMetadata::default())
     }
 
     /// Returns the stable AST node identity.
     #[inline]
-    pub fn id(&self) -> NodeId {
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
         self.id
     }
 
     /// Returns the node classification.
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    #[must_use]
+    pub const fn kind(&self) -> &NodeKind {
         &self.kind
     }
 
@@ -261,13 +265,15 @@ impl Node {
     /// This method is provided separately from [`Self::kind`] so callers do
     /// not need to depend on the internal storage representation.
     #[inline]
+    #[must_use]
     pub fn kind_owned(&self) -> NodeKind {
         self.kind.clone()
     }
 
     /// Returns the source span associated with this node.
     #[inline]
-    pub fn span(&self) -> &Span {
+    #[must_use]
+    pub const fn span(&self) -> &Span {
         &self.span
     }
 
@@ -276,13 +282,15 @@ impl Node {
     /// The source-span type is expected to be cheap to clone. This method keeps
     /// callers independent of the field layout.
     #[inline]
-    pub fn span_owned(&self) -> Span {
-        self.span.clone()
+    #[must_use]
+    pub const fn span_owned(&self) -> Span {
+        self.span
     }
 
     /// Returns immutable access to node metadata.
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &NodeMetadata {
         &self.metadata
     }
 
@@ -295,7 +303,7 @@ impl Node {
     /// dedicated AST transformation/fold infrastructure rather than mutating
     /// arbitrary node identity fields.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         &mut self.metadata
     }
 
@@ -303,12 +311,13 @@ impl Node {
     ///
     /// This operation does not change node identity or source structure.
     #[inline]
-    pub fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         std::mem::replace(&mut self.metadata, metadata)
     }
 
     /// Returns whether this node has a particular node kind.
     #[inline]
+    #[must_use]
     pub fn is_kind(&self, kind: &NodeKind) -> bool {
         &self.kind == kind
     }
@@ -318,18 +327,21 @@ impl Node {
     /// This delegates classification to [`NodeKind`] rather than encoding
     /// extension knowledge in this module.
     #[inline]
-    pub fn is_extension(&self) -> bool {
+    #[must_use]
+    pub const fn is_extension(&self) -> bool {
         self.kind.is_extension()
     }
 
     /// Returns whether this node belongs to the native core AST.
     #[inline]
-    pub fn is_core(&self) -> bool {
+    #[must_use]
+    pub const fn is_core(&self) -> bool {
         self.kind.is_core()
     }
 
     /// Returns the schema version of this node contract.
     #[inline]
+    #[must_use]
     pub const fn schema_version() -> u16 {
         AST_NODE_SCHEMA_VERSION
     }
@@ -342,7 +354,7 @@ impl Node {
     ///
     /// Semantic information is never derived from this method.
     #[inline]
-    pub fn replace_span(&mut self, span: Span) -> Span {
+    pub const fn replace_span(&mut self, span: Span) -> Span {
         std::mem::replace(&mut self.span, span)
     }
 
@@ -351,7 +363,7 @@ impl Node {
     /// This alias exists for transformation code where the operation reads more
     /// naturally as an AST edit.
     #[inline]
-    pub fn set_span(&mut self, span: Span) {
+    pub const fn set_span(&mut self, span: Span) {
         self.span = span;
     }
 
@@ -361,7 +373,7 @@ impl Node {
     /// generally be performed by parser recovery or dedicated transformation
     /// infrastructure rather than arbitrary semantic code.
     #[inline]
-    pub fn replace_kind(&mut self, kind: NodeKind) -> NodeKind {
+    pub const fn replace_kind(&mut self, kind: NodeKind) -> NodeKind {
         std::mem::replace(&mut self.kind, kind)
     }
 
@@ -370,11 +382,12 @@ impl Node {
     /// This method intentionally avoids printing metadata because metadata can
     /// contain large extension payloads. Diagnostics should not accidentally
     /// cause an enormous metadata allocation or log amplification.
+    #[must_use]
     pub fn diagnostic_summary(&self) -> NodeDiagnosticSummary {
         NodeDiagnosticSummary {
             id: self.id,
             kind: self.kind.clone(),
-            span: self.span.clone(),
+            span: self.span,
         }
     }
 }
@@ -514,6 +527,20 @@ pub trait AstNode {
     }
 }
 
+/// A bare [`Node`] is its own container, so generic code written against
+/// [`AstNode`] also accepts it.
+impl AstNode for Node {
+    #[inline]
+    fn node(&self) -> &Node {
+        self
+    }
+
+    #[inline]
+    fn node_mut(&mut self) -> &mut Node {
+        self
+    }
+}
+
 /// Optional helper trait for AST values that can expose their node without
 /// permitting mutation.
 ///
@@ -575,22 +602,25 @@ where
 ///   ▼
 /// semantic analysis
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`NodeValidationError`] when the node kind, span or metadata fails its own validation.
 pub fn validate_node(node: &Node) -> Result<(), NodeValidationError> {
-    if node.id.is_default() {
-        return Err(NodeValidationError::DefaultNodeId);
-    }
+    // Every `NodeId` is non-zero by construction, and the first allocated ID
+    // equals `NodeId::default()`, so the identity itself needs no check here.
 
     node.kind
         .validate()
-        .map_err(NodeValidationError::InvalidNodeKind)?;
+        .map_err(|error| NodeValidationError::InvalidNodeKind(error.to_string()))?;
 
     node.span
         .validate()
-        .map_err(NodeValidationError::InvalidSpan)?;
+        .map_err(|error| NodeValidationError::InvalidSpan(error.to_string()))?;
 
     node.metadata
         .validate()
-        .map_err(NodeValidationError::InvalidMetadata)?;
+        .map_err(|error| NodeValidationError::InvalidMetadata(error.to_string()))?;
 
     Ok(())
 }
@@ -601,9 +631,6 @@ pub fn validate_node(node: &Node) -> Result<(), NodeValidationError> {
 /// backend-specific error variants.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NodeValidationError {
-    /// The node has not received a real identity.
-    DefaultNodeId,
-
     /// The node kind is malformed.
     InvalidNodeKind(String),
 
@@ -617,9 +644,6 @@ pub enum NodeValidationError {
 impl fmt::Display for NodeValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DefaultNodeId => {
-                write!(formatter, "AST node has no valid node ID")
-            }
             Self::InvalidNodeKind(message) => {
                 write!(formatter, "invalid AST node kind: {message}")
             }

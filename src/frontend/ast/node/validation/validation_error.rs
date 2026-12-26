@@ -295,6 +295,42 @@ impl AsRef<str> for ValidationErrorCode {
     }
 }
 
+/// Serializes as the code string, for example `"AST-004"`.
+impl Serialize for ValidationErrorCode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+/// Deserializes the core `AST-*` codes.
+///
+/// A code is a `&'static str`, so an extension's own code cannot be rebuilt
+/// from serialized data without leaking memory; such codes are rejected.
+impl<'de> Deserialize<'de> for ValidationErrorCode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        const CORE: [ValidationErrorCode; 11] = [
+            ValidationErrorCode::STRUCTURAL,
+            ValidationErrorCode::SOURCE_RANGE,
+            ValidationErrorCode::IDENTITY,
+            ValidationErrorCode::NODE_KIND,
+            ValidationErrorCode::GRAPH,
+            ValidationErrorCode::RECURSION,
+            ValidationErrorCode::SERIALIZATION,
+            ValidationErrorCode::EXTENSION,
+            ValidationErrorCode::INVALID_INPUT,
+            ValidationErrorCode::LIMIT_EXCEEDED,
+            ValidationErrorCode::INTERNAL,
+        ];
+
+        let text = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        CORE.into_iter()
+            .find(|code| code.as_str() == text)
+            .ok_or_else(|| {
+                serde::de::Error::custom(format!("unknown validation error code `{text}`"))
+            })
+    }
+}
+
 impl fmt::Display for ValidationErrorCode {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.0)

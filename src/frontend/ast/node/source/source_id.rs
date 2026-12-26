@@ -287,7 +287,7 @@ use std::fmt;
 /// # Examples
 ///
 /// ```
-/// use zamani::frontend::ast::node::source::source_id::SourceId;
+/// use zamani_compiler::frontend::ast::node::source::source_id::SourceId;
 ///
 /// let source = SourceId::from_raw(42);
 ///
@@ -379,7 +379,10 @@ impl SourceId {
     ///
     /// This conversion is checked so the canonical representation never
     /// silently truncates a platform value.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceIdConversionError`] when `value` does not fit the canonical representation.
     pub fn try_from_usize(value: usize) -> Result<Self, SourceIdConversionError> {
         u64::try_from(value)
             .map(Self)
@@ -391,7 +394,10 @@ impl SourceId {
     ///
     /// The canonical AST representation remains `u64`; this conversion is only
     /// for APIs whose platform representation is necessarily `usize`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceIdConversionError`] when the identity does not fit in `usize` on this host.
     pub fn try_as_usize(self) -> Result<usize, SourceIdConversionError> {
         usize::try_from(self.0).map_err(|_| SourceIdConversionError::UsizeOverflow)
     }

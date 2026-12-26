@@ -7,11 +7,11 @@
 //!
 //! A `Span` answers:
 //!
-//!     "Where is this node located in a source coordinate space?"
+//! > Where is this node located in a source coordinate space?
 //!
 //! `SourceOrigin` answers:
 //!
-//!     "Where did this node come from, and how was that origin produced?"
+//! > Where did this node come from, and how was that origin produced?
 //!
 //! These are deliberately separate concepts.
 //!
@@ -395,7 +395,7 @@ impl fmt::Display for SourceOriginKind {
 ///
 /// Consequently, adding:
 ///
-/// - OpenQASM;
+/// - `OpenQASM`;
 /// - QIR;
 /// - Quil;
 /// - future quantum formats;
@@ -435,7 +435,7 @@ impl OriginNamespace {
 
     /// Returns whether the namespace is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.value.is_empty()
     }
 }
@@ -619,7 +619,7 @@ impl SourceOrigin {
     /// The namespace can identify an external representation without coupling
     /// the native AST to that representation.
     #[must_use]
-    pub fn imported(
+    pub const fn imported(
         id: OriginId,
         span: Option<Span>,
         namespace: Option<OriginNamespace>,
@@ -693,7 +693,7 @@ impl SourceOrigin {
     /// deserialize or construct provenance without choosing a convenience
     /// constructor.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         kind: SourceOriginKind,
         id: OriginId,
         span: Option<Span>,
@@ -737,7 +737,7 @@ impl SourceOrigin {
 
     /// Returns the external namespace, if present.
     #[must_use]
-    pub fn namespace(&self) -> Option<&OriginNamespace> {
+    pub const fn namespace(&self) -> Option<&OriginNamespace> {
         self.namespace.as_ref()
     }
 
@@ -858,11 +858,11 @@ impl fmt::Display for SourceOrigin {
         write!(formatter, "{} {}", self.kind, self.id)?;
 
         if let Some(span) = self.span {
-            write!(formatter, " at {}", span)?;
+            write!(formatter, " at {span}")?;
         }
 
         if let Some(namespace) = &self.namespace {
-            write!(formatter, " ({})", namespace)?;
+            write!(formatter, " ({namespace})")?;
         }
 
         Ok(())
@@ -903,19 +903,19 @@ impl SourceOriginChain {
 
     /// Creates a chain from an existing vector.
     #[must_use]
-    pub fn from_vec(origins: Vec<SourceOrigin>) -> Self {
+    pub const fn from_vec(origins: Vec<SourceOrigin>) -> Self {
         Self { origins }
     }
 
     /// Returns the number of provenance records.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.origins.len()
     }
 
     /// Returns whether the chain is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.origins.is_empty()
     }
 
@@ -1086,7 +1086,7 @@ mod tests {
     fn chain_round_trip_shape_is_preserved() {
         let origin = SourceOrigin::source(OriginId::from_raw(1), span());
 
-        let chain = SourceOriginChain::from_vec(vec![origin.clone()]);
+        let chain = SourceOriginChain::from_vec(vec![origin]);
 
         let restored = SourceOriginChain::from_vec(chain.as_slice().to_vec());
 

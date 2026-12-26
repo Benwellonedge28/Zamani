@@ -252,7 +252,6 @@
 // Reuse the existing AST implementation. Do not define a second Program,
 // Node, NodeId, Span, expression, statement, declaration, or type model.
 
-#[cfg(feature = "full")]
 pub mod ast {
     // Inside an inline module, `#[path]` is relative to `src/frontend/ast/`.
     #[path = "node/mod.rs"]

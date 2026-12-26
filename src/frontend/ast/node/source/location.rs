@@ -213,7 +213,10 @@ impl LineIndex {
     }
 
     /// Converts this line index to `usize` when representable.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the line index does not fit in `usize`.
     pub fn try_as_usize(self) -> Result<usize, LocationError> {
         usize::try_from(self.0).map_err(|_| LocationError::CoordinateOverflow)
     }
@@ -280,7 +283,10 @@ impl ByteColumn {
     }
 
     /// Converts this column to `usize` when representable.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the column does not fit in `usize`.
     pub fn try_as_usize(self) -> Result<usize, LocationError> {
         usize::try_from(self.0).map_err(|_| LocationError::CoordinateOverflow)
     }
@@ -363,16 +369,14 @@ impl fmt::Display for LocationError {
             } => {
                 write!(
                     formatter,
-                    "source offset {} is outside source length {}",
-                    offset, source_length
+                    "source offset {offset} is outside source length {source_length}"
                 )
             }
 
             Self::InvalidUtf8Boundary { offset } => {
                 write!(
                     formatter,
-                    "source offset {} is not a valid UTF-8 boundary",
-                    offset
+                    "source offset {offset} is not a valid UTF-8 boundary"
                 )
             }
 
@@ -386,8 +390,7 @@ impl fmt::Display for LocationError {
             Self::DifferentSources { left, right } => {
                 write!(
                     formatter,
-                    "cannot combine locations from different sources: {} and {}",
-                    left, right
+                    "cannot combine locations from different sources: {left} and {right}"
                 )
             }
 
@@ -500,7 +503,10 @@ impl SourceLocation {
     ///
     /// For a source ending with a newline, this therefore points to the first
     /// column of the line following that newline.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the source is too large to describe.
     pub fn end_of_source(source: SourceId, text: &str) -> Result<Self, LocationError> {
         let offset = SourceOffset::try_from_usize(text.len())
             .map_err(|_| LocationError::CoordinateOverflow)?;
@@ -527,6 +533,10 @@ impl SourceLocation {
     /// A production [`SourceMap`](crate::frontend::...) should normally maintain
     /// indexed line starts and use [`Self::new`] after validating the coordinate
     /// so repeated diagnostic conversions can be `O(log n)` or better.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the offset is past the end of the source or not on a UTF-8 boundary.
     pub fn from_source(
         source: SourceId,
         offset: SourceOffset,
@@ -660,7 +670,10 @@ impl SourceLocation {
     /// cross a newline. It performs no source-text inspection.
     ///
     /// For arbitrary source movement use a source-map operation instead.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the new column or offset would overflow.
     pub fn checked_advance_column(self, amount: u64) -> Result<Self, LocationError> {
         let offset = self
             .offset
@@ -695,6 +708,10 @@ impl SourceLocation {
     /// - source-map loading;
     /// - compiler-server requests;
     /// - plugin-provided source locations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the location's offset, line or column does not match `source`.
     pub fn validate_against(self, text: &str) -> Result<(), LocationError> {
         let expected = Self::from_source(self.source, self.offset, text)?;
 
@@ -713,7 +730,11 @@ impl SourceLocation {
     ///
     /// The method exists primarily for source-map and diagnostic infrastructure
     /// and intentionally performs boundary validation.
-    pub fn suffix<'source>(self, source: &'source str) -> Result<&'source str, LocationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the location does not fit `source`.
+    pub fn suffix(self, source: &str) -> Result<&str, LocationError> {
         let offset = self
             .offset
             .try_as_usize()
@@ -742,6 +763,10 @@ impl SourceLocation {
     ///
     /// Returns [`LocationError::DifferentSources`] when the locations refer to
     /// different source units.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the two locations belong to different sources.
     pub fn checked_distance_to(self, other: Self) -> Result<Option<u64>, LocationError> {
         if self.source != other.source {
             return Err(LocationError::DifferentSources {
@@ -831,6 +856,10 @@ impl SourceLocationRange {
     ///
     /// Both locations must belong to the same source and `start` must not
     /// follow `end`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the locations belong to different sources or `start` follows `end`.
     pub fn new(start: SourceLocation, end: SourceLocation) -> Result<Self, LocationError> {
         if start.source != end.source {
             return Err(LocationError::DifferentSources {
@@ -876,7 +905,7 @@ impl SourceLocationRange {
     /// Returns whether the range is empty.
     #[must_use]
     pub const fn is_empty(self) -> bool {
-        self.start.offset() == self.end.offset()
+        self.start.offset_raw() == self.end.offset_raw()
     }
 
     /// Returns the byte length represented by the range.
@@ -900,7 +929,7 @@ impl SourceLocationRange {
     /// Returns whether this range completely contains another range.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
-        self.source() == other.source()
+        self.source().as_raw() == other.source().as_raw()
             && self.start.offset_raw() <= other.start.offset_raw()
             && other.end.offset_raw() <= self.end.offset_raw()
     }
@@ -910,7 +939,7 @@ impl SourceLocationRange {
     /// Empty ranges do not overlap non-empty ranges.
     #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
-        if self.source() != other.source() {
+        if self.source().as_raw() != other.source().as_raw() {
             return false;
         }
 
@@ -921,8 +950,12 @@ impl SourceLocationRange {
     /// Returns a range spanning both input ranges.
     ///
     /// The locations must belong to the same source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocationError`] when the ranges belong to different sources.
     pub fn union(self, other: Self) -> Result<Self, LocationError> {
-        if self.source() != other.source() {
+        if self.source().as_raw() != other.source().as_raw() {
             return Err(LocationError::DifferentSources {
                 left: self.source(),
                 right: other.source(),

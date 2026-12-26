@@ -83,7 +83,7 @@ omniversal = []
 antlr-rust = "0.3.0-beta"
 lazy_static = "1.4.0"
 unicode-general-category = "1"  # Unicode identifier classes for src/frontend/lexer/identifier.rs
-serde = { version = "1.0", features = ["derive"] }
+serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
 thiserror = "2.0"
 anyhow = "1.0"
