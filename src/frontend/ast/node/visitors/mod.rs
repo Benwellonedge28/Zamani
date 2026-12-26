@@ -185,12 +185,12 @@ use super::source::Span;
 /// Visitor API schema version.
 ///
 /// This is independent from:
-//!
-//! - Zamani language version;
-//! - AST node schema version;
-//! - serialized AST format version;
-//! - ZUIR version;
-//! - compiler version.
+///
+/// - Zamani language version;
+/// - AST node schema version;
+/// - serialized AST format version;
+/// - ZUIR version;
+/// - compiler version.
 pub const AST_VISITOR_SCHEMA_VERSION: u16 = 1;
 
 /// Default maximum number of visited nodes when an explicit bounded traversal

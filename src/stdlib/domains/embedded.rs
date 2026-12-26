@@ -252,7 +252,7 @@ pub const EMBEDDED_DOMAIN_NAME: &str = "zamani.stdlib.embedded";
 /// Embedded standard-library facade API version.
 ///
 /// This is independent of the language, grammar, compiler,
-//! runtime and hardware-description versions.
+/// runtime and hardware-description versions.
 pub const EMBEDDED_API_VERSION: u16 = 1;
 
 /// Embedded provider capability namespace.

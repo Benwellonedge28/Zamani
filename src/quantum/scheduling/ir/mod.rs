@@ -305,46 +305,6 @@
 //! boundary. This provides ergonomic imports without moving ownership away
 //! from the child modules.
 //!
-//! # File-name compatibility
-//!
-//! The repository currently contains the operation implementation under a
-//! filename with a trailing space:
-//!
-//! ```text
-//! operation.rs 
-//! ```
-//!
-//! A normal Rust module declaration expects:
-//!
-//! ```text
-//! operation.rs
-//! ```
-//!
-//! Therefore this module temporarily uses an explicit `#[path]` declaration
-//! for compatibility with the repository's current tree.
-//!
-//! The production repository should rename the file to:
-//!
-//! ```text
-//! src/quantum/scheduling/ir/operation.rs
-//! ```
-//!
-//! After that repository hygiene correction, the declaration should be changed
-//! from:
-//!
-//! ```rust
-//! #[path = "operation.rs "]
-//! pub mod operation;
-//! ```
-//!
-//! to:
-//!
-//! ```rust
-//! pub mod operation;
-//! ```
-//!
-//! No semantic changes to this module should be required by that rename.
-//!
 //! # Why this module is intentionally small
 //!
 //! `mod.rs` is a composition root, not an implementation dumping ground.
@@ -495,14 +455,6 @@
 // Child modules
 // =============================================================================
 
-// IMPORTANT:
-// The current repository contains `operation.rs ` (with a trailing space).
-// Keep this explicit path until the repository file is renamed to the normal
-// `operation.rs` filename.
-//
-// Production tree target:
-//     src/quantum/scheduling/ir/operation.rs
-#[path = "operation.rs "]
 pub mod operation;
 
 pub mod dependency;

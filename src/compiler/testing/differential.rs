@@ -134,7 +134,7 @@ use super::fixtures::{Fixture, FixtureId};
 /// Public API version of the differential-testing framework.
 ///
 /// Independent of the Zamani language, grammar, AST, semantic model,
-//! IR, backend, and artifact versions.
+/// IR, backend, and artifact versions.
 pub const DIFFERENTIAL_API_VERSION: u16 = 1;
 
 // ============================================================================

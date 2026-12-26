@@ -1269,7 +1269,7 @@ mod tests {
     }
 
     #[test]
-    fn_independent_single_qubit_operations_are_parallel() {
+    fn independent_single_qubit_operations_are_parallel() {
         let circuit = circuit_with(
             3,
             vec![

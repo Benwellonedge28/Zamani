@@ -1229,9 +1229,9 @@ const fn conjugate_sdg(pauli: Pauli) -> Pauli {
 /// Ignoring global phase:
 //
 //     Xc -> Xc Xt
-//!     Zc -> Zc
-//!     Xt -> Xt
-//!     Zt -> Zc Zt
+///     Zc -> Zc
+///     Xt -> Xt
+///     Zt -> Zc Zt
 fn conjugate_cx(
     qubits: &[QubitId],
     before: &PauliFrame,
@@ -1289,9 +1289,9 @@ fn conjugate_cx(
 /// Ignoring global phase:
 //
 //     Xc -> Xc Zt
-//!     Zc -> Zc
-//!     Xt -> Zc Xt
-//!     Zt -> Zt
+///     Zc -> Zc
+///     Xt -> Zc Xt
+///     Zt -> Zt
 fn conjugate_cz(
     qubits: &[QubitId],
     before: &PauliFrame,
@@ -1347,12 +1347,12 @@ fn conjugate_cz(
 /// Conjugation under SWAP.
 ///
 ///     X1 -> X2
-//!     Y1 -> Y2
-//!     Z1 -> Z2
-//!
-//!     X2 -> X1
-//!     Y2 -> Y1
-//!     Z2 -> Z1
+///     Y1 -> Y2
+///     Z1 -> Z2
+///
+///     X2 -> X1
+///     Y2 -> Y1
+///     Z2 -> Z1
 fn conjugate_swap(
     qubits: &[QubitId],
     before: &PauliFrame,
@@ -1436,11 +1436,11 @@ pub fn after_gates(
 /// The returned sequence is:
 //
 //     before Pauli gates
-//!     original gate
-//!     after Pauli gates
-//!
-//! This function does NOT insert the sequence into a circuit. The caller owns
-//! the containing `QuantumCircuit`.
+///     original gate
+///     after Pauli gates
+///
+/// This function does NOT insert the sequence into a circuit. The caller owns
+/// the containing `QuantumCircuit`.
 pub fn materialize_variant(
     variant: &TwirlingVariant,
     original: &Gate,

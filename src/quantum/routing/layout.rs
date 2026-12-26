@@ -587,8 +587,8 @@ impl LogicalQubitSpec {
 /// the information layout actually needs:
 ///
 /// - logical qubit identities;
-//! - logical roles;
-//! - interaction graph;
+/// - logical roles;
+/// - interaction graph;
 /// - optional caller-provided mapping.
 #[derive(Debug, Clone)]
 pub struct LayoutInput {

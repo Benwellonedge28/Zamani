@@ -338,14 +338,14 @@
 ///
 /// `DomainKind` is deliberately an alias rather than a second data structure.
 /// This guarantees that `Domain` and `DomainKind` cannot diverge in:
-//!
-//! - representation;
-//! - equality;
-//! - ordering;
-//! - hashing;
-//! - validation;
-//! - textual identity;
-//! - future extensions.
+///
+/// - representation;
+/// - equality;
+/// - ordering;
+/// - hashing;
+/// - validation;
+/// - textual identity;
+/// - future extensions.
 pub type DomainKind = super::domain::Domain;
 
 /// Canonical error type for construction and validation of a [`DomainKind`].

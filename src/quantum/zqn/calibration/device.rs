@@ -372,13 +372,13 @@ pub const DEFAULT_INSTRUCTION_NAME_MAX_BYTES: usize = 4096;
 /// This permits future systems such as:
 ///
 /// - bosonic modes;
-//! - continuous-variable modes;
-//! - photonic paths;
-//! - transport channels;
-//! - analog resources;
-//! - distributed links;
-//! - logical resources;
-//! - future quantum modalities.
+/// - continuous-variable modes;
+/// - photonic paths;
+/// - transport channels;
+/// - analog resources;
+/// - distributed links;
+/// - logical resources;
+/// - future quantum modalities.
 ///
 /// without requiring this module to define a new hardware-specific identity
 /// system.

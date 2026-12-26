@@ -438,7 +438,7 @@ impl TypeLayout {
     }
 
     /// Constructs a dynamically sized layout.
-    pub fn unsized(alignment: LayoutValue) -> Result<Self, LayoutError> {
+    pub fn r#unsized(alignment: LayoutValue) -> Result<Self, LayoutError> {
         Self::validate_alignment(&alignment)?;
 
         Ok(Self {
@@ -800,11 +800,11 @@ mod tests {
 
     #[test]
     fn unsized_record_member_is_not_guessed() {
-        let unsized = TypeLayout::unsized(LayoutValue::Known(1))
+        let r#unsized = TypeLayout::r#unsized(LayoutValue::Known(1))
             .expect("valid unsized layout");
 
         assert_eq!(
-            LayoutEngine.record(vec![(None, unsized)], None),
+            LayoutEngine.record(vec![(None, r#unsized)], None),
             Err(LayoutError::UnsizedAggregateMember)
         );
     }

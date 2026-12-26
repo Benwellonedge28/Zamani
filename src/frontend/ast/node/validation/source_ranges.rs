@@ -240,18 +240,18 @@ use super::super::source::Span;
 /// on a concrete source-map implementation.
 ///
 /// This keeps the validation layer independent from:
-//!
-//! - filesystem access;
-//! - virtual files;
-//! - editors;
-//! - network sources;
-//! - parser implementations;
-//! - source-map storage.
-//!
-//! A source provider only needs to answer two questions:
-//!
-//! 1. What is the byte length of a source?
-//! 2. Is a particular byte offset a valid UTF-8 boundary?
+///
+/// - filesystem access;
+/// - virtual files;
+/// - editors;
+/// - network sources;
+/// - parser implementations;
+/// - source-map storage.
+///
+/// A source provider only needs to answer two questions:
+///
+/// 1. What is the byte length of a source?
+/// 2. Is a particular byte offset a valid UTF-8 boundary?
 ///
 /// The latter can be implemented efficiently when the provider already owns
 /// the source text.

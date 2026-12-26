@@ -1154,6 +1154,7 @@ impl fmt::Display for ConstraintViolation {
             self.reason
         )
     }
+}
 
 impl std::error::Error for ConstraintViolation {}
 
@@ -2068,7 +2069,7 @@ mod tests {
     }
 
     #[test]
-    fn_touching_intervals_do_not_overlap() {
+    fn touching_intervals_do_not_overlap() {
         assert!(!intervals_overlap(
             TimePoint::new(0),
             Duration::new(10),

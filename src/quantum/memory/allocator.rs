@@ -215,7 +215,6 @@
 //!
 //! New provider technologies should implement `MemoryProvider`; they should
 //! not require changes to `MemoryAllocator` itself.
-+
 #![deny(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]

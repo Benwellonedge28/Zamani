@@ -910,13 +910,13 @@ impl MeasurementParameterBinding {
 /// This gives the parameter layer one authoritative owner for:
 ///
 /// - value;
-//! - unit;
-//! - uncertainty;
-//! - validity;
-//! - provenance.
-//!
-//! A transition therefore contains semantic structure while the parameter
-//! subsystem contains the calibrated numerical value.
+/// - unit;
+/// - uncertainty;
+/// - validity;
+/// - provenance.
+///
+/// A transition therefore contains semantic structure while the parameter
+/// subsystem contains the calibrated numerical value.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct MeasurementTransition {
     actual: MeasurementOutcome,

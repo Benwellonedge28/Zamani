@@ -411,15 +411,15 @@ static SUPPORTED_ACTIONS: [ActionKind; 1] = [ActionKind::Reroute];
 ///
 /// The resilience layer deliberately does not know whether the underlying
 /// router represents a route using:
-//!
-//! - a route graph;
-//! - a sequence of physical edges;
-//! - a routing plan;
-//! - a dynamic-routing epoch;
-//! - a compiled transformation;
-//! - a provider-neutral routing artifact.
-//!
-//! The routing subsystem owns that representation.
+///
+/// - a route graph;
+/// - a sequence of physical edges;
+/// - a routing plan;
+/// - a dynamic-routing epoch;
+/// - a compiled transformation;
+/// - a provider-neutral routing artifact.
+///
+/// The routing subsystem owns that representation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RoutingCandidateId(String);
 

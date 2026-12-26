@@ -678,16 +678,16 @@ impl<'a> MigrationContext<'a> {
 ///
 /// A migration step MUST:
 //
-//! 1. accept only its declared source version;
-//! 2. produce exactly its declared target version;
-//! 3. never reinterpret a different version;
-//! 4. never silently discard semantic information;
-//! 5. be deterministic;
-//! 6. avoid global mutable state;
-//! 7. avoid hardware/backend dependencies;
-//! 8. avoid `unsafe`;
-//! 9. respect the supplied resource policy;
-//! 10. return an error instead of partially succeeding.
+/// 1. accept only its declared source version;
+/// 2. produce exactly its declared target version;
+/// 3. never reinterpret a different version;
+/// 4. never silently discard semantic information;
+/// 5. be deterministic;
+/// 6. avoid global mutable state;
+/// 7. avoid hardware/backend dependencies;
+/// 8. avoid `unsafe`;
+/// 9. respect the supplied resource policy;
+/// 10. return an error instead of partially succeeding.
 ///
 /// A migration step should perform schema-aware transformations. This generic
 /// engine deliberately does not attempt to inspect the payload itself.

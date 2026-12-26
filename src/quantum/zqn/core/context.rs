@@ -1026,12 +1026,12 @@ impl ZqnCancellation {
 /// This is deliberately an opaque ZQN object identity.
 ///
 /// It is not:
-//!
-//! - a qubit ID;
-//! - a physical-resource ID;
-//! - a memory address;
-//! - a hardware handle;
-//! - an authorization credential.
+///
+/// - a qubit ID;
+/// - a physical-resource ID;
+/// - a memory address;
+/// - a hardware handle;
+/// - an authorization credential.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Ord, PartialOrd)]
 pub struct ZqnExecutionScope(Option<ZqnObjectId>);
 

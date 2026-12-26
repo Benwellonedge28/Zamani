@@ -1129,7 +1129,9 @@ impl ScheduleMetrics {
         self.average_parallelism_numerator
     }
 
-    /// Returns average-parallelism denominator(&self) -> u128 {
+    /// Returns average-parallelism denominator.
+    #[must_use]
+    pub fn average_parallelism_denominator(&self) -> u128 {
         self.average_parallelism_denominator
     }
 

@@ -918,7 +918,7 @@ pub fn deserialize_with_schema_and_limits<T: ResilienceDecode>(
 /// This is appropriate for:
 ///
 /// - caches;
-//! - storage;
+/// - storage;
 /// - transport;
 /// - compatibility negotiation;
 /// - provenance;

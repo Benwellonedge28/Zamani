@@ -724,7 +724,7 @@ pub struct ExecutionState {
 
     /// Requested number of shots, if the execution model specifies shots.
     ///
-    `None` deliberately means "not applicable/unknown", rather than zero.
+    /// `None` deliberately means "not applicable/unknown", rather than zero.
     requested_shots: Option<u64>,
 
     /// Number of shots known to have completed.

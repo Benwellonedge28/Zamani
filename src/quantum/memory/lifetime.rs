@@ -1894,7 +1894,7 @@ mod tests {
     }
 
     #[test]
-    fn_backend_managed_release_requires_confirmation() {
+    fn backend_managed_release_requires_confirmation() {
         let mut record = LifetimeRecord::backend_managed(
             allocation(),
             memory(),

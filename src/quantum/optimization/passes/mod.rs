@@ -1022,7 +1022,7 @@ mod tests {
     }
 
     #[test]
-    fn_only_normalize_is_marked_as_normalization() {
+    fn only_normalize_is_marked_as_normalization() {
         assert!(PassFamily::Normalize.is_normalization());
 
         assert!(!PassFamily::Simplify.is_normalization());

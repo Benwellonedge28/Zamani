@@ -882,7 +882,7 @@ pub fn verify_logical_operator_report(
 /// supplied stabilizer group.
 ///
 /// This deliberately does not decide whether the correction is the *best*
-—optimality belongs to the decoder layer.
+/// —optimality belongs to the decoder layer.
 pub fn verify_correction(
     correction: &PauliString,
     group: &StabilizerGroup,
@@ -1098,7 +1098,7 @@ mod tests {
     }
 
     #[test]
-    fn_stabilizer_is_in_normalizer() {
+    fn stabilizer_is_in_normalizer() {
         let group = stabilizer_group();
 
         let result =

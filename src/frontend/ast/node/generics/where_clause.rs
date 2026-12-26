@@ -684,11 +684,11 @@ impl WherePredicate {
         let mut output = self.subject.to_string();
 
         if !self.bounds.is_empty() {
-            output.push_str(\": \");
+            output.push_str(": ");
 
             for (index, bound) in self.bounds.iter().enumerate() {
                 if index != 0 {
-                    output.push_str(\" + \");
+                    output.push_str(" + ");
                 }
 
                 output.push_str(&bound.to_string());
@@ -872,7 +872,7 @@ impl WhereClause {
 
         for (index, predicate) in self.predicates.iter().enumerate() {
             if index != 0 {
-                output.push_str(\", \");
+                output.push_str(", ");
             }
 
             output.push_str(&predicate.to_source_string());

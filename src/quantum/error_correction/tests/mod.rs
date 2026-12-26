@@ -282,7 +282,7 @@ mod mathematical_contract_tests {
     }
 
     #[test]
-    fn qpu_is_explicitly represented() {
+    fn qpu_is_explicitly_represented() {
         let environments =
             supported_execution_environments();
 

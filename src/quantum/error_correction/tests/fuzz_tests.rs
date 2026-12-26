@@ -408,7 +408,7 @@ fn fuzz_face_lookup_never_panics() {
 
 #[test]
 fn fuzz_validation_is_panic_free() {
-    let mut rng = FuzzRng::new(0xVALID_001);
+    let mut rng = FuzzRng::new(0x0A11_D001);
 
     for _ in 0..FUZZ_CASES {
         let distance = match rng.range(5) {
@@ -438,7 +438,7 @@ fn fuzz_validation_is_panic_free() {
 
 #[test]
 fn fuzz_logical_operator_validation_is_panic_free() {
-    let mut rng = FuzzRng::new(0x1_0G1C_001);
+    let mut rng = FuzzRng::new(0x1_061C_001);
 
     for _ in 0..512 {
         let distance = match rng.range(4) {
@@ -565,7 +565,7 @@ impl FuzzSyndrome {
 
 #[test]
 fn fuzz_syndrome_generation_is_bounded() {
-    let mut rng = FuzzRng::new(0x5YND_0001);
+    let mut rng = FuzzRng::new(0x574D_0001);
 
     for _ in 0..FUZZ_CASES {
         let syndrome = FuzzSyndrome::generate(&mut rng);
@@ -586,7 +586,7 @@ fn fuzz_syndrome_indices_are_checked_before_use() {
     let code = SurfaceCode::new(5)
         .expect("distance-5 surface code must construct");
 
-    let mut rng = FuzzRng::new(0x5YND_0002);
+    let mut rng = FuzzRng::new(0x574D_0002);
 
     for _ in 0..512 {
         let syndrome = FuzzSyndrome::generate(&mut rng);
@@ -615,7 +615,7 @@ fn fuzz_syndrome_indices_are_checked_before_use() {
 
 #[test]
 fn fuzz_probability_values_are_classified_without_panics() {
-    let mut rng = FuzzRng::new(0xPR0B_0001);
+    let mut rng = FuzzRng::new(0x920B_0001);
 
     for _ in 0..FUZZ_CASES {
         let probability = rng.probability_like();
@@ -650,7 +650,7 @@ fn fuzz_probability_values_are_classified_without_panics() {
 
 #[test]
 fn fuzz_log_probability_precondition_never_panics() {
-    let mut rng = FuzzRng::new(0xPR0B_0002);
+    let mut rng = FuzzRng::new(0x920B_0002);
 
     for _ in 0..FUZZ_CASES {
         let p = rng.probability_like();
@@ -716,7 +716,7 @@ fn fuzz_extreme_sizes_do_not_trigger_test_side_allocations() {
 
 #[test]
 fn fuzz_surface_code_size_estimation_uses_checked_arithmetic() {
-    let mut rng = FuzzRng::new(0x51ZE_0001);
+    let mut rng = FuzzRng::new(0x512E_0001);
 
     for _ in 0..FUZZ_CASES {
         let distance = fuzz_distance(&mut rng);
@@ -797,7 +797,7 @@ fn fuzz_valid_surface_codes_are_deterministic() {
 
 #[test]
 fn fuzz_qpu_allocation_is_panic_free() {
-    let mut rng = FuzzRng::new(0xQPU0_0001);
+    let mut rng = FuzzRng::new(0x8900_0001);
 
     for _ in 0..256 {
         let count =
@@ -833,7 +833,7 @@ fn fuzz_qpu_allocation_is_panic_free() {
 
 #[test]
 fn fuzz_qpu_gate_operations_are_panic_free() {
-    let mut rng = FuzzRng::new(0xQPU0_0002);
+    let mut rng = FuzzRng::new(0x8900_0002);
 
     for _ in 0..256 {
         let result = assert_no_panic(|| {
@@ -924,7 +924,7 @@ fn fuzz_qpu_invalid_qubit_operations_fail_safely() {
 
 #[test]
 fn fuzz_qpu_measurement_is_panic_free() {
-    let mut rng = FuzzRng::new(0xQPU0_0003);
+    let mut rng = FuzzRng::new(0x8900_0003);
 
     for _ in 0..256 {
         let mut qpu = QuantumProcessor::new();
@@ -961,7 +961,7 @@ fn fuzz_qpu_measurement_is_panic_free() {
 
 #[test]
 fn fuzz_qpu_noise_models_are_panic_free() {
-    let mut rng = FuzzRng::new(0xQPU0_0004);
+    let mut rng = FuzzRng::new(0x8900_0004);
 
     for _ in 0..FUZZ_CASES {
         let model = NoiseModel {
@@ -999,7 +999,7 @@ fn fuzz_qpu_noise_models_are_panic_free() {
 
 #[test]
 fn fuzz_qpu_state_machine_never_panics() {
-    let mut rng = FuzzRng::new(0xQPU0_0005);
+    let mut rng = FuzzRng::new(0x8900_0005);
 
     for _ in 0..128 {
         let result = assert_no_panic(|| {
@@ -1160,7 +1160,7 @@ fn qpu_invalid_gate_does_not_corrupt_known_state() {
 
 #[test]
 fn fuzz_qpu_state_vector_simulation_is_panic_free() {
-    let mut rng = FuzzRng::new(0xQPU0_0006);
+    let mut rng = FuzzRng::new(0x8900_0006);
 
     let qpu = QuantumProcessor::new();
 
@@ -1196,7 +1196,7 @@ fn fuzz_qpu_state_vector_simulation_is_panic_free() {
 
 #[test]
 fn fuzz_qec_qpu_boundary_workflow_is_panic_free() {
-    let mut rng = FuzzRng::new(0xQEC0_0001);
+    let mut rng = FuzzRng::new(0x8EC0_0001);
 
     for _ in 0..128 {
         let distance = match rng.range(4) {
@@ -1259,7 +1259,7 @@ fn fuzz_qec_qpu_boundary_workflow_is_panic_free() {
 
 #[test]
 fn fuzz_repeated_surface_code_lifecycle_is_panic_free() {
-    let mut rng = FuzzRng::new(0xL1FE_0001);
+    let mut rng = FuzzRng::new(0x11FE_0001);
 
     for _ in 0..512 {
         let distance =
@@ -1287,7 +1287,7 @@ fn fuzz_repeated_surface_code_lifecycle_is_panic_free() {
 
 #[test]
 fn fuzz_repeated_qpu_lifecycle_is_panic_free() {
-    let mut rng = FuzzRng::new(0xL1FE_0002);
+    let mut rng = FuzzRng::new(0x11FE_0002);
 
     for _ in 0..256 {
         let result = assert_no_panic(|| {

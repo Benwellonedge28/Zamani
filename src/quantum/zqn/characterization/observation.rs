@@ -838,7 +838,7 @@ impl MeasurementPayload {
 ///
 /// The payload is deliberately broader than measurement counts so that the
 /// same observation abstraction can serve qubit, qudit, analog, bosonic,
-//! photonic, continuous-variable, pulse, and future characterization modes.
+/// photonic, continuous-variable, pulse, and future characterization modes.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ObservationPayload {
     Measurement(MeasurementPayload),

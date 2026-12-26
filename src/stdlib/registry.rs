@@ -200,7 +200,7 @@ struct RegistryState {
 /// to safely share provider ownership.
 ///
 /// A registered provider is not necessarily initialized, trusted,
-//! authorized, available or feasible for a particular operation.
+/// authorized, available or feasible for a particular operation.
 #[derive(Clone)]
 pub struct RegisteredProvider {
     descriptor: ProviderDescriptor,

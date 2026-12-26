@@ -936,15 +936,15 @@ impl AstVisitor for StructuralValidationVisitor {
 /// short-lived validation visitor.
 ///
 /// This makes the validator reusable across:
-//!
-//! - compiler sessions;
-//! - parser instances;
-//! - AST fragments;
-//! - generated ASTs;
-//! - tests;
-//! - parallel read-only compilation tasks.
-//!
-//! No global mutable state is used.
+///
+/// - compiler sessions;
+/// - parser instances;
+/// - AST fragments;
+/// - generated ASTs;
+/// - tests;
+/// - parallel read-only compilation tasks.
+///
+/// No global mutable state is used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StructuralValidator;
 

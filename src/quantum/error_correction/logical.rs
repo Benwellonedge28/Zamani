@@ -1867,7 +1867,7 @@ impl LogicalError {
                 format!(
                     "qubit {qubit} was assigned more than once"
                 ),
-            },
+            ),
 
             Self::LogicalBasisNotAssociatedWithCode => {
                 QecError::invalid_stabilizer(
@@ -2250,7 +2250,7 @@ mod tests {
     }
 
     #[test]
-    fn_non_stabilizer_normalizer_is_logical() {
+    fn non_stabilizer_normalizer_is_logical() {
         let code =
             simple_code();
 

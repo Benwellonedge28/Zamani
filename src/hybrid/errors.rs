@@ -1,5 +1,4 @@
 
-```rust
 //! # Zamani Hybrid Computing — Canonical Errors
 //!
 //! Path: `src/hybrid/errors.rs`
@@ -752,4 +751,3 @@ mod tests {
         assert!(standard_error.to_string().contains("test failure"));
     }
 }
-```

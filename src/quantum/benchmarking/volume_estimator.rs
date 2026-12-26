@@ -1394,7 +1394,7 @@ fn inverse_normal_cdf(
                 + B[3])
                 * r
                 + B[4])
-                * r)
+                * r
                 + 1.0)
     };
 
@@ -1564,7 +1564,7 @@ mod tests {
     }
 
     #[test]
-    fn_heavy_outputs_cannot_exceed_samples() {
+    fn heavy_outputs_cannot_exceed_samples() {
         let config =
             QuantumVolumeConfig::new(4, 4)
                 .expect("configuration must be valid");

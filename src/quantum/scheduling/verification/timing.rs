@@ -1185,7 +1185,9 @@ impl OperationTimingSpec {
         self.start_alignment.as_ref()
     }
 
-    /// Returns the finish alignment(&self) -> Option<&AlignmentRequirement> {
+    /// Returns the finish alignment.
+    #[must_use]
+    pub fn finish_alignment(&self) -> Option<&AlignmentRequirement> {
         self.finish_alignment.as_ref()
     }
 

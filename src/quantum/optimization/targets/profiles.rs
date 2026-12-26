@@ -1248,7 +1248,8 @@ pub fn simulator_gate_set() -> NativeGateSet {
     .with_single_qubit_gate("rx")
     .with_single_qubit_gate("ry")
     .with_single_qubit_gate("rz")
-    .with_single_qubit_gate("u");
+    .with_single_qubit_gate("u")
+}
 
 // =============================================================================
 // Target profile

@@ -1,4 +1,3 @@
-"src/quantum/optimization/structure/conditional.rs"
 
 //! Zamani Quantum Optimization — Conditional Control-Flow Structure
 //!

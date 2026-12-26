@@ -220,10 +220,10 @@ fn validate_name(
 /// This can identify:
 ///
 /// - groups;
-//! - strategies;
-//! - roles;
-//! - relationship kinds;
-//! - coordination extensions.
+/// - strategies;
+/// - roles;
+/// - relationship kinds;
+/// - coordination extensions.
 ///
 /// It is not a source-language name resolver.
 #[derive(
@@ -274,15 +274,15 @@ impl fmt::Display for CoordinationName {
 /// The referenced entity may belong to:
 ///
 /// - the semantic type system;
-//! - capabilities;
-//! - requirements;
-//! - contracts;
-//! - policies;
-//! - provenance;
-//! - planning;
-//! - communication;
-//! - hybrid computation;
-//! - distributed computation.
+/// - capabilities;
+/// - requirements;
+/// - contracts;
+/// - policies;
+/// - provenance;
+/// - planning;
+/// - communication;
+/// - hybrid computation;
+/// - distributed computation.
 ///
 /// This type does not resolve or implement the referenced entity.
 ///
@@ -676,11 +676,11 @@ impl CoordinationRelationshipKind {
 /// Examples include:
 ///
 /// - delegation;
-//! - supervision;
-//! - collaboration;
-//! - dependency;
-//! - coordination;
-//! - synchronization.
+/// - supervision;
+/// - collaboration;
+/// - dependency;
+/// - coordination;
+/// - synchronization.
 ///
 /// This record does not execute the relationship.
 #[derive(

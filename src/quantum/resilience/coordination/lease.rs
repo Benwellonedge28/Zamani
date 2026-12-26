@@ -1701,7 +1701,9 @@ impl LeaseInspection {
         self.state
     }
 
-    /// Returns the duration(&self) -> LeaseDuration {
+    /// Returns the duration.
+    #[must_use]
+    pub fn duration(&self) -> LeaseDuration {
         self.duration
     }
 

@@ -1092,7 +1092,7 @@ mod tests {
     }
 
     #[test]
-    fn_attained_lower_bound_has_zero_gap() {
+    fn attained_lower_bound_has_zero_gap() {
         let makespan = Makespan::new(duration(100));
         let lower_bound = MakespanLowerBound::new(duration(100));
 

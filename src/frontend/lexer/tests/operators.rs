@@ -1,4 +1,3 @@
-"src/frontend/lexer/tests/operators.rs"
 
 #![forbid(unsafe_code)]
 

@@ -2267,7 +2267,7 @@ mod tests {
                 requested: 1,
                 capacity: 1000,
             })
-        );
+        ));
 
         reservation.release().unwrap();
     }

@@ -1180,9 +1180,9 @@ impl CostCandidate {
 /// This makes it possible to add:
 ///
 /// - vendor calibration models;
-//! - research heuristics;
-//! - distributed routing models;
-//! - custom Danga routing policies;
+/// - research heuristics;
+/// - distributed routing models;
+/// - custom Danga routing policies;
 /// - future hardware objectives;
 ///
 /// without changing `router.rs` or the algorithm contracts.

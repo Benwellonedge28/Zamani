@@ -1001,9 +1001,7 @@ impl RcpspScheduler {
 
     fn validate_operations<'a>(
         &self,
-        operations: &'a [
-            ResourceConstrainedOperation,
-        ],
+        operations: &'a [ResourceConstrainedOperation],
     ) -> ResourceConstrainedResult<
         BTreeMap<
             OperationId,

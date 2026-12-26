@@ -574,13 +574,13 @@ pub type PatternResult<T> = Result<T, PatternError>;
 ///
 /// The identifier is derived from the complete structural content of the
 /// pattern, including:
-//!
-//! - gate kinds;
-//! - qubit slots;
-//! - parameter slots;
-//! - parameter constraints;
-//! - declared slot counts;
-//! - operation ordering.
+///
+/// - gate kinds;
+/// - qubit slots;
+/// - parameter slots;
+/// - parameter constraints;
+/// - declared slot counts;
+/// - operation ordering.
 ///
 /// A future registry can therefore use it as a deterministic lookup key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

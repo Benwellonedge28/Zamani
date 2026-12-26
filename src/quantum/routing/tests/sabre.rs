@@ -1597,7 +1597,7 @@ fn routing_does_not_emit_self_swap() {
 // =============================================================================
 
 #[test]
-fn_strict_verification_accepts_valid_sabre_output() {
+fn strict_verification_accepts_valid_sabre_output() {
     let topology = line_topology(8);
     let mapping = identity_mapping(8);
 

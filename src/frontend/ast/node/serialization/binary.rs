@@ -216,14 +216,14 @@ pub const BINARY_MAGIC: [u8; 8] = *b"ZASTBIN\0";
 /// Current binary-container format version.
 ///
 /// This is the version of the **container format**, not:
-//!
-//! - the Zamani language version;
-//! - the AST schema version;
-//! - a node representation version;
-//! - the compiler version;
-//! - an extension version;
-//! - a semantic-model version;
-//! - a ZUIR version.
+///
+/// - the Zamani language version;
+/// - the AST schema version;
+/// - a node representation version;
+/// - the compiler version;
+/// - an extension version;
+/// - a semantic-model version;
+/// - a ZUIR version.
 pub const BINARY_FORMAT_VERSION: u16 = 1;
 
 /// No optional binary-container flags are currently defined.

@@ -1728,7 +1728,7 @@ mod tests {
     }
 
     #[test]
-    fn_nan_tolerance_is_rejected() {
+    fn nan_tolerance_is_rejected() {
         let result =
             RandomizedVerificationConfig::default()
                 .with_tolerance(f64::NAN)

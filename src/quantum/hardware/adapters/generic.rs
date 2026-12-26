@@ -889,7 +889,7 @@ impl ProviderQuery {
 /// The request is intentionally independent of HTTP.
 ///
 /// A concrete transport can translate it to:
-//!
+///
 // - HTTP;
 // - REST;
 // - GraphQL;

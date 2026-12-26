@@ -1641,18 +1641,18 @@ fn normal_quantile(
         let q =
             (-2.0 * p.ln()).sqrt();
 
-        return ((((C[0] * q + C[1]) * q + C[2])
+        return (((((C[0] * q + C[1]) * q + C[2])
             * q
             + C[3])
             * q
             + C[4])
             * q
             + C[5])
-            / (((D[0] * q + D[1]) * q + D[2])
+            / ((((D[0] * q + D[1]) * q + D[2])
                 * q
                 + D[3])
                 * q
-                + 1.0;
+                + 1.0);
     }
 
     if p > HIGH {
@@ -1666,7 +1666,7 @@ fn normal_quantile(
             + C[4])
             * q
             + C[5])
-            / (((D[0] * q + D[1]) * q + D[2])
+            / ((((D[0] * q + D[1]) * q + D[2])
                 * q
                 + D[3])
                 * q
@@ -1686,7 +1686,7 @@ fn normal_quantile(
         + A[4])
         * r
         + A[5])
-        * q)
+        * q
         / (((((B[0] * r + B[1]) * r + B[2])
             * r
             + B[3])

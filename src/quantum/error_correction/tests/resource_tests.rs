@@ -837,7 +837,7 @@ fn stream_buffer_is_bounded() {
 // ============================================================================
 
 #[test]
-fn_empty_resource_quota_is_valid() {
+fn empty_resource_quota_is_valid() {
     let quota = ResourceQuota::default();
 
     assert!(
@@ -847,7 +847,7 @@ fn_empty_resource_quota_is_valid() {
 }
 
 #[test]
-fn_zero_operation_quota_is_rejected() {
+fn zero_operation_quota_is_rejected() {
     let quota = ResourceQuota {
         max_memory_bytes: Some(0),
         ..ResourceQuota::default()
@@ -860,7 +860,7 @@ fn_zero_operation_quota_is_rejected() {
 }
 
 #[test]
-fn_operation_quota_can_only_tighten_memory() {
+fn operation_quota_can_only_tighten_memory() {
     let manager = manager();
 
     let quota = ResourceQuota {
@@ -921,7 +921,7 @@ fn_operation_quota_can_only_tighten_memory() {
 }
 
 #[test]
-fn_operation_quota_cannot_expand_global_memory_limit() {
+fn operation_quota_cannot_expand_global_memory_limit() {
     let manager = manager();
 
     let global_limit =

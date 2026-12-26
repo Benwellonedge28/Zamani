@@ -561,7 +561,8 @@ pub enum SensitivityError {
         /// Row.
         row: usize,
         /// Column.
-        column.
+        column: usize,
+        /// Value at `(row, column)`.
         lhs: f64,
         /// Mirrored value.
         rhs: f64,

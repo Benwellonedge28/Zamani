@@ -890,7 +890,7 @@ mod tests {
     }
 
     #[test]
-    fn_same_major_versions_are_same_contract_family() {
+    fn same_major_versions_are_same_contract_family() {
         let left = IrVersion::new(1, 0, 0);
         let right = IrVersion::new(1, 99, 99);
 
@@ -900,7 +900,7 @@ mod tests {
     }
 
     #[test]
-    fn_different_major_versions_require_migration() {
+    fn different_major_versions_require_migration() {
         let left = IrVersion::new(1, 0, 0);
         let right = IrVersion::new(2, 0, 0);
 
@@ -910,7 +910,7 @@ mod tests {
     }
 
     #[test]
-    fn_future_minor_is_not_silently_supported() {
+    fn future_minor_is_not_silently_supported() {
         let future = IrVersion::new(
             IrVersion::CURRENT.major(),
             IrVersion::CURRENT.minor() + 1,

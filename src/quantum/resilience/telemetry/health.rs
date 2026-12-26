@@ -624,7 +624,7 @@ impl HealthObservation {
 
     /// Returns the semantic resource kind.
     #[must_use]
-    pub &ResourceKind {
+    pub fn resource_kind(&self) -> &ResourceKind {
         &self.resource_kind
     }
 
@@ -660,7 +660,7 @@ impl HealthObservation {
 
     /// Returns the explicit source identity.
     #[must_use]
-    pub &HealthSourceId {
+    pub fn source_id(&self) -> &HealthSourceId {
         &self.source_id
     }
 

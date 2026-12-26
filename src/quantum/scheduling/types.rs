@@ -1894,7 +1894,7 @@ mod tests {
     }
 
     #[test]
-    fn_overlapping_intervals_are_detected() {
+    fn overlapping_intervals_are_detected() {
         let first = TimeInterval::new(
             TimePoint::new(0),
             TimePoint::new(10),

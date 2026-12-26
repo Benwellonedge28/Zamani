@@ -841,12 +841,12 @@ pub fn validate_report(
 ) -> ValidationReport {
     let mut report = ValidationReport::valid();
 
-    for issue in ValidationIterator {
+    for issue in (ValidationIterator {
         demand,
         availability,
         limits,
         index: 0,
-    } {
+    }) {
         report.checked_dimensions =
             report.checked_dimensions.saturating_add(1);
 
@@ -872,12 +872,12 @@ pub fn validate_report(
     // unknown result. The report iterator is deterministic, so we can perform
     // one final pass only when necessary.
     if matches!(report.state, ValidationState::Indeterminate) {
-        for issue in ValidationIterator {
+        for issue in (ValidationIterator {
             demand,
             availability,
             limits,
             index: 0,
-        } {
+        }) {
             if issue.status.is_limit_exceeded()
                 || issue.status.is_resource_unavailable()
             {
@@ -1140,7 +1140,7 @@ mod tests {
     }
 
     #[test]
-    fn_zero_limit_rejects_non_zero_demand() {
+    fn zero_limit_rejects_non_zero_demand() {
         let mut limits = LimitSet::unlimited();
         limits.logical_qubits = super::super::limits::Limit::bounded(0);
 
@@ -1157,7 +1157,7 @@ mod tests {
     }
 
     #[test]
-    fn_unknown_capacity_fails_closed() {
+    fn unknown_capacity_fails_closed() {
         let demand = ResourceDemand::single(
             ResourceKind::LogicalQubits,
             1,
@@ -1183,7 +1183,7 @@ mod tests {
     }
 
     #[test]
-    fn_known_insufficient_capacity_is_invalid() {
+    fn known_insufficient_capacity_is_invalid() {
         let demand = ResourceDemand::single(
             ResourceKind::LogicalQubits,
             8,

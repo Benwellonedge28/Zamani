@@ -1322,6 +1322,7 @@ pub enum ReadoutModelError {
     UnsupportedEstimator {
         estimator: ReadoutEstimator,
         model: &'static str,
+    },
 }
 
 impl fmt::Display for ReadoutModelError {

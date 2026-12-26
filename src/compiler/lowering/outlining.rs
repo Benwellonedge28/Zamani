@@ -393,22 +393,22 @@ impl<'a> OutliningRequest<'a> {
 /// IR construction.
 ///
 /// Examples include:
-//!
-//! - Classical function or region outlining.
-//! - Quantum computation-region outlining.
-//! - HDL module or process outlining.
-//! - AI graph or model-component outlining.
-//! - Tensor computation outlining.
-//! - Hybrid computation-boundary outlining.
-//! - Distributed computation outlining.
-//!
-//! A provider must preserve all applicable source semantics and must return
-//! a complete artifact or an error.
-//!
-//! The provider must not silently change program meaning.
-//!
-//! It must not perform physical resource allocation, hardware routing,
-//! scheduling, or runtime execution through this interface.
+///
+/// - Classical function or region outlining.
+/// - Quantum computation-region outlining.
+/// - HDL module or process outlining.
+/// - AI graph or model-component outlining.
+/// - Tensor computation outlining.
+/// - Hybrid computation-boundary outlining.
+/// - Distributed computation outlining.
+///
+/// A provider must preserve all applicable source semantics and must return
+/// a complete artifact or an error.
+///
+/// The provider must not silently change program meaning.
+///
+/// It must not perform physical resource allocation, hardware routing,
+/// scheduling, or runtime execution through this interface.
 pub trait OutliningProvider {
     /// Artifact type produced by this provider.
     type Artifact;

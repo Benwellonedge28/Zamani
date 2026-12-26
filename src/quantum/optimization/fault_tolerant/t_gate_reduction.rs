@@ -1565,3 +1565,4 @@ fn very_large_run_does_not_accumulate_unbounded_exponent() {
 
     assert_eq!(exponent, 1_000_000usize.rem_euclid(8) as i8);
 }
+}

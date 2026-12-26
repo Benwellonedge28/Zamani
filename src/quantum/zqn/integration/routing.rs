@@ -1510,12 +1510,12 @@ impl RoutingNoiseWeights {
 /// Implementations may be backed by:
 ///
 /// - analytical noise models;
-//! - calibration snapshots;
-//! - characterization results;
-//! - simulated noise;
-//! - measured hardware data;
-//! - composed ZQN models;
-//! - technology-specific adapters.
+/// - calibration snapshots;
+/// - characterization results;
+/// - simulated noise;
+/// - measured hardware data;
+/// - composed ZQN models;
+/// - technology-specific adapters.
 ///
 /// The implementation must not change the meaning of the request based on
 /// thread identity or hidden global state.
@@ -1547,9 +1547,9 @@ pub trait RoutingNoiseProvider: Send + Sync {
 /// This type centralizes:
 ///
 /// - request validation;
-//! - resource-policy enforcement;
-//! - estimate validation;
-//! - unknown-data handling.
+/// - resource-policy enforcement;
+/// - estimate validation;
+/// - unknown-data handling.
 ///
 /// Routing algorithms therefore do not have to duplicate policy checks.
 pub struct ValidatedRoutingNoiseProvider<P> {

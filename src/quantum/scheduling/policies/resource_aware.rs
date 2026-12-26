@@ -1677,7 +1677,7 @@ mod tests {
     }
 
     #[test]
-    fn_resource_ready_time_is_respected_as_lower_bound() {
+    fn resource_ready_time_is_respected_as_lower_bound() {
         let candidate = candidate(
             1,
             10,

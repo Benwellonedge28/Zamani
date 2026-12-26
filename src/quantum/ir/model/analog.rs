@@ -995,13 +995,13 @@ impl TargetSet {
 /// A control field can be global or explicitly localized.
 ///
 /// Examples include:
-//!
-//! - drive amplitude;
-//! - detuning;
-//! - phase;
-//! - field strength;
-//! - coupling coefficient;
-//! - externally controlled parameter.
+///
+/// - drive amplitude;
+/// - detuning;
+/// - phase;
+/// - field strength;
+/// - coupling coefficient;
+/// - externally controlled parameter.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnalogControl {
     name: String,

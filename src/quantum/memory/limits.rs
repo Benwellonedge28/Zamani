@@ -809,18 +809,18 @@ impl MemoryEstimate {
 /// between planning and allocation.
 ///
 /// A requirement may describe:
-//!
-//! - logical qubits;
-//! - classical bits;
-//! - host memory;
-//! - device memory;
-//! - distributed memory;
-//! - temporary memory;
-//! - persistent memory;
-//! - state elements;
-//! - allocations;
-//! - tensor-network resources;
-//! - snapshots/checkpoints.
+///
+/// - logical qubits;
+/// - classical bits;
+/// - host memory;
+/// - device memory;
+/// - distributed memory;
+/// - temporary memory;
+/// - persistent memory;
+/// - state elements;
+/// - allocations;
+/// - tensor-network resources;
+/// - snapshots/checkpoints.
 ///
 /// Zero means "not requested" for an individual category.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]

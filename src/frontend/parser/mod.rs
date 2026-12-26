@@ -311,10 +311,7 @@ pub mod error;
 /// Versioned grammar-extension contracts.
 pub mod extensions;
 
-/// Shared grammar-extension dispatch.
-pub mod grammar;
-
-/// Shared language grammar productions.
+/// Shared language grammar productions and grammar-extension dispatch.
 pub mod grammar;
 
 /// Parser resource-budget enforcement.

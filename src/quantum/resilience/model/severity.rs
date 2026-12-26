@@ -432,15 +432,15 @@ use core::str::FromStr;
 /// interpreted by the resilience subsystem.
 ///
 /// It is deliberately independent of:
-//!
-//! - fault probability;
-//! - confidence;
-//! - resource count;
-//! - recovery priority;
-//! - recovery action;
-//! - backend identity.
-//!
-//! The variants are ordered from least to most severe.
+///
+/// - fault probability;
+/// - confidence;
+/// - resource count;
+/// - recovery priority;
+/// - recovery action;
+/// - backend identity.
+///
+/// The variants are ordered from least to most severe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Severity {
     /// Informational condition with no currently established material impact

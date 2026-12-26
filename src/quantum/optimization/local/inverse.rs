@@ -390,7 +390,9 @@ pub struct InverseCancellationStatistics {
 
     /// Number of candidate adjacent pairs considered.
     pub candidate_pairs_examined: usize,
+}
 
+impl InverseCancellationStatistics {
     /// Returns true when the pass changed the operation sequence.
     #[must_use]
     pub const fn changed(self) -> bool {

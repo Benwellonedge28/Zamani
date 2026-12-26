@@ -556,9 +556,9 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // The implementation modules remain available through their canonical paths:
 //
 //     planners::list
-//!     planners::critical_path
-//!     planners::resource_constrained
-//!     planners::event
+///     planners::critical_path
+///     planners::resource_constrained
+///     planners::event
 //
 // Concrete implementation APIs remain owned by those modules.
 //

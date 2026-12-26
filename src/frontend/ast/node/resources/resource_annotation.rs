@@ -79,9 +79,9 @@ use std::error::Error;
 /// Examples:
 ///
 /// - `core::resource`
-— `quantum::resource`
-— `vendor.example::resource`
-— `user::my_annotation`
+/// — `quantum::resource`
+/// — `vendor.example::resource`
+/// — `user::my_annotation`
 ///
 /// The AST does not decide whether a namespace is known or permitted. That is
 /// the responsibility of the extension registry / semantic phase.

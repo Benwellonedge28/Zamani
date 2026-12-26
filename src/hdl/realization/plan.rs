@@ -164,10 +164,10 @@ pub const HDL_REALIZATION_PLAN_SCHEMA_VERSION: u16 = 1;
 ///
 /// Examples of possible namespaced identifiers include
 /// `synthesis.prepare`, `timing.analyze`, or `implementation.package`.
-//!
-//! The identifiers are descriptive contracts. This module does not maintain
-//! a closed operation registry and does not claim that any operation is
-//! supported by a particular provider.
+///
+/// The identifiers are descriptive contracts. This module does not maintain
+/// a closed operation registry and does not claim that any operation is
+/// supported by a particular provider.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HdlRealizationOperation {
     id: String,

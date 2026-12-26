@@ -357,10 +357,10 @@ fn validate_identifier(
 ///
 /// Examples include:
 /// - `compile-time`
-/** - `link-time`
+/// - `link-time`
 /// - `runtime`
 /// - `interface`
-/** - `generated-from`
+/// - `generated-from`
 /// - `resource`
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DependencyKind(String);

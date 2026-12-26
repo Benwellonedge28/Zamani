@@ -667,13 +667,13 @@ use std::io;
 /// Current AST serialization format major version.
 ///
 /// This is deliberately independent of:
-//!
-//! - AST node schema version;
-//! - Zamani language version;
-//! - compiler version;
-//! - semantic model version;
-//! - ZUIR version;
-//! - Quantum IR version.
+///
+/// - AST node schema version;
+/// - Zamani language version;
+/// - compiler version;
+/// - semantic model version;
+/// - ZUIR version;
+/// - Quantum IR version.
 pub const SERIALIZATION_FORMAT_MAJOR: u16 = 1;
 
 /// Current AST serialization format minor version.

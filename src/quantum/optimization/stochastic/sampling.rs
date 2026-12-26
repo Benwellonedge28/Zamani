@@ -984,7 +984,7 @@ fn inverse_standard_normal(
             + C[3])
             * q
             + C[4])
-            * q)
+            * q
             + C[5])
             / ((((D[0] * q + D[1]) * q + D[2])
                 * q
@@ -1002,7 +1002,7 @@ fn inverse_standard_normal(
             + C[3])
             * q
             + C[4])
-            * q)
+            * q
             + C[5])
             / ((((D[0] * q + D[1]) * q + D[2])
                 * q
@@ -1024,13 +1024,13 @@ fn inverse_standard_normal(
         + A[4])
         * r
         + A[5])
-        * q)
+        * q
         / (((((B[0] * r + B[1]) * r + B[2])
             * r
             + B[3])
             * r
             + B[4])
-            * r)
+            * r
             + 1.0)
 }
 

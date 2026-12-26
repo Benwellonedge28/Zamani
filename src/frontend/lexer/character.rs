@@ -577,7 +577,7 @@ mod tests {
     fn recognizes_documented_simple_escapes() {
         for source in [
             r"'\''",
-            r"'\"'",
+            r#"'\"'"#,
             r"'\\'",
             r"'\b'",
             r"'\f'",

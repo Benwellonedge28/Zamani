@@ -1101,7 +1101,7 @@ mod tests {
     }
 
     #[test]
-    fn_argument_span_must_be_inside_directive_span() {
+    fn argument_span_must_be_inside_directive_span() {
         let argument =
             DirectiveArgument::positional("outside", span(21, 28))
                 .expect("argument itself is structurally valid");

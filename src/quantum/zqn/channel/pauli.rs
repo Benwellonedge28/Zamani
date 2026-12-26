@@ -1792,7 +1792,7 @@ mod tests {
     }
 
     #[test]
-    fn_disjoint_pauli_strings_commute() {
+    fn disjoint_pauli_strings_commute() {
         let left = PauliString::single(logical(0), Pauli::X);
         let right = PauliString::single(logical(1), Pauli::Y);
 

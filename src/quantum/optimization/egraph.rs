@@ -356,18 +356,18 @@ impl<O, A> EClass<O, A> {
 /// This is deliberately independent of quantum semantics.
 ///
 /// A quantum-specific analysis can later store information such as:
-//!
-//! - gate count lower bounds;
-//! - qubit footprint;
-//! - unitary/non-unitary status;
-//! - Clifford classification;
-//! - T-count lower bound;
-//! - T-depth lower bound;
-//! - global-phase information;
-//! - parameter properties;
-//! - hardware-independent resource estimates.
-//!
-//! The analysis must be safe to merge when e-classes become equivalent.
+///
+/// - gate count lower bounds;
+/// - qubit footprint;
+/// - unitary/non-unitary status;
+/// - Clifford classification;
+/// - T-count lower bound;
+/// - T-depth lower bound;
+/// - global-phase information;
+/// - parameter properties;
+/// - hardware-independent resource estimates.
+///
+/// The analysis must be safe to merge when e-classes become equivalent.
 pub trait EGraphAnalysis<O>: Clone {
     /// Data associated with every e-class.
     type Data: Clone;
@@ -876,15 +876,15 @@ impl EGraphStatistics {
 ///
 /// Costs must have a total ordering. For quantum optimization this allows the
 /// caller to encode objectives such as:
-//!
-//! - gate count;
-//! - weighted gate count;
-//! - two-qubit cost;
-//! - T-count;
-//! - depth;
-//! - lexicographic multi-objective cost.
-//!
-//! The e-graph does not assume which objective is correct.
+///
+/// - gate count;
+/// - weighted gate count;
+/// - two-qubit cost;
+/// - T-count;
+/// - depth;
+/// - lexicographic multi-objective cost.
+///
+/// The e-graph does not assume which objective is correct.
 pub trait EGraphCost<O> {
     /// Cost type.
     type Cost: Clone + Ord;
@@ -991,19 +991,19 @@ impl<O> Extracted<O> {
 /// `A` is the e-class analysis implementation.
 ///
 /// The structure uses delayed rebuilding:
-//!
-//! ```text
-//! add/union
-//!    │
-//!    ▼
-//! dirty e-graph
-//!    │
-//!    ▼
-//! rebuild()
-//!    │
-//!    ▼
-//! congruent e-graph
-//! ```
+///
+/// ```text
+/// add/union
+///    │
+///    ▼
+/// dirty e-graph
+///    │
+///    ▼
+/// rebuild()
+///    │
+///    ▼
+/// congruent e-graph
+/// ```
 ///
 /// Query APIs that depend on congruence require a clean/rebuilt graph.
 #[derive(Debug, Clone)]

@@ -603,7 +603,7 @@ fn finite_max_path_edges_allows_exact_limit() {
 }
 
 #[test]
-fn_max_path_edges_below_required_route_rejects_route() {
+fn max_path_edges_below_required_route_rejects_route() {
     let config = PathSearchConfig::default()
         .with_max_path_edges(Some(3));
 

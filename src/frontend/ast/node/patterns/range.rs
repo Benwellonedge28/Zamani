@@ -1266,7 +1266,7 @@ impl PatternNode for RangePattern {
                     limit,
                     actual,
                     maximum,
-                }
+                },
 
                 RangePatternError::InvalidEndpointReference {
                     child_index,

@@ -1075,7 +1075,7 @@ fn standard_normal_quantile(
         result =
             (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
                 + C[4])
-                * q)
+                * q
                 + C[5])
                 /
             ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
@@ -1087,13 +1087,13 @@ fn standard_normal_quantile(
         result =
             (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r
                 + A[4])
-                * r)
+                * r
                 + A[5])
                 * q
                 /
             (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r
                 + B[4])
-                * r)
+                * r
                 + 1.0);
     } else {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
@@ -1101,7 +1101,7 @@ fn standard_normal_quantile(
         result =
             -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
                 + C[4])
-                * q)
+                * q
                 + C[5])
                 /
             ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q

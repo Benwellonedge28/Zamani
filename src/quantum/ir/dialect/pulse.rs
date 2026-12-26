@@ -2240,7 +2240,7 @@ mod tests {
     }
 
     #[test]
-    fn_future_major_requires_migration() {
+    fn future_major_requires_migration() {
         let current =
             PulseDialectVersion::current();
 

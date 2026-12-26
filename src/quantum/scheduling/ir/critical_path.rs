@@ -977,7 +977,8 @@ impl CriticalPathAnalyzer {
                             "operation reported successors but no \
                              successor timing was available",
                         ),
-                    })?
+                    }
+                })?
             };
 
             let start = finish

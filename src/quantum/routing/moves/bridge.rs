@@ -235,30 +235,30 @@ use crate::quantum::routing::types::{
 /// A bridge consists of exactly three distinct physical locations:
 //
 /// ```text
-//! control ───── bridge ───── target
-//!     p0           p1          p2
-//! ```
-//!
-//! The endpoints (`control`, `target`) are the qubits whose logical interaction
-//! is being routed. The middle physical qubit is the connectivity bridge.
+/// control ───── bridge ───── target
+///     p0           p1          p2
+/// ```
+///
+/// The endpoints (`control`, `target`) are the qubits whose logical interaction
+/// is being routed. The middle physical qubit is the connectivity bridge.
 //
-//! # Important
-//!
-//! `BridgeMove` is a routing primitive, not a hardware gate.
+/// # Important
+///
+/// `BridgeMove` is a routing primitive, not a hardware gate.
 //
-//! It does not claim that:
+/// It does not claim that:
 //
-//! ```text
-//! gate(control, target)
-//! ```
-//!
-//! can be executed directly by the hardware.
+/// ```text
+/// gate(control, target)
+/// ```
+///
+/// can be executed directly by the hardware.
 //
-//! It only records that the interaction has been selected for bridge-style
-//! handling and that the topology contains the required three-vertex path.
+/// It only records that the interaction has been selected for bridge-style
+/// handling and that the topology contains the required three-vertex path.
 //
-//! Hardware lowering must subsequently determine whether the requested gate is
-//! supported and how it should be synthesized.
+/// Hardware lowering must subsequently determine whether the requested gate is
+/// supported and how it should be synthesized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BridgeMove {
     control: PhysicalQubitId,
@@ -753,11 +753,11 @@ impl PartialOrd for BridgeMove {
 ///
 /// A `BridgePath` represents only:
 //
-//! ```text
-//! p0 ─ p1 ─ p2
-//! ```
+/// ```text
+/// p0 ─ p1 ─ p2
+/// ```
 //
-//! It does not contain a gate.
+/// It does not contain a gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct BridgePath {
     control: PhysicalQubitId,

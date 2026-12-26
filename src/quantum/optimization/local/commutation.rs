@@ -530,7 +530,9 @@ pub struct CommutationStatistics {
     /// This is currently equal to `operations_moved`, but remains separate so
     /// future implementations can distinguish discovery from application.
     pub opportunities: u64,
+}
 
+impl CommutationStatistics {
     /// Returns whether the pass changed the circuit.
     #[must_use]
     pub const fn changed(self) -> bool {

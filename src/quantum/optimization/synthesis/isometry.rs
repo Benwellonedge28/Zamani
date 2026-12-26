@@ -1,4 +1,3 @@
-"src/quantum/optimization/synthesis/isometry.rs"
 
 //! Zamani Quantum Optimization — Isometry Synthesis
 //!

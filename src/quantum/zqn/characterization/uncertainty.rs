@@ -2333,14 +2333,14 @@ fn regularized_beta(
     require_finite("beta.b", b)?;
 
     if !(0.0..=1.0).contains(&x) {
-        return Err(UncertaintyError.InvalidProbability {
+        return Err(UncertaintyError::InvalidProbability {
             field: "beta.x",
             value: x,
         });
     }
 
     if a <= 0.0 || b <= 0.0 {
-        return Err(UncertaintyError.NumericalFailure {
+        return Err(UncertaintyError::NumericalFailure {
             operation: "regularized-beta-domain",
         });
     }
@@ -2363,7 +2363,7 @@ fn regularized_beta(
     let front = log_front.exp();
 
     if !front.is_finite() {
-        return Err(UncertaintyError.NumericalFailure {
+        return Err(UncertaintyError::NumericalFailure {
             operation: "regularized-beta-front",
         });
     }
@@ -2441,7 +2441,7 @@ fn inverse_regularized_beta(
     require_finite("beta.inverse.b", b)?;
 
     if a <= 0.0 || b <= 0.0 {
-        return Err(UncertaintyError.NumericalFailure {
+        return Err(UncertaintyError::NumericalFailure {
             operation: "inverse-beta-domain",
         });
     }

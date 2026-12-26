@@ -1849,12 +1849,12 @@ impl<'de> Deserialize<'de> for CapabilityPolicy {
 /// Deterministic collection of capabilities exposed by one execution target.
 ///
 /// `BTreeMap` is deliberately used rather than `HashMap` so that:
-//!
-//! - serialization is deterministic;
-//! - equality is deterministic;
-//! - benchmark metadata is reproducible;
-//! - logs are stable;
-//! - registry queries are deterministic.
+///
+/// - serialization is deterministic;
+/// - equality is deterministic;
+/// - benchmark metadata is reproducible;
+/// - logs are stable;
+/// - registry queries are deterministic.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CapabilitySet {
     /// Capability descriptors indexed by their atomic capability.

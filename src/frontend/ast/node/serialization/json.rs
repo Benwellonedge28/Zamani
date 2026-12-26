@@ -838,12 +838,12 @@ mod tests {
     }
 
     #[test]
-    fn_zero_version_is_not_supported() {
+    fn zero_version_is_not_supported() {
         assert!(!supports_format_version(0));
     }
 
     #[test]
-    fn_future_version_is_not_supported() {
+    fn future_version_is_not_supported() {
         assert!(!supports_format_version(
             AST_JSON_FORMAT_VERSION.saturating_add(1)
         ));

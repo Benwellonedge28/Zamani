@@ -184,15 +184,6 @@
 #![deny(unused_must_use)]
 
 /// Complete benchmark-report model and report-level orchestration.
-///
-/// This source file currently exists in the repository with a trailing space
-/// in its filename (`report.rs `). The explicit `#[path]` is intentional and
-/// prevents this module from silently referring to a different file.
-///
-/// The filename should eventually be normalized to `report.rs`; until that
-/// repository change is made, this declaration is the exact integration
-/// contract for the current tree.
-#[path = "report.rs "]
 pub mod report;
 
 /// Deterministic presentation-level benchmark summary.

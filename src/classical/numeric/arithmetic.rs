@@ -1,5 +1,4 @@
 
-```rust
 //! Zamani — Classical Numeric Arithmetic
 //!
 //! File: src/classical/numeric/arithmetic.rs
@@ -578,4 +577,3 @@ mod tests {
         );
     }
 }
-```

@@ -233,7 +233,7 @@ use crate::zuir::lowering::legality::{
 ///
 /// This version is independent of the Zamani language version, grammar
 /// version, semantic-model version, ZUIR version, domain IR versions,
-//! and backend ABI versions.
+/// and backend ABI versions.
 pub const DECOMPOSITION_API_VERSION: u16 = 1;
 
 // =============================================================================

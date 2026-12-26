@@ -4,7 +4,6 @@
 #![deny(missing_docs)]
 
 
-```rust
 //! AI-specific tracing contracts for Zamani.
 //!
 //! This module describes AI execution traces without implementing a second
@@ -629,4 +628,3 @@ mod tests {
         assert_eq!(description.attributes().len(), 1);
     }
 }
-```

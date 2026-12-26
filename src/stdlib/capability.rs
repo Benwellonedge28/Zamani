@@ -142,7 +142,7 @@ use std::fmt;
 /// Examples:
 ///
 /// - `classical.integer`
-— `quantum.computation`
+/// — `quantum.computation`
 /// - `quantum.error_correction`
 /// - `hdl.synthesis`
 /// - `distributed.execution`

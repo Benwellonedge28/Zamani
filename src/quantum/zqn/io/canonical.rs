@@ -928,10 +928,10 @@ where
 /// This function does not silently rewrite the input.
 ///
 /// A JSON document is accepted only when:
-//!
-//! 1. it is valid JSON;
-//! 2. its semantic value can be canonicalized;
-//! 3. re-encoding the canonical value produces exactly the supplied bytes.
+///
+/// 1. it is valid JSON;
+/// 2. its semantic value can be canonicalized;
+/// 3. re-encoding the canonical value produces exactly the supplied bytes.
 pub fn validate_canonical_bytes(
     bytes: &[u8],
 ) -> Result<(), CanonicalError> {

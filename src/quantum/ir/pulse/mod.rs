@@ -419,15 +419,15 @@ pub(crate) use super::qubit;
 //
 // therefore:
 //
-//     ../pulse.rs
+//     pulse.rs
 //
 // resolves to:
 //
-//     src/quantum/ir/pulse.rs
+//     src/quantum/ir/pulse/pulse.rs
 //
 // No duplicate semantic implementation is introduced.
 //
-#[path = "../pulse.rs"]
+#[path = "pulse.rs"]
 mod implementation;
 
 //

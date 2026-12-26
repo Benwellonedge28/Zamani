@@ -333,14 +333,14 @@ pub const COMPONENT: &str = "zur.io";
 /// This version identifies the public composition contract.
 ///
 /// It is NOT:
-//!
-//! - The Zamani language version.
-//! - The Cargo package version.
-//! - The runtime ABI version.
-//! - The standard-library API version.
-//! - A device-provider version.
-//! - A filesystem-provider version.
-//! - A network-protocol version.
+///
+/// - The Zamani language version.
+/// - The Cargo package version.
+/// - The runtime ABI version.
+/// - The standard-library API version.
+/// - A device-provider version.
+/// - A filesystem-provider version.
+/// - A network-protocol version.
 pub const API_VERSION: &str = "1.0.0";
 
 

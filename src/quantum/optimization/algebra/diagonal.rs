@@ -1464,7 +1464,7 @@ mod tests {
     }
 
     #[test]
-    fn_non_diagonal_gates_are_rejected() {
+    fn non_diagonal_gates_are_rejected() {
         assert!(!is_diagonal(&gate(
             GateKind::X,
             vec![q(0)]
@@ -1734,7 +1734,7 @@ mod tests {
     }
 
     #[test]
-    fn_parameterized_inverse_negates_parameter() {
+    fn parameterized_inverse_negates_parameter() {
         let original =
             parameterized(
                 GateKind::RZ,

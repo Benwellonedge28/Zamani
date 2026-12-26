@@ -254,7 +254,8 @@
 // Node, NodeId, Span, expression, statement, declaration, or type model.
 
 pub mod ast {
-    #[path = "ast/node/mod.rs"]
+    // Inside an inline module, `#[path]` is relative to `src/frontend/ast/`.
+    #[path = "node/mod.rs"]
     pub mod node;
 }
 

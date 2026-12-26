@@ -989,7 +989,7 @@ mod tests {
     }
 
     #[test]
-    fn_values_above_one_are_rejected() {
+    fn values_above_one_are_rejected() {
         assert!(Probability::new(1.0 + f64::EPSILON).is_err());
         assert!(Probability::new(2.0).is_err());
     }
@@ -1005,7 +1005,7 @@ mod tests {
     }
 
     #[test]
-    fn_positive_infinity_is_rejected() {
+    fn positive_infinity_is_rejected() {
         assert_eq!(
             Probability::new(f64::INFINITY),
             Err(ProbabilityError::NonFinite {

@@ -198,7 +198,7 @@ use std::collections::BTreeMap;
 /// Examples:
 ///
 /// - `classical::numeric::positive`
-— `quantum::logical_qubits::minimum`
+/// — `quantum::logical_qubits::minimum`
 /// - `hdl::timing::clock_period`
 /// - `distributed::communication::latency`
 /// - `resource::memory::capacity`

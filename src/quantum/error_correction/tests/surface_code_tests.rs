@@ -361,7 +361,7 @@ fn nonexistent_qubit_is_rejected() {
 // ============================================================================
 
 #[test]
-fn_distance_three_faces_have_four_data_qubits() {
+fn distance_three_faces_have_four_data_qubits() {
     let code = code_d3();
 
     for row in 0..2 {

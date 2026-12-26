@@ -90,7 +90,7 @@ use std::collections::BTreeMap;
 /// Examples:
 ///
 /// - `org.zamani.tensor.layout.custom`
-—
+/// —
 ///
 /// - `org.example.tensor.layout.blocked`
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]

@@ -2426,7 +2426,7 @@ mod tests {
     }
 
     #[test]
-    fn_same_contract_can_target_multiple_entities() {
+    fn same_contract_can_target_multiple_entities() {
         let mut set =
             ExtensionSet::new();
 

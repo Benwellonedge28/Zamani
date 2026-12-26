@@ -290,16 +290,16 @@ impl fmt::Display for PlanningName {
 /// References can identify:
 ///
 /// - actions;
-//! - expressions;
-//! - models;
-//! - capabilities;
-//! - policies;
-//! - agents;
-//! - resources;
-//! - requirements;
-//! - evidence;
-//! - provenance;
-//! - other computational domains.
+/// - expressions;
+/// - models;
+/// - capabilities;
+/// - policies;
+/// - agents;
+/// - resources;
+/// - requirements;
+/// - evidence;
+/// - provenance;
+/// - other computational domains.
 ///
 /// This type does not resolve or execute the referenced entity.
 #[derive(

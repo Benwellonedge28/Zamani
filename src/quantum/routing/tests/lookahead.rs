@@ -332,7 +332,7 @@ fn empty_circuit_is_a_valid_noop() {
 }
 
 #[test]
-fn_already_executable_two_qubit_gate_requires_no_swap() {
+fn already_executable_two_qubit_gate_requires_no_swap() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
     let config = strict_config();
@@ -679,7 +679,7 @@ fn negative_future_weight_is_rejected() {
 }
 
 #[test]
-fn_nan_future_weight_is_rejected() {
+fn nan_future_weight_is_rejected() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
     let config = strict_config();

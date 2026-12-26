@@ -1198,15 +1198,15 @@ impl TomographyDatum {
 /// For state tomography it may represent:
 ///
 /// - density-matrix coordinates;
-//! - Bloch-vector coordinates;
-//! - another declared Hermitian basis.
+/// - Bloch-vector coordinates;
+/// - another declared Hermitian basis.
 ///
 /// For process tomography it may represent:
 ///
 /// - Choi coordinates;
-//! - Pauli-transfer coordinates;
-//! - Liouville coordinates;
-//! - another explicitly declared basis.
+/// - Pauli-transfer coordinates;
+/// - Liouville coordinates;
+/// - another explicitly declared basis.
 ///
 /// This module reconstructs the declared parameter vector; it does not invent
 /// a competing canonical quantum representation.

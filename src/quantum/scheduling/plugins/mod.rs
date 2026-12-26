@@ -386,10 +386,10 @@ pub mod registry;
 // Re-export only the public plugin API.
 // Keep implementation modules accessible through their canonical module paths
 // as well, but make common use ergonomic from:
-//!
-//!     quantum::scheduling::plugins::*
-//!
-//! No algorithm implementation is re-exported here.
+///
+///     quantum::scheduling::plugins::*
+///
+/// No algorithm implementation is re-exported here.
 // =============================================================================
 
 pub use registry::{

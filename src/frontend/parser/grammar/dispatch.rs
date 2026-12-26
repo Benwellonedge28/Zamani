@@ -1,5 +1,4 @@
 
-#![forbid(unsafe_code)]
 
 //! Shared grammar facade and deterministic extension dispatcher for Zamani.
 //!
@@ -57,7 +56,7 @@ use std::sync::Arc;
 
 use crate::frontend::lexer::token_kind::TokenKind;
 
-use super::extensions::{
+use crate::frontend::parser::extensions::{
     ExtensionError,
     ExtensionErrorKind,
     ExtensionPoint,
@@ -138,8 +137,8 @@ pub fn dispatch_extension<N>(
         }
 
         match extension.probe(point, lookahead) {
-            super::extensions::ExtensionMatch::NoMatch => {}
-            super::extensions::ExtensionMatch::Match => matches.push(extension.as_ref()),
+            crate::frontend::parser::extensions::ExtensionMatch::NoMatch => {}
+            crate::frontend::parser::extensions::ExtensionMatch::Match => matches.push(extension.as_ref()),
         }
     }
 

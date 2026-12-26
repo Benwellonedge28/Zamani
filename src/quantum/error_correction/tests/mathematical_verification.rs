@@ -837,7 +837,7 @@ fn minimum_weight_logical_error_is_not_stabilizer_equivalent_to_identity() {
 // ============================================================================
 
 #[test]
-fn_errors_below_distance_cannot_be_logical_operators() {
+fn errors_below_distance_cannot_be_logical_operators() {
     let code = code_d3();
 
     let group = code

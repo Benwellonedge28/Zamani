@@ -550,13 +550,13 @@ impl RestoreMode {
 /// without creating a second competing representation enum.
 ///
 /// Examples:
-//!
-//! - `"state_vector"`
-//! - `"density_matrix"`
-//! - `"stabilizer"`
-//! - `"sparse"`
-//! - `"mps"`
-//! - `"backend_native"`
+///
+/// - `"state_vector"`
+/// - `"density_matrix"`
+/// - `"stabilizer"`
+/// - `"sparse"`
+/// - `"mps"`
+/// - `"backend_native"`
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RepresentationId(String);
 
@@ -585,13 +585,13 @@ impl fmt::Display for RepresentationId {
 /// Generic storage-location identifier.
 ///
 /// Examples:
-//!
-//! - `"host"`
-//! - `"pinned_host"`
-//! - `"device"`
-//! - `"unified"`
-//! - `"distributed"`
-//! - `"remote"`
+///
+/// - `"host"`
+/// - `"pinned_host"`
+/// - `"device"`
+/// - `"unified"`
+/// - `"distributed"`
+/// - `"remote"`
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct StorageLocationId(String);
 
@@ -640,13 +640,13 @@ pub enum NumericPrecision {
 /// representation implementation is responsible for defining their format.
 ///
 /// This permits:
-//!
-//! - state-vector checkpoints;
-//! - density-matrix checkpoints;
-//! - stabilizer checkpoints;
-//! - sparse-state checkpoints;
-//! - tensor-network checkpoints;
-//! - provider-native opaque continuation payloads.
+///
+/// - state-vector checkpoints;
+/// - density-matrix checkpoints;
+/// - stabilizer checkpoints;
+/// - sparse-state checkpoints;
+/// - tensor-network checkpoints;
+/// - provider-native opaque continuation payloads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QuantumMemoryImage {
     /// Quantum-state representation.
@@ -963,15 +963,15 @@ impl WorkloadIdentity {
 /// This is metadata only. It is deliberately not a hardware SDK object.
 ///
 /// The structure is broad enough for:
-//!
-//! - QPUs;
-//! - simulators;
-//! - emulators;
-//! - analog systems;
-//! - annealers;
-//! - logical/FTQC systems;
-//! - distributed quantum systems;
-//! - future hardware.
+///
+/// - QPUs;
+/// - simulators;
+/// - emulators;
+/// - analog systems;
+/// - annealers;
+/// - logical/FTQC systems;
+/// - distributed quantum systems;
+/// - future hardware.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HardwareProvenance {
     /// Provider identity, if applicable.
@@ -986,28 +986,28 @@ pub struct HardwareProvenance {
     /// Physical technology identifier.
     ///
     /// Examples:
-//!
-//! - `superconducting`
-//! - `trapped_ion`
-//! - `neutral_atom`
-//! - `photonic`
-//! - `spin`
-//! - `topological`
-//! - `analog`
-//! - `annealing`
-//! - `simulator`
+///
+/// - `superconducting`
+/// - `trapped_ion`
+/// - `neutral_atom`
+/// - `photonic`
+/// - `spin`
+/// - `topological`
+/// - `analog`
+/// - `annealing`
+/// - `simulator`
     pub technology: Option<String>,
 
     /// Execution model.
     ///
     /// Examples:
-//!
-//! - `gate`
-//! - `dynamic_circuit`
-//! - `pulse`
-//! - `analog`
-//! - `annealing`
-//! - `logical`
+///
+/// - `gate`
+/// - `dynamic_circuit`
+/// - `pulse`
+/// - `analog`
+/// - `annealing`
+/// - `logical`
     pub execution_model: Option<String>,
 
     /// Hardware revision.

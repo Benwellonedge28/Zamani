@@ -594,10 +594,6 @@ pub mod openqasm_export;
 // Layer 6 — semantic round-trip contracts
 // =============================================================================
 
-// The repository currently contains this filename with one trailing whitespace
-// character. Keep the explicit path until the repository filename is normalized
-// to `openqasm_roundtrip.rs`.
-#[path = "openqasm_roundtrip.rs "]
 pub mod openqasm_roundtrip;
 
 

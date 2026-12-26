@@ -303,9 +303,9 @@ impl fmt::Display for ChannelConflictKind {
 /// schedule representation.
 ///
 /// `ChannelUse` answers:
-//!
-//! > "What channel does this operation require and how does it intend to use
-//! > it?"
+///
+/// > "What channel does this operation require and how does it intend to use
+/// > it?"
 ///
 /// The operation itself is identified through the canonical `ResourceId`
 /// boundary where an operation/resource relationship has already been lowered.
@@ -1381,7 +1381,7 @@ mod tests {
     }
 
     #[test]
-    fn_distinct_channels_do_not_conflict() {
+    fn distinct_channels_do_not_conflict() {
         let left_channel = drive_channel(channel_id(1), logical(0));
         let right_channel = drive_channel(channel_id(2), logical(0));
 

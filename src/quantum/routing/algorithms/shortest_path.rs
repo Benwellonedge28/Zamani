@@ -800,8 +800,8 @@ impl ShortestPathRouter {
                             "logical operand {logical} maps to \
                              unavailable physical qubit {physical}"
                         ),
-                    );
-                }
+                    ),
+                );
             }
         }
 

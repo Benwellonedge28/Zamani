@@ -1222,7 +1222,7 @@ impl MigrationCapabilities {
     pub const OPAQUE_STATE: u64 = 1 << 12;
 
     /// Creates an empty capability set.
-    pub const const fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self(0)
     }
 

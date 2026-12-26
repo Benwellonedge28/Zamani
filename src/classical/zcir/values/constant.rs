@@ -241,7 +241,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn zcir_constant_value_is_the_canonical_z uir_value_type() {
+    fn zcir_constant_value_is_the_canonical_zuir_value_type() {
         // This test deliberately uses the canonical representation.
         // ZCIR must not introduce a second value enum.
         let canonical = ConstantValue::Boolean(true);

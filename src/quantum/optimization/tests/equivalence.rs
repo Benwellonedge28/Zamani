@@ -1576,7 +1576,7 @@ fn structurally_different_but_semantically_equivalent_circuits_can_have_differen
 // ============================================================================
 
 #[test]
-fn_auto_mode_proves_supported_small_unitary_circuits() {
+fn auto_mode_proves_supported_small_unitary_circuits() {
     let left = circuit(
         2,
         vec![
@@ -1636,7 +1636,7 @@ fn auto_mode_does_not_convert_unsupported_semantics_into_equivalence() {
 // ============================================================================
 
 #[test]
-fn_structural_and_semantic_verifiers_agree_on_identical_circuits() {
+fn structural_and_semantic_verifiers_agree_on_identical_circuits() {
     let circuit = circuit(
         3,
         vec![

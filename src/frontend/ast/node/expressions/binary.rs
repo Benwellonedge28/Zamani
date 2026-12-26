@@ -452,13 +452,13 @@ use super::super::source::Span;
 /// Schema version for the binary-expression contract.
 ///
 /// This is deliberately independent from:
-//!
-//! - Zamani language version;
-//! - complete AST schema version;
-//! - serialization format version;
-//! - compiler version.
-//!
-//! The global AST serialization layer owns compatibility policy.
+///
+/// - Zamani language version;
+/// - complete AST schema version;
+/// - serialization format version;
+/// - compiler version.
+///
+/// The global AST serialization layer owns compatibility policy.
 pub const BINARY_EXPRESSION_SCHEMA_VERSION: u16 = 1;
 
 // ============================================================================

@@ -1,5 +1,4 @@
 
-```rust
 //! Zamani Universal Meta-Compiler — Public API
 //!
 //! Path:
@@ -780,4 +779,3 @@ mod tests {
         assert_eq!(output.bytes, vec![1, 2, 3]);
     }
 }
-```

@@ -614,6 +614,12 @@ pub enum AttributeValue {
     /// preserved. Semantic analysis determines whether duplicates are legal.
     Object(Vec<AttributeObjectEntry>),
 
+    /// A nested source attribute used as another attribute's value.
+    ///
+    /// The box provides indirection for the recursive representation.
+    /// The nested attribute remains source data; it is never executed here.
+    Nested(Box<Attribute>),
+
     /// Explicit null/unit-like metadata value.
     Null,
 }
@@ -632,6 +638,8 @@ impl AttributeValue {
             | Self::String(_)
             | Self::Character(_)
             | Self::Null => Ok(()),
+
+            Self::Nested(attribute) => attribute.validate(),
 
             Self::Integer(value) => {
                 validate_non_empty_literal(value)
@@ -1182,17 +1190,3 @@ mod tests {
         assert!(attribute.validate().is_ok());
     }
 }
-
-
-
-
-
-
-    /// A nested source attribute used as another attribute's value.
-    ///
-    /// The box provides indirection for the recursive representation.
-    /// The nested attribute remains source data; it is never executed here.
-    Nested(Box<Attribute>),
-
-
-            Self::Nested(attribute) => attribute.validate(),

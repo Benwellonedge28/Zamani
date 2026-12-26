@@ -556,16 +556,16 @@ impl fmt::Display for ConfidenceDecision {
 /// Stateless evaluator for verification confidence.
 ///
 /// The evaluator intentionally does not know about:
-//!
-//! - quantum topology;
-//! - qubit counts;
-//! - hardware providers;
-//! - QPU sizes;
-//! - routing;
-//! - scheduling;
-//! - optimization;
-//! - recovery implementation;
-//! - backend implementation.
+///
+/// - quantum topology;
+/// - qubit counts;
+/// - hardware providers;
+/// - QPU sizes;
+/// - routing;
+/// - scheduling;
+/// - optimization;
+/// - recovery implementation;
+/// - backend implementation.
 ///
 /// It only evaluates supplied verification evidence.
 ///

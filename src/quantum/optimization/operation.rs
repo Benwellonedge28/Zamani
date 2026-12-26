@@ -1626,7 +1626,7 @@ mod tests {
     }
 
     #[test]
-    fn_t_inverse_pair_is_correct() {
+    fn t_inverse_pair_is_correct() {
         let t = gate(GateKind::T, 1, Vec::new());
         let tdg = gate(GateKind::Tdg, 1, Vec::new());
 

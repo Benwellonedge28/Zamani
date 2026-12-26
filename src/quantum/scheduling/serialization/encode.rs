@@ -311,7 +311,7 @@ use sha2::{Digest, Sha256};
 ///
 /// The final byte is reserved as a format-family discriminator so that future
 /// scheduling serialization formats can coexist without ambiguity.
-pub const FORMAT_MAGIC: [u8; 8] = *b"ZAMSCH\0\1";
+pub const FORMAT_MAGIC: [u8; 8] = *b"ZAMSCH\0\x01";
 
 /// Current binary serialization format major version.
 ///

@@ -789,15 +789,15 @@ pub use structural::{
 /// structural AST validation without custom operational policy.
 ///
 /// The default policy:
-//!
-//! - introduces no artificial node limit;
-//! - introduces no artificial edge limit;
-//! - introduces no artificial depth limit;
-//! - rejects cycles;
-//! - rejects completed-node revisits;
-//! - permits zero-width source spans;
-//! - permits generated/cross-source source provenance;
-//! - does not require the root to be a `Program`.
+///
+/// - introduces no artificial node limit;
+/// - introduces no artificial edge limit;
+/// - introduces no artificial depth limit;
+/// - rejects cycles;
+/// - rejects completed-node revisits;
+/// - permits zero-width source spans;
+/// - permits generated/cross-source source provenance;
+/// - does not require the root to be a `Program`.
 ///
 /// Semantic, quantum, hardware, routing, scheduling, QEC, calibration, and
 /// backend validation remain outside this function.
@@ -873,14 +873,14 @@ where
 /// Validates an AST fragment without requiring a `Program` root.
 ///
 /// Fragment validation is useful for:
-//!
-//! - parser recovery;
-//! - generated nodes;
-//! - macro expansion;
-//! - imported syntax;
-//! - source transformations;
-//! - tests;
-//! - incremental compilation.
+///
+/// - parser recovery;
+/// - generated nodes;
+/// - macro expansion;
+/// - imported syntax;
+/// - source transformations;
+/// - tests;
+/// - incremental compilation.
 #[inline]
 pub fn validate_fragment<P>(
     provider: &P,
@@ -924,7 +924,7 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn_default_structural_policy_has_no_artificial_scale_limits() {
+    fn default_structural_policy_has_no_artificial_scale_limits() {
         let config = StructuralValidationConfig::default();
 
         assert_eq!(config.traversal.max_nodes, None);
@@ -994,7 +994,7 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn_validation_facade_contains_no_domain_specific_configuration() {
+    fn validation_facade_contains_no_domain_specific_configuration() {
         // This test is intentionally lightweight. Domain neutrality is chiefly
         // enforced by module dependencies and API design rather than runtime
         // behavior.

@@ -999,7 +999,7 @@ mod tests {
     }
 
     #[test]
-    fn_same_exclusive_logical_qubit_conflicts() {
+    fn same_exclusive_logical_qubit_conflicts() {
         let id = QubitId::new(1);
 
         let requested = logical_qubit(id);
@@ -1010,7 +1010,7 @@ mod tests {
     }
 
     #[test]
-    fn_same_physical_qubit_conflicts() {
+    fn same_physical_qubit_conflicts() {
         let id = PhysicalQubitId::new(9);
 
         let requested = physical_qubit(id);
@@ -1021,7 +1021,7 @@ mod tests {
     }
 
     #[test]
-    fn_logical_and_physical_same_numeric_value_do_not_conflict() {
+    fn logical_and_physical_same_numeric_value_do_not_conflict() {
         let requested = logical_qubit(QubitId::new(9));
 
         let existing = QubitOccupancy::new(
@@ -1033,7 +1033,7 @@ mod tests {
     }
 
     #[test]
-    fn_shared_observation_does_not_conflict_with_shared_observation() {
+    fn shared_observation_does_not_conflict_with_shared_observation() {
         let id = QubitId::new(10);
 
         let requested = QubitRequirement::new(

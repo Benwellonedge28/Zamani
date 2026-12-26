@@ -643,10 +643,10 @@ where
 /// This is important for:
 ///
 /// - large schedules;
-//! - streaming persistence;
-//! - distributed transport;
-//! - bounded-memory services;
-//! - embedded environments.
+/// - streaming persistence;
+/// - distributed transport;
+/// - bounded-memory services;
+/// - embedded environments.
 ///
 /// The implementation must never assume that the complete artifact can be
 /// held in memory merely because this facade exists.

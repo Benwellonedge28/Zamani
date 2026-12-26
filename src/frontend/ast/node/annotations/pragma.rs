@@ -1065,7 +1065,7 @@ mod tests {
     }
 
     #[test]
-    fn_argument_spans_must_be_inside_pragma_span() {
+    fn argument_spans_must_be_inside_pragma_span() {
         let namespace =
             PragmaNamespace::new("test")
                 .expect("namespace");

@@ -473,11 +473,6 @@
 //! production routing namespace. Its name and contents indicate branch/
 //! experimental material rather than the canonical implementation.
 //!
-//! The movement namespace has a repository filename anomaly: the existing
-//! module file is `moves/mod.rs ` with a trailing space. The explicit path
-//! declaration below accommodates that exact repository state without silently
-//! depending on `moves/mod.rs`, which does not currently exist.
-//!
 //! # Public API policy
 //!
 //! This root module follows three rules:
@@ -650,27 +645,7 @@ pub mod algorithms;
 // Movement layer
 // =============================================================================
 //
-// IMPORTANT:
-// The current repository contains `moves/mod.rs ` with a trailing space.
-// Rust's conventional `pub mod moves;` would look for `moves/mod.rs` and fail.
-// The explicit path below integrates the repository's current filename exactly.
-//
-// Once the repository filename itself is normalized from:
-//
-//     moves/mod.rs<space>
-//
-// to:
-//
-//     moves/mod.rs
-//
-// this declaration can be simplified to:
-//
-//     pub mod moves;
-//
-// No routing API redesign is required by that filename normalization.
-
 /// Semantic physical movement primitives.
-#[path = "moves/mod.rs "]
 pub mod moves;
 
 // =============================================================================

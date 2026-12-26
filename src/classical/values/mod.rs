@@ -1,5 +1,4 @@
 
-```rust
 //! Zamani — Classical Values Module
 //!
 //! Path: src/classical/values/mod.rs
@@ -213,4 +212,3 @@ pub use self::integer::{
     SignedInteger,
     UnsignedInteger,
 };
-```

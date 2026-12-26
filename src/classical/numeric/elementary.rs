@@ -1,5 +1,4 @@
 
-```rust
 //! Zamani classical numeric elementary functions.
 //!
 //! File: src/classical/numeric/elementary.rs
@@ -696,4 +695,3 @@ mod tests {
         }
     }
 }
-```

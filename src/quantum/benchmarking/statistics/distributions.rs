@@ -1705,7 +1705,7 @@ fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
         (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4])
             * r
             + A[5])
-            * q);
+            * q;
 
     let denominator =
         ((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r

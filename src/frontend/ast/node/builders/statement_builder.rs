@@ -1279,7 +1279,7 @@ mod tests {
                     maximum: 1,
                 }
             ))
-        );
+        ));
     }
 
     #[test]

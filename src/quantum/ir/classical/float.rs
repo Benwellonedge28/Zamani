@@ -929,10 +929,10 @@ impl ClassicalFloat {
         }
     }
 
-    /// Positive infinity cannot be represented by this semantic type.
-    ///
-    /// This method intentionally does not exist as a constructor. Keeping
-    /// infinity outside the canonical value domain is part of the invariant.
+    // Positive infinity cannot be represented by this semantic type.
+    //
+    // This method intentionally does not exist as a constructor. Keeping
+    // infinity outside the canonical value domain is part of the invariant.
 }
 
 // =============================================================================
@@ -957,7 +957,7 @@ mod tests {
     }
 
     #[test]
-    fn_nan_is_rejected() {
+    fn nan_is_rejected() {
         let result = ClassicalFloat::new(f64::NAN);
 
         assert_eq!(
@@ -967,7 +967,7 @@ mod tests {
     }
 
     #[test]
-    fn_positive_infinity_is_rejected() {
+    fn positive_infinity_is_rejected() {
         let result = ClassicalFloat::new(f64::INFINITY);
 
         assert_eq!(
@@ -977,7 +977,7 @@ mod tests {
     }
 
     #[test]
-    fn_negative_infinity_is_rejected() {
+    fn negative_infinity_is_rejected() {
         let result = ClassicalFloat::new(f64::NEG_INFINITY);
 
         assert_eq!(
@@ -987,7 +987,7 @@ mod tests {
     }
 
     #[test]
-    fn_positive_and_negative_zero_have_distinct_canonical_bits() {
+    fn positive_and_negative_zero_have_distinct_canonical_bits() {
         let positive = ClassicalFloat::zero();
         let negative = ClassicalFloat::negative_zero();
 
@@ -999,13 +999,13 @@ mod tests {
     }
 
     #[test]
-    fn_one_constants_are_correct() {
+    fn one_constants_are_correct() {
         assert_eq!(ClassicalFloat::one().get(), 1.0);
         assert_eq!(ClassicalFloat::negative_one().get(), -1.0);
     }
 
     #[test]
-    fn_bits_round_trip() {
+    fn bits_round_trip() {
         let original = ClassicalFloat::new(-12.5).expect("finite");
 
         let reconstructed =

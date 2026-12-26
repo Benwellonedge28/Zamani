@@ -479,12 +479,12 @@ pub use limits::{
 // It is useful for consumers such as:
 //
 //     planning::feasibility
-//!     policy::budgets
-//!     recovery::*
-//!     telemetry::*
-//!
-//! Specialized resource/validation types should continue to be imported from
-//! their owning modules rather than flattened here.
+///     policy::budgets
+///     recovery::*
+///     telemetry::*
+///
+/// Specialized resource/validation types should continue to be imported from
+/// their owning modules rather than flattened here.
 
 /// Minimal stable import surface for common resilience-limit operations.
 pub mod prelude {
@@ -546,8 +546,8 @@ pub mod prelude {
 // It must NOT introduce constants such as:
 //
 //     retry three times
-//!     retry five times
-//!     maximum 127 qubits
+//     retry five times
+//     maximum 127 qubits
 //
 // -----------------------------------------------------------------------------
 // Hardware

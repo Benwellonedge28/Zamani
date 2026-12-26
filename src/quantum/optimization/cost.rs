@@ -2591,7 +2591,7 @@ mod tests {
     }
 
     #[test]
-    fn_nan_weight_is_rejected() {
+    fn nan_weight_is_rejected() {
         let weights = ResourceWeights::zero()
             .with(CostMetric::GateCount, f64::NAN);
 
@@ -2604,7 +2604,7 @@ mod tests {
     }
 
     #[test]
-    fn_infinite_weight_is_rejected() {
+    fn infinite_weight_is_rejected() {
         let weights = ResourceWeights::zero()
             .with(CostMetric::GateCount, f64::INFINITY);
 

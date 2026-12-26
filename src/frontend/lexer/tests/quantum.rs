@@ -1,4 +1,3 @@
-"src/frontend/lexer/tests/quantum.rs"
 
 #![forbid(unsafe_code)]
 

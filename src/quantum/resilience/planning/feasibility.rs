@@ -853,21 +853,21 @@ impl VerificationKnowledge {
 /// hardware/capability model.
 ///
 /// The actual information is supplied by:
-//!
-//! - hardware HAL;
-//! - routing;
-//! - scheduling;
-//! - compiler;
-//! - QEC;
-//! - mitigation;
-//! - state;
-//! - policy;
-//! - security;
-//! - verification;
-//! - checkpoint;
-//! - diagnosis.
-//!
-//! No provider-specific implementation is embedded here.
+///
+/// - hardware HAL;
+/// - routing;
+/// - scheduling;
+/// - compiler;
+/// - QEC;
+/// - mitigation;
+/// - state;
+/// - policy;
+/// - security;
+/// - verification;
+/// - checkpoint;
+/// - diagnosis.
+///
+/// No provider-specific implementation is embedded here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FeasibilityContext {
     /// Current execution-state knowledge.

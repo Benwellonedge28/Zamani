@@ -1021,10 +1021,10 @@ impl InvariantReport {
 /// as this error type.
 ///
 /// This distinction is important:
-//!
-//! - `Ok(report)` means verification completed;
-//! - `report.is_valid()` tells whether invariants passed;
-//! - `Err(error)` means verification itself could not be completed.
+///
+/// - `Ok(report)` means verification completed;
+/// - `report.is_valid()` tells whether invariants passed;
+/// - `Err(error)` means verification itself could not be completed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InvariantError {
     /// The same logical qubit appeared more than once where uniqueness was

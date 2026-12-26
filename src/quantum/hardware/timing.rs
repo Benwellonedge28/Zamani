@@ -1971,7 +1971,7 @@ mod tests {
     }
 
     #[test]
-    fn_picoseconds_do_not_silently_truncate_to_duration() {
+    fn picoseconds_do_not_silently_truncate_to_duration() {
         let value =
             TimeValue::new(1, TimeUnit::Picoseconds).expect("valid time");
 
