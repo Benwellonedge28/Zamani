@@ -203,10 +203,18 @@ fn rejects_unsupported_state_symbols_without_consuming_input() {
 fn rejects_malformed_delimiters_without_consuming_input() {
     for source in [
         "", "|", "||", "|0", "|1", "|+", "|-", "|0>", "|1>", "|+>", "|->", "0⟩", "1⟩", "⟨0|",
-        "⟨1|", "<0|", "|0⟩>", "||0⟩",
+        "⟨1|", "<0|", "||0⟩",
     ] {
         assert_not_literal_without_consumption(source);
     }
+
+    // `|0⟩>` starts with a whole literal, so the recognizer takes `|0⟩` and
+    // leaves the `>` for the next token.
+    let mut cursor = Cursor::new("|0⟩>");
+    scan_quantum_literal(&mut cursor)
+        .expect("a valid prefix is not a recognizer error")
+        .expect("the `|0⟩` prefix is a literal");
+    assert_eq!(cursor.remaining(), ">");
 }
 
 #[test]
@@ -665,6 +673,7 @@ fn many_adjacent_literals_can_be_scanned_without_a_fixed_count_limit() {
 fn mixed_literal_stream_is_repeatable() {
     let source = "|0⟩|1⟩|+⟩|-⟩|1⟩|0⟩";
 
+    #[allow(clippy::items_after_statements, reason = "a helper local to this test")]
     fn scan_all(source: &str) -> Vec<(QuantumStateSymbol, std::ops::Range<usize>)> {
         let mut cursor = Cursor::new(source);
         let mut results = Vec::new();

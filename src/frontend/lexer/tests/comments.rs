@@ -16,7 +16,7 @@
 //! - Block comments are non-nesting and terminate at the first `*/`.
 //! - Comment source spelling is preserved in the original source.
 //! - Ranges use UTF-8 byte offsets; cursor lines and columns use the
-//!   canonical CursorPosition representation.
+//!   canonical `CursorPosition` representation.
 //! - Configured budgets count the complete comment spelling in UTF-8 bytes.
 //! - Comment recognition errors do not promise cursor rollback.
 //!

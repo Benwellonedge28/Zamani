@@ -47,7 +47,7 @@ use std::error::Error;
 
 use super::api::TokenSource;
 use super::character::{scan_character_with_limit, CharacterError};
-use super::config::{EofPolicy, LexerConfig, RecoveryPolicy, ResourceLimit, TriviaPolicy};
+use super::config::{EofPolicy, LexerConfig, RecoveryPolicy, TriviaPolicy};
 use super::cursor::{Cursor, CursorPosition};
 use super::identifier::scan_identifier;
 use super::keyword_registry::{KeywordLookup, KeywordRegistry};
@@ -154,7 +154,7 @@ impl ScannerError {
 
     /// Returns the half-open UTF-8 byte range.
     #[must_use]
-    pub fn byte_range(&self) -> core::ops::Range<usize> {
+    pub const fn byte_range(&self) -> core::ops::Range<usize> {
         self.start.byte_offset()..self.end.byte_offset()
     }
 
@@ -226,6 +226,10 @@ impl<'src> Scanner<'src> {
     ///
     /// Configuration-level invariants are validated before scanning starts.
     /// Source-dependent limits are checked when the first token is requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScannerError`] when the configuration fails validation.
     pub fn new(
         source: &'src str,
         config: LexerConfig,
@@ -311,8 +315,10 @@ impl<'src> Scanner<'src> {
 
         let source_len = self.cursor.source_len_bytes();
         if !self.config.limits.source_bytes.permits(source_len) {
+            // The error covers the whole source, which is what is over
+            // budget.
             let start = CursorPosition::default();
-            let end = self.cursor.position();
+            let end = self.cursor.end_position();
             return Err(ScannerError::new(
                 ScannerErrorKind::SourceBudgetExceeded,
                 start,
@@ -639,14 +645,6 @@ impl<'src> Scanner<'src> {
             let kind = match number.kind() {
                 super::number::NumberKind::Integer => TokenKind::IntegerLiteral,
                 super::number::NumberKind::Float => TokenKind::FloatLiteral,
-                _ => {
-                    return Err(ScannerError::new(
-                        ScannerErrorKind::InternalInvariant,
-                        number.start(),
-                        number.end(),
-                        "unrecognized numeric literal category",
-                    ));
-                }
             };
 
             return self
@@ -666,8 +664,10 @@ impl<'src> Scanner<'src> {
                         include_contextual: false,
                     },
                 )
-                .map(|definition| definition.kind())
-                .unwrap_or(TokenKind::Identifier);
+                .map_or(
+                    TokenKind::Identifier,
+                    super::keyword_registry::KeywordDefinition::kind,
+                );
 
             return self
                 .make_token(kind, start, end, TokenChannel::Default)
@@ -736,10 +736,10 @@ impl<'src> Scanner<'src> {
     }
 }
 
-impl TokenSource for Scanner<'_> {
+impl<'src> TokenSource<'src> for Scanner<'src> {
     type Error = ScannerError;
 
-    fn next_token(&mut self) -> Result<Option<Token<'_>>, Self::Error> {
+    fn next_token(&mut self) -> Result<Option<Token<'src>>, Self::Error> {
         self.initialize()?;
 
         if self.eof_emitted {
@@ -754,7 +754,7 @@ impl TokenSource for Scanner<'_> {
 ///
 /// Operators are deliberately handled by `OperatorRegistry` first. Extend
 /// this mapping only when the normative punctuation vocabulary changes.
-fn punctuation_kind(ch: char) -> Option<TokenKind> {
+const fn punctuation_kind(ch: char) -> Option<TokenKind> {
     Some(match ch {
         '(' => TokenKind::LeftParen,
         ')' => TokenKind::RightParen,

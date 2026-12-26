@@ -96,6 +96,9 @@ mod strings;
 mod unicode;
 
 // Error reporting and cross-interface behavior.
+// Written against the legacy `crate::lexer` and `crate::source_map` APIs;
+// built only with `full` until it is ported to `crate::frontend::lexer`.
+#[cfg(feature = "full")]
 mod compatibility;
 mod determinism;
 mod diagnostics;

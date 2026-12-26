@@ -356,6 +356,10 @@ impl<'src> Cursor<'src> {
     ///
     /// Validation is performed before state changes, so a failed restore
     /// leaves the cursor unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`] when the checkpoint belongs to another source or no longer lies on a valid position.
     pub fn restore(&mut self, checkpoint: CursorCheckpoint) -> Result<(), CursorError> {
         if checkpoint.source_identity != self.source_identity
             || checkpoint.source_len != self.source.len()
@@ -391,6 +395,10 @@ impl<'src> Cursor<'src> {
     /// Return a validated borrowed slice of the original source.
     ///
     /// Both endpoints must be ordered, in bounds, and UTF-8 boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`] when the range is reversed, out of bounds or not on UTF-8 boundaries.
     pub fn slice(&self, range: Range<usize>) -> Result<&'src str, CursorError> {
         if range.start > range.end || range.end > self.source.len() {
             return Err(CursorError::InvalidRange {
@@ -417,6 +425,10 @@ impl<'src> Cursor<'src> {
     ///
     /// The checkpoint must belong to this source and must not point beyond
     /// the current cursor position. This method does not change cursor state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`] when the checkpoint belongs to another source or lies after the current position.
     pub fn slice_from(&self, checkpoint: CursorCheckpoint) -> Result<&'src str, CursorError> {
         if checkpoint.source_identity != self.source_identity
             || checkpoint.source_len != self.source.len()
@@ -438,7 +450,7 @@ impl<'src> Cursor<'src> {
     }
 
     /// The sole implementation of forward position updates.
-    fn advance_position(&mut self, ch: char) {
+    const fn advance_position(&mut self, ch: char) {
         // A valid str has enough representable byte length for this addition.
         self.byte_offset += ch.len_utf8();
 
@@ -463,6 +475,16 @@ impl<'src> Cursor<'src> {
                 self.previous_was_cr = false;
             }
         }
+    }
+
+    /// Returns the position just past the last character of the source.
+    ///
+    /// This walks the whole source, so it is meant for one-off reports such
+    /// as a source-size error, not for use per character.
+    #[must_use]
+    pub fn end_position(&self) -> CursorPosition {
+        let (line, column, _) = Self::coordinates_after(self.source);
+        CursorPosition::new(self.source.len(), line, column)
     }
 
     /// Recompute coordinates for checkpoint validation only.
@@ -604,7 +626,7 @@ mod tests {
             Err(CursorError::InvalidRange { .. })
         ));
         assert!(matches!(
-            c.slice(3..1),
+            c.slice(core::ops::Range { start: 3, end: 1 }),
             Err(CursorError::InvalidRange { .. })
         ));
     }

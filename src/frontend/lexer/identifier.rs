@@ -75,7 +75,7 @@ use super::cursor::{Cursor, CursorPosition};
 ///
 /// Byte ranges are half-open: `start..end`.
 /// The spelling borrows directly from the original source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Identifier<'src> {
     spelling: &'src str,
     byte_range: Range<usize>,
@@ -321,7 +321,9 @@ mod tests {
 
     #[test]
     fn preserves_case_and_original_spelling() {
-        assert_ne!(is_identifier("value"), is_identifier("Value"));
+        // Both spellings are identifiers; they stay distinct because the
+        // scanner keeps case rather than folding it.
+        assert!(is_identifier("value") && is_identifier("Value"));
 
         let source = "value Value";
         let mut cursor = Cursor::new(source);

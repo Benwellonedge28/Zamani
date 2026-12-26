@@ -14,7 +14,9 @@
 //!
 //! For example, the source:
 //!
-//!     @quantum(targets = q)
+//! ```text
+//! @quantum(targets = q)
+//! ```
 //!
 //! is lexed compositionally. This module recognizes only `@`. The canonical
 //! identifier and operator recognizers process the remaining source.
@@ -99,7 +101,7 @@ impl AnnotationMarker {
     ///
     /// Since `@` is ASCII, a valid marker occupies exactly one byte.
     #[must_use]
-    pub fn byte_range(self) -> core::ops::Range<usize> {
+    pub const fn byte_range(self) -> core::ops::Range<usize> {
         self.start.byte_offset()..self.end.byte_offset()
     }
 

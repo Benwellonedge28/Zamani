@@ -91,7 +91,6 @@ pub const fn version() -> &'static str {
 // The default build leaves them out so the crate, its tests and CI can run
 // while each subsystem is repaired. Move a module out of the gate once
 // `cargo check` passes with it enabled; nothing behind the gate is removed.
-#[cfg(feature = "full")]
 pub mod frontend;
 
 // ============================================================================

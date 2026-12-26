@@ -179,7 +179,7 @@ impl RecoveryOutcome {
 
     /// Returns the half-open byte range consumed during recovery.
     #[must_use]
-    pub fn byte_range(&self) -> Range<usize> {
+    pub const fn byte_range(&self) -> Range<usize> {
         self.recovery_span.byte_range()
     }
 }
@@ -432,7 +432,7 @@ pub mod boundaries {
     /// The cursor and whitespace recognizer remain responsible for the
     /// language's exact whitespace policy.
     #[must_use]
-    pub fn whitespace(ch: char) -> bool {
+    pub const fn whitespace(ch: char) -> bool {
         ch.is_whitespace()
     }
 
@@ -459,7 +459,7 @@ pub mod boundaries {
 
     /// Matches any of the common lexical recovery boundaries.
     #[must_use]
-    pub fn common(ch: char) -> bool {
+    pub const fn common(ch: char) -> bool {
         whitespace(ch) || line_terminator(ch) || delimiter(ch)
     }
 }

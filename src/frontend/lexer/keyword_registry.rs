@@ -76,6 +76,10 @@ pub struct KeywordDefinition {
 
 impl KeywordDefinition {
     /// Creates a definition whose canonical spelling is the supplied spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeywordRegistryError`] when the spelling is empty or has surrounding whitespace.
     pub fn new(
         spelling: impl Into<String>,
         kind: TokenKind,
@@ -99,6 +103,10 @@ impl KeywordDefinition {
     ///
     /// The canonical spelling must be supplied explicitly. Registration
     /// validates that it is present and maps to the same token kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeywordRegistryError`] when either spelling is empty or has surrounding whitespace.
     pub fn alias(
         spelling: impl Into<String>,
         canonical_spelling: impl Into<String>,
@@ -122,16 +130,21 @@ impl KeywordDefinition {
         })
     }
 
-    pub fn with_stability(mut self, stability: TokenStability) -> Self {
+    #[must_use]
+    pub const fn with_stability(mut self, stability: TokenStability) -> Self {
         self.stability = stability;
         self
     }
 
+    #[must_use]
     pub fn with_origin(mut self, origin: KeywordOrigin) -> Self {
         self.origin = origin;
         self
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`KeywordRegistryError`] when the description is empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -140,7 +153,7 @@ impl KeywordDefinition {
 
         if description.trim().is_empty() {
             return Err(KeywordRegistryError::EmptyDescription {
-                spelling: self.spelling.clone(),
+                spelling: self.spelling,
             });
         }
 
@@ -148,38 +161,47 @@ impl KeywordDefinition {
         Ok(self)
     }
 
+    #[must_use]
     pub fn spelling(&self) -> &str {
         &self.spelling
     }
 
-    pub fn kind(&self) -> TokenKind {
+    #[must_use]
+    pub const fn kind(&self) -> TokenKind {
         self.kind
     }
 
-    pub fn class(&self) -> KeywordClass {
+    #[must_use]
+    pub const fn class(&self) -> KeywordClass {
         self.class
     }
 
-    pub fn stability(&self) -> TokenStability {
+    #[must_use]
+    pub const fn stability(&self) -> TokenStability {
         self.stability
     }
 
-    pub fn origin(&self) -> &KeywordOrigin {
+    #[must_use]
+    pub const fn origin(&self) -> &KeywordOrigin {
         &self.origin
     }
 
+    #[must_use]
     pub fn canonical_spelling(&self) -> &str {
         &self.canonical_spelling
     }
 
+    #[must_use]
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
 
+    #[must_use]
     pub fn is_reserved(&self) -> bool {
         self.class == KeywordClass::Reserved
     }
 
+    #[must_use]
     pub fn is_contextual(&self) -> bool {
         self.class == KeywordClass::Contextual
     }
@@ -190,17 +212,9 @@ impl KeywordDefinition {
 /// Reserved keywords are always eligible for recognition.
 /// Contextual keywords are returned only when explicitly enabled by the
 /// caller, allowing scanner/parser integration to preserve context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct KeywordLookup {
     pub include_contextual: bool,
-}
-
-impl Default for KeywordLookup {
-    fn default() -> Self {
-        Self {
-            include_contextual: false,
-        }
-    }
 }
 
 /// A deterministic registry of keyword spellings.
@@ -217,6 +231,7 @@ pub struct KeywordRegistry {
 }
 
 impl KeywordRegistry {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -225,38 +240,43 @@ impl KeywordRegistry {
     ///
     /// Alias definitions must point to a canonical definition already present
     /// in this registry. A failed registration leaves the registry unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeywordRegistryError`] when the spelling is already registered, or when an alias names an unknown canonical spelling or a canonical entry of another kind.
     pub fn register(&mut self, definition: KeywordDefinition) -> Result<(), KeywordRegistryError> {
         validate_spelling(definition.spelling())?;
         validate_spelling(definition.canonical_spelling())?;
 
         if self.entries.contains_key(definition.spelling()) {
             return Err(KeywordRegistryError::DuplicateSpelling {
-                spelling: definition.spelling.clone(),
+                spelling: definition.spelling,
             });
         }
 
-        let canonical = self
-            .entries
-            .get(definition.canonical_spelling())
-            .ok_or_else(|| KeywordRegistryError::UnknownCanonicalSpelling {
-                spelling: definition.spelling.clone(),
-                canonical_spelling: definition.canonical_spelling.clone(),
-            })?;
+        // A canonical definition names itself, so it is not looked up; an
+        // alias must point to a canonical definition already registered.
+        if definition.spelling() != definition.canonical_spelling() {
+            let canonical = self
+                .entries
+                .get(definition.canonical_spelling())
+                .ok_or_else(|| KeywordRegistryError::UnknownCanonicalSpelling {
+                    spelling: definition.spelling.clone(),
+                    canonical_spelling: definition.canonical_spelling.clone(),
+                })?;
 
-        if canonical.kind() != definition.kind() {
-            return Err(KeywordRegistryError::AliasKindMismatch {
-                spelling: definition.spelling.clone(),
-                canonical_spelling: definition.canonical_spelling.clone(),
-            });
-        }
+            if canonical.kind() != definition.kind() {
+                return Err(KeywordRegistryError::AliasKindMismatch {
+                    spelling: definition.spelling.clone(),
+                    canonical_spelling: definition.canonical_spelling.clone(),
+                });
+            }
 
-        // A canonical entry must identify itself as canonical.
-        if definition.spelling() == definition.canonical_spelling()
-            && self.entries.contains_key(definition.canonical_spelling())
-        {
-            return Err(KeywordRegistryError::DuplicateSpelling {
-                spelling: definition.spelling.clone(),
-            });
+            if canonical.canonical_spelling() != canonical.spelling() {
+                return Err(KeywordRegistryError::InvalidCanonicalDefinition {
+                    spelling: canonical.spelling.clone(),
+                });
+            }
         }
 
         self.entries.insert(definition.spelling.clone(), definition);
@@ -268,6 +288,10 @@ impl KeywordRegistry {
     ///
     /// If any definition is invalid, the original registry is unchanged.
     /// Register canonical definitions before their aliases within the batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`KeywordRegistryError`] in the batch; nothing from the batch is registered.
     pub fn register_batch<I>(&mut self, definitions: I) -> Result<(), KeywordRegistryError>
     where
         I: IntoIterator<Item = KeywordDefinition>,
@@ -283,6 +307,7 @@ impl KeywordRegistry {
     }
 
     /// Looks up a reserved keyword or an explicitly enabled contextual keyword.
+    #[must_use]
     pub fn lookup(&self, spelling: &str, options: KeywordLookup) -> Option<&KeywordDefinition> {
         let definition = self.entries.get(spelling)?;
 
@@ -294,6 +319,7 @@ impl KeywordRegistry {
     }
 
     /// Looks up reserved keywords only.
+    #[must_use]
     pub fn lookup_reserved(&self, spelling: &str) -> Option<&KeywordDefinition> {
         self.lookup(
             spelling,
@@ -304,6 +330,7 @@ impl KeywordRegistry {
     }
 
     /// Looks up contextual keywords only.
+    #[must_use]
     pub fn lookup_contextual(&self, spelling: &str) -> Option<&KeywordDefinition> {
         self.entries
             .get(spelling)
@@ -313,18 +340,22 @@ impl KeywordRegistry {
     /// Returns the registered definition regardless of keyword class.
     ///
     /// This is useful for diagnostics, tooling, documentation, and validation.
+    #[must_use]
     pub fn get(&self, spelling: &str) -> Option<&KeywordDefinition> {
         self.entries.get(spelling)
     }
 
+    #[must_use]
     pub fn contains_spelling(&self, spelling: &str) -> bool {
         self.entries.contains_key(spelling)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -350,6 +381,10 @@ impl KeywordRegistry {
 
     /// Validates that every alias points to a canonical definition of the
     /// same kind. Useful at dialect activation and build-time conformance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`KeywordRegistryError`] when an alias points to a missing canonical entry, one of another kind, or one that is itself an alias.
     pub fn validate(&self) -> Result<(), KeywordRegistryError> {
         for definition in self.entries.values() {
             let canonical = self

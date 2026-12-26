@@ -137,6 +137,10 @@ impl Comment {
     /// Returns the comment's source spelling from the original source.
     ///
     /// This method does not allocate or modify the spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`](super::cursor::CursorError) when the stored range does not fit `cursor`'s source.
     pub fn spelling<'src>(
         self,
         cursor: &Cursor<'src>,
@@ -199,7 +203,7 @@ pub struct CommentError {
 }
 
 impl CommentError {
-    fn new(kind: CommentErrorKind, start: CursorPosition, end: CursorPosition) -> Self {
+    const fn new(kind: CommentErrorKind, start: CursorPosition, end: CursorPosition) -> Self {
         Self { kind, start, end }
     }
 
@@ -250,6 +254,10 @@ impl std::error::Error for CommentError {}
 /// This convenience function does not promise that arbitrarily large input
 /// can be processed by a finite host. Call `scan_comment_with_limit` when
 /// processing untrusted source or when the caller has a resource budget.
+///
+/// # Errors
+///
+/// Returns a [`CommentError`] when a block comment is not closed before the end of input.
 pub fn scan_comment(cursor: &mut Cursor<'_>) -> Result<Option<Comment>, CommentError> {
     scan_comment_with_limit(cursor, ResourceLimit::Unlimited)
 }
@@ -273,6 +281,10 @@ pub fn scan_comment(cursor: &mut Cursor<'_>) -> Result<Option<Comment>, CommentE
 ///   exceeds the configured budget.
 ///
 /// Line-comment terminators are not consumed by this function.
+///
+/// # Errors
+///
+/// Returns a [`CommentError`] when a block comment is not closed or the comment exceeds `byte_limit`.
 pub fn scan_comment_with_limit(
     cursor: &mut Cursor<'_>,
     byte_limit: ResourceLimit,

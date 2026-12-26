@@ -133,6 +133,10 @@ impl OperatorDefinition {
     ///
     /// The token kind must be classified as an operator by `TokenKind`.
     /// The spelling is validated again when registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperatorRegistryError`] when the spelling is empty or holds whitespace or control characters, or when `kind` is not an operator kind.
     pub fn new(
         spelling: impl Into<String>,
         kind: TokenKind,
@@ -155,7 +159,7 @@ impl OperatorDefinition {
 
     /// Sets the lifecycle classification of this definition.
     #[must_use]
-    pub fn with_stability(mut self, stability: TokenStability) -> Self {
+    pub const fn with_stability(mut self, stability: TokenStability) -> Self {
         self.stability = stability;
         self
     }
@@ -168,6 +172,10 @@ impl OperatorDefinition {
     }
 
     /// Sets a non-empty human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperatorRegistryError`] when the description is empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -176,7 +184,7 @@ impl OperatorDefinition {
 
         if description.trim().is_empty() {
             return Err(OperatorRegistryError::EmptyDescription {
-                spelling: self.spelling.clone(),
+                spelling: self.spelling,
             });
         }
 
@@ -204,7 +212,7 @@ impl OperatorDefinition {
 
     /// Returns the definition's provenance.
     #[must_use]
-    pub fn origin(&self) -> &TokenOrigin {
+    pub const fn origin(&self) -> &TokenOrigin {
         &self.origin
     }
 
@@ -257,10 +265,24 @@ impl<'a> OperatorMatch<'a> {
 /// A terminal stores the spelling, which is resolved through the canonical
 /// `BTreeMap` when a match is returned. This avoids maintaining a second
 /// independently mutable copy of each definition.
-#[derive(Debug, Clone, Default)]
+///
+/// A long spelling makes a deep chain of nodes, so the node is neither
+/// cloned nor dropped recursively: the registry rebuilds the trie when it is
+/// cloned, and `Drop` frees nodes from an explicit stack.
+#[derive(Debug, Default)]
 struct TrieNode {
-    children: BTreeMap<char, TrieNode>,
+    children: BTreeMap<char, Self>,
     terminal: Option<String>,
+}
+
+impl Drop for TrieNode {
+    fn drop(&mut self) {
+        let mut pending: Vec<Self> = std::mem::take(&mut self.children).into_values().collect();
+
+        while let Some(mut node) = pending.pop() {
+            pending.extend(std::mem::take(&mut node.children).into_values());
+        }
+    }
 }
 
 impl TrieNode {
@@ -285,10 +307,24 @@ impl TrieNode {
 ///
 /// Prefix overlap is permitted and expected. Exact duplicate spellings
 /// are rejected.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Default)]
 pub struct OperatorRegistry {
     entries: BTreeMap<String, OperatorDefinition>,
     trie: TrieNode,
+}
+
+impl Clone for OperatorRegistry {
+    fn clone(&self) -> Self {
+        let mut trie = TrieNode::default();
+        for spelling in self.entries.keys() {
+            trie.insert(spelling);
+        }
+
+        Self {
+            entries: self.entries.clone(),
+            trie,
+        }
+    }
 }
 
 impl OperatorRegistry {
@@ -303,6 +339,10 @@ impl OperatorRegistry {
     /// This operation either inserts a complete definition into both the
     /// canonical store and the trie, or returns an error without changing
     /// either structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperatorRegistryError`] when the definition is invalid or its spelling is already registered.
     pub fn register(
         &mut self,
         definition: OperatorDefinition,
@@ -337,6 +377,10 @@ impl OperatorRegistry {
     ///
     /// The order of definitions in a successful batch does not affect
     /// longest-match results.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`OperatorRegistryError`] in the batch; nothing from the batch is registered.
     pub fn register_batch<I>(&mut self, definitions: I) -> Result<(), OperatorRegistryError>
     where
         I: IntoIterator<Item = OperatorDefinition>,
@@ -416,6 +460,10 @@ impl OperatorRegistry {
     /// Validates the registry's canonical entries and trie consistency.
     ///
     /// Intended for tests, startup validation, and dialect activation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperatorRegistryError`] when an entry is invalid or the trie does not match the stored spellings.
     pub fn validate(&self) -> Result<(), OperatorRegistryError> {
         for (spelling, definition) in &self.entries {
             validate_spelling(spelling)?;
@@ -456,14 +504,16 @@ fn validate_spelling(spelling: &str) -> Result<(), OperatorRegistryError> {
         return Err(OperatorRegistryError::EmptySpelling);
     }
 
-    if spelling.chars().any(char::is_whitespace) {
-        return Err(OperatorRegistryError::WhitespaceInSpelling {
+    // Control characters are checked first: some (`\n`, `\t`) are also
+    // whitespace, and the more specific error is the useful one.
+    if spelling.chars().any(char::is_control) {
+        return Err(OperatorRegistryError::ControlCharacterInSpelling {
             spelling: spelling.to_owned(),
         });
     }
 
-    if spelling.chars().any(char::is_control) {
-        return Err(OperatorRegistryError::ControlCharacterInSpelling {
+    if spelling.chars().any(char::is_whitespace) {
+        return Err(OperatorRegistryError::WhitespaceInSpelling {
             spelling: spelling.to_owned(),
         });
     }
@@ -570,7 +620,9 @@ mod tests {
             .register_batch([
                 definition(">", TokenKind::GreaterThan),
                 definition(">=", TokenKind::GreaterThanOrEqual),
-                definition(".", TokenKind::Dot),
+                // `.` is punctuation, not an operator (see
+                // tests/operators.rs, punctuation ownership), so the
+                // registry does not hold it.
                 definition("..", TokenKind::Range),
                 definition("..=", TokenKind::RangeInclusive),
                 definition("-", TokenKind::Minus),

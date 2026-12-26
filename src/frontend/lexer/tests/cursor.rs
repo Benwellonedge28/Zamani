@@ -83,7 +83,7 @@ fn eof_consumption_is_stable_and_returns_none() {
 fn eof_does_not_count_as_an_extra_character() {
     let mut cursor = Cursor::new("ab");
 
-    assert_eq!(cursor.consume_while(char::is_ascii_alphabetic), 2);
+    assert_eq!(cursor.consume_while(|c| c.is_ascii_alphabetic()), 2);
     assert!(cursor.is_eof());
     assert_eq!(cursor.position(), CursorPosition::new(2, 1, 3));
 }
@@ -201,7 +201,8 @@ fn consume_str_consumes_exact_ascii_and_unicode_prefixes() {
 
     assert_eq!(
         cursor.position(),
-        CursorPosition::new("quantum::λ".len(), 1, 10)
+        // Ten characters consumed; columns are one-based.
+        CursorPosition::new("quantum::λ".len(), 1, 11)
     );
 }
 
@@ -251,7 +252,7 @@ fn consume_while_returns_unicode_scalar_count_not_byte_count() {
 fn consume_while_stops_before_the_first_nonmatching_scalar() {
     let mut cursor = Cursor::new("abc123");
 
-    let consumed = cursor.consume_while(char::is_ascii_alphabetic);
+    let consumed = cursor.consume_while(|c| c.is_ascii_alphabetic());
 
     assert_eq!(consumed, 3);
     assert_eq!(cursor.remaining(), "123");
@@ -293,7 +294,7 @@ fn consume_while_with_immediate_nonmatch_does_not_advance() {
     let mut cursor = Cursor::new("123abc");
     let before = cursor.checkpoint();
 
-    let consumed = cursor.consume_while(char::is_ascii_alphabetic);
+    let consumed = cursor.consume_while(|c| c.is_ascii_alphabetic());
 
     assert_eq!(consumed, 0);
     assert_eq!(cursor.checkpoint(), before);
@@ -572,7 +573,7 @@ fn slice_accepts_empty_ranges_at_valid_boundaries() {
 fn slice_rejects_reversed_ranges() {
     let cursor = Cursor::new("abc");
 
-    let result = cursor.slice(2..1);
+    let result = cursor.slice(core::ops::Range { start: 2, end: 1 });
 
     assert!(matches!(
         result,
@@ -635,7 +636,7 @@ fn slice_validation_does_not_change_cursor_state() {
 
     let _ = cursor.slice(2..3);
     let _ = cursor.slice(0..99);
-    let _ = cursor.slice(3..1);
+    let _ = cursor.slice(core::ops::Range { start: 3, end: 1 });
 
     assert_eq!(cursor.checkpoint(), before);
     assert_eq!(cursor.remaining(), "λz");
@@ -665,19 +666,16 @@ fn slice_from_rejects_a_checkpoint_after_current_position() {
     assert_eq!(cursor.consume(), Some('a'));
     let later = cursor.checkpoint();
 
-    assert_eq!(cursor.consume(), Some('b'));
-    cursor.restore(later).expect("restore to later checkpoint");
-
     // Create a checkpoint at byte 2, then return to byte 1.
-    assert_eq!(cursor.consume(), Some('c'));
-    let after_c = cursor.checkpoint();
+    assert_eq!(cursor.consume(), Some('b'));
+    let after_b = cursor.checkpoint();
 
     cursor
         .restore(later)
         .expect("restore should return to byte 1");
 
     assert!(matches!(
-        cursor.slice_from(after_c),
+        cursor.slice_from(after_b),
         Err(CursorError::InvalidRange {
             start: 2,
             end: 1,
@@ -731,6 +729,7 @@ fn cursor_treats_domain_specific_spellings_as_ordinary_source_text() {
 fn repeated_traversals_produce_identical_positions_and_text() {
     let source = "aλ\r\nquantum\u{2028}hdl\u{2029}";
 
+    #[allow(clippy::items_after_statements, reason = "a helper local to this test")]
     fn traverse(source: &str) -> Vec<(char, CursorPosition)> {
         let mut cursor = Cursor::new(source);
         let mut output = Vec::new();

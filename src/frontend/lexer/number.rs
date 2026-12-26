@@ -98,7 +98,7 @@ pub struct NumberLiteral<'src> {
 }
 
 impl<'src> NumberLiteral<'src> {
-    fn new(
+    const fn new(
         source: &'src str,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -168,7 +168,7 @@ impl<'src> NumberLiteral<'src> {
 
     /// Returns the source spelling's UTF-8 byte length.
     #[must_use]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.byte_range.end - self.byte_range.start
     }
 
@@ -219,7 +219,7 @@ pub struct NumberError {
 }
 
 impl NumberError {
-    fn new(
+    const fn new(
         kind: NumberErrorKind,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -355,6 +355,10 @@ pub fn scan_number<'src>(cursor: &mut Cursor<'src>) -> Option<NumberLiteral<'src
 ///
 /// A valid number returns `Ok(Some(number))`. If the cursor cannot begin a
 /// numeric literal, it returns `Ok(None)`.
+///
+/// # Errors
+///
+/// Returns a [`NumberError`] when the input starts like a number but is malformed (a misplaced separator, a prefix with no digits, a bad exponent) or uses more digits than `digit_limit`.
 pub fn scan_number_with_limit<'src>(
     cursor: &mut Cursor<'src>,
     digit_limit: ResourceLimit,
@@ -376,6 +380,10 @@ pub fn scan_number_with_limit<'src>(
     result
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one branch per literal form keeps the grammar's order visible"
+)]
 fn scan_inner<'src>(
     cursor: &mut Cursor<'src>,
     digit_limit: ResourceLimit,
@@ -383,9 +391,8 @@ fn scan_inner<'src>(
     start: CursorPosition,
     start_offset: usize,
 ) -> Result<Option<NumberLiteral<'src>>, NumberError> {
-    let first = match cursor.peek() {
-        Some(ch) => ch,
-        None => return Ok(None),
+    let Some(first) = cursor.peek() else {
+        return Ok(None);
     };
 
     // Numeric digits are deliberately ASCII in the normative grammar.
@@ -443,7 +450,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -451,7 +458,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 Some('b' | 'B') => {
                     cursor.consume();
@@ -466,7 +473,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -474,7 +481,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 Some('o' | 'O') => {
                     cursor.consume();
@@ -489,7 +496,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -497,7 +504,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 _ => {}
             }
@@ -556,7 +563,7 @@ fn scan_inner<'src>(
         }
     }
 
-    finish(
+    Ok(finish(
         cursor,
         source,
         start,
@@ -564,7 +571,7 @@ fn scan_inner<'src>(
         kind,
         radix,
         digit_count,
-    )
+    ))
 }
 
 fn consume_required_radix_digits(
@@ -576,9 +583,21 @@ fn consume_required_radix_digits(
     start: CursorPosition,
     start_offset: usize,
 ) -> Result<(), NumberError> {
-    if !cursor
+    // A separator straight after the prefix (`0x_FF`) is a misplaced
+    // separator, not a missing digit run.
+    if cursor.peek() == Some('_') {
+        return Err(error_at(
+            cursor,
+            NumberErrorKind::InvalidDigitSeparator,
+            start,
+            start_offset,
+            *digit_count,
+        ));
+    }
+
+    if cursor
         .peek()
-        .is_some_and(|ch| digit_value(ch).is_some_and(|d| d < radix))
+        .is_none_or(|ch| digit_value(ch).is_none_or(|d| d >= radix))
     {
         return Err(error_at(
             cursor,
@@ -634,6 +653,17 @@ fn consume_required_exponent(
 
     if cursor.peek().is_some_and(|ch| matches!(ch, '+' | '-')) {
         cursor.consume();
+    }
+
+    // `1e_2` has a misplaced separator rather than a missing exponent.
+    if cursor.peek() == Some('_') {
+        return Err(error_at(
+            cursor,
+            NumberErrorKind::InvalidDigitSeparator,
+            start,
+            start_offset,
+            *digit_count,
+        ));
     }
 
     if !cursor.peek().is_some_and(|ch| ch.is_ascii_digit()) {
@@ -722,7 +752,7 @@ fn consume_digit_sequence(
     Ok(())
 }
 
-fn finish<'src>(
+const fn finish<'src>(
     cursor: &Cursor<'src>,
     source: &'src str,
     start: CursorPosition,
@@ -730,15 +760,15 @@ fn finish<'src>(
     kind: NumberKind,
     radix: Option<IntegerRadix>,
     digit_count: usize,
-) -> Result<Option<NumberLiteral<'src>>, NumberError> {
+) -> Option<NumberLiteral<'src>> {
     let end = cursor.position();
     let end_offset = cursor.byte_offset();
 
     if end_offset == start_offset {
-        return Ok(None);
+        return None;
     }
 
-    Ok(Some(NumberLiteral::new(
+    Some(NumberLiteral::new(
         source,
         start_offset..end_offset,
         start,
@@ -746,10 +776,10 @@ fn finish<'src>(
         kind,
         radix,
         digit_count,
-    )))
+    ))
 }
 
-fn error_at(
+const fn error_at(
     cursor: &Cursor<'_>,
     kind: NumberErrorKind,
     start: CursorPosition,

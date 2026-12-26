@@ -545,6 +545,7 @@ fn empty_source_is_not_an_identifier_and_does_not_advance_cursor() {
 fn identifiers_are_deterministic_for_identical_source() {
     let source = "alpha λ变量42 e\u{0301} custom_operation";
 
+    #[allow(clippy::items_after_statements, reason = "a helper local to this test")]
     fn collect(source: &str) -> Vec<(String, usize, usize)> {
         let mut cursor = Cursor::new(source);
         let mut found = Vec::new();

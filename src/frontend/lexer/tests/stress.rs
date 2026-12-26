@@ -434,7 +434,7 @@ fn repeated_scans_of_large_input_are_observationally_identical() {
     for index in 0..1_024usize {
         use core::fmt::Write as _;
 
-        writeln!(&mut source, "register_{index} 0x{:X} \"λ_{index}\"", index)
+        writeln!(&mut source, "register_{index} 0x{index:X} \"λ_{index}\"")
             .expect("writing to a String must succeed");
     }
 
@@ -630,9 +630,10 @@ fn malformed_string_failure_is_repeatable() {
 #[test]
 fn initial_bom_policy_is_enforced_consistently() {
     let source = "\u{FEFF}identifier";
-    let mut config = LexerConfig::default();
-
-    config.allow_initial_bom = false;
+    let config = LexerConfig {
+        allow_initial_bom: false,
+        ..LexerConfig::default()
+    };
 
     let first = scan_all(source, config);
 
@@ -648,9 +649,10 @@ fn initial_bom_policy_is_enforced_consistently() {
 #[test]
 fn accepted_initial_bom_does_not_corrupt_following_token_spans() {
     let source = "\u{FEFF}identifier";
-    let mut config = LexerConfig::default();
-
-    config.allow_initial_bom = true;
+    let config = LexerConfig {
+        allow_initial_bom: true,
+        ..LexerConfig::default()
+    };
 
     let outcome = scan_all(source, config);
 

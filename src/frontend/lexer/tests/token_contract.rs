@@ -2,7 +2,7 @@
 
 //! Contract tests for the canonical Zamani frontend token model.
 //!
-//! File: src/frontend/lexer/tests/token_contract.rs
+//! File: `src/frontend/lexer/tests/token_contract.rs`
 //! Edition: Rust 2021
 //! Minimum Rust version: 1.97
 //! Safety: Safe Rust only.
@@ -312,11 +312,11 @@ fn core_lexical_categories_are_consistent() {
 
 #[test]
 fn token_kind_predicates_agree_with_categories() {
-    assert!(TokenKind::Identifier.is_trivia() == false);
-    assert!(TokenKind::Identifier.is_literal() == false);
-    assert!(TokenKind::Identifier.is_operator() == false);
-    assert!(TokenKind::Identifier.is_delimiter() == false);
-    assert!(TokenKind::Identifier.is_keyword() == false);
+    assert!(!TokenKind::Identifier.is_trivia());
+    assert!(!TokenKind::Identifier.is_literal());
+    assert!(!TokenKind::Identifier.is_operator());
+    assert!(!TokenKind::Identifier.is_delimiter());
+    assert!(!TokenKind::Identifier.is_keyword());
 
     assert!(TokenKind::IntegerLiteral.is_literal());
     assert!(TokenKind::Plus.is_operator());

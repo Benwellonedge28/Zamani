@@ -107,17 +107,13 @@ pub enum TokenStability {
 /// module whenever a new vendor or computational domain is introduced.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum TokenOrigin {
+    #[default]
     Core,
     Dialect(String),
     Vendor(String),
     Extension(String),
-}
-
-impl Default for TokenOrigin {
-    fn default() -> Self {
-        Self::Core
-    }
 }
 
 /// Lifecycle information that can accompany a token definition.
@@ -179,18 +175,21 @@ impl TokenMetadata {
     }
 
     /// Sets the stability classification.
-    pub fn with_stability(mut self, stability: TokenStability) -> Self {
+    #[must_use]
+    pub const fn with_stability(mut self, stability: TokenStability) -> Self {
         self.stability = stability;
         self
     }
 
     /// Sets the provenance of this token definition.
+    #[must_use]
     pub fn with_origin(mut self, origin: TokenOrigin) -> Self {
         self.origin = origin;
         self
     }
 
     /// Sets a human-readable description.
+    #[must_use]
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
@@ -200,7 +199,8 @@ impl TokenMetadata {
     ///
     /// This flag is descriptive. The scanner and the appropriate registry
     /// remain responsible for implementing contextual recognition.
-    pub fn with_contextual(mut self, contextual: bool) -> Self {
+    #[must_use]
+    pub const fn with_contextual(mut self, contextual: bool) -> Self {
         self.contextual = contextual;
         self
     }
@@ -209,12 +209,14 @@ impl TokenMetadata {
     ///
     /// Trivia may be retained for formatting and tooling while being excluded
     /// from the ordinary parser-facing stream.
-    pub fn with_parser_visible(mut self, parser_visible: bool) -> Self {
+    #[must_use]
+    pub const fn with_parser_visible(mut self, parser_visible: bool) -> Self {
         self.parser_visible = parser_visible;
         self
     }
 
     /// Sets language-version lifecycle metadata.
+    #[must_use]
     pub fn with_lifecycle(mut self, lifecycle: TokenLifecycle) -> Self {
         self.lifecycle = lifecycle;
         self
@@ -224,6 +226,10 @@ impl TokenMetadata {
     ///
     /// An empty spelling is rejected. Duplicate spellings within the same
     /// definition are harmless and are stored only once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenMetadataError`] when the spelling is empty.
     pub fn with_spelling(
         mut self,
         spelling: impl Into<String>,
@@ -241,6 +247,10 @@ impl TokenMetadata {
     }
 
     /// Adds several documented source spellings.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`TokenMetadataError`] among the spellings.
     pub fn with_spellings<I, S>(mut self, spellings: I) -> Result<Self, TokenMetadataError>
     where
         I: IntoIterator<Item = S>,
@@ -262,6 +272,10 @@ impl TokenMetadata {
     }
 
     /// Validates this metadata record independently of any registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenMetadataError`] when the record is inconsistent.
     pub fn validate(&self) -> Result<(), TokenMetadataError> {
         if self.canonical_name.trim().is_empty() {
             return Err(TokenMetadataError::EmptyCanonicalName);
@@ -321,23 +335,28 @@ impl TokenMetadata {
         Ok(())
     }
 
-    pub fn kind(&self) -> TokenKind {
+    #[must_use]
+    pub const fn kind(&self) -> TokenKind {
         self.kind
     }
 
+    #[must_use]
     pub fn canonical_name(&self) -> &str {
         &self.canonical_name
     }
 
-    pub fn category(&self) -> TokenCategory {
+    #[must_use]
+    pub const fn category(&self) -> TokenCategory {
         self.category
     }
 
-    pub fn stability(&self) -> TokenStability {
+    #[must_use]
+    pub const fn stability(&self) -> TokenStability {
         self.stability
     }
 
-    pub fn origin(&self) -> &TokenOrigin {
+    #[must_use]
+    pub const fn origin(&self) -> &TokenOrigin {
         &self.origin
     }
 
@@ -345,19 +364,23 @@ impl TokenMetadata {
         self.spellings.iter().map(String::as_str)
     }
 
+    #[must_use]
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
 
-    pub fn is_contextual(&self) -> bool {
+    #[must_use]
+    pub const fn is_contextual(&self) -> bool {
         self.contextual
     }
 
-    pub fn is_parser_visible(&self) -> bool {
+    #[must_use]
+    pub const fn is_parser_visible(&self) -> bool {
         self.parser_visible
     }
 
-    pub fn lifecycle(&self) -> &TokenLifecycle {
+    #[must_use]
+    pub const fn lifecycle(&self) -> &TokenLifecycle {
         &self.lifecycle
     }
 }
@@ -437,6 +460,7 @@ pub struct TokenMetadataRegistry {
 }
 
 impl TokenMetadataRegistry {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -444,18 +468,22 @@ impl TokenMetadataRegistry {
     /// Registers one metadata record.
     ///
     /// Registration is atomic: an error leaves the registry unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenMetadataError`] when the record is invalid or conflicts with one already registered.
     pub fn register(&mut self, metadata: TokenMetadata) -> Result<(), TokenMetadataError> {
         metadata.validate()?;
 
         if self.by_kind.contains_key(&metadata.kind) {
             return Err(TokenMetadataError::DuplicateKind {
-                canonical_name: metadata.canonical_name.clone(),
+                canonical_name: metadata.canonical_name,
             });
         }
 
         if self.by_name.contains_key(&metadata.canonical_name) {
             return Err(TokenMetadataError::DuplicateCanonicalName {
-                canonical_name: metadata.canonical_name.clone(),
+                canonical_name: metadata.canonical_name,
             });
         }
 
@@ -470,6 +498,10 @@ impl TokenMetadataRegistry {
     ///
     /// If any record is invalid or conflicts with an existing record, none
     /// of the records in this batch are committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first [`TokenMetadataError`] in the batch; nothing from the batch is registered.
     pub fn register_batch<I>(&mut self, metadata: I) -> Result<(), TokenMetadataError>
     where
         I: IntoIterator<Item = TokenMetadata>,
@@ -484,27 +516,33 @@ impl TokenMetadataRegistry {
         Ok(())
     }
 
+    #[must_use]
     pub fn get(&self, kind: TokenKind) -> Option<&TokenMetadata> {
         self.by_kind.get(&kind)
     }
 
+    #[must_use]
     pub fn get_by_name(&self, canonical_name: &str) -> Option<&TokenMetadata> {
         let kind = self.by_name.get(canonical_name)?;
         self.by_kind.get(kind)
     }
 
+    #[must_use]
     pub fn contains_kind(&self, kind: TokenKind) -> bool {
         self.by_kind.contains_key(&kind)
     }
 
+    #[must_use]
     pub fn contains_name(&self, canonical_name: &str) -> bool {
         self.by_name.contains_key(canonical_name)
     }
 
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_kind.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_kind.is_empty()
     }

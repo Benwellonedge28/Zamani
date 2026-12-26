@@ -157,6 +157,10 @@ impl QuantumLiteral {
     ///
     /// The cursor may have advanced since this literal was scanned; slicing
     /// is based on the stored absolute source positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`](super::cursor::CursorError) when the stored range does not fit `cursor`'s source.
     pub fn spelling<'src>(
         self,
         cursor: &Cursor<'src>,
@@ -198,7 +202,11 @@ pub struct QuantumLiteralError {
 }
 
 impl QuantumLiteralError {
-    fn new(kind: QuantumLiteralErrorKind, start: CursorPosition, end: CursorPosition) -> Self {
+    const fn new(
+        kind: QuantumLiteralErrorKind,
+        start: CursorPosition,
+        end: CursorPosition,
+    ) -> Self {
         Self { kind, start, end }
     }
 
@@ -239,6 +247,8 @@ impl fmt::Display for QuantumLiteralError {
 
 impl std::error::Error for QuantumLiteralError {}
 
+impl std::error::Error for QuantumLiteralErrorKind {}
+
 /// Recognizes a canonical compact quantum-state literal at the current
 /// cursor position.
 ///
@@ -251,6 +261,10 @@ impl std::error::Error for QuantumLiteralError {}
 ///
 /// This convenience function does not impose an explicit literal-size
 /// budget. Use `scan_quantum_literal_with_limit` when the caller requires one.
+///
+/// # Errors
+///
+/// Returns a [`QuantumLiteralError`] when the input starts like a quantum literal but is malformed.
 pub fn scan_quantum_literal(
     cursor: &mut Cursor<'_>,
 ) -> Result<Option<QuantumLiteral>, QuantumLiteralError> {
@@ -274,6 +288,10 @@ pub fn scan_quantum_literal(
 ///
 /// This recognizer intentionally does not classify malformed notation as a
 /// valid quantum literal.
+///
+/// # Errors
+///
+/// Returns a [`QuantumLiteralError`] when the literal is malformed or exceeds the byte budget.
 pub fn scan_quantum_literal_with_limit(
     cursor: &mut Cursor<'_>,
     byte_limit: ResourceLimit,

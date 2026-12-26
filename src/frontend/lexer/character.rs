@@ -69,7 +69,7 @@ pub struct CharacterLiteral<'src> {
 }
 
 impl<'src> CharacterLiteral<'src> {
-    fn new(
+    const fn new(
         source: &'src str,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -111,7 +111,7 @@ impl<'src> CharacterLiteral<'src> {
 
     /// Returns the literal's source length in UTF-8 bytes, delimiters included.
     #[must_use]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.byte_range.end - self.byte_range.start
     }
 
@@ -201,7 +201,7 @@ pub struct CharacterError {
 }
 
 impl CharacterError {
-    fn new(
+    const fn new(
         kind: CharacterErrorKind,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -275,6 +275,10 @@ impl std::error::Error for CharacterError {}
 ///
 /// This unlimited entry point is appropriate only when the caller's
 /// configuration intentionally leaves the literal budget unlimited.
+///
+/// # Errors
+///
+/// Returns a [`CharacterError`] when the input starts like a character literal but is malformed, for example unterminated, empty or with a bad escape.
 pub fn scan_character<'src>(
     cursor: &mut Cursor<'src>,
 ) -> Result<Option<CharacterLiteral<'src>>, CharacterError> {
@@ -293,6 +297,10 @@ pub fn scan_character<'src>(
 ///
 /// `Ok(None)` means the next character is not an apostrophe; the cursor is
 /// unchanged.
+///
+/// # Errors
+///
+/// Returns a [`CharacterError`] when the literal is malformed or exceeds `limit`.
 pub fn scan_character_with_limit<'src>(
     cursor: &mut Cursor<'src>,
     limit: ResourceLimit,
@@ -397,15 +405,12 @@ fn scan_escape(
     // Consume the backslash introducer.
     consume_checked(cursor, start, limit)?;
 
-    let escaped = match cursor.peek() {
-        Some(ch) => ch,
-        None => {
-            return Err(make_error(
-                cursor,
-                start,
-                CharacterErrorKind::IncompleteEscape,
-            ));
-        }
+    let Some(escaped) = cursor.peek() else {
+        return Err(make_error(
+            cursor,
+            start,
+            CharacterErrorKind::IncompleteEscape,
+        ));
     };
 
     consume_checked(cursor, start, limit)?;

@@ -62,7 +62,7 @@ pub struct StringLiteral<'src> {
 }
 
 impl<'src> StringLiteral<'src> {
-    fn new(
+    const fn new(
         source: &'src str,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -121,7 +121,7 @@ impl<'src> StringLiteral<'src> {
 
     /// Returns the literal's source byte length, including delimiters.
     #[must_use]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.byte_range.end - self.byte_range.start
     }
 
@@ -138,7 +138,7 @@ impl<'src> StringLiteral<'src> {
     ///
     /// An escaped character is still content.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.content_range.start == self.content_range.end
     }
 }
@@ -184,7 +184,7 @@ pub struct StringError {
 }
 
 impl StringError {
-    fn new(
+    const fn new(
         kind: StringErrorKind,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -280,6 +280,10 @@ impl std::error::Error for StringError {}
 /// [`scan_string_with_limit`] with a configured budget.
 ///
 /// Returns `Ok(None)` when the cursor is not positioned at a double quote.
+///
+/// # Errors
+///
+/// Returns a [`StringError`] when the input starts like a string but is malformed, for example unterminated or with a bad escape.
 pub fn scan_string<'src>(
     cursor: &mut Cursor<'src>,
 ) -> Result<Option<StringLiteral<'src>>, StringError> {
@@ -308,6 +312,10 @@ pub fn scan_string<'src>(
 /// The exact supported table must remain synchronized with the normative
 /// lexical specification. Unicode scalar-value validation and decoding
 /// are downstream responsibilities.
+///
+/// # Errors
+///
+/// Returns a [`StringError`] when the string is malformed or exceeds the byte budget.
 pub fn scan_string_with_limit<'src>(
     cursor: &mut Cursor<'src>,
     byte_limit: ResourceLimit,
@@ -417,16 +425,13 @@ fn consume_escape(
     start_offset: usize,
     byte_limit: ResourceLimit,
 ) -> Result<(), StringError> {
-    let escape = match cursor.peek() {
-        Some(ch) => ch,
-        None => {
-            return Err(error_at(
-                cursor,
-                StringErrorKind::IncompleteEscape,
-                start,
-                start_offset,
-            ));
-        }
+    let Some(escape) = cursor.peek() else {
+        return Err(error_at(
+            cursor,
+            StringErrorKind::IncompleteEscape,
+            start,
+            start_offset,
+        ));
     };
 
     cursor.consume();
@@ -531,7 +536,7 @@ fn consume_unicode_escape(
     }
 }
 
-fn is_forbidden_raw_character(ch: char) -> bool {
+const fn is_forbidden_raw_character(ch: char) -> bool {
     // Ordinary strings do not contain raw line breaks or control characters.
     // Escaped spellings may represent such values and are decoded later.
     ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}')
@@ -567,7 +572,7 @@ fn check_byte_budget(
     }
 }
 
-fn error_at(
+const fn error_at(
     cursor: &Cursor<'_>,
     kind: StringErrorKind,
     start: CursorPosition,

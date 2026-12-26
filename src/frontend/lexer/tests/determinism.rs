@@ -151,17 +151,17 @@ fn scan_with(
                                 message: String::from("scanner emitted a token after explicit EOF"),
                             }
                         }
-                        Err(error) => failed_outcome(tokens, error),
+                        Err(error) => failed_outcome(tokens, &error),
                     };
                 }
             }
             Ok(None) => return ScanOutcome::Complete(tokens),
-            Err(error) => return failed_outcome(tokens, error),
+            Err(error) => return failed_outcome(tokens, &error),
         }
     }
 }
 
-fn failed_outcome(tokens: Vec<TokenSnapshot>, error: ScannerError) -> ScanOutcome {
+fn failed_outcome(tokens: Vec<TokenSnapshot>, error: &ScannerError) -> ScanOutcome {
     ScanOutcome::Failed {
         tokens,
         kind: error.kind(),
@@ -361,12 +361,12 @@ fn skipped_trivia_does_not_change_the_spelling_of_remaining_tokens() {
 
     let plain_tokens = match plain {
         ScanOutcome::Complete(tokens) => tokens,
-        other => panic!("unexpected scan result: {other:?}"),
+        other @ ScanOutcome::Failed { .. } => panic!("unexpected scan result: {other:?}"),
     };
 
     let comment_tokens = match with_comments {
         ScanOutcome::Complete(tokens) => tokens,
-        other => panic!("unexpected scan result: {other:?}"),
+        other @ ScanOutcome::Failed { .. } => panic!("unexpected scan result: {other:?}"),
     };
 
     let plain_spellings: Vec<_> = plain_tokens

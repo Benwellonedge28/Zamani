@@ -807,7 +807,7 @@ fn resource_limits_distinguish_unlimited_and_bounded_policies() {
     assert!(unlimited.permits(usize::MAX));
 
     assert!(bounded.is_bounded());
-    assert_eq!(bounded.bound().map(|value| value.get()), Some(4));
+    assert_eq!(bounded.bound().map(std::num::NonZero::get), Some(4));
     assert!(bounded.permits(4));
     assert!(!bounded.permits(5));
     assert!(bounded.is_exceeded_by(5));

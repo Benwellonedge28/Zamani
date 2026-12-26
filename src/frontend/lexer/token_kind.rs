@@ -446,79 +446,78 @@ impl TokenKind {
     #[must_use]
     pub const fn category(self) -> TokenCategory {
         use TokenCategory as C;
-        use TokenKind as K;
 
         match self {
-            K::Identifier => C::Identifier,
+            Self::Identifier => C::Identifier,
 
-            K::IntegerLiteral
-            | K::FloatLiteral
-            | K::StringLiteral
-            | K::CharacterLiteral
-            | K::BooleanLiteral
-            | K::QuantumLiteral
-            | K::DurationLiteral
-            | K::SizeLiteral
-            | K::HardwareLiteral
-            | K::MtsLiteral => C::Literal,
+            Self::IntegerLiteral
+            | Self::FloatLiteral
+            | Self::StringLiteral
+            | Self::CharacterLiteral
+            | Self::BooleanLiteral
+            | Self::QuantumLiteral
+            | Self::DurationLiteral
+            | Self::SizeLiteral
+            | Self::HardwareLiteral
+            | Self::MtsLiteral => C::Literal,
 
-            K::Annotation | K::NanoAnnotation => C::Annotation,
+            Self::Annotation | Self::NanoAnnotation => C::Annotation,
 
-            K::LineComment | K::BlockComment => C::Comment,
+            Self::LineComment | Self::BlockComment => C::Comment,
 
-            K::Whitespace | K::Newline => C::Whitespace,
+            Self::Whitespace | Self::Newline => C::Whitespace,
 
-            K::LeftParen
-            | K::RightParen
-            | K::LeftBrace
-            | K::RightBrace
-            | K::LeftBracket
-            | K::RightBracket => C::Delimiter,
+            Self::LeftParen
+            | Self::RightParen
+            | Self::LeftBrace
+            | Self::RightBrace
+            | Self::LeftBracket
+            | Self::RightBracket => C::Delimiter,
 
-            K::Comma
-            | K::Dot
-            | K::Semicolon
-            | K::Colon
-            | K::DoubleColon
-            | K::At
-            | K::Hash
-            | K::Dollar
-            | K::Question
-            | K::Tilde => C::Punctuation,
+            Self::Comma
+            | Self::Dot
+            | Self::Semicolon
+            | Self::Colon
+            | Self::DoubleColon
+            | Self::At
+            | Self::Hash
+            | Self::Dollar
+            | Self::Question
+            | Self::Tilde => C::Punctuation,
 
-            K::Plus
-            | K::Minus
-            | K::Star
-            | K::Slash
-            | K::Modulo
-            | K::Assign
-            | K::PlusAssign
-            | K::MinusAssign
-            | K::StarAssign
-            | K::SlashAssign
-            | K::ModuloAssign
-            | K::Equals
-            | K::NotEquals
-            | K::LessThan
-            | K::LessThanOrEqual
-            | K::GreaterThan
-            | K::GreaterThanOrEqual
-            | K::LogicalAnd
-            | K::LogicalOr
-            | K::LogicalNot
-            | K::BitAnd
-            | K::BitOr
-            | K::BitXor
-            | K::BitNot
-            | K::LeftShift
-            | K::RightShift
-            | K::Range
-            | K::RangeInclusive
-            | K::ThinArrow
-            | K::FatArrow => C::Operator,
+            Self::Plus
+            | Self::Minus
+            | Self::Star
+            | Self::Slash
+            | Self::Modulo
+            | Self::Assign
+            | Self::PlusAssign
+            | Self::MinusAssign
+            | Self::StarAssign
+            | Self::SlashAssign
+            | Self::ModuloAssign
+            | Self::Equals
+            | Self::NotEquals
+            | Self::LessThan
+            | Self::LessThanOrEqual
+            | Self::GreaterThan
+            | Self::GreaterThanOrEqual
+            | Self::LogicalAnd
+            | Self::LogicalOr
+            | Self::LogicalNot
+            | Self::BitAnd
+            | Self::BitOr
+            | Self::BitXor
+            | Self::BitNot
+            | Self::LeftShift
+            | Self::RightShift
+            | Self::Range
+            | Self::RangeInclusive
+            | Self::ThinArrow
+            | Self::FatArrow => C::Operator,
 
-            K::Eof => C::EndOfInput,
-            K::Invalid => C::Invalid,
+            Self::Eof => C::EndOfInput,
+            Self::Invalid => C::Invalid,
 
             _ => C::Keyword,
         }
@@ -607,6 +606,10 @@ impl TokenKind {
     /// This method is exhaustive within this crate and does not infer
     /// source spelling from an enum variant.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "an exhaustive match with one arm per token kind"
+    )]
     pub const fn variant_name(self) -> &'static str {
         match self {
             Self::Identifier => "Identifier",

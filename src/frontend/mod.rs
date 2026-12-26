@@ -252,6 +252,7 @@
 // Reuse the existing AST implementation. Do not define a second Program,
 // Node, NodeId, Span, expression, statement, declaration, or type model.
 
+#[cfg(feature = "full")]
 pub mod ast {
     // Inside an inline module, `#[path]` is relative to `src/frontend/ast/`.
     #[path = "node/mod.rs"]
@@ -269,9 +270,11 @@ pub mod ast {
 pub mod lexer;
 
 /// Canonical parsing, grammar integration, recovery, and AST adaptation.
+#[cfg(feature = "full")]
 pub mod parser;
 
 /// Canonical target-independent semantic analysis.
+#[cfg(feature = "full")]
 pub mod semantic;
 
 // =============================================================================
@@ -282,9 +285,11 @@ pub mod semantic;
 // Subsystem-specific APIs remain available through their owning modules.
 
 /// Canonical source-level program type.
+#[cfg(feature = "full")]
 pub use ast::node::program::Program;
 
 /// Public semantic-analysis entry point and lifecycle contracts.
+#[cfg(feature = "full")]
 pub use semantic::{
     analyze, SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult,
     SemanticService, SemanticStatus, SEMANTIC_API_VERSION,
@@ -329,6 +334,7 @@ mod tests {
         assert_eq!(schema_version(), 1);
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn canonical_program_type_is_exported() {
         // Compile-time API check: the public Program alias must resolve to
@@ -338,6 +344,7 @@ mod tests {
         accepts_program(core::marker::PhantomData);
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn semantic_api_is_reachable_through_frontend() {
         // Compile-time API check: the public service contract remains

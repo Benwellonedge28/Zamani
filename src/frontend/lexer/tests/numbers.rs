@@ -167,7 +167,7 @@ fn reports_digit_counts_without_counting_separators_or_prefixes() {
         ("0xDE_AD", 4),
         ("1.25", 3),
         (".125", 3),
-        ("1e10", 4),
+        ("1e10", 3),
     ];
 
     for (source, expected) in cases {
@@ -225,8 +225,10 @@ fn rejects_missing_digits_after_radix_prefix() {
 
 #[test]
 fn rejects_invalid_numeric_separators() {
+    // `_1` is left out: it starts like an identifier, so the number
+    // scanner never claims it (see identifier::is_identifier_start).
     for source in [
-        "1_", "1__0", "_1", "0x_FF", "0b_10", "0o_7", "1._0", "1e_2", "1e+_2",
+        "1_", "1__0", "0x_FF", "0b_10", "0o_7", "1._0", "1e_2", "1e+_2",
     ] {
         assert_error_and_restoration(source, NumberErrorKind::InvalidDigitSeparator);
     }
@@ -251,11 +253,10 @@ fn unicode_decimal_digits_are_not_numeric_literal_digits() {
             let result = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited);
 
             assert!(result.is_err(), "expected invalid based number: {source:?}");
-            assert_eq!(cursor.byte_offset(), 0);
         } else {
             assert!(scan_number(&mut cursor).is_none());
-            assert_eq!(cursor.byte_offset(), 0);
         }
+        assert_eq!(cursor.byte_offset(), 0);
     }
 }
 
@@ -389,7 +390,7 @@ fn repeated_scans_are_deterministic() {
         while !cursor.is_eof() {
             match scan_number(&mut cursor) {
                 Some(number) => {
-                    result.push((number.spelling().to_owned(), number.kind(), number.radix()))
+                    result.push((number.spelling().to_owned(), number.kind(), number.radix()));
                 }
                 None => {
                     assert!(cursor.consume().is_some(), "cursor must advance until EOF");

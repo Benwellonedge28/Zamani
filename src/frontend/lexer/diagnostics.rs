@@ -569,7 +569,7 @@ pub struct DiagnosticBag {
 impl DiagnosticBag {
     /// Creates an empty bag using an explicit retention policy.
     #[must_use]
-    pub fn new(limit: ResourceLimit) -> Self {
+    pub const fn new(limit: ResourceLimit) -> Self {
         Self {
             limit,
             diagnostics: Vec::new(),
@@ -580,7 +580,7 @@ impl DiagnosticBag {
 
     /// Creates an empty bag using the diagnostic budget in `LexerLimits`.
     #[must_use]
-    pub fn from_limits(limits: &LexerLimits) -> Self {
+    pub const fn from_limits(limits: &LexerLimits) -> Self {
         Self::new(limits.diagnostics)
     }
 
@@ -589,7 +589,7 @@ impl DiagnosticBag {
     /// This disables the explicit diagnostic-count budget. It does not
     /// guarantee unlimited memory or successful allocation.
     #[must_use]
-    pub fn unlimited() -> Self {
+    pub const fn unlimited() -> Self {
         Self::new(ResourceLimit::Unlimited)
     }
 
@@ -607,7 +607,7 @@ impl DiagnosticBag {
 
     /// Returns the number of retained diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
@@ -615,7 +615,7 @@ impl DiagnosticBag {
     ///
     /// A bag may be empty even if diagnostics were dropped.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -664,7 +664,12 @@ impl DiagnosticBag {
     /// The caller remains responsible for deciding whether scanning or
     /// recovery should continue after a diagnostic is dropped.
     pub fn push(&mut self, diagnostic: Diagnostic) -> PushOutcome {
-        if self.limit.is_exceeded_by(self.diagnostics.len()) {
+        // The limit bounds how many diagnostics are retained, so check the
+        // count this push would produce.
+        if self
+            .limit
+            .is_exceeded_by(self.diagnostics.len().saturating_add(1))
+        {
             return self.record_drop();
         }
 
@@ -716,16 +721,13 @@ impl DiagnosticBag {
         self.counter_overflowed = false;
     }
 
-    fn record_drop(&mut self) -> PushOutcome {
-        match self.dropped_count.checked_add(1) {
-            Some(count) => {
-                self.dropped_count = count;
-                PushOutcome::LimitReached
-            }
-            None => {
-                self.counter_overflowed = true;
-                PushOutcome::CounterOverflow
-            }
+    const fn record_drop(&mut self) -> PushOutcome {
+        if let Some(count) = self.dropped_count.checked_add(1) {
+            self.dropped_count = count;
+            PushOutcome::LimitReached
+        } else {
+            self.counter_overflowed = true;
+            PushOutcome::CounterOverflow
         }
     }
 }
@@ -749,6 +751,13 @@ impl IntoIterator for DiagnosticBag {
     }
 }
 
+impl DiagnosticBag {
+    /// Iterates over the retained diagnostics in insertion order.
+    pub fn iter(&self) -> core::slice::Iter<'_, Diagnostic> {
+        self.diagnostics.iter()
+    }
+}
+
 impl<'a> IntoIterator for &'a DiagnosticBag {
     type Item = &'a Diagnostic;
     type IntoIter = core::slice::Iter<'a, Diagnostic>;
@@ -768,14 +777,9 @@ mod tests {
     use crate::frontend::lexer::span::Span;
 
     fn span(start: usize, end: usize) -> Span {
-        let source = "abcdefghij";
-        let mut cursor = Cursor::new(source);
-        let start_position = cursor
-            .position_at(start)
-            .expect("start must be a valid source boundary");
-        let end_position = cursor
-            .position_at(end)
-            .expect("end must be a valid source boundary");
+        // Positions in a single-line ASCII source: byte n is line 1, column n + 1.
+        let start_position = CursorPosition::new(start, 1, start + 1);
+        let end_position = CursorPosition::new(end, 1, end + 1);
         Span::try_new(start_position, end_position).expect("valid span")
     }
 
@@ -1094,7 +1098,7 @@ mod tests {
             "string",
         ));
 
-        let codes: Vec<_> = bag.iter().map(Diagnostic::code).collect();
+        let codes: Vec<_> = bag.diagnostics().iter().map(Diagnostic::code).collect();
 
         assert_eq!(
             codes,

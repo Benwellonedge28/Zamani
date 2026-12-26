@@ -16,9 +16,9 @@
 //! - grammar/grammar.md
 //!
 //! Implementation under test:
-//! - src/frontend/lexer/operator_registry.rs
-//! - src/frontend/lexer/token_kind.rs
-//! - src/frontend/lexer/token_metadata.rs
+//! - `src/frontend/lexer/operator_registry.rs`
+//! - `src/frontend/lexer/token_kind.rs`
+//! - `src/frontend/lexer/token_metadata.rs`
 //!
 //! Integration:
 //! Register this module in src/frontend/lexer/tests/mod.rs:
@@ -58,7 +58,7 @@ fn definition(spelling: &str, kind: TokenKind) -> OperatorDefinition {
 }
 
 /// Construct a registry containing the operator spellings currently
-/// representable by the canonical Rust TokenKind model.
+/// representable by the canonical Rust `TokenKind` model.
 ///
 /// This is intentionally not a replacement for the normative grammar
 /// catalog. The grammar contains additional spellings whose canonical token
@@ -160,7 +160,10 @@ fn every_supported_operator_kind_is_classified_as_an_operator() {
 #[test]
 fn supported_operator_catalog_has_no_duplicate_spellings() {
     let registry = supported_operator_registry();
-    let spellings: Vec<&str> = registry.iter().map(|entry| entry.spelling()).collect();
+    let spellings: Vec<&str> = registry
+        .iter()
+        .map(super::super::operator_registry::OperatorDefinition::spelling)
+        .collect();
 
     let mut unique = spellings.clone();
     unique.sort_unstable();
@@ -250,7 +253,8 @@ fn inclusive_range_wins_over_exclusive_range_and_dot_prefixes() {
 
     assert_match(&registry, "..upper", "..", TokenKind::Range);
 
-    assert_match(&registry, ".", "..", TokenKind::Range);
+    // A lone `.` is punctuation, so no operator claims it.
+    assert!(registry.match_prefix(".").is_none());
 }
 
 #[test]
@@ -420,7 +424,10 @@ fn registration_order_does_not_change_maximal_munch() {
 fn iteration_uses_deterministic_spelling_order() {
     let registry = supported_operator_registry();
 
-    let spellings: Vec<&str> = registry.iter().map(|entry| entry.spelling()).collect();
+    let spellings: Vec<&str> = registry
+        .iter()
+        .map(super::super::operator_registry::OperatorDefinition::spelling)
+        .collect();
 
     let mut sorted = spellings.clone();
     sorted.sort_unstable();

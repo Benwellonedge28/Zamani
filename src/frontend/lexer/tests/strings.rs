@@ -27,7 +27,7 @@
 //!
 //!     mod strings;
 //!
-//! The tests exercise string.rs and its Cursor and ResourceLimit contracts.
+//! The tests exercise string.rs and its Cursor and `ResourceLimit` contracts.
 //! They do not duplicate scanning logic or introduce a second string grammar.
 
 use crate::frontend::lexer::config::ResourceLimit;
@@ -117,7 +117,7 @@ fn preserves_content_without_decoding_or_normalizing() {
         (r#""plain text""#, "plain text"),
         (r#""line\nnext""#, r"line\nnext"),
         (r#""tab\tend""#, r"tab\tend"),
-        (r#""quote: \""#, r#"quote: \"#),
+        (r#""quote: \"""#, r#"quote: \""#),
         (r#""backslash: \\""#, r"backslash: \\"),
         (r#""unicode: \u03BB""#, r"unicode: \u03BB"),
         (r#""unicode: \u{03BB}""#, r"unicode: \u{03BB}"),
@@ -338,6 +338,8 @@ fn scans_one_string_and_leaves_following_source_untouched() {
     assert_eq!(first.spelling(), "\"first\"");
     assert_eq!(cursor.remaining(), " next \"second\"");
 
+    cursor.consume_while(char::is_whitespace);
+    assert!(cursor.consume_str("next"));
     cursor.consume_while(char::is_whitespace);
 
     let next = scan_string(&mut cursor)

@@ -133,7 +133,7 @@ impl WhitespaceScan {
 /// this function aligned with the Unicode whitespace definition adopted by
 /// the language specification and ANTLR grammar.
 #[must_use]
-pub fn is_whitespace(ch: char) -> bool {
+pub const fn is_whitespace(ch: char) -> bool {
     ch.is_whitespace()
 }
 
