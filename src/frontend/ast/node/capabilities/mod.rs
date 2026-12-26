@@ -519,6 +519,10 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+pub mod capability;
+pub mod capability_annotation;
+pub mod capability_kind;
+
 use std::fmt;
 
 // =============================================================================

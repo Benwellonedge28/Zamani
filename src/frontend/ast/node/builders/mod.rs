@@ -680,7 +680,6 @@ pub use expression_builder::{
 pub use program_builder::{
     ProgramBuilder,
     ProgramBuilderError,
-    ProgramBuilderResult,
 };
 
 pub use statement_builder::{

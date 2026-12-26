@@ -627,7 +627,7 @@ impl BlockExpression {
 mod tests {
     use super::*;
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
+    use crate::frontend::ast::node::source::source_id::SourceId;
 
     fn test_span() -> Span {
         Span::new(SourceId::new(1), 0, 10)

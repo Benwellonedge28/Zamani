@@ -383,7 +383,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
+use super::super::types::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 
 // =============================================================================
 // Schema

@@ -347,7 +347,7 @@ use super::super::node::Node;
 use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
 use super::super::source::Span;
-use super::traversal::walk::{
+use super::super::traversal::walk::{
     walk_with_config,
     AstWalkProvider,
     WalkConfig,
@@ -355,7 +355,7 @@ use super::traversal::walk::{
     WalkResult,
     WalkStatistics,
 };
-use super::visitors::visitor::{AstVisitor, VisitControl};
+use super::super::visitors::visitor::{AstVisitor, VisitControl};
 
 // ============================================================================
 // Public configuration

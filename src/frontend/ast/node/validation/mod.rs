@@ -710,8 +710,8 @@ pub mod structural;
 // Validation error model.
 pub use validation_error::{
     ValidationError,
+    ValidationContext,
     ValidationErrorCode,
-    ValidationErrorContext,
     ValidationErrorKind,
     ValidationResult,
 };

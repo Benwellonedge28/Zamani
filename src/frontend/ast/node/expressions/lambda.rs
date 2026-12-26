@@ -506,7 +506,7 @@ use crate::frontend::ast::node::{
     node_id::NodeId,
     node_kind::{CoreNodeKind, NodeKind},
 };
-use crate::frontend::ast::source::Span;
+use crate::frontend::ast::node::source::Span;
 
 /// Stable logical schema identifier for this node contract.
 ///
@@ -1140,7 +1140,7 @@ mod tests {
 
     use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
+    use crate::frontend::ast::node::source::source_id::SourceId;
 
     fn span() -> Span {
         Span::new(SourceId::new(1), 0, 10)

@@ -1333,7 +1333,7 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::new(crate::frontend::ast::source::SourceId::new(1), 0, 10)
+        Span::new(crate::frontend::ast::node::source::SourceId::new(1), 0, 10)
     }
 
     #[test]

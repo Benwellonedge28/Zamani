@@ -174,6 +174,11 @@
 //!
 //! This module contains no `unsafe` code.
 
+pub mod fold;
+pub mod visitor;
+pub mod visitor_mut;
+pub mod walk;
+
 use core::fmt;
 use core::marker::PhantomData;
 

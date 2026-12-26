@@ -381,15 +381,19 @@
 //!
 //! No `unsafe` code is used.
 
+pub mod effect;
+pub mod effect_annotation;
+pub mod effect_kind;
+
 use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::super::metadata::NodeMetadata;
-use super::super::node::{AstNode, Node};
-use super::super::node_id::NodeId;
-use super::super::node_kind::{CoreNodeKind, NodeKind};
-use super::super::source::Span;
+use super::metadata::NodeMetadata;
+use super::node::{AstNode, Node};
+use super::node_id::NodeId;
+use super::node_kind::{CoreNodeKind, NodeKind};
+use super::source::Span;
 
 /// Schema version for the source-level effect AST contract.
 ///

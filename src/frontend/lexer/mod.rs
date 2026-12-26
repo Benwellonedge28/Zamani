@@ -222,8 +222,8 @@ pub use cursor::{Cursor, CursorPosition};
 
 /// Canonical lexical diagnostics.
 pub use diagnostics::{
+    Diagnostic,
     DiagnosticSeverity,
-    LexicalDiagnostic,
 };
 
 /// Canonical token representation and channel.

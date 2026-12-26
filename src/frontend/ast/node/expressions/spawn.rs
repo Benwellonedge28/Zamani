@@ -867,7 +867,7 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
+    use crate::frontend::ast::node::source::source_id::SourceId;
 
     fn node_id(value: u64) -> NodeId {
         NodeId::new(value).expect("test NodeId must be non-zero")

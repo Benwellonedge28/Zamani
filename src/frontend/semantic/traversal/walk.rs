@@ -127,7 +127,7 @@ use crate::frontend::ast::node::traversal::walk::{
     WalkError,
     WalkStatistics,
 };
-use crate::frontend::ast::visitors::visitor::AstVisitor;
+use crate::frontend::ast::node::visitors::visitor::AstVisitor;
 
 // =============================================================================
 // Public semantic traversal contract

@@ -1174,7 +1174,7 @@ mod tests {
 
     fn span() -> Span {
         Span::new(
-            crate::frontend::ast::source::SourceId::new(1),
+            crate::frontend::ast::node::source::SourceId::new(1),
             10,
             15,
         )

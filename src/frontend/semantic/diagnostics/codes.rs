@@ -676,6 +676,18 @@ pub struct BuiltinDiagnosticMetadata {
     pub summary: &'static str,
 }
 
+/// Construct one row in the built-in metadata table.
+macro_rules! metadata {
+    ($code:literal, $category:ident, $severity:ident, $summary:literal) => {
+        BuiltinDiagnosticMetadata {
+            code: $code,
+            category: DiagnosticCategory::$category,
+            severity: DiagnosticSeverity::$severity,
+            summary: $summary,
+        }
+    };
+}
+
 /// Canonical built-in metadata table.
 ///
 /// Keep identifiers unique. Existing identifiers must not be repurposed.
@@ -737,17 +749,6 @@ pub const BUILTIN_DIAGNOSTICS: &[BuiltinDiagnosticMetadata] = &[
     metadata!("ZM-SEM-INTERNAL-003", Internal, Fatal, "Implementation unavailable"),
 ];
 
-/// Construct one row in the built-in metadata table.
-macro_rules! metadata {
-    ($code:literal, $category:ident, $severity:ident, $summary:literal) => {
-        BuiltinDiagnosticMetadata {
-            code: $code,
-            category: DiagnosticCategory::$category,
-            severity: DiagnosticSeverity::$severity,
-            summary: $summary,
-        }
-    };
-}
 
 fn validate_code(value: &str) -> Result<(), DiagnosticCodeError> {
     if value.is_empty() {

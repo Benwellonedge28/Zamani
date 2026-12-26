@@ -183,7 +183,7 @@ use super::super::{
     node::Node,
     node_id::NodeId,
 };
-use crate::frontend::ast::source::Span;
+use crate::frontend::ast::node::source::Span;
 
 /// A native Zamani literal expression.
 ///
@@ -720,7 +720,7 @@ impl std::error::Error for LiteralStructureError {}
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::source::{source_id::SourceId, Span};
+    use crate::frontend::ast::node::source::{source_id::SourceId, Span};
 
     fn span() -> Span {
         Span::new(SourceId::new(1), 0, 1)

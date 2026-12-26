@@ -490,6 +490,9 @@
 ///
 /// All structural AST walking should use this implementation rather than
 /// creating another recursive or domain-specific walker.
+pub mod children;
+pub mod postorder;
+pub mod preorder;
 pub mod walk;
 
 // =============================================================================
@@ -500,7 +503,7 @@ pub mod walk;
 ///
 /// Re-exported from [`walk`] so consumers do not need to depend on the
 /// implementation file's internal path.
-pub use walk::AstNodeProvider;
+pub use walk::AstWalkProvider;
 
 /// Canonical cancellation interface.
 ///
@@ -532,7 +535,7 @@ pub use walk::WalkStatistics;
 pub use walk::walk;
 
 /// Convenience API for walking an AST and obtaining traversal statistics.
-pub use walk::walk_statistics;
+pub use walk::{walk_with_config, walk_with_config_and_cancellation};
 
 // =============================================================================
 // Compile-time architectural invariants

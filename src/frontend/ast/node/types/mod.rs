@@ -346,14 +346,14 @@ pub use type_expr::{
 // The canonical `TypeExpr` above remains the single source of truth.
 
 pub use array::ArrayType;
-pub use bounds::TypeBound;
+pub use bounds::TypeBounds;
 pub use function::FunctionType;
 pub use generic::GenericType;
 pub use named::NamedType;
 pub use never::NeverType;
 pub use optional::OptionalType;
 pub use pointer::PointerType;
-pub use primitive::PrimitiveType;
+pub use primitive::{FloatType, IntegerType, PrimitiveType};
 pub use reference::ReferenceType;
 pub use result::ResultType;
 pub use slice::SliceType;

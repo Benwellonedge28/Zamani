@@ -617,7 +617,7 @@ impl fmt::Display for WhileStatement {
 mod tests {
     use super::*;
     use crate::frontend::ast::node::metadata::NodeMetadata;
-    use crate::frontend::ast::source::Span;
+    use crate::frontend::ast::node::source::Span;
 
     fn node(id: u64) -> Node {
         Node::without_metadata(

@@ -38,7 +38,7 @@
 //! # Integration contract
 //!
 //! - `super::super::token_cursor::TokenCursor` is the canonical token cursor.
-//! - `super::super::error::ParserError` and `ParserErrorKind` are the canonical
+//! - `super::super::error::ParseError` and `ParserErrorKind` are the canonical
 //!   parser error types.
 //! - `crate::frontend::lexer::token_kind::TokenKind` is the canonical token
 //!   vocabulary.
@@ -92,7 +92,7 @@
 //! loop in an enclosing block or source-item parser. It does not replace the
 //! cursor's token-stream validation or the session's resource accounting.
 
-use super::super::error::{ParseErrorKind, ParserError};
+use super::super::error::{ParseErrorKind, ParseError};
 use super::super::token_cursor::TokenCursor;
 use crate::frontend::lexer::token_kind::TokenKind;
 
@@ -128,74 +128,74 @@ pub trait StatementGrammar<'tokens, 'src> {
     fn parse_local_declaration(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse an `if` statement.
     fn parse_if_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `for` statement.
     fn parse_for_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `while` statement.
     fn parse_while_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse an unconditional or conditionally terminated loop.
     fn parse_loop_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `match` statement.
     fn parse_match_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `return` statement.
     fn parse_return_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `break` statement.
     fn parse_break_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `continue` statement.
     fn parse_continue_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `try` statement or expression form permitted in statement
     /// position by the active grammar.
     fn parse_try_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `throw` statement.
     fn parse_throw_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a `yield` statement.
     fn parse_yield_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a task or actor spawn statement.
     ///
@@ -204,7 +204,7 @@ pub trait StatementGrammar<'tokens, 'src> {
     fn parse_spawn_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Parse a statement block.
     ///
@@ -213,7 +213,7 @@ pub trait StatementGrammar<'tokens, 'src> {
     fn parse_block_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Determine whether a token can begin an expression in the active
     /// grammar and language edition.
@@ -226,7 +226,7 @@ pub trait StatementGrammar<'tokens, 'src> {
     fn parse_expression_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 
     /// Determine whether a registered domain production can parse the current
     /// token as a statement.
@@ -246,7 +246,7 @@ pub trait StatementGrammar<'tokens, 'src> {
     fn parse_domain_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
-    ) -> Result<Self::Statement, ParserError>;
+    ) -> Result<Self::Statement, ParseError>;
 }
 
 /// Parse exactly one statement production.
@@ -274,13 +274,13 @@ pub trait StatementGrammar<'tokens, 'src> {
 pub fn parse_statement<'tokens, 'src, G>(
     grammar: &mut G,
     cursor: &mut TokenCursor<'tokens, 'src>,
-) -> Result<G::Statement, ParserError>
+) -> Result<G::Statement, ParseError>
 where
     G: StatementGrammar<'tokens, 'src>,
 {
     let (kind, before) = {
         let token = cursor.current().ok_or_else(|| {
-            ParserError::new(
+            ParseError::new(
                 ParseErrorKind::InternalInvariant {
                     message: String::from(
                         "statement parser has no current token",
@@ -297,7 +297,7 @@ where
 
     if kind == TokenKind::Eof {
         let token = cursor.current().ok_or_else(|| {
-            ParserError::new(
+            ParseError::new(
                 ParseErrorKind::InternalInvariant {
                     message: String::from(
                         "EOF token disappeared during statement dispatch",
@@ -308,7 +308,7 @@ where
             )
         })?;
 
-        return Err(ParserError::at_token(
+        return Err(ParseError::at_token(
             ParseErrorKind::UnexpectedToken {
                 found: Some(String::from("EOF")),
                 expected: vec![String::from("statement")],
@@ -370,7 +370,7 @@ where
 
         _ => {
             let token = cursor.current().ok_or_else(|| {
-                ParserError::new(
+                ParseError::new(
                     ParseErrorKind::InternalInvariant {
                         message: String::from(
                             "current token disappeared during error reporting",
@@ -381,7 +381,7 @@ where
                 )
             })?;
 
-            return Err(ParserError::at_token(
+            return Err(ParseError::at_token(
                 ParseErrorKind::UnexpectedToken {
                     found: Some(format!("{:?}", token.kind())),
                     expected: vec![String::from("statement")],
@@ -405,7 +405,7 @@ where
             .current_span()
             .unwrap_or_else(|_| empty_span());
 
-        return Err(ParserError::new(
+        return Err(ParseError::new(
             ParseErrorKind::InternalInvariant {
                 message: format!(
                     "statement production returned success without \

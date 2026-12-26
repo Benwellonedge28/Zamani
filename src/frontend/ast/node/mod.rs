@@ -590,7 +590,9 @@ pub mod domains;
 pub mod effects;
 pub mod expressions;
 pub mod generics;
+pub mod paths;
 pub mod patterns;
+pub mod program;
 pub mod resources;
 pub mod statements;
 pub mod types;
@@ -638,7 +640,8 @@ pub use node::{
     AstNode,
     Node,
     NodeDiagnosticSummary,
-    NodeRef,
+    NodeValidationError,
+    validate_node,
 };
 
 pub use node_id::{
@@ -663,6 +666,7 @@ pub use source::{
     SourceOffset,
     SourceOrigin,
     Span,
+    SpanError,
 };
 
 // =============================================================================
