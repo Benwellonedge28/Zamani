@@ -53,11 +53,6 @@ name = "run_ir_exporter_test"
 path = "src/bin/run_ir_exporter_test.rs"
 required-features = ["full"]
 
-[[bin]]
-name = "test_parser"
-path = "src/bin/test_parser.rs"
-required-features = ["full"]
-
 [lib]
 name = "zamani_compiler"
 path = "src/lib.rs"
@@ -80,7 +75,6 @@ full = []
 omniversal = []
 
 [dependencies]
-antlr-rust = "0.3.0-beta"
 lazy_static = "1.4.0"
 unicode-general-category = "1"  # Unicode identifier classes for src/frontend/lexer/identifier.rs
 serde = { version = "1.0", features = ["derive", "rc"] }
