@@ -594,7 +594,6 @@ pub mod capabilities;
 pub mod declarations;
 pub mod domains;
 pub mod effects;
-#[cfg(feature = "full")]
 pub mod expressions;
 pub mod generics;
 pub mod paths;

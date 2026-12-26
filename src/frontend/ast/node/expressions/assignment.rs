@@ -400,7 +400,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM ASTs.
+//! - `OpenQASM` ASTs.
 //!
 //! ## Integration contract
 //!
@@ -614,6 +614,10 @@ impl CompoundOperator {
     /// Validates the source-level structure of the operator identity.
     ///
     /// This does not resolve the operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] in these cases: extension operator namespace is empty; extension operator name is empty.
     pub fn validate(&self) -> Result<(), AssignmentValidationError> {
         if let Self::Extension { namespace, name } = self {
             if namespace.trim().is_empty() {
@@ -640,6 +644,20 @@ pub enum AssignmentKind {
 }
 
 impl AssignmentKind {
+    /// Validates a compound operator's identity; a simple assignment has
+    /// nothing to check.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] when an extension operator
+    /// has an empty namespace or name.
+    pub fn validate(&self) -> Result<(), AssignmentValidationError> {
+        match self {
+            Self::Simple => Ok(()),
+            Self::Compound(operator) => operator.validate(),
+        }
+    }
+
     /// Returns `true` for ordinary assignment.
     #[must_use]
     pub const fn is_simple(&self) -> bool {
@@ -692,7 +710,7 @@ impl AssignmentExpression {
     /// This constructor establishes the canonical
     /// `CoreNodeKind::Assignment` classification.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -718,7 +736,7 @@ impl AssignmentExpression {
     /// The operator remains a source-level identity. Its semantic meaning is
     /// resolved later.
     #[must_use]
-    pub fn new_compound(
+    pub const fn new_compound(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -751,7 +769,12 @@ impl AssignmentExpression {
     /// This constructor is useful when the parser or AST builder already owns
     /// construction of the common node.
     #[must_use]
-    pub fn from_node(node: Node, target: NodeId, value: NodeId, kind: AssignmentKind) -> Self {
+    pub const fn from_node(
+        node: Node,
+        target: NodeId,
+        value: NodeId,
+        kind: AssignmentKind,
+    ) -> Self {
         Self {
             node,
             target,
@@ -771,37 +794,37 @@ impl AssignmentExpression {
     /// Only common metadata/span/kind infrastructure is exposed by `Node`;
     /// semantic state is never stored here.
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the AST node kind.
     #[must_use]
-    pub fn node_kind(&self) -> &NodeKind {
+    pub const fn node_kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source metadata.
     #[must_use]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -867,6 +890,10 @@ impl AssignmentExpression {
     ///
     /// Existence of `target` and `value` in the graph is validated by the
     /// graph-level AST validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] in these cases: the common AST node is not classified as an assignment; the assignment refers to itself as its target; the assignment refers to itself as its value; target and value are the same AST node.
     pub fn validate_structure(&self) -> Result<(), AssignmentValidationError> {
         if self.node.kind() != &NodeKind::core(CoreNodeKind::Assignment) {
             return Err(AssignmentValidationError::InvalidNodeKind {
@@ -895,6 +922,10 @@ impl AssignmentExpression {
     ///
     /// The current policy is intentionally small because assignment has no
     /// variable-sized structural collections.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] when a structural invariant does not hold.
     pub fn validate_with_policy(
         &self,
         _policy: AssignmentValidationPolicy,

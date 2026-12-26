@@ -415,6 +415,9 @@ pub enum CoreNodeKind {
     /// Match expression.
     MatchExpression,
 
+    /// One arm of a match expression.
+    MatchArm,
+
     /// Loop expression.
     LoopExpression,
 
@@ -552,6 +555,7 @@ impl CoreNodeKind {
             Self::ConditionalExpression => "conditional-expression",
             Self::BlockExpression => "block-expression",
             Self::MatchExpression => "match-expression",
+            Self::MatchArm => "match-arm",
             Self::LoopExpression => "loop-expression",
             Self::LambdaExpression => "lambda-expression",
             Self::AwaitExpression => "await-expression",
@@ -631,6 +635,7 @@ impl CoreNodeKind {
             | Self::ConditionalExpression
             | Self::BlockExpression
             | Self::MatchExpression
+            | Self::MatchArm
             | Self::LoopExpression
             | Self::LambdaExpression
             | Self::AwaitExpression

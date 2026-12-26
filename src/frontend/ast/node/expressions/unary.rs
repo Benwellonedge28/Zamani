@@ -29,7 +29,7 @@
 //! - perform resource allocation;
 //! - contain physical qubit IDs;
 //! - contain classical/quantum hardware identifiers;
-//! - depend on QIR, LLVM, MLIR, OpenQASM, or target IRs.
+//! - depend on QIR, LLVM, MLIR, `OpenQASM`, or target IRs.
 //!
 //! Operator semantics are resolved after parsing by semantic analysis.
 //!
@@ -90,7 +90,10 @@ use thiserror::Error;
 
 use crate::frontend::ast::node::source::Span;
 use crate::frontend::ast::node::{
-    metadata::NodeMetadata, node::Node, node_id::NodeId, node_kind::NodeKind,
+    metadata::NodeMetadata,
+    node::Node,
+    node_id::NodeId,
+    node_kind::{CoreNodeKind, NodeKind},
 };
 
 use super::expression::Expression;
@@ -168,7 +171,7 @@ impl UnaryExpression {
         }
 
         Ok(Self {
-            node: Node::new(id, span),
+            node: Node::without_metadata(id, NodeKind::core(CoreNodeKind::UnaryExpression), span),
             operator,
             operand: Box::new(operand),
         })
@@ -178,6 +181,10 @@ impl UnaryExpression {
     ///
     /// This is equivalent to [`Self::try_new`] followed by attaching the
     /// supplied metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnaryExpressionError`] when a structural invariant does not hold.
     pub fn try_with_metadata(
         id: NodeId,
         span: Span,
@@ -191,7 +198,8 @@ impl UnaryExpression {
     }
 
     /// Return the common AST node header.
-    pub fn node(&self) -> &Node {
+    #[must_use]
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -199,12 +207,13 @@ impl UnaryExpression {
     ///
     /// Mutation is limited to AST-level node information such as metadata.
     /// Semantic information must remain outside this node.
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Return this node's stable AST identity.
-    pub fn id(&self) -> NodeId {
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
@@ -212,12 +221,14 @@ impl UnaryExpression {
     ///
     /// The span should normally cover the operator and operand as emitted by
     /// the parser.
-    pub fn span(&self) -> Span {
-        self.node.span()
+    #[must_use]
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Return the node metadata, if present.
-    pub fn metadata(&self) -> Option<&NodeMetadata> {
+    #[must_use]
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -227,16 +238,18 @@ impl UnaryExpression {
     }
 
     /// Remove and return the node metadata.
-    pub fn take_metadata(&mut self) -> Option<NodeMetadata> {
+    pub fn take_metadata(&mut self) -> NodeMetadata {
         self.node.take_metadata()
     }
 
     /// Return the source-level operator spelling.
+    #[must_use]
     pub fn operator(&self) -> &str {
         &self.operator
     }
 
     /// Return the operand.
+    #[must_use]
     pub fn operand(&self) -> &Expression {
         self.operand.as_ref()
     }
@@ -250,21 +263,25 @@ impl UnaryExpression {
     }
 
     /// Consume this node and return its operand.
+    #[must_use]
     pub fn into_operand(self) -> Expression {
         *self.operand
     }
 
     /// Consume this node and return its operator spelling.
+    #[must_use]
     pub fn into_operator(self) -> String {
         self.operator
     }
 
     /// Consume this node and return `(operator, operand)`.
+    #[must_use]
     pub fn into_parts(self) -> (String, Expression) {
         (self.operator, *self.operand)
     }
 
     /// Consume this node and return its common AST node header.
+    #[must_use]
     pub fn into_node(self) -> Node {
         self.node
     }
@@ -273,11 +290,13 @@ impl UnaryExpression {
     ///
     /// `NodeKind` intentionally remains coarse-grained. It must not grow a
     /// separate variant for every expression/operator.
+    #[must_use]
     pub const fn node_kind(&self) -> NodeKind {
-        NodeKind::Expression
+        NodeKind::core(CoreNodeKind::UnaryExpression)
     }
 
     /// Unary expressions contain exactly one child expression.
+    #[must_use]
     pub const fn child_count(&self) -> usize {
         1
     }
@@ -286,6 +305,7 @@ impl UnaryExpression {
     ///
     /// This method is useful to generic AST traversal code without requiring
     /// this node to know about a concrete visitor implementation.
+    #[must_use]
     pub fn child(&self) -> &Expression {
         self.operand()
     }
@@ -293,6 +313,7 @@ impl UnaryExpression {
     /// Return whether this node has a child expression.
     ///
     /// This is always true for a structurally valid unary expression.
+    #[must_use]
     pub const fn has_child(&self) -> bool {
         true
     }
@@ -301,7 +322,8 @@ impl UnaryExpression {
     ///
     /// Valid instances always return `true`. The method is provided for
     /// generic validation/tooling code.
-    pub fn has_operator(&self) -> bool {
+    #[must_use]
+    pub const fn has_operator(&self) -> bool {
         !self.operator.is_empty()
     }
 
@@ -318,7 +340,11 @@ impl UnaryExpression {
     ///
     /// Recursive validation of the operand belongs to aggregate AST
     /// validation/traversal infrastructure.
-    pub fn validate(&self) -> Result<(), UnaryExpressionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnaryExpressionError`] in these cases: the operator spelling cannot be empty.
+    pub const fn validate(&self) -> Result<(), UnaryExpressionError> {
         if self.operator.is_empty() {
             return Err(UnaryExpressionError::EmptyOperator);
         }
@@ -329,6 +355,7 @@ impl UnaryExpression {
     /// Return the node's source span and operator spelling.
     ///
     /// This is useful for diagnostics without exposing implementation details.
+    #[must_use]
     pub fn source_operator(&self) -> (Span, &str) {
         (self.span(), self.operator())
     }
@@ -343,11 +370,18 @@ impl std::fmt::Display for UnaryExpression {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::source_id::SourceId;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn test_span() -> Span {
-        Span::new(SourceId::new(1), 0, 2)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            2,
+        )
+        .expect("ordered test span")
     }
 
     fn identifier_expression() -> Expression {
@@ -357,26 +391,35 @@ mod tests {
         // If `Expression` is implemented as an enum rather than a wrapper,
         // this conversion should be supplied by `expressions/expression.rs`
         // instead of duplicating identifier construction here.
-        Expression::identifier_for_test("x", test_span())
+        Expression::new(
+            nid(100),
+            super::super::expression::ExpressionKind::Identifier {
+                identifier: nid(101),
+            },
+            test_span(),
+            NodeMetadata::default(),
+        )
     }
 
     #[test]
     fn constructs_valid_unary_expression() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+            UnaryExpression::try_new(nid(1), test_span(), "-", identifier_expression())
                 .expect("valid unary expression");
 
         assert_eq!(expression.operator(), "-");
         assert_eq!(expression.child_count(), 1);
         assert!(expression.has_child());
         assert!(expression.has_operator());
-        assert_eq!(expression.node_kind(), NodeKind::Expression);
+        assert_eq!(
+            expression.node_kind(),
+            NodeKind::core(CoreNodeKind::UnaryExpression)
+        );
     }
 
     #[test]
     fn rejects_empty_operator() {
-        let result =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "", identifier_expression());
+        let result = UnaryExpression::try_new(nid(1), test_span(), "", identifier_expression());
 
         assert_eq!(result, Err(UnaryExpressionError::EmptyOperator));
     }
@@ -384,19 +427,23 @@ mod tests {
     #[test]
     fn preserves_node_identity() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(42), test_span(), "!", identifier_expression())
+            UnaryExpression::try_new(nid(42), test_span(), "!", identifier_expression())
                 .expect("valid unary expression");
 
-        assert_eq!(expression.id(), NodeId::new(42));
+        assert_eq!(expression.id(), nid(42));
     }
 
     #[test]
     fn preserves_source_span() {
-        let span = Span::new(SourceId::new(7), 10, 13);
+        let span = Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(7),
+            10,
+            13,
+        )
+        .expect("ordered test span");
 
-        let expression =
-            UnaryExpression::try_new(NodeId::new(1), span, "-", identifier_expression())
-                .expect("valid unary expression");
+        let expression = UnaryExpression::try_new(nid(1), span, "-", identifier_expression())
+            .expect("valid unary expression");
 
         assert_eq!(expression.span(), span);
     }
@@ -404,7 +451,7 @@ mod tests {
     #[test]
     fn preserves_operator_spelling() {
         let expression = UnaryExpression::try_new(
-            NodeId::new(1),
+            nid(1),
             test_span(),
             "custom_unary_operator",
             identifier_expression(),
@@ -417,7 +464,7 @@ mod tests {
     #[test]
     fn supports_unicode_operator_spelling() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "⊕", identifier_expression())
+            UnaryExpression::try_new(nid(1), test_span(), "⊕", identifier_expression())
                 .expect("valid unary expression");
 
         assert_eq!(expression.operator(), "⊕");
@@ -426,13 +473,16 @@ mod tests {
     #[test]
     fn metadata_can_be_attached() {
         let mut metadata = NodeMetadata::new();
-        metadata.insert(
-            "test.key",
-            crate::frontend::ast::node::metadata::MetadataValue::Boolean(true),
-        );
+        metadata
+            .insert_named(
+                "test",
+                "key",
+                crate::frontend::ast::node::metadata::MetadataValue::Boolean(true),
+            )
+            .expect("valid metadata key");
 
         let expression = UnaryExpression::try_with_metadata(
-            NodeId::new(1),
+            nid(1),
             test_span(),
             "-",
             identifier_expression(),
@@ -440,22 +490,25 @@ mod tests {
         )
         .expect("valid unary expression");
 
-        assert_eq!(expression.metadata(), Some(&metadata));
+        assert_eq!(expression.metadata(), &metadata);
     }
 
     #[test]
     fn operand_can_be_retrieved() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+            UnaryExpression::try_new(nid(1), test_span(), "-", identifier_expression())
                 .expect("valid unary expression");
 
-        assert!(matches!(expression.operand(), Expression::Identifier(_)));
+        assert!(matches!(
+            expression.operand().kind(),
+            super::super::expression::ExpressionKind::Identifier { .. }
+        ));
     }
 
     #[test]
     fn validation_succeeds_for_valid_node() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+            UnaryExpression::try_new(nid(1), test_span(), "-", identifier_expression())
                 .expect("valid unary expression");
 
         assert_eq!(expression.validate(), Ok(()));
@@ -464,7 +517,7 @@ mod tests {
     #[test]
     fn serde_round_trip_preserves_node() {
         let expression =
-            UnaryExpression::try_new(NodeId::new(1), test_span(), "-", identifier_expression())
+            UnaryExpression::try_new(nid(1), test_span(), "-", identifier_expression())
                 .expect("valid unary expression");
 
         let encoded = serde_json::to_string(&expression).expect("serialize unary expression");

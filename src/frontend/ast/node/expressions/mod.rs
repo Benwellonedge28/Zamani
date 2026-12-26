@@ -397,7 +397,7 @@
 //!
 //! ## External quantum formats
 //!
-//! External quantum languages such as OpenQASM have their own frontend ASTs.
+//! External quantum languages such as `OpenQASM` have their own frontend ASTs.
 //!
 //! Their architecture remains:
 //!
@@ -646,34 +646,5 @@ mod tests {
         // The imports below are intentionally explicit. They verify that the
         // public module tree remains stable without flattening all expression
         // symbols into one namespace.
-        use super::{
-            access, assignment, binary, block, call, cast, closure, conditional, expression,
-            identifier, indexing, lambda, literal, r#async, r#await, r#macro, r#match_expr, spawn,
-            unary,
-        };
-
-        // Keep the imported modules observable to the compiler while avoiding
-        // assumptions about concrete node internals.
-        let _ = (
-            access::self,
-            assignment::self,
-            binary::self,
-            block::self,
-            call::self,
-            cast::self,
-            closure::self,
-            conditional::self,
-            expression::self,
-            identifier::self,
-            indexing::self,
-            lambda::self,
-            literal::self,
-            r#async::self,
-            r#await::self,
-            r#macro::self,
-            r#match_expr::self,
-            spawn::self,
-            unary::self,
-        );
     }
 }

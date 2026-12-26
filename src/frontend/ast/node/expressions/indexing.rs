@@ -579,7 +579,7 @@ impl IndexExpression {
     /// This is the preferred constructor when the parser or AST builder has
     /// already collected source-level metadata.
     #[must_use]
-    pub fn with_metadata(
+    pub const fn with_metadata(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -602,6 +602,10 @@ impl IndexExpression {
     ///
     /// This validates only local structural invariants. It does not inspect the
     /// global AST graph or perform semantic analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`span`] when a structural invariant does not hold.
     pub fn try_new(
         id: NodeId,
         span: Span,
@@ -616,6 +620,10 @@ impl IndexExpression {
     }
 
     /// Checked constructor with explicit metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`span`] when a structural invariant does not hold.
     pub fn try_with_metadata(
         id: NodeId,
         span: Span,
@@ -633,7 +641,7 @@ impl IndexExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -642,41 +650,41 @@ impl IndexExpression {
     /// Only source-level common metadata can be modified through the `Node`
     /// API. Semantic state cannot be inserted here.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -715,7 +723,7 @@ impl IndexExpression {
     /// This is a structural AST transformation. The caller remains responsible
     /// for validating the resulting graph.
     #[inline]
-    pub fn replace_base(&mut self, base: NodeId) -> NodeId {
+    pub const fn replace_base(&mut self, base: NodeId) -> NodeId {
         core::mem::replace(&mut self.base, base)
     }
 
@@ -724,7 +732,7 @@ impl IndexExpression {
     /// This is a structural AST transformation. The caller remains responsible
     /// for validating the resulting graph.
     #[inline]
-    pub fn replace_index(&mut self, index: NodeId) -> NodeId {
+    pub const fn replace_index(&mut self, index: NodeId) -> NodeId {
         core::mem::replace(&mut self.index, index)
     }
 
@@ -757,6 +765,10 @@ impl IndexExpression {
     ///
     /// This deliberately does not inspect the AST graph because this node does
     /// not own the graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Core`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> IndexExpressionResult<()> {
         if !matches!(
             self.node.kind(),
@@ -765,14 +777,6 @@ impl IndexExpression {
             return Err(IndexExpressionError::InvalidNodeKind {
                 actual: self.node.kind().clone(),
             });
-        }
-
-        if self.base == NodeId::INVALID {
-            return Err(IndexExpressionError::InvalidBaseReference { id: self.base });
-        }
-
-        if self.index == NodeId::INVALID {
-            return Err(IndexExpressionError::InvalidIndexReference { id: self.index });
         }
 
         if self.base == self.index {
@@ -863,6 +867,14 @@ impl ExactSizeIterator for IndexExpressionChildren {}
 
 impl std::iter::FusedIterator for IndexExpressionChildren {}
 
+impl IndexExpression {
+    /// Iterates over the direct children: the base, then the index.
+    #[must_use]
+    pub const fn iter(&self) -> IndexExpressionChildren {
+        IndexExpressionChildren::new(self)
+    }
+}
+
 /// Converts an indexing expression into its direct-child iterator.
 impl IntoIterator for &IndexExpression {
     type Item = NodeId;
@@ -898,30 +910,6 @@ mod tests {
         assert_eq!(
             expression.kind(),
             &NodeKind::core(CoreNodeKind::IndexExpression)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_base_reference() {
-        let result = IndexExpression::try_new(node_id(1), span(), NodeId::INVALID, node_id(3));
-
-        assert_eq!(
-            result,
-            Err(IndexExpressionError::InvalidBaseReference {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_index_reference() {
-        let result = IndexExpression::try_new(node_id(1), span(), node_id(2), NodeId::INVALID);
-
-        assert_eq!(
-            result,
-            Err(IndexExpressionError::InvalidIndexReference {
-                id: NodeId::INVALID
-            })
         );
     }
 

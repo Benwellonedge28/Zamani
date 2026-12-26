@@ -563,7 +563,7 @@ impl ConditionalExpression {
     /// The supplied node is not rewritten. If it has the wrong node kind,
     /// [`Self::validate_structure`] reports the error.
     #[must_use]
-    pub fn from_node(
+    pub const fn from_node(
         node: Node,
         condition: NodeId,
         then_branch: NodeId,
@@ -583,7 +583,7 @@ impl ConditionalExpression {
     ///
     /// It does not perform semantic validation.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -623,14 +623,14 @@ impl ConditionalExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -659,7 +659,7 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_condition(&mut self, condition: NodeId) -> NodeId {
+    pub const fn replace_condition(&mut self, condition: NodeId) -> NodeId {
         std::mem::replace(&mut self.condition, condition)
     }
 
@@ -667,7 +667,7 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_then_branch(&mut self, then_branch: NodeId) -> NodeId {
+    pub const fn replace_then_branch(&mut self, then_branch: NodeId) -> NodeId {
         std::mem::replace(&mut self.then_branch, then_branch)
     }
 
@@ -675,42 +675,42 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_else_branch(&mut self, else_branch: Option<NodeId>) -> Option<NodeId> {
+    pub const fn replace_else_branch(&mut self, else_branch: Option<NodeId>) -> Option<NodeId> {
         std::mem::replace(&mut self.else_branch, else_branch)
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -758,7 +758,7 @@ impl ConditionalExpression {
     ///
     /// The returned iterator never recursively traverses the AST.
     #[must_use]
-    pub fn child_node_ids(&self) -> ConditionalChildIds {
+    pub const fn child_node_ids(&self) -> ConditionalChildIds {
         ConditionalChildIds::new(self.condition, self.then_branch, self.else_branch)
     }
 
@@ -767,7 +767,7 @@ impl ConditionalExpression {
     /// This method is useful to generic AST walkers that prefer an iterator
     /// while avoiding allocation.
     #[must_use]
-    pub fn children(&self) -> ConditionalChildIds {
+    pub const fn children(&self) -> ConditionalChildIds {
         self.child_node_ids()
     }
 
@@ -777,6 +777,10 @@ impl ConditionalExpression {
     ///
     /// It therefore cannot determine whether the child IDs actually resolve
     /// to nodes. The AST graph validator owns that responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: the embedded node is not classified as a conditional expression; the condition refers to the conditional expression itself; the true branch refers to the conditional expression itself; the false branch refers to the conditional expression itself; the condition and true branch refer to the same AST node; the condition and false branch refer to the same AST node; the true and false branches refer to the same AST node.
     pub fn validate_structure(&self) -> Result<(), ConditionalValidationError> {
         if self.node.kind() != &NodeKind::core(CoreNodeKind::ConditionalExpression) {
             return Err(ConditionalValidationError::InvalidNodeKind {
@@ -903,8 +907,12 @@ impl std::iter::FusedIterator for ConditionalChildIds {}
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {

@@ -574,7 +574,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM AST;
+//! - `OpenQASM` AST;
 //! - external language ASTs.
 //!
 //! ## Rust compatibility
@@ -780,7 +780,7 @@ impl CallExpressionValidationPolicy {
         }
     }
 
-    fn check(
+    const fn check(
         self,
         generic_argument_count: usize,
         argument_count: usize,
@@ -889,11 +889,11 @@ impl CallArgument {
     /// Validates the local structure of this argument.
     ///
     /// This does not resolve the argument name or expression semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CallExpressionError`] in these cases: a call argument is structurally invalid.
     pub fn validate_structure(&self) -> Result<(), CallExpressionError> {
-        if self.expression.is_invalid() {
-            return Err(CallExpressionError::InvalidArgument { index: 0 });
-        }
-
         if self.name.as_deref().is_some_and(str::is_empty) {
             return Err(CallExpressionError::InvalidArgument { index: 0 });
         }
@@ -982,7 +982,7 @@ impl CallExpression {
     /// Callers that accept untrusted programmatically constructed ASTs should
     /// invoke [`Self::validate_structure`].
     #[must_use]
-    pub fn with_metadata(
+    pub const fn with_metadata(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -1012,7 +1012,7 @@ impl CallExpression {
     ///
     /// The supplied node's classification is not rewritten.
     #[must_use]
-    pub fn from_node(
+    pub const fn from_node(
         node: Node,
         callee: NodeId,
         generic_arguments: Vec<NodeId>,
@@ -1029,35 +1029,35 @@ impl CallExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the complete source span of the call.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> Span {
-        self.node.span()
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Returns the source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -1075,7 +1075,7 @@ impl CallExpression {
     #[must_use]
     #[inline]
     pub fn node_kind(&self) -> NodeKind {
-        self.node.kind()
+        self.node.kind_owned()
     }
 
     /// Returns the callee node reference.
@@ -1100,14 +1100,14 @@ impl CallExpression {
     }
 
     /// Returns mutable access to generic argument references.
-    pub fn generic_arguments_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_arguments_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_arguments
     }
 
     /// Returns the number of generic arguments.
     #[must_use]
     #[inline]
-    pub fn generic_argument_count(&self) -> usize {
+    pub const fn generic_argument_count(&self) -> usize {
         self.generic_arguments.len()
     }
 
@@ -1127,14 +1127,14 @@ impl CallExpression {
     }
 
     /// Returns mutable access to call arguments.
-    pub fn arguments_mut(&mut self) -> &mut Vec<CallArgument> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<CallArgument> {
         &mut self.arguments
     }
 
     /// Returns the number of call arguments.
     #[must_use]
     #[inline]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -1151,7 +1151,7 @@ impl CallExpression {
     /// - every generic argument;
     /// - every call-argument expression.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         1usize
             .saturating_add(self.generic_arguments.len())
             .saturating_add(self.arguments.len())
@@ -1206,6 +1206,10 @@ impl CallExpression {
     /// This method deliberately does not require access to the containing AST
     /// graph. Validation of whether a `NodeId` actually exists in that graph is
     /// the responsibility of graph-level AST validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CallExpressionError`] in these cases: the common node is not classified as a call expression; a call argument is structurally invalid.
     pub fn validate_structure(
         &self,
         policy: CallExpressionValidationPolicy,
@@ -1216,23 +1220,9 @@ impl CallExpression {
             });
         }
 
-        if self.callee.is_invalid() {
-            return Err(CallExpressionError::InvalidCalleeReference);
-        }
-
         policy.check(self.generic_arguments.len(), self.arguments.len())?;
 
-        for (index, argument) in self.generic_arguments.iter().enumerate() {
-            if argument.is_invalid() {
-                return Err(CallExpressionError::InvalidGenericArgumentReference { index });
-            }
-        }
-
         for (index, argument) in self.arguments.iter().enumerate() {
-            if argument.expression().is_invalid() {
-                return Err(CallExpressionError::InvalidArgument { index });
-            }
-
             if argument.name().is_some_and(str::is_empty) {
                 return Err(CallExpressionError::InvalidArgument { index });
             }
@@ -1244,6 +1234,10 @@ impl CallExpression {
     /// Validates this call using the unlimited structural policy.
     ///
     /// This does not impose an artificial language-level maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CallExpressionError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), CallExpressionError> {
         self.validate_structure(CallExpressionValidationPolicy::unlimited())
     }
@@ -1288,14 +1282,14 @@ impl CallExpression {
     /// Returns `true` when the call has no generic arguments.
     #[must_use]
     #[inline]
-    pub fn has_no_generic_arguments(&self) -> bool {
+    pub const fn has_no_generic_arguments(&self) -> bool {
         self.generic_arguments.is_empty()
     }
 
     /// Returns `true` when the call has no call arguments.
     #[must_use]
     #[inline]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -1310,12 +1304,21 @@ impl CallExpression {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
-        Span::new(crate::frontend::ast::node::source::SourceId::new(1), 0, 10)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            10,
+        )
+        .expect("ordered test span")
     }
 
     #[test]
@@ -1373,39 +1376,6 @@ mod tests {
         let children: Vec<NodeId> = call.children().collect();
 
         assert_eq!(children, vec![node_id(2), node_id(3), node_id(4)]);
-    }
-
-    #[test]
-    fn rejects_invalid_callee() {
-        let call = CallExpression::new(node_id(1), span(), NodeId::INVALID);
-
-        assert_eq!(
-            call.validate(),
-            Err(CallExpressionError::InvalidCalleeReference)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_generic_argument() {
-        let mut call = CallExpression::new(node_id(1), span(), node_id(2));
-        call.push_generic_argument(NodeId::INVALID);
-
-        assert_eq!(
-            call.validate(),
-            Err(CallExpressionError::InvalidGenericArgumentReference { index: 0 })
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_argument() {
-        let mut call = CallExpression::new(node_id(1), span(), node_id(2));
-
-        call.push_argument(CallArgument::positional(NodeId::INVALID));
-
-        assert_eq!(
-            call.validate(),
-            Err(CallExpressionError::InvalidArgument { index: 0 })
-        );
     }
 
     #[test]

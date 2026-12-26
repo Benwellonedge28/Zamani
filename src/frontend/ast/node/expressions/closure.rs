@@ -412,7 +412,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - hardware;
 //! - scheduling;
 //! - routing;
@@ -549,15 +549,10 @@ mod tests {
     fn closure_is_canonical_lambda_representation() {
         fn accepts_lambda(_: LambdaExpression) {}
 
-        let closure: ClosureExpression =
-            // This test only verifies the type relationship. Construction is
-            // delegated entirely to lambda.rs.
-            //
-            // A real AST construction test belongs to lambda.rs because that
-            // is where the canonical constructor contract lives.
-            panic_for_type_only_test();
-
-        accepts_lambda(closure);
+        // Only the type relationship is checked, so no closure is built: a
+        // function taking a lambda must also take a closure. Construction is
+        // tested in lambda.rs, which owns the constructor.
+        let _: fn(ClosureExpression) = accepts_lambda;
     }
 
     /// The public closure error name must resolve to the canonical lambda
@@ -583,15 +578,5 @@ mod tests {
     fn closure_kind_name_matches_lambda_kind_name() {
         assert_eq!(CLOSURE_EXPRESSION_KIND_NAME, LAMBDA_EXPRESSION_KIND_NAME);
         assert_eq!(CLOSURE_EXPRESSION_KIND_NAME, "zamani:lambda-expression");
-    }
-
-    /// This function is never executed.
-    ///
-    /// It exists only so the compile-time type-alias test above does not need
-    /// to manufacture an otherwise unrelated AST instance and accidentally
-    /// duplicate the canonical lambda construction contract.
-    #[allow(clippy::panic)]
-    fn panic_for_type_only_test() -> ClosureExpression {
-        panic!("type-only test helper must never be executed")
     }
 }

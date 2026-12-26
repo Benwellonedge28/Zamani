@@ -565,7 +565,7 @@ impl IdentifierExpression {
     /// limit.
     #[must_use]
     #[inline]
-    pub fn name_byte_len(&self) -> usize {
+    pub const fn name_byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -574,7 +574,7 @@ impl IdentifierExpression {
     /// An empty spelling is structurally invalid for an identifier node.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
@@ -583,6 +583,10 @@ impl IdentifierExpression {
     /// Lexical validity remains the responsibility of the lexer/parser.
     /// Structural validation can subsequently be run with
     /// [`Self::validate_structure`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentifierValidationError`] in these cases: the identifier has no source spelling.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), IdentifierValidationError> {
         let name = name.into();
 
@@ -607,7 +611,7 @@ impl IdentifierExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -617,42 +621,42 @@ impl IdentifierExpression {
     /// infrastructure.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the canonical node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -670,15 +674,6 @@ impl IdentifierExpression {
         IDENTIFIER_EXPRESSION_SCHEMA_VERSION
     }
 
-    /// Returns whether this identifier expression has any AST children.
-    ///
-    /// Identifiers are terminal nodes, so this always returns `false`.
-    #[must_use]
-    #[inline]
-    pub const fn is_leaf() -> bool {
-        true
-    }
-
     /// Returns the number of AST children.
     ///
     /// This always returns zero because an identifier is a terminal AST node.
@@ -688,15 +683,22 @@ impl IdentifierExpression {
         0
     }
 
+    /// Returns whether this identifier expression is a leaf. Identifiers
+    /// have no child nodes, so this is always `true`.
+    #[must_use]
+    #[inline]
+    pub const fn is_leaf(&self) -> bool {
+        true
+    }
+
     /// Returns an iterator over child node IDs.
     ///
     /// The iterator is empty because an identifier expression has no children.
     ///
     /// The return type intentionally avoids allocating a `Vec<NodeId>` for a
     /// leaf node.
-    #[must_use]
     #[inline]
-    pub fn child_node_ids(&self) -> std::iter::Empty<NodeId> {
+    pub const fn child_node_ids(&self) -> std::iter::Empty<NodeId> {
         std::iter::empty()
     }
 
@@ -733,7 +735,7 @@ impl IdentifierExpression {
     pub fn diagnostic_summary(&self) -> IdentifierDiagnosticSummary {
         IdentifierDiagnosticSummary {
             id: self.id(),
-            span: self.span().clone(),
+            span: *self.span(),
             name: self.name.clone(),
         }
     }
@@ -811,8 +813,12 @@ impl core::fmt::Display for IdentifierDiagnosticSummary {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn test_id() -> NodeId {
-        NodeId::new(1)
+        nid(1)
     }
 
     fn test_span() -> Span {

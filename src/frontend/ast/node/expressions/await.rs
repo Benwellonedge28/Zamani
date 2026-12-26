@@ -352,7 +352,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - external quantum-language ASTs.
 //!
 //! ## Parser integration
@@ -638,7 +638,7 @@ impl AwaitExpression {
     /// construction layer and must never be manufactured implicitly by this
     /// node.
     #[must_use]
-    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, expression: NodeId) -> Self {
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata, expression: NodeId) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::AwaitExpression),
@@ -654,47 +654,47 @@ impl AwaitExpression {
     /// The supplied node is preserved exactly. If its node kind is incorrect,
     /// [`Self::validate_structure`] reports the problem.
     #[must_use]
-    pub fn from_node(node: Node, expression: NodeId) -> Self {
+    pub const fn from_node(node: Node, expression: NodeId) -> Self {
         Self { node, expression }
     }
 
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns this node's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this node's metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to this node's metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -702,14 +702,14 @@ impl AwaitExpression {
     ///
     /// The returned value is the previous metadata.
     #[inline]
-    pub fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         self.node.replace_metadata(metadata)
     }
 
     /// Returns the AST identity of the awaited expression.
     #[inline]
     #[must_use]
-    pub fn expression(&self) -> NodeId {
+    pub const fn expression(&self) -> NodeId {
         self.expression
     }
 
@@ -720,13 +720,13 @@ impl AwaitExpression {
     ///
     /// The returned value is the previous child ID.
     #[inline]
-    pub fn replace_expression(&mut self, expression: NodeId) -> NodeId {
+    pub const fn replace_expression(&mut self, expression: NodeId) -> NodeId {
         std::mem::replace(&mut self.expression, expression)
     }
 
     /// Sets the awaited expression reference.
     #[inline]
-    pub fn set_expression(&mut self, expression: NodeId) {
+    pub const fn set_expression(&mut self, expression: NodeId) {
         self.expression = expression;
     }
 
@@ -802,6 +802,10 @@ impl AwaitExpression {
     ///
     /// It only validates invariants that can be determined from this node
     /// alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AwaitExpressionError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> AwaitExpressionResult<()> {
         let expected = Self::expected_node_kind();
 
@@ -870,14 +874,22 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::source_id::SourceId;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 8)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            8,
+        )
+        .expect("ordered test span")
     }
 
     fn metadata() -> NodeMetadata {
@@ -987,10 +999,14 @@ mod tests {
 
     #[test]
     fn source_span_is_preserved() {
-        let source_span = Span::new(SourceId::new(7), 11, 19);
+        let source_span = Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(7),
+            11,
+            19,
+        )
+        .expect("ordered test span");
 
-        let expression =
-            AwaitExpression::new(node_id(1), source_span.clone(), metadata(), node_id(2));
+        let expression = AwaitExpression::new(node_id(1), source_span, metadata(), node_id(2));
 
         assert_eq!(expression.span(), &source_span);
     }

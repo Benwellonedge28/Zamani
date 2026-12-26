@@ -631,7 +631,7 @@ impl CastExpression {
     ///
     /// Use [`Self::new`] when constructing a canonical cast node from scratch.
     #[must_use]
-    pub fn from_node(node: Node, expression: NodeId, target_type: NodeId) -> Self {
+    pub const fn from_node(node: Node, expression: NodeId, target_type: NodeId) -> Self {
         Self {
             node,
             expression,
@@ -649,7 +649,7 @@ impl CastExpression {
     ///
     /// It does not perform semantic validation.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -682,7 +682,7 @@ impl CastExpression {
     /// Returns the embedded common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -690,41 +690,41 @@ impl CastExpression {
     ///
     /// Mutation is intentionally limited to the common node API.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the node metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable node metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -747,7 +747,7 @@ impl CastExpression {
     /// This changes AST structure only. It does not resolve or validate the
     /// resulting conversion.
     #[inline]
-    pub fn replace_expression(&mut self, expression: NodeId) -> NodeId {
+    pub const fn replace_expression(&mut self, expression: NodeId) -> NodeId {
         core::mem::replace(&mut self.expression, expression)
     }
 
@@ -755,7 +755,7 @@ impl CastExpression {
     ///
     /// This changes AST structure only. It does not perform type checking.
     #[inline]
-    pub fn replace_target_type(&mut self, target_type: NodeId) -> NodeId {
+    pub const fn replace_target_type(&mut self, target_type: NodeId) -> NodeId {
         core::mem::replace(&mut self.target_type, target_type)
     }
 
@@ -768,7 +768,7 @@ impl CastExpression {
     ///
     /// This method does not recursively walk the children.
     #[must_use]
-    pub fn child_node_ids(&self) -> [NodeId; 2] {
+    pub const fn child_node_ids(&self) -> [NodeId; 2] {
         [self.expression, self.target_type]
     }
 
@@ -778,6 +778,10 @@ impl CastExpression {
     /// graph.
     ///
     /// Graph-level child existence checks belong to the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CastValidationError`] in these cases: the embedded node has a classification other than `CoreNodeKind::CastExpression`; the source expression refers to the cast node itself; the target type refers to the cast node itself; the source expression and target type refer to the same AST node.
     pub fn validate_structure(&self) -> Result<(), CastValidationError> {
         match self.node.kind() {
             NodeKind::Core(CoreNodeKind::CastExpression) => {}
@@ -826,10 +830,10 @@ impl CastExpression {
     /// This prevents diagnostics from accidentally materializing or logging
     /// potentially large metadata payloads.
     #[must_use]
-    pub fn diagnostic_summary(&self) -> CastDiagnosticSummary {
+    pub const fn diagnostic_summary(&self) -> CastDiagnosticSummary {
         CastDiagnosticSummary {
             id: self.id(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 }

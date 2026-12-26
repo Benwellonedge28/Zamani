@@ -566,7 +566,7 @@ impl std::error::Error for ExpressionError {}
 /// These values are **compiler safety policy**, not language or machine limits.
 ///
 /// `None` means that this particular policy imposes no limit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ExpressionValidationPolicy {
     /// Maximum number of direct child references inspected by local validation.
     pub max_children: Option<usize>,
@@ -582,18 +582,6 @@ pub struct ExpressionValidationPolicy {
 
     /// Maximum byte length of operator names.
     pub max_operator_name_bytes: Option<usize>,
-}
-
-impl Default for ExpressionValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_children: None,
-            max_extension_namespace_bytes: None,
-            max_extension_name_bytes: None,
-            max_operator_namespace_bytes: None,
-            max_operator_name_bytes: None,
-        }
-    }
 }
 
 impl ExpressionValidationPolicy {
@@ -650,7 +638,11 @@ impl ExpressionValidationPolicy {
     }
 
     /// Validates that policy values themselves are usable.
-    pub fn validate(self) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Some`] when a structural invariant does not hold.
+    pub const fn validate(self) -> ExpressionResult<()> {
         if matches!(self.max_children, Some(0)) {
             return Err(ExpressionError::LimitExceeded {
                 limit: "max_children",
@@ -724,6 +716,10 @@ impl OperatorRef {
     ///
     /// Empty names are rejected because an operator must have a stable
     /// source-level identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
     pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> ExpressionResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
@@ -740,6 +736,10 @@ impl OperatorRef {
     }
 
     /// Creates an operator in the native/default namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`name`] when a structural invariant does not hold.
     pub fn native(name: impl Into<String>) -> ExpressionResult<Self> {
         Self::new(String::new(), name)
     }
@@ -758,7 +758,7 @@ impl OperatorRef {
 
     /// Returns whether this operator belongs to the default/native namespace.
     #[must_use]
-    pub fn is_native(&self) -> bool {
+    pub const fn is_native(&self) -> bool {
         self.namespace.is_empty()
     }
 
@@ -779,6 +779,10 @@ impl OperatorRef {
     }
 
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
     pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         if self.name.is_empty() {
             return Err(ExpressionError::EmptyOperatorName);
@@ -846,6 +850,10 @@ pub struct ExpressionExtension {
 
 impl ExpressionExtension {
     /// Creates an expression extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -914,11 +922,15 @@ impl ExpressionExtension {
     /// Returns the number of structural child references owned by this
     /// extension.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.operands.len() + self.attributes.len()
     }
 
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
     pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         if self.namespace.is_empty() {
             return Err(ExpressionError::EmptyExtensionNamespace);
@@ -970,7 +982,6 @@ impl ExpressionExtension {
     /// Returns extension child node IDs in deterministic source order.
     ///
     /// Operands are followed by attributes.
-    #[must_use]
     pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.operands
             .iter()
@@ -1239,6 +1250,15 @@ pub struct Expression {
     kind: ExpressionKind,
 }
 
+/// Writes the node kind and ID, such as `zamani:unary-expression#7`. An
+/// expression refers to its children by ID, so it has no source text of its
+/// own to print.
+impl fmt::Display for Expression {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#{}", self.node.kind(), self.node.id())
+    }
+}
+
 impl Expression {
     /// Creates an expression from an already-constructed common [`Node`].
     ///
@@ -1247,7 +1267,7 @@ impl Expression {
     /// The constructor intentionally does not allocate node identity. Identity
     /// allocation belongs to the parser/AST construction layer.
     #[must_use]
-    pub fn from_node(node: Node, kind: ExpressionKind) -> Self {
+    pub const fn from_node(node: Node, kind: ExpressionKind) -> Self {
         Self { node, kind }
     }
 
@@ -1256,7 +1276,7 @@ impl Expression {
     /// The caller supplies the identity and source span because these are
     /// foundational AST concerns and must not be silently manufactured.
     #[must_use]
-    pub fn new(id: NodeId, kind: ExpressionKind, span: Span, metadata: NodeMetadata) -> Self {
+    pub const fn new(id: NodeId, kind: ExpressionKind, span: Span, metadata: NodeMetadata) -> Self {
         let node_kind = Self::node_kind_for(&kind);
 
         let node = Node::new(id, NodeKind::core(node_kind), span, metadata);
@@ -1272,7 +1292,7 @@ impl Expression {
 
     /// Returns the common AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -1280,37 +1300,37 @@ impl Expression {
     ///
     /// Identity, kind and source span remain controlled by [`Node`].
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the source span by value.
     #[must_use]
-    pub fn span_owned(&self) -> Span {
+    pub const fn span_owned(&self) -> Span {
         self.node.span_owned()
     }
 
     /// Returns source-level metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns the expression structure.
     #[must_use]
-    pub fn kind(&self) -> &ExpressionKind {
+    pub const fn kind(&self) -> &ExpressionKind {
         &self.kind
     }
 
@@ -1320,7 +1340,7 @@ impl Expression {
     /// the local expression/node-kind invariant. Prefer dedicated AST
     /// transformation infrastructure for large-scale transformations.
     #[must_use]
-    pub fn kind_mut(&mut self) -> &mut ExpressionKind {
+    pub const fn kind_mut(&mut self) -> &mut ExpressionKind {
         &mut self.kind
     }
 
@@ -1359,7 +1379,10 @@ impl Expression {
 
             ExpressionKind::Lambda { .. } => CoreNodeKind::LambdaExpression,
 
-            ExpressionKind::Call { .. } => CoreNodeKind::CallExpression,
+            // `?` has no node kind of its own and is classified as a call.
+            ExpressionKind::Call { .. } | ExpressionKind::Try { .. } => {
+                CoreNodeKind::CallExpression
+            }
 
             ExpressionKind::MemberAccess { .. } => CoreNodeKind::MemberAccess,
 
@@ -1380,8 +1403,6 @@ impl Expression {
             ExpressionKind::Assignment { .. } | ExpressionKind::CompoundAssignment { .. } => {
                 CoreNodeKind::Assignment
             }
-
-            ExpressionKind::Try { .. } => CoreNodeKind::CallExpression,
 
             ExpressionKind::Await { .. } => CoreNodeKind::AwaitExpression,
 
@@ -1406,6 +1427,7 @@ impl Expression {
     /// source order
     /// ```
     #[must_use]
+    #[allow(clippy::too_many_lines, reason = "one arm per expression form")]
     pub fn child_node_ids(&self) -> Vec<NodeId> {
         match &self.kind {
             ExpressionKind::Identifier { identifier } => {
@@ -1452,7 +1474,7 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Loop { body } => {
+            ExpressionKind::Loop { body } | ExpressionKind::Async { body } => {
                 vec![*body]
             }
 
@@ -1524,11 +1546,8 @@ impl Expression {
                 vec![*expression, *type_node]
             }
 
-            ExpressionKind::Assignment { target, value } => {
-                vec![*target, *value]
-            }
-
-            ExpressionKind::CompoundAssignment { target, value, .. } => {
+            ExpressionKind::Assignment { target, value }
+            | ExpressionKind::CompoundAssignment { target, value, .. } => {
                 vec![*target, *value]
             }
 
@@ -1536,10 +1555,6 @@ impl Expression {
             | ExpressionKind::Await { expression }
             | ExpressionKind::Spawn { expression } => {
                 vec![*expression]
-            }
-
-            ExpressionKind::Async { body } => {
-                vec![*body]
             }
 
             ExpressionKind::Construction {
@@ -1565,7 +1580,11 @@ impl Expression {
             ExpressionKind::Identifier { .. }
             | ExpressionKind::Literal { .. }
             | ExpressionKind::Unary { .. }
-            | ExpressionKind::Loop { .. } => 1,
+            | ExpressionKind::Loop { .. }
+            | ExpressionKind::Try { .. }
+            | ExpressionKind::Await { .. }
+            | ExpressionKind::Async { .. }
+            | ExpressionKind::Spawn { .. } => 1,
 
             ExpressionKind::Binary { .. }
             | ExpressionKind::MemberAccess { .. }
@@ -1605,11 +1624,6 @@ impl Expression {
 
             ExpressionKind::Struct { fields, .. } => fields.len().saturating_add(1),
 
-            ExpressionKind::Try { .. }
-            | ExpressionKind::Await { .. }
-            | ExpressionKind::Async { .. }
-            | ExpressionKind::Spawn { .. } => 1,
-
             ExpressionKind::Extension(extension) => extension.child_count(),
         }
     }
@@ -1618,6 +1632,11 @@ impl Expression {
     ///
     /// This does not inspect the referenced nodes. The AST graph validator is
     /// responsible for validating those nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
+    #[allow(clippy::too_many_lines, reason = "one arm per expression form")]
     pub fn validate_structure(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         policy.validate()?;
 
@@ -1690,7 +1709,7 @@ impl Expression {
                 Self::validate_children(arms, "arms")?;
             }
 
-            ExpressionKind::Loop { body } => {
+            ExpressionKind::Loop { body } | ExpressionKind::Async { body } => {
                 Self::validate_child(*body, "body")?;
             }
 
@@ -1770,10 +1789,6 @@ impl Expression {
                 Self::validate_child(*expression, "expression")?;
             }
 
-            ExpressionKind::Async { body } => {
-                Self::validate_child(*body, "body")?;
-            }
-
             ExpressionKind::Construction {
                 type_name,
                 arguments,
@@ -1831,13 +1846,13 @@ impl Expression {
 
     /// Returns whether this expression is an extension expression.
     #[must_use]
-    pub fn is_extension(&self) -> bool {
+    pub const fn is_extension(&self) -> bool {
         matches!(self.kind, ExpressionKind::Extension(_))
     }
 
     /// Returns the extension identity when this is an extension expression.
     #[must_use]
-    pub fn extension(&self) -> Option<&ExpressionExtension> {
+    pub const fn extension(&self) -> Option<&ExpressionExtension> {
         match &self.kind {
             ExpressionKind::Extension(extension) => Some(extension),
             _ => None,
@@ -1846,7 +1861,7 @@ impl Expression {
 
     /// Returns the operator when this expression directly owns one.
     #[must_use]
-    pub fn operator(&self) -> Option<&OperatorRef> {
+    pub const fn operator(&self) -> Option<&OperatorRef> {
         match &self.kind {
             ExpressionKind::Unary { operator, .. }
             | ExpressionKind::Binary { operator, .. }
@@ -1991,12 +2006,16 @@ pub struct ExpressionDiagnosticSummary {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn source_span() -> Span {
         Span::default()
     }
 
     fn valid_id(value: u64) -> NodeId {
-        NodeId::from_raw(value)
+        nid(value)
     }
 
     #[test]
@@ -2160,7 +2179,7 @@ mod tests {
 
         node.replace_kind(NodeKind::core(CoreNodeKind::Literal));
 
-        let malformed = Expression::from_node(node, expression.kind.clone());
+        let malformed = Expression::from_node(node, expression.kind);
 
         assert!(matches!(
             malformed.validate_structure(ExpressionValidationPolicy::unrestricted()),

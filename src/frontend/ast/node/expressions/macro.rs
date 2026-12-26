@@ -167,7 +167,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - vendor macro systems;
 //! - hardware instruction macros.
 //!
@@ -205,7 +205,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - compiler execution services.
 //!
 //! ## Structural validation boundary
@@ -739,47 +739,47 @@ impl MacroExpression {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns this macro invocation's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this macro invocation's metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to this macro invocation's metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -787,7 +787,7 @@ impl MacroExpression {
     ///
     /// Returns the previous metadata.
     #[inline]
-    pub fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         self.node.replace_metadata(metadata)
     }
 
@@ -824,7 +824,7 @@ impl MacroExpression {
     ///
     /// Structural validation should be run after mutating the argument list.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.arguments
     }
 
@@ -832,21 +832,21 @@ impl MacroExpression {
     ///
     /// The previous list is returned.
     #[inline]
-    pub fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         std::mem::replace(&mut self.arguments, arguments)
     }
 
     /// Returns the number of direct argument children.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether the invocation has no arguments.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -876,7 +876,7 @@ impl MacroExpression {
     /// Returns the number of direct AST children.
     #[inline]
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -906,6 +906,10 @@ impl MacroExpression {
     ///
     /// This method intentionally does not verify that argument IDs exist in
     /// the global AST.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MacroExpressionError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> MacroExpressionResult<()> {
         let expected = Self::expected_node_kind();
 
@@ -997,14 +1001,18 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::source_id::SourceId;
 
     fn node_id(value: u64) -> NodeId {
         NodeId::new(value).expect("test NodeId must be non-zero")
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 16)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            16,
+        )
+        .expect("ordered test span")
     }
 
     fn metadata() -> NodeMetadata {

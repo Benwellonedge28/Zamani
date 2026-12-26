@@ -389,7 +389,7 @@
 //!
 //! No quantum-specific type or operation is stored here.
 //!
-//! Quantum external formats such as OpenQASM retain their own ASTs and lower
+//! Quantum external formats such as `OpenQASM` retain their own ASTs and lower
 //! independently into Zamani's semantic representation.
 //!
 //! ## Visitors
@@ -607,6 +607,10 @@ impl OperatorRef {
     ///
     /// The constructor rejects only structurally impossible identities.
     /// Semantic legality belongs downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -635,6 +639,10 @@ impl OperatorRef {
     ///
     /// The empty namespace is intentional and means that semantic resolution
     /// should use the language's configured default operator namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn unqualified(name: impl Into<String>) -> BinaryExpressionResult<Self> {
         let name = name.into();
 
@@ -669,7 +677,7 @@ impl OperatorRef {
     /// Returns whether this operator uses the default namespace.
     #[inline]
     #[must_use]
-    pub fn is_unqualified(&self) -> bool {
+    pub const fn is_unqualified(&self) -> bool {
         self.namespace.is_empty()
     }
 
@@ -791,6 +799,10 @@ impl BinaryExpression {
     /// The constructor verifies local invariants but cannot verify that the
     /// child node IDs actually exist because the AST graph is external to this
     /// structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn new(
         node: Node,
         left: NodeId,
@@ -813,6 +825,10 @@ impl BinaryExpression {
     ///
     /// This convenience constructor keeps the common `Node` construction
     /// policy centralized in `Node::new`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn from_parts(
         id: NodeId,
         span: Span,
@@ -832,6 +848,10 @@ impl BinaryExpression {
     }
 
     /// Creates a binary expression without explicit metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`core`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -847,7 +867,7 @@ impl BinaryExpression {
     /// Returns the embedded common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -856,62 +876,62 @@ impl BinaryExpression {
     /// Structural transformations should generally be performed by the
     /// dedicated AST transformation infrastructure.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the node metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the node kind.
     #[inline]
     #[must_use]
-    pub fn node_kind(&self) -> &NodeKind {
+    pub const fn node_kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the left operand node ID.
     #[inline]
     #[must_use]
-    pub fn left(&self) -> NodeId {
+    pub const fn left(&self) -> NodeId {
         self.left
     }
 
     /// Returns the right operand node ID.
     #[inline]
     #[must_use]
-    pub fn right(&self) -> NodeId {
+    pub const fn right(&self) -> NodeId {
         self.right
     }
 
     /// Returns the source-level operator.
     #[inline]
     #[must_use]
-    pub fn operator(&self) -> &OperatorRef {
+    pub const fn operator(&self) -> &OperatorRef {
         &self.operator
     }
 
@@ -920,7 +940,7 @@ impl BinaryExpression {
     /// Changing the operator's semantic meaning remains a semantic-analysis
     /// concern. This method exists for AST transformation infrastructure.
     #[inline]
-    pub fn operator_mut(&mut self) -> &mut OperatorRef {
+    pub const fn operator_mut(&mut self) -> &mut OperatorRef {
         &mut self.operator
     }
 
@@ -934,7 +954,7 @@ impl BinaryExpression {
     ///
     /// This method does not recursively traverse the AST.
     #[must_use]
-    pub fn child_node_ids(&self) -> [NodeId; 2] {
+    pub const fn child_node_ids(&self) -> [NodeId; 2] {
         [self.left, self.right]
     }
 
@@ -967,6 +987,10 @@ impl BinaryExpression {
     ///
     /// This method intentionally does not inspect the external AST graph.
     /// Child existence must be checked by the aggregate AST validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`self`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> BinaryExpressionResult<()> {
         Self::validate_node_kind(&self.node)?;
         Self::validate_operands(self.left, self.right)?;
@@ -987,6 +1011,10 @@ impl BinaryExpression {
     }
 
     /// Validates that the node has the correct canonical node kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn validate_node_kind(node: &Node) -> BinaryExpressionResult<()> {
         let expected = NodeKind::core(CoreNodeKind::BinaryExpression);
 
@@ -1000,15 +1028,11 @@ impl BinaryExpression {
     }
 
     /// Validates the local operand-reference invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BinaryExpressionError`] when a structural invariant does not hold.
     pub fn validate_operands(left: NodeId, right: NodeId) -> BinaryExpressionResult<()> {
-        if left.is_invalid() {
-            return Err(BinaryExpressionError::InvalidLeftOperand { id: left });
-        }
-
-        if right.is_invalid() {
-            return Err(BinaryExpressionError::InvalidRightOperand { id: right });
-        }
-
         if left == right {
             return Err(BinaryExpressionError::SameOperand { id: left });
         }
@@ -1051,13 +1075,17 @@ impl BinaryExpression {
     ///
     /// This operation changes source-level AST structure and therefore should
     /// normally be used by parser recovery or AST transformation code.
-    pub fn replace_operator(&mut self, operator: OperatorRef) -> OperatorRef {
+    pub const fn replace_operator(&mut self, operator: OperatorRef) -> OperatorRef {
         core::mem::replace(&mut self.operator, operator)
     }
 
     /// Replaces the left operand reference.
     ///
     /// The supplied ID must be valid and must not equal the right operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`self`] when a structural invariant does not hold.
     pub fn replace_left(&mut self, left: NodeId) -> BinaryExpressionResult<NodeId> {
         Self::validate_operands(left, self.right)?;
 
@@ -1067,6 +1095,10 @@ impl BinaryExpression {
     /// Replaces the right operand reference.
     ///
     /// The supplied ID must be valid and must not equal the left operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`right`] when a structural invariant does not hold.
     pub fn replace_right(&mut self, right: NodeId) -> BinaryExpressionResult<NodeId> {
         Self::validate_operands(self.left, right)?;
 
@@ -1079,7 +1111,7 @@ impl BinaryExpression {
     pub fn diagnostic_summary(&self) -> BinaryExpressionSummary {
         BinaryExpressionSummary {
             id: self.id(),
-            span: self.span().clone(),
+            span: *self.span(),
             left: self.left,
             operator: self.operator.qualified_name(),
             right: self.right,
@@ -1127,12 +1159,21 @@ impl fmt::Display for BinaryExpressionSummary {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
-        Span::new(crate::frontend::ast::node::source::SourceId::new(1), 10, 15)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            10,
+            15,
+        )
+        .expect("ordered test span")
     }
 
     fn add_operator() -> OperatorRef {
@@ -1178,42 +1219,6 @@ mod tests {
         let result = OperatorRef::new("zamani", "ad\0d");
 
         assert_eq!(result, Err(BinaryExpressionError::InvalidOperatorName));
-    }
-
-    #[test]
-    fn invalid_left_operand_is_rejected() {
-        let result = BinaryExpression::without_metadata(
-            node_id(1),
-            span(),
-            NodeId::INVALID,
-            add_operator(),
-            node_id(3),
-        );
-
-        assert_eq!(
-            result,
-            Err(BinaryExpressionError::InvalidLeftOperand {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
-    fn invalid_right_operand_is_rejected() {
-        let result = BinaryExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            add_operator(),
-            NodeId::INVALID,
-        );
-
-        assert_eq!(
-            result,
-            Err(BinaryExpressionError::InvalidRightOperand {
-                id: NodeId::INVALID
-            })
-        );
     }
 
     #[test]
@@ -1273,10 +1278,13 @@ mod tests {
     fn metadata_is_preserved() {
         let mut metadata = NodeMetadata::default();
 
-        metadata.insert(
-            "documentation",
-            super::super::super::metadata::MetadataValue::String("example".to_owned()),
-        );
+        metadata
+            .insert_named(
+                "zamani",
+                "documentation",
+                super::super::super::metadata::MetadataValue::Text("example".to_owned()),
+            )
+            .expect("valid metadata key");
 
         let expression = BinaryExpression::from_parts(
             node_id(1),

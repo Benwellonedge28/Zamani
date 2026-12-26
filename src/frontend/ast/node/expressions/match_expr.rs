@@ -148,7 +148,7 @@
 //!
 //! It does not validate:
 //!
-//! - whether referenced NodeIds exist in the global AST;
+//! - whether referenced `NodeIds` exist in the global AST;
 //! - pattern type compatibility;
 //! - guard type;
 //! - exhaustiveness;
@@ -553,7 +553,7 @@ impl MatchExpression {
     /// This constructor does not rewrite the supplied node kind.
     /// [`Self::validate_structure`] can therefore be used to validate it.
     #[must_use]
-    pub fn from_node(node: Node, scrutinee: NodeId, arms: Vec<MatchArm>) -> Self {
+    pub const fn from_node(node: Node, scrutinee: NodeId, arms: Vec<MatchArm>) -> Self {
         Self {
             node,
             scrutinee,
@@ -565,7 +565,7 @@ impl MatchExpression {
     ///
     /// No semantic validation is performed here.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -586,31 +586,31 @@ impl MatchExpression {
 
     /// Returns the common AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns the match expression's stable [`NodeId`].
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span of the complete match expression.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.node.span()
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Returns source-level metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns the matched expression.
     #[must_use]
-    pub fn scrutinee(&self) -> NodeId {
+    pub const fn scrutinee(&self) -> NodeId {
         self.scrutinee
     }
 
@@ -625,13 +625,13 @@ impl MatchExpression {
     /// This intentionally exposes only the arm collection. Structural
     /// validation remains available through [`Self::validate_structure`].
     #[must_use]
-    pub fn arms_mut(&mut self) -> &mut Vec<MatchArm> {
+    pub const fn arms_mut(&mut self) -> &mut Vec<MatchArm> {
         &mut self.arms
     }
 
     /// Returns the number of match arms.
     #[must_use]
-    pub fn arm_count(&self) -> usize {
+    pub const fn arm_count(&self) -> usize {
         self.arms.len()
     }
 
@@ -672,8 +672,12 @@ impl MatchExpression {
 
     /// Validates invariants that can be checked without access to the complete
     /// AST graph or semantic environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatchValidationError`] in these cases: the match node has the wrong node kind; the scrutinee points at the match node itself; a match arm uses the same node identity as the enclosing match; an arm has the wrong node kind; an arm's pattern points at the arm node itself; an arm's guard points at the arm node itself; an arm's body points at the arm node itself; pattern and guard refer to the same child; guard and body refer to the same child; pattern and body refer to the same child; two distinct arms use the same arm-node identity.
     pub fn validate_structure(&self) -> Result<(), MatchValidationError> {
-        if self.node.kind() != NodeKind::Core(CoreNodeKind::MatchExpression) {
+        if self.node.kind() != &NodeKind::Core(CoreNodeKind::MatchExpression) {
             return Err(MatchValidationError::InvalidMatchNodeKind {
                 actual: self.node.kind().clone(),
             });
@@ -688,7 +692,7 @@ impl MatchExpression {
                 return Err(MatchValidationError::MatchNodeUsedAsArm { arm_index });
             }
 
-            if arm.node.kind() != NodeKind::Core(CoreNodeKind::MatchArm) {
+            if arm.node.kind() != &NodeKind::Core(CoreNodeKind::MatchArm) {
                 return Err(MatchValidationError::InvalidArmNodeKind {
                     arm_index,
                     actual: arm.node.kind().clone(),
@@ -753,12 +757,21 @@ impl AstNode for MatchExpression {
     fn node(&self) -> &Node {
         &self.node
     }
+
+    fn node_mut(&mut self) -> &mut Node {
+        &mut self.node
+    }
 }
 
 impl MatchArm {
     /// Creates a match arm from an existing common AST node.
     #[must_use]
-    pub fn from_node(node: Node, pattern: NodeId, guard: Option<NodeId>, body: NodeId) -> Self {
+    pub const fn from_node(
+        node: Node,
+        pattern: NodeId,
+        guard: Option<NodeId>,
+        body: NodeId,
+    ) -> Self {
         Self {
             node,
             pattern,
@@ -769,7 +782,7 @@ impl MatchArm {
 
     /// Creates a canonical match arm.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -787,43 +800,43 @@ impl MatchArm {
 
     /// Returns the common AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns the arm's stable node identity.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the arm's source span.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.node.span()
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Returns the arm's source-level metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns the pattern node.
     #[must_use]
-    pub fn pattern(&self) -> NodeId {
+    pub const fn pattern(&self) -> NodeId {
         self.pattern
     }
 
     /// Returns the optional guard node.
     #[must_use]
-    pub fn guard(&self) -> Option<NodeId> {
+    pub const fn guard(&self) -> Option<NodeId> {
         self.guard
     }
 
     /// Returns the arm body/result node.
     #[must_use]
-    pub fn body(&self) -> NodeId {
+    pub const fn body(&self) -> NodeId {
         self.body
     }
 
@@ -841,8 +854,12 @@ impl MatchArm {
     }
 
     /// Validates only invariants local to this arm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatchValidationError`] in these cases: an arm has the wrong node kind; an arm's pattern points at the arm node itself; an arm's guard points at the arm node itself; pattern and guard refer to the same child; guard and body refer to the same child; an arm's body points at the arm node itself; pattern and body refer to the same child.
     pub fn validate_structure(&self) -> Result<(), MatchValidationError> {
-        if self.node.kind() != NodeKind::Core(CoreNodeKind::MatchArm) {
+        if self.node.kind() != &NodeKind::Core(CoreNodeKind::MatchArm) {
             return Err(MatchValidationError::InvalidArmNodeKind {
                 arm_index: 0,
                 actual: self.node.kind().clone(),
@@ -892,14 +909,22 @@ impl AstNode for MatchArm {
     fn node(&self) -> &Node {
         &self.node
     }
+
+    fn node_mut(&mut self) -> &mut Node {
+        &mut self.node
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::from_raw(value)
+        nid(value)
     }
 
     fn metadata() -> NodeMetadata {
@@ -917,7 +942,7 @@ mod tests {
 
         assert_eq!(
             expression.node().kind(),
-            NodeKind::Core(CoreNodeKind::MatchExpression)
+            &NodeKind::Core(CoreNodeKind::MatchExpression)
         );
     }
 
@@ -925,7 +950,7 @@ mod tests {
     fn match_arm_uses_match_arm_node_kind() {
         let arm = MatchArm::new(node_id(2), span(), metadata(), node_id(3), None, node_id(4));
 
-        assert_eq!(arm.node().kind(), NodeKind::Core(CoreNodeKind::MatchArm));
+        assert_eq!(arm.node().kind(), &NodeKind::Core(CoreNodeKind::MatchArm));
     }
 
     #[test]
@@ -966,7 +991,8 @@ mod tests {
 
     #[test]
     fn self_referential_arm_is_rejected() {
-        let arm = MatchArm::new(node_id(1), span(), metadata(), node_id(2), None, node_id(3));
+        // The arm reuses the match expression's own ID.
+        let arm = MatchArm::new(node_id(4), span(), metadata(), node_id(2), None, node_id(3));
 
         let expression =
             MatchExpression::new(node_id(4), span(), metadata(), node_id(5), vec![arm]);
