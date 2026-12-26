@@ -429,6 +429,33 @@ pub enum AnnotationValue {
     Object(Vec<AnnotationField>),
 }
 
+/// Drops nested values from an explicit stack, so a deeply nested value
+/// (which `validate_annotation_value` accepts) cannot overflow the stack
+/// when it is freed.
+impl Drop for AnnotationValue {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        take_children(self, &mut pending);
+
+        while let Some(mut value) = pending.pop() {
+            take_children(&mut value, &mut pending);
+        }
+    }
+}
+
+/// Moves the direct children of `value` into `pending`, leaving it a leaf.
+fn take_children(value: &mut AnnotationValue, pending: &mut Vec<AnnotationValue>) {
+    match value {
+        AnnotationValue::List(values) => pending.append(values),
+        AnnotationValue::Object(fields) => pending.extend(
+            fields
+                .iter_mut()
+                .map(|field| core::mem::replace(&mut field.value, AnnotationValue::Unit)),
+        ),
+        _ => {}
+    }
+}
+
 impl AnnotationValue {
     /// Creates a source-preserving integer value.
     #[inline]
@@ -1432,7 +1459,7 @@ mod tests {
 
         let value = AnnotationValue::Object(vec![first, second]);
 
-        match value {
+        match &value {
             AnnotationValue::Object(fields) => {
                 assert_eq!(fields[0].name(), "first");
                 assert_eq!(fields[1].name(), "second");

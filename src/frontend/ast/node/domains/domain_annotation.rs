@@ -559,6 +559,35 @@ pub enum DomainAnnotationValue {
     Object(Vec<DomainAnnotationField>),
 }
 
+/// Drops nested values from an explicit stack, so a deeply nested value
+/// that validation accepts cannot overflow the stack when it is freed.
+impl Drop for DomainAnnotationValue {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        take_value_children(self, &mut pending);
+
+        while let Some(mut value) = pending.pop() {
+            take_value_children(&mut value, &mut pending);
+        }
+    }
+}
+
+/// Moves the direct children of `value` into `pending`, leaving it a leaf.
+fn take_value_children(
+    value: &mut DomainAnnotationValue,
+    pending: &mut Vec<DomainAnnotationValue>,
+) {
+    match value {
+        DomainAnnotationValue::List(values) => pending.append(values),
+        DomainAnnotationValue::Object(fields) => pending.extend(
+            fields
+                .iter_mut()
+                .map(|field| core::mem::replace(&mut field.value, DomainAnnotationValue::Unit)),
+        ),
+        _ => {}
+    }
+}
+
 /// Writes the value in annotation-argument form: strings and characters
 /// quoted, paths joined with `::`, lists in `[...]` and objects in `{...}`.
 impl fmt::Display for DomainAnnotationValue {
