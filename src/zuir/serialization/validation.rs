@@ -106,11 +106,11 @@
 use core::fmt;
 use std::error::Error;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::zuir::serialization::schema::{
-    CompatibilityPolicy, FieldCardinality, SchemaDescriptor, SchemaError, SchemaId, SchemaKind,
-    SchemaValidationLimits, UnknownFieldPolicy, WireKind,
+    FieldCardinality, SchemaDescriptor, SchemaError, SchemaId, SchemaKind, SchemaValidationLimits,
+    UnknownFieldPolicy, WireKind,
 };
 
 /// Configurable operational budgets for schema and payload validation.
@@ -428,6 +428,10 @@ impl Error for ValidationError {
 }
 
 /// Validates the structure of a schema descriptor using explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: the schema descriptor itself is invalid.
 pub fn validate_schema(
     schema: &SchemaDescriptor,
     limits: &ValidationLimits,
@@ -439,6 +443,10 @@ pub fn validate_schema(
 
 /// Checks whether a reader schema's compatibility policy accepts a writer
 /// schema version without an implicit migration.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: a schema compatibility policy requires an explicit migration or negotiation rather than direct validation; the selected policy requires external compatibility negotiation; the schema descriptor itself is invalid.
 pub fn validate_schema_compatibility(
     reader: &SchemaDescriptor,
     writer_version: crate::zuir::serialization::schema::SchemaVersion,
@@ -468,6 +476,10 @@ pub fn validate_schema_compatibility(
 ///
 /// `WireKind` describes the expected JSON representation, not the full
 /// semantic type of a ZUIR value.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate_schema`, `validate_root_kind`, `validate_declared_fields` or `validate_json_budget` fails.
 pub fn validate_payload(
     payload: &Value,
     schema: &SchemaDescriptor,
@@ -475,13 +487,19 @@ pub fn validate_payload(
 ) -> Result<ValidationReport, ValidationError> {
     validate_schema(schema, limits)?;
     validate_root_kind(payload, schema.kind())?;
-    validate_declared_fields(payload, schema)?;
-    validate_json_budget(payload, limits)
+    let unknown_fields = validate_declared_fields(payload, schema)?;
+    let mut report = validate_json_budget(payload, limits)?;
+    report.unknown_fields = unknown_fields;
+    Ok(report)
 }
 
 /// Validates a payload with the default unbounded validation-layer budgets.
 ///
 /// Use `validate_payload` with explicit limits when handling untrusted input.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_payload_unbounded(
     payload: &Value,
     schema: &SchemaDescriptor,
@@ -509,14 +527,16 @@ fn validate_root_kind(payload: &Value, kind: SchemaKind) -> Result<(), Validatio
     Ok(())
 }
 
+/// Checks declared fields and returns how many top-level fields the schema
+/// does not declare and its policy accepted.
 fn validate_declared_fields(
     payload: &Value,
     schema: &SchemaDescriptor,
-) -> Result<(), ValidationError> {
+) -> Result<usize, ValidationError> {
     let Some(object) = payload.as_object() else {
         // Non-object roots are permitted only for schema kinds whose
         // contract does not require an object root.
-        return Ok(());
+        return Ok(0);
     };
 
     for field in schema.fields() {
@@ -528,7 +548,7 @@ fn validate_declared_fields(
                     field: field.name.clone(),
                 });
             }
-            None => continue,
+            None => {}
             Some(value) if field.cardinality == FieldCardinality::Repeated => {
                 let Some(values) = value.as_array() else {
                     return Err(ValidationError::RepeatedFieldMustBeArray { path });
@@ -544,6 +564,8 @@ fn validate_declared_fields(
         }
     }
 
+    let mut unknown_fields = 0usize;
+
     for key in object.keys() {
         if schema.field_by_name(key).is_some() {
             continue;
@@ -558,11 +580,12 @@ fn validate_declared_fields(
             UnknownFieldPolicy::Skip | UnknownFieldPolicy::Preserve => {
                 // The original payload is retained by the caller. This
                 // validator does not remove or rewrite unknown data.
+                unknown_fields += 1;
             }
         }
     }
 
-    Ok(())
+    Ok(unknown_fields)
 }
 
 fn validate_wire_kind(
@@ -597,9 +620,9 @@ fn validate_wire_kind(
         WireKind::I64 => value.as_i64().is_some(),
 
         WireKind::F32 => value.as_f64().is_some_and(|number| {
-            number.is_finite() && number >= f32::MIN as f64 && number <= f32::MAX as f64
+            number.is_finite() && number >= f64::from(f32::MIN) && number <= f64::from(f32::MAX)
         }),
-        WireKind::F64 => value.as_f64().is_some_and(|number| number.is_finite()),
+        WireKind::F64 => value.as_f64().is_some_and(f64::is_finite),
 
         WireKind::String => value.is_string(),
 
@@ -615,10 +638,9 @@ fn validate_wire_kind(
         WireKind::Sequence => value.is_array(),
         WireKind::Map | WireKind::Object => value.is_object(),
 
-        WireKind::SchemaId => match value.as_str() {
-            Some(text) => SchemaId::new(text.to_owned()).is_ok(),
-            None => false,
-        },
+        WireKind::SchemaId => value
+            .as_str()
+            .is_some_and(|text| SchemaId::new(text.to_owned()).is_ok()),
 
         // Identity encodings are format-specific. Accept JSON integers or
         // strings here; the concrete typed-ID deserializer must validate
@@ -635,13 +657,15 @@ fn validate_wire_kind(
     if matches {
         Ok(())
     } else if expected == WireKind::SchemaId {
-        let reason = match value.as_str() {
-            Some(text) => SchemaId::new(text.to_owned())
-                .err()
-                .map(|error| error.to_string())
-                .unwrap_or_else(|| "invalid schema identifier".to_owned()),
-            None => "expected a string".to_owned(),
-        };
+        let reason = value.as_str().map_or_else(
+            || "expected a string".to_owned(),
+            |text| {
+                SchemaId::new(text.to_owned()).err().map_or_else(
+                    || "invalid schema identifier".to_owned(),
+                    |error| error.to_string(),
+                )
+            },
+        );
 
         Err(ValidationError::InvalidSchemaId { path, reason })
     } else {
@@ -653,7 +677,7 @@ fn validate_wire_kind(
     }
 }
 
-fn json_kind(value: &Value) -> &'static str {
+const fn json_kind(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "boolean",
@@ -837,6 +861,7 @@ fn add_string_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::zuir::serialization::schema::CompatibilityPolicy;
     use crate::zuir::serialization::schema::{FieldDescriptor, FieldId, SchemaVersion};
 
     fn test_schema(

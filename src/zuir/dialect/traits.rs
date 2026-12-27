@@ -117,6 +117,10 @@ pub trait ValidateContract {
     /// Validate local invariants.
     ///
     /// This method must not mutate the value or perform external I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when validation finds a violated invariant.
     fn validate_contract(&self) -> Result<(), Self::Error>;
 }
 

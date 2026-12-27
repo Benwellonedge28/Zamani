@@ -32,7 +32,7 @@
 //! schema validation, dependency handling, registry atomicity, export
 //! resolution, deterministic enumeration, and dynamic growth.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! These tests do not implement dialect registration, operation semantics,
 //! source parsing, semantic analysis, executable plugin loading, whole-program
@@ -45,7 +45,7 @@
 //! - interfaces.rs owns interface contracts.
 //! - registry.rs owns registry state and cross-dialect validation.
 //! - versioning.rs owns compatibility decisions and migration plans.
-//! - schema/types.rs owns QualifiedName and SchemaType.
+//! - schema/types.rs owns `QualifiedName` and `SchemaType`.
 //! - version.rs owns version identities.
 //! - The source grammar and semantic model remain authoritative for language
 //!   syntax and source-level meaning.

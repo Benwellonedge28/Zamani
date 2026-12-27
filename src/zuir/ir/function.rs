@@ -187,7 +187,7 @@ impl FunctionSignature {
     /// The signature is checked for local invariants by `validate()`.
     /// Referenced types must be resolved by the type verifier.
     #[must_use]
-    pub fn new(parameters: Vec<FunctionParameter>, results: Vec<TypeId>) -> Self {
+    pub const fn new(parameters: Vec<FunctionParameter>, results: Vec<TypeId>) -> Self {
         Self {
             parameters,
             results,
@@ -200,6 +200,10 @@ impl FunctionSignature {
     ///
     /// This setter records the declaration. It does not prove that the
     /// convention is registered or supported by a target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a qualified calling convention is malformed.
     pub fn with_calling_convention(
         mut self,
         convention: QualifiedName,
@@ -217,7 +221,7 @@ impl FunctionSignature {
     /// Whether variadic functions are legal for a given dialect, type system,
     /// or calling convention is decided by semantic and dialect verification.
     #[must_use]
-    pub fn with_variadic(mut self, variadic: bool) -> Self {
+    pub const fn with_variadic(mut self, variadic: bool) -> Self {
         self.variadic = variadic;
         self
     }
@@ -236,7 +240,7 @@ impl FunctionSignature {
 
     /// Return the optional calling convention.
     #[must_use]
-    pub fn calling_convention(&self) -> Option<&QualifiedName> {
+    pub const fn calling_convention(&self) -> Option<&QualifiedName> {
         self.calling_convention.as_ref()
     }
 
@@ -248,8 +252,12 @@ impl FunctionSignature {
 
     /// Validate signature-local invariants.
     ///
-    /// This does not establish that TypeIds exist or that the selected
+    /// This does not establish that `TypeIds` exist or that the selected
     /// calling convention is supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: the same `ValueId` was used for more than one parameter; a qualified calling convention is malformed.
     pub fn validate(&self) -> Result<(), FunctionError> {
         let mut parameter_values = BTreeSet::new();
 
@@ -304,6 +312,10 @@ impl FunctionBody {
     ///
     /// Duplicate region identities are rejected. Existence and ownership
     /// of those regions are checked by the full verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a function definition has no body regions; a body references the same region more than once.
     pub fn definition(regions: Vec<RegionId>) -> Result<Self, FunctionError> {
         if regions.is_empty() {
             return Err(FunctionError::DefinitionWithoutRegions);
@@ -338,6 +350,10 @@ impl FunctionBody {
     }
 
     /// Validate body-local invariants, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a function definition has no body regions; a body references the same region more than once.
     pub fn validate(&self) -> Result<(), FunctionError> {
         match self {
             Self::Declaration => Ok(()),
@@ -392,7 +408,7 @@ pub enum FunctionLinkage {
 /// canonical verifier and repository-wide error API.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FunctionError {
-    /// The same ValueId was used for more than one parameter.
+    /// The same `ValueId` was used for more than one parameter.
     DuplicateParameterValue(ValueId),
 
     /// A function definition has no body regions.
@@ -473,7 +489,11 @@ impl ZuirFunction {
     ///
     /// Use `defined` when the function has body regions.
     #[must_use]
-    pub fn declaration(id: FunctionId, symbol: SymbolId, signature: FunctionSignature) -> Self {
+    pub const fn declaration(
+        id: FunctionId,
+        symbol: SymbolId,
+        signature: FunctionSignature,
+    ) -> Self {
         Self {
             id,
             symbol,
@@ -486,6 +506,10 @@ impl ZuirFunction {
     }
 
     /// Construct a function definition with explicit body-region references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `definition` fails.
     pub fn defined(
         id: FunctionId,
         symbol: SymbolId,
@@ -537,7 +561,7 @@ impl ZuirFunction {
     ///
     /// The linker and verifier remain responsible for determining whether
     /// the selected linkage is legal in the containing program.
-    pub fn set_linkage(&mut self, linkage: FunctionLinkage) {
+    pub const fn set_linkage(&mut self, linkage: FunctionLinkage) {
         self.linkage = linkage;
     }
 
@@ -545,6 +569,10 @@ impl ZuirFunction {
     ///
     /// The new signature is checked for local invariants before replacement.
     /// This operation may invalidate previous verification results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `validate` fails.
     pub fn set_signature(&mut self, signature: FunctionSignature) -> Result<(), FunctionError> {
         signature.validate()?;
         self.signature = signature;
@@ -554,6 +582,10 @@ impl ZuirFunction {
     /// Replace the body state after validating local invariants.
     ///
     /// Region existence and ownership must be checked by the full verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `validate` fails.
     pub fn set_body(&mut self, body: FunctionBody) -> Result<(), FunctionError> {
         body.validate()?;
         self.body = body;
@@ -565,6 +597,10 @@ impl ZuirFunction {
     /// The previous value is returned when the key already existed.
     /// Key syntax is checked here; schema type checking and namespace
     /// authorization belong to the schema and dialect registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a semantic attribute key is malformed.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -588,6 +624,7 @@ impl ZuirFunction {
     }
 
     /// Iterate over attributes in deterministic key order.
+    #[must_use]
     pub fn attributes(
         &self,
     ) -> impl ExactSizeIterator<Item = (&AttributeKey, &AttributeValue)> + '_ {
@@ -604,6 +641,10 @@ impl ZuirFunction {
     ///
     /// Duplicate declarations are idempotent. This method does not prove
     /// that the effect is registered or that the function body obeys it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a qualified calling convention is malformed.
     pub fn add_effect(&mut self, effect: QualifiedName) -> Result<bool, FunctionError> {
         effect
             .validate()
@@ -624,6 +665,7 @@ impl ZuirFunction {
     }
 
     /// Iterate over declared effects in deterministic order.
+    #[must_use]
     pub fn effects(&self) -> impl ExactSizeIterator<Item = &QualifiedName> + '_ {
         self.effects.iter()
     }
@@ -640,6 +682,10 @@ impl ZuirFunction {
     /// verification. It does not check referenced type existence, symbol
     /// resolution, region ownership, control flow, effect completeness,
     /// attribute authorization, or target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a semantic attribute key is malformed; a qualified calling convention is malformed; or when `validate` fails.
     pub fn validate(&self) -> Result<(), FunctionError> {
         self.signature.validate()?;
         self.body.validate()?;
@@ -688,7 +734,7 @@ mod tests {
     }
 
     fn qualified_name(value: &str) -> QualifiedName {
-        QualifiedName::new(value.split("::").collect::<Vec<_>>()).expect("valid qualified name")
+        QualifiedName::new(value.split("::")).expect("valid qualified name")
     }
 
     fn parameter(value: u128, ty: u128) -> FunctionParameter {

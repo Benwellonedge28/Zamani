@@ -109,6 +109,10 @@ impl DependencyKey {
     /// Empty strings and strings containing NUL are rejected. Other
     /// characters are allowed so callers can choose a namespace grammar
     /// appropriate to their artifact domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] in these cases: a key is malformed.
     pub fn new(value: impl Into<String>) -> Result<Self, DependencyError> {
         let value = value.into();
 
@@ -209,19 +213,19 @@ pub struct DependencyEdge {
 impl DependencyEdge {
     /// Artifact whose validity depends on the prerequisite.
     #[must_use]
-    pub fn dependent(&self) -> &DependencyKey {
+    pub const fn dependent(&self) -> &DependencyKey {
         &self.dependent
     }
 
     /// Artifact that must remain valid for the dependent to be reusable.
     #[must_use]
-    pub fn prerequisite(&self) -> &DependencyKey {
+    pub const fn prerequisite(&self) -> &DependencyKey {
         &self.prerequisite
     }
 
     /// Reason for the dependency.
     #[must_use]
-    pub fn kind(&self) -> DependencyKind {
+    pub const fn kind(&self) -> DependencyKind {
         self.kind
     }
 }
@@ -249,6 +253,12 @@ pub enum DependencyError {
         /// Human-readable invariant failure.
         reason: String,
     },
+}
+
+fn missing_endpoint(endpoint: &str) -> DependencyError {
+    DependencyError::InvariantViolation {
+        reason: format!("an edge's {endpoint} node is missing from the graph"),
+    }
 }
 
 impl fmt::Display for DependencyError {
@@ -335,7 +345,7 @@ impl DependencyGraph {
     /// This counter is useful for detecting changes during one compilation
     /// session. It is not a persistent version, a content hash, or a cache key.
     #[must_use]
-    pub fn generation(&self) -> u64 {
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -349,6 +359,10 @@ impl DependencyGraph {
     ///
     /// Re-registering an existing node is idempotent and does not change the
     /// graph generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `ensure_next_generation` fails.
     pub fn add_node(&mut self, key: DependencyKey) -> DependencyResult<bool> {
         if self.nodes.contains_key(&key) {
             return Ok(false);
@@ -371,6 +385,10 @@ impl DependencyGraph {
     /// legitimately contain cycles. Traversal and invalidation remain
     /// cycle-safe. Whether a particular cycle is legal is a higher-level
     /// semantic or build-system policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `ensure_next_generation` fails.
     pub fn add_dependency(
         &mut self,
         dependent: DependencyKey,
@@ -391,20 +409,17 @@ impl DependencyGraph {
         // mutation leaves the graph unchanged.
         self.ensure_next_generation()?;
 
-        self.nodes.entry(dependent.clone()).or_default();
-        self.nodes.entry(prerequisite.clone()).or_default();
-
         self.nodes
-            .get_mut(&dependent)
-            .expect("dependent was inserted above")
+            .entry(dependent.clone())
+            .or_default()
             .prerequisites
             .entry(prerequisite.clone())
             .or_default()
             .insert(kind);
 
         self.nodes
-            .get_mut(&prerequisite)
-            .expect("prerequisite was inserted above")
+            .entry(prerequisite)
+            .or_default()
             .dependents
             .entry(dependent)
             .or_default()
@@ -418,6 +433,11 @@ impl DependencyGraph {
     ///
     /// Other dependency kinds between the same pair are preserved. Returns
     /// `true` if an edge was removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `ensure_next_generation` fails, or
+    /// when the graph has lost one of the edge's nodes.
     pub fn remove_dependency(
         &mut self,
         dependent: &DependencyKey,
@@ -436,25 +456,19 @@ impl DependencyGraph {
 
         self.ensure_next_generation()?;
 
-        remove_kind(
-            &mut self
-                .nodes
-                .get_mut(dependent)
-                .expect("edge dependent must exist")
-                .prerequisites,
-            prerequisite,
-            kind,
-        );
+        // `has_edge` found the edge, so both endpoints are present; the
+        // checks below keep a corrupted graph from panicking.
+        if !self.nodes.contains_key(prerequisite) {
+            return Err(missing_endpoint("prerequisite"));
+        }
+        let Some(dependent_node) = self.nodes.get_mut(dependent) else {
+            return Err(missing_endpoint("dependent"));
+        };
+        remove_kind(&mut dependent_node.prerequisites, prerequisite, kind);
 
-        remove_kind(
-            &mut self
-                .nodes
-                .get_mut(prerequisite)
-                .expect("edge prerequisite must exist")
-                .dependents,
-            dependent,
-            kind,
-        );
+        if let Some(prerequisite_node) = self.nodes.get_mut(prerequisite) {
+            remove_kind(&mut prerequisite_node.dependents, dependent, kind);
+        }
 
         self.advance_generation();
         Ok(true)
@@ -466,20 +480,22 @@ impl DependencyGraph {
     /// artifact is removed from the compilation graph. Callers should first
     /// compute any required invalidation closure if dependents still need to
     /// be rebuilt.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `ensure_next_generation` fails.
     pub fn remove_node(&mut self, key: &DependencyKey) -> DependencyResult<bool> {
-        let Some(existing) = self.nodes.get(key) else {
+        if !self.nodes.contains_key(key) {
             return Ok(false);
-        };
+        }
 
         // Removing a node with edges changes the graph. Removing an isolated
         // node also changes the graph.
-        let _ = existing;
         self.ensure_next_generation()?;
 
-        let removed = self
-            .nodes
-            .remove(key)
-            .expect("node existence checked above");
+        let Some(removed) = self.nodes.remove(key) else {
+            return Ok(false);
+        };
 
         for prerequisite in removed.prerequisites.keys() {
             if let Some(node) = self.nodes.get_mut(prerequisite) {
@@ -502,6 +518,10 @@ impl DependencyGraph {
     /// An unknown node is an error, rather than an empty dependency list,
     /// because confusing a missing artifact with a dependency-free artifact
     /// can produce incorrect incremental reuse.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] in these cases: a caller requested an operation that requires an existing node.
     pub fn prerequisites_of(&self, key: &DependencyKey) -> DependencyResult<Vec<DependencyEdge>> {
         let node = self
             .nodes
@@ -526,6 +546,10 @@ impl DependencyGraph {
     /// Return direct dependents of a prerequisite, in deterministic order.
     ///
     /// These are the artifacts that may need invalidation if `key` changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] in these cases: a caller requested an operation that requires an existing node.
     pub fn dependents_of(&self, key: &DependencyKey) -> DependencyResult<Vec<DependencyEdge>> {
         let node = self
             .nodes
@@ -550,7 +574,12 @@ impl DependencyGraph {
     /// Return all transitive prerequisites of an artifact.
     ///
     /// The root is excluded from the result, even when a cycle leads back to
-    /// it. Traversal order is deterministic and each node appears once.
+    /// it. Each node appears once, in breadth-first discovery order: direct
+    /// prerequisites first, in key order, then theirs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `require_node` fails.
     pub fn dependency_closure(&self, root: &DependencyKey) -> DependencyResult<Vec<DependencyKey>> {
         self.require_node(root)?;
 
@@ -562,6 +591,8 @@ impl DependencyGraph {
                 queue.push_back(key.clone());
             }
         }
+
+        let mut order = Vec::new();
 
         while let Some(current) = queue.pop_front() {
             if &current == root || !visited.insert(current.clone()) {
@@ -575,15 +606,23 @@ impl DependencyGraph {
                     }
                 }
             }
+
+            order.push(current);
         }
 
-        Ok(visited.into_iter().collect())
+        Ok(order)
     }
 
     /// Return the transitive set of artifacts that depend on a changed node.
     ///
     /// The changed root is excluded. Cycles are handled safely, and each
-    /// dependent appears exactly once.
+    /// dependent appears exactly once. The order is the reverse of
+    /// breadth-first discovery, so the most derived artifacts come first and
+    /// a dependent is listed before the artifacts it was reached through.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] when `require_node` fails.
     pub fn invalidation_closure(
         &self,
         changed: &DependencyKey,
@@ -599,6 +638,8 @@ impl DependencyGraph {
             }
         }
 
+        let mut order = Vec::new();
+
         while let Some(current) = queue.pop_front() {
             if &current == changed || !visited.insert(current.clone()) {
                 continue;
@@ -611,13 +652,15 @@ impl DependencyGraph {
                     }
                 }
             }
+
+            order.push(current);
         }
 
-        Ok(visited.into_iter().collect())
+        order.reverse();
+        Ok(order)
     }
 
     /// Return the dependency graph's nodes in deterministic order.
-    #[must_use]
     pub fn nodes(&self) -> impl Iterator<Item = &DependencyKey> {
         self.nodes.keys()
     }
@@ -627,6 +670,10 @@ impl DependencyGraph {
     /// Run this in tests, after decoding a persisted graph, or at a diagnostic
     /// boundary. Ordinary callers need not perform a full check after every
     /// individual mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] in these cases: a graph invariant was violated.
     pub fn validate(&self) -> DependencyResult<()> {
         for (dependent, node) in &self.nodes {
             for (prerequisite, kinds) in &node.prerequisites {
@@ -713,7 +760,7 @@ impl DependencyGraph {
             .ok_or(DependencyError::GenerationExhausted)
     }
 
-    fn advance_generation(&mut self) {
+    const fn advance_generation(&mut self) {
         // Every mutating method checks this before modifying graph state.
         self.generation = self
             .generation
@@ -727,12 +774,10 @@ fn remove_kind(
     other: &DependencyKey,
     kind: DependencyKind,
 ) {
-    let remove_entry = if let Some(kinds) = edges.get_mut(other) {
+    let remove_entry = edges.get_mut(other).is_some_and(|kinds| {
         kinds.remove(&kind);
         kinds.is_empty()
-    } else {
-        false
-    };
+    });
 
     if remove_entry {
         edges.remove(other);
@@ -855,7 +900,7 @@ mod tests {
 
         assert_eq!(
             graph.invalidation_closure(&source).unwrap(),
-            vec![optimized, ir, semantic]
+            vec![optimized.clone(), ir.clone(), semantic.clone()]
         );
         assert_eq!(
             graph.dependency_closure(&optimized).unwrap(),
@@ -899,7 +944,7 @@ mod tests {
             .add_dependency(b.clone(), a.clone(), DependencyKind::Source)
             .unwrap();
         graph
-            .add_dependency(c.clone(), b.clone(), DependencyKind::Ir)
+            .add_dependency(c, b.clone(), DependencyKind::Ir)
             .unwrap();
 
         assert!(graph.remove_node(&b).unwrap());
@@ -962,7 +1007,7 @@ mod tests {
             let c = key("ir:c");
 
             graph
-                .add_dependency(c.clone(), b.clone(), DependencyKind::Ir)
+                .add_dependency(c, b.clone(), DependencyKind::Ir)
                 .unwrap();
             graph.add_dependency(b, a, DependencyKind::Source).unwrap();
 
@@ -972,8 +1017,8 @@ mod tests {
         let first = build();
         let second = build();
 
-        let first_nodes: Vec<_> = first.nodes().map(|k| k.as_str()).collect();
-        let second_nodes: Vec<_> = second.nodes().map(|k| k.as_str()).collect();
+        let first_nodes: Vec<_> = first.nodes().map(super::DependencyKey::as_str).collect();
+        let second_nodes: Vec<_> = second.nodes().map(super::DependencyKey::as_str).collect();
 
         assert_eq!(first_nodes, second_nodes);
         assert_eq!(

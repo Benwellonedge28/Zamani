@@ -85,14 +85,14 @@
 //! - The caller can distinguish invalid from incomplete verification.
 //! - No unsafe Rust is used.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::zuir::dialect::definition::{DialectExportName, DialectName, ExportKind};
 use crate::zuir::dialect::operation::OperationDefinition;
 use crate::zuir::dialect::registry::{DialectRegistry, ExportReference};
 use crate::zuir::ir::operation::ZuirOperation;
-use crate::zuir::schema::attributes::{AttributeKey, UnknownAttributePolicy};
+use crate::zuir::schema::attributes::UnknownAttributePolicy;
 
 /// Severity of one dialect-verification finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -190,13 +190,13 @@ impl DialectVerificationReport {
 
     /// Return true only when there are neither errors nor deferred findings.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -418,7 +418,8 @@ fn resolve_operation_identity(
     let mut best: Option<(usize, DialectName)> = None;
 
     for dialect in registry.names() {
-        let dialect_segments: Vec<&str> = dialect.to_string().split("::").collect();
+        let dialect_text = dialect.to_string();
+        let dialect_segments: Vec<&str> = dialect_text.split("::").collect();
 
         if dialect_segments.len() >= segments.len() {
             continue;
@@ -463,7 +464,7 @@ fn verify_operation_against_schema(
     if let Err(error) = schema.validate_result_count(operation.result_count()) {
         report.error(
             "ZUIR-DIALECT-RESULT-CARDINALITY",
-            Some(operation_name.clone()),
+            Some(operation_name),
             format!("result count violates the schema: {error}"),
         );
     }
@@ -503,9 +504,10 @@ fn verify_region_cardinality(
         minimum = next_minimum;
 
         maximum = match (maximum, cardinality.maximum()) {
-            (Some(current), Some(additional)) => match current.checked_add(additional) {
-                Some(total) => Some(total),
-                None => {
+            (Some(current), Some(additional)) => {
+                if let Some(total) = current.checked_add(additional) {
+                    Some(total)
+                } else {
                     report.error(
                         "ZUIR-DIALECT-REGION-CARDINALITY-OVERFLOW",
                         Some(operation_name),
@@ -513,7 +515,7 @@ fn verify_region_cardinality(
                     );
                     return;
                 }
-            },
+            }
             _ => None,
         };
     }
@@ -523,7 +525,7 @@ fn verify_region_cardinality(
     if actual < minimum || maximum.is_some_and(|limit| actual > limit) {
         report.error(
             "ZUIR-DIALECT-REGION-CARDINALITY",
-            Some(operation_name.clone()),
+            Some(operation_name),
             format!("operation has {actual} regions; schema permits {minimum}..={maximum:?}"),
         );
     }

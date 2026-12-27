@@ -42,7 +42,7 @@
 //! - Assertions about documented API-boundary behavior.
 //! - Consumer-level checks for public configuration and error contracts.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - IR construction, operation semantics, or verification algorithms.
 //! - Source parsing, AST construction, or semantic analysis.
@@ -57,7 +57,7 @@
 //! representation of configuration, errors, or future IR data structures.
 //!
 //! The test module must be declared by the actual parent test module.
-//! Do not add a second definition of ZuirApi or duplicate production logic.
+//! Do not add a second definition of `ZuirApi` or duplicate production logic.
 //!
 //! SCALABILITY AND POCO-REAF
 //!

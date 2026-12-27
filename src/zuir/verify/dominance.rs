@@ -85,7 +85,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::zuir::ids::{BlockId, RegionId};
-use crate::zuir::ir::block::{BlockTerminator, ZuirBlock};
+use crate::zuir::ir::block::ZuirBlock;
 use crate::zuir::ir::region::ZuirRegion;
 
 // =============================================================================
@@ -95,7 +95,7 @@ use crate::zuir::ir::region::ZuirRegion;
 /// The complete block and region view used by dominance analysis.
 ///
 /// The caller supplies the entities explicitly because the current ZUIR
-/// representation stores region block membership as BlockId references.
+/// representation stores region block membership as `BlockId` references.
 ///
 /// Duplicate identities are diagnosed. The verifier never silently treats
 /// one of two conflicting block definitions as authoritative.
@@ -249,13 +249,13 @@ impl DominanceInfo {
 
     /// Borrow the reachable block identities in deterministic order.
     #[must_use]
-    pub fn reachable_blocks(&self) -> &BTreeSet<BlockId> {
+    pub const fn reachable_blocks(&self) -> &BTreeSet<BlockId> {
         &self.reachable
     }
 
     /// Borrow the computed non-entry immediate-dominator map.
     #[must_use]
-    pub fn immediate_dominators(&self) -> &BTreeMap<BlockId, BlockId> {
+    pub const fn immediate_dominators(&self) -> &BTreeMap<BlockId, BlockId> {
         &self.immediate_dominator
     }
 }
@@ -282,13 +282,13 @@ impl DominanceReport {
 
     /// Whether no dominance-analysis errors were found.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -337,9 +337,11 @@ impl DominanceReport {
 /// It does not replace structural, SSA, type, or full-IR verification.
 #[must_use]
 pub fn verify_dominance(input: &DominanceInput<'_>) -> DominanceReport {
-    let mut report = DominanceReport::default();
-    report.regions_checked = input.regions.len();
-    report.blocks_checked = input.blocks.len();
+    let mut report = DominanceReport {
+        regions_checked: input.regions.len(),
+        blocks_checked: input.blocks.len(),
+        ..DominanceReport::default()
+    };
 
     let mut blocks_by_id: BTreeMap<BlockId, &ZuirBlock> = BTreeMap::new();
 
@@ -379,6 +381,10 @@ pub fn verify_dominance(input: &DominanceInput<'_>) -> DominanceReport {
 // Region graph construction and analysis
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "the dominance walk keeps its worklist state in one routine"
+)]
 fn analyze_region(
     region: &ZuirRegion,
     blocks_by_id: &BTreeMap<BlockId, &ZuirBlock>,
@@ -558,10 +564,9 @@ fn analyze_region(
                     continue;
                 }
 
-                candidate = Some(match candidate {
-                    None => pred,
-                    Some(current) => intersect(current, pred, &idom, &rpo_number),
-                });
+                candidate = Some(
+                    candidate.map_or(pred, |current| intersect(current, pred, &idom, &rpo_number)),
+                );
             }
 
             if let Some(new_idom) = candidate {

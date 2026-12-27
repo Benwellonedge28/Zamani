@@ -34,8 +34,8 @@
 //!
 //! - src/zuir/incremental/dependencies.rs
 //! - src/zuir/incremental/invalidation.rs
-//! - src/zuir/incremental/cache_keys.rs
-//! - src/zuir/fingerprint/stable_hash.rs
+//! - `src/zuir/incremental/cache_keys.rs`
+//! - `src/zuir/fingerprint/stable_hash.rs`
 //! - src/zuir/version.rs
 //! - src/zuir/ZUIR-SPEC.md
 //! - grammar/DESIGN.md
@@ -65,9 +65,9 @@
 //!
 //! This module consumes the public APIs re-exported from:
 //!
-//! crate::zuir::incremental
-//! crate::zuir::fingerprint::stable_hash
-//! crate::zuir::version
+//! `crate::zuir::incremental`
+//! `crate::zuir::fingerprint::stable_hash`
+//! `crate::zuir::version`
 //!
 //! The parent test module must include this file, and the ZUIR root must
 //! expose the production modules. If the repository's test architecture

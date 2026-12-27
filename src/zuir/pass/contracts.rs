@@ -89,6 +89,10 @@ impl PassId {
     /// Each dot-separated segment must be non-empty, start with an ASCII
     /// letter or digit, and contain only ASCII letters, digits, `_`, or `-`.
     /// At least one dot is required to enforce namespacing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, PassError> {
         let name = name.into();
 
@@ -157,6 +161,10 @@ impl PassVersion {
 /// These fields express the pass author's declarations. They do not prove
 /// semantic preservation or replace IR verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent declaration by the pass author"
+)]
 pub struct PassDescriptor {
     /// Stable, qualified identity.
     pub id: PassId,
@@ -212,6 +220,10 @@ impl PassDescriptor {
     /// The registry must call this before mutating its state. Domain-specific
     /// preconditions and semantic correctness remain the responsibility of
     /// the pass, verifier, and manager.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), PassError> {
         if self.description.trim().is_empty() {
             return Err(PassError::for_pass(
@@ -346,7 +358,7 @@ pub struct PassOutcome {
 impl PassOutcome {
     /// Report that the IR was not changed.
     #[must_use]
-    pub fn unchanged() -> Self {
+    pub const fn unchanged() -> Self {
         Self {
             changed: false,
             preserved_analyses: BTreeSet::new(),
@@ -356,7 +368,7 @@ impl PassOutcome {
     /// Report that the IR was changed, with no explicit analysis-preservation
     /// declarations.
     #[must_use]
-    pub fn changed() -> Self {
+    pub const fn changed() -> Self {
         Self {
             changed: true,
             preserved_analyses: BTreeSet::new(),

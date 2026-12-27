@@ -482,25 +482,35 @@ impl CompatibilityPolicy {
     /// A `RequiresMigration` result means the caller must find and run an
     /// explicit migration before interpreting the representation.
     #[must_use]
-    pub const fn check(self, source: VersionTriple) -> CompatibilityDecision {
+    pub fn check(self, source: VersionTriple) -> CompatibilityDecision {
         let target = self.current;
 
-        if source.major != target.major {
+        // Precedence: an older source below the supported range is reported
+        // as such when the range reaches its major version; otherwise any
+        // major difference is a hard break, newer or older; a newer source
+        // of the same major version is a future version.
+        if source == target {
             return CompatibilityDecision::new(
-                Compatibility::Incompatible,
-                CompatibilityReason::MajorVersionMismatch,
+                Compatibility::Compatible,
+                CompatibilityReason::ExactMatch,
                 source,
                 target,
             );
         }
 
-        if source.major == target.major
-            && source.minor == target.minor
-            && source.patch == target.patch
-        {
+        if source < self.minimum_supported && source.major == self.minimum_supported.major {
             return CompatibilityDecision::new(
-                Compatibility::Compatible,
-                CompatibilityReason::ExactMatch,
+                Compatibility::Incompatible,
+                CompatibilityReason::BelowMinimumSupported,
+                source,
+                target,
+            );
+        }
+
+        if source.major != target.major {
+            return CompatibilityDecision::new(
+                Compatibility::Incompatible,
+                CompatibilityReason::MajorVersionMismatch,
                 source,
                 target,
             );
@@ -515,15 +525,8 @@ impl CompatibilityPolicy {
             );
         }
 
-        if source < self.minimum_supported {
-            return CompatibilityDecision::new(
-                Compatibility::Incompatible,
-                CompatibilityReason::BelowMinimumSupported,
-                source,
-                target,
-            );
-        }
-
+        // Same major version and older than the target: the supported
+        // range check above has already admitted it.
         if self.allow_same_major_older_versions_without_migration {
             return CompatibilityDecision::new(
                 Compatibility::Compatible,
@@ -547,7 +550,7 @@ impl CompatibilityPolicy {
 /// This helper uses the caller's policy; it does not assume every historical
 /// ZUIR schema can be migrated automatically.
 #[must_use]
-pub const fn check_schema_compatibility(
+pub fn check_schema_compatibility(
     source: ZuirSchemaVersion,
     policy: CompatibilityPolicy,
 ) -> CompatibilityDecision {
@@ -559,7 +562,7 @@ pub const fn check_schema_compatibility(
 /// Schema compatibility and encoding compatibility are separate decisions.
 /// Call this function for the format version before decoding the payload.
 #[must_use]
-pub const fn check_format_compatibility(
+pub fn check_format_compatibility(
     source: ZuirFormatVersion,
     policy: CompatibilityPolicy,
 ) -> CompatibilityDecision {

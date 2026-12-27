@@ -482,7 +482,7 @@ mod tests {
         assert_eq!(second.inserted, 0);
         assert_eq!(second.already_present, 1);
         assert_eq!(
-            map.origins_for(entity).map(|origins| origins.len()),
+            map.origins_for(entity).map(std::collections::BTreeSet::len),
             Some(1)
         );
     }

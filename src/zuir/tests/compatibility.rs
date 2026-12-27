@@ -34,7 +34,7 @@
 //! not own compatibility policy, version algorithms, serialization
 //! implementations, or migrations.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Source grammar, AST construction, or semantic analysis.
 //! - IR construction or verification.
@@ -66,8 +66,6 @@
 //! commands pass on the declared Rust baseline.
 
 use std::collections::BTreeSet;
-
-use serde::{Deserialize, Serialize};
 
 use crate::zuir::spec::compatibility::{
     compare_version_triples, ChangeClass, ChangeImpact, CompatibilityDimension,
@@ -296,10 +294,11 @@ fn future_version_is_rejected_even_when_older_versions_are_allowed() {
 
 #[test]
 fn major_version_mismatch_is_rejected() {
+    // An older major version that the supported range does not reach.
     let result = compare_version_triples(
-        VersionTriple::new(2, 0, 0),
         VersionTriple::new(1, 9, 9),
-        VersionTriple::new(1, 0, 0),
+        VersionTriple::new(2, 0, 0),
+        VersionTriple::new(2, 0, 0),
         true,
     );
 
@@ -802,12 +801,12 @@ fn report_status_is_independent_of_insertion_order() {
 
 #[test]
 fn required_conformance_contract_declares_critical_guarantees() {
-    assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation);
-    assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations);
-    assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics);
-    assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion);
-    assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports);
-    assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code);
+    const { assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation) };
+    const { assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations) };
+    const { assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics) };
+    const { assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion) };
+    const { assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports) };
+    const { assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code) };
 }
 
 #[test]

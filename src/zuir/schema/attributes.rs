@@ -93,6 +93,10 @@ pub struct AttributeName(String);
 
 impl AttributeName {
     /// Construct a validated attribute name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, AttributeError> {
         let value = value.into();
         validate_identifier(&value)?;
@@ -106,6 +110,10 @@ impl AttributeName {
     }
 
     /// Recheck the invariant, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AttributeError> {
         validate_identifier(&self.0)
     }
@@ -122,14 +130,35 @@ impl fmt::Display for AttributeName {
 /// The namespace may identify a standard ZUIR namespace or an extension
 /// namespace. The registry that owns a namespace is responsible for deciding
 /// whether that namespace is authorized in a particular context.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+///
+/// A key serializes as its canonical `namespace::local_name` string, so maps
+/// keyed by attribute keys encode as ordinary string-keyed maps in JSON and
+/// other self-describing formats.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AttributeKey {
     namespace: QualifiedName,
     name: AttributeName,
 }
 
+impl Serialize for AttributeKey {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for AttributeKey {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::parse(&text).map_err(serde::de::Error::custom)
+    }
+}
+
 impl AttributeKey {
     /// Construct a key from a namespace and local name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn new(namespace: QualifiedName, name: AttributeName) -> Result<Self, AttributeError> {
         namespace.validate()?;
         name.validate()?;
@@ -140,6 +169,10 @@ impl AttributeKey {
     ///
     /// The final segment is the local name; preceding segments form the
     /// namespace. A namespace must contain at least one segment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input cannot be parsed.
     pub fn parse(value: &str) -> Result<Self, AttributeError> {
         let mut segments: Vec<&str> = value.split("::").collect();
 
@@ -159,13 +192,13 @@ impl AttributeKey {
 
     /// Return the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &QualifiedName {
+    pub const fn namespace(&self) -> &QualifiedName {
         &self.namespace
     }
 
     /// Return the local name.
     #[must_use]
-    pub fn name(&self) -> &AttributeName {
+    pub const fn name(&self) -> &AttributeName {
         &self.name
     }
 
@@ -176,6 +209,10 @@ impl AttributeKey {
     }
 
     /// Validate this key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         self.namespace.validate()?;
         self.name.validate()
@@ -235,10 +272,10 @@ pub enum AttributeValue {
     Bytes(Vec<u8>),
 
     /// Sequence of attribute values. Sequence order is preserved.
-    Array(Vec<AttributeValue>),
+    Array(Vec<Self>),
 
     /// String-keyed object with deterministic key ordering.
-    Object(BTreeMap<String, AttributeValue>),
+    Object(BTreeMap<String, Self>),
 
     /// A qualified schema reference.
     Reference(QualifiedName),
@@ -246,6 +283,10 @@ pub enum AttributeValue {
 
 impl AttributeValue {
     /// Construct a signed integer from a decimal string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_signed_decimal` fails.
     pub fn integer(value: impl Into<String>) -> Result<Self, AttributeError> {
         let value = value.into();
         validate_signed_decimal(&value)?;
@@ -253,6 +294,10 @@ impl AttributeValue {
     }
 
     /// Construct an unsigned integer from a decimal string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_unsigned_decimal` fails.
     pub fn unsigned_integer(value: impl Into<String>) -> Result<Self, AttributeError> {
         let value = value.into();
         validate_unsigned_decimal(&value)?;
@@ -260,7 +305,11 @@ impl AttributeValue {
     }
 
     /// Construct a finite binary64 value.
-    pub fn float64(value: f64) -> Result<Self, AttributeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input violates this function's preconditions.
+    pub const fn float64(value: f64) -> Result<Self, AttributeError> {
         if !value.is_finite() {
             return Err(AttributeError::NonFiniteFloat);
         }
@@ -283,10 +332,14 @@ impl AttributeValue {
     }
 
     /// Validate this value recursively without relying on constructor use.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_signed_decimal`, `validate_unsigned_decimal`, `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         // An explicit work stack avoids recursive Rust calls for deeply
         // nested values. Allocation remains subject to available resources.
-        let mut pending: Vec<&AttributeValue> = vec![self];
+        let mut pending: Vec<&Self> = vec![self];
 
         while let Some(value) = pending.pop() {
             match value {
@@ -323,13 +376,18 @@ impl AttributeValue {
     /// Reference resolution and dialect-specific meaning are deliberately
     /// outside this method. `SchemaType::Any` accepts every value that passes
     /// this value's structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` or `value_conforms_to` fails.
+    #[allow(clippy::too_many_lines, reason = "one branch per schema type")]
     pub fn conforms_to(&self, schema: &SchemaType) -> Result<bool, AttributeError> {
         self.validate()?;
         schema
             .validate()
             .map_err(AttributeError::InvalidSchemaType)?;
 
-        let mut pending: Vec<(&AttributeValue, &SchemaType)> = vec![(self, schema)];
+        let mut pending: Vec<(&Self, &SchemaType)> = vec![(self, schema)];
 
         while let Some((value, ty)) = pending.pop() {
             match ty {
@@ -427,9 +485,8 @@ impl AttributeValue {
                     fields: declared,
                     allow_additional_fields,
                 } => {
-                    let actual = match value {
-                        Self::Object(fields) => fields,
-                        _ => return Ok(false),
+                    let Self::Object(actual) = value else {
+                        return Ok(false);
                     };
 
                     for (name, declared_type) in declared {
@@ -453,12 +510,9 @@ impl AttributeValue {
                     // explicit-stack algorithm.
                     let mut matched = false;
                     for alternative in variants {
-                        match value_conforms_to(value, alternative)? {
-                            true => {
-                                matched = true;
-                                break;
-                            }
-                            false => {}
+                        if value_conforms_to(value, alternative)? {
+                            matched = true;
+                            break;
                         }
                     }
                     if !matched {
@@ -531,6 +585,10 @@ pub struct AttributeDefinition {
 
 impl AttributeDefinition {
     /// Create an attribute definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn new(
         key: AttributeKey,
         value_type: SchemaType,
@@ -560,13 +618,13 @@ impl AttributeDefinition {
 
     /// Return the attribute key.
     #[must_use]
-    pub fn key(&self) -> &AttributeKey {
+    pub const fn key(&self) -> &AttributeKey {
         &self.key
     }
 
     /// Return the schema type.
     #[must_use]
-    pub fn value_type(&self) -> &SchemaType {
+    pub const fn value_type(&self) -> &SchemaType {
         &self.value_type
     }
 
@@ -589,6 +647,10 @@ impl AttributeDefinition {
     }
 
     /// Validate this definition, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         self.key.validate()?;
         self.value_type
@@ -599,7 +661,7 @@ impl AttributeDefinition {
 
 /// A validated set of attribute definitions.
 ///
-/// Keys are unique. The BTreeMap gives deterministic iteration and
+/// Keys are unique. The `BTreeMap` gives deterministic iteration and
 /// duplicate detection independent of input order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AttributeSchema {
@@ -610,7 +672,7 @@ pub struct AttributeSchema {
 impl AttributeSchema {
     /// Create an empty schema with an explicit unknown-key policy.
     #[must_use]
-    pub fn new(unknown_policy: UnknownAttributePolicy) -> Self {
+    pub const fn new(unknown_policy: UnknownAttributePolicy) -> Self {
         Self {
             definitions: BTreeMap::new(),
             unknown_policy,
@@ -618,6 +680,10 @@ impl AttributeSchema {
     }
 
     /// Add a definition. Duplicate keys are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn insert(&mut self, definition: AttributeDefinition) -> Result<(), AttributeError> {
         definition.validate()?;
         let key = definition.key.clone();
@@ -648,6 +714,10 @@ impl AttributeSchema {
     }
 
     /// Validate the schema's own invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         for (key, definition) in &self.definitions {
             key.validate()?;
@@ -661,6 +731,10 @@ impl AttributeSchema {
     }
 
     /// Validate an attribute collection against this schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate`, `validate_structure` or `conforms_to` fails.
     pub fn validate_values(&self, values: &AttributeSet) -> Result<(), AttributeError> {
         self.validate()?;
         values.validate_structure()?;
@@ -725,6 +799,10 @@ impl AttributeSet {
 
     /// Insert one value for a key, preserving insertion order for repeated
     /// values. Schema multiplicity is checked later by `validate_against`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn push(&mut self, key: AttributeKey, value: AttributeValue) -> Result<(), AttributeError> {
         key.validate()?;
         value.validate()?;
@@ -733,6 +811,10 @@ impl AttributeSet {
     }
 
     /// Replace all values for a key with one value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn set(
         &mut self,
         key: AttributeKey,
@@ -780,6 +862,10 @@ impl AttributeSet {
     }
 
     /// Validate internal structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn validate_structure(&self) -> Result<(), AttributeError> {
         for (key, values) in &self.values {
             key.validate()?;
@@ -791,6 +877,10 @@ impl AttributeSet {
     }
 
     /// Validate this collection against a schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when validation finds a violated invariant.
     pub fn validate_against(&self, schema: &AttributeSchema) -> Result<(), AttributeError> {
         schema.validate_values(self)
     }
@@ -823,6 +913,12 @@ pub enum AttributeError {
     UnresolvedSchemaReference,
     UnresolvedSymbolicConstraint,
     InvalidSchemaType(SchemaTypeError),
+}
+
+impl From<SchemaTypeError> for AttributeError {
+    fn from(error: SchemaTypeError) -> Self {
+        Self::InvalidSchemaType(error)
+    }
 }
 
 impl fmt::Display for AttributeError {
@@ -952,19 +1048,17 @@ fn integer_fits_width(value: &str, signed: bool, width: u128) -> bool {
     };
 
     if signed {
-        if width == 1 {
-            return magnitude == 0 && !negative;
-        }
-
-        let magnitude_bits = u128::BITS as u128 - magnitude.leading_zeros() as u128;
+        // A signed width holds -2^(width - 1) through 2^(width - 1) - 1.
+        let magnitude_bits = u128::from(u128::BITS) - u128::from(magnitude.leading_zeros());
 
         if negative {
-            magnitude_bits < width
+            // The most negative value's magnitude is exactly 2^(width - 1).
+            magnitude_bits < width || (magnitude_bits == width && magnitude.is_power_of_two())
         } else {
             magnitude_bits < width
         }
     } else {
-        !negative && (u128::BITS as u128 - magnitude.leading_zeros() as u128) <= width
+        !negative && (u128::from(u128::BITS) - u128::from(magnitude.leading_zeros())) <= width
     }
 }
 
@@ -990,6 +1084,20 @@ fn value_conforms_to(value: &AttributeValue, schema: &SchemaType) -> Result<bool
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signed_widths_accept_their_most_negative_value() {
+        assert!(integer_fits_width("-128", true, 8));
+        assert!(integer_fits_width("127", true, 8));
+        assert!(!integer_fits_width("128", true, 8));
+        assert!(!integer_fits_width("-129", true, 8));
+        assert!(integer_fits_width("-1", true, 1));
+        assert!(integer_fits_width("0", true, 1));
+        assert!(!integer_fits_width("1", true, 1));
+        assert!(!integer_fits_width("-2", true, 1));
+        assert!(integer_fits_width("255", false, 8));
+        assert!(!integer_fits_width("256", false, 8));
+    }
 
     fn key(value: &str) -> AttributeKey {
         AttributeKey::parse(value).expect("valid test key")

@@ -97,9 +97,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::zuir::lowering::context::{
-    EntityKey, EntityKind, LoweringContext, LoweringContextError,
-};
+use crate::zuir::lowering::context::{EntityKey, LoweringContext, LoweringContextError};
 use crate::zuir::lowering::legality::{
     analyze_legality, LegalityCandidate, LegalityError, LegalityReport, LegalityStatus,
 };
@@ -131,7 +129,7 @@ impl<T> BackendOutput<T> {
     /// Destination categories are checked by [`lower_with`] before mappings
     /// are recorded.
     #[must_use]
-    pub fn new(artifact: T, destinations: Vec<EntityKey>) -> Self {
+    pub const fn new(artifact: T, destinations: Vec<EntityKey>) -> Self {
         Self {
             artifact,
             destinations,
@@ -167,6 +165,10 @@ pub trait LoweringBackend {
     /// The method must not report success while silently dropping required
     /// effects, ownership rules, resource constraints, numerical guarantees,
     /// ordering, concurrency semantics, quantum semantics, or HDL semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when lowering fails.
     fn lower(
         &mut self,
         source: &EntityKey,
@@ -202,7 +204,7 @@ pub struct LoweringOutcome<T> {
 impl<T> LoweringOutcome<T> {
     /// Return whether an artifact was successfully produced.
     #[must_use]
-    pub fn is_lowered(&self) -> bool {
+    pub const fn is_lowered(&self) -> bool {
         self.artifact.is_some()
     }
 
@@ -351,13 +353,14 @@ where
 /// This convenience function intentionally checks only the legality result.
 /// It does not imply target feasibility, backend success, or runtime success.
 #[must_use]
-pub fn permits_direct_lowering(report: &LegalityReport) -> bool {
+pub const fn permits_direct_lowering(report: &LegalityReport) -> bool {
     matches!(&report.status, LegalityStatus::Legal)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::zuir::lowering::context::EntityKind;
     use crate::zuir::lowering::context::LoweringPolicy;
     use crate::zuir::lowering::legality::{DestinationSemantics, OperationSemantics};
     use std::collections::BTreeSet;
@@ -510,7 +513,11 @@ mod tests {
         let mut context = LoweringContext::new(LoweringPolicy::default());
         let mut backend = TestBackend {
             called: false,
-            destinations: vec![destination_b.clone(), destination_a.clone(), destination_b],
+            destinations: vec![
+                destination_b.clone(),
+                destination_a.clone(),
+                destination_b.clone(),
+            ],
         };
 
         let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)

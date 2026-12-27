@@ -391,6 +391,10 @@ impl ZuirErrorCode {
     ///
     /// This validates syntax only; it does not register the code or establish
     /// that its meaning is approved by a specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidErrorCode`] when the arguments are invalid.
     pub fn new(code: impl Into<String>) -> Result<Self, InvalidErrorCode> {
         let code = code.into();
 
@@ -623,7 +627,7 @@ impl ZuirErrorContext {
 
     /// Returns version mismatch details, if present.
     #[must_use]
-    pub fn version(&self) -> Option<&VersionErrorContext> {
+    pub const fn version(&self) -> Option<&VersionErrorContext> {
         self.version.as_ref()
     }
 
@@ -641,14 +645,14 @@ impl ZuirErrorContext {
 
     /// Sets the primary IR entity associated with the error.
     #[must_use]
-    pub fn with_subject(mut self, subject: ErrorSubject) -> Self {
+    pub const fn with_subject(mut self, subject: ErrorSubject) -> Self {
         self.subject = Some(subject);
         self
     }
 
     /// Sets the phase in which the error was detected.
     #[must_use]
-    pub fn with_phase(mut self, phase: ErrorPhase) -> Self {
+    pub const fn with_phase(mut self, phase: ErrorPhase) -> Self {
         self.phase = Some(phase);
         self
     }
@@ -691,8 +695,16 @@ impl ZuirErrorContext {
 /// an underlying error. It deliberately does not implement `Clone` or
 /// serialize the underlying error object; diagnostic and interchange layers
 /// should serialize structured error records rather than opaque error chains.
+///
+/// The fields live behind one allocation so that `Result<T, ZuirError>` stays
+/// small on the success path.
 #[derive(Debug)]
 pub struct ZuirError {
+    parts: Box<ZuirErrorParts>,
+}
+
+#[derive(Debug)]
+struct ZuirErrorParts {
     kind: ZuirErrorKind,
     code: ZuirErrorCode,
     message: String,
@@ -705,11 +717,13 @@ impl ZuirError {
     #[must_use]
     pub fn new(kind: ZuirErrorKind, message: impl Into<String>) -> Self {
         Self {
-            kind,
-            code: ZuirErrorCode::from_standard(kind.default_code()),
-            message: message.into(),
-            context: ZuirErrorContext::new(),
-            source: None,
+            parts: Box::new(ZuirErrorParts {
+                kind,
+                code: ZuirErrorCode::from_standard(kind.default_code()),
+                message: message.into(),
+                context: ZuirErrorContext::new(),
+                source: None,
+            }),
         }
     }
 
@@ -718,17 +732,23 @@ impl ZuirError {
     /// This is intended for registered extensions or cases where a more
     /// specific stable code has been approved. Syntax validation does not
     /// establish registry membership.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidErrorCode`] when the value is rejected.
     pub fn with_code(
         kind: ZuirErrorKind,
         code: impl Into<String>,
         message: impl Into<String>,
     ) -> Result<Self, InvalidErrorCode> {
         Ok(Self {
-            kind,
-            code: ZuirErrorCode::new(code)?,
-            message: message.into(),
-            context: ZuirErrorContext::new(),
-            source: None,
+            parts: Box::new(ZuirErrorParts {
+                kind,
+                code: ZuirErrorCode::new(code)?,
+                message: message.into(),
+                context: ZuirErrorContext::new(),
+                source: None,
+            }),
         })
     }
 
@@ -743,73 +763,73 @@ impl ZuirError {
     /// Returns the broad error category.
     #[must_use]
     pub const fn kind(&self) -> ZuirErrorKind {
-        self.kind
+        self.parts.kind
     }
 
     /// Returns the stable machine-readable code.
     #[must_use]
-    pub fn code(&self) -> &ZuirErrorCode {
-        &self.code
+    pub const fn code(&self) -> &ZuirErrorCode {
+        &self.parts.code
     }
 
     /// Returns the explanatory message.
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.message
+        &self.parts.message
     }
 
     /// Returns structured context.
     #[must_use]
-    pub fn context(&self) -> &ZuirErrorContext {
-        &self.context
+    pub const fn context(&self) -> &ZuirErrorContext {
+        &self.parts.context
     }
 
     /// Replaces the current structured context.
     #[must_use]
     pub fn with_context(mut self, context: ZuirErrorContext) -> Self {
-        self.context = context;
+        self.parts.context = context;
         self
     }
 
     /// Sets the primary IR entity associated with the error.
     #[must_use]
     pub fn with_subject(mut self, subject: ErrorSubject) -> Self {
-        self.context.subject = Some(subject);
+        self.parts.context.subject = Some(subject);
         self
     }
 
     /// Sets the processing phase in which the error was detected.
     #[must_use]
     pub fn with_phase(mut self, phase: ErrorPhase) -> Self {
-        self.context.phase = Some(phase);
+        self.parts.context.phase = Some(phase);
         self
     }
 
     /// Sets an associated artifact path.
     #[must_use]
     pub fn with_artifact_path(mut self, path: impl Into<String>) -> Self {
-        self.context.artifact_path = Some(path.into());
+        self.parts.context.artifact_path = Some(path.into());
         self
     }
 
     /// Attaches version mismatch details.
     #[must_use]
     pub fn with_version(mut self, version: VersionErrorContext) -> Self {
-        self.context.version = Some(version);
+        self.parts.context.version = Some(version);
         self
     }
 
     /// Adds an associated IR entity.
     #[must_use]
     pub fn with_related_subject(mut self, subject: ErrorSubject) -> Self {
-        self.context.push_related_subject(subject);
+        self.parts.context.push_related_subject(subject);
         self
     }
 
     /// Adds an explanatory note.
     #[must_use]
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
-        self.context.push_note(note);
+        self.parts.context.push_note(note);
         self
     }
 
@@ -819,30 +839,30 @@ impl ZuirError {
     where
         E: StdError + Send + Sync + 'static,
     {
-        self.source = Some(Box::new(source));
+        self.parts.source = Some(Box::new(source));
         self
     }
 
     /// Returns the underlying error, if present.
     #[must_use]
     pub fn source_error(&self) -> Option<&(dyn StdError + Send + Sync + 'static)> {
-        self.source.as_deref()
+        self.parts.source.as_deref()
     }
 }
 
 impl fmt::Display for ZuirError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "[{}] {}", self.code, self.message)?;
+        write!(f, "[{}] {}", self.parts.code, self.parts.message)?;
 
-        if let Some(phase) = self.context.phase {
+        if let Some(phase) = self.parts.context.phase {
             write!(f, " (phase: {phase}")?;
 
-            if let Some(subject) = self.context.subject {
+            if let Some(subject) = self.parts.context.subject {
                 write!(f, ", subject: {subject}")?;
             }
 
             f.write_str(")")?;
-        } else if let Some(subject) = self.context.subject {
+        } else if let Some(subject) = self.parts.context.subject {
             write!(f, " (subject: {subject})")?;
         }
 
@@ -852,7 +872,8 @@ impl fmt::Display for ZuirError {
 
 impl StdError for ZuirError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
-        self.source
+        self.parts
+            .source
             .as_deref()
             .map(|source| source as &(dyn StdError + 'static))
     }

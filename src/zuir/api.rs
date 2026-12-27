@@ -101,8 +101,6 @@
 //! - Public API integration tests exercise actual owning subsystems.
 //! - Formatting, compilation, tests, and Clippy pass on the supported toolchain.
 
-use crate::zuir::config::ZuirConfig;
-
 // ---------------------------------------------------------------------------
 // Public configuration and error contracts
 // ---------------------------------------------------------------------------
@@ -154,6 +152,10 @@ impl ZuirApi {
     ///
     /// Configuration is validated before the facade is returned. No
     /// compilation or IR-processing work is started by this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn with_config(config: ZuirConfig) -> ZuirResult<Self> {
         config.validate()?;
         Ok(Self { config })
@@ -169,6 +171,10 @@ impl ZuirApi {
     ///
     /// This method is useful when a caller wants to validate its configuration
     /// immediately before handing it to another subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when validation finds a violated invariant.
     pub fn validate_config(&self) -> ZuirResult<()> {
         self.config.validate()
     }
@@ -186,6 +192,10 @@ impl ZuirApi {
     ///
     /// If the closure returns an error, its kind, message, and existing
     /// context are retained; an API-operation note is added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_request` fails.
     pub fn run<T, F>(&self, operation: &str, action: F) -> ZuirResult<T>
     where
         F: FnOnce(&ZuirConfig) -> ZuirResult<T>,
@@ -204,6 +214,10 @@ impl ZuirApi {
     ///
     /// Prefer [`Self::run`] when the delegated subsystem already reports
     /// precise error phases.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_request` fails.
     pub fn run_in_phase<T, F>(&self, phase: ErrorPhase, operation: &str, action: F) -> ZuirResult<T>
     where
         F: FnOnce(&ZuirConfig) -> ZuirResult<T>,
@@ -225,6 +239,10 @@ impl ZuirApi {
     ///
     /// This method is public so adapters can apply the same boundary checks
     /// before performing setup that precedes a call to [`Self::run`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_operation_label` fails.
     pub fn validate_request(&self, operation: &str) -> ZuirResult<()> {
         validate_operation_label(operation)?;
 
@@ -255,6 +273,10 @@ impl From<ZuirConfig> for ZuirApi {
 // ---------------------------------------------------------------------------
 
 /// Validate a configuration without retaining an API facade.
+///
+/// # Errors
+///
+/// Returns a [`ZuirError`] when validation finds a violated invariant.
 pub fn validate_config(config: &ZuirConfig) -> ZuirResult<()> {
     config.validate()
 }
@@ -263,6 +285,10 @@ pub fn validate_config(config: &ZuirConfig) -> ZuirResult<()> {
 ///
 /// The label is diagnostic context only. It does not select a backend,
 /// authorize an extension, or grant permission to execute an operation.
+///
+/// # Errors
+///
+/// Returns a [`ZuirError`] when validation finds a violated invariant.
 pub fn validate_operation_label(operation: &str) -> ZuirResult<()> {
     if operation.trim().is_empty() {
         return Err(api_input_error(

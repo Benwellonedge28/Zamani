@@ -212,7 +212,7 @@ pub struct FullVerificationInput<'a> {
     /// Every operation belonging to the verification snapshot.
     pub operations: &'a [ZuirOperation],
 
-    /// Canonical type definitions indexed by TypeId.
+    /// Canonical type definitions indexed by `TypeId`.
     pub type_definitions: &'a BTreeMap<TypeId, TypeDef>,
 
     /// Registered effect definitions indexed by qualified name.
@@ -357,6 +357,8 @@ impl FullVerificationReport {
 /// availability, complete interprocedural effect correctness, arbitrary
 /// extension correctness, or SSA legality unless those properties are
 /// independently implemented and invoked by an integrated verifier.
+#[must_use]
+#[allow(clippy::too_many_lines, reason = "runs each verifier stage in order")]
 pub fn verify_full(input: &FullVerificationInput<'_>) -> FullVerificationReport {
     let mut report = FullVerificationReport::default();
 

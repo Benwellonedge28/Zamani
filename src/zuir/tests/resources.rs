@@ -566,14 +566,14 @@ fn assertions_for_a_dimension_preserve_declaration_order() {
         ))
         .expect("upper bound");
 
-    let memory_assertions: Vec<&ResourceRelation> = intent
+    let memory_assertions: Vec<ResourceRelation> = intent
         .assertions_for(&key("memory.capacity"))
         .map(ResourceAssertion::relation)
         .collect();
 
     assert_eq!(
         memory_assertions,
-        vec![&ResourceRelation::AtLeast, &ResourceRelation::AtMost]
+        vec![ResourceRelation::AtLeast, ResourceRelation::AtMost]
     );
 }
 
@@ -775,4 +775,114 @@ fn resource_model_does_not_require_a_finite_known_resource_catalogue() {
 
     assert_eq!(intent.assertions().len(), 8);
     assert!(intent.validate().is_ok());
+}
+
+fn mandatory_pair(
+    left: (ResourceRelation, &str),
+    right: (ResourceRelation, &str),
+) -> ResourceIntent {
+    let mut intent = ResourceIntent::new();
+
+    for (relation, magnitude) in [left, right] {
+        intent
+            .add_assertion(assertion(
+                "memory.capacity",
+                relation,
+                magnitude,
+                "byte",
+                ResourceIntentKind::Requirement,
+            ))
+            .expect("valid mandatory bound");
+    }
+
+    intent
+}
+
+#[test]
+fn bounds_in_the_same_direction_never_contradict() {
+    for (left, right) in [
+        (ResourceRelation::GreaterThan, ResourceRelation::AtLeast),
+        (ResourceRelation::AtLeast, ResourceRelation::GreaterThan),
+        (ResourceRelation::LessThan, ResourceRelation::AtMost),
+        (ResourceRelation::AtMost, ResourceRelation::LessThan),
+    ] {
+        for (a, b) in [("10", "5"), ("5", "10"), ("7", "7")] {
+            let intent = mandatory_pair((left, a), (right, b));
+            assert!(
+                intent.validate_obvious_contradictions().is_ok(),
+                "{left:?} {a} and {right:?} {b} share values"
+            );
+        }
+    }
+}
+
+#[test]
+fn strict_and_inclusive_opposite_bounds_are_checked_exactly() {
+    let cases = [
+        (
+            ResourceRelation::AtLeast,
+            "5",
+            ResourceRelation::AtMost,
+            "5",
+            true,
+        ),
+        (
+            ResourceRelation::AtLeast,
+            "6",
+            ResourceRelation::AtMost,
+            "5",
+            false,
+        ),
+        (
+            ResourceRelation::AtLeast,
+            "5",
+            ResourceRelation::LessThan,
+            "5",
+            false,
+        ),
+        (
+            ResourceRelation::AtLeast,
+            "4",
+            ResourceRelation::LessThan,
+            "5",
+            true,
+        ),
+        (
+            ResourceRelation::LessThan,
+            "5",
+            ResourceRelation::AtLeast,
+            "5",
+            false,
+        ),
+        (
+            ResourceRelation::GreaterThan,
+            "5",
+            ResourceRelation::AtMost,
+            "5",
+            false,
+        ),
+        (
+            ResourceRelation::AtMost,
+            "5",
+            ResourceRelation::GreaterThan,
+            "4",
+            true,
+        ),
+        (
+            ResourceRelation::GreaterThan,
+            "4.5",
+            ResourceRelation::LessThan,
+            "5",
+            true,
+        ),
+    ];
+
+    for (left, a, right, b, compatible) in cases {
+        let intent = mandatory_pair((left, a), (right, b));
+        assert_eq!(
+            intent.validate_obvious_contradictions().is_ok(),
+            compatible,
+            "{left:?} {a} and {right:?} {b}"
+        );
+    }
 }

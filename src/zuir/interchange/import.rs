@@ -133,14 +133,14 @@ impl ImportContext {
     /// A value of zero permits an empty input but rejects non-empty input
     /// when the adapter attempts to read it.
     #[must_use]
-    pub fn with_max_input_bytes(mut self, limit: u64) -> Self {
+    pub const fn with_max_input_bytes(mut self, limit: u64) -> Self {
         self.max_input_bytes = Some(limit);
         self
     }
 
     /// Remove the explicit input-byte budget.
     #[must_use]
-    pub fn without_input_byte_limit(mut self) -> Self {
+    pub const fn without_input_byte_limit(mut self) -> Self {
         self.max_input_bytes = None;
         self
     }
@@ -148,6 +148,10 @@ impl ImportContext {
     /// Attach an opaque source URI for diagnostics and provenance.
     ///
     /// An empty or whitespace-only URI is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: an import context violates its own invariants.
     pub fn with_source_uri(mut self, uri: impl Into<String>) -> ImportResult<Self> {
         let uri = uri.into();
 
@@ -198,6 +202,10 @@ pub trait ImportAdapter<T>: InterchangeFormat + Send + Sync {
     /// The reader is budget-aware. If its configured limit is exceeded,
     /// the registry reports `InputLimitExceeded`, even if the adapter
     /// catches and suppresses the resulting I/O error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] when the input violates this function's preconditions.
     fn import(&self, input: &mut dyn Read, context: &ImportContext) -> ImportResult<T>;
 }
 
@@ -257,6 +265,10 @@ impl<T> ImportRegistry<T> {
     /// Ownership is shared through `Arc`, permitting safe concurrent reads
     /// when adapters themselves satisfy their declared thread-safety
     /// contracts. This registry performs no internal mutation during import.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] when registration conflicts with an existing entry.
     pub fn register<A>(&mut self, adapter: A) -> ImportResult<()>
     where
         A: ImportAdapter<T> + 'static,
@@ -268,6 +280,10 @@ impl<T> ImportRegistry<T> {
     ///
     /// This is useful when an application owns adapter instances or shares
     /// one adapter with its export subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: format identity, version, descriptor, or capability negotiation failed; an adapter for the exact format/version is already registered; or when `validate` fails.
     pub fn register_shared(&mut self, adapter: Arc<dyn ImportAdapter<T>>) -> ImportResult<()> {
         let descriptor = adapter.descriptor().clone();
 
@@ -303,6 +319,10 @@ impl<T> ImportRegistry<T> {
     /// Capability requirements are checked before the adapter is invoked.
     /// The function does not try other versions, guess formats from file
     /// extensions, or silently perform migrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: format identity, version, descriptor, or capability negotiation failed; a registry invariant failed; the adapter consumed more input than the configured budget permits; or when `negotiate_exact` fails.
     pub fn import_exact(
         &self,
         requirement: &FormatRequirement,
@@ -379,7 +399,7 @@ impl<'a> BudgetedReader<'a> {
         }
     }
 
-    fn limit_exceeded(&self) -> bool {
+    const fn limit_exceeded(&self) -> bool {
         self.exceeded
     }
 }
@@ -495,7 +515,7 @@ impl ImportError {
 
     /// Convert a reader failure into an import error with optional provenance.
     #[must_use]
-    pub fn io(source_uri: Option<String>, source: io::Error) -> Self {
+    pub const fn io(source_uri: Option<String>, source: io::Error) -> Self {
         Self::Io { source_uri, source }
     }
 }

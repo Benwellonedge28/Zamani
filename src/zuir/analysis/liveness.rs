@@ -187,25 +187,25 @@ pub struct BlockLiveness {
 impl BlockLiveness {
     /// Values needed on entry to this block.
     #[must_use]
-    pub fn live_in(&self) -> &BTreeSet<ValueId> {
+    pub const fn live_in(&self) -> &BTreeSet<ValueId> {
         &self.live_in
     }
 
     /// Values needed after this block along at least one outgoing edge.
     #[must_use]
-    pub fn live_out(&self) -> &BTreeSet<ValueId> {
+    pub const fn live_out(&self) -> &BTreeSet<ValueId> {
         &self.live_out
     }
 
     /// Values used before any definition in this block.
     #[must_use]
-    pub fn upward_exposed_uses(&self) -> &BTreeSet<ValueId> {
+    pub const fn upward_exposed_uses(&self) -> &BTreeSet<ValueId> {
         &self.upward_exposed_uses
     }
 
     /// Values defined by block arguments or operation results in this block.
     #[must_use]
-    pub fn definitions(&self) -> &BTreeSet<ValueId> {
+    pub const fn definitions(&self) -> &BTreeSet<ValueId> {
         &self.definitions
     }
 
@@ -239,7 +239,7 @@ impl LivenessAnalysis {
 
     /// Return all block facts in deterministic block-ID order.
     #[must_use]
-    pub fn blocks(&self) -> &BTreeMap<BlockId, BlockLiveness> {
+    pub const fn blocks(&self) -> &BTreeMap<BlockId, BlockLiveness> {
         &self.blocks
     }
 
@@ -330,6 +330,14 @@ pub fn analyze(
 ///
 /// Liveness itself does not require reachability from an entry. Supplying
 /// `Some(entry)` asks the canonical CFG builder to validate that entry.
+///
+/// # Errors
+///
+/// Returns a [`LivenessError`] in these cases: the supplied block collection contains duplicate identities; the supplied operation collection contains duplicate identities; the block's local structure could not be analyzed safely; a block refers to an operation absent from the supplied collection; or when `build` or `get_mut` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "the fixed-point liveness loop reads best as one routine"
+)]
 pub fn analyze_with_entry(
     region: &ZuirRegion,
     blocks: &[ZuirBlock],
@@ -567,7 +575,7 @@ mod tests {
     #[test]
     fn subtract_definitions_removes_only_defined_values() {
         let values = [value(1), value(2), value(3)].into_iter().collect();
-        let definitions = [value(2)].into_iter().collect();
+        let definitions = std::iter::once(value(2)).collect();
 
         let result = subtract_definitions(&values, &definitions);
 

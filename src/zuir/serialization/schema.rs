@@ -143,6 +143,7 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Creates a version from its components.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -152,31 +153,37 @@ impl SchemaVersion {
     }
 
     /// Returns the major component.
+    #[must_use]
     pub const fn major(self) -> u32 {
         self.major
     }
 
     /// Returns the minor component.
+    #[must_use]
     pub const fn minor(self) -> u32 {
         self.minor
     }
 
     /// Returns the patch component.
+    #[must_use]
     pub const fn patch(self) -> u32 {
         self.patch
     }
 
     /// Returns the initial/current version declared by this module.
+    #[must_use]
     pub const fn current() -> Self {
         CURRENT_SCHEMA_VERSION
     }
 
     /// Returns whether two versions have the same major version.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether both versions are identical.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
         self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
@@ -188,6 +195,7 @@ impl SchemaVersion {
     ///
     /// This is a necessary version check, not proof that individual fields
     /// or semantic extensions are compatible.
+    #[must_use]
     pub const fn supports(self, writer: Self) -> bool {
         self.major == writer.major
             && (writer.minor < self.minor
@@ -216,6 +224,10 @@ pub struct SchemaId(String);
 
 impl SchemaId {
     /// Creates and validates a schema identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, SchemaError> {
         let value = value.into();
         validate_identifier(&value, IdentifierKind::Schema)?;
@@ -223,11 +235,13 @@ impl SchemaId {
     }
 
     /// Returns the identifier text.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its owned text.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -248,6 +262,7 @@ pub struct FieldId(u32);
 
 impl FieldId {
     /// Constructs a nonzero field identifier.
+    #[must_use]
     pub const fn new(value: u32) -> Option<Self> {
         if value == 0 {
             None
@@ -257,6 +272,7 @@ impl FieldId {
     }
 
     /// Returns the underlying identifier.
+    #[must_use]
     pub const fn value(self) -> u32 {
         self.0
     }
@@ -326,6 +342,7 @@ impl WireKind {
     ///
     /// These values must not be reused for different meanings. They are
     /// metadata identifiers, not a complete binary encoding specification.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Unit => 0,
@@ -355,6 +372,7 @@ impl WireKind {
     /// Returns the fixed wire width for primitive fixed-width values.
     ///
     /// `None` means the encoding contract must define variable-length framing.
+    #[must_use]
     pub const fn fixed_width(self) -> Option<usize> {
         match self {
             Self::Unit => Some(0),
@@ -386,10 +404,12 @@ pub enum FieldCardinality {
 }
 
 impl FieldCardinality {
+    #[must_use]
     pub const fn is_required(self) -> bool {
         matches!(self, Self::Required)
     }
 
+    #[must_use]
     pub const fn is_repeated(self) -> bool {
         matches!(self, Self::Repeated)
     }
@@ -445,6 +465,10 @@ pub struct FieldDescriptor {
 
 impl FieldDescriptor {
     /// Constructs a field descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate_identifier` fails.
     pub fn new(
         id: FieldId,
         name: impl Into<String>,
@@ -486,7 +510,8 @@ pub struct SchemaDescriptor {
 impl SchemaDescriptor {
     /// Creates a descriptor. Call `validate` before using it to interpret
     /// serialized input.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: SchemaId,
         kind: SchemaKind,
         version: SchemaVersion,
@@ -506,40 +531,49 @@ impl SchemaDescriptor {
         }
     }
 
-    pub fn id(&self) -> &SchemaId {
+    #[must_use]
+    pub const fn id(&self) -> &SchemaId {
         &self.id
     }
 
+    #[must_use]
     pub const fn kind(&self) -> SchemaKind {
         self.kind
     }
 
+    #[must_use]
     pub const fn version(&self) -> SchemaVersion {
         self.version
     }
 
+    #[must_use]
     pub const fn compatibility_policy(&self) -> CompatibilityPolicy {
         self.compatibility
     }
 
+    #[must_use]
     pub const fn unknown_field_policy(&self) -> UnknownFieldPolicy {
         self.unknown_fields
     }
 
+    #[must_use]
     pub const fn is_canonical(&self) -> bool {
         self.canonical
     }
 
+    #[must_use]
     pub fn fields(&self) -> &[FieldDescriptor] {
         &self.fields
     }
 
     /// Finds a field by its persistent ID.
+    #[must_use]
     pub fn field(&self, id: FieldId) -> Option<&FieldDescriptor> {
         self.fields.iter().find(|field| field.id == id)
     }
 
     /// Finds a field by its declared name.
+    #[must_use]
     pub fn field_by_name(&self, name: &str) -> Option<&FieldDescriptor> {
         self.fields.iter().find(|field| field.name == name)
     }
@@ -548,11 +582,19 @@ impl SchemaDescriptor {
     ///
     /// This checks descriptor structure only. It does not allocate decoded
     /// values, validate a document payload, or prove semantic compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), SchemaError> {
         self.validate_with_limits(&SchemaValidationLimits::unbounded())
     }
 
     /// Validates this descriptor against an explicit operational budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate_identifier` fails.
     pub fn validate_with_limits(&self, limits: &SchemaValidationLimits) -> Result<(), SchemaError> {
         validate_identifier(self.id.as_str(), IdentifierKind::Schema)?;
 
@@ -613,7 +655,11 @@ impl SchemaDescriptor {
     ///
     /// This does not compare field-level contracts; callers must validate
     /// fields and any required semantic compatibility separately.
-    pub fn check_version(&self, writer: SchemaVersion) -> Result<(), SchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when the check fails.
+    pub const fn check_version(&self, writer: SchemaVersion) -> Result<(), SchemaError> {
         let compatible = match self.compatibility {
             CompatibilityPolicy::Exact => self.version.is_exact(writer),
             CompatibilityPolicy::BackwardCompatible => self.version.supports(writer),
@@ -657,10 +703,12 @@ pub struct SchemaValidationLimits {
 }
 
 impl SchemaValidationLimits {
+    #[must_use]
     pub const fn new(max_fields: usize) -> Self {
         Self { max_fields }
     }
 
+    #[must_use]
     pub const fn unbounded() -> Self {
         Self {
             max_fields: usize::MAX,
@@ -812,6 +860,9 @@ pub struct SchemaManifest {
 }
 
 impl SchemaManifest {
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when the input violates this function's preconditions.
     pub fn current() -> Result<Self, SchemaError> {
         Ok(Self {
             namespace: SCHEMA_NAMESPACE.to_owned(),
@@ -824,11 +875,16 @@ impl SchemaManifest {
 
 /// Returns whether the reader can consider the writer version under the
 /// conservative same-major, no-future-version rule.
+#[must_use]
 pub const fn is_schema_version_compatible(reader: SchemaVersion, writer: SchemaVersion) -> bool {
     reader.supports(writer)
 }
 
 /// Validates a textual schema identifier.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] when validation finds a violated invariant.
 pub fn validate_schema_id(value: &str) -> Result<(), SchemaError> {
     validate_identifier(value, IdentifierKind::Schema)
 }

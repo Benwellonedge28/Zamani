@@ -73,7 +73,7 @@
 //!
 //! FREEZE CRITERIA
 //!
-//! - No duplicate TypeId type is defined here.
+//! - No duplicate `TypeId` type is defined here.
 //! - Qualified names are validated before lookup-key construction.
 //! - Identifier exhaustion remains explicit.
 //! - No registry, verifier, or backend dependency is introduced.
@@ -107,6 +107,10 @@ impl TypeKey {
     ///
     /// Validation is performed even if the name was obtained by
     /// deserializing data rather than by calling `QualifiedName::new`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeIdentityError`] in these cases: a qualified name is malformed or violates the canonical name rules; or when `validate` fails.
     pub fn new(name: QualifiedName) -> Result<Self, TypeIdentityError> {
         name.validate()
             .map_err(TypeIdentityError::InvalidQualifiedName)?;
@@ -118,6 +122,10 @@ impl TypeKey {
     ///
     /// Empty names, empty components, and invalid identifier components
     /// are rejected by the canonical qualified-name implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeIdentityError`] in these cases: a qualified name is malformed or violates the canonical name rules; or when `parse` fails.
     pub fn parse(name: &str) -> Result<Self, TypeIdentityError> {
         let name = QualifiedName::parse(name).map_err(TypeIdentityError::InvalidQualifiedName)?;
 
@@ -126,7 +134,7 @@ impl TypeKey {
 
     /// Return the qualified name represented by this key.
     #[must_use]
-    pub fn qualified_name(&self) -> &QualifiedName {
+    pub const fn qualified_name(&self) -> &QualifiedName {
         &self.0
     }
 
@@ -137,6 +145,10 @@ impl TypeKey {
     }
 
     /// Validate the key, including keys created by deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeIdentityError`] in these cases: a qualified name is malformed or violates the canonical name rules.
     pub fn validate(&self) -> Result<(), TypeIdentityError> {
         self.0
             .validate()
@@ -182,6 +194,10 @@ impl TypeIdAllocator {
     ///
     /// Returns an error if the canonical identifier space is exhausted.
     /// The allocator never silently wraps or reuses an issued ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdSpaceExhausted`] when the conversion fails.
     pub fn try_next(&self) -> Result<TypeId, IdSpaceExhausted> {
         self.inner.try_next()
     }

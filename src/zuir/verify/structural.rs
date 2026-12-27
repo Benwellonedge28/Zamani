@@ -139,13 +139,13 @@ impl StructuralReport {
 
     /// Return whether structural verification found no issues.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -717,6 +717,6 @@ fn verify_operation_relationships(
 /// terminator is semantically legal. That decision belongs to its registered
 /// dialect contract.
 #[must_use]
-pub fn is_open_terminator(terminator: &BlockTerminator) -> bool {
+pub const fn is_open_terminator(terminator: &BlockTerminator) -> bool {
     terminator.is_open()
 }

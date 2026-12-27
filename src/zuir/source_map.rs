@@ -104,6 +104,10 @@ impl SourceDocument {
     ///
     /// `byte_length`, when known, is the source's length in bytes, not
     /// characters or display columns.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when the arguments are invalid.
     pub fn new(
         uri: impl Into<String>,
         kind: SourceDocumentKind,
@@ -183,7 +187,11 @@ pub struct SourcePosition {
 
 impl SourcePosition {
     /// Creates a one-based source position.
-    pub fn new(line: u64, column: u64, column_unit: ColumnUnit) -> SourceMapResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when the arguments are invalid.
+    pub const fn new(line: u64, column: u64, column_unit: ColumnUnit) -> SourceMapResult<Self> {
         if line == 0 {
             return Err(SourceMapError::InvalidCoordinate {
                 field: "line",
@@ -253,6 +261,10 @@ impl SourceSpan {
     ///
     /// Empty spans are valid and useful for insertion points, generated
     /// entities, EOF positions, and recovery anchors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when the arguments are invalid.
     pub fn new(
         source_id: SourceId,
         start_byte: u64,
@@ -397,6 +409,7 @@ pub struct SourceOrigin {
 
 impl SourceOrigin {
     /// Creates an origin record.
+    #[must_use]
     pub fn new(
         kind: OriginKind,
         primary_span: Option<SourceSpan>,
@@ -422,7 +435,7 @@ impl SourceOrigin {
 
     /// Returns the preferred source span, if available.
     #[must_use]
-    pub fn primary_span(&self) -> Option<&SourceSpan> {
+    pub const fn primary_span(&self) -> Option<&SourceSpan> {
         self.primary_span.as_ref()
     }
 
@@ -533,6 +546,10 @@ impl SourceMap {
     ///
     /// Duplicate registration is an error. This avoids silently replacing
     /// document identity or invalidating existing spans.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when registration conflicts with an existing entry.
     pub fn register_source(
         &mut self,
         id: SourceId,
@@ -574,6 +591,10 @@ impl SourceMap {
     /// Returns `true` if a new association was inserted and `false` if the
     /// exact same association was already present. Repeated insertion is
     /// therefore deterministic and idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when `validate_origin` fails.
     pub fn add_origin(
         &mut self,
         entity: SourceEntity,
@@ -612,6 +633,10 @@ impl SourceMap {
     ///
     /// This is useful after importing data from another IR or after a
     /// deserializer has reconstructed the map through a trusted adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceMapError`] when `validate_origin` fails.
     pub fn validate(&self) -> SourceMapResult<()> {
         for origin_set in self.origins.values() {
             for origin in origin_set {

@@ -165,8 +165,9 @@ impl Fingerprint {
     /// This method allocates a string proportional to the fixed digest size.
     #[must_use]
     pub fn to_hex(self) -> String {
-        let mut output = String::with_capacity(FINGERPRINT_BYTES * 2);
         const HEX: &[u8; 16] = b"0123456789abcdef";
+
+        let mut output = String::with_capacity(FINGERPRINT_BYTES * 2);
 
         for byte in self.0 {
             output.push(HEX[(byte >> 4) as usize] as char);
@@ -256,8 +257,12 @@ impl StableHashBuilder {
     ///
     /// A domain name is part of the digest and MUST remain stable for the
     /// lifetime of its encoding contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] in these cases: the supplied domain is empty or contains forbidden control characters; or when `validate_name`, `write_raw` or `write_len_prefixed` fails.
     pub fn new(domain: &str) -> Result<Self, FingerprintError> {
-        validate_name(domain).map_err(|_| FingerprintError::InvalidDomain)?;
+        validate_name(domain).map_err(|()| FingerprintError::InvalidDomain)?;
 
         let mut builder = Self {
             hasher: Sha256::new(),
@@ -275,8 +280,12 @@ impl StableHashBuilder {
     /// Append a named field whose value is a byte string.
     ///
     /// The field name and field order are part of the canonical encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] in these cases: a field name is empty or contains forbidden control characters; a byte, field, or item counter exceeded its representable range; or when `validate_name`, `write_raw` or `write_len_prefixed` fails.
     pub fn field_bytes(&mut self, name: &str, value: &[u8]) -> Result<&mut Self, FingerprintError> {
-        validate_name(name).map_err(|_| FingerprintError::InvalidFieldName)?;
+        validate_name(name).map_err(|()| FingerprintError::InvalidFieldName)?;
 
         let next_fields = self
             .fields_hashed
@@ -292,41 +301,73 @@ impl StableHashBuilder {
     }
 
     /// Append a UTF-8 string field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_str(&mut self, name: &str, value: &str) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, value.as_bytes())
     }
 
     /// Append a boolean as exactly one byte: zero or one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_bool(&mut self, name: &str, value: bool) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &[u8::from(value)])
     }
 
     /// Append a u8 field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_u8(&mut self, name: &str, value: u8) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &[value])
     }
 
     /// Append a u32 field using big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_u32(&mut self, name: &str, value: u32) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append a u64 field using big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_u64(&mut self, name: &str, value: u64) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append a u128 field using big-endian byte order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_u128(&mut self, name: &str, value: u128) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append an i64 field using its fixed-width two's-complement encoding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_i64(&mut self, name: &str, value: i64) -> Result<&mut Self, FingerprintError> {
         self.field_bytes(name, &value.to_be_bytes())
     }
 
     /// Append a nested fingerprint as its raw 32-byte digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when the input violates this function's preconditions.
     pub fn field_fingerprint(
         &mut self,
         name: &str,
@@ -409,10 +450,18 @@ fn validate_name(value: &str) -> Result<(), ()> {
 /// invalidate persisted cache keys and must be reviewed accordingly.
 pub trait StableEncode {
     /// Append this value's canonical representation to a fingerprint builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] when encoding fails.
     fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError>;
 }
 
 /// Compute a fingerprint using an explicit domain and canonical encoder.
+///
+/// # Errors
+///
+/// Returns a [`FingerprintError`] when `stable_encode` fails.
 pub fn fingerprint<T: StableEncode + ?Sized>(
     domain: &str,
     value: &T,
@@ -505,10 +554,22 @@ impl<T: StableEncode> StableEncode for Option<T> {
     }
 }
 
+/// String-keyed maps encode in key order, so equal maps fingerprint
+/// equally whatever their insertion order.
+impl<T: StableEncode> StableEncode for BTreeMap<String, T> {
+    fn stable_encode(&self, builder: &mut StableHashBuilder) -> Result<(), FingerprintError> {
+        encode_string_map("map", self, builder)
+    }
+}
+
 /// Encode a sequence in iteration order.
 ///
 /// The sequence length and each item boundary are explicit. The iterator
 /// must already yield items in the canonical semantic order.
+///
+/// # Errors
+///
+/// Returns a [`FingerprintError`] in these cases: a byte, field, or item counter exceeded its representable range; or when `field_u64` or `stable_encode` fails.
 pub fn encode_sequence<T: StableEncode>(
     name: &str,
     values: &[T],
@@ -537,9 +598,13 @@ pub fn encode_sequence<T: StableEncode>(
 
 /// Encode a string-keyed ordered map in key order.
 ///
-/// BTreeMap iteration is deterministic for the same keys and comparator.
+/// `BTreeMap` iteration is deterministic for the same keys and comparator.
 /// The caller remains responsible for defining whether key ordering matches
 /// the semantic canonicalization contract.
+///
+/// # Errors
+///
+/// Returns a [`FingerprintError`] in these cases: a byte, field, or item counter exceeded its representable range; or when `field_u64`, `field_str` or `stable_encode` fails.
 pub fn encode_string_map<T: StableEncode>(
     name: &str,
     values: &BTreeMap<String, T>,

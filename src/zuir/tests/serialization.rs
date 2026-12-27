@@ -177,10 +177,7 @@ struct FailingReader;
 
 impl Read for FailingReader {
     fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
-        Err(io::Error::new(
-            io::ErrorKind::Other,
-            "intentional deserialization-test failure",
-        ))
+        Err(io::Error::other("intentional deserialization-test failure"))
     }
 }
 
@@ -693,7 +690,7 @@ fn validation_rejects_a_payload_with_the_wrong_wire_kind() {
     let error = validate_payload_unbounded(&json!({"enabled": "true"}), &schema)
         .expect_err("string is not a boolean");
 
-    assert!(matches!(error, ValidationError::WrongFieldKind { .. }));
+    assert!(matches!(error, ValidationError::WrongWireKind { .. }));
 }
 
 #[test]

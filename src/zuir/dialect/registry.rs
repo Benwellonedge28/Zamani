@@ -65,7 +65,7 @@
 //! The registry does not parse source code or introduce keywords. Source
 //! syntax remains governed by grammar/Zamani.g4 and grammar/DESIGN.md.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -84,6 +84,10 @@ use crate::zuir::version::{
 /// These settings authorize registration of declarations only. They do not
 /// authorize loading or executing extension code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent registration permission"
+)]
 pub struct RegistryPolicy {
     /// Permit manifests declaring no executable trust requirement.
     pub allow_declarative_only: bool,
@@ -115,7 +119,7 @@ impl Default for RegistryPolicy {
 }
 
 impl RegistryPolicy {
-    fn permits_trust(self, trust: DialectTrust) -> bool {
+    const fn permits_trust(self, trust: DialectTrust) -> bool {
         match trust {
             DialectTrust::DeclarativeOnly => self.allow_declarative_only,
             DialectTrust::HostApproved => self.allow_host_approved,
@@ -160,7 +164,7 @@ pub struct ExportReference {
 impl ExportReference {
     /// Construct an export reference.
     #[must_use]
-    pub fn new(dialect: DialectName, name: DialectExportName, kind: ExportKind) -> Self {
+    pub const fn new(dialect: DialectName, name: DialectExportName, kind: ExportKind) -> Self {
         Self {
             dialect,
             name,
@@ -170,13 +174,13 @@ impl ExportReference {
 
     /// Return the dialect namespace.
     #[must_use]
-    pub fn dialect(&self) -> &DialectName {
+    pub const fn dialect(&self) -> &DialectName {
         &self.dialect
     }
 
     /// Return the export name.
     #[must_use]
-    pub fn name(&self) -> &DialectExportName {
+    pub const fn name(&self) -> &DialectExportName {
         &self.name
     }
 
@@ -199,13 +203,13 @@ pub struct RegisteredDialect {
 impl RegisteredDialect {
     /// Return the authoritative manifest.
     #[must_use]
-    pub fn definition(&self) -> &DialectDefinition {
+    pub const fn definition(&self) -> &DialectDefinition {
         &self.definition
     }
 
     /// Return the dialect name.
     #[must_use]
-    pub fn name(&self) -> &DialectName {
+    pub const fn name(&self) -> &DialectName {
         self.definition.name()
     }
 
@@ -292,7 +296,7 @@ impl DialectRegistry {
 
     /// Create an empty registry with an explicit registration policy.
     #[must_use]
-    pub fn with_policy(policy: RegistryPolicy) -> Self {
+    pub const fn with_policy(policy: RegistryPolicy) -> Self {
         Self {
             dialects: BTreeMap::new(),
             policy,
@@ -325,6 +329,10 @@ impl DialectRegistry {
     /// Required dependencies must already be registered. Use
     /// `register_batch` when registering a group of mutually dependent
     /// manifests in one transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] when registration conflicts with an existing entry.
     pub fn register(&mut self, definition: DialectDefinition) -> Result<(), RegistryError> {
         self.register_batch(std::iter::once(definition))
     }
@@ -336,6 +344,10 @@ impl DialectRegistry {
     ///
     /// This permits dependencies between members of the same batch while
     /// rejecting missing required dependencies and dependency cycles.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] when `validate_trust`, `validate_dependencies` or `validate_acyclic` fails.
     pub fn register_batch<I>(&mut self, definitions: I) -> Result<(), RegistryError>
     where
         I: IntoIterator<Item = DialectDefinition>,
@@ -401,6 +413,10 @@ impl DialectRegistry {
     /// This proves only that the manifest declares the requested export.
     /// It does not prove that an operation schema or executable
     /// implementation has been installed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] when `export` fails.
     pub fn resolve_export(
         &self,
         reference: &ExportReference,
@@ -467,6 +483,10 @@ impl DialectRegistry {
     ///
     /// Optional dependencies do not prevent removal. The removal is atomic:
     /// if a required dependent exists, the registry remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] when the input violates this function's preconditions.
     pub fn unregister(&mut self, name: &DialectName) -> Result<RegisteredDialect, RegistryError> {
         if !self.dialects.contains_key(name) {
             return Err(RegistryError::UnknownDialect(name.to_string()));
@@ -555,8 +575,7 @@ impl DialectRegistry {
                 .permits_version_requirement(*compatibility.minimum_zuir_schema(), schema_version)
             {
                 return Err(RegistryError::InvalidManifest(format!(
-                    "dialect {} does not support the active ZUIR schema version",
-                    name
+                    "dialect {name} does not support the active ZUIR schema version"
                 )));
             }
 
@@ -564,8 +583,7 @@ impl DialectRegistry {
                 .permits_version_requirement(*compatibility.minimum_zuir_format(), format_version)
             {
                 return Err(RegistryError::InvalidManifest(format!(
-                    "dialect {} does not support the active ZUIR format version",
-                    name
+                    "dialect {name} does not support the active ZUIR format version"
                 )));
             }
         }
@@ -706,7 +724,6 @@ mod tests {
 
     #[test]
     fn batch_registration_resolves_internal_dependencies() {
-        let mut dependency = definition("provider");
         let dependent_name = DialectName::parse("provider").unwrap();
 
         let dependency = crate::zuir::dialect::definition::DialectDependency::new(
@@ -717,11 +734,10 @@ mod tests {
         .unwrap();
 
         let mut dependent = definition("consumer");
-        dependent.add_dependency(dependency).unwrap();
+        dependent.add_dependency(dependency.clone()).unwrap();
 
         // The registry accepts both manifests in one transaction.
         registry_batch_assertions(vec![dependency_manifest(dependency), dependent]);
-        let _ = &mut dependency;
     }
 
     fn dependency_manifest(

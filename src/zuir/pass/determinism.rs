@@ -114,13 +114,13 @@ impl DeterminismAssessment {
     /// the declaration requirement. This does not assert anything about
     /// external inputs, configuration, or downstream execution.
     #[must_use]
-    pub fn all_passes_declare_determinism(&self) -> bool {
+    pub const fn all_passes_declare_determinism(&self) -> bool {
         self.nondeterministic_passes.is_empty()
     }
 
     /// Number of passes that do not declare deterministic behavior.
     #[must_use]
-    pub fn nondeterministic_count(&self) -> usize {
+    pub const fn nondeterministic_count(&self) -> usize {
         self.nondeterministic_passes.len()
     }
 }
@@ -296,10 +296,7 @@ mod tests {
         .expect("nondeterministic passes are allowed by policy");
 
         assert_eq!(assessment.pass_count, 3);
-        assert_eq!(
-            assessment.nondeterministic_passes,
-            vec![first.id.clone(), third.id.clone()]
-        );
+        assert_eq!(assessment.nondeterministic_passes, vec![first.id, third.id]);
     }
 
     #[test]

@@ -20,11 +20,11 @@
 //!
 //! - src/zuir/ZUIR-SPEC.md
 //! - src/zuir/types/mod.rs
-//! - src/zuir/types/type_def.rs
+//! - `src/zuir/types/type_def.rs`
 //! - src/zuir/types/layout.rs
 //! - src/zuir/types/constraints.rs
 //! - src/zuir/types/compatibility.rs
-//! - src/zuir/types/type_id.rs
+//! - `src/zuir/types/type_id.rs`
 //! - src/zuir/verify/types.rs
 //! - grammar/DESIGN.md
 //! - grammar/Zamani.g4
@@ -39,7 +39,7 @@
 //! - Tests that extension-defined types do not require new core variants.
 //! - Tests that invalid type definitions are rejected by their owner.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production type-system implementation.
 //! - Source parsing, AST construction, or semantic name resolution.
@@ -51,7 +51,7 @@
 //! INTEGRATION
 //!
 //! The tests use the existing canonical type subsystem. They must not define
-//! replacement TypeDef, TypeKind, QualifiedName, TypeId, or layout models.
+//! replacement `TypeDef`, `TypeKind`, `QualifiedName`, `TypeId`, or layout models.
 //!
 //! The parent test module must register this file exactly once. If
 //! src/zuir/tests/ is not currently the repository's test-module convention,

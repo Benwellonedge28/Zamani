@@ -139,7 +139,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 use std::error::Error;
 
-use crate::zuir::ids::SourceEntity;
+use crate::zuir::source_map::SourceEntity;
 use crate::zuir::source_map::{SourceMap, SourceMapError, SourceOrigin, SourceSpan};
 
 /// Result type for provenance analysis.
@@ -216,7 +216,7 @@ impl Error for ProvenanceAnalysisError {
 /// without source origins. This lets callers distinguish "analyzed, no
 /// origins recorded" from "not included in this analysis".
 ///
-/// Origin records are copied from the canonical SourceMap. The analysis does
+/// Origin records are copied from the canonical `SourceMap`. The analysis does
 /// not mutate or take ownership of the source map itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProvenanceAnalysis {
@@ -453,6 +453,10 @@ impl ProvenanceAnalysis {
 ///
 /// This free function is a convenience wrapper around
 /// `ProvenanceAnalysis::analyze`.
+///
+/// # Errors
+///
+/// Returns a [`ProvenanceAnalysisError`] when the analysis input is invalid.
 pub fn analyze_provenance<I>(
     source_map: &SourceMap,
     entities: I,

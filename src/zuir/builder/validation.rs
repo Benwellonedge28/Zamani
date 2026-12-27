@@ -303,7 +303,7 @@ impl ValidationReport {
 
     /// Return the total number of issues.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -344,7 +344,7 @@ impl ValidationReport {
 
     /// Return whether the report has no issues of any severity.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.issues.is_empty()
     }
 
@@ -352,6 +352,10 @@ impl ValidationReport {
     ///
     /// This is an optimization and an explicit way to observe reservation
     /// failure before appending. It is not a semantic limit on issue count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] in these cases: a framework-owned collection could not reserve capacity.
     pub fn try_reserve(&mut self, additional: usize) -> ValidationResult<()> {
         self.issues.try_reserve(additional).map_err(|_| {
             ValidationFrameworkError::AllocationFailure {
@@ -361,6 +365,10 @@ impl ValidationReport {
     }
 
     /// Append one issue, reserving capacity before mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] when `try_reserve` fails.
     pub fn try_push(&mut self, issue: ValidationIssue) -> ValidationResult<()> {
         self.try_reserve(1)?;
         self.issues.push(issue);
@@ -370,6 +378,10 @@ impl ValidationReport {
     /// Append issues in the supplied order.
     ///
     /// If reservation fails, no issue from this batch is appended.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] when `try_reserve` or `try_push` fails.
     pub fn try_extend<I>(&mut self, issues: I) -> ValidationResult<()>
     where
         I: IntoIterator<Item = ValidationIssue>,
@@ -441,6 +453,10 @@ pub trait ValidationRule<T>: Send + Sync {
     fn name(&self) -> &str;
 
     /// Validate an immutable input and return issues in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when validation finds a violated invariant.
     fn validate(
         &self,
         input: &T,
@@ -492,13 +508,13 @@ impl<T> ValidationPipeline<T> {
 
     /// Return the number of registered rules.
     #[must_use]
-    pub fn rule_count(&self) -> usize {
+    pub const fn rule_count(&self) -> usize {
         self.rules.len()
     }
 
     /// Return whether no rules are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
 
@@ -512,6 +528,10 @@ impl<T> ValidationPipeline<T> {
     }
 
     /// Reserve capacity for additional rule registrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] in these cases: a framework-owned collection could not reserve capacity.
     pub fn try_reserve(&mut self, additional: usize) -> ValidationResult<()> {
         self.rules.try_reserve(additional).map_err(|_| {
             ValidationFrameworkError::AllocationFailure {
@@ -524,6 +544,10 @@ impl<T> ValidationPipeline<T> {
     ///
     /// Duplicate names are rejected because they make diagnostic provenance
     /// ambiguous. Rule names should be stable identifiers, not localized text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] in these cases: a rule name is empty or contains only whitespace; a rule name has already been registered in this pipeline; or when `try_reserve` fails.
     pub fn try_add_rule<R>(&mut self, rule: R) -> ValidationResult<()>
     where
         R: ValidationRule<T> + 'static,
@@ -552,6 +576,10 @@ impl<T> ValidationPipeline<T> {
     ///
     /// This is useful when multiple pipelines intentionally share an
     /// immutable rule instance. The rule's name must remain stable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] in these cases: a rule name is empty or contains only whitespace; a rule name has already been registered in this pipeline; or when `try_reserve` fails.
     pub fn try_add_shared_rule(
         &mut self,
         rule: Arc<dyn ValidationRule<T>>,
@@ -584,6 +612,10 @@ impl<T> ValidationPipeline<T> {
     ///
     /// In `FailFast` mode, processing stops as soon as an error issue is
     /// appended. In `CollectAll` mode, every registered rule is executed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationFrameworkError`] in these cases: a registered rule could not complete its validation; or when `validate` or `try_push` fails.
     pub fn validate(
         &self,
         input: &T,
@@ -622,7 +654,7 @@ mod tests {
     struct AlwaysValid;
 
     impl ValidationRule<u32> for AlwaysValid {
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "test.always_valid"
         }
 
@@ -640,7 +672,7 @@ mod tests {
     }
 
     impl ValidationRule<u32> for MinimumValue {
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "test.minimum_value"
         }
 
@@ -664,7 +696,7 @@ mod tests {
     struct AlwaysWarn;
 
     impl ValidationRule<u32> for AlwaysWarn {
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "test.always_warn"
         }
 
@@ -683,7 +715,7 @@ mod tests {
     struct RuleFailure;
 
     impl ValidationRule<u32> for RuleFailure {
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "test.rule_failure"
         }
 

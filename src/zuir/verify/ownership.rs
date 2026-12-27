@@ -41,10 +41,10 @@
 //! operation-specific semantics. Unknown extension ownership events are
 //! reported rather than interpreted as core-language behavior.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
+use crate::zuir::ids::{BlockId, OperationId, RegionId};
 use crate::zuir::ir::{
     CaptureMode, OwnershipCapabilities, OwnershipIndex, OwnershipKind, OwnershipUse,
     OwnershipUseKind, RegionIsolation, ZuirBlock, ZuirOperation, ZuirRegion,
@@ -134,13 +134,13 @@ impl OwnershipVerificationReport {
 
     /// Whether this verifier found no issues.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -437,7 +437,7 @@ fn verify_region_captures(
     }
 }
 
-fn capture_mode_is_allowed(mode: CaptureMode, capabilities: OwnershipCapabilities) -> bool {
+const fn capture_mode_is_allowed(mode: CaptureMode, capabilities: OwnershipCapabilities) -> bool {
     match mode {
         CaptureMode::Read => {
             capabilities.may_borrow_shared || capabilities.may_copy || capabilities.may_move
@@ -481,7 +481,7 @@ fn verify_recorded_uses(
                 continue;
             };
 
-            verify_event_capability(usage, contract.kind.clone(), contract.capabilities, report);
+            verify_event_capability(usage, &contract.kind, contract.capabilities, report);
 
             let Some(block) = blocks.get(&usage.block).copied() else {
                 report.push(
@@ -535,7 +535,7 @@ fn verify_recorded_uses(
 
 fn verify_event_capability(
     usage: &OwnershipUse,
-    kind: OwnershipKind,
+    kind: &OwnershipKind,
     capabilities: OwnershipCapabilities,
     report: &mut OwnershipVerificationReport,
 ) {

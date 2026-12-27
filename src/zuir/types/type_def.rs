@@ -19,7 +19,7 @@
 //! - Local type-definition validation.
 //! - Deterministic structural traversal and validation errors.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Canonical type-ID allocation or interning.
 //! - Type inference, unification, or generic specialization.
@@ -367,6 +367,10 @@ pub enum TypeConstraint {
 
 impl TypeDef {
     /// Construct a type definition and validate locally enforceable rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeDefError`] when `validate` fails.
     pub fn new(name: QualifiedName, kind: TypeKind) -> Result<Self, TypeDefError> {
         let definition = Self {
             name,
@@ -382,6 +386,11 @@ impl TypeDef {
     ///
     /// This function does not resolve references, instantiate generics,
     /// evaluate symbolic expressions, or prove dialect constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeDefError`] when `validate_identifier`, `validate_attribute`, `validate_expression` or `validate_unique_names` fails.
+    #[allow(clippy::too_many_lines, reason = "one branch per type definition kind")]
     pub fn validate(&self) -> Result<(), TypeDefError> {
         self.name
             .validate()
@@ -404,11 +413,10 @@ impl TypeDef {
                     | TypeKind::Bytes => {}
 
                     TypeKind::Integer { width, .. } => match width {
-                        IntegerWidth::Unbounded => {}
                         IntegerWidth::Fixed(0) => {
                             return Err(TypeDefError::ZeroIntegerWidth);
                         }
-                        IntegerWidth::Fixed(_) => {}
+                        IntegerWidth::Unbounded | IntegerWidth::Fixed(_) => {}
                         IntegerWidth::Symbolic(expr) => {
                             validate_expression(expr)?;
                         }

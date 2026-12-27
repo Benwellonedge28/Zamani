@@ -140,13 +140,13 @@ pub enum LegalityStatus {
 impl LegalityStatus {
     /// Whether direct lowering is authorized by this decision.
     #[must_use]
-    pub fn permits_direct_lowering(&self) -> bool {
+    pub const fn permits_direct_lowering(&self) -> bool {
         matches!(self, Self::Legal)
     }
 
     /// Whether the decision is conclusive.
     #[must_use]
-    pub fn is_conclusive(&self) -> bool {
+    pub const fn is_conclusive(&self) -> bool {
         !matches!(self, Self::Deferred { .. })
     }
 
@@ -196,6 +196,10 @@ pub struct OperationSemantics {
 
 impl OperationSemantics {
     /// Construct a source semantic contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityError`] when `validate_name` or `validate_names` fails.
     pub fn new(
         operation_name: impl Into<String>,
         effects: BTreeSet<String>,
@@ -245,6 +249,10 @@ pub struct DestinationSemantics {
 
 impl DestinationSemantics {
     /// Construct destination evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityError`] when `validate_name` or `validate_names` fails.
     pub fn new(
         operation_name: impl Into<String>,
         effects: BTreeSet<String>,
@@ -303,6 +311,14 @@ pub struct LegalityCandidate {
 
 impl LegalityCandidate {
     /// Validate the evidence container and construct a candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityError`] in these cases: an input contract is malformed; or when `validate_names` or `validate_name` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a separate piece of legality evidence"
+    )]
     pub fn new(
         source: EntityKey,
         source_semantics: Option<OperationSemantics>,
@@ -358,7 +374,7 @@ pub struct LegalityReport {
 }
 
 impl LegalityReport {
-    fn new(source: EntityKey, status: LegalityStatus, message: String) -> Self {
+    const fn new(source: EntityKey, status: LegalityStatus, message: String) -> Self {
         let diagnostic_code = status.code();
 
         Self {
@@ -419,6 +435,10 @@ impl From<LoweringContextError> for LegalityError {
 /// Budget exhaustion is returned as an error. It never produces a legal
 /// decision, and the context's work counter remains unchanged for a failed
 /// charge.
+///
+/// # Errors
+///
+/// Returns a [`LegalityError`] when `charge_work` or `record_disposition` fails.
 pub fn analyze_legality(
     context: &mut LoweringContext,
     candidate: LegalityCandidate,

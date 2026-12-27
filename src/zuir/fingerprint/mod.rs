@@ -187,8 +187,8 @@ mod tests {
 
         assert_eq!(result.as_bytes().len(), FINGERPRINT_BYTES);
         assert_eq!(result.to_hex().len(), FINGERPRINT_BYTES * 2);
-        assert!(!FINGERPRINT_ALGORITHM.is_empty());
-        assert!(FINGERPRINT_FORMAT_VERSION > 0);
+        const { assert!(!FINGERPRINT_ALGORITHM.is_empty()) };
+        const { assert!(FINGERPRINT_FORMAT_VERSION > 0) };
     }
 
     #[test]

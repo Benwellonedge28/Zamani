@@ -111,6 +111,10 @@ impl FormatId {
     ///
     /// Empty strings, whitespace, control characters, and non-ASCII
     /// characters are rejected. Human-readable names belong in metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `next` or `last` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, FormatError> {
         let value = value.into();
 
@@ -143,6 +147,7 @@ impl FormatId {
     }
 
     /// Return the canonical identifier spelling.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -170,6 +175,7 @@ pub struct FormatVersion {
 
 impl FormatVersion {
     /// Construct a numeric version.
+    #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
@@ -178,14 +184,17 @@ impl FormatVersion {
         }
     }
 
+    #[must_use]
     pub const fn major(self) -> u64 {
         self.major
     }
 
+    #[must_use]
     pub const fn minor(self) -> u64 {
         self.minor
     }
 
+    #[must_use]
     pub const fn patch(self) -> u64 {
         self.patch
     }
@@ -215,6 +224,10 @@ impl CapabilityId {
     ///
     /// The accepted spelling is the same portable ASCII identifier grammar
     /// used by `FormatId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, FormatError> {
         let value = value.into();
 
@@ -237,6 +250,7 @@ impl CapabilityId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -258,6 +272,7 @@ pub struct FormatCapabilities {
 }
 
 impl FormatCapabilities {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -268,15 +283,18 @@ impl FormatCapabilities {
     }
 
     /// Return whether this exact capability is declared.
+    #[must_use]
     pub fn contains(&self, capability: &CapabilityId) -> bool {
         self.entries.contains(capability)
     }
 
     /// Return the number of distinct capabilities.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -292,6 +310,7 @@ impl FormatCapabilities {
     }
 
     /// Return the capabilities declared by both sets.
+    #[must_use]
     pub fn intersection(&self, other: &Self) -> Self {
         Self {
             entries: self.entries.intersection(&other.entries).cloned().collect(),
@@ -315,6 +334,7 @@ pub struct FormatDescriptor {
 
 impl FormatDescriptor {
     /// Create a descriptor with no optional media types or file extensions.
+    #[must_use]
     pub fn new(id: FormatId, version: FormatVersion) -> Self {
         Self {
             id,
@@ -325,15 +345,18 @@ impl FormatDescriptor {
         }
     }
 
-    pub fn id(&self) -> &FormatId {
+    #[must_use]
+    pub const fn id(&self) -> &FormatId {
         &self.id
     }
 
+    #[must_use]
     pub const fn version(&self) -> FormatVersion {
         self.version
     }
 
-    pub fn capabilities(&self) -> &FormatCapabilities {
+    #[must_use]
+    pub const fn capabilities(&self) -> &FormatCapabilities {
         &self.capabilities
     }
 
@@ -346,6 +369,7 @@ impl FormatDescriptor {
     }
 
     /// Declare an additional capability.
+    #[must_use]
     pub fn with_capability(mut self, capability: CapabilityId) -> Self {
         self.capabilities.insert(capability);
         self
@@ -356,6 +380,10 @@ impl FormatDescriptor {
     /// This validates basic portable spelling, not the complete IANA media
     /// type registry. Parameters should be normalized by the adapter before
     /// they are used as lookup keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the value is rejected.
     pub fn with_media_type(mut self, media_type: impl Into<String>) -> Result<Self, FormatError> {
         let media_type = media_type.into();
 
@@ -370,6 +398,10 @@ impl FormatDescriptor {
     /// Declare a file extension without a leading dot.
     ///
     /// Extensions are hints for discovery, not proof of content or format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the value is rejected.
     pub fn with_extension(mut self, extension: impl Into<String>) -> Result<Self, FormatError> {
         let extension = extension.into();
 
@@ -382,6 +414,10 @@ impl FormatDescriptor {
     }
 
     /// Validate the descriptor's own invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), FormatError> {
         for media_type in &self.media_types {
             if !is_valid_media_type(media_type) {
@@ -513,6 +549,7 @@ pub struct FormatRequirement {
 }
 
 impl FormatRequirement {
+    #[must_use]
     pub fn new(id: FormatId, version: FormatVersion) -> Self {
         Self {
             id,
@@ -521,20 +558,24 @@ impl FormatRequirement {
         }
     }
 
+    #[must_use]
     pub fn requiring(mut self, capability: CapabilityId) -> Self {
         self.required_capabilities.insert(capability);
         self
     }
 
-    pub fn id(&self) -> &FormatId {
+    #[must_use]
+    pub const fn id(&self) -> &FormatId {
         &self.id
     }
 
+    #[must_use]
     pub const fn version(&self) -> FormatVersion {
         self.version
     }
 
-    pub fn required_capabilities(&self) -> &FormatCapabilities {
+    #[must_use]
+    pub const fn required_capabilities(&self) -> &FormatCapabilities {
         &self.required_capabilities
     }
 
@@ -542,6 +583,10 @@ impl FormatRequirement {
     ///
     /// This intentionally does not infer compatibility across versions.
     /// A migration or adapter must explicitly establish that compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the input violates this function's preconditions.
     pub fn matches_exact(&self, descriptor: &FormatDescriptor) -> Result<(), FormatError> {
         if self.id != descriptor.id || self.version != descriptor.version {
             return Err(FormatError::UnsupportedFormat {
@@ -586,6 +631,10 @@ pub trait InterchangeFormat: Send + Sync {
 /// to be inserted first.
 ///
 /// Version migration and format conversion are separate operations.
+///
+/// # Errors
+///
+/// Returns a [`FormatError`] when the input violates this function's preconditions.
 pub fn negotiate_exact<'a>(
     requirement: &FormatRequirement,
     candidates: &'a [FormatDescriptor],

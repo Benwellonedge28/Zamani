@@ -50,30 +50,37 @@ use std::time::{Duration, Instant};
 pub struct PassId(String);
 
 impl PassId {
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, PassError> {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(PassError::InvalidPassId(
-                "pass identifier must not be empty".into(),
+            return Err(PassError::new(
+                PassErrorKind::InvalidPassId,
+                "pass identifier must not be empty",
             ));
         }
 
         if name.contains(char::is_whitespace) {
-            return Err(PassError::InvalidPassId(format!(
-                "pass identifier must not contain whitespace: {name:?}"
-            )));
+            return Err(PassError::new(
+                PassErrorKind::InvalidPassId,
+                format!("pass identifier must not contain whitespace: {name:?}"),
+            ));
         }
 
         if !name.contains('.') {
-            return Err(PassError::InvalidPassId(format!(
-                "pass identifier must be namespaced: {name:?}"
-            )));
+            return Err(PassError::new(
+                PassErrorKind::InvalidPassId,
+                format!("pass identifier must be namespaced: {name:?}"),
+            ));
         }
 
         Ok(Self(name))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -96,6 +103,7 @@ pub struct PassVersion {
 }
 
 impl PassVersion {
+    #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
@@ -107,6 +115,10 @@ impl PassVersion {
 
 /// Describes the contract under which a pass may execute.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent execution requirement"
+)]
 pub struct PassDescriptor {
     pub id: PassId,
     pub version: PassVersion,
@@ -183,6 +195,7 @@ impl PassError {
         }
     }
 
+    #[must_use]
     pub fn with_pass_if_missing(mut self, pass: &PassId) -> Self {
         if self.pass.is_none() {
             self.pass = Some(pass.clone());
@@ -211,6 +224,9 @@ impl std::error::Error for PassError {}
 /// The verifier owns the actual structural, type, control-flow, effect,
 /// ownership, resource, and dialect checks. The manager only orchestrates it.
 pub trait IrVerifier<I>: Send + Sync {
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when verification fails.
     fn verify(&self, ir: &I) -> Result<(), PassError>;
 }
 
@@ -234,19 +250,10 @@ pub enum VerificationPolicy {
 ///
 /// `None` means no manager-level limit for that dimension. It does not mean
 /// infinite memory or unlimited operating-system resources.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ExecutionBudget {
     pub max_pass_executions: Option<NonZeroUsize>,
     pub max_elapsed: Option<Duration>,
-}
-
-impl Default for ExecutionBudget {
-    fn default() -> Self {
-        Self {
-            max_pass_executions: None,
-            max_elapsed: None,
-        }
-    }
 }
 
 /// Thread-safe cooperative cancellation token.
@@ -259,6 +266,7 @@ pub struct CancellationToken {
 }
 
 impl CancellationToken {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -267,6 +275,7 @@ impl CancellationToken {
         self.cancelled.store(true, Ordering::Release);
     }
 
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
@@ -286,6 +295,7 @@ pub struct AnalysisState {
 }
 
 impl AnalysisState {
+    #[must_use]
     pub fn contains(&self, analysis: &str) -> bool {
         self.available.contains(analysis)
     }
@@ -302,7 +312,8 @@ impl AnalysisState {
         self.available.clear();
     }
 
-    pub fn available(&self) -> &BTreeSet<String> {
+    #[must_use]
+    pub const fn available(&self) -> &BTreeSet<String> {
         &self.available
     }
 }
@@ -321,14 +332,16 @@ pub struct PassOutcome {
 }
 
 impl PassOutcome {
-    pub fn unchanged() -> Self {
+    #[must_use]
+    pub const fn unchanged() -> Self {
         Self {
             changed: false,
             preserved_analyses: BTreeSet::new(),
         }
     }
 
-    pub fn changed() -> Self {
+    #[must_use]
+    pub const fn changed() -> Self {
         Self {
             changed: true,
             preserved_analyses: BTreeSet::new(),
@@ -360,10 +373,31 @@ pub struct PassContext {
 }
 
 impl PassContext {
-    pub fn cancellation(&self) -> &CancellationToken {
+    /// A fresh context for running one pass outside a pipeline, such as a
+    /// pass's own tests or a tool that applies a single transformation.
+    fn standalone(
+        cancellation: CancellationToken,
+        budget: ExecutionBudget,
+        deterministic_mode: bool,
+    ) -> Self {
+        Self {
+            cancellation,
+            started_at: Instant::now(),
+            budget,
+            execution_index: 0,
+            deterministic_mode,
+            analyses: AnalysisState::default(),
+        }
+    }
+
+    #[must_use]
+    pub const fn cancellation(&self) -> &CancellationToken {
         &self.cancellation
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when the check fails.
     pub fn check_cancelled(&self) -> Result<(), PassError> {
         if self.cancellation.is_cancelled() {
             return Err(PassError::new(
@@ -374,6 +408,9 @@ impl PassContext {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when `check_cancelled` fails.
     pub fn check_budget(&self) -> Result<(), PassError> {
         self.check_cancelled()?;
 
@@ -389,15 +426,18 @@ impl PassContext {
         Ok(())
     }
 
-    pub fn execution_index(&self) -> usize {
+    #[must_use]
+    pub const fn execution_index(&self) -> usize {
         self.execution_index
     }
 
-    pub fn deterministic_mode(&self) -> bool {
+    #[must_use]
+    pub const fn deterministic_mode(&self) -> bool {
         self.deterministic_mode
     }
 
-    pub fn analyses(&self) -> &AnalysisState {
+    #[must_use]
+    pub const fn analyses(&self) -> &AnalysisState {
         &self.analyses
     }
 
@@ -435,6 +475,9 @@ impl PassContext {
 pub trait Pass<I>: Send {
     fn descriptor(&self) -> PassDescriptor;
 
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when a pass fails.
     fn run(&mut self, ir: &mut I, context: &mut PassContext) -> Result<PassOutcome, PassError>;
 }
 
@@ -460,7 +503,8 @@ pub struct PipelineReport {
 }
 
 impl PipelineReport {
-    pub fn executed_passes(&self) -> usize {
+    #[must_use]
+    pub const fn executed_passes(&self) -> usize {
         self.records.len()
     }
 }
@@ -506,6 +550,7 @@ pub struct PassManager<I> {
 }
 
 impl<I> PassManager<I> {
+    #[must_use]
     pub fn new(config: PassManagerConfig) -> Self {
         Self {
             config,
@@ -517,11 +562,26 @@ impl<I> PassManager<I> {
         }
     }
 
+    /// A context for running one pass directly, outside [`Self::run`],
+    /// with this manager's cancellation token, budget and determinism mode.
+    #[must_use]
+    pub fn standalone_context(&self) -> PassContext {
+        let mut context = PassContext::standalone(
+            self.cancellation.clone(),
+            self.config.budget.clone(),
+            self.config.deterministic_mode,
+        );
+        context.analyses = self.initial_analyses.clone();
+        context
+    }
+
+    #[must_use]
     pub fn with_verifier(mut self, verifier: Arc<dyn IrVerifier<I>>) -> Self {
         self.verifier = Some(verifier);
         self
     }
 
+    #[must_use]
     pub fn with_cancellation(mut self, token: CancellationToken) -> Self {
         self.cancellation = token;
         self
@@ -531,6 +591,7 @@ impl<I> PassManager<I> {
     ///
     /// The caller must only register an analysis after its provider has
     /// actually computed and stored a valid result for this exact IR state.
+    #[must_use]
     pub fn with_initial_analyses(mut self, analyses: impl IntoIterator<Item = String>) -> Self {
         for analysis in analyses {
             self.initial_analyses.mark_available(analysis);
@@ -538,14 +599,17 @@ impl<I> PassManager<I> {
         self
     }
 
-    pub fn config(&self) -> &PassManagerConfig {
+    #[must_use]
+    pub const fn config(&self) -> &PassManagerConfig {
         &self.config
     }
 
+    #[must_use]
     pub fn pass_count(&self) -> usize {
         self.passes.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.passes.is_empty()
     }
@@ -558,6 +622,10 @@ impl<I> PassManager<I> {
     ///
     /// Registration order defines execution order. If a future pipeline format
     /// is persisted, it must store pass IDs and versions, not vector positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when the item cannot be added, for example because it is already present.
     pub fn add_pass(&mut self, pass: impl Pass<I> + 'static) -> Result<(), PassError> {
         let descriptor = pass.descriptor();
 
@@ -599,6 +667,10 @@ impl<I> PassManager<I> {
     /// On error, the IR must not be assumed valid or unchanged. A pass may
     /// have mutated it before returning an error. The caller must discard it
     /// or run the canonical verifier before any subsequent use.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when `check_manager_budget`, `verify_ir`, `check_budget` or `run` fails.
     pub fn run(&mut self, ir: &mut I) -> Result<PipelineReport, PassError> {
         let started_at = Instant::now();
         let mut analyses = self.initial_analyses.clone();
@@ -699,7 +771,9 @@ impl<I> PassManager<I> {
             });
         }
 
-        report.final_available_analyses = analyses.available().clone();
+        report
+            .final_available_analyses
+            .clone_from(analyses.available());
         Ok(report)
     }
 

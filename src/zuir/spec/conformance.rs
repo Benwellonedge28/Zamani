@@ -247,6 +247,10 @@ pub struct ConformanceRequirement {
 impl ConformanceRequirement {
     /// Construct a requirement after validating its stable identifier and
     /// required descriptive fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` fails.
     pub fn new(
         id: impl Into<String>,
         domain: ConformanceDomain,
@@ -510,6 +514,9 @@ pub struct ConformanceSuite {
 }
 
 impl ConformanceSuite {
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` fails.
     pub fn new(
         id: impl Into<String>,
         requirements: Vec<ConformanceRequirement>,
@@ -555,6 +562,10 @@ impl ConformanceSuite {
     /// requirements. Missing optional checks are not silently accepted:
     /// every requirement must have a registered check or be explicitly
     /// reported as skipped by the execution layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when validation finds a violated invariant.
     pub fn validate_check_ids<'a>(
         &self,
         check_ids: impl IntoIterator<Item = &'a str>,
@@ -671,7 +682,7 @@ impl ConformanceContext {
     }
 
     #[must_use]
-    pub fn with_budget(mut self, budget: ConformanceBudget) -> Self {
+    pub const fn with_budget(mut self, budget: ConformanceBudget) -> Self {
         self.budget = budget;
         self
     }
@@ -845,6 +856,10 @@ impl ConformanceReport {
     ///
     /// This verifies coverage and identity only. It does not re-run checks or
     /// independently establish the truth of a check's evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` or `requirement` fails.
     pub fn validate_integrity(&self, suite: &ConformanceSuite) -> Result<(), SuiteDefinitionError> {
         if self.suite_id != suite.id {
             return Err(SuiteDefinitionError::UnexpectedCheck {
@@ -928,6 +943,10 @@ impl ConformanceReport {
 /// Checks are executed in stable requirement-ID order. The caller is
 /// responsible for ensuring that the check implementations do not depend
 /// on unspecified external state.
+///
+/// # Errors
+///
+/// Returns a [`SuiteDefinitionError`] when a pass fails.
 pub fn run_suite(
     suite: &ConformanceSuite,
     context: &ConformanceContext,

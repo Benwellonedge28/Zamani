@@ -73,7 +73,6 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use core::fmt;
-use std::collections::BTreeSet;
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
@@ -284,12 +283,20 @@ pub trait LegalizationAdapter {
     /// Target-specific feasibility is not the same as universal legality:
     /// a missing capability must be reported or handled by an explicitly
     /// authorized fallback, never by silently changing program behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalizeError`] when the conversion fails.
     fn try_legalize_one(
         &mut self,
         context: &mut PassContext,
     ) -> Result<LegalizeRewriteOutcome, LegalizeError>;
 
     /// Verify the complete current IR with the canonical verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalizeError`] when verification fails.
     fn verify(&self) -> Result<(), LegalizeError>;
 }
 
@@ -331,6 +338,10 @@ impl Legalizer {
     /// The caller must re-verify the IR and invalidate or discard stale
     /// analyses before reusing it. Whole-pass rollback requires a transaction
     /// or snapshot mechanism owned by the IR or pass-manager layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalizeError`] in these cases: the adapter could not confirm that required input verification passed; a pass-manager cancellation or global budget stopped the pass; the configured local attempt budget was exhausted before reaching a fixed point; a checked attempt or rewrite counter overflowed; or when `check_budget`, `try_legalize_one` or `verify` fails.
     pub fn run<A: LegalizationAdapter>(
         &self,
         ir: &mut A,

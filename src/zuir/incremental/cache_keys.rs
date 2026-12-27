@@ -148,6 +148,10 @@ impl CacheKey {
     /// Duplicate dependency keys are rejected, even if their fingerprints
     /// happen to match. This avoids ambiguous dependency inventories and
     /// catches common dependency-collection bugs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheKeyError`] in these cases: a logical dependency appears more than once in one input inventory; the dependency inventory could not be represented by the canonical count encoding; or when `validate_nonempty`, `field_str`, `field_u32` or `field_fingerprint` fails.
     pub fn derive(input: &CacheKeyInput<'_>) -> Result<Self, CacheKeyError> {
         validate_nonempty("artifact kind", input.artifact_kind)?;
         validate_nonempty("compiler identity", input.compiler_identity)?;
@@ -251,7 +255,7 @@ impl DependencyFingerprint {
 
     /// Return the logical dependency identity.
     #[must_use]
-    pub fn key(&self) -> &DependencyKey {
+    pub const fn key(&self) -> &DependencyKey {
         &self.key
     }
 

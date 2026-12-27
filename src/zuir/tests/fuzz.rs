@@ -50,7 +50,7 @@
 //! - Boundary and failure-path regression tests.
 //! - Regression coverage for portable domain-neutral payloads.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - The production serializer or fingerprint algorithm.
 //! - The ZUIR schema, IR builder, or IR verifier.
@@ -149,11 +149,11 @@ fn generated_string(state: &mut u64) -> String {
         '量', '子', 'Ж', 'م', '🙂', '\u{007F}', '\u{0085}', '\u{2028}', '\u{2029}',
     ];
 
-    let length = (next_u64(state) % 48) as usize;
+    let length = usize::try_from(next_u64(state) % 48).unwrap_or_default();
     let mut output = String::new();
 
     for _ in 0..length {
-        let index = (next_u64(state) % ALPHABET.len() as u64) as usize;
+        let index = usize::try_from(next_u64(state) % ALPHABET.len() as u64).unwrap_or_default();
         output.push(ALPHABET[index]);
     }
 
@@ -199,7 +199,7 @@ fn generated_value(state: &mut u64, depth: usize) -> Value {
         _ => {
             // A portable JSON integer, deliberately independent of the
             // host's pointer width or any hardware register width.
-            let number = (next_u64(state) % 1_000_000_000) as i64;
+            let number = i64::try_from(next_u64(state) % 1_000_000_000).unwrap_or_default();
             Value::Number(Number::from(number))
         }
     }
@@ -212,7 +212,7 @@ fn generated_scalar(state: &mut u64) -> Value {
         1 => Value::Bool(next_u64(state) & 1 == 0),
         2 => Value::String(generated_string(state)),
         3 => {
-            let value = (next_u64(state) % 1_000_000_000) as i64;
+            let value = i64::try_from(next_u64(state) % 1_000_000_000).unwrap_or_default();
             Value::Number(Number::from(value))
         }
         _ => Value::Number(Number::from(next_u64(state))),
@@ -358,10 +358,10 @@ fn generated_canonical_values_have_repeatable_fingerprints() {
         let canonical_text = std::str::from_utf8(&bytes)
             .unwrap_or_else(|error| panic!("case {index}: invalid UTF-8: {error}"));
 
-        let first = fingerprint("zuir.fuzz.canonical-json.v1", &canonical_text)
+        let first = fingerprint("zuir.fuzz.canonical-json.v1", canonical_text)
             .unwrap_or_else(|error| panic!("case {index}: fingerprint failed: {error}"));
 
-        let second = fingerprint("zuir.fuzz.canonical-json.v1", &canonical_text)
+        let second = fingerprint("zuir.fuzz.canonical-json.v1", canonical_text)
             .unwrap_or_else(|error| panic!("case {index}: fingerprint failed: {error}"));
 
         assert_eq!(
@@ -472,8 +472,8 @@ fn distinct_generated_payloads_remain_distinguishable_in_the_test_corpus() {
     let second_text = std::str::from_utf8(&second_bytes).expect("canonical JSON is UTF-8");
 
     let first_fingerprint =
-        fingerprint("zuir.fuzz.payload.v1", &first_text).expect("first fingerprint should succeed");
-    let second_fingerprint = fingerprint("zuir.fuzz.payload.v1", &second_text)
+        fingerprint("zuir.fuzz.payload.v1", first_text).expect("first fingerprint should succeed");
+    let second_fingerprint = fingerprint("zuir.fuzz.payload.v1", second_text)
         .expect("second fingerprint should succeed");
 
     assert_ne!(first_fingerprint, second_fingerprint);

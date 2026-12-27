@@ -279,7 +279,8 @@ mod tests {
 
         // Literal construction requires a semantic TypeRef. This test checks
         // the exported API without inventing a type or bypassing type rules.
-        let _value: LiteralValue = value;
+        let value: LiteralValue = value;
+        assert_eq!(value, ConstantValue::Boolean(true));
     }
 
     #[test]

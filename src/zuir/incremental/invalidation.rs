@@ -89,12 +89,11 @@
 //! - Tests and repository integration pass.
 
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::error::Error;
 
 use super::dependencies::{
     DependencyEdge, DependencyError, DependencyGraph, DependencyKey, DependencyKind,
-    DependencyResult,
 };
 
 /// One direct dependency relationship encountered during invalidation.
@@ -112,19 +111,19 @@ pub struct InvalidationCause {
 impl InvalidationCause {
     /// Return the artifact that may need rebuilding.
     #[must_use]
-    pub fn dependent(&self) -> &DependencyKey {
+    pub const fn dependent(&self) -> &DependencyKey {
         &self.dependent
     }
 
     /// Return the prerequisite whose change may invalidate the dependent.
     #[must_use]
-    pub fn prerequisite(&self) -> &DependencyKey {
+    pub const fn prerequisite(&self) -> &DependencyKey {
         &self.prerequisite
     }
 
     /// Return the registered reason for the dependency.
     #[must_use]
-    pub fn kind(&self) -> DependencyKind {
+    pub const fn kind(&self) -> DependencyKind {
         self.kind
     }
 }
@@ -197,7 +196,7 @@ impl InvalidationPlan {
 
     /// Number of distinct affected artifacts.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.invalidated.len()
     }
 
@@ -206,7 +205,7 @@ impl InvalidationPlan {
     /// A valid plan produced from at least one known root is never empty,
     /// because the changed roots themselves are included.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.invalidated.is_empty()
     }
 
@@ -215,7 +214,7 @@ impl InvalidationPlan {
     /// Call this immediately before applying a plan while holding whatever
     /// external synchronization protects the graph and cache coordinator.
     #[must_use]
-    pub fn is_current_for(&self, graph: &DependencyGraph) -> bool {
+    pub const fn is_current_for(&self, graph: &DependencyGraph) -> bool {
         self.graph_generation == graph.generation()
     }
 }
@@ -290,6 +289,10 @@ impl InvalidationPlanner {
     /// Plan invalidation for one changed artifact.
     ///
     /// The changed artifact and all its transitive dependents are included.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidationError`] when the input violates this function's preconditions.
     pub fn plan(
         &self,
         graph: &DependencyGraph,
@@ -306,6 +309,10 @@ impl InvalidationPlanner {
     ///
     /// The graph is read-only throughout planning. If callers share the
     /// graph across threads, they must prevent mutation during this call.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidationError`] in these cases: planning requires at least one changed root; or when `dependents_of` or `prerequisites_of` fails.
     pub fn plan_many<I>(
         &self,
         graph: &DependencyGraph,
@@ -330,7 +337,7 @@ impl InvalidationPlanner {
         }
 
         let mut affected = roots.clone();
-        let mut pending = VecDeque::from_iter(roots.iter().cloned());
+        let mut pending = roots.iter().cloned().collect::<VecDeque<_>>();
 
         // Traverse reverse edges: prerequisite -> dependent.
         // Mark nodes when discovered so cycles and converging paths cannot
@@ -370,7 +377,11 @@ impl InvalidationPlanner {
     /// This is a check, not a lock. The caller must hold external
     /// synchronization across freshness validation and plan application
     /// if concurrent graph mutation is possible.
-    pub fn ensure_current(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidationError`] in these cases: the graph changed after a plan was built.
+    pub const fn ensure_current(
         &self,
         graph: &DependencyGraph,
         plan: &InvalidationPlan,
@@ -393,6 +404,10 @@ impl InvalidationPlanner {
     /// or in diagnostic builds. It performs a full graph validation, so
     /// callers should not invoke it after every small graph mutation on
     /// very large graphs unless that cost is acceptable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidationError`] when `validate` fails.
     pub fn plan_many_checked<I>(
         &self,
         graph: &DependencyGraph,

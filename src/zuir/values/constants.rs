@@ -137,7 +137,7 @@ impl Constant {
     /// This constructor deliberately does not resolve `ty`. Call `validate`
     /// and the appropriate semantic verifier before trusting external input.
     #[must_use]
-    pub fn new(ty: TypeRef, value: ConstantValue) -> Self {
+    pub const fn new(ty: TypeRef, value: ConstantValue) -> Self {
         Self { ty, value }
     }
 
@@ -145,11 +145,19 @@ impl Constant {
     ///
     /// The default policy imposes no explicit node or text-byte budget.
     /// Call [`Constant::validate_with`] to impose operational limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         self.value.validate()
     }
 
     /// Validate the local value representation under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate_with(
         &self,
         budget: &ConstantValidationBudget,
@@ -159,13 +167,13 @@ impl Constant {
 
     /// Borrow the represented value.
     #[must_use]
-    pub fn value(&self) -> &ConstantValue {
+    pub const fn value(&self) -> &ConstantValue {
         &self.value
     }
 
     /// Borrow the declared semantic type reference.
     #[must_use]
-    pub fn ty(&self) -> &TypeRef {
+    pub const fn ty(&self) -> &TypeRef {
         &self.ty
     }
 
@@ -240,21 +248,18 @@ pub enum ConstantValue {
     /// Ordered aggregate, such as a tuple.
     ///
     /// Element order is significant and is preserved during serialization.
-    Sequence(Vec<ConstantValue>),
+    Sequence(Vec<Self>),
 
     /// Record-like aggregate with deterministic field ordering.
     ///
     /// `BTreeMap` makes iteration and serialized map ordering deterministic.
-    Record(BTreeMap<String, ConstantValue>),
+    Record(BTreeMap<String, Self>),
 
     /// A selected variant and its associated payload.
     ///
     /// The variant name is a semantic identifier owned by the relevant type
     /// or dialect. This representation does not resolve that identifier.
-    Variant {
-        name: String,
-        fields: Vec<ConstantValue>,
-    },
+    Variant { name: String, fields: Vec<Self> },
 
     /// Symbolic value whose meaning has not been evaluated.
     ///
@@ -284,6 +289,10 @@ pub struct ArbitraryInteger(String);
 
 impl ArbitraryInteger {
     /// Construct an integer from a canonical decimal string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ConstantValidationError> {
         let value = value.into();
 
@@ -316,6 +325,10 @@ impl ArbitraryInteger {
     ///
     /// This is important for values created through deserialization, which
     /// can bypass the checked constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         if is_canonical_integer(&self.0) {
             Ok(())
@@ -352,6 +365,10 @@ pub struct FloatBits {
 
 impl FloatBits {
     /// Construct and validate a floating-point representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when `validate` fails.
     pub fn new(
         format: impl Into<String>,
         bits_hex: impl Into<String>,
@@ -369,6 +386,10 @@ impl FloatBits {
     ///
     /// The number of bits required by the named format must be checked by
     /// the format registry or semantic type verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         if self.format.trim().is_empty() {
             return Err(ConstantValidationError::InvalidFloatFormat);
@@ -409,6 +430,10 @@ pub struct ExactDecimal {
 
 impl ExactDecimal {
     /// Construct and validate an exact decimal value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when `validate` fails.
     pub fn new(
         coefficient: ArbitraryInteger,
         exponent: ArbitraryInteger,
@@ -423,6 +448,10 @@ impl ExactDecimal {
     }
 
     /// Validate both arbitrary-width components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         self.coefficient.validate()?;
         self.exponent.validate()
@@ -456,6 +485,10 @@ pub struct ExtensionConstant {
 
 impl ExtensionConstant {
     /// Construct and validate the local extension-value representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when `validate` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -477,6 +510,10 @@ impl ExtensionConstant {
     ///
     /// This method does not prove that the extension is registered, trusted,
     /// available, compatible, or permitted to execute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         if self.namespace.trim().is_empty()
             || self.name.trim().is_empty()
@@ -600,6 +637,10 @@ impl ConstantValue {
     ///
     /// Traversal uses an explicit stack, avoiding recursive calls through
     /// arbitrarily nested aggregate values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstantValidationError> {
         self.validate_with(&ConstantValidationBudget::unlimited())
     }
@@ -608,11 +649,16 @@ impl ConstantValue {
     ///
     /// Budget exhaustion is reported separately from malformed encodings.
     /// The validator stops as soon as a configured limit is exceeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantValidationError`] when `add_text_bytes` or `validate` fails.
+    #[allow(clippy::too_many_lines, reason = "one branch per constant form")]
     pub fn validate_with(
         &self,
         budget: &ConstantValidationBudget,
     ) -> Result<(), ConstantValidationError> {
-        let mut pending: Vec<&ConstantValue> = vec![self];
+        let mut pending: Vec<&Self> = vec![self];
         let mut visited_nodes: usize = 0;
         let mut visited_text_bytes: usize = 0;
 
@@ -763,10 +809,7 @@ fn is_canonical_integer(value: &str) -> bool {
         return true;
     }
 
-    let digits = match value.strip_prefix('-') {
-        Some(rest) => rest,
-        None => value,
-    };
+    let digits = value.strip_prefix('-').unwrap_or(value);
 
     if digits.is_empty() || digits.starts_with('0') {
         return false;
@@ -779,7 +822,7 @@ fn is_canonical_integer(value: &str) -> bool {
 ///
 /// The empty string is valid, allowing empty byte sequences and payloads.
 fn is_lowercase_hex(value: &str) -> bool {
-    value.len() % 2 == 0
+    value.len().is_multiple_of(2)
         && value
             .bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))

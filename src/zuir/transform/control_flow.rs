@@ -237,12 +237,20 @@ pub trait ControlFlowAdapter {
     ///
     /// The adapter should check `context.check_budget()` during long-running
     /// searches, not only at rewrite boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the conversion fails.
     fn try_rewrite_one(
         &mut self,
         context: &mut PassContext,
     ) -> Result<ControlFlowRewrite, ControlFlowError>;
 
     /// Verify the complete IR through the canonical verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when verification fails.
     fn verify(&self) -> Result<(), ControlFlowError>;
 }
 
@@ -274,6 +282,10 @@ impl ControlFlowTransformer {
     ///
     /// Earlier rewrites are not rolled back if a later attempt fails.
     /// The caller must therefore discard or re-verify the IR after an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: the input was not verified as required by configuration; a rewrite failed for another explicit reason; the configured attempt budget was exhausted before a fixed point; a rewrite counter could not be incremented safely; or when `try_rewrite_one` or `verify` fails.
     pub fn run<A: ControlFlowAdapter>(
         &self,
         ir: &mut A,

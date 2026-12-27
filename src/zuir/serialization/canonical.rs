@@ -319,6 +319,11 @@ fn write_json_string<W: Write>(
 ///
 /// This function canonicalizes representation only. It does not validate
 /// whether a payload is a valid ZUIR program or whether an extension is safe.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: a value exceeded the configured nesting-depth budget; a counter could not represent its next value; rendering exceeded the configured node-count budget; or when `write_bytes` or `write_json_string` fails.
+#[allow(clippy::too_many_lines, reason = "one branch per JSON value kind")]
 pub fn write_canonical_json<W: Write>(
     value: &Value,
     writer: &mut W,
@@ -513,6 +518,10 @@ pub fn write_canonical_json<W: Write>(
 ///
 /// If `max_output_bytes` is configured, the limit applies to the complete
 /// output. A failure discards the internally accumulated buffer.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `write_canonical_json` fails.
 pub fn canonical_json_bytes(
     value: &Value,
     options: CanonicalOptions,
@@ -526,6 +535,10 @@ pub fn canonical_json_bytes(
 ///
 /// JSON output is valid UTF-8 by construction. This conversion remains
 /// fallible so the API does not rely on unchecked assumptions.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: the destination writer failed; or when `canonical_json_bytes` fails.
 pub fn canonical_json_string(
     value: &Value,
     options: CanonicalOptions,

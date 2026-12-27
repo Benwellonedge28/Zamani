@@ -109,6 +109,10 @@ pub struct OpaqueOperationPayload {
 
 impl OpaqueOperationPayload {
     /// Construct a payload using a validated qualified encoding name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an opaque payload encoding name is malformed.
     pub fn new(encoding: QualifiedName, bytes: Vec<u8>) -> OperationResultType<Self> {
         encoding
             .validate()
@@ -119,7 +123,7 @@ impl OpaqueOperationPayload {
 
     /// Return the payload encoding name.
     #[must_use]
-    pub fn encoding(&self) -> &QualifiedName {
+    pub const fn encoding(&self) -> &QualifiedName {
         &self.encoding
     }
 
@@ -136,6 +140,10 @@ impl OpaqueOperationPayload {
     }
 
     /// Validate the payload metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an opaque payload encoding name is malformed.
     pub fn validate(&self) -> OperationResultType<()> {
         self.encoding
             .validate()
@@ -299,6 +307,10 @@ impl ZuirOperation {
     ///
     /// Whether an empty signature is legal for a particular operation is
     /// decided by its registered dialect schema, not by this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: the operation's qualified name is malformed.
     pub fn new(id: OperationId, name: QualifiedName) -> OperationResultType<Self> {
         name.validate()
             .map_err(|error| OperationError::InvalidOperationName(error.to_string()))?;
@@ -319,6 +331,10 @@ impl ZuirOperation {
     ///
     /// Both collections are validated before being installed. On error, no
     /// operation is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_operands` or `set_results` fails.
     pub fn with_signature(
         id: OperationId,
         name: QualifiedName,
@@ -339,13 +355,17 @@ impl ZuirOperation {
 
     /// Return this operation's qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     /// Replace the operation name after validating its syntax.
     ///
     /// This does not check dialect registration or the new operation's schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: the operation's qualified name is malformed.
     pub fn set_name(&mut self, name: QualifiedName) -> OperationResultType<()> {
         name.validate()
             .map_err(|error| OperationError::InvalidOperationName(error.to_string()))?;
@@ -366,7 +386,7 @@ impl ZuirOperation {
 
     /// Return the operand count.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operands.len()
     }
 
@@ -374,6 +394,10 @@ impl ZuirOperation {
     ///
     /// Call this before a large batch append when allocation failure must be
     /// reported as an ordinary error.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: reservation for a dynamic collection failed.
     pub fn try_reserve_operands(&mut self, additional: usize) -> OperationResultType<()> {
         self.operands
             .try_reserve(additional)
@@ -383,6 +407,10 @@ impl ZuirOperation {
     }
 
     /// Append a validated operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an operand role is malformed.
     pub fn add_operand(&mut self, operand: OperationOperand) -> OperationResultType<()> {
         operand
             .validate()
@@ -395,6 +423,10 @@ impl ZuirOperation {
     /// Replace all operands after validating every operand.
     ///
     /// The current collection remains unchanged if validation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an operand role is malformed.
     pub fn set_operands(&mut self, operands: Vec<OperationOperand>) -> OperationResultType<()> {
         for operand in &operands {
             operand
@@ -429,11 +461,15 @@ impl ZuirOperation {
 
     /// Return the result count.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
     /// Reserve additional result capacity without changing the result list.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: reservation for a dynamic collection failed.
     pub fn try_reserve_results(&mut self, additional: usize) -> OperationResultType<()> {
         self.results
             .try_reserve(additional)
@@ -443,6 +479,10 @@ impl ZuirOperation {
     }
 
     /// Append a result if its value identity is unique within this operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a result value identity occurs more than once in this operation.
     pub fn add_result(&mut self, result: OperationValueResult) -> OperationResultType<()> {
         if self
             .results
@@ -459,6 +499,10 @@ impl ZuirOperation {
     /// Replace all results after checking local value-identity uniqueness.
     ///
     /// The current collection remains unchanged if validation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a result value identity occurs more than once in this operation.
     pub fn set_results(&mut self, results: Vec<OperationValueResult>) -> OperationResultType<()> {
         let mut seen = BTreeSet::new();
 
@@ -490,7 +534,7 @@ impl ZuirOperation {
 
     /// Borrow the operation's deterministically ordered attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<AttributeKey, AttributeValue> {
+    pub const fn attributes(&self) -> &BTreeMap<AttributeKey, AttributeValue> {
         &self.attributes
     }
 
@@ -505,6 +549,10 @@ impl ZuirOperation {
     /// Returns the previous value if one existed. Whether the namespace is
     /// authorized and whether the attribute is allowed by the operation
     /// schema are responsibilities of dialect verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an attribute key is malformed; an attribute value is structurally invalid; or when `validate` fails.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -540,11 +588,15 @@ impl ZuirOperation {
 
     /// Return the number of nested-region references.
     #[must_use]
-    pub fn region_count(&self) -> usize {
+    pub const fn region_count(&self) -> usize {
         self.regions.len()
     }
 
     /// Reserve additional nested-region capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: reservation for a dynamic collection failed.
     pub fn try_reserve_regions(&mut self, additional: usize) -> OperationResultType<()> {
         self.regions
             .try_reserve(additional)
@@ -556,6 +608,10 @@ impl ZuirOperation {
     /// Add a region reference if it is not already present.
     ///
     /// This does not create the region or establish its ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a nested region identity occurs more than once in this operation.
     pub fn add_region(&mut self, region: RegionId) -> OperationResultType<()> {
         if self.regions.contains(&region) {
             return Err(OperationError::DuplicateRegion(region));
@@ -569,6 +625,10 @@ impl ZuirOperation {
     ///
     /// The input order is preserved. The current list is unchanged if
     /// duplicate references are found.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a nested region identity occurs more than once in this operation.
     pub fn set_regions(&mut self, regions: Vec<RegionId>) -> OperationResultType<()> {
         let mut seen = BTreeSet::new();
 
@@ -602,13 +662,17 @@ impl ZuirOperation {
 
     /// Borrow the declared effect names in deterministic order.
     #[must_use]
-    pub fn effects(&self) -> &BTreeSet<QualifiedName> {
+    pub const fn effects(&self) -> &BTreeSet<QualifiedName> {
         &self.effects
     }
 
     /// Add a declared effect after validating its qualified name.
     ///
     /// Returns `true` if inserted, or `false` if it was already declared.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a declared effect name is malformed.
     pub fn add_effect(&mut self, effect: QualifiedName) -> OperationResultType<bool> {
         effect
             .validate()
@@ -620,6 +684,10 @@ impl ZuirOperation {
     /// Replace the effect set after validating every name.
     ///
     /// The existing set is unchanged if validation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: a declared effect name is malformed.
     pub fn set_effects(&mut self, effects: BTreeSet<QualifiedName>) -> OperationResultType<()> {
         for effect in &effects {
             effect
@@ -642,11 +710,15 @@ impl ZuirOperation {
 
     /// Borrow the optional opaque payload.
     #[must_use]
-    pub fn opaque_payload(&self) -> Option<&OpaqueOperationPayload> {
+    pub const fn opaque_payload(&self) -> Option<&OpaqueOperationPayload> {
         self.opaque_payload.as_ref()
     }
 
     /// Set or clear the opaque payload after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `validate` fails.
     pub fn set_opaque_payload(
         &mut self,
         payload: Option<OpaqueOperationPayload>,
@@ -665,6 +737,10 @@ impl ZuirOperation {
 
     /// Validate every invariant that can be checked from this operation
     /// alone, without consulting the dialect registry or enclosing program.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: the operation's qualified name is malformed; an operand role is malformed; a result value identity occurs more than once in this operation; a nested region identity occurs more than once in this operation; an attribute key is malformed; or when `validate` fails.
     pub fn validate(&self) -> OperationResultType<()> {
         self.name
             .validate()

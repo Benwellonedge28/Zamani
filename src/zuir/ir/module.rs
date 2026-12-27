@@ -116,6 +116,10 @@ pub struct ModuleName(String);
 
 impl ModuleName {
     /// Construct a module name after validating its spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the module name is malformed.
     pub fn new(value: impl Into<String>) -> Result<Self, ModuleError> {
         let value = value.into();
 
@@ -139,6 +143,10 @@ impl ModuleName {
     }
 
     /// Revalidate this name at a trust boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the module name is malformed.
     pub fn validate(&self) -> Result<(), ModuleError> {
         if is_valid_module_name(&self.0) {
             Ok(())
@@ -273,7 +281,8 @@ impl<F> ZuirModule<F> {
     ///
     /// The caller owns identity allocation and must ensure that the ID is
     /// unique in the containing program's identity scope.
-    pub fn new(id: ModuleId, name: ModuleName) -> Self {
+    #[must_use]
+    pub const fn new(id: ModuleId, name: ModuleName) -> Self {
         Self {
             id,
             name,
@@ -285,6 +294,10 @@ impl<F> ZuirModule<F> {
     }
 
     /// Construct a module after validating a string name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
     pub fn named(id: ModuleId, name: impl Into<String>) -> Result<Self, ModuleError> {
         Ok(Self::new(id, ModuleName::new(name)?))
     }
@@ -297,7 +310,7 @@ impl<F> ZuirModule<F> {
 
     /// Return the validated module name.
     #[must_use]
-    pub fn name(&self) -> &ModuleName {
+    pub const fn name(&self) -> &ModuleName {
         &self.name
     }
 
@@ -323,6 +336,10 @@ impl<F> ZuirModule<F> {
     ///
     /// On duplicate identity, return both the error and the original incoming
     /// value so callers can recover it without cloning potentially large IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(ModuleError, F)`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_function(&mut self, id: FunctionId, function: F) -> Result<(), (ModuleError, F)> {
         if self.functions.contains_key(&id) {
             return Err((ModuleError::DuplicateFunction(id), function));
@@ -352,14 +369,15 @@ impl<F> ZuirModule<F> {
         self.functions.remove(&id)
     }
 
-    /// Iterate over functions in deterministic FunctionId order.
+    /// Iterate over functions in deterministic `FunctionId` order.
+    #[must_use]
     pub fn functions(&self) -> impl ExactSizeIterator<Item = (FunctionId, &F)> + '_ {
         self.functions.iter().map(|(id, function)| (*id, function))
     }
 
     /// Return the read-only function map for verification and serialization.
     #[must_use]
-    pub fn functions_by_id(&self) -> &BTreeMap<FunctionId, F> {
+    pub const fn functions_by_id(&self) -> &BTreeMap<FunctionId, F> {
         &self.functions
     }
 
@@ -384,13 +402,14 @@ impl<F> ZuirModule<F> {
     }
 
     /// Iterate over imported symbol identities in deterministic order.
+    #[must_use]
     pub fn imports(&self) -> impl ExactSizeIterator<Item = SymbolId> + '_ {
         self.imports.iter().copied()
     }
 
     /// Return the read-only import set.
     #[must_use]
-    pub fn imports_set(&self) -> &BTreeSet<SymbolId> {
+    pub const fn imports_set(&self) -> &BTreeSet<SymbolId> {
         &self.imports
     }
 
@@ -414,13 +433,14 @@ impl<F> ZuirModule<F> {
     }
 
     /// Iterate over exported symbol identities in deterministic order.
+    #[must_use]
     pub fn exports(&self) -> impl ExactSizeIterator<Item = SymbolId> + '_ {
         self.exports.iter().copied()
     }
 
     /// Return the read-only export set.
     #[must_use]
-    pub fn exports_set(&self) -> &BTreeSet<SymbolId> {
+    pub const fn exports_set(&self) -> &BTreeSet<SymbolId> {
         &self.exports
     }
 
@@ -431,6 +451,10 @@ impl<F> ZuirModule<F> {
     /// Those require their canonical typed representations.
     ///
     /// Returns the previous value if the key was already present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a metadata key is empty or contains surrounding whitespace.
     pub fn set_metadata(
         &mut self,
         key: impl Into<String>,
@@ -452,6 +476,7 @@ impl<F> ZuirModule<F> {
     }
 
     /// Iterate over metadata in deterministic key order.
+    #[must_use]
     pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.metadata
             .iter()
@@ -460,7 +485,7 @@ impl<F> ZuirModule<F> {
 
     /// Return a read-only view of the metadata map.
     #[must_use]
-    pub fn metadata_map(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata_map(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -471,6 +496,10 @@ impl<F> ZuirModule<F> {
     ///
     /// This method does not replace full IR verification. It checks only
     /// invariants owned by this module container.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a metadata key is empty or contains surrounding whitespace; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ModuleError> {
         self.name.validate()?;
 

@@ -195,6 +195,10 @@ pub enum SymbolOrigin {
 
 impl SymbolOrigin {
     /// Validate origin metadata without attempting to resolve it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolValidationError`] in these cases: a qualified name stored in origin metadata is invalid.
     pub fn validate(&self) -> Result<(), SymbolValidationError> {
         match self {
             Self::Local | Self::External => Ok(()),
@@ -219,7 +223,7 @@ impl SymbolOrigin {
             .flat_map(|name| name.segments().iter().map(String::as_str))
     }
 
-    fn name_depth(&self) -> usize {
+    const fn name_depth(&self) -> usize {
         match self {
             Self::Local | Self::External => 0,
             Self::Imported { source } => source.depth(),
@@ -356,7 +360,7 @@ impl Symbol {
     /// This constructor does not allocate an ID, resolve a name, validate
     /// uniqueness, or prove that the declaration is valid in its context.
     #[must_use]
-    pub fn new(id: SymbolId, name: QualifiedName, kind: SymbolKind) -> Self {
+    pub const fn new(id: SymbolId, name: QualifiedName, kind: SymbolKind) -> Self {
         Self {
             id,
             name,
@@ -374,21 +378,21 @@ impl Symbol {
 
     /// Set the source-level visibility.
     #[must_use]
-    pub fn with_visibility(mut self, visibility: SymbolVisibility) -> Self {
+    pub const fn with_visibility(mut self, visibility: SymbolVisibility) -> Self {
         self.visibility = visibility;
         self
     }
 
     /// Set the linkage policy.
     #[must_use]
-    pub fn with_linkage(mut self, linkage: SymbolLinkage) -> Self {
+    pub const fn with_linkage(mut self, linkage: SymbolLinkage) -> Self {
         self.linkage = linkage;
         self
     }
 
     /// Set the declaration state.
     #[must_use]
-    pub fn with_state(mut self, state: SymbolState) -> Self {
+    pub const fn with_state(mut self, state: SymbolState) -> Self {
         self.state = state;
         self
     }
@@ -402,14 +406,14 @@ impl Symbol {
 
     /// Associate this symbol with an owning module.
     #[must_use]
-    pub fn with_owner_module(mut self, module: ModuleId) -> Self {
+    pub const fn with_owner_module(mut self, module: ModuleId) -> Self {
         self.owner_module = Some(module);
         self
     }
 
     /// Associate this symbol with an enclosing symbol.
     #[must_use]
-    pub fn with_parent(mut self, parent: SymbolId) -> Self {
+    pub const fn with_parent(mut self, parent: SymbolId) -> Self {
         self.parent = Some(parent);
         self
     }
@@ -467,6 +471,10 @@ impl Symbol {
     ///
     /// A blank key is rejected. Duplicate keys replace their prior value and
     /// return it, matching ordinary map insertion behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolValidationError`] in these cases: an attribute key is empty or whitespace-only.
     pub fn insert_attribute(
         &mut self,
         key: impl Into<String>,
@@ -483,6 +491,10 @@ impl Symbol {
 
     /// Validate local representation invariants without imposing an
     /// additional configured budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), SymbolValidationError> {
         self.validate_with(&SymbolValidationBudget::unlimited())
     }
@@ -492,6 +504,10 @@ impl Symbol {
     /// This method validates name/origin structures, parent self-reference,
     /// attribute keys, and the requested budget. It does not resolve names,
     /// inspect parent chains, or validate the optional semantic type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolValidationError`] in these cases: the qualified symbol name is invalid; a symbol refers to itself as its immediate parent; an attribute key is empty or whitespace-only; or when `validate`, `visit_name`, `visit_name_depth` or `add_text` fails.
     pub fn validate_with(
         &self,
         budget: &SymbolValidationBudget,
@@ -573,7 +589,7 @@ struct ValidationCounter<'a> {
 }
 
 impl<'a> ValidationCounter<'a> {
-    fn new(budget: &'a SymbolValidationBudget) -> Self {
+    const fn new(budget: &'a SymbolValidationBudget) -> Self {
         Self {
             budget,
             name_segments: 0,

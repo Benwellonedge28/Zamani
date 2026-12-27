@@ -154,6 +154,10 @@ pub enum EffectClass {
 /// They do not independently prove that an operation's declaration is
 /// complete or that its implementation obeys the declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent effect property"
+)]
 pub struct EffectProperties {
     /// Whether the effect can change externally observable behavior.
     pub observable: bool,
@@ -221,6 +225,10 @@ pub struct EffectDefinition {
 
 impl EffectDefinition {
     /// Construct an effect definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: an effect name is malformed; or when `validate` fails.
     pub fn new(
         name: QualifiedName,
         class: EffectClass,
@@ -258,6 +266,10 @@ impl EffectDefinition {
     }
 
     /// Revalidate the definition after deserialization or interchange.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: an effect name is malformed.
     pub fn validate(&self) -> EffectResult<()> {
         self.name
             .validate()
@@ -356,6 +368,10 @@ impl EffectSet {
     /// Construct an effect set from effect names.
     ///
     /// Duplicate names are naturally coalesced. Malformed names are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when `insert` fails.
     pub fn from_names<I>(names: I) -> EffectResult<Self>
     where
         I: IntoIterator<Item = QualifiedName>,
@@ -373,6 +389,10 @@ impl EffectSet {
     ///
     /// The operation remains the owner of its stored declaration. This method
     /// validates and copies those names into an analysis-friendly wrapper.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when the input is invalid.
     pub fn from_operation(operation: &ZuirOperation) -> EffectResult<Self> {
         Self::from_names(operation.effects().iter().cloned())
     }
@@ -405,6 +425,10 @@ impl EffectSet {
     /// Insert a validated effect name.
     ///
     /// Returns `true` if the set changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: an effect name is malformed; or when `validate` fails.
     pub fn insert(&mut self, name: QualifiedName) -> EffectResult<bool> {
         name.validate()
             .map_err(|error| EffectError::InvalidEffectName {
@@ -451,6 +475,10 @@ impl EffectSet {
     }
 
     /// Revalidate all names, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: a deserialized effect set contains an invalid name; or when `validate` fails.
     pub fn validate(&self) -> EffectResult<()> {
         for name in &self.names {
             name.validate()
@@ -541,7 +569,7 @@ impl EffectSummary {
     /// Use only when the caller's analysis or trusted semantic contract
     /// justifies completeness.
     #[must_use]
-    pub fn complete(effects: EffectSet) -> Self {
+    pub const fn complete(effects: EffectSet) -> Self {
         Self::new(effects, EffectCompleteness::Complete)
     }
 
@@ -567,6 +595,10 @@ impl EffectSummary {
     /// completeness contract.
     ///
     /// An empty but incomplete summary is not considered pure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: the effect summary is not sufficiently complete for the requested operation, such as proving that a computation is pure.
     pub fn is_proven_pure(&self) -> EffectResult<bool> {
         if !self.is_complete() {
             return Err(EffectError::IncompleteEffectInformation {
@@ -579,6 +611,10 @@ impl EffectSummary {
     }
 
     /// Revalidate the summary's stored effect names.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EffectResult<()> {
         self.effects.validate()
     }
@@ -645,11 +681,19 @@ impl EffectPolicy {
     }
 
     /// Add an effect that must not be declared.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when the input violates this function's preconditions.
     pub fn forbid(&mut self, effect: QualifiedName) -> EffectResult<bool> {
         self.forbidden.insert(effect)
     }
 
     /// Add an effect that must be declared.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] when the input violates this function's preconditions.
     pub fn require(&mut self, effect: QualifiedName) -> EffectResult<bool> {
         self.required.insert(effect)
     }
@@ -659,7 +703,7 @@ impl EffectPolicy {
     ///
     /// This module does not own the registry. Use `validate_with_registry`
     /// when a registry-backed definition lookup is available.
-    pub fn require_registered_definitions(&mut self, required: bool) {
+    pub const fn require_registered_definitions(&mut self, required: bool) {
         self.require_registered_definitions = required;
     }
 
@@ -674,6 +718,10 @@ impl EffectPolicy {
     /// This method can check only the names supplied to it. It cannot infer
     /// missing effects or verify that a declaration matches an operation's
     /// actual implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: a policy explicitly forbids a declared effect; the policy rejects effect names not present in its allow-list; the policy requires an effect to be present; the effect summary is not sufficiently complete for the requested operation, such as proving that a computation is pure; or when `validate` or `transpose` fails.
     pub fn validate(&self, effects: &EffectSet) -> EffectResult<()> {
         effects.validate()?;
         self.allowed.as_ref().map(EffectSet::validate).transpose()?;
@@ -722,6 +770,10 @@ impl EffectPolicy {
     /// `lookup` should query the authoritative dialect/effect registry.
     /// The closure is intentionally passed in rather than storing executable
     /// callbacks in a serializable policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectError`] in these cases: a policy explicitly forbids a declared effect; the policy rejects effect names not present in its allow-list; an effect was required to be registered, but no definition was available to the caller's registry or policy; the policy requires an effect to be present; or when `validate`, `transpose` or `lookup` fails.
     pub fn validate_with_registry<F>(&self, effects: &EffectSet, mut lookup: F) -> EffectResult<()>
     where
         F: FnMut(&QualifiedName) -> Option<EffectDefinition>,
@@ -780,6 +832,10 @@ impl EffectPolicy {
 ///
 /// This does not verify the operation's actual semantics, dialect contract,
 /// or whole-program effect completeness.
+///
+/// # Errors
+///
+/// Returns an [`EffectError`] when validation finds a violated invariant.
 pub fn validate_operation_effects(operation: &ZuirOperation) -> EffectResult<()> {
     EffectSet::from_operation(operation).map(|_| ())
 }
@@ -788,6 +844,10 @@ pub fn validate_operation_effects(operation: &ZuirOperation) -> EffectResult<()>
 ///
 /// A declaration is not a whole-program effect analysis. The returned summary
 /// therefore does not claim completeness or prove purity.
+///
+/// # Errors
+///
+/// Returns an [`EffectError`] when `from_operation` fails.
 pub fn declared_operation_effects(operation: &ZuirOperation) -> EffectResult<EffectSummary> {
     let effects = EffectSet::from_operation(operation)?;
     Ok(EffectSummary::new(effects, EffectCompleteness::Partial))
@@ -802,13 +862,8 @@ mod tests {
     use super::*;
 
     fn name(parts: &[&str]) -> QualifiedName {
-        QualifiedName::new(
-            parts
-                .iter()
-                .map(|part| (*part).to_owned())
-                .collect::<Vec<_>>(),
-        )
-        .expect("test qualified name should be valid")
+        QualifiedName::new(parts.iter().map(|part| (*part).to_owned()))
+            .expect("test qualified name should be valid")
     }
 
     fn effect(parts: &[&str]) -> QualifiedName {

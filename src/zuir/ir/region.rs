@@ -115,7 +115,24 @@ pub enum RegionKind {
 }
 
 impl RegionKind {
+    /// The qualified semantic name of this kind, as operation schemas name
+    /// accepted region kinds: `zuir::structured`, `zuir::control_flow`,
+    /// `zuir::dataflow`, or an extension's own name.
+    #[must_use]
+    pub fn qualified_name(&self) -> QualifiedName {
+        match self {
+            Self::Structured => QualifiedName::from_static(&["zuir", "structured"]),
+            Self::ControlFlow => QualifiedName::from_static(&["zuir", "control_flow"]),
+            Self::Dataflow => QualifiedName::from_static(&["zuir", "dataflow"]),
+            Self::Extension(name) => name.clone(),
+        }
+    }
+
     /// Validate invariants owned by the region-kind declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: a region extension name is malformed.
     pub fn validate(&self) -> RegionResult<()> {
         if let Self::Extension(name) = self {
             name.validate()
@@ -289,7 +306,7 @@ impl ZuirRegion {
     /// Add at least one block before calling `validate()` or serializing
     /// it for interchange.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: RegionId,
         owner: RegionOwner,
         kind: RegionKind,
@@ -309,6 +326,10 @@ impl ZuirRegion {
     /// Construct a region with its initial ordered block list.
     ///
     /// The block list must be nonempty and duplicate-free.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] when `set_blocks` or `validate` fails.
     pub fn with_blocks(
         id: RegionId,
         owner: RegionOwner,
@@ -347,6 +368,10 @@ impl ZuirRegion {
     }
 
     /// Replace the structural interpretation after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] when `validate` fails.
     pub fn set_kind(&mut self, kind: RegionKind) -> RegionResult<()> {
         kind.validate()?;
         self.kind = kind;
@@ -357,6 +382,10 @@ impl ZuirRegion {
     ///
     /// Enabling isolation while captures exist is rejected. Remove those
     /// captures explicitly before changing the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: an isolated region declares or attempts to add a capture.
     pub fn set_isolation(&mut self, isolation: RegionIsolation) -> RegionResult<()> {
         if isolation == RegionIsolation::Isolated {
             if let Some(value) = self.captures.keys().next().copied() {
@@ -370,13 +399,13 @@ impl ZuirRegion {
 
     /// Whether this region currently references any blocks.
     #[must_use]
-    pub fn has_blocks(&self) -> bool {
+    pub const fn has_blocks(&self) -> bool {
         !self.blocks.is_empty()
     }
 
     /// Number of referenced blocks.
     #[must_use]
-    pub fn block_count(&self) -> usize {
+    pub const fn block_count(&self) -> usize {
         self.blocks.len()
     }
 
@@ -396,6 +425,10 @@ impl ZuirRegion {
     ///
     /// This can return an allocation error instead of relying on a later
     /// vector growth. It does not impose a semantic block-count limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: capacity reservation for the block vector failed.
     pub fn try_reserve_blocks(&mut self, additional: usize) -> RegionResult<()> {
         self.blocks
             .try_reserve(additional)
@@ -407,6 +440,10 @@ impl ZuirRegion {
     /// Add a block reference at the end of the region.
     ///
     /// Existence and reciprocal ownership are checked by the full verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: the same block appears more than once; or when `try_reserve_blocks` fails.
     pub fn add_block(&mut self, block: BlockId) -> RegionResult<()> {
         if self.blocks.contains(&block) {
             return Err(RegionError::DuplicateBlock(block));
@@ -420,6 +457,10 @@ impl ZuirRegion {
     /// Insert a block reference at a specified position.
     ///
     /// `index == block_count()` appends. An out-of-range position is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: a block insertion position exceeds the current block count; the same block appears more than once; or when `try_reserve_blocks` fails.
     pub fn insert_block(&mut self, index: usize, block: BlockId) -> RegionResult<()> {
         if index > self.blocks.len() {
             return Err(RegionError::InvalidBlockIndex {
@@ -440,6 +481,10 @@ impl ZuirRegion {
     /// Replace the complete ordered block list.
     ///
     /// The replacement is validated before the current list is modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: the same block appears more than once.
     pub fn set_blocks(&mut self, blocks: Vec<BlockId>) -> RegionResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -469,6 +514,10 @@ impl ZuirRegion {
     /// Declare an enclosing-scope capture.
     ///
     /// Duplicate declarations are rejected even if their modes are equal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: an isolated region declares or attempts to add a capture; a captured value is declared more than once.
     pub fn add_capture(&mut self, value: ValueId, mode: CaptureMode) -> RegionResult<()> {
         if self.isolation == RegionIsolation::Isolated {
             return Err(RegionError::CaptureInIsolatedRegion(value));
@@ -485,17 +534,19 @@ impl ZuirRegion {
     /// Change the mode of an existing capture.
     ///
     /// This does not add a capture. Returns `false` when the value is absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: an isolated region declares or attempts to add a capture.
     pub fn set_capture_mode(&mut self, value: ValueId, mode: CaptureMode) -> RegionResult<bool> {
         if self.isolation == RegionIsolation::Isolated {
             return Err(RegionError::CaptureInIsolatedRegion(value));
         }
 
-        if let Some(existing) = self.captures.get_mut(&value) {
+        Ok(self.captures.get_mut(&value).is_some_and(|existing| {
             *existing = mode;
-            Ok(true)
-        } else {
-            Ok(false)
-        }
+            true
+        }))
     }
 
     /// Remove a capture declaration.
@@ -516,6 +567,7 @@ impl ZuirRegion {
     }
 
     /// Iterate over captures in deterministic `ValueId` order.
+    #[must_use]
     pub fn captures(&self) -> impl ExactSizeIterator<Item = (ValueId, CaptureMode)> + '_ {
         self.captures.iter().map(|(value, mode)| (*value, *mode))
     }
@@ -531,6 +583,10 @@ impl ZuirRegion {
     /// Returns the previous value when a value was replaced. Attribute value
     /// semantics, namespace authorization, and dialect-specific constraints
     /// remain the responsibility of the schema and full verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: an attribute key is malformed.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -554,6 +610,7 @@ impl ZuirRegion {
     }
 
     /// Iterate over attributes in deterministic key order.
+    #[must_use]
     pub fn attributes(
         &self,
     ) -> impl ExactSizeIterator<Item = (&AttributeKey, &AttributeValue)> + '_ {
@@ -570,11 +627,25 @@ impl ZuirRegion {
     ///
     /// This does not resolve block/capture references, prove ownership
     /// reciprocity, or establish whole-program correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: a region requiring a complete structure has no blocks.
     pub fn validate(&self) -> RegionResult<()> {
         if self.blocks.is_empty() {
             return Err(RegionError::EmptyRegion);
         }
 
+        self.validate_contents()
+    }
+
+    /// Validate everything [`Self::validate`] checks except that the region
+    /// has blocks, for a region that is still being built.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionError`] in these cases: the same block appears more than once; an isolated region declares or attempts to add a capture; an attribute key is malformed; or when `validate` fails.
+    pub fn validate_contents(&self) -> RegionResult<()> {
         self.kind.validate()?;
 
         let mut seen_blocks = BTreeSet::new();
@@ -794,23 +865,17 @@ mod tests {
     fn changing_capture_mode_does_not_create_capture() {
         let mut region = structured_region();
 
-        assert_eq!(
-            region
-                .set_capture_mode(value_id(4), CaptureMode::Write)
-                .expect("missing capture is not an error"),
-            false
-        );
+        assert!(!region
+            .set_capture_mode(value_id(4), CaptureMode::Write)
+            .expect("missing capture is not an error"));
 
         region
             .add_capture(value_id(4), CaptureMode::Read)
             .expect("capture");
 
-        assert_eq!(
-            region
-                .set_capture_mode(value_id(4), CaptureMode::Write)
-                .expect("existing capture"),
-            true
-        );
+        assert!(region
+            .set_capture_mode(value_id(4), CaptureMode::Write)
+            .expect("existing capture"));
         assert_eq!(region.capture_mode(value_id(4)), Some(CaptureMode::Write));
     }
 

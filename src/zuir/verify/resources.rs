@@ -58,7 +58,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::zuir::ir::resources::{
     CapabilityIntent, ResourceAssertion, ResourceIntent, ResourceIntentKind, ResourceKey,
-    ResourceQuantity, ResourceRelation, TopologyIntent, TopologyRelation,
+    ResourceRelation, TopologyIntent, TopologyRelation,
 };
 
 // =============================================================================
@@ -534,14 +534,13 @@ fn verify_topology(
                  semantic contract to be checked",
                 topology
                     .extension_relation()
-                    .map(ResourceKey::as_str)
-                    .unwrap_or("<missing>")
+                    .map_or("<missing>", ResourceKey::as_str)
             ),
         );
     }
 }
 
-fn is_mandatory(kind: ResourceIntentKind) -> bool {
+const fn is_mandatory(kind: ResourceIntentKind) -> bool {
     matches!(
         kind,
         ResourceIntentKind::Requirement | ResourceIntentKind::Constraint

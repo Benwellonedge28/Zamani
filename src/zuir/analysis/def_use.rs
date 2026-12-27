@@ -177,6 +177,10 @@ pub fn build_index(
 ///
 /// The canonical index rejects a value identity that already has a
 /// definition.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when registration conflicts with an existing entry.
 pub fn register_definition(
     index: &mut UseDefIndex,
     value: crate::zuir::ids::ValueId,
@@ -193,6 +197,10 @@ pub fn register_definition(
 ///
 /// The caller must ensure that the use site accurately represents the
 /// IR. Resolution is checked separately.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when registration conflicts with an existing entry.
 pub fn register_use(index: &mut UseDefIndex, value_use: ValueUse) -> UseDefResult<()> {
     index.record_use(value_use)
 }
@@ -200,6 +208,10 @@ pub fn register_use(index: &mut UseDefIndex, value_use: ValueUse) -> UseDefResul
 /// Verify that the index's internal representation is consistent.
 ///
 /// This checks the index itself, not the complete IR's semantic validity.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when verification fails.
 pub fn verify_index(index: &UseDefIndex) -> UseDefResult<()> {
     index.verify_internal_consistency()
 }
@@ -208,6 +220,10 @@ pub fn verify_index(index: &UseDefIndex) -> UseDefResult<()> {
 ///
 /// Register all definitions in the intended scope before calling this
 /// function. This check does not establish SSA dominance.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when verification fails.
 pub fn verify_resolved(index: &UseDefIndex) -> UseDefResult<()> {
     index.verify_resolved()
 }
@@ -245,8 +261,7 @@ pub fn total_use_count(index: &UseDefIndex) -> Option<usize> {
 /// establish that the operation is semantically valid.
 #[must_use]
 pub fn contains_operation(index: &UseDefIndex, operation: OperationId) -> bool {
-    index.operation_count().checked_sub(0).is_some()
-        && index.operation_ids_for_analysis().contains(&operation)
+    index.contains_operation(operation)
 }
 
 /// Return whether a block identity is present in the indexed scope.
@@ -254,5 +269,5 @@ pub fn contains_operation(index: &UseDefIndex, operation: OperationId) -> bool {
 /// This checks the identities tracked by the canonical index only.
 #[must_use]
 pub fn contains_block(index: &UseDefIndex, block: BlockId) -> bool {
-    index.block_ids_for_analysis().contains(&block)
+    index.contains_block(block)
 }

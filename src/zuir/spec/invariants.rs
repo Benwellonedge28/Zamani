@@ -68,7 +68,9 @@
 //!
 //! `spec/mod.rs` should expose this module:
 //!
-//!     pub mod invariants;
+//! ```text
+//! pub mod invariants;
+//! ```
 //!
 //! `verify/structural.rs` owns structural and reference-integrity checks.
 //! `verify/types.rs` owns type correctness.
@@ -670,6 +672,10 @@ pub struct ExtensionInvariantId(String);
 
 impl ExtensionInvariantId {
     /// Validate and construct a namespaced extension invariant identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionInvariantIdError`] when `next` fails.
     pub fn try_new(value: impl Into<String>) -> Result<Self, ExtensionInvariantIdError> {
         let value = value.into();
 

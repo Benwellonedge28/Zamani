@@ -43,7 +43,7 @@
 //! - Assertions about the boundary between local construction and
 //!   whole-program verification.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production builder implementation.
 //! - A second IR representation or independent operation vocabulary.
@@ -467,7 +467,7 @@ struct MinimumValueRule {
 }
 
 impl ValidationRule<u64> for MinimumValueRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "tests.builders.minimum_value"
     }
 
@@ -491,7 +491,7 @@ impl ValidationRule<u64> for MinimumValueRule {
 struct WarningRule;
 
 impl ValidationRule<u64> for WarningRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "tests.builders.warning"
     }
 

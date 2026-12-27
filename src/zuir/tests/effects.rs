@@ -10,7 +10,7 @@
 //! PURPOSE
 //!
 //! Exercise the existing canonical effect model and its integration with
-//! ZuirOperation and the effect-analysis API.
+//! `ZuirOperation` and the effect-analysis API.
 //!
 //! These tests cover:
 //! - open-world, qualified effect identities;
@@ -26,10 +26,10 @@
 //! OWNERSHIP
 //!
 //! The production implementation remains in:
-//! - crate::zuir::ir::effects
-//! - crate::zuir::ir::operation
-//! - crate::zuir::analysis::effects
-//! - crate::zuir::schema::types
+//! - `crate::zuir::ir::effects`
+//! - `crate::zuir::ir::operation`
+//! - `crate::zuir::analysis::effects`
+//! - `crate::zuir::schema::types`
 //!
 //! This file owns tests only. It must not introduce replacement effect types,
 //! duplicate effect semantics, or change production APIs to satisfy tests.
@@ -433,7 +433,7 @@ fn registry_backed_validation_accepts_a_matching_definition() {
     )
     .expect("extension effect definition must be valid");
 
-    let declared = EffectSet::from_names([name.clone()]).expect("declared effect must be valid");
+    let declared = EffectSet::from_names([name]).expect("declared effect must be valid");
 
     let policy = EffectPolicy::permissive();
 

@@ -98,7 +98,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::zuir::ids::{BlockId, FunctionId, OperationId, RegionId};
+use crate::zuir::ids::{BlockId, OperationId, RegionId};
 use crate::zuir::ir::region::RegionOwner;
 use crate::zuir::ir::{
     EffectDefinition, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation, ZuirProgram, ZuirRegion,
@@ -193,13 +193,13 @@ impl EffectVerificationReport {
 
     /// Return whether no effect-verification findings were produced.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -544,7 +544,7 @@ fn verify_function_effect_coverage(
                     let Some(block) = blocks.get(block_id).copied() else {
                         report.push(
                             "ZUIR-EFFECT-MISSING-BLOCK",
-                            format!("region {} references missing block {}", region_id, block_id),
+                            format!("region {region_id} references missing block {block_id}"),
                         );
                         continue;
                     };

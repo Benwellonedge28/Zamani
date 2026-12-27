@@ -74,7 +74,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::zuir::errors::{ZuirError, ZuirErrorKind, ZuirResult};
@@ -102,6 +102,10 @@ impl ResourceKey {
     ///
     /// This deliberately validates the representation only. Registry
     /// membership and authorization are separate concerns.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ZuirResult<Self> {
         let value = value.into();
 
@@ -131,6 +135,10 @@ impl ResourceKey {
     }
 
     /// Revalidate data received through deserialization or interchange.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZuirResult<()> {
         Self::new(self.0.clone()).map(|_| ())
     }
@@ -165,6 +173,10 @@ impl DecimalMagnitude {
     ///
     /// Scientific notation, signs, separators, NaN, and infinity are rejected.
     /// Leading integer zeroes and trailing fractional zeroes are normalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when the input cannot be parsed.
     pub fn parse(input: &str) -> ZuirResult<Self> {
         if input.is_empty() {
             return Err(invalid_magnitude(input));
@@ -239,6 +251,10 @@ impl DecimalMagnitude {
     }
 
     /// Validate canonical form after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `parse` fails.
     pub fn validate(&self) -> ZuirResult<()> {
         let parsed = Self::parse(&self.0)?;
 
@@ -299,6 +315,10 @@ pub struct ResourceQuantity {
 
 impl ResourceQuantity {
     /// Construct a quantity from a decimal magnitude and semantic unit name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn new(magnitude: DecimalMagnitude, unit: ResourceKey) -> ZuirResult<Self> {
         magnitude.validate()?;
         unit.validate()?;
@@ -307,20 +327,27 @@ impl ResourceQuantity {
     }
 
     /// Parse a quantity without converting it to machine-sized numeric types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `parse` fails.
     pub fn parse(magnitude: &str, unit: impl Into<String>) -> ZuirResult<Self> {
         Self::new(DecimalMagnitude::parse(magnitude)?, ResourceKey::new(unit)?)
     }
 
     #[must_use]
-    pub fn magnitude(&self) -> &DecimalMagnitude {
+    pub const fn magnitude(&self) -> &DecimalMagnitude {
         &self.magnitude
     }
 
     #[must_use]
-    pub fn unit(&self) -> &ResourceKey {
+    pub const fn unit(&self) -> &ResourceKey {
         &self.unit
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn validate(&self) -> ZuirResult<()> {
         self.magnitude.validate()?;
         self.unit.validate()
@@ -391,6 +418,9 @@ pub struct ResourceAssertion {
 }
 
 impl ResourceAssertion {
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn new(
         dimension: ResourceKey,
         relation: ResourceRelation,
@@ -409,7 +439,7 @@ impl ResourceAssertion {
     }
 
     #[must_use]
-    pub fn dimension(&self) -> &ResourceKey {
+    pub const fn dimension(&self) -> &ResourceKey {
         &self.dimension
     }
 
@@ -419,7 +449,7 @@ impl ResourceAssertion {
     }
 
     #[must_use]
-    pub fn quantity(&self) -> &ResourceQuantity {
+    pub const fn quantity(&self) -> &ResourceQuantity {
         &self.quantity
     }
 
@@ -428,6 +458,9 @@ impl ResourceAssertion {
         self.kind
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn validate(&self) -> ZuirResult<()> {
         self.dimension.validate()?;
         self.quantity.validate()
@@ -438,6 +471,10 @@ impl ResourceAssertion {
     /// This method compares values only when the units have identical names.
     /// It does not perform implicit unit conversion or target feasibility
     /// analysis. `Ok(false)` means the known value violates the relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn evaluate_same_unit(&self, actual: &ResourceQuantity) -> ZuirResult<bool> {
         actual.validate()?;
 
@@ -479,6 +516,9 @@ pub struct CapabilityIntent {
 }
 
 impl CapabilityIntent {
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn new(name: ResourceKey, kind: ResourceIntentKind) -> ZuirResult<Self> {
         if !matches!(
             kind,
@@ -498,7 +538,7 @@ impl CapabilityIntent {
     }
 
     #[must_use]
-    pub fn name(&self) -> &ResourceKey {
+    pub const fn name(&self) -> &ResourceKey {
         &self.name
     }
 
@@ -507,6 +547,9 @@ impl CapabilityIntent {
         self.kind
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZuirResult<()> {
         self.name.validate()
     }
@@ -553,6 +596,9 @@ pub struct TopologyIntent {
 }
 
 impl TopologyIntent {
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when the arguments are invalid.
     pub fn new(
         relation: TopologyRelation,
         left: ResourceKey,
@@ -567,6 +613,10 @@ impl TopologyIntent {
     /// An extension relation is only descriptive until its semantics are
     /// registered and validated by the responsible dialect or topology
     /// subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when the input violates this function's preconditions.
     pub fn extension(
         relation_name: ResourceKey,
         left: ResourceKey,
@@ -625,12 +675,12 @@ impl TopologyIntent {
     }
 
     #[must_use]
-    pub fn left(&self) -> &ResourceKey {
+    pub const fn left(&self) -> &ResourceKey {
         &self.left
     }
 
     #[must_use]
-    pub fn right(&self) -> &ResourceKey {
+    pub const fn right(&self) -> &ResourceKey {
         &self.right
     }
 
@@ -640,10 +690,13 @@ impl TopologyIntent {
     }
 
     #[must_use]
-    pub fn extension_relation(&self) -> Option<&ResourceKey> {
+    pub const fn extension_relation(&self) -> Option<&ResourceKey> {
         self.extension_relation.as_ref()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn validate(&self) -> ZuirResult<()> {
         self.left.validate()?;
         self.right.validate()?;
@@ -692,18 +745,28 @@ impl ResourceIntent {
     ///
     /// Conflicting mandatory assertions are retained so the verifier can
     /// produce a useful diagnostic with the full source context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn add_assertion(&mut self, assertion: ResourceAssertion) -> ZuirResult<()> {
         assertion.validate()?;
         self.assertions.push(assertion);
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn add_capability(&mut self, capability: CapabilityIntent) -> ZuirResult<()> {
         capability.validate()?;
         self.capabilities.push(capability);
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn add_topology(&mut self, topology: TopologyIntent) -> ZuirResult<()> {
         topology.validate()?;
         self.topology.push(topology);
@@ -715,6 +778,10 @@ impl ResourceIntent {
     /// Metadata is not executable semantics unless an owning specification
     /// explicitly assigns it meaning. Replacing an existing key is explicit
     /// through this method's documented last-write behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn insert_metadata(
         &mut self,
         key: ResourceKey,
@@ -740,7 +807,7 @@ impl ResourceIntent {
     }
 
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<ResourceKey, String> {
+    pub const fn metadata(&self) -> &BTreeMap<ResourceKey, String> {
         &self.metadata
     }
 
@@ -756,6 +823,10 @@ impl ResourceIntent {
     ///
     /// This does not prove that mandatory assertions are mutually consistent,
     /// that extension names are registered, or that a target can satisfy them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn validate(&self) -> ZuirResult<()> {
         for assertion in &self.assertions {
             assertion.validate()?;
@@ -777,10 +848,10 @@ impl ResourceIntent {
     }
 
     /// Return assertions for one dimension in original declaration order.
-    pub fn assertions_for(
-        &self,
-        dimension: &ResourceKey,
-    ) -> impl Iterator<Item = &ResourceAssertion> {
+    pub fn assertions_for<'a>(
+        &'a self,
+        dimension: &'a ResourceKey,
+    ) -> impl Iterator<Item = &'a ResourceAssertion> + 'a {
         self.assertions
             .iter()
             .filter(move |assertion| assertion.dimension() == dimension)
@@ -816,6 +887,10 @@ impl ResourceIntent {
     /// This is a conservative local check. It does not evaluate symbolic
     /// expressions, convert units, infer target capacity, or replace the
     /// authoritative whole-program resource verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when validation finds a violated invariant.
     pub fn validate_obvious_contradictions(&self) -> ZuirResult<()> {
         let mandatory: Vec<&ResourceAssertion> = self.mandatory_assertions().collect();
 
@@ -853,17 +928,37 @@ fn assertions_are_obviously_incompatible(
             !relation_accepts(right.relation, left_value, right_value)
         }
         (_, ResourceRelation::Exactly) => !relation_accepts(left.relation, right_value, left_value),
-        (ResourceRelation::AtLeast, ResourceRelation::AtMost) => left_value > right_value,
-        (ResourceRelation::AtMost, ResourceRelation::AtLeast) => right_value > left_value,
-        (ResourceRelation::GreaterThan, ResourceRelation::AtMost) => left_value >= right_value,
-        (ResourceRelation::AtMost, ResourceRelation::GreaterThan) => right_value >= left_value,
-        (ResourceRelation::GreaterThan, ResourceRelation::LessThan) => left_value >= right_value,
-        (ResourceRelation::LessThan, ResourceRelation::GreaterThan) => right_value >= left_value,
-        (ResourceRelation::GreaterThan, ResourceRelation::AtLeast) => left_value < right_value,
-        (ResourceRelation::AtLeast, ResourceRelation::GreaterThan) => right_value < left_value,
-        (ResourceRelation::LessThan, ResourceRelation::AtMost) => left_value > right_value,
-        (ResourceRelation::AtMost, ResourceRelation::LessThan) => right_value > left_value,
-        _ => false,
+        (left_relation, right_relation) => {
+            let (left_is_lower, left_strict) = bound_direction(left_relation);
+            let (right_is_lower, right_strict) = bound_direction(right_relation);
+
+            // Two lower bounds, or two upper bounds, always share values.
+            if left_is_lower == right_is_lower {
+                return false;
+            }
+
+            let (lower, upper) = if left_is_lower {
+                (left_value, right_value)
+            } else {
+                (right_value, left_value)
+            };
+
+            if left_strict || right_strict {
+                lower >= upper
+            } else {
+                lower > upper
+            }
+        }
+    }
+}
+
+/// Whether a non-exact relation bounds from below, and whether it is strict.
+const fn bound_direction(relation: ResourceRelation) -> (bool, bool) {
+    match relation {
+        ResourceRelation::AtLeast | ResourceRelation::Exactly => (true, false),
+        ResourceRelation::GreaterThan => (true, true),
+        ResourceRelation::AtMost => (false, false),
+        ResourceRelation::LessThan => (false, true),
     }
 }
 

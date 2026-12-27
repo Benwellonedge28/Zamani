@@ -208,6 +208,10 @@ pub trait CanonicalizationAdapter {
     /// Implementations must use deterministic candidate selection.
     /// `Unchanged` means no eligible rewrite remains at the current state.
     /// `Changed` means exactly one atomic rewrite was committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizeError`] when the conversion fails.
     fn try_canonicalize_one(
         &mut self,
         context: &mut PassContext,
@@ -217,6 +221,10 @@ pub trait CanonicalizationAdapter {
     ///
     /// This must check all applicable structural, type, control-flow,
     /// use-def, effect, ownership, resource, and dialect invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizeError`] when verification fails.
     fn verify(&self) -> Result<(), CanonicalizeError>;
 }
 
@@ -227,11 +235,13 @@ pub struct Canonicalizer {
 }
 
 impl Canonicalizer {
-    pub fn new(config: CanonicalizeConfig) -> Self {
+    #[must_use]
+    pub const fn new(config: CanonicalizeConfig) -> Self {
         Self { config }
     }
 
-    pub fn config(&self) -> &CanonicalizeConfig {
+    #[must_use]
+    pub const fn config(&self) -> &CanonicalizeConfig {
         &self.config
     }
 
@@ -241,6 +251,10 @@ impl Canonicalizer {
     /// A rewrite budget limits work; it does not truncate the program or
     /// change its semantics. If the budget is exhausted before a fixed point
     /// is established, this method returns an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizeError`] in these cases: the adapter rejected malformed input; the transformation could not be completed safely; a rewrite budget was exhausted before reaching a fixed point; or when `try_canonicalize_one` or `verify` fails.
     pub fn run<A: CanonicalizationAdapter>(
         &self,
         ir: &mut A,
@@ -312,6 +326,7 @@ pub struct CanonicalizePass<A> {
 }
 
 impl<A> CanonicalizePass<A> {
+    #[must_use]
     pub fn new(config: CanonicalizeConfig) -> Self {
         Self {
             canonicalizer: Canonicalizer::new(config),
@@ -319,7 +334,8 @@ impl<A> CanonicalizePass<A> {
         }
     }
 
-    pub fn canonicalizer(&self) -> &Canonicalizer {
+    #[must_use]
+    pub const fn canonicalizer(&self) -> &Canonicalizer {
         &self.canonicalizer
     }
 }

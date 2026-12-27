@@ -183,7 +183,7 @@ where
     O: Eq,
 {
     /// Create an empty result collection for an operation.
-    pub fn new(owner: O) -> Self {
+    pub const fn new(owner: O) -> Self {
         Self {
             owner,
             definitions: Vec::new(),
@@ -197,12 +197,12 @@ where
     }
 
     /// Return the number of results.
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.definitions.len()
     }
 
     /// Return whether the operation has no results.
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.definitions.is_empty()
     }
 
@@ -210,6 +210,10 @@ where
     ///
     /// Results must be inserted in index order. This makes the stored order
     /// explicit and deterministic rather than silently sorting malformed data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] in these cases: the result claims an operation other than the collection's owner; the result position is not the next expected position; the same value identity was inserted more than once into a collection.
     pub fn insert(
         &mut self,
         definition: ResultDefinition<V, O, T>,
@@ -269,6 +273,10 @@ where
     /// Run this at trust boundaries, after decoding external data, and from
     /// the authoritative IR verifier. Normal insertion already enforces
     /// these rules for collections built exclusively through this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] in these cases: a collection's derived index does not match its stored definitions; the result claims an operation other than the collection's owner; the result position is not the next expected position.
     pub fn validate(&self) -> Result<(), ResultCollectionError> {
         if self.definitions.len() != self.by_value.len() {
             return Err(ResultCollectionError::IndexInconsistency);
@@ -303,6 +311,10 @@ where
     }
 
     /// Build a collection from ordered definitions, validating every entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] when `insert` or `validate` fails.
     pub fn try_from_ordered(
         owner: O,
         definitions: impl IntoIterator<Item = ResultDefinition<V, O, T>>,

@@ -257,8 +257,7 @@ fn linear_ownership_rejects_implicit_drop() {
 
     assert!(matches!(
         result,
-        Err(OwnershipError::InvalidCapabilities(_))
-            | Err(OwnershipError::InvalidKindCapabilities { .. })
+        Err(OwnershipError::InvalidCapabilities(_) | OwnershipError::InvalidKindCapabilities { .. })
     ));
 }
 
@@ -516,6 +515,8 @@ fn preserves_distinct_ownership_event_kinds() {
     let mut index = OwnershipIndex::new();
     declare(&mut index, unrestricted_contract(value));
 
+    let event_count = events.len();
+
     for (offset, kind) in events.into_iter().enumerate() {
         index
             .record_use(ownership_use(
@@ -527,8 +528,8 @@ fn preserves_distinct_ownership_event_kinds() {
             .expect("valid ownership event must be recorded");
     }
 
-    assert_eq!(index.uses_of(value).len(), events.len());
-    assert_eq!(index.use_count(), events.len());
+    assert_eq!(index.uses_of(value).len(), event_count);
+    assert_eq!(index.use_count(), event_count);
     assert!(index.validate().is_ok());
 }
 

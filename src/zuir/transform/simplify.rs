@@ -212,9 +212,17 @@ pub trait SimplificationAdapter {
     fn is_verified(&self) -> bool;
 
     /// Attempt one deterministic, semantics-preserving rewrite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimplifyError`] when the conversion fails.
     fn try_simplify_one(&mut self) -> Result<RewriteOutcome, SimplifyError>;
 
     /// Verify the entire IR through the canonical verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimplifyError`] when verification fails.
     fn verify(&self) -> Result<(), SimplifyError>;
 }
 
@@ -249,6 +257,10 @@ impl Simplifier {
     /// not reuse stale analyses or claim that the IR is verified. Callers
     /// requiring whole-pass rollback must run this pass against a transaction
     /// or snapshot owned by the IR/pass-manager layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimplifyError`] in these cases: input did not satisfy the required verification precondition; the local rewrite budget was exhausted before a fixed point; the driver or adapter detected counter overflow; or when `try_simplify_one` or `verify` fails.
     pub fn run<A: SimplificationAdapter>(
         &self,
         ir: &mut A,

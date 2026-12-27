@@ -181,6 +181,10 @@ impl<M> ProgramBuilder<M> {
     /// compilation session or another enclosing owner.
     ///
     /// The operation is fallible so identifier exhaustion is never hidden.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when `try_next` fails.
     pub fn new() -> ProgramBuilderResult<Self> {
         let allocator = IdAllocator::<ProgramId>::new();
         let id = allocator.try_next()?;
@@ -198,7 +202,7 @@ impl<M> ProgramBuilder<M> {
     /// Compatibility policy belongs to the versioning and interchange
     /// subsystems.
     #[must_use]
-    pub fn with_id(
+    pub const fn with_id(
         id: ProgramId,
         schema_version: ZuirSchemaVersion,
         format_version: ZuirFormatVersion,
@@ -215,6 +219,10 @@ impl<M> ProgramBuilder<M> {
     /// dialect requirements, or descriptive metadata.
     ///
     /// Full IR verification remains the responsibility of the verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when `validate` fails.
     pub fn from_program(program: ZuirProgram<M>) -> ProgramBuilderResult<Self> {
         program.validate().map_err(ProgramBuilderError::from)?;
 
@@ -227,19 +235,19 @@ impl<M> ProgramBuilder<M> {
 
     /// Return the canonical program identity.
     #[must_use]
-    pub fn id(&self) -> ProgramId {
+    pub const fn id(&self) -> ProgramId {
         self.program.id()
     }
 
     /// Return the schema version.
     #[must_use]
-    pub fn schema_version(&self) -> ZuirSchemaVersion {
+    pub const fn schema_version(&self) -> ZuirSchemaVersion {
         self.program.schema_version()
     }
 
     /// Return the serialization format version.
     #[must_use]
-    pub fn format_version(&self) -> ZuirFormatVersion {
+    pub const fn format_version(&self) -> ZuirFormatVersion {
         self.program.format_version()
     }
 
@@ -256,6 +264,10 @@ impl<M> ProgramBuilder<M> {
     ///
     /// A duplicate ID is rejected. The rejected module is returned to the
     /// caller so that ownership is not lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(ProgramBuilderError, M)`] when the item cannot be added, for example because it is already present.
     pub fn add_module(&mut self, id: ModuleId, module: M) -> Result<(), (ProgramBuilderError, M)> {
         self.program
             .insert_module(id, module)
@@ -299,7 +311,8 @@ impl<M> ProgramBuilder<M> {
         self.program.remove_module(id)
     }
 
-    /// Iterate through modules in deterministic ModuleId order.
+    /// Iterate through modules in deterministic `ModuleId` order.
+    #[must_use]
     pub fn modules(&self) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
         self.program.modules()
     }
@@ -313,6 +326,10 @@ impl<M> ProgramBuilder<M> {
     /// This records the program's interpretation dependency. It does not
     /// register the dialect, execute extension code, establish trust, or
     /// prove compatibility with an installed dialect implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the input violates this function's preconditions.
     pub fn require_dialect(
         &mut self,
         name: DialectName,
@@ -327,7 +344,11 @@ impl<M> ProgramBuilder<M> {
 
     /// Require a dialect using a string name.
     ///
-    /// Name syntax is validated by the canonical DialectName type.
+    /// Name syntax is validated by the canonical `DialectName` type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the input violates this function's preconditions.
     pub fn require_dialect_named(
         &mut self,
         name: impl Into<String>,
@@ -345,6 +366,7 @@ impl<M> ProgramBuilder<M> {
     }
 
     /// Iterate over dialect requirements in deterministic name order.
+    #[must_use]
     pub fn dialect_requirements(
         &self,
     ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_ {
@@ -356,6 +378,10 @@ impl<M> ProgramBuilder<M> {
     /// This is intended for controlled migrations or transformations.
     /// Callers remain responsible for checking semantic compatibility before
     /// accepting the resulting program for compilation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the replacement is rejected.
     pub fn replace_dialect_requirement(
         &mut self,
         name: DialectName,
@@ -383,6 +409,10 @@ impl<M> ProgramBuilder<M> {
     /// semantic effects, capabilities, resource constraints, or provenance.
     ///
     /// The canonical program container validates metadata keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the new value is rejected.
     pub fn set_metadata(
         &mut self,
         key: impl Into<String>,
@@ -405,6 +435,7 @@ impl<M> ProgramBuilder<M> {
     }
 
     /// Iterate over descriptive metadata in deterministic key order.
+    #[must_use]
     pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.program.metadata_entries()
     }
@@ -418,6 +449,10 @@ impl<M> ProgramBuilder<M> {
     /// This does not verify the internal structure of arbitrary module
     /// payloads. It also does not prove that required dialects are installed
     /// or that the program can execute on a particular target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ProgramBuilderResult<()> {
         self.program.validate().map_err(ProgramBuilderError::from)
     }
@@ -428,6 +463,10 @@ impl<M> ProgramBuilder<M> {
     /// means that the program container satisfies its local invariants;
     /// it does not mean that full semantic verification or target lowering
     /// has already succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when `validate` fails.
     pub fn build(self) -> ProgramBuilderResult<ZuirProgram<M>> {
         self.program.validate().map_err(ProgramBuilderError::from)?;
 
@@ -436,7 +475,7 @@ impl<M> ProgramBuilder<M> {
 
     /// Borrow the assembled canonical program without consuming the builder.
     #[must_use]
-    pub fn as_program(&self) -> &ZuirProgram<M> {
+    pub const fn as_program(&self) -> &ZuirProgram<M> {
         &self.program
     }
 }

@@ -92,6 +92,10 @@ pub struct QualifiedName {
 
 impl QualifiedName {
     /// Construct a qualified name from its individual components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a qualified name has no components; or when `validate_identifier` fails.
     pub fn new<I, S>(segments: I) -> Result<Self, SchemaTypeError>
     where
         I: IntoIterator<Item = S>,
@@ -110,10 +114,30 @@ impl QualifiedName {
         Ok(Self { segments })
     }
 
+    /// Construct a name from segments known at compile time to be valid
+    /// identifiers, such as the built-in region kinds.
+    ///
+    /// Validity is checked in debug builds; `validate` still applies after
+    /// deserialization.
+    pub(crate) fn from_static(segments: &[&'static str]) -> Self {
+        let name = Self {
+            segments: segments
+                .iter()
+                .map(|segment| (*segment).to_owned())
+                .collect(),
+        };
+        debug_assert!(name.validate().is_ok(), "invalid built-in name {name}");
+        name
+    }
+
     /// Parse a qualified name separated by `::`.
     ///
     /// Empty components, leading/trailing separators, and invalid identifier
     /// characters are rejected rather than silently normalized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a qualified name has no components.
     pub fn parse(value: &str) -> Result<Self, SchemaTypeError> {
         if value.is_empty() {
             return Err(SchemaTypeError::EmptyQualifiedName);
@@ -134,12 +158,12 @@ impl QualifiedName {
         // Construction and deserialization must preserve the nonempty
         // segment invariant. The fallback is defensive against future
         // internal changes; it does not create a valid empty name.
-        self.segments.last().map(String::as_str).unwrap_or("")
+        self.segments.last().map_or("", String::as_str)
     }
 
     /// Return the number of name components.
     #[must_use]
-    pub fn depth(&self) -> usize {
+    pub const fn depth(&self) -> usize {
         self.segments.len()
     }
 
@@ -150,6 +174,10 @@ impl QualifiedName {
     }
 
     /// Validate the name invariant, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a qualified name has no components; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), SchemaTypeError> {
         if self.segments.is_empty() {
             return Err(SchemaTypeError::EmptyQualifiedName);
@@ -205,6 +233,10 @@ pub enum IntegerWidth {
 
 impl IntegerWidth {
     /// Construct an explicit width, rejecting zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: an integer descriptor specifies a width of zero.
     pub fn fixed(width: u128) -> Result<Self, SchemaTypeError> {
         NonZeroU128::new(width)
             .map(Self::Fixed)
@@ -212,6 +244,10 @@ impl IntegerWidth {
     }
 
     /// Construct a symbolic width using a validated identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] when `validate_identifier` fails.
     pub fn symbolic(expression: impl Into<String>) -> Result<Self, SchemaTypeError> {
         let expression = expression.into();
         validate_identifier(&expression)?;
@@ -219,6 +255,10 @@ impl IntegerWidth {
     }
 
     /// Validate the width descriptor, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: an integer descriptor specifies a width of zero.
     pub fn validate(&self) -> Result<(), SchemaTypeError> {
         match self {
             Self::Fixed(width) if width.get() == 0 => Err(SchemaTypeError::ZeroIntegerWidth),
@@ -269,17 +309,17 @@ pub enum SchemaType {
     Bytes,
 
     /// A sequence whose elements conform to `element`.
-    Array { element: Box<SchemaType> },
+    Array { element: Box<Self> },
 
     /// A mapping with string keys and values conforming to `value`.
-    Map { value: Box<SchemaType> },
+    Map { value: Box<Self> },
 
     /// An object with explicitly declared fields.
     ///
     /// Field order is deterministic. Whether additional fields are allowed is
     /// controlled by `allow_additional_fields`.
     Object {
-        fields: BTreeMap<String, SchemaType>,
+        fields: BTreeMap<String, Self>,
         allow_additional_fields: bool,
     },
 
@@ -287,10 +327,10 @@ pub enum SchemaType {
     ///
     /// Empty unions are invalid. This vocabulary does not itself guarantee
     /// that alternatives are disjoint.
-    Union { variants: Vec<SchemaType> },
+    Union { variants: Vec<Self> },
 
     /// A value that may be absent or conform to the wrapped schema.
-    Optional { value: Box<SchemaType> },
+    Optional { value: Box<Self> },
 
     /// A reference to a named schema or dialect-defined type descriptor.
     ///
@@ -319,6 +359,10 @@ impl SchemaType {
     }
 
     /// Construct an integer schema with an explicit positive width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] when `fixed` fails.
     pub fn integer_with_width(
         signedness: IntegerSignedness,
         width: u128,
@@ -330,6 +374,10 @@ impl SchemaType {
     }
 
     /// Construct an integer schema with a symbolic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] when `symbolic` fails.
     pub fn integer_with_symbolic_width(
         signedness: IntegerSignedness,
         expression: impl Into<String>,
@@ -342,7 +390,7 @@ impl SchemaType {
 
     /// Construct an array schema.
     #[must_use]
-    pub fn array(element: SchemaType) -> Self {
+    pub fn array(element: Self) -> Self {
         Self::Array {
             element: Box::new(element),
         }
@@ -350,7 +398,7 @@ impl SchemaType {
 
     /// Construct a map schema.
     #[must_use]
-    pub fn map(value: SchemaType) -> Self {
+    pub fn map(value: Self) -> Self {
         Self::Map {
             value: Box::new(value),
         }
@@ -358,13 +406,17 @@ impl SchemaType {
 
     /// Construct an optional schema.
     #[must_use]
-    pub fn optional(value: SchemaType) -> Self {
+    pub fn optional(value: Self) -> Self {
         Self::Optional {
             value: Box::new(value),
         }
     }
 
     /// Construct a named schema reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] when `validate` fails.
     pub fn reference(name: QualifiedName) -> Result<Self, SchemaTypeError> {
         name.validate()?;
         Ok(Self::Reference { name })
@@ -374,9 +426,13 @@ impl SchemaType {
     ///
     /// Field names must be valid identifiers. The resulting map is ordered
     /// deterministically by field name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: an object contains a repeated field name; or when `validate_identifier` fails.
     pub fn object<I, K>(fields: I, allow_additional_fields: bool) -> Result<Self, SchemaTypeError>
     where
-        I: IntoIterator<Item = (K, SchemaType)>,
+        I: IntoIterator<Item = (K, Self)>,
         K: Into<String>,
     {
         let mut result = BTreeMap::new();
@@ -397,7 +453,11 @@ impl SchemaType {
     }
 
     /// Construct a union schema, rejecting an empty variant list.
-    pub fn union(variants: Vec<SchemaType>) -> Result<Self, SchemaTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a union has no alternatives.
+    pub fn union(variants: Vec<Self>) -> Result<Self, SchemaTypeError> {
         if variants.is_empty() {
             return Err(SchemaTypeError::EmptyUnion);
         }
@@ -413,6 +473,10 @@ impl SchemaType {
     ///
     /// An explicit work stack avoids recursive Rust calls for nested schema
     /// validation. The schema itself must still fit in available memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a union has no alternatives; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), SchemaTypeError> {
         let mut pending = vec![self];
 
@@ -464,6 +528,10 @@ impl SchemaType {
     ///
     /// This is a structural measurement, not a hardware limit. The result is
     /// checked so that overflow is reported rather than wrapped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaTypeError`] in these cases: a structural count exceeded the host's representable `usize` range.
     pub fn node_count(&self) -> Result<usize, SchemaTypeError> {
         let mut pending = vec![self];
         let mut count = 0usize;
@@ -552,8 +620,7 @@ fn validate_identifier(value: &str) -> Result<(), SchemaTypeError> {
 
     let valid_first = chars
         .next()
-        .map(|ch| ch == '_' || ch.is_ascii_alphabetic())
-        .unwrap_or(false);
+        .is_some_and(|ch| ch == '_' || ch.is_ascii_alphabetic());
 
     let valid_rest = chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric());
 

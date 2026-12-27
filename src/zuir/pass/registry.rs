@@ -116,7 +116,7 @@ impl<I> Default for PassRegistry<I> {
 impl<I> PassRegistry<I> {
     /// Create an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
             indices: BTreeMap::new(),
@@ -125,13 +125,13 @@ impl<I> PassRegistry<I> {
 
     /// Return the number of registered passes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Return whether the registry is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -185,6 +185,10 @@ impl<I> PassRegistry<I> {
     /// Pass implementations should have stable descriptors. The registry
     /// captures the descriptor exactly once and exposes that snapshot to
     /// downstream pipeline management.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when registration conflicts with an existing entry.
     pub fn register<P>(&mut self, pass: P) -> Result<(), PassError>
     where
         P: Pass<I> + 'static,
@@ -195,6 +199,10 @@ impl<I> PassRegistry<I> {
     /// Register an already boxed pass implementation.
     ///
     /// This is useful for plugin factories and heterogeneous pass collections.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when `validate_descriptor` fails.
     pub fn register_boxed(&mut self, pass: Box<dyn Pass<I>>) -> Result<(), PassError> {
         let descriptor = pass.descriptor();
 
@@ -312,6 +320,10 @@ impl<I> PassRegistry<I> {
     ///
     /// This is useful in tests, debug assertions, and trust boundaries after
     /// loading a pipeline manifest. It does not verify pass semantics or IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), PassError> {
         if self.entries.len() != self.indices.len() {
             return Err(PassError::new(

@@ -52,7 +52,7 @@
 //! - Checks that a clean focused-stage report is not described as proof
 //!   of complete program validity.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production verification algorithms.
 //! - A parallel IR representation, verifier, diagnostic system, or schema.

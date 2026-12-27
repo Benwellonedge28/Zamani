@@ -155,13 +155,13 @@ impl ControlFlowReport {
 
     /// Whether no control-flow issues were found.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -406,7 +406,7 @@ fn verify_region_membership(
 // =============================================================================
 
 fn verify_block_terminators_and_edges(
-    regions: &[ZuirRegion],
+    _regions: &[ZuirRegion],
     regions_by_id: &BTreeMap<RegionId, &ZuirRegion>,
     blocks_by_id: &BTreeMap<BlockId, &ZuirBlock>,
     report: &mut ControlFlowReport,

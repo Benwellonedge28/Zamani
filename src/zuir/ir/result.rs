@@ -150,7 +150,7 @@ impl OperationValueResult {
 
     /// Consume the result and return its value and type identities.
     #[must_use]
-    pub fn into_parts(self) -> (ValueId, TypeId) {
+    pub const fn into_parts(self) -> (ValueId, TypeId) {
         (self.value, self.ty)
     }
 }

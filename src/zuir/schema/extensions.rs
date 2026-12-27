@@ -259,6 +259,10 @@ impl ExtensionVersion {
     ///
     /// Leading/trailing whitespace, empty components, signs, suffixes,
     /// missing components, and extra components are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: a required textual field is empty or invalid; or when `parse_version_component` fails.
     pub fn parse(value: &str) -> Result<Self, ExtensionError> {
         let mut parts = value.split('.');
 
@@ -324,7 +328,11 @@ pub enum VersionRequirement {
 
 impl VersionRequirement {
     /// Validate this requirement.
-    pub fn validate(self) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), ExtensionError> {
         // Every current variant has a well-formed representation.
         // Keep this method as the central validation boundary so future
         // variants can add constraints without changing callers.
@@ -365,6 +373,10 @@ impl SchemaCompatibility {
     ///
     /// Both bounds are inclusive. If no maximum is specified, the interval
     /// has no declared upper bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: the manifest declares an incompatible version range.
     pub fn new(
         minimum: ExtensionVersion,
         maximum: Option<ExtensionVersion>,
@@ -406,6 +418,10 @@ impl SchemaCompatibility {
     }
 
     /// Revalidate a decoded value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: the manifest declares an incompatible version range.
     pub fn validate(self) -> Result<(), ExtensionError> {
         if self.maximum.is_some_and(|upper| upper < self.minimum) {
             return Err(ExtensionError::InvalidCompatibility {
@@ -473,6 +489,10 @@ pub struct ExtensionContribution {
 
 impl ExtensionContribution {
     /// Construct a contribution declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn new(
         kind: ContributionKind,
         name: QualifiedName,
@@ -497,7 +517,7 @@ impl ExtensionContribution {
 
     /// Return the qualified contribution name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -515,6 +535,10 @@ impl ExtensionContribution {
     }
 
     /// Validate the contribution's local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         self.name.validate()?;
         Ok(())
@@ -538,6 +562,10 @@ pub struct ExtensionDependency {
 
 impl ExtensionDependency {
     /// Construct a dependency declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn new(
         extension: QualifiedName,
         requirement: VersionRequirement,
@@ -555,7 +583,7 @@ impl ExtensionDependency {
 
     /// Return the required extension identity.
     #[must_use]
-    pub fn extension(&self) -> &QualifiedName {
+    pub const fn extension(&self) -> &QualifiedName {
         &self.extension
     }
 
@@ -572,6 +600,10 @@ impl ExtensionDependency {
     }
 
     /// Validate the dependency locally.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         self.extension.validate()?;
         self.requirement.validate()
@@ -611,6 +643,10 @@ pub struct ExtensionManifest {
 
 impl ExtensionManifest {
     /// Construct a manifest with empty dependencies and contributions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn new(
         identity: QualifiedName,
         version: ExtensionVersion,
@@ -638,7 +674,7 @@ impl ExtensionManifest {
 
     /// Return the extension's qualified identity.
     #[must_use]
-    pub fn identity(&self) -> &QualifiedName {
+    pub const fn identity(&self) -> &QualifiedName {
         &self.identity
     }
 
@@ -681,6 +717,10 @@ impl ExtensionManifest {
     ///
     /// Description text is descriptive metadata. It must never be treated
     /// as executable code or as a source of authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: a required textual field is empty or invalid.
     pub fn set_description(&mut self, description: Option<String>) -> Result<(), ExtensionError> {
         if description
             .as_ref()
@@ -696,6 +736,10 @@ impl ExtensionManifest {
     }
 
     /// Add a dependency, rejecting duplicate identities and self-dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: a dependency refers to the extension itself; the manifest contains the same dependency more than once; or when `validate` fails.
     pub fn add_dependency(
         &mut self,
         dependency: ExtensionDependency,
@@ -703,7 +747,7 @@ impl ExtensionManifest {
         dependency.validate()?;
 
         if dependency.extension == self.identity {
-            return Err(ExtensionError::SelfDependency(dependency.extension.clone()));
+            return Err(ExtensionError::SelfDependency(dependency.extension));
         }
 
         if self
@@ -711,9 +755,7 @@ impl ExtensionManifest {
             .iter()
             .any(|existing| existing.extension == dependency.extension)
         {
-            return Err(ExtensionError::DuplicateDependency(
-                dependency.extension.clone(),
-            ));
+            return Err(ExtensionError::DuplicateDependency(dependency.extension));
         }
 
         self.dependencies.push(dependency);
@@ -728,6 +770,10 @@ impl ExtensionManifest {
 
     /// Add a contribution, rejecting duplicate kind/name pairs and names
     /// outside the extension's namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: the declared namespace is not a child of the extension identity; the manifest contains the same contribution more than once; or when `validate` fails.
     pub fn add_contribution(
         &mut self,
         contribution: ExtensionContribution,
@@ -746,7 +792,7 @@ impl ExtensionManifest {
         }) {
             return Err(ExtensionError::DuplicateContribution {
                 kind: contribution.kind,
-                name: contribution.name.clone(),
+                name: contribution.name,
             });
         }
 
@@ -760,6 +806,10 @@ impl ExtensionManifest {
     ///
     /// This method MUST be called after deserializing a manifest from an
     /// untrusted source. Constructors alone cannot protect that boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: the manifest's format version is unsupported; a required textual field is empty or invalid; a dependency refers to the extension itself; the manifest contains the same dependency more than once; the declared namespace is not a child of the extension identity; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         if self.format_version != EXTENSION_MANIFEST_FORMAT_VERSION {
             return Err(ExtensionError::UnsupportedManifestFormat {

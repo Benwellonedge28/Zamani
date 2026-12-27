@@ -93,8 +93,10 @@ use crate::zuir::version::{DialectVersion, ZuirFormatVersion, ZuirSchemaVersion}
 ///
 /// Grammar:
 ///
-///     name    := segment ("." segment)*
-///     segment := [a-z0-9] [a-z0-9_-]*
+/// ```text
+/// name    := segment ("." segment)*
+/// segment := [a-z0-9] [a-z0-9_-]*
+/// ```
 ///
 /// Examples: core, classical, quantum, vendor.tensor.
 ///
@@ -106,6 +108,10 @@ pub struct DialectName(String);
 
 impl DialectName {
     /// Construct a dialect name after validating its spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] in these cases: a dialect name has invalid syntax.
     pub fn new(value: impl Into<String>) -> Result<Self, ProgramError> {
         let value = value.into();
 
@@ -129,6 +135,10 @@ impl DialectName {
     }
 
     /// Recheck the invariant at a trust boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] in these cases: a dialect name has invalid syntax.
     pub fn validate(&self) -> Result<(), ProgramError> {
         if is_valid_dialect_name(&self.0) {
             Ok(())
@@ -191,13 +201,13 @@ pub struct DialectRequirement {
 impl DialectRequirement {
     /// Construct a dialect requirement.
     #[must_use]
-    pub fn new(name: DialectName, version: DialectVersion) -> Self {
+    pub const fn new(name: DialectName, version: DialectVersion) -> Self {
         Self { name, version }
     }
 
     /// Return the dialect name.
     #[must_use]
-    pub fn name(&self) -> &DialectName {
+    pub const fn name(&self) -> &DialectName {
         &self.name
     }
 
@@ -208,6 +218,10 @@ impl DialectRequirement {
     }
 
     /// Validate this requirement's local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ProgramError> {
         self.name.validate()
     }
@@ -237,7 +251,7 @@ fn validate_metadata_key(key: &str) -> Result<(), ProgramError> {
 /// Errors from local program-container operations.
 ///
 /// These errors describe container integrity only. They do not replace
-/// the repository's canonical ZuirError at public compiler boundaries.
+/// the repository's canonical `ZuirError` at public compiler boundaries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProgramError {
     /// A dialect name has invalid syntax.
@@ -374,7 +388,7 @@ impl<M> ZuirProgram<M> {
     /// ID allocation is owned by the caller so that independent allocators
     /// cannot silently establish conflicting identity scopes.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ProgramId,
         schema_version: ZuirSchemaVersion,
         format_version: ZuirFormatVersion,
@@ -428,6 +442,10 @@ impl<M> ZuirProgram<M> {
     /// Insert a module without replacing an existing module.
     ///
     /// On failure, the caller retains ownership of the supplied module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(ProgramError, M)`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_module(&mut self, id: ModuleId, module: M) -> Result<(), (ProgramError, M)> {
         if self.modules.contains_key(&id) {
             return Err((ProgramError::DuplicateModule(id), module));
@@ -467,23 +485,29 @@ impl<M> ZuirProgram<M> {
         self.modules.remove(&id)
     }
 
-    /// Iterate through modules in deterministic ModuleId order.
+    /// Iterate through modules in deterministic `ModuleId` order.
+    #[must_use]
     pub fn modules(&self) -> impl ExactSizeIterator<Item = (ModuleId, &M)> + '_ {
         self.modules.iter().map(|(id, module)| (*id, module))
     }
 
     /// Iterate through module IDs in deterministic order.
+    #[must_use]
     pub fn module_ids(&self) -> impl ExactSizeIterator<Item = ModuleId> + '_ {
         self.modules.keys().copied()
     }
 
     /// Return a read-only view of the module map.
     #[must_use]
-    pub fn modules_by_id(&self) -> &BTreeMap<ModuleId, M> {
+    pub const fn modules_by_id(&self) -> &BTreeMap<ModuleId, M> {
         &self.modules
     }
 
     /// Declare a required dialect without silently replacing a requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] in these cases: a dialect name already has a requirement; or when `validate` fails.
     pub fn require_dialect(&mut self, requirement: DialectRequirement) -> Result<(), ProgramError> {
         requirement.validate()?;
 
@@ -502,6 +526,10 @@ impl<M> ZuirProgram<M> {
     /// Use only in a controlled migration or transformation that has already
     /// established compatibility. Invalid requirements are rejected before
     /// the existing requirement is changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] when `validate` fails.
     pub fn replace_dialect_requirement(
         &mut self,
         requirement: DialectRequirement,
@@ -525,6 +553,7 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Iterate through dialect requirements in deterministic name order.
+    #[must_use]
     pub fn dialect_requirements(
         &self,
     ) -> impl ExactSizeIterator<Item = (&DialectName, &DialectRequirement)> + '_ {
@@ -539,7 +568,7 @@ impl<M> ZuirProgram<M> {
 
     /// Return a read-only view of the dialect map.
     #[must_use]
-    pub fn required_dialects(&self) -> &BTreeMap<DialectName, DialectRequirement> {
+    pub const fn required_dialects(&self) -> &BTreeMap<DialectName, DialectRequirement> {
         &self.dialects
     }
 
@@ -547,6 +576,10 @@ impl<M> ZuirProgram<M> {
     ///
     /// The returned previous value, if any, allows the caller to observe
     /// replacement. This is descriptive metadata, not a semantic attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] when `validate_metadata_key` fails.
     pub fn set_metadata(
         &mut self,
         key: impl Into<String>,
@@ -570,6 +603,7 @@ impl<M> ZuirProgram<M> {
     }
 
     /// Iterate through descriptive metadata in deterministic key order.
+    #[must_use]
     pub fn metadata_entries(&self) -> impl ExactSizeIterator<Item = (&str, &str)> + '_ {
         self.metadata
             .iter()
@@ -578,7 +612,7 @@ impl<M> ZuirProgram<M> {
 
     /// Return a read-only view of descriptive metadata.
     #[must_use]
-    pub fn descriptive_metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn descriptive_metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -587,6 +621,10 @@ impl<M> ZuirProgram<M> {
     /// This does not verify module bodies, symbols, types, operation legality,
     /// dialect registration, or schema compatibility. Those are owned by the
     /// full verifier, dialect registry, and compatibility subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramError`] in these cases: a dialect requirement is malformed; a dialect map key differs from the stored requirement's name; a stored metadata key is invalid.
     pub fn validate(&self) -> Result<(), ProgramError> {
         for (key, requirement) in &self.dialects {
             requirement

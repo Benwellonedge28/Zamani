@@ -148,6 +148,10 @@ pub struct EntityKey {
 
 impl EntityKey {
     /// Construct an entity key after validating its fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a namespace was empty or invalid; an entity identity was empty; an entity identity contained invalid data; an entity kind was invalid.
     pub fn new(
         kind: EntityKind,
         namespace: impl Into<String>,
@@ -181,7 +185,7 @@ impl EntityKey {
 
     /// Return the entity category.
     #[must_use]
-    pub fn kind(&self) -> &EntityKind {
+    pub const fn kind(&self) -> &EntityKind {
         &self.kind
     }
 
@@ -230,13 +234,13 @@ impl LoweringDisposition {
     /// Conditional, expansion-required, and unsupported decisions are not
     /// direct authorization to emit a destination operation.
     #[must_use]
-    pub fn permits_direct_lowering(&self) -> bool {
+    pub const fn permits_direct_lowering(&self) -> bool {
         matches!(self, Self::Legal)
     }
 
     /// Return whether this disposition requires additional work.
     #[must_use]
-    pub fn requires_follow_up(&self) -> bool {
+    pub const fn requires_follow_up(&self) -> bool {
         matches!(
             self,
             Self::Conditional { .. } | Self::ExpansionRequired { .. }
@@ -272,6 +276,10 @@ pub struct ResourceRequirement {
 
 impl ResourceRequirement {
     /// Construct a resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a resource requirement was malformed.
     pub fn new(
         dimension: impl Into<String>,
         relation: RequirementRelation,
@@ -312,7 +320,7 @@ impl ResourceRequirement {
 
     /// Return the relation that must hold.
     #[must_use]
-    pub fn relation(&self) -> RequirementRelation {
+    pub const fn relation(&self) -> RequirementRelation {
         self.relation
     }
 
@@ -343,6 +351,10 @@ pub struct ProvenanceOrigin {
 
 impl ProvenanceOrigin {
     /// Construct a source origin with an optional half-open byte range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a provenance source was not a source entity; a source range ended before it started; only one endpoint of a source range was supplied.
     pub fn new(
         source: EntityKey,
         start_byte: Option<u64>,
@@ -377,7 +389,7 @@ impl ProvenanceOrigin {
 
     /// Return the source identity.
     #[must_use]
-    pub fn source(&self) -> &EntityKey {
+    pub const fn source(&self) -> &EntityKey {
         &self.source
     }
 
@@ -439,6 +451,10 @@ pub struct LoweringNote {
 
 impl LoweringNote {
     /// Construct a lowering diagnostic note.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a diagnostic record was malformed.
     pub fn new(
         code: impl Into<String>,
         message: impl Into<String>,
@@ -476,7 +492,7 @@ impl LoweringNote {
 
     /// Return the associated entity, if any.
     #[must_use]
-    pub fn subject(&self) -> Option<&EntityKey> {
+    pub const fn subject(&self) -> Option<&EntityKey> {
         self.subject.as_ref()
     }
 }
@@ -592,7 +608,7 @@ pub struct LoweringContext {
 impl LoweringContext {
     /// Create an empty context for one lowering invocation.
     #[must_use]
-    pub fn new(policy: LoweringPolicy) -> Self {
+    pub const fn new(policy: LoweringPolicy) -> Self {
         Self {
             policy,
             mappings: BTreeMap::new(),
@@ -607,7 +623,7 @@ impl LoweringContext {
 
     /// Return the immutable lowering policy.
     #[must_use]
-    pub fn policy(&self) -> &LoweringPolicy {
+    pub const fn policy(&self) -> &LoweringPolicy {
         &self.policy
     }
 
@@ -616,6 +632,10 @@ impl LoweringContext {
     /// Multiple destination entities are supported for expansion. Repeating
     /// an existing association is idempotent. Different entity categories
     /// are rejected rather than silently conflated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: source and destination categories were incompatible.
     pub fn record_mapping(
         &mut self,
         source: EntityKey,
@@ -645,6 +665,10 @@ impl LoweringContext {
     }
 
     /// Record the legality decision for a source entity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a lowering strategy name was invalid.
     pub fn record_disposition(
         &mut self,
         source: EntityKey,
@@ -687,6 +711,10 @@ impl LoweringContext {
     /// This records a requirement; it does not assert that a target provides
     /// the capability. Capability discovery and satisfaction belong to the
     /// target-feasibility layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: a resource requirement was malformed.
     pub fn require_capability(
         &mut self,
         capability: impl Into<String>,
@@ -745,6 +773,10 @@ impl LoweringContext {
     /// On failure, the consumed-work counter is unchanged. The caller chooses
     /// what constitutes a work unit and must charge consistently. This is
     /// accounting, not an automatic CPU-time or memory monitor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoweringContextError`] in these cases: the work counter would overflow; an attempt was made to charge work beyond the configured budget.
     pub fn charge_work(&mut self, units: u64) -> Result<(), LoweringContextError> {
         let next = self
             .consumed_work

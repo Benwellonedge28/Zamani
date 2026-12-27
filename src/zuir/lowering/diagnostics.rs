@@ -166,6 +166,10 @@ impl From<DiagnosticBuildError> for LoweringDiagnosticError {
 /// Since `LoweringNote` does not carry severity, this conversion uses
 /// `DiagnosticSeverity::Note`. Callers must report actual failures using
 /// canonical `ZuirError` values instead of inferring severity from a message.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when the input violates this function's preconditions.
 pub fn lowering_note_to_diagnostic(
     note: &LoweringNote,
 ) -> Result<Diagnostic, LoweringDiagnosticError> {
@@ -180,6 +184,10 @@ pub fn lowering_note_to_diagnostic(
 ///
 /// The caller is responsible for validating the final diagnostic against
 /// the relevant `SourceMap` when source-map validation is required.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when `with_data` or `add_entity_metadata` fails.
 pub fn lowering_note_to_diagnostic_with_span(
     note: &LoweringNote,
     primary_span: Option<SourceSpan>,
@@ -187,7 +195,7 @@ pub fn lowering_note_to_diagnostic_with_span(
     let mut diagnostic = Diagnostic::new(
         LOWERING_NOTE_DIAGNOSTIC_CODE,
         DiagnosticSeverity::Note,
-        DiagnosticPhase::Lowering,
+        DiagnosticPhase::IrGeneration,
         note.message(),
         primary_span,
     )?;
@@ -211,7 +219,7 @@ pub fn lowering_error_to_diagnostic(
     error: &ZuirError,
     primary_span: Option<SourceSpan>,
 ) -> Diagnostic {
-    Diagnostic::from_zui_error(error, DiagnosticPhase::Lowering, primary_span)
+    Diagnostic::from_zui_error(error, DiagnosticPhase::IrGeneration, primary_span)
 }
 
 /// Convert all notes recorded in one lowering context.
@@ -222,6 +230,10 @@ pub fn lowering_error_to_diagnostic(
 ///
 /// This function does not clear or mutate the context. If one note cannot be
 /// converted, the function returns an error instead of silently dropping it.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when the input violates this function's preconditions.
 pub fn lowering_context_diagnostics(
     context: &LoweringContext,
 ) -> Result<Vec<Diagnostic>, LoweringDiagnosticError> {
@@ -265,7 +277,7 @@ fn add_entity_metadata(
 ///
 /// The category strings are diagnostic metadata, not serialized entity IDs
 /// and not a substitute for the canonical `ErrorSubject` type.
-fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
+const fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
     match kind {
         EntityKind::Program => ("program", None),
         EntityKind::Module => ("module", None),
@@ -279,7 +291,6 @@ fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
         EntityKind::Dialect => ("dialect", None),
         EntityKind::Source => ("source", None),
         EntityKind::Extension(name) => ("extension", Some(name.as_str())),
-        _ => ("unknown", None),
     }
 }
 
@@ -309,7 +320,7 @@ mod tests {
 
         assert_eq!(diagnostic.code().as_str(), LOWERING_NOTE_DIAGNOSTIC_CODE);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Note);
-        assert_eq!(diagnostic.phase(), &DiagnosticPhase::Lowering);
+        assert_eq!(diagnostic.phase(), &DiagnosticPhase::IrGeneration);
         assert_eq!(
             diagnostic.message(),
             "The destination cannot preserve this operation's semantics."
@@ -364,7 +375,7 @@ mod tests {
         let diagnostic = lowering_error_to_diagnostic(&error, None);
 
         assert_eq!(diagnostic.code().as_str(), error.code().as_str());
-        assert_eq!(diagnostic.phase(), &DiagnosticPhase::Lowering);
+        assert_eq!(diagnostic.phase(), &DiagnosticPhase::IrGeneration);
         assert_eq!(diagnostic.message(), error.message());
     }
 

@@ -126,25 +126,25 @@ impl Expression {
     /// Call [`Expression::validate`] for local structural validation and
     /// the canonical verifier for cross-reference and type checking.
     #[must_use]
-    pub fn new(ty: TypeRef, kind: ExpressionKind) -> Self {
+    pub const fn new(ty: TypeRef, kind: ExpressionKind) -> Self {
         Self { ty, kind }
     }
 
     /// Construct an expression containing a represented constant value.
     #[must_use]
-    pub fn constant(ty: TypeRef, value: ConstantValue) -> Self {
+    pub const fn constant(ty: TypeRef, value: ConstantValue) -> Self {
         Self::new(ty, ExpressionKind::Constant(value))
     }
 
     /// Construct a reference to a previously resolved symbol.
     #[must_use]
-    pub fn symbol(ty: TypeRef, symbol: SymbolId) -> Self {
+    pub const fn symbol(ty: TypeRef, symbol: SymbolId) -> Self {
         Self::new(ty, ExpressionKind::SymbolReference(symbol))
     }
 
     /// Construct a reference to a canonical IR value.
     #[must_use]
-    pub fn value(ty: TypeRef, value: ValueId) -> Self {
+    pub const fn value(ty: TypeRef, value: ValueId) -> Self {
         Self::new(ty, ExpressionKind::ValueReference(value))
     }
 
@@ -152,6 +152,10 @@ impl Expression {
     ///
     /// "Unlimited" means that this method adds no configured traversal
     /// ceilings. It does not promise infinite memory or execution time.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ExpressionValidationError> {
         self.validate_with(&ExpressionValidationBudget::unlimited())
     }
@@ -163,11 +167,16 @@ impl Expression {
     ///
     /// Type resolution, type compatibility, symbol existence, value
     /// dominance, and dialect operation legality remain verifier duties.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionValidationError`] in these cases: the node counter overflowed its representational range; the configured expression-node budget was exceeded; the configured nesting-depth budget was exceeded; the constant value has an invalid local representation; a qualified name failed its canonical structural validation; or when `validate_with`, `validate`, `add_text_bytes` or `push_child` fails.
+    #[allow(clippy::too_many_lines, reason = "one branch per expression form")]
     pub fn validate_with(
         &self,
         budget: &ExpressionValidationBudget,
     ) -> Result<(), ExpressionValidationError> {
-        let mut pending: Vec<(&Expression, usize)> = vec![(self, 1)];
+        let mut pending: Vec<(&Self, usize)> = vec![(self, 1)];
         let mut visited_nodes: usize = 0;
         let mut visited_text_bytes: usize = 0;
 
@@ -200,9 +209,7 @@ impl Expression {
                         .map_err(ExpressionValidationError::InvalidConstant)?;
                 }
 
-                ExpressionKind::SymbolReference(_) => {}
-
-                ExpressionKind::ValueReference(_) => {}
+                ExpressionKind::SymbolReference(_) | ExpressionKind::ValueReference(_) => {}
 
                 ExpressionKind::Unary { operator, operand } => {
                     operator
@@ -333,13 +340,13 @@ impl Expression {
 
     /// Borrow this expression's semantic type reference.
     #[must_use]
-    pub fn ty(&self) -> &TypeRef {
+    pub const fn ty(&self) -> &TypeRef {
         &self.ty
     }
 
     /// Borrow this expression's kind.
     #[must_use]
-    pub fn kind(&self) -> &ExpressionKind {
+    pub const fn kind(&self) -> &ExpressionKind {
         &self.kind
     }
 

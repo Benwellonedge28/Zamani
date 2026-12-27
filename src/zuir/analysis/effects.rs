@@ -303,6 +303,10 @@ impl EffectAnalysis {
 ///
 /// The result is Partial by design. It must not be used as proof of purity
 /// or as a complete function-level effect summary without further analysis.
+///
+/// # Errors
+///
+/// Returns an [`EffectAnalysisError`] when `analyze` fails.
 pub fn analyze_effects<'a, I>(operations: I) -> EffectAnalysisResult<EffectSummary>
 where
     I: IntoIterator<Item = &'a ZuirOperation>,

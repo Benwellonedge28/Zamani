@@ -135,6 +135,10 @@ pub struct DecodeOptions {
 
 impl DecodeOptions {
     /// Creates options for the standard ZUIR document schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodeError`] in these cases: the schema identifier is malformed.
     pub fn new() -> Result<Self, DecodeError> {
         Ok(Self {
             expected_schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID).map_err(DecodeError::Schema)?,
@@ -146,6 +150,10 @@ impl DecodeOptions {
     ///
     /// The identifier is syntax-validated immediately. This does not prove
     /// that the schema is registered, trusted, or supported by a consumer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodeError`] in these cases: the schema identifier is malformed.
     pub fn with_expected_schema_id(
         mut self,
         schema_id: impl Into<String>,
@@ -160,14 +168,14 @@ impl DecodeOptions {
     /// envelope and payload. A document one byte larger than the limit
     /// is rejected.
     #[must_use]
-    pub fn with_max_input_bytes(mut self, max_bytes: Option<usize>) -> Self {
+    pub const fn with_max_input_bytes(mut self, max_bytes: Option<usize>) -> Self {
         self.max_input_bytes = max_bytes;
         self
     }
 
     /// Returns the required schema identity.
     #[must_use]
-    pub fn expected_schema_id(&self) -> &SchemaId {
+    pub const fn expected_schema_id(&self) -> &SchemaId {
         &self.expected_schema_id
     }
 
@@ -188,7 +196,7 @@ impl Default for DecodeOptions {
 ///
 /// `payload` is not automatically a verified ZUIR program. It must be
 /// validated against the relevant payload schema and IR invariants.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodedDocument {
     format_version: ZuirFormatVersion,
     schema_id: SchemaId,
@@ -205,7 +213,7 @@ impl DecodedDocument {
 
     /// Returns the validated schema identifier.
     #[must_use]
-    pub fn schema_id(&self) -> &SchemaId {
+    pub const fn schema_id(&self) -> &SchemaId {
         &self.schema_id
     }
 
@@ -217,7 +225,7 @@ impl DecodedDocument {
 
     /// Borrows the decoded JSON payload.
     #[must_use]
-    pub fn payload(&self) -> &Value {
+    pub const fn payload(&self) -> &Value {
         &self.payload
     }
 
@@ -363,11 +371,19 @@ struct DocumentWire {
 ///
 /// The byte budget is checked before JSON parsing. This function does not
 /// perform whole-IR semantic verification.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode(input: &[u8]) -> Result<DecodedDocument, DecodeError> {
     decode_with_options(input, &DecodeOptions::default())
 }
 
 /// Decodes a complete serialized document using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: the serialized document exceeds the configured input-byte budget; the document is not valid JSON or does not match the envelope shape; or when `from_slice` fails.
 pub fn decode_with_options(
     input: &[u8],
     options: &DecodeOptions,
@@ -391,11 +407,19 @@ pub fn decode_with_options(
 ///
 /// A reader may itself have side effects; this function cannot roll back
 /// bytes already consumed from it.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_from_reader<R: Read>(reader: &mut R) -> Result<DecodedDocument, DecodeError> {
     decode_from_reader_with_options(reader, &DecodeOptions::default())
 }
 
 /// Reads and decodes a document from a reader using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when `read_bounded` fails.
 pub fn decode_from_reader_with_options<R: Read>(
     reader: &mut R,
     options: &DecodeOptions,

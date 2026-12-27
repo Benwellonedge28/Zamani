@@ -102,7 +102,6 @@ pub mod frontend;
 pub mod compiler;
 
 /// Universal intermediate representation.
-#[cfg(feature = "full")]
 pub mod zuir;
 
 // ============================================================================

@@ -52,7 +52,7 @@
 //! - Regression assertions about the exercised workload.
 //! - Test-only configuration for the optional large workload.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - The canonical serializer, document codec, or fingerprint algorithm.
 //! - The ZUIR schema, type system, IR builder, or verifier.
@@ -65,7 +65,7 @@
 //! DEPENDENCIES
 //!
 //! Uses the existing ZUIR serialization facade, canonical serialization
-//! module, serde_json, and standard-library APIs. No additional crate is
+//! module, `serde_json`, and standard-library APIs. No additional crate is
 //! required by this test file.
 //!
 //! GRAMMAR BOUNDARY
@@ -82,7 +82,7 @@
 //! register width, tensor rank, memory, devices, nodes, or program size.
 //!
 //! The optional large workload can be configured with the
-//! ZAMANI_ZUIR_STRESS_ITEMS environment variable. The value controls only
+//! `ZAMANI_ZUIR_STRESS_ITEMS` environment variable. The value controls only
 //! the number of synthetic operations in that test.
 //!
 //! No finite stress test proves literal infinite scalability. Actual
@@ -420,12 +420,16 @@ fn canonical_writer_propagates_destination_failure() {
 ///
 /// Environment variable:
 ///
-///     ZAMANI_ZUIR_STRESS_ITEMS
+/// ```text
+/// ZAMANI_ZUIR_STRESS_ITEMS
+/// ```
 ///
 /// Example:
 ///
-///     ZAMANI_ZUIR_STRESS_ITEMS=100000 cargo test -- --ignored \
-///         dynamically_sized_payloads_support_opt_in_large_stress
+/// ```text
+/// ZAMANI_ZUIR_STRESS_ITEMS=100000 cargo test -- --ignored \
+///     dynamically_sized_payloads_support_opt_in_large_stress
+/// ```
 ///
 /// The default applies only to this optional test. No maximum is imposed by
 /// this harness; choose a value appropriate for the available test runner.

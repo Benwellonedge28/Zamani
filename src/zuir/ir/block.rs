@@ -176,6 +176,10 @@ impl BlockArgument {
     }
 
     /// Create an argument with a validated, qualified role.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a local block invariant is invalid.
     pub fn with_role(value: ValueId, ty: TypeId, role: QualifiedName) -> BlockResult<Self> {
         role.validate()
             .map_err(|error| BlockError::InvalidBlock(format!("invalid argument role: {error}")))?;
@@ -201,13 +205,17 @@ impl BlockArgument {
 
     /// Return the optional qualified role.
     #[must_use]
-    pub fn role(&self) -> Option<&QualifiedName> {
+    pub const fn role(&self) -> Option<&QualifiedName> {
         self.role.as_ref()
     }
 
     /// Replace the optional role after validating the candidate.
     ///
     /// If validation fails, the current role remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a local block invariant is invalid.
     pub fn set_role(&mut self, role: Option<QualifiedName>) -> BlockResult<()> {
         if let Some(candidate) = &role {
             candidate.validate().map_err(|error| {
@@ -220,6 +228,10 @@ impl BlockArgument {
     }
 
     /// Validate metadata owned by this argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a local block invariant is invalid.
     pub fn validate(&self) -> BlockResult<()> {
         if let Some(role) = &self.role {
             role.validate().map_err(|error| {
@@ -250,23 +262,27 @@ impl SwitchCase {
     ///
     /// Call `validate()` before trusting externally supplied values.
     #[must_use]
-    pub fn new(value: AttributeValue, successor: Successor) -> Self {
+    pub const fn new(value: AttributeValue, successor: Successor) -> Self {
         Self { value, successor }
     }
 
     /// Return the case value.
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         &self.value
     }
 
     /// Return the selected successor.
     #[must_use]
-    pub fn successor(&self) -> &Successor {
+    pub const fn successor(&self) -> &Successor {
         &self.successor
     }
 
     /// Validate the case value's local schema invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a terminator is invalid for the requested operation.
     pub fn validate(&self) -> BlockResult<()> {
         self.value.validate().map_err(|error| {
             BlockError::InvalidTerminator(format!("invalid switch case value: {error}"))
@@ -281,8 +297,10 @@ impl SwitchCase {
 /// only by a registered, trusted extension contract.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
+#[derive(Default)]
 pub enum BlockTerminator {
     /// The block is still being assembled.
+    #[default]
     Open,
 
     /// Return from the enclosing callable computation.
@@ -329,12 +347,6 @@ pub enum BlockTerminator {
     },
 }
 
-impl Default for BlockTerminator {
-    fn default() -> Self {
-        Self::Open
-    }
-}
-
 impl BlockTerminator {
     /// Whether this terminator is still open for construction.
     #[must_use]
@@ -353,7 +365,7 @@ impl BlockTerminator {
     /// This is structural information only. An extension's actual control
     /// flow must be checked against its registered contract.
     #[must_use]
-    pub fn successor_count(&self) -> usize {
+    pub const fn successor_count(&self) -> usize {
         match self {
             Self::Open | Self::Return { .. } | Self::Unreachable => 0,
             Self::Branch { .. } => 1,
@@ -404,6 +416,10 @@ impl BlockTerminator {
     /// This does not resolve referenced blocks or values, check dominance,
     /// compare edge arguments to destination arguments, or authorize an
     /// extension. Those checks belong to the full-IR verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a switch contains semantically equal case values; a qualified extension name is malformed; or when `validate` fails.
     pub fn validate(&self) -> BlockResult<()> {
         match self {
             Self::Open
@@ -488,7 +504,7 @@ impl<'de> Deserialize<'de> for ZuirBlock {
 impl ZuirBlock {
     /// Create an empty block under construction.
     #[must_use]
-    pub fn new(id: BlockId) -> Self {
+    pub const fn new(id: BlockId) -> Self {
         Self {
             id,
             parent_region: None,
@@ -500,7 +516,7 @@ impl ZuirBlock {
 
     /// Create an empty block associated with a parent region.
     #[must_use]
-    pub fn in_region(id: BlockId, parent_region: RegionId) -> Self {
+    pub const fn in_region(id: BlockId, parent_region: RegionId) -> Self {
         Self {
             id,
             parent_region: Some(parent_region),
@@ -526,7 +542,7 @@ impl ZuirBlock {
     ///
     /// The full verifier must check that this region also lists the block
     /// and that the region/block relationship is reciprocal.
-    pub fn set_parent_region(&mut self, region: RegionId) {
+    pub const fn set_parent_region(&mut self, region: RegionId) {
         self.parent_region = Some(region);
     }
 
@@ -534,7 +550,7 @@ impl ZuirBlock {
     ///
     /// This is useful during detached construction or a structural rewrite.
     /// A complete block must have a parent region before final verification.
-    pub fn clear_parent_region(&mut self) -> Option<RegionId> {
+    pub const fn clear_parent_region(&mut self) -> Option<RegionId> {
         self.parent_region.take()
     }
 
@@ -546,7 +562,7 @@ impl ZuirBlock {
 
     /// Return the number of block arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -558,23 +574,27 @@ impl ZuirBlock {
 
     /// Return the number of operation references.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Borrow the current terminator.
     #[must_use]
-    pub fn terminator(&self) -> &BlockTerminator {
+    pub const fn terminator(&self) -> &BlockTerminator {
         &self.terminator
     }
 
     /// Whether the block has a closed terminator.
     #[must_use]
-    pub fn is_terminated(&self) -> bool {
+    pub const fn is_terminated(&self) -> bool {
         self.terminator.is_closed()
     }
 
     /// Reserve capacity for additional block arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: dynamic collection capacity could not be reserved.
     pub fn try_reserve_arguments(&mut self, additional: usize) -> BlockResult<()> {
         self.arguments
             .try_reserve(additional)
@@ -584,6 +604,10 @@ impl ZuirBlock {
     }
 
     /// Reserve capacity for additional operation references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: dynamic collection capacity could not be reserved.
     pub fn try_reserve_operations(&mut self, additional: usize) -> BlockResult<()> {
         self.operations
             .try_reserve(additional)
@@ -593,6 +617,10 @@ impl ZuirBlock {
     }
 
     /// Add a block argument, rejecting duplicate local value identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a block argument value identity occurs more than once; or when `validate` or `try_reserve_arguments` fails.
     pub fn add_argument(&mut self, argument: BlockArgument) -> BlockResult<()> {
         argument.validate()?;
 
@@ -612,6 +640,10 @@ impl ZuirBlock {
     /// Replace all arguments after validating them and checking uniqueness.
     ///
     /// If validation fails, the current argument list remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a block argument value identity occurs more than once; or when `validate` fails.
     pub fn set_arguments(&mut self, arguments: Vec<BlockArgument>) -> BlockResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -631,6 +663,10 @@ impl ZuirBlock {
     ///
     /// The referenced operation must exist in the owning IR. The full
     /// verifier must also ensure that it is owned by exactly one block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a mutation attempted to append or insert after a closed terminator; an operation identity occurs more than once in the block; or when `try_reserve_operations` fails.
     pub fn append_operation(&mut self, operation: OperationId) -> BlockResult<()> {
         if self.is_terminated() {
             return Err(BlockError::BlockAlreadyTerminated);
@@ -649,6 +685,10 @@ impl ZuirBlock {
     ///
     /// `position == operation_count()` appends. Positions greater than the
     /// operation count are rejected rather than clamped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a mutation attempted to append or insert after a closed terminator; an insertion index exceeds the current operation count; an operation identity occurs more than once in the block; or when `try_reserve_operations` fails.
     pub fn insert_operation(&mut self, position: usize, operation: OperationId) -> BlockResult<()> {
         if self.is_terminated() {
             return Err(BlockError::BlockAlreadyTerminated);
@@ -675,6 +715,10 @@ impl ZuirBlock {
     /// This is intended for builders and transformations. The block's
     /// current list is unchanged if the replacement contains duplicates.
     /// Operation existence and cross-block ownership are checked globally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a mutation attempted to append or insert after a closed terminator; an operation identity occurs more than once in the block.
     pub fn set_operations(&mut self, operations: Vec<OperationId>) -> BlockResult<()> {
         if self.is_terminated() && !operations.is_empty() {
             return Err(BlockError::BlockAlreadyTerminated);
@@ -711,6 +755,10 @@ impl ZuirBlock {
     }
 
     /// Set the block terminator if the block is not already terminated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a mutation attempted to append or insert after a closed terminator; a terminator is invalid for the requested operation; or when `validate` fails.
     pub fn set_terminator(&mut self, terminator: BlockTerminator) -> BlockResult<()> {
         if self.is_terminated() {
             return Err(BlockError::BlockAlreadyTerminated);
@@ -732,6 +780,10 @@ impl ZuirBlock {
     ///
     /// This method allows replacing an already-closed terminator but never
     /// installs `Open`. The enclosing IR must be reverified after replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a terminator is invalid for the requested operation; or when `validate` fails.
     pub fn replace_terminator(&mut self, terminator: BlockTerminator) -> BlockResult<()> {
         terminator.validate()?;
 
@@ -749,7 +801,7 @@ impl ZuirBlock {
     ///
     /// This discards the old terminator. It must only be used while the
     /// enclosing IR is in a mutable construction/transformation phase.
-    pub fn clear_terminator(&mut self) -> BlockTerminator {
+    pub const fn clear_terminator(&mut self) -> BlockTerminator {
         std::mem::replace(&mut self.terminator, BlockTerminator::Open)
     }
 
@@ -759,6 +811,10 @@ impl ZuirBlock {
     /// This checks argument uniqueness, operation-reference uniqueness,
     /// argument metadata, and terminator-local shape. It does not resolve
     /// IDs or prove global SSA/CFG correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a block argument value identity occurs more than once; an operation identity occurs more than once in the block; or when `validate` fails.
     pub fn validate(&self) -> BlockResult<()> {
         let mut argument_ids = BTreeSet::new();
 
@@ -786,6 +842,10 @@ impl ZuirBlock {
     /// A complete block requires a parent region and a closed terminator.
     /// The full verifier must still resolve references and verify CFG, SSA,
     /// types, effects, ownership, and dialect-specific invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a complete block has no parent region; a local block invariant is invalid; or when `validate` fails.
     pub fn validate_complete(&self) -> BlockResult<()> {
         self.validate()?;
 

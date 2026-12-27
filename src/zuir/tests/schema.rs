@@ -683,7 +683,8 @@ fn metadata_sets_reject_implicit_duplicate_replacement() {
 
     assert!(set.replace(second).is_ok());
     assert_eq!(
-        set.get(&key).map(|entry| entry.value()),
+        set.get(&key)
+            .map(super::super::schema::metadata::MetadataEntry::value),
         Some(&AttributeValue::String("second".to_owned()))
     );
 
@@ -1049,5 +1050,6 @@ fn schema_type_node_count_reports_a_checked_result() {
     )
     .expect("schema must be valid");
 
-    assert_eq!(schema.node_count().expect("node count must succeed"), 5);
+    // The object, the boolean, the array and its string elements.
+    assert_eq!(schema.node_count().expect("node count must succeed"), 4);
 }

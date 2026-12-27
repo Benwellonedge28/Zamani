@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::zuir::ids::{BlockId, FunctionId, OperationId, RegionId, ValueId};
+use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
 use crate::zuir::schema::types::QualifiedName;
 
 /// Result type used by this module.
@@ -121,6 +121,10 @@ pub enum OwnershipKind {
 /// These flags describe permitted operations. They do not prove that a
 /// program's control flow obeys the corresponding rules.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent ownership capability"
+)]
 pub struct OwnershipCapabilities {
     /// Whether the value may be copied.
     pub may_copy: bool,
@@ -143,6 +147,7 @@ pub struct OwnershipCapabilities {
 
 impl OwnershipCapabilities {
     /// Capabilities for unrestricted values.
+    #[must_use]
     pub const fn unrestricted() -> Self {
         Self {
             may_copy: true,
@@ -155,6 +160,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for copyable values.
+    #[must_use]
     pub const fn copy() -> Self {
         Self {
             may_copy: true,
@@ -167,6 +173,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for move-only values.
+    #[must_use]
     pub const fn move_only() -> Self {
         Self {
             may_copy: false,
@@ -179,6 +186,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for linear values.
+    #[must_use]
     pub const fn linear() -> Self {
         Self {
             may_copy: false,
@@ -191,6 +199,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for affine values.
+    #[must_use]
     pub const fn affine() -> Self {
         Self {
             may_copy: false,
@@ -203,6 +212,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for shared borrows.
+    #[must_use]
     pub const fn shared_borrow() -> Self {
         Self {
             may_copy: false,
@@ -215,6 +225,7 @@ impl OwnershipCapabilities {
     }
 
     /// Capabilities for exclusive borrows.
+    #[must_use]
     pub const fn exclusive_borrow() -> Self {
         Self {
             may_copy: false,
@@ -228,6 +239,10 @@ impl OwnershipCapabilities {
 
     /// Validate contradictions that can be detected from the capability
     /// flags alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when validation finds a violated invariant.
     pub fn validate(self) -> OwnershipResult<()> {
         if self.must_consume && self.may_drop {
             return Err(OwnershipError::InvalidCapabilities(
@@ -347,6 +362,10 @@ pub struct OwnershipContract {
 
 impl OwnershipContract {
     /// Construct and validate an ownership contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `validate_kind`, `validate` or `validate_kind_capabilities` fails.
     pub fn new(
         value: ValueId,
         kind: OwnershipKind,
@@ -366,6 +385,10 @@ impl OwnershipContract {
     }
 
     /// Validate this contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `validate_kind` or `validate` fails.
     pub fn validate(&self) -> OwnershipResult<()> {
         validate_kind(&self.kind)?;
         self.capabilities.validate()?;
@@ -446,6 +469,10 @@ pub struct OwnershipUse {
 
 impl OwnershipUse {
     /// Construct a use event.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `validate` fails.
     pub fn new(
         value: ValueId,
         operation: OperationId,
@@ -476,6 +503,7 @@ pub struct OwnershipIndex {
 
 impl OwnershipIndex {
     /// Create an empty ownership index.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -483,6 +511,10 @@ impl OwnershipIndex {
     /// Declare an ownership contract.
     ///
     /// A failed declaration leaves the index unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `validate` fails.
     pub fn declare(&mut self, contract: OwnershipContract) -> OwnershipResult<()> {
         contract.validate()?;
 
@@ -498,6 +530,10 @@ impl OwnershipIndex {
     ///
     /// The referenced value must already have a contract. Events are kept in
     /// deterministic order, independent of insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `validate` fails.
     pub fn record_use(&mut self, usage: OwnershipUse) -> OwnershipResult<()> {
         usage.kind.validate()?;
 
@@ -520,6 +556,7 @@ impl OwnershipIndex {
     }
 
     /// Look up a value's ownership contract.
+    #[must_use]
     pub fn contract(&self, value: ValueId) -> Option<&OwnershipContract> {
         self.contracts.get(&value)
     }
@@ -544,6 +581,7 @@ impl OwnershipIndex {
     }
 
     /// Number of declared ownership contracts.
+    #[must_use]
     pub fn contract_count(&self) -> usize {
         self.contracts.len()
     }
@@ -554,11 +592,16 @@ impl OwnershipIndex {
     }
 
     /// Whether no ownership contracts or use events are recorded.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.contracts.is_empty() && self.uses.is_empty()
     }
 
     /// Validate contracts and all indexed use events.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when `verify_internal_consistency` or `validate` fails.
     pub fn validate(&self) -> OwnershipResult<()> {
         self.verify_internal_consistency()?;
 
@@ -580,6 +623,10 @@ impl OwnershipIndex {
     /// This verifies structural consistency only. It does not establish
     /// linearity, borrow safety, lifetime validity, or correct use ordering
     /// across control-flow paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OwnershipError`] when verification fails.
     pub fn verify_internal_consistency(&self) -> OwnershipResult<()> {
         for (key, contract) in &self.contracts {
             if *key != contract.value {
@@ -626,15 +673,15 @@ mod tests {
     // to that authoritative ID API rather than introducing local ID types.
 
     fn value_id(raw: u64) -> ValueId {
-        ValueId(raw)
+        ValueId::new(u128::from(raw)).expect("test IDs are non-zero")
     }
 
     fn block_id(raw: u64) -> BlockId {
-        BlockId(raw)
+        BlockId::new(u128::from(raw)).expect("test IDs are non-zero")
     }
 
     fn operation_id(raw: u64) -> OperationId {
-        OperationId(raw)
+        OperationId::new(u128::from(raw)).expect("test IDs are non-zero")
     }
 
     fn shared_contract(value: ValueId) -> OwnershipContract {
@@ -685,8 +732,8 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(OwnershipError::InvalidCapabilities(_))
-                | Err(OwnershipError::InvalidKindCapabilities { .. })
+            Err(OwnershipError::InvalidCapabilities(_)
+                | OwnershipError::InvalidKindCapabilities { .. })
         ));
     }
 

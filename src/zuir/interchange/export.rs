@@ -220,6 +220,10 @@ pub trait ExportAdapter<T>: InterchangeFormat {
     /// Encode `value` into `output` using this adapter's declared format.
     ///
     /// This method must not close or flush the caller-owned writer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     fn export(
         &self,
         value: &T,
@@ -279,6 +283,10 @@ impl<T> ExportRegistry<T> {
     /// The descriptor is validated before registration. Registering another
     /// adapter for the same exact ID and version is an error; callers must
     /// resolve the conflict explicitly rather than relying on insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: another adapter already owns this exact format ID and version; or when `validate` fails.
     pub fn register<A>(&mut self, adapter: A) -> Result<(), ExportError>
     where
         A: ExportAdapter<T> + 'static,
@@ -306,6 +314,10 @@ impl<T> ExportRegistry<T> {
     /// syncing, closing, and publishing the destination.
     ///
     /// No fallback to another format or version is attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a format descriptor or requested format was invalid or unsupported; an adapter attempted to exceed the configured output budget; or when `validate` or `matches_exact` fails.
     pub fn export_to(
         &self,
         value: &T,
@@ -334,12 +346,9 @@ impl<T> ExportRegistry<T> {
 
         // Check the budget before propagating the adapter error. An adapter
         // must not turn a swallowed writer-limit error into apparent success.
-        if budgeted.exceeded {
-            return Err(ExportError::OutputLimitExceeded {
-                limit: context
-                    .max_output_bytes()
-                    .expect("exceeded is set only when a limit exists"),
-            });
+        // `exceeded` is set only when a limit exists.
+        if let (true, Some(limit)) = (budgeted.exceeded, context.max_output_bytes()) {
+            return Err(ExportError::OutputLimitExceeded { limit });
         }
 
         adapter_result?;
@@ -350,6 +359,7 @@ impl<T> ExportRegistry<T> {
     ///
     /// This is useful for tooling and diagnostics. The returned descriptors
     /// are snapshots; export requests still require an explicit requirement.
+    #[must_use]
     pub fn descriptors(&self) -> Vec<FormatDescriptor> {
         self.adapters
             .values()

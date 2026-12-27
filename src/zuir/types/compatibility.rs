@@ -66,7 +66,7 @@
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::{
     ConstantArgument, Dimension, FieldDef, FunctionParameter, IntegerWidth, ParameterMode,
-    SymbolicExpression, TypeArgument, TypeConstraint, TypeDef, TypeKind, TypeRef, VariantDef,
+    SymbolicExpression, TypeArgument, TypeDef, TypeKind, TypeRef, VariantDef,
 };
 
 use std::collections::BTreeSet;
@@ -312,7 +312,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
 
     /// Create a checker with an explicit operational budget.
     #[must_use]
-    pub fn with_budget(resolver: &'a R, budget: CompatibilityBudget) -> Self {
+    pub const fn with_budget(resolver: &'a R, budget: CompatibilityBudget) -> Self {
         Self { resolver, budget }
     }
 
@@ -326,6 +326,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     ///
     /// Named types use nominal identity. Anonymous inline types are compared
     /// structurally, with every referenced named type resolved and validated.
+    #[must_use]
     pub fn equivalent(&self, left: &TypeRef, right: &TypeRef) -> Compatibility {
         let mut pending = vec![(left.clone(), right.clone())];
 
@@ -402,11 +403,6 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
                         detail,
                     });
                 }
-                KindComparison::Unsupported(detail) => {
-                    return Compatibility::Unknown(CompatibilityReason::UnsupportedTypeRelation {
-                        detail,
-                    });
-                }
             }
         }
 
@@ -418,6 +414,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     /// The default core rule accepts only established semantic equivalence.
     /// A language-specific assignment system may layer additional permitted
     /// conversions on top of this query through `ConversionPolicy`.
+    #[must_use]
     pub fn assignable(&self, source: &TypeRef, destination: &TypeRef) -> Compatibility {
         self.equivalent(source, destination)
     }
@@ -510,7 +507,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     }
 }
 
-fn named_origin(reference: &TypeRef) -> Option<&QualifiedName> {
+const fn named_origin(reference: &TypeRef) -> Option<&QualifiedName> {
     match reference {
         TypeRef::Named(name) => Some(name),
         TypeRef::Inline(_) => None,
@@ -528,9 +525,9 @@ enum KindComparison {
     Equal,
     Different(String),
     Unknown(String),
-    Unsupported(String),
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per pair of type kinds")]
 fn compare_kinds(
     left: &TypeKind,
     right: &TypeKind,

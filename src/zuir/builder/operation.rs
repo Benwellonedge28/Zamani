@@ -49,7 +49,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::zuir::dialect::operation::{OperationDefinition, OperationSchemaError};
-use crate::zuir::ids::{OperationId, RegionId, TypeId, ValueId};
+use crate::zuir::ids::{OperationId, RegionId, ValueId};
 use crate::zuir::ir::operand::OperationOperand;
 use crate::zuir::ir::operation::{OperationError, ZuirOperation};
 use crate::zuir::ir::region::ZuirRegion;
@@ -147,9 +147,7 @@ impl fmt::Display for OperationBuildError {
                 f,
                 "group `{group}` expects {}..={} entries, got {actual}",
                 expected_minimum,
-                expected_maximum
-                    .map(|n| n.to_string())
-                    .unwrap_or_else(|| "unbounded".to_owned())
+                expected_maximum.map_or_else(|| "unbounded".to_owned(), |n| n.to_string())
             ),
 
             Self::InvalidRegionKind {
@@ -213,12 +211,12 @@ impl<'a> RegionBinding<'a> {
     }
 
     #[must_use]
-    pub fn region(&self) -> &'a ZuirRegion {
+    pub const fn region(&self) -> &'a ZuirRegion {
         self.region
     }
 
     #[must_use]
-    pub fn id(&self) -> RegionId {
+    pub const fn id(&self) -> RegionId {
         self.region.id()
     }
 }
@@ -248,6 +246,10 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// The ID must belong to the enclosing program's identity-allocation
     /// scope. The whole-IR verifier remains responsible for global uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when `validate` fails.
     pub fn new(
         id: OperationId,
         schema: &'schema OperationDefinition,
@@ -270,6 +272,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve operand capacity before a large append batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the conversion fails.
     pub fn try_reserve_operands(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.operands
             .try_reserve(additional)
@@ -282,6 +288,10 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// This validates local operand metadata. Value existence, visibility,
     /// type compatibility, and dominance belong to the whole-IR verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the item cannot be added, for example because it is already present.
     pub fn add_operand(&mut self, operand: OperationOperand) -> OperationBuildResult<&mut Self> {
         operand
             .validate()
@@ -292,6 +302,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Append multiple operands without imposing an artificial arity limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when `try_reserve_operands` or `add_operand` fails.
     pub fn extend_operands<I>(&mut self, operands: I) -> OperationBuildResult<&mut Self>
     where
         I: IntoIterator<Item = OperationOperand>,
@@ -309,6 +323,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve result capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the conversion fails.
     pub fn try_reserve_results(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.results
             .try_reserve(additional)
@@ -319,8 +337,12 @@ impl<'schema> OperationBuilder<'schema> {
 
     /// Add a typed result.
     ///
-    /// The result's TypeId is retained exactly. It is not converted into
+    /// The result's `TypeId` is retained exactly. It is not converted into
     /// a host integer width, register type, physical qubit, or signal width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the item cannot be added, for example because it is already present.
     pub fn add_result(&mut self, result: OperationValueResult) -> OperationBuildResult<&mut Self> {
         if self
             .results
@@ -338,6 +360,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Append multiple typed results.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when `try_reserve_results` or `add_result` fails.
     pub fn extend_results<I>(&mut self, results: I) -> OperationBuildResult<&mut Self>
     where
         I: IntoIterator<Item = OperationValueResult>,
@@ -358,6 +384,10 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// Attribute names and values are validated immediately. Requiredness,
     /// schema types, multiplicity, and unknown-key policy are checked at build.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the new value is rejected.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -375,6 +405,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Reserve nested-region reference capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the conversion fails.
     pub fn try_reserve_regions(&mut self, additional: usize) -> OperationBuildResult<()> {
         self.regions
             .try_reserve(additional)
@@ -386,8 +420,12 @@ impl<'schema> OperationBuilder<'schema> {
     /// Attach an existing canonical region.
     ///
     /// The region is borrowed only during construction; the final operation
-    /// stores its RegionId. Ownership and reciprocal references are checked
+    /// stores its `RegionId`. Ownership and reciprocal references are checked
     /// by the whole-IR verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the item cannot be added, for example because it is already present.
     pub fn add_region(
         &mut self,
         binding: RegionBinding<'schema>,
@@ -403,6 +441,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Replace the pending operands after local validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the new value is rejected.
     pub fn set_operands(
         &mut self,
         operands: Vec<OperationOperand>,
@@ -418,6 +460,10 @@ impl<'schema> OperationBuilder<'schema> {
     }
 
     /// Replace pending results after local uniqueness validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when the new value is rejected.
     pub fn set_results(
         &mut self,
         results: Vec<OperationValueResult>,
@@ -442,6 +488,10 @@ impl<'schema> OperationBuilder<'schema> {
     ///
     /// Construction is transactional from the caller's perspective:
     /// an error returns no partially built operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationBuildError`] when `validate`, `validate_operand_roles`, `validate_region_kinds` or `validate_attributes` fails.
     pub fn build(self) -> OperationBuildResult<ZuirOperation> {
         self.schema.validate()?;
 
@@ -621,7 +671,7 @@ fn validate_region_kinds(
     for binding in regions {
         let actual = binding.region().kind().qualified_name();
 
-        if !schema.regions().iter().any(|group| group.kind() == actual) {
+        if !schema.regions().iter().any(|group| *group.kind() == actual) {
             return Err(OperationBuildError::InvalidRegionKind {
                 region: binding.id(),
                 expected: schema
@@ -641,7 +691,7 @@ fn validate_region_kinds(
 /// Validate required attributes, unknown keys, multiplicity, and value types.
 ///
 /// Concrete ZUIR operations currently store one value per key, so each key
-/// maps to a single-entry AttributeSet here. Repeated-value attribute support
+/// maps to a single-entry `AttributeSet` here. Repeated-value attribute support
 /// requires an explicit IR schema change, not silent truncation in this file.
 fn validate_attributes(
     schema: &OperationDefinition,

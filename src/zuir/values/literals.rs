@@ -131,7 +131,7 @@ impl Literal {
     /// This method does not evaluate the value or establish semantic type
     /// compatibility. Validate the result before trusting external input.
     #[must_use]
-    pub fn new(ty: TypeRef, value: LiteralValue) -> Self {
+    pub const fn new(ty: TypeRef, value: LiteralValue) -> Self {
         Self {
             constant: Constant::new(ty, value),
         }
@@ -139,25 +139,25 @@ impl Literal {
 
     /// Wrap an existing canonical constant as a literal.
     #[must_use]
-    pub fn from_constant(constant: Constant) -> Self {
+    pub const fn from_constant(constant: Constant) -> Self {
         Self { constant }
     }
 
     /// Borrow the literal's declared semantic type.
     #[must_use]
-    pub fn ty(&self) -> &TypeRef {
+    pub const fn ty(&self) -> &TypeRef {
         self.constant.ty()
     }
 
     /// Borrow the literal's canonical value.
     #[must_use]
-    pub fn value(&self) -> &LiteralValue {
+    pub const fn value(&self) -> &LiteralValue {
         self.constant.value()
     }
 
     /// Borrow the canonical constant underlying this literal.
     #[must_use]
-    pub fn as_constant(&self) -> &Constant {
+    pub const fn as_constant(&self) -> &Constant {
         &self.constant
     }
 
@@ -174,6 +174,10 @@ impl Literal {
     ///
     /// This method does not validate type compatibility, resolve named
     /// types, or check whether a target supports the represented value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LiteralValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), LiteralValidationError> {
         self.validate_with(&LiteralValidationBudget::unlimited())
     }
@@ -183,6 +187,10 @@ impl Literal {
     /// The configured limits are passed to the canonical constant
     /// implementation. This method does not silently replace an exhausted
     /// budget with an unlimited one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LiteralValidationError`] in these cases: the canonical constant representation is invalid or exceeded its configured validation budget.
     pub fn validate_with(
         &self,
         budget: &LiteralValidationBudget,

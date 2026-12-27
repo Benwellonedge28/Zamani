@@ -290,6 +290,10 @@ impl UseDefIndex {
     ///
     /// The whole-IR verifier must separately check dominance, types, scope,
     /// ownership, effects, and dialect-specific invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a block identity occurs more than once; an operation identity occurs more than once; a block references an operation absent from the supplied collection; one operation is assigned to multiple blocks; or when `define`, `index_terminator_uses`, `record_use` or `verify_internal_consistency` fails.
     pub fn build(blocks: &[ZuirBlock], operations: &[ZuirOperation]) -> UseDefResult<Self> {
         let mut index = Self::new();
         let mut operations_by_id: BTreeMap<OperationId, &ZuirOperation> = BTreeMap::new();
@@ -382,6 +386,10 @@ impl UseDefIndex {
     ///
     /// Use this for function parameters or other definitions outside the
     /// block/operation collections passed to `build()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a value has more than one definition.
     pub fn define(&mut self, value: ValueId, ty: TypeId, kind: DefinitionKind) -> UseDefResult<()> {
         if let Some(existing) = self.definitions.get(&value) {
             return Err(UseDefError::DuplicateDefinition {
@@ -401,6 +409,10 @@ impl UseDefIndex {
     ///
     /// A use can be recorded before its definition; call `verify_resolved()`
     /// after all definitions in the scope have been registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: memory reservation for a use list failed; or when `try_reserve` fails.
     pub fn record_use(&mut self, value_use: ValueUse) -> UseDefResult<()> {
         let value = value_use.value();
 
@@ -477,6 +489,18 @@ impl UseDefIndex {
             .try_fold(0usize, |total, uses| total.checked_add(uses.len()))
     }
 
+    /// Whether `operation` is one of the indexed operations.
+    #[must_use]
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
+        self.operation_ids.contains(&operation)
+    }
+
+    /// Whether `block` is one of the indexed blocks.
+    #[must_use]
+    pub fn contains_block(&self, block: BlockId) -> bool {
+        self.block_ids.contains(&block)
+    }
+
     /// Number of distinct indexed operation identities.
     #[must_use]
     pub fn operation_count(&self) -> usize {
@@ -493,6 +517,10 @@ impl UseDefIndex {
     ///
     /// Call only after the enclosing scope has registered all externally
     /// owned definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a use refers to a value without an indexed definition; or when `verify_internal_consistency` fails.
     pub fn verify_resolved(&self) -> UseDefResult<()> {
         self.verify_internal_consistency()?;
 
@@ -509,6 +537,10 @@ impl UseDefIndex {
     ///
     /// This does not verify the underlying IR's dominance, types, or control
     /// flow. It only verifies the index representation itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a definition map key disagrees with the stored definition; a use map key disagrees with the recorded use value.
     pub fn verify_internal_consistency(&self) -> UseDefResult<()> {
         for (key, definition) in &self.definitions {
             if *key != definition.value {

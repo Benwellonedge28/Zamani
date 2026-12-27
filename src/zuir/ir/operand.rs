@@ -134,6 +134,10 @@ impl OperationOperand {
     /// Replace the optional role after validating the new value.
     ///
     /// The existing role is unchanged if validation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the optional qualified role is malformed.
     pub fn set_role(&mut self, role: Option<QualifiedName>) -> OperandResult<()> {
         if let Some(candidate) = &role {
             candidate
@@ -149,6 +153,10 @@ impl OperationOperand {
     ///
     /// This method intentionally does not look up the referenced value or
     /// infer operation-specific role semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the optional qualified role is malformed.
     pub fn validate(&self) -> OperandResult<()> {
         if let Some(role) = &self.role {
             role.validate()
@@ -298,9 +306,8 @@ mod tests {
     fn detects_malformed_role_after_deserialization() {
         // The representation is deliberately malformed to prove that callers
         // must validate decoded data instead of trusting deserialization.
-        let decoded: OperationOperand =
-            serde_json::from_str(r#"{"value":7,"role":{"segments":[]}}"#)
-                .expect("structurally decodable malformed role");
+        let decoded: OperationOperand = serde_json::from_str(r#"{"value":7,"role":[]}"#)
+            .expect("structurally decodable malformed role");
 
         assert!(matches!(
             decoded.validate(),

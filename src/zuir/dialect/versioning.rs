@@ -93,8 +93,7 @@ use crate::zuir::dialect::definition::{
     VersionRequirement,
 };
 use crate::zuir::version::{
-    check_format_compatibility, check_schema_compatibility, Compatibility, CompatibilityDecision,
-    CompatibilityPolicy, DialectVersion, VersionTriple, CURRENT_ZUIR_FORMAT_VERSION,
+    Compatibility, CompatibilityPolicy, DialectVersion, VersionTriple, CURRENT_ZUIR_FORMAT_VERSION,
     CURRENT_ZUIR_SCHEMA_VERSION,
 };
 
@@ -236,6 +235,7 @@ impl VersioningPolicy {
     ///
     /// A major-version mismatch never becomes compatible merely because the
     /// numeric version is greater.
+    #[must_use]
     pub fn evaluate_requirement(
         self,
         requirement: VersionRequirement,
@@ -373,6 +373,10 @@ pub fn evaluate_dialect_compatibility(
 /// This checks manifest-local invariants first. It does not check installed
 /// dependencies, executable trust, operation-schema availability, or target
 /// capability support; those belong to the registry and downstream stages.
+///
+/// # Errors
+///
+/// Returns a [`VersioningError`] when `validate` fails.
 pub fn evaluate_definition_compatibility(
     definition: &DialectDefinition,
     policy: VersioningPolicy,
@@ -422,7 +426,7 @@ pub struct VersionPlan {
 impl VersionPlan {
     /// Build a plan from a compatibility decision.
     #[must_use]
-    pub const fn new(decision: RequirementDecision) -> Self {
+    pub fn new(decision: RequirementDecision) -> Self {
         Self {
             action: VersionAction::from(decision.status()),
             decision,

@@ -46,7 +46,7 @@
 //! - Cross-input property assertions for the existing public APIs.
 //! - Regression tests for ordering, identity, and deterministic encoding.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production fingerprint or serialization implementations.
 //! - IR construction, verification, or semantic equivalence.
@@ -210,14 +210,14 @@ fn generated_string_inputs_are_repeatable() {
         let mut value = String::new();
         let mut state = case_index.wrapping_add(1);
 
-        for _ in 0..(case_index as usize % 37) {
+        for _ in 0..usize::try_from(case_index % 37).unwrap_or_default() {
             // Deterministic test-data generation. The generator does not
             // participate in production compilation or fingerprinting.
             state = state
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
 
-            let index = (state as usize) % alphabet.len();
+            let index = usize::try_from(state % alphabet.len() as u64).unwrap_or_default();
             value.push(alphabet[index]);
         }
 
@@ -334,9 +334,9 @@ fn integer_fingerprints_are_repeatable_at_boundaries() {
     let cases = [
         0_u128,
         1,
-        u8::MAX as u128,
-        u32::MAX as u128,
-        u64::MAX as u128,
+        u128::from(u8::MAX),
+        u128::from(u32::MAX),
+        u128::from(u64::MAX),
         u128::MAX,
     ];
 

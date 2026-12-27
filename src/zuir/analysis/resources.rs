@@ -201,7 +201,7 @@ impl ResourceAssertionFact {
 
     /// Borrow the canonical assertion.
     #[must_use]
-    pub fn assertion(&self) -> &ResourceAssertion {
+    pub const fn assertion(&self) -> &ResourceAssertion {
         &self.assertion
     }
 }
@@ -222,7 +222,7 @@ impl ResourceCapabilityFact {
 
     /// Borrow the canonical capability declaration.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityIntent {
+    pub const fn capability(&self) -> &CapabilityIntent {
         &self.capability
     }
 
@@ -255,7 +255,7 @@ impl ResourceTopologyFact {
 
     /// Borrow the canonical topology declaration.
     #[must_use]
-    pub fn topology(&self) -> &TopologyIntent {
+    pub const fn topology(&self) -> &TopologyIntent {
         &self.topology
     }
 
@@ -296,6 +296,10 @@ impl ResourceAnalysis {
     /// This operation indexes declarations only. It does not infer resource
     /// quantities, convert units, solve symbolic constraints, or inspect
     /// physical hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAnalysisError`] in these cases: an input intent failed its canonical validation contract; an input index exceeded the platform's index space; a collection could not reserve the requested additional capacity; or when `validate` or `try_reserve` fails.
     pub fn analyze<'a, I>(intents: I) -> ResourceAnalysisResult<Self>
     where
         I: IntoIterator<Item = &'a ResourceIntent>,
@@ -418,7 +422,6 @@ impl ResourceAnalysis {
     }
 
     /// Iterate over assertion facts for a resource dimension.
-    #[must_use]
     pub fn assertions_for<'a>(
         &'a self,
         dimension: &'a ResourceKey,
@@ -432,13 +435,13 @@ impl ResourceAnalysis {
     ///
     /// Each vector contains indexes into [`Self::assertions`].
     #[must_use]
-    pub fn dimension_index(&self) -> &BTreeMap<ResourceKey, Vec<usize>> {
+    pub const fn dimension_index(&self) -> &BTreeMap<ResourceKey, Vec<usize>> {
         &self.assertions_by_dimension
     }
 
     /// Return whether any resource declarations were found.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assertions.is_empty() && self.capabilities.is_empty() && self.topology.is_empty()
     }
 
@@ -491,6 +494,10 @@ impl ResourceAnalysis {
     /// This is useful at trust boundaries after receiving an analysis
     /// snapshot through an internal cache or future interchange adapter.
     /// It does not revalidate the original IR or prove target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAnalysisError`] in these cases: an input intent failed its canonical validation contract.
     pub fn validate(&self) -> ResourceAnalysisResult<()> {
         for (dimension, indexes) in &self.assertions_by_dimension {
             for &index in indexes {

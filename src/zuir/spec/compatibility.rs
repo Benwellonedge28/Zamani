@@ -228,10 +228,9 @@ impl ChangeClass {
     pub const fn default_impact(self) -> ChangeImpact {
         match self {
             Self::Additive | Self::Internal => ChangeImpact::Preserved,
-            Self::BugFix => ChangeImpact::Undetermined,
+            Self::BugFix | Self::Unknown => ChangeImpact::Undetermined,
             Self::Migratable => ChangeImpact::RequiresMigration,
             Self::Breaking => ChangeImpact::Breaking,
-            Self::Unknown => ChangeImpact::Undetermined,
         }
     }
 }
@@ -389,6 +388,11 @@ impl CompatibilityReport {
     /// Resource exhaustion is kept distinct from semantic incompatibility.
     #[must_use]
     pub fn status(&self) -> CompatibilityStatus {
+        // A report with no decisions has not established anything.
+        if self.decisions.is_empty() {
+            return CompatibilityStatus::Unknown;
+        }
+
         if self
             .decisions
             .iter()
@@ -449,7 +453,6 @@ impl CompatibilityReport {
     }
 
     /// Return the migration requirements in report order.
-    #[must_use]
     pub fn migrations(&self) -> impl Iterator<Item = &MigrationRequirement> {
         self.decisions.iter().filter_map(|d| d.migration.as_ref())
     }
@@ -634,15 +637,12 @@ pub fn compare_version_triples(
         );
     }
 
-    if source.major() != target.major() {
-        return DimensionDecision::new(
-            dimension,
-            CompatibilityStatus::Incompatible,
-            CompatibilityReason::MajorVersionMismatch,
-            "Major version mismatch requires an explicitly supported migration.",
-        );
-    }
-
+    // Precedence for a report dimension, which names the most specific
+    // reason: a newer source is a future version whatever its major
+    // version; an older source below the supported range is reported as
+    // such when the range reaches its major version; any other major
+    // difference is a mismatch. `version::CompatibilityPolicy::check`, which
+    // decides admission, treats every major difference as a hard break.
     if source > target {
         return DimensionDecision::new(
             dimension,
@@ -652,12 +652,21 @@ pub fn compare_version_triples(
         );
     }
 
-    if source < minimum_supported {
+    if source < minimum_supported && source.major() == minimum_supported.major() {
         return DimensionDecision::new(
             dimension,
             CompatibilityStatus::Incompatible,
             CompatibilityReason::BelowMinimumSupported,
             "The source version is older than the declared supported range.",
+        );
+    }
+
+    if source.major() != target.major() {
+        return DimensionDecision::new(
+            dimension,
+            CompatibilityStatus::Incompatible,
+            CompatibilityReason::MajorVersionMismatch,
+            "Major version mismatch requires an explicitly supported migration.",
         );
     }
 
@@ -687,6 +696,10 @@ pub fn compare_version_triples(
 /// This is descriptive conformance metadata, not proof that an implementation
 /// has passed the corresponding tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent conformance requirement"
+)]
 pub struct CompatibilityConformance {
     pub requires_semantic_preservation: bool,
     pub requires_explicit_migrations: bool,
@@ -891,7 +904,7 @@ mod tests {
     #[test]
     fn policy_rejects_migration_when_migrations_are_disabled() {
         let policy = CompatibilityPolicy {
-            required_dimensions: [CompatibilityDimension::Semantics].into_iter().collect(),
+            required_dimensions: std::iter::once(CompatibilityDimension::Semantics).collect(),
             allow_migrations: false,
             allow_opaque_optional_extensions: false,
             allow_unknown_for_non_executable_artifacts: false,
@@ -963,11 +976,11 @@ mod tests {
 
     #[test]
     fn conformance_requirements_are_explicit() {
-        assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation);
-        assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations);
-        assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics);
-        assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion);
-        assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports);
-        assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code);
+        const { assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation) };
+        const { assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations) };
+        const { assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics) };
+        const { assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion) };
+        const { assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports) };
+        const { assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code) };
     }
 }
