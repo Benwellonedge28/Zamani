@@ -19,7 +19,7 @@
 //! - grammar/resources/constraints.g4
 //! - grammar/resources/preferences.g4
 //! - src/frontend/ast/node/resources/resource.rs
-//! - src/frontend/ast/node/resources/resource_kind.rs
+//! - `src/frontend/ast/node/resources/resource_kind.rs`
 //! - src/frontend/semantic/resources/model.rs
 //! - src/frontend/semantic/resources/requirements.rs
 //! - src/frontend/semantic/resources/symbolic.rs
@@ -70,7 +70,7 @@ use crate::frontend::semantic::resources::model::{
     ResourceQuantity, ResourceRequirement, ResourceUnit,
 };
 use crate::frontend::semantic::resources::symbolic::{
-    normalize, NormalizationBudget, SymbolicOperator, SymbolicResourceExpr,
+    normalize, NormalizationBudget, SymbolicResourceExpr,
 };
 
 // ---------------------------------------------------------------------------
@@ -165,13 +165,6 @@ impl TestResolver {
         Self {
             value: ResourceValueResolution::Symbolic { expression: None },
             expression: ExpressionValueResolution::Symbolic,
-        }
-    }
-
-    fn failing() -> Self {
-        Self {
-            value: ResourceValueResolution::Unavailable,
-            expression: ExpressionValueResolution::Invalid("deliberate test failure".to_owned()),
         }
     }
 }
@@ -447,10 +440,8 @@ fn symbolic_ast_expressions_keep_their_canonical_identity() {
 
 #[test]
 fn symbolic_compound_expressions_do_not_invent_ast_identities() {
-    let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("100").expect("valid left constant"),
-        SymbolicResourceExpr::constant("200").expect("valid right constant"),
-    );
+    let expression = SymbolicResourceExpr::constant("100").expect("valid left constant")
+        + SymbolicResourceExpr::constant("200").expect("valid right constant");
 
     assert_eq!(expression.ast_node_id(), None);
     assert_eq!(expression.node_count(), 3);
@@ -458,10 +449,8 @@ fn symbolic_compound_expressions_do_not_invent_ast_identities() {
 
 #[test]
 fn symbolic_normalization_folds_exact_integer_constants() {
-    let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("100").expect("valid left constant"),
-        SymbolicResourceExpr::constant("200").expect("valid right constant"),
-    );
+    let expression = SymbolicResourceExpr::constant("100").expect("valid left constant")
+        + SymbolicResourceExpr::constant("200").expect("valid right constant");
 
     let result = normalize(expression, NormalizationBudget::unlimited())
         .expect("normalization should succeed");
@@ -482,10 +471,8 @@ fn symbolic_normalization_preserves_unresolved_expressions() {
     let node =
         crate::frontend::ast::node::node_id::NodeId::new(99).expect("positive AST node identity");
 
-    let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::ast_expression(node),
-        SymbolicResourceExpr::constant("0").expect("valid constant"),
-    );
+    let expression = SymbolicResourceExpr::ast_expression(node)
+        + SymbolicResourceExpr::constant("0").expect("valid constant");
 
     let result = normalize(expression, NormalizationBudget::unlimited())
         .expect("normalization should preserve symbolic meaning");
@@ -495,10 +482,8 @@ fn symbolic_normalization_preserves_unresolved_expressions() {
 
 #[test]
 fn symbolic_normalization_rejects_exhausted_work_budgets() {
-    let expression = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("1").expect("valid constant"),
-        SymbolicResourceExpr::constant("2").expect("valid constant"),
-    );
+    let expression = SymbolicResourceExpr::constant("1").expect("valid constant")
+        + SymbolicResourceExpr::constant("2").expect("valid constant");
 
     let result = normalize(expression, NormalizationBudget::new(Some(2)));
 
@@ -557,15 +542,11 @@ fn symbolic_normalization_rejects_division_by_zero() {
 
 #[test]
 fn symbolic_commutative_expressions_have_deterministic_keys() {
-    let left = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("2").expect("valid constant"),
-        SymbolicResourceExpr::constant("3").expect("valid constant"),
-    );
+    let left = SymbolicResourceExpr::constant("2").expect("valid constant")
+        + SymbolicResourceExpr::constant("3").expect("valid constant");
 
-    let right = SymbolicResourceExpr::add(
-        SymbolicResourceExpr::constant("3").expect("valid constant"),
-        SymbolicResourceExpr::constant("2").expect("valid constant"),
-    );
+    let right = SymbolicResourceExpr::constant("3").expect("valid constant")
+        + SymbolicResourceExpr::constant("2").expect("valid constant");
 
     let left = normalize(left, NormalizationBudget::unlimited())
         .expect("normalization")

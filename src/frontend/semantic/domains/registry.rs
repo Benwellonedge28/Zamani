@@ -173,7 +173,7 @@ pub struct DomainDefinition {
 impl DomainDefinition {
     /// Return the canonical AST domain identity.
     #[must_use]
-    pub fn id(&self) -> &Domain {
+    pub const fn id(&self) -> &Domain {
         &self.id
     }
 
@@ -248,9 +248,7 @@ impl fmt::Display for DomainRegistryError {
             Self::InvalidDomain(error) => {
                 write!(f, "invalid domain identity: {error}")
             }
-            Self::EmptyDescription => {
-                f.write_str("domain description must not be empty")
-            }
+            Self::EmptyDescription => f.write_str("domain description must not be empty"),
             Self::DuplicateDomain { qualified_id } => {
                 write!(f, "domain `{qualified_id}` is already registered")
             }
@@ -304,10 +302,9 @@ impl fmt::Display for DomainLookupError {
             Self::UnknownDomain { qualified_id } => {
                 write!(f, "unknown computational domain `{qualified_id}`")
             }
-            Self::ExtensionDisabled { qualified_id } => write!(
-                f,
-                "domain extension `{qualified_id}` is disabled by policy"
-            ),
+            Self::ExtensionDisabled { qualified_id } => {
+                write!(f, "domain extension `{qualified_id}` is disabled by policy")
+            }
             Self::ExperimentalDisallowed { qualified_id } => write!(
                 f,
                 "experimental domain extension `{qualified_id}` is not \
@@ -341,10 +338,7 @@ impl DomainRegistryBuilder {
     /// # Errors
     ///
     /// Returns an error if the registry namespace is empty or whitespace-only.
-    pub fn new(
-        namespace: impl Into<Arc<str>>,
-        revision: u64,
-    ) -> Result<Self, DomainRegistryError> {
+    pub fn new(namespace: impl Into<Arc<str>>, revision: u64) -> Result<Self, DomainRegistryError> {
         let identity = RegistryIdentity::new(namespace, revision)
             .map_err(DomainRegistryError::InvalidRegistryIdentity)?;
 
@@ -424,14 +418,10 @@ impl DomainRegistryBuilder {
 
         if let Some(existing) = self.qualified_ids.get(&qualified_id) {
             if existing == &id {
-                return Err(DomainRegistryError::DuplicateDomain {
-                    qualified_id,
-                });
+                return Err(DomainRegistryError::DuplicateDomain { qualified_id });
             }
 
-            return Err(DomainRegistryError::AmbiguousQualifiedIdentity {
-                qualified_id,
-            });
+            return Err(DomainRegistryError::AmbiguousQualifiedIdentity { qualified_id });
         }
 
         let definition = Arc::new(DomainDefinition {
@@ -446,8 +436,7 @@ impl DomainRegistryBuilder {
         // cannot fail under ordinary operation except for process-level
         // allocation failure, which Rust's standard allocation behavior does
         // not expose as a recoverable error on this API.
-        self.qualified_ids
-            .insert(qualified_id.clone(), id.clone());
+        self.qualified_ids.insert(qualified_id.clone(), id.clone());
 
         if origin == DomainOrigin::Extension {
             self.extension_ids.insert(qualified_id);
@@ -505,7 +494,7 @@ impl DomainRegistry {
 
     /// Return this snapshot's stable identity.
     #[must_use]
-    pub fn identity(&self) -> &RegistryIdentity {
+    pub const fn identity(&self) -> &RegistryIdentity {
         &self.identity
     }
 
@@ -563,32 +552,24 @@ impl DomainRegistry {
     ) -> Result<&DomainDefinition, DomainLookupError> {
         let qualified_id = id.qualified_name();
 
-        let definition = self
-            .definitions
-            .get(id)
-            .map(Arc::as_ref)
-            .ok_or_else(|| DomainLookupError::UnknownDomain {
+        let definition = self.definitions.get(id).map(Arc::as_ref).ok_or_else(|| {
+            DomainLookupError::UnknownDomain {
                 qualified_id: qualified_id.clone(),
-            })?;
+            }
+        })?;
 
         if definition.origin == DomainOrigin::Core {
             return Ok(definition);
         }
 
         match policy {
-            ExtensionPolicy::Disabled => {
-                Err(DomainLookupError::ExtensionDisabled { qualified_id })
-            }
+            ExtensionPolicy::Disabled => Err(DomainLookupError::ExtensionDisabled { qualified_id }),
             ExtensionPolicy::StableOnly
                 if definition.stability == DomainStability::Experimental =>
             {
-                Err(DomainLookupError::ExperimentalDisallowed {
-                    qualified_id,
-                })
+                Err(DomainLookupError::ExperimentalDisallowed { qualified_id })
             }
-            ExtensionPolicy::StableOnly | ExtensionPolicy::AllowExperimental => {
-                Ok(definition)
-            }
+            ExtensionPolicy::StableOnly | ExtensionPolicy::AllowExperimental => Ok(definition),
         }
     }
 
@@ -648,9 +629,8 @@ mod tests {
     }
 
     fn registry_with_domains() -> DomainRegistry {
-        let mut builder =
-            DomainRegistryBuilder::new("zamani.semantic.domains", 1)
-                .expect("registry identity must be valid");
+        let mut builder = DomainRegistryBuilder::new("zamani.semantic.domains", 1)
+            .expect("registry identity must be valid");
 
         builder
             .register_core(
@@ -759,9 +739,8 @@ mod tests {
 
     #[test]
     fn duplicate_registration_is_rejected_without_mutation() {
-        let mut builder =
-            DomainRegistryBuilder::new("zamani.semantic.domains", 1)
-                .expect("registry identity must be valid");
+        let mut builder = DomainRegistryBuilder::new("zamani.semantic.domains", 1)
+            .expect("registry identity must be valid");
         let id = domain("zamani", "classical");
 
         builder
@@ -772,11 +751,7 @@ mod tests {
             )
             .expect("first registration must succeed");
 
-        let result = builder.register_core(
-            id,
-            DomainVersion::new(1, 0, 1),
-            "Another definition",
-        );
+        let result = builder.register_core(id, DomainVersion::new(1, 0, 1), "Another definition");
 
         assert!(matches!(
             result,
@@ -787,9 +762,8 @@ mod tests {
 
     #[test]
     fn empty_description_is_rejected_without_mutation() {
-        let mut builder =
-            DomainRegistryBuilder::new("zamani.semantic.domains", 1)
-                .expect("registry identity must be valid");
+        let mut builder = DomainRegistryBuilder::new("zamani.semantic.domains", 1)
+            .expect("registry identity must be valid");
 
         let result = builder.register_core(
             domain("zamani", "classical"),
@@ -837,10 +811,8 @@ mod tests {
     fn qualified_lookup_uses_the_same_policy_checks() {
         let registry = registry_with_domains();
 
-        let result = registry.resolve_qualified(
-            "example.experimental",
-            ExtensionPolicy::StableOnly,
-        );
+        let result =
+            registry.resolve_qualified("example.experimental", ExtensionPolicy::StableOnly);
 
         assert!(matches!(
             result,
@@ -852,10 +824,7 @@ mod tests {
     fn snapshots_keep_the_explicit_registry_identity() {
         let registry = registry_with_domains();
 
-        assert_eq!(
-            registry.identity().namespace(),
-            "zamani.semantic.domains"
-        );
+        assert_eq!(registry.identity().namespace(), "zamani.semantic.domains");
         assert_eq!(registry.identity().revision(), 1);
     }
 
@@ -864,18 +833,12 @@ mod tests {
         let registry = registry_with_domains();
 
         assert!(
-            SemanticExtensionCatalog::validate_policy(
-                &registry,
-                ExtensionPolicy::Disabled,
-            )
-            .is_ok()
+            SemanticExtensionCatalog::validate_policy(&registry, ExtensionPolicy::Disabled,)
+                .is_ok()
         );
 
         assert!(registry
-            .resolve(
-                &domain("zamani", "classical"),
-                ExtensionPolicy::Disabled,
-            )
+            .resolve(&domain("zamani", "classical"), ExtensionPolicy::Disabled,)
             .is_ok());
     }
 }

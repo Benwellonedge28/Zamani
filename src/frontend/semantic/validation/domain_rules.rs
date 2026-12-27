@@ -155,6 +155,10 @@ impl DomainRuleIdentity {
     ///
     /// Empty, surrounding-whitespace, and control-character components are
     /// rejected. No arbitrary maximum length or namespace depth is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
     pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> DomainRulesResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
@@ -259,7 +263,7 @@ fn validate_identity_component(value: &str, component: &'static str) -> DomainRu
         return Err(DomainRulesInputError::SurroundingWhitespace { component });
     }
 
-    if let Some(character) = value.chars().find(char::is_control) {
+    if let Some(character) = value.chars().find(|character| character.is_control()) {
         return Err(DomainRulesInputError::ControlCharacter {
             component,
             character,
@@ -288,7 +292,7 @@ pub struct DomainUse {
 impl DomainUse {
     /// Construct a domain-use record.
     #[must_use]
-    pub fn new(node: NodeId, domain: Domain, construct: DomainRuleIdentity) -> Self {
+    pub const fn new(node: NodeId, domain: Domain, construct: DomainRuleIdentity) -> Self {
         Self {
             node,
             domain,
@@ -329,7 +333,7 @@ pub struct DomainBoundary {
 impl DomainBoundary {
     /// Construct a cross-domain boundary record.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         from_node: NodeId,
         to_node: NodeId,
         from_domain: Domain,
@@ -385,7 +389,7 @@ impl DomainRuleProgram {
     /// semantically validated. The caller must establish that extraction from
     /// the AST completed successfully.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.uses.is_empty() && self.boundaries.is_empty()
     }
 }
@@ -414,7 +418,10 @@ pub enum DomainRegistration {
 }
 
 /// Policy for a particular kind of domain boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// The default is [`BoundaryPolicy::Unspecified`]: without a rule, validation
+/// cannot establish that a boundary is correct.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BoundaryPolicy {
     /// The boundary is permitted without an explicit conversion declaration.
@@ -427,6 +434,7 @@ pub enum BoundaryPolicy {
     Forbidden,
 
     /// No applicable rule is known; validation cannot establish correctness.
+    #[default]
     Unspecified,
 }
 
@@ -639,6 +647,10 @@ impl DomainRulesReport {
 /// Issues are sorted by primary node ID, rule identifier, related node ID,
 /// and message. Catalog implementations must provide stable answers during
 /// the call.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_domain_rules(
     program: &DomainRuleProgram,
     catalog: &impl DomainRuleCatalog,
@@ -869,7 +881,7 @@ fn lookup_registration(
         .or_insert_with(|| catalog.domain_registration(domain))
 }
 
-fn registration_is_validated(registration: DomainRegistration) -> bool {
+const fn registration_is_validated(registration: DomainRegistration) -> bool {
     matches!(registration, DomainRegistration::Registered)
 }
 

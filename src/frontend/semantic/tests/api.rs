@@ -43,9 +43,9 @@
 //!
 //! The public API under test is expected to expose:
 //!
-//! - `api::SemanticAnalyzer`;
-//! - `api::AnalysisResult<T>`;
-//! - `api::AnalysisStatus`;
+//! - `api::SemanticService` and `api::analyze`;
+//! - `api::SemanticResult<M, D>`;
+//! - `api::SemanticStatus`;
 //! - `config::SemanticConfig`.
 //!
 //! The API accepts the analyzer's canonical AST input through an associated
@@ -82,256 +82,253 @@
 //! 5. The tests compile with the repository's supported Rust toolchain.
 //!
 //! NOTE:
-//! The API and configuration contracts referenced below must be implemented
-//! by their owning modules before this test module can compile.
 
-use crate::frontend::semantic::api::{AnalysisResult, AnalysisStatus, SemanticAnalyzer};
-use crate::frontend::semantic::config::SemanticConfig;
+use crate::frontend::ast::node::node_id::NodeId;
+use crate::frontend::ast::node::program::Program;
+use crate::frontend::ast::node::source::Span;
+use crate::frontend::semantic::api::{
+    analyze, SemanticDiagnostic, SemanticModelState, SemanticResult, SemanticService,
+    SemanticStatus,
+};
 
 // =============================================================================
-// Test-only input and output types
+// Test doubles
 // =============================================================================
 
-/// Small test input representing a semantic-analysis request.
-///
-/// This is deliberately NOT a Zamani AST. It is a test double used to verify
-/// the public service boundary without inventing or duplicating AST nodes.
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct TestInput {
-    source_identity: &'static str,
+/// Outcome the mock service is asked to produce.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RequestedOutcome {
+    /// A complete, valid model.
+    Complete,
+    /// A complete model with an error diagnostic: analysed, but invalid.
+    Invalid,
+    Incomplete,
+    Aborted,
+    Failed,
+    /// Options the service rejects before analysis.
+    RejectedOptions,
+}
+
+/// Test-only options. A real service takes its own semantic configuration.
+#[derive(Debug, Clone, Copy)]
+struct TestOptions {
     outcome: RequestedOutcome,
 }
 
-/// Outcome requested from the mock analyzer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RequestedOutcome {
-    Complete,
-    Invalid,
-    Incomplete,
-    Failed,
-}
-
-/// Test-only semantic model.
-///
-/// A real implementation must return the canonical semantic model, not this
-/// test type.
+/// Test-only semantic model. A real service returns the canonical model.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct TestModel {
     semantic_identity: &'static str,
+    complete: bool,
 }
 
-/// Mock semantic analyzer used to exercise the public contract.
-///
-/// This type performs no actual semantic analysis. Its only responsibility
-/// is to prove that callers can invoke the API and inspect the result without
-/// coupling themselves to a concrete analyzer implementation.
+impl SemanticModelState for TestModel {
+    fn establishes_completion(&self) -> bool {
+        self.complete
+    }
+
+    fn establishes_validity(&self) -> bool {
+        self.complete
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct TestDiagnostic {
+    error: bool,
+}
+
+impl SemanticDiagnostic for TestDiagnostic {
+    fn is_error(&self) -> bool {
+        self.error
+    }
+}
+
+/// Mock service: it performs no analysis, it only proves that callers can
+/// drive the public boundary and read every outcome without conflating them.
 #[derive(Debug, Default, Clone, Copy)]
-struct MockSemanticAnalyzer;
+struct MockSemanticService;
 
-impl SemanticAnalyzer for MockSemanticAnalyzer {
-    type Ast = TestInput;
+impl SemanticService for MockSemanticService {
+    type Options = TestOptions;
     type Model = TestModel;
+    type Diagnostic = TestDiagnostic;
+    type Error = String;
 
-    fn analyze(&self, ast: &Self::Ast, _config: &SemanticConfig) -> AnalysisResult<Self::Model> {
-        match ast.outcome {
-            RequestedOutcome::Complete => AnalysisResult::complete(TestModel {
-                semantic_identity: ast.source_identity,
-            }),
-
-            RequestedOutcome::Invalid => AnalysisResult::invalid(None, Vec::new()),
-
-            RequestedOutcome::Incomplete => AnalysisResult::incomplete(None, Vec::new()),
-
-            RequestedOutcome::Failed => AnalysisResult::failed(Vec::new()),
+    fn validate_options(&self, options: &Self::Options) -> Result<(), Self::Error> {
+        if options.outcome == RequestedOutcome::RejectedOptions {
+            return Err("options rejected".to_owned());
         }
+        Ok(())
+    }
+
+    fn analyze_program(
+        &self,
+        _program: &Program,
+        options: &Self::Options,
+    ) -> Result<SemanticResult<Self::Model, Self::Diagnostic>, Self::Error> {
+        let model = |complete| TestModel {
+            semantic_identity: "test-program",
+            complete,
+        };
+
+        Ok(match options.outcome {
+            RequestedOutcome::Complete => SemanticResult::complete(model(true), Vec::new()),
+            RequestedOutcome::Invalid => {
+                SemanticResult::complete(model(true), vec![TestDiagnostic { error: true }])
+            }
+            RequestedOutcome::Incomplete => {
+                SemanticResult::incomplete(Some(model(false)), Vec::new())
+            }
+            RequestedOutcome::Aborted => SemanticResult::aborted(None, Vec::new()),
+            RequestedOutcome::Failed | RequestedOutcome::RejectedOptions => {
+                SemanticResult::failed(None, vec![TestDiagnostic { error: true }])
+            }
+        })
     }
 }
 
 // =============================================================================
-// Test helpers
+// Helpers
 // =============================================================================
 
-fn input(outcome: RequestedOutcome) -> TestInput {
-    TestInput {
-        source_identity: "test-program",
-        outcome,
+fn program() -> Program {
+    Program::without_metadata(NodeId::default(), Span::default())
+}
+
+fn run(outcome: RequestedOutcome) -> SemanticResult<TestModel, TestDiagnostic> {
+    analyze(&MockSemanticService, &program(), &TestOptions { outcome })
+        .expect("the mock service accepts these options")
+}
+
+// =============================================================================
+// Result contracts
+// =============================================================================
+
+#[test]
+fn complete_analysis_is_valid_and_carries_its_model() {
+    let result = run(RequestedOutcome::Complete);
+
+    assert_eq!(result.status(), SemanticStatus::Complete);
+    assert!(result.is_complete());
+    assert!(result.is_valid());
+    assert!(!result.has_errors());
+    assert_eq!(
+        result.model().map(|model| model.semantic_identity),
+        Some("test-program")
+    );
+}
+
+#[test]
+fn a_complete_run_with_an_error_diagnostic_is_not_valid() {
+    let result = run(RequestedOutcome::Invalid);
+
+    assert_eq!(result.status(), SemanticStatus::Complete);
+    assert!(result.has_errors());
+    assert!(!result.is_valid());
+}
+
+#[test]
+fn every_status_is_reported_distinctly() {
+    let statuses = [
+        run(RequestedOutcome::Complete).status(),
+        run(RequestedOutcome::Incomplete).status(),
+        run(RequestedOutcome::Aborted).status(),
+        run(RequestedOutcome::Failed).status(),
+    ];
+
+    assert_eq!(
+        statuses,
+        [
+            SemanticStatus::Complete,
+            SemanticStatus::Incomplete,
+            SemanticStatus::Aborted,
+            SemanticStatus::Failed,
+        ]
+    );
+    assert!(statuses[1..].iter().all(|status| status.is_non_complete()));
+}
+
+#[test]
+fn only_a_complete_valid_run_is_valid() {
+    assert!(run(RequestedOutcome::Complete).is_valid());
+
+    for outcome in [
+        RequestedOutcome::Invalid,
+        RequestedOutcome::Incomplete,
+        RequestedOutcome::Aborted,
+        RequestedOutcome::Failed,
+    ] {
+        assert!(!run(outcome).is_valid(), "{outcome:?} must not be valid");
     }
 }
 
-fn config() -> SemanticConfig {
-    SemanticConfig::default()
-}
-
-// =============================================================================
-// Public API and result contracts
-// =============================================================================
-
 #[test]
-fn public_analyzer_accepts_its_declared_ast_type() {
-    let analyzer = MockSemanticAnalyzer;
-    let ast = input(RequestedOutcome::Complete);
-    let configuration = config();
+fn an_incomplete_model_does_not_establish_validity() {
+    let result = run(RequestedOutcome::Incomplete);
 
-    let result = analyzer.analyze(&ast, &configuration);
-
-    assert_eq!(result.status(), AnalysisStatus::Complete);
-    assert!(result.is_valid());
-    assert!(result.is_complete());
-    assert!(!result.is_incomplete());
-    assert!(!result.is_failed());
-
-    let model = result
-        .value()
-        .expect("complete analysis must contain a semantic model");
-
-    assert_eq!(model.semantic_identity, "test-program",);
+    assert!(result.has_model());
+    assert!(!result.is_valid());
 }
 
 #[test]
-fn complete_analysis_contains_a_model() {
-    let result = AnalysisResult::complete(TestModel {
-        semantic_identity: "complete-program",
-    });
+fn truncated_diagnostics_prevent_validity() {
+    let result: SemanticResult<TestModel, TestDiagnostic> =
+        SemanticResult::from_parts_with_diagnostic_completeness(
+            SemanticStatus::Complete,
+            Some(TestModel {
+                semantic_identity: "truncated",
+                complete: true,
+            }),
+            Vec::new(),
+            false,
+        );
 
-    assert_eq!(result.status(), AnalysisStatus::Complete);
-    assert!(result.is_complete());
-    assert!(result.is_valid());
+    assert!(!result.diagnostics_complete());
+    assert!(!result.is_valid());
+}
 
+#[test]
+fn rejected_options_surface_as_a_service_error() {
+    let error = analyze(
+        &MockSemanticService,
+        &program(),
+        &TestOptions {
+            outcome: RequestedOutcome::RejectedOptions,
+        },
+    )
+    .expect_err("rejected options stop analysis");
+
+    assert!(error.to_string().contains("options rejected"));
+}
+
+// =============================================================================
+// Determinism and isolation
+// =============================================================================
+
+#[test]
+fn identical_requests_produce_equal_results() {
     assert_eq!(
-        result.value().map(|model| model.semantic_identity),
-        Some("complete-program"),
+        run(RequestedOutcome::Complete),
+        run(RequestedOutcome::Complete)
     );
 }
 
 #[test]
-fn invalid_analysis_is_never_reported_as_valid() {
-    let result: AnalysisResult<TestModel> = AnalysisResult::invalid(None, Vec::new());
-
-    assert_eq!(result.status(), AnalysisStatus::Invalid);
-    assert!(!result.is_valid());
-    assert!(!result.is_complete());
-    assert!(!result.is_incomplete());
-    assert!(!result.is_failed());
-
-    assert!(result.value().is_none());
-}
-
-#[test]
-fn incomplete_analysis_is_distinct_from_invalid_analysis() {
-    let incomplete: AnalysisResult<TestModel> = AnalysisResult::incomplete(None, Vec::new());
-
-    let invalid: AnalysisResult<TestModel> = AnalysisResult::invalid(None, Vec::new());
-
-    assert_eq!(incomplete.status(), AnalysisStatus::Incomplete);
-    assert_eq!(invalid.status(), AnalysisStatus::Invalid);
-
-    assert!(incomplete.is_incomplete());
-    assert!(!incomplete.is_valid());
-
-    assert!(!invalid.is_incomplete());
-    assert!(!invalid.is_valid());
-}
-
-#[test]
-fn failed_analysis_is_distinct_from_incomplete_analysis() {
-    let incomplete: AnalysisResult<TestModel> = AnalysisResult::incomplete(None, Vec::new());
-
-    let failed: AnalysisResult<TestModel> = AnalysisResult::failed(Vec::new());
-
-    assert_eq!(incomplete.status(), AnalysisStatus::Incomplete);
-    assert_eq!(failed.status(), AnalysisStatus::Failed);
-
-    assert!(incomplete.is_incomplete());
-    assert!(failed.is_failed());
-
-    assert!(!incomplete.is_valid());
-    assert!(!failed.is_valid());
-}
-
-#[test]
-fn failed_analysis_does_not_expose_a_valid_model() {
-    let result: AnalysisResult<TestModel> = AnalysisResult::failed(Vec::new());
-
-    assert_eq!(result.status(), AnalysisStatus::Failed);
-    assert!(result.is_failed());
-    assert!(!result.is_valid());
-    assert!(result.value().is_none());
-}
-
-#[test]
-fn analyzer_dispatches_each_outcome_without_conflating_states() {
-    let analyzer = MockSemanticAnalyzer;
-    let configuration = config();
-
-    let complete = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
-
-    let invalid = analyzer.analyze(&input(RequestedOutcome::Invalid), &configuration);
-
-    let incomplete = analyzer.analyze(&input(RequestedOutcome::Incomplete), &configuration);
-
-    let failed = analyzer.analyze(&input(RequestedOutcome::Failed), &configuration);
-
-    assert_eq!(complete.status(), AnalysisStatus::Complete);
-    assert_eq!(invalid.status(), AnalysisStatus::Invalid);
-    assert_eq!(incomplete.status(), AnalysisStatus::Incomplete);
-    assert_eq!(failed.status(), AnalysisStatus::Failed);
-
-    assert!(complete.is_valid());
-    assert!(!invalid.is_valid());
-    assert!(!incomplete.is_valid());
-    assert!(!failed.is_valid());
-}
-
-// =============================================================================
-// Determinism and invocation isolation
-// =============================================================================
-
-#[test]
-fn identical_requests_produce_equivalent_results() {
-    let analyzer = MockSemanticAnalyzer;
-    let ast = input(RequestedOutcome::Complete);
-    let configuration = config();
-
-    let first = analyzer.analyze(&ast, &configuration);
-    let second = analyzer.analyze(&ast, &configuration);
-
-    assert_eq!(first.status(), second.status());
-    assert_eq!(first.value(), second.value());
-    assert_eq!(first.diagnostics(), second.diagnostics());
-}
-
-#[test]
-fn independent_requests_do_not_share_mutable_result_state() {
-    let analyzer = MockSemanticAnalyzer;
-    let configuration = config();
-
-    let first = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
-
-    let second = analyzer.analyze(&input(RequestedOutcome::Invalid), &configuration);
-
-    assert_eq!(first.status(), AnalysisStatus::Complete);
-    assert_eq!(second.status(), AnalysisStatus::Invalid);
-
-    assert!(first.value().is_some());
-    assert!(second.value().is_none());
-}
-
-#[test]
-fn analyzer_can_be_reused_after_a_failed_request() {
-    let analyzer = MockSemanticAnalyzer;
-    let configuration = config();
-
-    let failed = analyzer.analyze(&input(RequestedOutcome::Failed), &configuration);
-
-    let completed = analyzer.analyze(&input(RequestedOutcome::Complete), &configuration);
-
-    assert!(failed.is_failed());
-    assert!(completed.is_valid());
-
+fn the_service_is_reusable_after_a_failed_request() {
     assert_eq!(
-        completed.value().map(|model| model.semantic_identity),
-        Some("test-program"),
+        run(RequestedOutcome::Failed).status(),
+        SemanticStatus::Failed
     );
+    assert!(run(RequestedOutcome::Complete).is_valid());
+}
+
+#[test]
+fn results_do_not_depend_on_call_order() {
+    let before = run(RequestedOutcome::Complete);
+    let _ = run(RequestedOutcome::Incomplete);
+    let after = run(RequestedOutcome::Complete);
+
+    assert_eq!(before, after);
 }
 
 // =============================================================================
@@ -339,112 +336,19 @@ fn analyzer_can_be_reused_after_a_failed_request() {
 // =============================================================================
 
 #[test]
-fn semantic_api_does_not_require_a_target_argument() {
-    // The public service accepts source-level input and semantic
-    // configuration only. Target selection belongs to downstream
-    // feasibility analysis and realization.
-    //
-    // This compile-time call verifies the intended boundary: an analyzer
-    // can process a semantic input without a device or target description.
-    let analyzer = MockSemanticAnalyzer;
-    let ast = input(RequestedOutcome::Complete);
-    let configuration = config();
-
-    let result = analyzer.analyze(&ast, &configuration);
+fn analysis_takes_no_target_or_hardware_description() {
+    // The service sees a canonical program and semantic options only.
+    // Whether a target can realize the program is a downstream question.
+    let result = run(RequestedOutcome::Complete);
 
     assert!(result.is_valid());
+    assert!(result.diagnostics().is_empty());
 }
 
 #[test]
-fn semantic_validity_is_not_inferred_from_hardware_availability() {
-    // A complete semantic result must be representable without attaching
-    // a target, device, processor count, qubit count, topology, or runtime
-    // handle to the semantic model.
-    //
-    // Whether a target can realize the program is a separate downstream
-    // question and must not be silently folded into this API's status.
-    let result = AnalysisResult::complete(TestModel {
-        semantic_identity: "portable-program",
-    });
+fn diagnostics_are_structured_records() {
+    let result = run(RequestedOutcome::Invalid);
 
-    assert!(result.is_valid());
-    assert_eq!(result.status(), AnalysisStatus::Complete);
-}
-
-// =============================================================================
-// Scalability and architectural regression guards
-// =============================================================================
-
-#[test]
-fn api_does_not_require_a_fixed_hardware_capacity() {
-    // The API accepts an abstract AST input. It must not require a
-    // processor count, accelerator count, qubit count, register width,
-    // tensor rank, memory capacity, or node count merely to perform
-    // semantic analysis.
-    //
-    // This is an architectural regression guard, not a claim that a finite
-    // compiler process can analyze literally infinite input.
-    let analyzer = MockSemanticAnalyzer;
-    let ast = input(RequestedOutcome::Complete);
-    let configuration = config();
-
-    let result = analyzer.analyze(&ast, &configuration);
-
-    assert!(result.is_valid());
-}
-
-#[test]
-fn api_result_diagnostics_are_available_without_string_parsing() {
-    // Diagnostics must be exposed as structured records by the public
-    // result contract. Callers must not need to parse rendered messages
-    // to determine whether diagnostics were retained.
-    let result = AnalysisResult::complete(TestModel {
-        semantic_identity: "diagnostic-contract",
-    });
-
-    let diagnostics = result.diagnostics();
-
-    assert!(diagnostics.is_empty());
-}
-
-#[test]
-fn complete_result_is_independent_of_call_order() {
-    let analyzer = MockSemanticAnalyzer;
-    let configuration = config();
-
-    let first_input = input(RequestedOutcome::Complete);
-    let second_input = input(RequestedOutcome::Incomplete);
-
-    let first_before = analyzer.analyze(&first_input, &configuration);
-
-    let _intervening = analyzer.analyze(&second_input, &configuration);
-
-    let first_after = analyzer.analyze(&first_input, &configuration);
-
-    assert_eq!(first_before.status(), first_after.status());
-    assert_eq!(first_before.value(), first_after.value());
-    assert_eq!(first_before.diagnostics(), first_after.diagnostics(),);
-}
-
-// =============================================================================
-// Test-contract summary
-// =============================================================================
-
-#[test]
-fn api_contract_keeps_semantic_analysis_separate_from_lowering() {
-    // The API's output is a semantic model, not a target-specific IR.
-    //
-    // A concrete implementation must not change this contract to return
-    // physical allocations, scheduled instructions, backend handles, or
-    // target-specific code as the semantic-analysis result.
-    let result = AnalysisResult::complete(TestModel {
-        semantic_identity: "semantic-model",
-    });
-
-    assert!(result.is_valid());
-
-    assert_eq!(
-        result.value().map(|model| model.semantic_identity),
-        Some("semantic-model"),
-    );
+    assert_eq!(result.diagnostic_count(), 1);
+    assert!(result.diagnostics()[0].is_error());
 }

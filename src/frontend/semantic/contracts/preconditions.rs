@@ -529,6 +529,8 @@ impl PreconditionAnalysis {
 pub enum PreconditionAnalysisError {
     /// The canonical obligation-ID allocator exhausted its identity space.
     ObligationIdentityExhausted,
+    /// The contract model rejected an obligation for another reason.
+    Model(ContractModelError),
 }
 
 impl fmt::Display for PreconditionAnalysisError {
@@ -537,17 +539,25 @@ impl fmt::Display for PreconditionAnalysisError {
             Self::ObligationIdentityExhausted => {
                 formatter.write_str("verification-obligation identity space exhausted")
             }
+            Self::Model(error) => write!(formatter, "contract model error: {error}"),
         }
     }
 }
 
-impl Error for PreconditionAnalysisError {}
+impl Error for PreconditionAnalysisError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::ObligationIdentityExhausted => None,
+            Self::Model(error) => Some(error),
+        }
+    }
+}
 
 impl From<ContractModelError> for PreconditionAnalysisError {
     fn from(error: ContractModelError) -> Self {
         match error {
             ContractModelError::ObligationIdExhausted => Self::ObligationIdentityExhausted,
-            _ => Self::ObligationIdentityExhausted,
+            other => Self::Model(other),
         }
     }
 }
@@ -579,6 +589,10 @@ impl From<ContractModelError> for PreconditionAnalysisError {
 /// The caller must validate AST graph membership and source references before
 /// invoking this function. This function does not replace general expression
 /// validation, symbol resolution, or the normative effect checker.
+///
+/// # Errors
+///
+/// Returns a [`PreconditionAnalysisError`] when `allocate` fails.
 pub fn analyze_preconditions<S>(
     contract: &Contract,
     semantics: &S,
@@ -588,15 +602,14 @@ pub fn analyze_preconditions<S>(
 where
     S: PreconditionSemantics + ?Sized,
 {
-    let mut clauses = contract
+    let clauses = contract
         .clauses()
         .iter()
-        .filter(|clause| clause.kind() == &ContractKind::Precondition)
-        .peekable();
+        .filter(|clause| clause.kind() == &ContractKind::Precondition);
 
     let mut reports = Vec::new();
 
-    while let Some(clause) = clauses.next() {
+    for clause in clauses {
         if options
             .max_preconditions
             .is_some_and(|maximum| reports.len() >= maximum)
@@ -644,6 +657,10 @@ where
     })
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 fn classify_assessment(
     assessment: &PredicateAnalysis,
 ) -> (
@@ -1085,7 +1102,7 @@ mod tests {
             .clauses()
             .iter()
             .filter(|clause| clause.kind() == &ContractKind::Precondition)
-            .map(|clause| clause.source_node())
+            .map(super::super::model::ContractClause::source_node)
             .collect();
 
         let actual: Vec<NodeId> = result

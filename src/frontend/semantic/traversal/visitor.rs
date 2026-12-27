@@ -126,12 +126,20 @@ pub trait SemanticVisitor {
     /// Return [`VisitControl::Continue`] to visit children,
     /// [`VisitControl::SkipChildren`] to skip children, or
     /// [`VisitControl::Stop`] to stop successfully.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot enter the semantic.
     fn enter_semantic(&mut self, node: &Node, depth: usize) -> Result<VisitControl, Self::Error>;
 
     /// Called after the permitted descendants of a node have completed.
     ///
     /// The canonical walker controls whether this callback occurs after
     /// cancellation, early termination, or an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot leave the semantic.
     fn exit_semantic(&mut self, node: &Node, depth: usize) -> Result<(), Self::Error>;
 
     /// Indicates whether the visitor requests traversal cancellation.
@@ -173,7 +181,7 @@ impl<V> SemanticVisitorAdapter<V> {
 
     /// Mutably borrows the wrapped semantic visitor.
     #[inline]
-    pub fn visitor_mut(&mut self) -> &mut V {
+    pub const fn visitor_mut(&mut self) -> &mut V {
         &mut self.visitor
     }
 

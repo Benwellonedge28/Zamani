@@ -43,7 +43,7 @@
 //! - The public contract-module schema identifier.
 //! - The dependency boundary between shared contract data and analyses.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source grammar, parsing, or AST construction.
 //! - A competing semantic AST or semantic type system.

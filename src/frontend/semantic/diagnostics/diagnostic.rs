@@ -335,14 +335,14 @@ pub enum DiagnosticValue {
     Integer(i128),
     Unsigned(u128),
     Text(String),
-    Sequence(Vec<DiagnosticValue>),
-    Object(BTreeMap<String, DiagnosticValue>),
+    Sequence(Vec<Self>),
+    Object(BTreeMap<String, Self>),
 }
 
 impl DiagnosticValue {
     /// Construct an ordered metadata object.
     #[must_use]
-    pub fn object() -> Self {
+    pub const fn object() -> Self {
         Self::Object(BTreeMap::new())
     }
 
@@ -351,11 +351,7 @@ impl DiagnosticValue {
     /// Returns the previous value when the key was already present. For a
     /// non-object value, the method returns the supplied value unchanged and
     /// does not silently convert the metadata shape.
-    pub fn insert(
-        &mut self,
-        key: impl Into<String>,
-        value: DiagnosticValue,
-    ) -> Option<DiagnosticValue> {
+    pub fn insert(&mut self, key: impl Into<String>, value: Self) -> Option<Self> {
         match self {
             Self::Object(entries) => entries.insert(key.into(), value),
             _ => None,
@@ -364,7 +360,7 @@ impl DiagnosticValue {
 
     /// Get an object field.
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&DiagnosticValue> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Object(entries) => entries.get(key),
             _ => None,
@@ -513,7 +509,7 @@ impl FixIt {
 
     /// Whether this fix contains at least one edit.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.edits.is_empty()
     }
 }
@@ -551,16 +547,16 @@ impl Diagnostic {
     pub fn new(
         code: impl Into<DiagnosticCode>,
         phase: DiagnosticPhase,
-        category: DiagnosticCategory,
-        severity: DiagnosticSeverity,
+        category: impl Into<DiagnosticCategory>,
+        severity: impl Into<DiagnosticSeverity>,
         message: impl Into<String>,
         primary_span: Option<Span>,
     ) -> Self {
         Self {
             code: code.into(),
             phase,
-            category,
-            severity,
+            category: category.into(),
+            severity: severity.into(),
             message: message.into(),
             primary_span,
             labels: Vec::new(),
@@ -574,7 +570,7 @@ impl Diagnostic {
 
     /// Return the stable machine-readable code.
     #[must_use]
-    pub fn code(&self) -> &DiagnosticCode {
+    pub const fn code(&self) -> &DiagnosticCode {
         &self.code
     }
 
@@ -643,7 +639,7 @@ impl Diagnostic {
 
     /// Return the ordered machine-readable metadata map.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, DiagnosticValue> {
+    pub const fn metadata(&self) -> &BTreeMap<String, DiagnosticValue> {
         &self.metadata
     }
 
@@ -758,16 +754,17 @@ impl Diagnostic {
     }
 }
 
-fn diagnostic_ordering_key(
-    diagnostic: &Diagnostic,
-) -> (
+/// Fields compared, in order, when sorting diagnostics deterministically.
+type DiagnosticOrderingKey<'a> = (
     Option<(u64, u64, u64)>,
-    &DiagnosticPhase,
+    &'a DiagnosticPhase,
     DiagnosticSeverity,
-    &DiagnosticCode,
-    &DiagnosticCategory,
-    &str,
-) {
+    &'a DiagnosticCode,
+    &'a DiagnosticCategory,
+    &'a str,
+);
+
+fn diagnostic_ordering_key(diagnostic: &Diagnostic) -> DiagnosticOrderingKey<'_> {
     let source_location = diagnostic
         .primary_span
         .map(|span| (span.source().as_raw(), span.start_raw(), span.end_raw()));
@@ -844,14 +841,14 @@ mod tests {
     use super::*;
 
     fn span(start: u64, end: u64) -> Span {
-        use crate::frontend::ast::node::source::source_id::SourceId;
-        use crate::frontend::ast::node::source::span::SourceOffset;
+        use crate::frontend::ast::node::source::span::{SourceId, SourceOffset};
 
         Span::new(
             SourceId::from_raw(1),
             SourceOffset::from_raw(start),
             SourceOffset::from_raw(end),
         )
+        .expect("test spans are ordered")
     }
 
     fn diagnostic(code: &str, severity: DiagnosticSeverity, location: Option<Span>) -> Diagnostic {

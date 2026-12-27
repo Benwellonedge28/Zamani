@@ -141,6 +141,10 @@ impl DeclarationKind {
     /// Identifier normalization and the set of registered categories remain
     /// the responsibility of the language specification and extension
     /// registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -207,6 +211,10 @@ impl DeclarationVisibility {
     ///
     /// The restriction must be nonempty. Its syntax and meaning are validated
     /// by the adapter and the language-specific visibility checker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] in these cases: a restricted visibility marker was empty.
     pub fn restricted(restriction: impl Into<String>) -> Result<Self, DeclarationMetadataError> {
         let restriction = restriction.into();
 
@@ -234,7 +242,7 @@ pub struct DeclarationMetadata {
 impl DeclarationMetadata {
     /// Construct metadata for one canonical AST declaration.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         node_id: NodeId,
         span: Span,
         kind: DeclarationKind,
@@ -300,6 +308,14 @@ impl<Id> DeclarationSpec<Id> {
     /// This validates only the fields owned by the collection boundary.
     /// Declaration-specific syntax and semantic validity remain the
     /// responsibility of the canonical AST validator and semantic passes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] when the declaration name is empty.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a required field of the declaration record"
+    )]
     pub fn new(
         id: Id,
         node_id: NodeId,
@@ -545,7 +561,7 @@ pub struct DeclarationCollectionReport<Id> {
 }
 
 impl<Id> DeclarationCollectionReport<Id> {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             outcomes: Vec::new(),
             registered: 0,
@@ -601,7 +617,10 @@ pub struct DeclarationCollector<Id> {
     seen_nodes: BTreeMap<NodeId, Id>,
 }
 
-impl<Id> Default for DeclarationCollector<Id> {
+impl<Id> Default for DeclarationCollector<Id>
+where
+    Id: Clone + Ord,
+{
     fn default() -> Self {
         Self::new()
     }
@@ -613,7 +632,7 @@ where
 {
     /// Create a collector for one declaration-collection pass.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             seen_nodes: BTreeMap::new(),
         }

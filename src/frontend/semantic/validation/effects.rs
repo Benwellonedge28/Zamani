@@ -153,7 +153,7 @@ impl<'a> EffectValidationRequest<'a> {
     /// Declaration compatibility and authorization are opt-in. The default
     /// checking policy is strict: unmatched inferred effects are rejected.
     #[must_use]
-    pub fn new(actual: &'a EffectRow) -> Self {
+    pub const fn new(actual: &'a EffectRow) -> Self {
         Self {
             actual,
             declared: None,
@@ -230,7 +230,7 @@ pub struct EffectValidationReport {
 }
 
 impl EffectValidationReport {
-    fn new(
+    const fn new(
         declaration: Option<EffectCheckReport>,
         authorization: Option<EffectAuthorizationReport>,
     ) -> Self {
@@ -242,13 +242,13 @@ impl EffectValidationReport {
 
     /// Returns the declaration-compatibility report, if requested.
     #[must_use]
-    pub fn declaration_report(&self) -> Option<&EffectCheckReport> {
+    pub const fn declaration_report(&self) -> Option<&EffectCheckReport> {
         self.declaration.as_ref()
     }
 
     /// Returns the authorization report, if requested.
     #[must_use]
-    pub fn authorization_report(&self) -> Option<&EffectAuthorizationReport> {
+    pub const fn authorization_report(&self) -> Option<&EffectAuthorizationReport> {
         self.authorization.as_ref()
     }
 
@@ -419,6 +419,10 @@ pub fn validate_effects(
 ///
 /// This convenience function uses the strict default compatibility policy.
 /// It does not perform authorization.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] when it breaks one of its structural invariants.
 pub fn validate_effect_declaration(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -431,6 +435,10 @@ pub fn validate_effect_declaration(
 /// A relation provider must be based on validated semantic relationships.
 /// Namespace prefixes or naming conventions must not be treated as implicit
 /// subtyping.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] when it breaks one of its structural invariants.
 pub fn validate_effect_declaration_with<R>(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -464,10 +472,11 @@ mod tests {
 
     fn allow_policy(effect: &EffectInstance) -> EffectAuthorizationPolicy {
         let mut policy = EffectAuthorizationPolicy::new();
-        let rule = AuthorizationRule::allow(
+        let rule = AuthorizationRule::new(
+            AuthorizationDecision::Allow,
             "test-policy",
             None,
-            Some("explicitly allowed by test policy"),
+            Some("explicitly allowed by test policy".to_owned()),
         )
         .expect("test authorization rule must be valid");
 

@@ -329,8 +329,29 @@ fn parameter_type_compatibility_is_delegated_to_the_shared_type_service() -> Tes
         name: Some("angle".to_owned()),
     });
 
-    let report = validator.validate(&[call], &TestContext::default());
+    // The shared type service decides compatibility; here it says that
+    // text is not an angle, and the validator must report what it was told.
+    let mut context = TestContext::default();
+    context
+        .incompatible_type_pairs
+        .insert((ty("angle"), ty("text")));
+
+    let report = validator.validate(&[call], &context);
     assert!(has_rule(&report, "QSEM0102"));
+
+    let accepted = validator.validate(
+        &[{
+            let mut call = invocation("typed");
+            call.arguments.push(ResolvedArgument {
+                node: node(3),
+                ty: ty("text"),
+                name: Some("angle".to_owned()),
+            });
+            call
+        }],
+        &TestContext::default(),
+    );
+    assert!(!has_rule(&accepted, "QSEM0102"));
     Ok(())
 }
 
@@ -482,7 +503,13 @@ fn validates_result_count_and_result_types() -> TestResult {
         ty: ty("text"),
     });
 
-    let report = validator.validate(&[mismatched], &TestContext::default());
+    // The shared type service reports that text is not a measurement result.
+    let mut context = TestContext::default();
+    context
+        .incompatible_type_pairs
+        .insert((ty("measurement-result"), ty("text")));
+
+    let report = validator.validate(&[mismatched], &context);
     assert!(has_rule(&report, "QSEM0502"));
     Ok(())
 }
@@ -602,7 +629,7 @@ fn reports_denied_effects_through_the_shared_context() -> TestResult {
 #[test]
 fn rejects_malformed_operation_contract_metadata() {
     let mut operation = contract("bad_metadata");
-    operation.allowed_modifiers.insert("".to_owned());
+    operation.allowed_modifiers.insert(String::new());
 
     assert!(matches!(
         validator([operation]),
@@ -714,4 +741,52 @@ fn grammar_resource_contract_does_not_turn_capacity_into_source_validity() {
     assert!(RESOURCES.contains("WHAT THE PROGRAM REQUIRES"));
     assert!(RESOURCES.contains("Actual feasibility is determined downstream"));
     assert!(RESOURCES.contains("MAX_QUBITS"));
+}
+
+#[test]
+fn named_arguments_bind_by_name_and_report_unknown_or_repeated_names() -> TestResult {
+    let mut operation = contract("rotate");
+    operation.parameters = vec![
+        ParameterContract {
+            name: Some("angle".to_owned()),
+            expected_type: ty("angle"),
+            optional: false,
+        },
+        ParameterContract {
+            name: Some("precision".to_owned()),
+            expected_type: ty("precision"),
+            optional: true,
+        },
+    ];
+    let validator = validator([operation])?;
+
+    let argument = |id: u64, name: &str, kind: &str| ResolvedArgument {
+        node: node(id),
+        ty: ty(kind),
+        name: Some(name.to_owned()),
+    };
+
+    // Named arguments may come in any order.
+    let mut reordered = invocation("rotate");
+    reordered.arguments = vec![
+        argument(3, "precision", "precision"),
+        argument(4, "angle", "angle"),
+    ];
+    assert!(validator
+        .validate(&[reordered], &TestContext::default())
+        .is_valid());
+
+    let mut unknown = invocation("rotate");
+    unknown.arguments = vec![
+        argument(3, "angle", "angle"),
+        argument(4, "speed", "precision"),
+    ];
+    let report = validator.validate(&[unknown], &TestContext::default());
+    assert!(has_rule(&report, "QSEM0103"));
+
+    let mut repeated = invocation("rotate");
+    repeated.arguments = vec![argument(3, "angle", "angle"), argument(4, "angle", "angle")];
+    let report = validator.validate(&[repeated], &TestContext::default());
+    assert!(has_rule(&report, "QSEM0103"));
+    Ok(())
 }

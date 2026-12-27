@@ -178,43 +178,51 @@ impl InvalidationPlan {
     }
 
     /// Explicitly changed nodes, in deterministic order.
-    pub fn changed_nodes(&self) -> &BTreeSet<NodeId> {
+    #[must_use]
+    pub const fn changed_nodes(&self) -> &BTreeSet<NodeId> {
         &self.changed
     }
 
     /// All nodes that must be invalidated, including transitive dependents.
-    pub fn affected_nodes(&self) -> &BTreeSet<NodeId> {
+    #[must_use]
+    pub const fn affected_nodes(&self) -> &BTreeSet<NodeId> {
         &self.affected
     }
 
     /// Nodes in deterministic prerequisite-first recomputation order.
     ///
     /// Every affected node appears exactly once.
+    #[must_use]
     pub fn recompute_order(&self) -> &[NodeId] {
         &self.recompute_order
     }
 
     /// Number of distinct explicitly changed nodes.
+    #[must_use]
     pub fn changed_count(&self) -> usize {
         self.changed.len()
     }
 
     /// Number of affected nodes.
+    #[must_use]
     pub fn affected_count(&self) -> usize {
         self.affected.len()
     }
 
     /// Whether no nodes need invalidation or recomputation.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.affected.is_empty()
     }
 
     /// Whether a node belongs to the invalidation closure.
+    #[must_use]
     pub fn affects(&self, node: NodeId) -> bool {
         self.affected.contains(&node)
     }
 
     /// Whether a node was explicitly supplied as changed.
+    #[must_use]
     pub fn was_changed(&self, node: NodeId) -> bool {
         self.changed.contains(&node)
     }
@@ -277,6 +285,10 @@ impl From<DependencyGraphError> for InvalidationError {
 /// prefer a function over `InvalidationPlan::build`.
 ///
 /// The graph is borrowed immutably and is never modified.
+///
+/// # Errors
+///
+/// Returns an [`InvalidationError`] when a changed node is unknown to the dependency graph or a limit is reached.
 pub fn plan_invalidation<I>(
     graph: &DependencyGraph,
     changed_nodes: I,

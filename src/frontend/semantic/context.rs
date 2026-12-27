@@ -43,7 +43,7 @@
 //! - Construction-time validation of the context boundary.
 //! - Read-only access to these shared services.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source text, tokens, AST nodes, source spans, or source maps.
 //! - Symbol tables, declaration resolution, or scope mutation.
@@ -277,6 +277,10 @@ pub trait SemanticExtensionCatalog: fmt::Debug + Send + Sync {
     /// The default implementation accepts the snapshot. Production
     /// registries should override this method when they enforce extension
     /// stability, compatibility, or activation rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when it breaks one of its structural invariants.
     fn validate_policy(&self, _policy: ExtensionPolicy) -> Result<(), String> {
         Ok(())
     }

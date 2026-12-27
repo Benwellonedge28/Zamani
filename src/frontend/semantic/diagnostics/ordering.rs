@@ -288,7 +288,7 @@ fn compare_values(left: &DiagnosticValue, right: &DiagnosticValue) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::source::source_id::SourceId;
+    use crate::frontend::ast::node::source::span::SourceId;
     use crate::frontend::ast::node::source::span::SourceOffset;
     use crate::frontend::semantic::diagnostics::diagnostic::{
         DiagnosticCategory, DiagnosticPhase, DiagnosticSeverity,
@@ -350,7 +350,7 @@ mod tests {
         let base = diagnostic("ZM-SEM-TYPE-001", "mismatch", Some(span(1, 4, 8)));
 
         let with_note = base.clone().with_note("additional context");
-        let with_help = base.clone().with_help("consider an explicit conversion");
+        let with_help = base.with_help("consider an explicit conversion");
 
         let mut first = vec![with_note.clone(), with_help.clone()];
         let mut second = vec![with_help, with_note];

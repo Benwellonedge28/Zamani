@@ -60,7 +60,6 @@
 //! - AST resolver and parser-to-semantic integration tests also pass.
 
 use crate::frontend::semantic::types::{
-    aliases,
     coercions::{
         CoercionContext, CoercionDecision, CoercionProperties, CoercionRegistry, CoercionSite,
         ExactTypeRule,
@@ -699,7 +698,7 @@ fn type_constraints_start_unresolved_and_cannot_certify_validity() {
                 left: named_type("module::Left"),
                 right: named_type("module::Right"),
             },
-            Some("types.rs test"),
+            Some("types.rs test".to_owned()),
         )
         .expect("well-formed constraint should be recorded");
 
@@ -727,7 +726,7 @@ fn symbolic_type_obligations_remain_unresolved_until_proven() {
                     Cardinality::Symbolic(TypeLevelValue::Parameter(SemanticName::new("M"))),
                 ),
             },
-            Some("symbolic array equality"),
+            Some("symbolic array equality".to_owned()),
         )
         .expect("symbolic type obligation should be recorded");
 

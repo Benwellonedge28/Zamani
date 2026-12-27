@@ -35,7 +35,7 @@
 //! - Pipeline failure propagation.
 //! - The distinction between orchestration completion and semantic validity.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source syntax, tokens, parsing, AST definitions, or AST conversion.
 //! - Name resolution, symbol storage, type inference, or type compatibility.
@@ -116,12 +116,11 @@
 use core::fmt;
 use core::num::NonZeroU64;
 use std::error::Error;
-use std::sync::Arc;
 
-use super::config::{SemanticConfig, WorkBudget};
+use super::config::WorkBudget;
 use super::context::SemanticContext;
 use super::session::{
-    SemanticSession, SemanticSessionContext, SessionError, SessionPolicySnapshot, SessionStatus,
+    SemanticSession, SemanticSessionContext, SessionError, SessionPolicySnapshot,
 };
 
 /// Connect the immutable semantic context to the session's policy contract.
@@ -237,6 +236,10 @@ pub trait SemanticPass<A, S, D>: Send + Sync {
     /// A source-level semantic error is not automatically a pass failure:
     /// recoverable errors should be recorded as diagnostics so later
     /// independent passes can continue safely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassFailure`] when the pass cannot complete; source-level errors are diagnostics, not failures.
     fn run(
         &self,
         ast: &A,
@@ -519,8 +522,11 @@ mod tests {
     use super::*;
     use crate::frontend::semantic::config::{SemanticConfig, SemanticLimits};
     use crate::frontend::semantic::context::SemanticContext;
-    use crate::frontend::semantic::session::{SemanticSession, SessionPolicySnapshot};
+    use crate::frontend::semantic::session::{
+        SemanticSession, SessionPolicySnapshot, SessionStatus,
+    };
     use core::num::NonZeroUsize;
+    use std::sync::Arc;
 
     struct RecordingPass {
         id: &'static str,
@@ -596,21 +602,20 @@ mod tests {
     fn registration_rejects_duplicate_ids() {
         let mut pipeline = SemanticPipeline::<u8, Vec<&'static str>, String>::new();
 
-        for _ in 0..2 {
-            let result = pipeline.register_pass(RecordingPass {
-                id: "same",
-                dependencies: &[],
-            });
+        let first = pipeline.register_pass(RecordingPass {
+            id: "same",
+            dependencies: &[],
+        });
+        assert!(first.is_ok());
 
-            if pipeline.is_empty() {
-                assert!(result.is_ok());
-            } else {
-                assert_eq!(
-                    result,
-                    Err(PipelineBuildError::DuplicatePassId { pass_id: "same" })
-                );
-            }
-        }
+        let second = pipeline.register_pass(RecordingPass {
+            id: "same",
+            dependencies: &[],
+        });
+        assert_eq!(
+            second,
+            Err(PipelineBuildError::DuplicatePassId { pass_id: "same" })
+        );
     }
 
     #[test]

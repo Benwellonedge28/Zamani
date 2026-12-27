@@ -28,11 +28,11 @@
 //! # OWNERSHIP
 //!
 //! This module owns:
-//! - SemanticService and its public invocation contract;
-//! - SemanticResult and SemanticStatus;
+//! - `SemanticService` and its public invocation contract;
+//! - `SemanticResult` and `SemanticStatus`;
 //! - validity gates for completed results;
-//! - SemanticDiagnostic and SemanticModelState contracts;
-//! - SemanticApiError.
+//! - `SemanticDiagnostic` and `SemanticModelState` contracts;
+//! - `SemanticApiError`.
 //!
 //! It does not own parsing, AST storage, name resolution, type inference,
 //! effect checking, capability checking, resource planning, domain rules,
@@ -177,7 +177,7 @@ impl<M, D> SemanticResult<M, D> {
     ///
     /// The constructor does not certify model validity.
     #[must_use]
-    pub fn from_parts(status: SemanticStatus, model: Option<M>, diagnostics: Vec<D>) -> Self {
+    pub const fn from_parts(status: SemanticStatus, model: Option<M>, diagnostics: Vec<D>) -> Self {
         Self::from_parts_with_diagnostic_completeness(status, model, diagnostics, true)
     }
 
@@ -186,7 +186,7 @@ impl<M, D> SemanticResult<M, D> {
     /// A caller must set `diagnostics_complete` to false whenever the
     /// diagnostic collection may omit correctness-relevant diagnostics.
     #[must_use]
-    pub fn from_parts_with_diagnostic_completeness(
+    pub const fn from_parts_with_diagnostic_completeness(
         status: SemanticStatus,
         model: Option<M>,
         diagnostics: Vec<D>,
@@ -205,25 +205,25 @@ impl<M, D> SemanticResult<M, D> {
     /// The model must still independently establish completion and validity
     /// before `is_valid()` can return true.
     #[must_use]
-    pub fn complete(model: M, diagnostics: Vec<D>) -> Self {
+    pub const fn complete(model: M, diagnostics: Vec<D>) -> Self {
         Self::from_parts(SemanticStatus::Complete, Some(model), diagnostics)
     }
 
     /// Construct a result with partial analysis facts.
     #[must_use]
-    pub fn incomplete(model: Option<M>, diagnostics: Vec<D>) -> Self {
+    pub const fn incomplete(model: Option<M>, diagnostics: Vec<D>) -> Self {
         Self::from_parts(SemanticStatus::Incomplete, model, diagnostics)
     }
 
     /// Construct a result after deliberate cancellation or abortion.
     #[must_use]
-    pub fn aborted(model: Option<M>, diagnostics: Vec<D>) -> Self {
+    pub const fn aborted(model: Option<M>, diagnostics: Vec<D>) -> Self {
         Self::from_parts(SemanticStatus::Aborted, model, diagnostics)
     }
 
     /// Construct a result after an internal or integration failure.
     #[must_use]
-    pub fn failed(model: Option<M>, diagnostics: Vec<D>) -> Self {
+    pub const fn failed(model: Option<M>, diagnostics: Vec<D>) -> Self {
         Self::from_parts(SemanticStatus::Failed, model, diagnostics)
     }
 
@@ -243,7 +243,7 @@ impl<M, D> SemanticResult<M, D> {
     ///
     /// A model in an incomplete, aborted, or failed result is partial.
     #[must_use]
-    pub fn model(&self) -> Option<&M> {
+    pub const fn model(&self) -> Option<&M> {
         self.model.as_ref()
     }
 
@@ -276,7 +276,7 @@ impl<M, D> SemanticResult<M, D> {
 
     /// Number of retained diagnostics.
     #[must_use]
-    pub fn diagnostic_count(&self) -> usize {
+    pub const fn diagnostic_count(&self) -> usize {
         self.diagnostics.len()
     }
 
@@ -355,6 +355,10 @@ pub trait SemanticService {
     /// policy, budget consistency, and other cross-field invariants here.
     /// The default is suitable only when the options type has no additional
     /// validation requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when it breaks one of its structural invariants.
     fn validate_options(&self, _options: &Self::Options) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -368,6 +372,10 @@ pub trait SemanticService {
     /// Source-level errors belong in structured diagnostics. The returned
     /// status must be incomplete, aborted, or failed when the corresponding
     /// condition occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the service cannot run the analysis at all.
     fn analyze_program(
         &self,
         program: &Program,
@@ -380,11 +388,12 @@ pub trait SemanticService {
 /// Validates the canonical program root and service options before delegating
 /// to the configured service. Root validation is not a substitute for
 /// validating all reachable AST nodes through the authoritative AST storage.
-pub fn analyze<S>(
-    service: &S,
-    program: &Program,
-    options: &S::Options,
-) -> Result<SemanticResult<S::Model, S::Diagnostic>, SemanticApiError<S::Error>>
+///
+/// # Errors
+///
+/// Returns a [`SemanticApiError`] when the program fails structural
+/// validation, or when the service rejects the options or cannot run.
+pub fn analyze<S>(service: &S, program: &Program, options: &S::Options) -> AnalysisOutcome<S>
 where
     S: SemanticService + ?Sized,
 {
@@ -405,6 +414,12 @@ where
 ///
 /// Ordinary source-language errors should be represented as diagnostics
 /// inside `SemanticResult`, not as API errors.
+/// What [`analyze`] returns for a service `S`.
+pub type AnalysisOutcome<S> = Result<
+    SemanticResult<<S as SemanticService>::Model, <S as SemanticService>::Diagnostic>,
+    SemanticApiError<<S as SemanticService>::Error>,
+>;
+
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum SemanticApiError<E> {

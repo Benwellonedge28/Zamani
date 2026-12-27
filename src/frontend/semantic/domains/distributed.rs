@@ -1,4 +1,3 @@
-
 /*!
 PURPOSE
     Validate target-independent semantics for distributed computations in Zamani.
@@ -61,7 +60,7 @@ FREEZE CRITERIA
 
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// An extensible, qualified identifier.
@@ -75,10 +74,10 @@ pub struct QualifiedId {
 }
 
 impl QualifiedId {
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, ModelError> {
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input is empty, malformed or out of range.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Result<Self, ModelError> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -92,10 +91,12 @@ impl QualifiedId {
         Ok(Self { namespace, name })
     }
 
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -115,6 +116,9 @@ impl fmt::Display for QualifiedId {
 pub struct DistributedId(String);
 
 impl DistributedId {
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input is empty, malformed or out of range.
     pub fn new(value: impl Into<String>) -> Result<Self, ModelError> {
         let value = value.into();
         if value.trim().is_empty() {
@@ -123,6 +127,7 @@ impl DistributedId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -146,7 +151,8 @@ pub struct SourceOrigin {
 }
 
 impl SourceOrigin {
-    pub fn new(source: Option<String>, node_id: Option<String>) -> Self {
+    #[must_use]
+    pub const fn new(source: Option<String>, node_id: Option<String>) -> Self {
         Self { source, node_id }
     }
 }
@@ -159,24 +165,32 @@ impl SourceOrigin {
 pub enum SymbolicExpr {
     Known(u128),
     Symbol(DistributedId),
-    Add(Box<SymbolicExpr>, Box<SymbolicExpr>),
-    Multiply(Box<SymbolicExpr>, Box<SymbolicExpr>),
+    Add(Box<Self>, Box<Self>),
+    Multiply(Box<Self>, Box<Self>),
     Unknown,
 }
 
+impl core::ops::Add for SymbolicExpr {
+    type Output = Self;
+
+    /// Builds the symbolic sum of two expressions.
+    fn add(self, rhs: Self) -> Self {
+        Self::Add(Box::new(self), Box::new(rhs))
+    }
+}
+
 impl SymbolicExpr {
-    pub fn known(value: u128) -> Self {
+    #[must_use]
+    pub const fn known(value: u128) -> Self {
         Self::Known(value)
     }
 
-    pub fn symbol(id: DistributedId) -> Self {
+    #[must_use]
+    pub const fn symbol(id: DistributedId) -> Self {
         Self::Symbol(id)
     }
 
-    pub fn add(lhs: Self, rhs: Self) -> Self {
-        Self::Add(Box::new(lhs), Box::new(rhs))
-    }
-
+    #[must_use]
     pub fn multiply(lhs: Self, rhs: Self) -> Self {
         Self::Multiply(Box::new(lhs), Box::new(rhs))
     }
@@ -211,20 +225,16 @@ impl SymbolicExpr {
                     }
                 },
                 Frame::CombineAdd | Frame::CombineMultiply => {
-                    let rhs = match values.pop() {
-                        Some(value) => value,
-                        None => return SymbolicValue::Unknown,
+                    let Some(rhs) = values.pop() else {
+                        return SymbolicValue::Unknown;
                     };
-                    let lhs = match values.pop() {
-                        Some(value) => value,
-                        None => return SymbolicValue::Unknown,
+                    let Some(lhs) = values.pop() else {
+                        return SymbolicValue::Unknown;
                     };
 
                     let combined = match frame {
                         Frame::CombineAdd => combine_values(lhs, rhs, u128::checked_add),
-                        Frame::CombineMultiply => {
-                            combine_values(lhs, rhs, u128::checked_mul)
-                        }
+                        Frame::CombineMultiply => combine_values(lhs, rhs, u128::checked_mul),
                         Frame::Visit(_) => unreachable!("visit frames are handled above"),
                     };
                     values.push(combined);
@@ -245,11 +255,11 @@ fn combine_values(
     rhs: SymbolicValue,
     operation: fn(u128, u128) -> Option<u128>,
 ) -> SymbolicValue {
-    use SymbolicValue::*;
+    use SymbolicValue::{Known, Overflow, Symbolic, Unknown};
 
     match (lhs, rhs) {
         (Overflow, _) | (_, Overflow) => Overflow,
-        (Known(a), Known(b)) => operation(a, b).map(Known).unwrap_or(Overflow),
+        (Known(a), Known(b)) => operation(a, b).map_or(Overflow, Known),
         (Unknown, _) | (_, Unknown) => Unknown,
         (Symbolic, _) | (_, Symbolic) => Symbolic,
     }
@@ -278,12 +288,8 @@ impl fmt::Display for ModelError {
             Self::EmptyIdentifierNamespace => {
                 f.write_str("qualified identifier namespace must not be empty")
             }
-            Self::EmptyIdentifierName => {
-                f.write_str("qualified identifier name must not be empty")
-            }
-            Self::EmptyDistributedId => {
-                f.write_str("distributed identifier must not be empty")
-            }
+            Self::EmptyIdentifierName => f.write_str("qualified identifier name must not be empty"),
+            Self::EmptyDistributedId => f.write_str("distributed identifier must not be empty"),
         }
     }
 }
@@ -512,8 +518,9 @@ pub trait DistributedSemanticContext {
     fn validate_communication(&self, _communication: &Communication) -> ContextStatus {
         ContextStatus::Incomplete {
             code: "DIST-CONTEXT-COMMUNICATION".to_owned(),
-            message: "communication semantics have not been checked by the shared semantic services"
-                .to_owned(),
+            message:
+                "communication semantics have not been checked by the shared semantic services"
+                    .to_owned(),
         }
     }
 
@@ -543,9 +550,7 @@ pub trait DistributedSemanticContext {
     fn dependency_cycle_is_forbidden(&self, dependency: &Dependency) -> Option<bool> {
         match dependency.kind {
             DependencyKind::Feedback => Some(false),
-            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => {
-                Some(true)
-            }
+            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => Some(true),
             DependencyKind::Custom => {
                 let _ = dependency;
                 None
@@ -562,10 +567,12 @@ pub struct DistributedValidationReport {
 }
 
 impl DistributedValidationReport {
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.complete && !self.issues.iter().any(|i| i.severity == Severity::Error)
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.issues.iter().any(|i| i.severity == Severity::Error)
     }
@@ -616,6 +623,10 @@ impl DistributedValidationReport {
 /// This function does not decide whether a specific deployment can satisfy
 /// the declared requirements. That determination belongs to downstream target
 /// capability and feasibility analysis.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_distributed<C: DistributedSemanticContext>(
     program: &DistributedProgram,
     context: &C,
@@ -806,7 +817,10 @@ fn unique_participants<'a>(
             report.issues.push(DistributedIssue::error(
                 "DIST-DUPLICATE-PARTICIPANT",
                 Some(participant.id.clone()),
-                format!("participant '{}' is declared more than once", participant.id),
+                format!(
+                    "participant '{}' is declared more than once",
+                    participant.id
+                ),
                 participant.origin.clone(),
             ));
         } else {
@@ -828,7 +842,10 @@ fn unique_communications<'a>(
             report.issues.push(DistributedIssue::error(
                 "DIST-DUPLICATE-COMMUNICATION",
                 Some(communication.id.clone()),
-                format!("communication '{}' is declared more than once", communication.id),
+                format!(
+                    "communication '{}' is declared more than once",
+                    communication.id
+                ),
                 communication.origin.clone(),
             ));
         } else {
@@ -876,6 +893,10 @@ fn validate_symbolic_expr(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 fn validate_dependency_cycles<C: DistributedSemanticContext>(
     program: &DistributedProgram,
     context: &C,
@@ -885,8 +906,7 @@ fn validate_dependency_cycles<C: DistributedSemanticContext>(
     // Unknown custom cycle policy makes the result incomplete.
     let mut adjacency: BTreeMap<DistributedId, BTreeSet<DistributedId>> = BTreeMap::new();
     let mut indegree: BTreeMap<DistributedId, usize> = BTreeMap::new();
-    let mut edge_origin: BTreeMap<(DistributedId, DistributedId), SourceOrigin> =
-        BTreeMap::new();
+    let mut edge_origin: BTreeMap<(DistributedId, DistributedId), SourceOrigin> = BTreeMap::new();
 
     for participant in &program.participants {
         indegree.entry(participant.id.clone()).or_insert(0);
@@ -898,18 +918,15 @@ fn validate_dependency_cycles<C: DistributedSemanticContext>(
     }
 
     for dependency in &program.dependencies {
-        let forbidden = match context.dependency_cycle_is_forbidden(dependency) {
-            Some(value) => value,
-            None => {
-                report.complete = false;
-                report.issues.push(DistributedIssue::error(
-                    "DIST-CYCLE-POLICY-UNKNOWN",
-                    Some(dependency.from.clone()),
-                    "cycle policy for this custom dependency kind is not registered",
-                    dependency.origin.clone(),
-                ));
-                continue;
-            }
+        let Some(forbidden) = context.dependency_cycle_is_forbidden(dependency) else {
+            report.complete = false;
+            report.issues.push(DistributedIssue::error(
+                "DIST-CYCLE-POLICY-UNKNOWN",
+                Some(dependency.from.clone()),
+                "cycle policy for this custom dependency kind is not registered",
+                dependency.origin.clone(),
+            ));
+            continue;
         };
 
         if !forbidden {
@@ -925,17 +942,16 @@ fn validate_dependency_cycles<C: DistributedSemanticContext>(
         let outgoing = adjacency.entry(dependency.from.clone()).or_default();
         if outgoing.insert(dependency.to.clone()) {
             if let Some(count) = indegree.get_mut(&dependency.to) {
-                match count.checked_add(1) {
-                    Some(next) => *count = next,
-                    None => {
-                        report.complete = false;
-                        report.issues.push(DistributedIssue::error(
-                            "DIST-GRAPH-OVERFLOW",
-                            Some(dependency.to.clone()),
-                            "dependency graph indegree overflowed",
-                            dependency.origin.clone(),
-                        ));
-                    }
+                if let Some(next) = count.checked_add(1) {
+                    *count = next;
+                } else {
+                    report.complete = false;
+                    report.issues.push(DistributedIssue::error(
+                        "DIST-GRAPH-OVERFLOW",
+                        Some(dependency.to.clone()),
+                        "dependency graph indegree overflowed",
+                        dependency.origin.clone(),
+                    ));
                 }
             }
         }
@@ -955,18 +971,17 @@ fn validate_dependency_cycles<C: DistributedSemanticContext>(
     let mut processed = 0usize;
 
     while let Some(next) = ready.pop_first() {
-        processed = match processed.checked_add(1) {
-            Some(value) => value,
-            None => {
-                report.complete = false;
-                report.issues.push(DistributedIssue::error(
-                    "DIST-GRAPH-OVERFLOW",
-                    Some(next.clone()),
-                    "dependency graph traversal count overflowed",
-                    SourceOrigin::default(),
-                ));
-                return;
-            }
+        processed = if let Some(value) = processed.checked_add(1) {
+            value
+        } else {
+            report.complete = false;
+            report.issues.push(DistributedIssue::error(
+                "DIST-GRAPH-OVERFLOW",
+                Some(next.clone()),
+                "dependency graph traversal count overflowed",
+                SourceOrigin::default(),
+            ));
+            return;
         };
 
         if let Some(targets) = adjacency.get(&next) {
@@ -1087,19 +1102,13 @@ mod tests {
 
     #[test]
     fn symbolic_expressions_preserve_symbolic_values() {
-        let expr = SymbolicExpr::add(
-            SymbolicExpr::Known(4),
-            SymbolicExpr::symbol(id("worker_count")),
-        );
+        let expr = SymbolicExpr::Known(4) + SymbolicExpr::symbol(id("worker_count"));
         assert_eq!(expr.evaluate(), SymbolicValue::Symbolic);
     }
 
     #[test]
     fn symbolic_arithmetic_checks_overflow() {
-        let expr = SymbolicExpr::add(
-            SymbolicExpr::Known(u128::MAX),
-            SymbolicExpr::Known(1),
-        );
+        let expr = SymbolicExpr::Known(u128::MAX) + SymbolicExpr::Known(1);
         assert_eq!(expr.evaluate(), SymbolicValue::Overflow);
     }
 
@@ -1120,7 +1129,10 @@ mod tests {
 
         let report = validate_distributed(&program, &CompleteContext);
         assert!(report.has_errors());
-        assert!(report.issues.iter().any(|issue| issue.code == "DIST-UNKNOWN-ENDPOINT"));
+        assert!(report
+            .issues
+            .iter()
+            .any(|issue| issue.code == "DIST-UNKNOWN-ENDPOINT"));
     }
 
     #[test]

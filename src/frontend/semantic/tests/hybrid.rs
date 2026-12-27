@@ -826,7 +826,7 @@ fn diagnostics_are_deterministic_for_identical_inputs() {
 
     program.add_node(node(
         "consumer",
-        operation(classical.clone(), "consume"),
+        operation(classical, "consume"),
         vec![input("missing-a", None), input("missing-b", None)],
         Vec::new(),
     ));

@@ -43,7 +43,7 @@
 //! - The documented integration boundary between type-system components.
 //! - Module-surface and integration contract tests.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source syntax or AST construction.
 //! - Name, import, or declaration resolution.

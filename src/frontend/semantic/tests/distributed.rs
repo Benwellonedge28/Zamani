@@ -537,10 +537,7 @@ fn duplicate_dependency_edges_do_not_create_a_false_cycle() {
 
 #[test]
 fn symbolic_expression_keeps_unknown_values_symbolic() {
-    let expression = SymbolicExpr::add(
-        SymbolicExpr::known(4),
-        SymbolicExpr::symbol(id("worker_count")),
-    );
+    let expression = SymbolicExpr::known(4) + SymbolicExpr::symbol(id("worker_count"));
 
     assert_eq!(expression.evaluate(), SymbolicValue::Symbolic);
 }
@@ -554,7 +551,7 @@ fn known_symbolic_expression_can_be_evaluated() {
 
 #[test]
 fn checked_symbolic_arithmetic_reports_overflow() {
-    let addition = SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1));
+    let addition = SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1);
 
     let multiplication =
         SymbolicExpr::multiply(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(2));
@@ -587,7 +584,7 @@ fn overflowing_participant_cardinality_is_reported() {
     let program = DistributedProgram {
         participants: vec![participant_with_cardinality(
             "worker-pool",
-            SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1)),
+            SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1),
         )],
         ..DistributedProgram::default()
     };
@@ -647,7 +644,7 @@ fn retry_overflow_is_rejected() {
         failure_handling: vec![FailureHandling {
             subject: id("worker"),
             policy: FailurePolicy::Retry {
-                attempts: SymbolicExpr::add(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(1)),
+                attempts: (SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1)),
             },
             required_capabilities: BTreeSet::new(),
             effects: BTreeSet::new(),
@@ -963,6 +960,6 @@ fn canonical_parser_composition_root_exists() {
     let parser_root = include_str!("../../../../grammar/antlr/ZamaniParser.g4");
     let grammar_root = include_str!("../../../../grammar/Zamani.g4");
 
-    assert!(parser_root.contains("parser grammar ZamaniParser;"));
+    assert!(parser_root.contains("parser grammar ZamaniParserGrammar;"));
     assert!(grammar_root.contains("grammar/Zamani.g4"));
 }

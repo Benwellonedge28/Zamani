@@ -204,11 +204,19 @@ impl AuthorizationRule {
     }
 
     /// Creates an allow rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthorizationPolicyError`] when the policy ID is empty or malformed.
     pub fn allow(policy_id: impl Into<String>) -> Result<Self, AuthorizationPolicyError> {
         Self::new(AuthorizationDecision::Allow, policy_id, None, None)
     }
 
     /// Creates a deny rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthorizationPolicyError`] when the policy ID is empty or malformed.
     pub fn deny(policy_id: impl Into<String>) -> Result<Self, AuthorizationPolicyError> {
         Self::new(AuthorizationDecision::Deny, policy_id, None, None)
     }
@@ -415,8 +423,16 @@ impl EffectAuthorizationPolicy {
             })
             .or_else(|| kind_rule.filter(|rule| rule.decision() == AuthorizationDecision::Allow));
 
-        match selected {
-            Some(rule) => EffectAuthorizationRecord {
+        selected.map_or_else(
+            || EffectAuthorizationRecord {
+                effect: effect.clone(),
+                decision: AuthorizationDecision::Deny,
+                source: AuthorizationDecisionSource::DefaultDeny,
+                policy_id: None,
+                policy_revision: None,
+                rationale: Some("no applicable explicit allow rule exists".to_owned()),
+            },
+            |rule| EffectAuthorizationRecord {
                 effect: effect.clone(),
                 decision: rule.decision(),
                 source: if instance_rule.is_some_and(|candidate| core::ptr::eq(candidate, rule)) {
@@ -428,15 +444,7 @@ impl EffectAuthorizationPolicy {
                 policy_revision: rule.revision().map(str::to_owned),
                 rationale: rule.rationale().map(str::to_owned),
             },
-            None => EffectAuthorizationRecord {
-                effect: effect.clone(),
-                decision: AuthorizationDecision::Deny,
-                source: AuthorizationDecisionSource::DefaultDeny,
-                policy_id: None,
-                policy_revision: None,
-                rationale: Some("no applicable explicit allow rule exists".to_owned()),
-            },
-        }
+        )
     }
 }
 
@@ -471,7 +479,7 @@ pub struct EffectAuthorizationRecord {
 impl EffectAuthorizationRecord {
     /// Returns the effect that was evaluated.
     #[must_use]
-    pub fn effect(&self) -> &EffectInstance {
+    pub const fn effect(&self) -> &EffectInstance {
         &self.effect
     }
 
@@ -556,7 +564,7 @@ impl EffectAuthorizationReport {
     /// Returns whether authorization is incomplete because an effect-row
     /// variable has not been resolved.
     #[must_use]
-    pub fn has_unresolved_variables(&self) -> bool {
+    pub const fn has_unresolved_variables(&self) -> bool {
         !self.unresolved_variables.is_empty()
     }
 
@@ -571,7 +579,7 @@ impl EffectAuthorizationReport {
 
     /// Returns the number of concrete effects evaluated.
     #[must_use]
-    pub fn evaluated_count(&self) -> usize {
+    pub const fn evaluated_count(&self) -> usize {
         self.decisions.len()
     }
 }

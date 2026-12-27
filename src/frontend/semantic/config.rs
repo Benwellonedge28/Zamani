@@ -44,7 +44,7 @@
 //! - Explicit, configurable semantic-analysis work budgets.
 //! - Configuration validation and builder-style updates.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - AST, source spans, tokens, or source maps.
 //! - Symbol tables, type representations, or inference algorithms.
@@ -639,7 +639,11 @@ impl SemanticConfig {
     /// The current configuration is intentionally constructed through
     /// invariant-preserving values, so this function is a stable integration
     /// point for future cross-field checks.
-    pub fn validate(&self) -> Result<(), ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when it breaks one of its structural invariants.
+    pub const fn validate(&self) -> Result<(), ConfigError> {
         // Registry-dependent checks must not be guessed here.
         // In particular, an experimental policy is not itself an error:
         // whether it is enabled depends on the caller and implementation.

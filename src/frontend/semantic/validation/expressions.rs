@@ -77,6 +77,7 @@ pub struct SourceLocation {
 impl SourceLocation {
     /// Returns whether the location has a non-empty source identity and
     /// ordered, half-open byte offsets.
+    #[must_use]
     pub fn is_well_formed(&self) -> bool {
         !self.source_id.trim().is_empty() && self.start <= self.end
     }
@@ -223,18 +224,22 @@ pub struct ExpressionValidationResult {
 }
 
 impl ExpressionValidationResult {
-    pub fn has_errors(&self) -> bool {
+    #[must_use]
+    pub const fn has_errors(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 
-    pub fn is_complete(&self) -> bool {
+    #[must_use]
+    pub const fn is_complete(&self) -> bool {
         self.complete
     }
 
+    #[must_use]
     pub fn type_of(&self, id: &ExpressionId) -> Option<&TypeRef> {
         self.types.get(id)
     }
 
+    #[must_use]
     pub fn status_of(&self, id: &ExpressionId) -> Option<&ExpressionStatus> {
         self.statuses.get(id)
     }
@@ -264,6 +269,10 @@ impl ExpressionValidationResult {
 /// No fixed graph-size limit is imposed here. A semantic session handling
 /// untrusted or exceptionally large inputs should enforce configurable work,
 /// memory, cancellation, or diagnostic budgets around this call.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_expressions<P, T>(provider: &P, type_checker: &T) -> ExpressionValidationResult
 where
     P: ExpressionProvider,
@@ -329,27 +338,28 @@ where
             continue;
         }
 
-        let mut node_invalid = false;
+        let empty_kind = node.kind.trim().is_empty();
+        let malformed_location = !node.location.is_well_formed();
 
-        if node.kind.trim().is_empty() {
+        if empty_kind {
             result.diagnostics.push(ExpressionDiagnostic::new(
                 ExpressionDiagnosticCode::EmptyExpressionKind,
                 "Expression kind metadata must not be empty.",
                 Some(id.clone()),
                 Some(node.location.clone()),
             ));
-            node_invalid = true;
         }
 
-        if !node.location.is_well_formed() {
+        if malformed_location {
             result.diagnostics.push(ExpressionDiagnostic::new(
                 ExpressionDiagnosticCode::InvalidSourceLocation,
                 "Expression source location has an empty source identity or an invalid byte range.",
                 Some(id.clone()),
                 Some(node.location.clone()),
             ));
-            node_invalid = true;
         }
+
+        let mut node_invalid = empty_kind || malformed_location;
 
         let mut seen_children = BTreeSet::new();
         for child in &node.children {
@@ -459,25 +469,24 @@ where
         let mut missing_child_type = false;
 
         for child_id in &node.children {
-            match result.types.get(child_id) {
-                Some(ty) => child_types.push(ty.clone()),
-                None => {
-                    missing_child_type = true;
-                    let related = nodes.get(child_id).map(|n| n.location.clone());
+            if let Some(ty) = result.types.get(child_id) {
+                child_types.push(ty.clone());
+            } else {
+                missing_child_type = true;
+                let related = nodes.get(child_id).map(|n| n.location.clone());
 
-                    let mut diagnostic = ExpressionDiagnostic::new(
-                        ExpressionDiagnosticCode::MissingChildType,
-                        "The expression cannot be type-checked because a child expression has no established type.",
-                        Some(id.clone()),
-                        Some(node.location.clone()),
-                    );
+                let mut diagnostic = ExpressionDiagnostic::new(
+                    ExpressionDiagnosticCode::MissingChildType,
+                    "The expression cannot be type-checked because a child expression has no established type.",
+                    Some(id.clone()),
+                    Some(node.location.clone()),
+                );
 
-                    if let Some(location) = related {
-                        diagnostic = diagnostic.with_related(location);
-                    }
-
-                    result.diagnostics.push(diagnostic);
+                if let Some(location) = related {
+                    diagnostic = diagnostic.with_related(location);
                 }
+
+                result.diagnostics.push(diagnostic);
             }
         }
 

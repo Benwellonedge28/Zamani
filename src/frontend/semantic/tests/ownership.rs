@@ -359,7 +359,7 @@ fn multiple_shared_borrows_of_the_same_place_are_allowed() {
     let report = analyze(vec![
         declare(place.clone(), OwnershipMode::Unrestricted, ScopeId(0), true),
         borrow(1, place.clone(), BorrowKind::Shared, ScopeId(0)),
-        borrow(2, place.clone(), BorrowKind::Shared, ScopeId(0)),
+        borrow(2, place, BorrowKind::Shared, ScopeId(0)),
         use_borrow(1),
         use_borrow(2),
         end_borrow(1),

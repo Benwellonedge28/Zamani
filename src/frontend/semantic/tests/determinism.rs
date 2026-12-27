@@ -29,7 +29,7 @@
 //!
 //! The semantic model must remain independent of physical resource allocation,
 //! quantum routing, HDL placement, scheduling, backend selection, and runtime
-//! state. The canonical quantum IR remains owned by quantum::ir.
+//! state. The canonical quantum IR remains owned by `quantum::ir`.
 //!
 //! SCALABILITY
 //! -----------
@@ -66,7 +66,6 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Debug;
-use std::hash::Hash;
 
 /// A canonical representation suitable for equality-based determinism tests.
 ///
@@ -376,7 +375,7 @@ mod tests {
 
         assert_canonical_order(&values, |value| *value);
 
-        let permuted = vec![2_u32, 1, 3];
+        let permuted = [2_u32, 1, 3];
 
         let is_canonical = permuted.windows(2).all(|pair| pair[0] <= pair[1]);
 

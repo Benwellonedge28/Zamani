@@ -101,6 +101,10 @@ pub struct CoercionSite {
 
 impl CoercionSite {
     /// Constructs a site identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the input is empty, malformed or out of range.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -155,7 +159,7 @@ pub struct CoercionContext {
 impl CoercionContext {
     /// Creates a conservative context for the supplied semantic site.
     #[must_use]
-    pub fn new(site: CoercionSite) -> Self {
+    pub const fn new(site: CoercionSite) -> Self {
         Self {
             site,
             allow_lossy: false,
@@ -166,14 +170,14 @@ impl CoercionContext {
 
     /// Sets whether the active language profile permits lossy coercions.
     #[must_use]
-    pub fn with_lossy_coercions(mut self, allow: bool) -> Self {
+    pub const fn with_lossy_coercions(mut self, allow: bool) -> Self {
         self.allow_lossy = allow;
         self
     }
 
     /// Sets whether runtime-checked coercions may be selected.
     #[must_use]
-    pub fn with_runtime_checks(mut self, allow: bool) -> Self {
+    pub const fn with_runtime_checks(mut self, allow: bool) -> Self {
         self.allow_runtime_checks = allow;
         self
     }
@@ -184,7 +188,7 @@ impl CoercionContext {
     /// `Some(0)` is valid and allows a query to succeed only when it does
     /// not need to evaluate any registered rules.
     #[must_use]
-    pub fn with_rule_budget(mut self, budget: Option<usize>) -> Self {
+    pub const fn with_rule_budget(mut self, budget: Option<usize>) -> Self {
         self.max_rule_evaluations = budget;
         self
     }
@@ -213,7 +217,7 @@ pub struct CoercionProperties {
 impl CoercionProperties {
     /// Creates a value-preserving coercion that needs no runtime check.
     #[must_use]
-    pub fn preserving(priority: u64) -> Self {
+    pub const fn preserving(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: false,
@@ -224,7 +228,7 @@ impl CoercionProperties {
 
     /// Creates a value-preserving coercion that requires a runtime check.
     #[must_use]
-    pub fn checked(priority: u64) -> Self {
+    pub const fn checked(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: false,
@@ -237,7 +241,7 @@ impl CoercionProperties {
     ///
     /// Such a rule is not selected under the default context.
     #[must_use]
-    pub fn lossy(priority: u64) -> Self {
+    pub const fn lossy(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: true,
@@ -280,7 +284,7 @@ pub enum RuleMatch {
 /// I/O, inspect hardware, execute source expressions, mutate global state,
 /// or use registration order to affect their result.
 ///
-/// A rule may inspect the full canonical SemanticType model. Generic,
+/// A rule may inspect the full canonical `SemanticType` model. Generic,
 /// domain-specific, and future conversion rules can therefore be added
 /// without modifying this registry's core implementation.
 ///
@@ -299,6 +303,10 @@ pub trait CoercionRule: Send + Sync {
     /// `Err` represents a rule implementation failure, not a normal
     /// incompatibility. The registry propagates it rather than silently
     /// treating a broken rule as if it did not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the rule itself fails; an incompatible coercion is a normal decision, not an error.
     fn evaluate(
         &self,
         source: &SemanticType,
@@ -343,7 +351,7 @@ pub enum CoercionDecision {
     Identity,
 
     /// Exactly one best-ranked direct conversion was established.
-    Convert(CoercionPlan),
+    Convert(Box<CoercionPlan>),
 
     /// No permitted implicit conversion was established.
     NoCoercion,
@@ -445,6 +453,10 @@ impl CoercionRegistry {
     }
 
     /// Registers a rule implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the entry is malformed or already registered.
     pub fn register<R>(&mut self, rule: R) -> Result<(), CoercionError>
     where
         R: CoercionRule + 'static,
@@ -457,6 +469,10 @@ impl CoercionRegistry {
     /// The registry owns the shared reference. The caller must ensure that
     /// the rule's behavior is deterministic and remains stable after
     /// registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the entry is malformed or already registered.
     pub fn register_shared(&mut self, rule: Arc<dyn CoercionRule>) -> Result<(), CoercionError> {
         let id = rule.id().trim();
 
@@ -484,6 +500,10 @@ impl CoercionRegistry {
     /// If any rule returns `Undetermined`, the result remains undetermined.
     /// Selecting a currently applicable candidate while ignoring another
     /// rule that could outrank it would be unsound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when `evaluate` fails.
     pub fn resolve(
         &self,
         source: &SemanticType,
@@ -593,7 +613,7 @@ impl CoercionRegistry {
         }
 
         // Exactly one candidate has the best priority.
-        Ok(CoercionDecision::Convert(candidates.remove(0)))
+        Ok(CoercionDecision::Convert(Box::new(candidates.remove(0))))
     }
 }
 
@@ -605,6 +625,10 @@ impl CoercionRegistry {
 /// in the wider type system stack-independent; callers must still apply
 /// the semantic subsystem's configured work/depth policies where needed.
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm documents its own rule, so equal arms stay apart"
+)]
 pub fn type_is_incomplete(ty: &SemanticType) -> bool {
     let mut pending = vec![ty];
 
@@ -949,7 +973,7 @@ mod tests {
 
         assert!(matches!(
             allowed,
-            CoercionDecision::Convert(CoercionPlan {
+            CoercionDecision::Convert(ref plan) if matches!(**plan, CoercionPlan {
                 properties: CoercionProperties {
                     requires_runtime_check: true,
                     ..

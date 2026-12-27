@@ -45,7 +45,7 @@
 //! - Regression tests for canonical grammar ownership.
 //! - Regression tests for target-independent contract behavior.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Production semantic implementation.
 //! - Grammar rules or parser behavior.
@@ -671,7 +671,7 @@ fn zero_precondition_budget_reports_incomplete_analysis() {
     assert!(matches!(
         result.completion(),
         PreconditionCompletion::Incomplete { next_clause }
-            if *next_clause == node_id(4)
+            if next_clause == node_id(4)
     ));
 }
 
@@ -697,7 +697,7 @@ fn precondition_budget_counts_only_preconditions() {
     assert!(matches!(
         result.completion(),
         PreconditionCompletion::Incomplete { next_clause }
-            if *next_clause == node_id(8)
+            if next_clause == node_id(8)
     ));
 }
 
@@ -800,7 +800,10 @@ fn invariant_budget_exhaustion_is_explicit() {
     ));
 
     assert_eq!(
-        result.iter().next().map(|r| r.clause_node()),
+        result
+            .iter()
+            .next()
+            .map(super::super::contracts::invariants::InvariantReport::clause_node),
         Some(node_id(2))
     );
 }

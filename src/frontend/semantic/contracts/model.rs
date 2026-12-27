@@ -201,6 +201,10 @@ impl ContractKindId {
     ///
     /// This validates identifier structure only. It does not register or
     /// authorize the extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: an extension identifier is malformed or not namespaced.
     pub fn new(value: impl Into<String>) -> Result<Self, ContractModelError> {
         let value = value.into();
 
@@ -335,7 +339,7 @@ pub struct ContractClause {
 impl ContractClause {
     /// Construct a contract clause from canonical source references.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source_node: NodeId,
         source_span: Span,
         kind: ContractKind,
@@ -377,7 +381,7 @@ impl ContractClause {
 
     /// Return the optional explanatory message.
     #[must_use]
-    pub fn message(&self) -> Option<&ContractMessage> {
+    pub const fn message(&self) -> Option<&ContractMessage> {
         self.message.as_ref()
     }
 }
@@ -399,6 +403,10 @@ impl Contract {
     ///
     /// This checks duplicate source-clause identities within the contract.
     /// It does not verify AST graph membership, expression types, or truth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: a contract contains the same clause source-node identity more than once.
     pub fn new(
         source_node: NodeId,
         source_span: Span,
@@ -444,18 +452,21 @@ impl Contract {
     /// Whether an empty contract is legal is a language-level rule.
     /// This method reports structure only.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.clauses.is_empty()
     }
 
     /// Return the number of clauses in the contract.
     #[must_use]
-    pub fn clause_count(&self) -> usize {
+    pub const fn clause_count(&self) -> usize {
         self.clauses.len()
     }
 
     /// Iterate over clauses of the requested kind.
-    pub fn clauses_of_kind(&self, kind: &ContractKind) -> impl Iterator<Item = &ContractClause> {
+    pub fn clauses_of_kind<'a>(
+        &'a self,
+        kind: &'a ContractKind,
+    ) -> impl Iterator<Item = &'a ContractClause> + 'a {
         self.clauses
             .iter()
             .filter(move |clause| clause.kind() == kind)
@@ -474,6 +485,10 @@ pub struct ObligationId(u64);
 
 impl ObligationId {
     /// Construct an obligation ID from a non-zero raw value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: zero is reserved and cannot identify an obligation.
     pub const fn new(raw: u64) -> Result<Self, ContractModelError> {
         if raw == 0 {
             Err(ContractModelError::ZeroObligationId)
@@ -514,7 +529,27 @@ impl ObligationIdAllocator {
         Self { next: Some(1) }
     }
 
+    /// Create an allocator whose next issued ID is `next`, for example to
+    /// resume allocation after IDs issued by an earlier analysis.
+    #[must_use]
+    pub const fn starting_at(next: core::num::NonZeroU64) -> Self {
+        Self {
+            next: Some(next.get()),
+        }
+    }
+
+    /// Whether every identity has been issued.
+    #[must_use]
+    pub const fn is_exhausted(&self) -> bool {
+        self.next.is_none()
+    }
+
     /// Allocate the next obligation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContractModelError::ObligationIdExhausted`] once every
+    /// identity has been issued.
     pub fn allocate(&mut self) -> Result<ObligationId, ContractModelError> {
         let raw = self.next.ok_or(ContractModelError::ObligationIdExhausted)?;
 
@@ -630,7 +665,7 @@ pub struct ContractObligation {
 impl ContractObligation {
     /// Create a pending obligation from a contract clause.
     #[must_use]
-    pub fn pending(
+    pub const fn pending(
         id: ObligationId,
         contract_node: NodeId,
         clause: &ContractClause,

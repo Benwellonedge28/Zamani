@@ -75,8 +75,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::frontend::ast::node::types::type_expr::{
-    LifetimeName, TypeAttribute, TypeExpr, TypeExtension, TypeName, TypeParameterName, TypePath,
-    TypeValueExpr, TypeValueExtension,
+    TypeAttribute, TypeExpr, TypeExtension, TypeParameterName, TypePath,
 };
 
 /// A validated source-level type-alias declaration.
@@ -97,7 +96,7 @@ impl TypeAliasDefinition {
     /// Structural validation is performed by [`TypeAliasResolver::register`],
     /// where the configured expansion policy is available.
     #[must_use]
-    pub fn new(path: TypePath, parameters: Vec<TypeParameterName>, body: TypeExpr) -> Self {
+    pub const fn new(path: TypePath, parameters: Vec<TypeParameterName>, body: TypeExpr) -> Self {
         Self {
             path,
             parameters,
@@ -107,7 +106,7 @@ impl TypeAliasDefinition {
 
     /// Return the canonical alias path.
     #[must_use]
-    pub fn path(&self) -> &TypePath {
+    pub const fn path(&self) -> &TypePath {
         &self.path
     }
 
@@ -119,7 +118,7 @@ impl TypeAliasDefinition {
 
     /// Return the alias body.
     #[must_use]
-    pub fn body(&self) -> &TypeExpr {
+    pub const fn body(&self) -> &TypeExpr {
         &self.body
     }
 }
@@ -286,7 +285,7 @@ impl Default for TypeAliasResolver {
 impl TypeAliasResolver {
     /// Create an empty resolver with an explicit operational policy.
     #[must_use]
-    pub fn new(policy: AliasExpansionPolicy) -> Self {
+    pub const fn new(policy: AliasExpansionPolicy) -> Self {
         Self {
             aliases: BTreeMap::new(),
             policy,
@@ -315,6 +314,10 @@ impl TypeAliasResolver {
     ///
     /// Registration is atomic: invalid declarations do not modify the
     /// registry. Duplicate names are errors rather than implicit replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AliasError`] in these cases: a generic parameter name is empty; a generic parameter occurs more than once in one alias declaration; the canonical AST rejected the alias body; an alias name is already registered; or when `validate_path` or `validate` fails.
     pub fn register(&mut self, definition: TypeAliasDefinition) -> Result<(), AliasError> {
         let path = definition.path.to_source_string();
 
@@ -326,9 +329,7 @@ impl TypeAliasResolver {
             let name = parameter.as_str();
 
             if name.trim().is_empty() {
-                return Err(AliasError::EmptyParameter {
-                    alias: path.clone(),
-                });
+                return Err(AliasError::EmptyParameter { alias: path });
             }
 
             if !parameters.insert(name.to_owned()) {
@@ -377,6 +378,10 @@ impl TypeAliasResolver {
     ///
     /// A generic application whose base is a registered alias is checked
     /// against that alias's declared parameter count before substitution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AliasError`] when an alias is unknown, applied with the wrong number of arguments, or expands in a cycle.
     pub fn expand(&self, expression: &TypeExpr) -> Result<TypeExpr, AliasError> {
         let mut state = ExpansionState {
             work: 0,
@@ -390,6 +395,10 @@ impl TypeAliasResolver {
     ///
     /// This is useful for declaration checking and for tests that need to
     /// verify arity and cycle behavior without constructing a larger type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AliasError`] in these cases: a referenced alias was not registered in this resolver; or when `canonical_key` fails.
     pub fn expand_alias(
         &self,
         path: &TypePath,
@@ -409,6 +418,10 @@ impl TypeAliasResolver {
         self.expand_definition(definition, arguments, &mut state, 0)
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     fn expand_inner(
         &self,
         expression: &TypeExpr,
@@ -426,10 +439,10 @@ impl TypeAliasResolver {
                     return self.expand_inner(replacement, substitutions, state, depth + 1);
                 }
 
-                match self.aliases.get(&key) {
-                    Some(definition) => self.expand_definition(definition, &[], state, depth + 1),
-                    None => Ok(expression.clone()),
-                }
+                self.aliases.get(&key).map_or_else(
+                    || Ok(expression.clone()),
+                    |definition| self.expand_definition(definition, &[], state, depth + 1),
+                )
             }
 
             TypeExpr::Generic { base, arguments } => {
@@ -454,12 +467,12 @@ impl TypeAliasResolver {
                 })
             }
 
-            TypeExpr::GenericParameter(parameter) => match substitutions.get(parameter.as_str()) {
-                Some(replacement) => {
-                    self.expand_inner(replacement, substitutions, state, depth + 1)
-                }
-                None => Ok(expression.clone()),
-            },
+            TypeExpr::GenericParameter(parameter) => {
+                substitutions.get(parameter.as_str()).map_or_else(
+                    || Ok(expression.clone()),
+                    |replacement| self.expand_inner(replacement, substitutions, state, depth + 1),
+                )
+            }
 
             TypeExpr::Tuple(items) => Ok(TypeExpr::Tuple(
                 items
@@ -717,11 +730,7 @@ impl TypeAliasResolver {
 
         let mut substitutions = BTreeMap::new();
 
-        for (parameter, argument) in definition
-            .parameters
-            .iter()
-            .zip(expanded_arguments.into_iter())
-        {
+        for (parameter, argument) in definition.parameters.iter().zip(expanded_arguments) {
             substitutions.insert(parameter.as_str().to_owned(), argument);
         }
 
@@ -785,6 +794,7 @@ fn canonical_key(path: &TypePath) -> Result<String, AliasError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::ast::node::types::type_expr::TypeValueExpr;
 
     fn path(name: &str) -> TypePath {
         TypePath::from_names(name.split("::"))

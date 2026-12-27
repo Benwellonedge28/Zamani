@@ -249,6 +249,7 @@ impl CapabilityRequirements {
     }
 
     /// Iterate over records in ascending AST-node identity order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &CapabilityRequirementRecord> {
         self.records.values()
     }
@@ -289,6 +290,10 @@ impl CapabilityRequirements {
     ///
     /// This uses copy-on-write at the collection level by staging into a
     /// separate map. It does not clone the AST or mutate source nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityRequirementError`] when `record_from_ast` or `insert_into` fails.
     pub fn extend_ast<'a>(
         &mut self,
         capabilities: impl IntoIterator<Item = &'a AstCapability>,
@@ -310,6 +315,10 @@ impl CapabilityRequirements {
     /// have already passed the owning resolver/model's validation rules.
     /// This method does not claim that the capability exists or that a target
     /// can satisfy it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityRequirementError`] when the entry is malformed or already registered.
     pub fn insert_record(
         &mut self,
         record: CapabilityRequirementRecord,
@@ -351,7 +360,7 @@ impl CapabilityRequirements {
 
         Ok(CapabilityRequirementRecord::new(
             capability.node().id(),
-            capability.node().span().clone(),
+            *capability.node().span(),
             requirement,
         ))
     }
@@ -375,7 +384,7 @@ impl CapabilityRequirements {
     }
 }
 
-fn convert_version(version: AstCapabilityVersion) -> SemanticCapabilityVersion {
+const fn convert_version(version: AstCapabilityVersion) -> SemanticCapabilityVersion {
     SemanticCapabilityVersion::new(version.major(), version.minor(), version.patch())
 }
 
@@ -467,20 +476,15 @@ impl From<CapabilityModelError> for CapabilityRequirementError {
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::capabilities::capability::{
-        CapabilityVersion, CapabilityVersionConstraint,
-    };
+    use crate::frontend::ast::node::capabilities::capability::CapabilityVersion;
     use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::source::span::SourceId;
 
     fn ast_capability(node_id: u64, version: AstVersionConstraint) -> AstCapability {
         let id = NodeId::new(node_id).expect("non-zero test node ID");
-        let span = Span::from_usize(
-            SourceId::from_raw(1),
-            node_id as usize,
-            (node_id as usize) + 1,
-        )
-        .expect("valid test span");
+        let start = usize::try_from(node_id).expect("test node IDs fit usize");
+        let span =
+            Span::from_usize(SourceId::from_raw(1), start, start + 1).expect("valid test span");
 
         AstCapability::with_version(
             id,

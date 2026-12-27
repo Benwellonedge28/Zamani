@@ -155,7 +155,7 @@ use std::error::Error;
 use crate::frontend::ast::node::{NodeId, Span};
 
 use super::scopes::{ScopeError, ScopeId, ScopeTree};
-use super::table::{SymbolNamespace, SymbolRecord, SymbolTable};
+use super::table::{SymbolNamespace, SymbolTable};
 
 /// A source-level reference that must be resolved.
 ///
@@ -179,6 +179,10 @@ impl NameReference {
     ///
     /// This constructor checks structural validity only. It does not attempt
     /// to validate source-language identifier syntax.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NameReferenceError`] in these cases: the path contained no segments; a path segment was empty or whitespace-only.
     pub fn new(
         node_id: NodeId,
         span: Span,
@@ -248,7 +252,7 @@ impl NameReference {
 
     /// Return whether this reference contains more than one path segment.
     #[must_use]
-    pub fn is_qualified(&self) -> bool {
+    pub const fn is_qualified(&self) -> bool {
         self.segments.len() > 1
     }
 }
@@ -401,7 +405,7 @@ impl<Id> ResolutionRecord<Id> {
 
     /// Return whether this reference resolved successfully.
     #[must_use]
-    pub fn is_resolved(&self) -> bool {
+    pub const fn is_resolved(&self) -> bool {
         matches!(self.status, ResolutionStatus::Resolved { .. })
     }
 }
@@ -488,6 +492,10 @@ impl ResolutionEngine {
     /// ambiguous and inaccessible references remain explicit outcomes so the
     /// caller can emit structured diagnostics without confusing an incomplete
     /// analysis with a successful one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResolutionError`] in these cases: the scope tree could not provide a valid ancestor chain; or when `ancestor_chain` or `resolve_qualified` fails.
     pub fn resolve_all<Id, T, I>(
         &self,
         references: I,
@@ -510,7 +518,7 @@ impl ResolutionEngine {
             })?;
 
             let status = if reference.is_qualified() {
-                self.resolve_qualified(
+                Self::resolve_qualified(
                     &reference,
                     &scope_chain,
                     scopes,
@@ -518,7 +526,7 @@ impl ResolutionEngine {
                     qualified_resolver,
                 )?
             } else {
-                self.resolve_lexical(&reference, &scope_chain, symbols)
+                Self::resolve_lexical(&reference, &scope_chain, symbols)
             };
 
             results.push(ResolutionRecord::new(reference, status));
@@ -550,7 +558,6 @@ impl ResolutionEngine {
     }
 
     fn resolve_lexical<Id, T>(
-        &self,
         reference: &NameReference,
         scope_chain: &[ScopeId],
         symbols: &SymbolTable<Id, ScopeId, T>,
@@ -564,17 +571,17 @@ impl ResolutionEngine {
             return ResolutionStatus::Unresolved;
         };
 
-        match symbols.lookup_in_scopes(scope_chain.iter(), reference.namespace(), name) {
-            Some(record) => ResolutionStatus::Resolved {
-                symbol_id: record.id().clone(),
-                declaration_scope: *record.scope(),
-            },
-            None => ResolutionStatus::Unresolved,
-        }
+        symbols
+            .lookup_in_scopes(scope_chain.iter(), reference.namespace(), name)
+            .map_or(ResolutionStatus::Unresolved, |record| {
+                ResolutionStatus::Resolved {
+                    symbol_id: record.id().clone(),
+                    declaration_scope: *record.scope(),
+                }
+            })
     }
 
     fn resolve_qualified<Id, T>(
-        &self,
         reference: &NameReference,
         scope_chain: &[ScopeId],
         scopes: &ScopeTree,

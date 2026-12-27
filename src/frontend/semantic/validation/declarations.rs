@@ -506,13 +506,13 @@ pub struct DeclarationValidationResult {
 impl DeclarationValidationResult {
     /// Whether this pass reported no declaration errors.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
     /// Whether this pass reported at least one declaration error.
     #[must_use]
-    pub fn has_errors(&self) -> bool {
+    pub const fn has_errors(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 }
@@ -723,7 +723,7 @@ fn validate_name_group(
     if !all_same_kind {
         report_conflict(
             DeclarationDiagnosticCode::ConflictingDeclarationKinds,
-            format!(
+            &format!(
                 "name '{}' is used by incompatible declaration kinds in the same scope and namespace",
                 key.name
             ),
@@ -795,7 +795,7 @@ fn validate_single_signature_group(
 
     report_conflict(
         code,
-        format!(
+        &format!(
             "duplicate declaration '{}' in the same scope and namespace",
             key.name
         ),
@@ -824,7 +824,7 @@ fn is_exact_declaration_definition_pair(records: &[DeclarationRecord]) -> bool {
 
 fn report_conflict(
     code: DeclarationDiagnosticCode,
-    message: String,
+    message: &str,
     records: &[DeclarationRecord],
     diagnostics: &mut Vec<DeclarationDiagnostic>,
 ) {
@@ -844,7 +844,7 @@ fn report_conflict(
             .collect();
 
         diagnostics.push(
-            DeclarationDiagnostic::new(code, message.clone(), record.location.clone())
+            DeclarationDiagnostic::new(code, message.to_owned(), record.location.clone())
                 .with_related(related),
         );
     }

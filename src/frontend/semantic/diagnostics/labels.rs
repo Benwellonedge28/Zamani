@@ -222,7 +222,7 @@ pub struct LabelInsertError {
 impl LabelInsertError {
     /// Returns the label that could not be inserted.
     #[must_use]
-    pub fn rejected(&self) -> &DiagnosticLabel {
+    pub const fn rejected(&self) -> &DiagnosticLabel {
         &self.rejected
     }
 
@@ -336,7 +336,7 @@ impl DiagnosticLabels {
 
     /// Returns the primary label, if one exists.
     #[must_use]
-    pub fn primary(&self) -> Option<&DiagnosticLabel> {
+    pub const fn primary(&self) -> Option<&DiagnosticLabel> {
         self.primary.as_ref()
     }
 
@@ -364,7 +364,7 @@ impl DiagnosticLabels {
 
     /// Returns whether the collection contains no labels.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.primary.is_none() && self.secondary.is_empty()
     }
 
@@ -376,7 +376,7 @@ impl DiagnosticLabels {
 
     /// Returns the number of secondary labels.
     #[must_use]
-    pub fn secondary_len(&self) -> usize {
+    pub const fn secondary_len(&self) -> usize {
         self.secondary.len()
     }
 
@@ -397,7 +397,7 @@ impl DiagnosticLabels {
     }
 
     /// Removes the primary label and returns it, if present.
-    pub fn take_primary(&mut self) -> Option<DiagnosticLabel> {
+    pub const fn take_primary(&mut self) -> Option<DiagnosticLabel> {
         self.primary.take()
     }
 
@@ -645,7 +645,7 @@ mod tests {
         let owned: Vec<String> = labels
             .clone()
             .into_iter()
-            .map(|label| label.into_message())
+            .map(super::DiagnosticLabel::into_message)
             .collect();
 
         assert_eq!(borrowed, owned);

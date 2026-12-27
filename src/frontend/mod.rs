@@ -272,7 +272,6 @@ pub mod lexer;
 pub mod parser;
 
 /// Canonical target-independent semantic analysis.
-#[cfg(feature = "full")]
 pub mod semantic;
 
 // =============================================================================
@@ -286,7 +285,6 @@ pub mod semantic;
 pub use ast::node::program::Program;
 
 /// Public semantic-analysis entry point and lifecycle contracts.
-#[cfg(feature = "full")]
 pub use semantic::{
     analyze, SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult,
     SemanticService, SemanticStatus, SEMANTIC_API_VERSION,

@@ -319,7 +319,7 @@ impl<T> SemanticFact<T> {
     /// semantic-model invariants or any cached analysis result. Prefer
     /// constructing a replacement fact when a change should be tracked as a
     /// new semantic result.
-    pub fn payload_mut(&mut self) -> &mut T {
+    pub const fn payload_mut(&mut self) -> &mut T {
         &mut self.payload
     }
 
@@ -343,7 +343,7 @@ impl<T> SemanticFact<T> {
 
     /// Borrow the fact as a view containing the same key and payload reference.
     #[must_use]
-    pub const fn as_ref(&self) -> SemanticFact<&T> {
+    pub fn as_ref(&self) -> SemanticFact<&T> {
         SemanticFact {
             key: self.key.clone(),
             payload: &self.payload,

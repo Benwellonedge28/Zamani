@@ -174,6 +174,10 @@ impl CapabilityId {
     ///
     /// Names are preserved exactly; this constructor does not silently
     /// lowercase, normalize, alias, or resolve them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -278,9 +282,12 @@ impl fmt::Display for CapabilityVersion {
 ///
 /// This type specifies a compatibility condition; it does not prove that a
 /// compatible implementation exists or is available on a target.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize, Default,
+)]
 pub enum CapabilityVersionConstraint {
     /// Any version is acceptable.
+    #[default]
     Any,
 
     /// Only this exact version is acceptable.
@@ -299,14 +306,12 @@ pub enum CapabilityVersionConstraint {
     },
 }
 
-impl Default for CapabilityVersionConstraint {
-    fn default() -> Self {
-        Self::Any
-    }
-}
-
 impl CapabilityVersionConstraint {
     /// Construct an inclusive version interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when the input is empty, malformed or out of range.
     pub fn between(
         minimum: CapabilityVersion,
         maximum: CapabilityVersion,
@@ -394,10 +399,10 @@ pub enum CapabilityPropertyValue {
     Text(String),
 
     /// A structured sequence of property values.
-    Sequence(Vec<CapabilityPropertyValue>),
+    Sequence(Vec<Self>),
 
     /// A deterministic map of nested property values.
-    Object(BTreeMap<String, CapabilityPropertyValue>),
+    Object(BTreeMap<String, Self>),
 
     /// A symbolic expression whose meaning is resolved by another semantic
     /// service. It must not be treated as a concrete value without resolution.
@@ -409,6 +414,10 @@ impl CapabilityPropertyValue {
     ///
     /// This validates representation invariants only. It does not validate
     /// the value against a registered capability-property schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate` or `validate_component` fails.
     pub fn validate(&self) -> Result<(), CapabilityModelError> {
         match self {
             Self::Boolean(_) | Self::Integer(_) | Self::Unsigned(_) => Ok(()),
@@ -469,7 +478,7 @@ pub struct CapabilityRequirement {
 impl CapabilityRequirement {
     /// Create a requirement for a capability without additional properties.
     #[must_use]
-    pub fn new(capability: CapabilityId) -> Self {
+    pub const fn new(capability: CapabilityId) -> Self {
         Self {
             capability,
             version: CapabilityVersionConstraint::Any,
@@ -483,7 +492,10 @@ impl CapabilityRequirement {
     /// `CapabilityVersionConstraint::between` so invalid intervals cannot be
     /// introduced accidentally.
     #[must_use]
-    pub fn with_version(capability: CapabilityId, version: CapabilityVersionConstraint) -> Self {
+    pub const fn with_version(
+        capability: CapabilityId,
+        version: CapabilityVersionConstraint,
+    ) -> Self {
         Self {
             capability,
             version,
@@ -493,7 +505,7 @@ impl CapabilityRequirement {
 
     /// Return the required capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityId {
+    pub const fn capability(&self) -> &CapabilityId {
         &self.capability
     }
 
@@ -505,7 +517,7 @@ impl CapabilityRequirement {
 
     /// Return the requirement properties in deterministic key order.
     #[must_use]
-    pub fn properties(&self) -> &BTreeMap<String, CapabilityPropertyValue> {
+    pub const fn properties(&self) -> &BTreeMap<String, CapabilityPropertyValue> {
         &self.properties
     }
 
@@ -513,6 +525,10 @@ impl CapabilityRequirement {
     ///
     /// Replacement is explicit and atomic: invalid input leaves the existing
     /// map unchanged. The returned value is the previous property, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` or `validate` fails.
     pub fn set_property(
         &mut self,
         name: impl Into<String>,
@@ -531,6 +547,10 @@ impl CapabilityRequirement {
     /// This is useful when combining independent requirement sources: duplicate
     /// keys are surfaced for the caller to resolve instead of being silently
     /// overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` or `validate` fails.
     pub fn add_property(
         &mut self,
         name: impl Into<String>,

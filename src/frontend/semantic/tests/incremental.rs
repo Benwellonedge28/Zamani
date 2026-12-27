@@ -10,10 +10,10 @@
 //! PURPOSE
 //!
 //! Verify the integrated contracts of:
-//! - DependencyGraph;
-//! - InvalidationPlan;
-//! - SemanticCache;
-//! - invalidate_changed.
+//! - `DependencyGraph`;
+//! - `InvalidationPlan`;
+//! - `SemanticCache`;
+//! - `invalidate_changed`.
 //!
 //! These tests exercise invalidation, cache validity, recomputation lifecycle,
 //! deterministic ordering, graph integrity, and large representable AST IDs.
@@ -43,7 +43,7 @@
 //! SCALABILITY
 //!
 //! Tests must not encode hardware capacity limits as language limits.
-//! NodeId values identify AST nodes; they do not represent hardware capacity.
+//! `NodeId` values identify AST nodes; they do not represent hardware capacity.
 //! The suite checks large representable identities and graph growth without
 //! claiming physically infinite memory, address space, or execution time.
 //!
@@ -56,7 +56,7 @@
 //! INTEGRATION CONTRACT
 //!
 //! The parent semantic module must register this test module, and the
-//! frontend module hierarchy must expose semantic::incremental.
+//! frontend module hierarchy must expose `semantic::incremental`.
 //!
 //! FREEZE CRITERIA
 //!
@@ -78,7 +78,7 @@ use std::collections::BTreeSet;
 
 /// Construct a valid AST node ID for a test.
 ///
-/// Zero is deliberately not accepted by NodeId.
+/// Zero is deliberately not accepted by `NodeId`.
 fn node(value: u64) -> NodeId {
     NodeId::new(value).expect("test node ID must be nonzero")
 }
@@ -325,21 +325,15 @@ fn dependency_graph_is_unchanged_by_invalidation_planning_and_application() {
 fn duplicate_dependency_edges_are_idempotent() {
     let mut graph = DependencyGraph::new();
 
-    assert_eq!(
-        graph
-            .add_dependency(node(2), node(1))
-            .expect("first edge should succeed"),
-        true
-    );
+    assert!(graph
+        .add_dependency(node(2), node(1))
+        .expect("first edge should succeed"));
 
     let before = graph.clone();
 
-    assert_eq!(
-        graph
-            .add_dependency(node(2), node(1))
-            .expect("repeated edge should be accepted"),
-        false
-    );
+    assert!(!graph
+        .add_dependency(node(2), node(1))
+        .expect("repeated edge should be accepted"));
 
     assert_eq!(graph, before);
     assert_eq!(graph.edge_count(), 1);
@@ -721,10 +715,13 @@ fn incremental_infrastructure_handles_a_growing_dependency_chain() {
     let (plan, report) = invalidate_changed(&graph, &mut cache, [node(1)])
         .expect("the full chain should be invalidated");
 
-    assert_eq!(plan.affected_count(), count as usize);
-    assert_eq!(plan.recompute_order().len(), count as usize);
-    assert_eq!(report.affected_entries, count as usize);
-    assert_eq!(report.retained_values, count as usize);
+    assert_eq!(plan.affected_count(), usize::try_from(count).unwrap());
+    assert_eq!(
+        plan.recompute_order().len(),
+        usize::try_from(count).unwrap()
+    );
+    assert_eq!(report.affected_entries, usize::try_from(count).unwrap());
+    assert_eq!(report.retained_values, usize::try_from(count).unwrap());
 
     assert_eq!(plan.recompute_order().first(), Some(&node(1)));
     assert_eq!(plan.recompute_order().last(), Some(&node(count)));

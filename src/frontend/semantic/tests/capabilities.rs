@@ -39,7 +39,7 @@
 //!
 //! Implementation contracts:
 //!   src/frontend/ast/node/capabilities/capability.rs
-//!   src/frontend/ast/node/node_id.rs
+//!   `src/frontend/ast/node/node_id.rs`
 //!   src/frontend/ast/node/source/span.rs
 //!   src/frontend/semantic/capabilities/model.rs
 //!   src/frontend/semantic/capabilities/requirements.rs
@@ -88,6 +88,7 @@ use crate::frontend::ast::node::capabilities::capability::{
     CapabilityVersionConstraint as AstVersionConstraint,
 };
 use crate::frontend::ast::node::metadata::NodeMetadata;
+use crate::frontend::ast::node::node::AstNode;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::span::{SourceId, Span};
 

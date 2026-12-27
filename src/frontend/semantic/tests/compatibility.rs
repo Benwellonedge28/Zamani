@@ -43,7 +43,7 @@
 //! - Tests ensuring target feasibility is not confused with source validity.
 //! - Tests for deterministic semantic observations.
 //!
-//! # DOES_NOT_OWN
+//! # `DOES_NOT_OWN`
 //!
 //! - Production name resolution, type checking, or semantic analysis.
 //! - A replacement AST, symbol table, diagnostic system, or semantic model.
@@ -583,6 +583,15 @@ mod tests {
             compare_observations(&legacy, &native),
             Err(CompatibilityMismatch::Facts { .. })
         ));
+    }
+
+    #[test]
+    fn unresolved_facts_never_certify_validity() {
+        let mut observation = valid_observation();
+        observation.validity = CompatibilityValidity::Unresolved;
+
+        assert!(observation.validate().is_ok());
+        assert!(!observation.establishes_validity());
     }
 
     #[test]

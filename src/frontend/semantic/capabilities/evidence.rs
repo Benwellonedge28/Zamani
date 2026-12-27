@@ -129,6 +129,10 @@ pub struct EvidenceSubject(String);
 
 impl EvidenceSubject {
     /// Construct a validated evidence scope identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, CapabilityEvidenceError> {
         let value = value.into();
         validate_identifier(&value, "subject")?;
@@ -166,6 +170,10 @@ pub struct EvidenceOrigin {
 
 impl EvidenceOrigin {
     /// Construct a validated description of the evidence source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn new(
         kind: impl Into<String>,
         issuer: impl Into<String>,
@@ -207,6 +215,10 @@ impl EvidenceOrigin {
     }
 
     /// Revalidate the representation, including values from deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         validate_identifier(&self.kind, "origin kind")?;
         validate_identifier(&self.issuer, "origin issuer")?;
@@ -258,6 +270,10 @@ impl CapabilityEvidence {
     /// Duplicate records can be inserted into [`CapabilityEvidenceSet`]
     /// idempotently. Different origins remain distinct records so contradictory
     /// claims are not silently overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn new(
         capability: CapabilityId,
         subject: EvidenceSubject,
@@ -281,13 +297,13 @@ impl CapabilityEvidence {
 
     /// Return the semantic capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityId {
+    pub const fn capability(&self) -> &CapabilityId {
         &self.capability
     }
 
     /// Return the scope to which the claim applies.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         &self.subject
     }
 
@@ -305,13 +321,13 @@ impl CapabilityEvidence {
 
     /// Return properties in deterministic key order.
     #[must_use]
-    pub fn properties(&self) -> &std::collections::BTreeMap<String, CapabilityPropertyValue> {
+    pub const fn properties(&self) -> &std::collections::BTreeMap<String, CapabilityPropertyValue> {
         &self.properties
     }
 
     /// Return the descriptive evidence origin.
     #[must_use]
-    pub fn origin(&self) -> &EvidenceOrigin {
+    pub const fn origin(&self) -> &EvidenceOrigin {
         &self.origin
     }
 
@@ -319,6 +335,10 @@ impl CapabilityEvidence {
     ///
     /// Call this after deserialization or when values came from an untrusted
     /// boundary that did not use the constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] in these cases: a property value failed canonical semantic-model validation; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         self.origin.validate()?;
 
@@ -467,6 +487,10 @@ impl CapabilityEvidenceSet {
     ///
     /// Returns `true` if the set changed. An exact duplicate is a successful,
     /// idempotent insertion and returns `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn insert(
         &mut self,
         evidence: CapabilityEvidence,
@@ -478,6 +502,10 @@ impl CapabilityEvidenceSet {
     /// Extend the set transactionally.
     ///
     /// If any record is invalid, the original set remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn extend<I>(&mut self, evidence: I) -> Result<(), CapabilityEvidenceError>
     where
         I: IntoIterator<Item = CapabilityEvidence>,
@@ -557,8 +585,7 @@ impl CapabilityEvidenceSet {
                     return CapabilityEvidenceResult::Satisfied;
                 }
                 EvidenceEvaluation::Indeterminate => indeterminate = true,
-                EvidenceEvaluation::NotSatisfied => {}
-                EvidenceEvaluation::NotApplicable => {}
+                EvidenceEvaluation::NotSatisfied | EvidenceEvaluation::NotApplicable => {}
             }
         }
 
@@ -572,6 +599,10 @@ impl CapabilityEvidenceSet {
     }
 
     /// Revalidate every record, including values obtained through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         for record in &self.records {
             record.validate()?;

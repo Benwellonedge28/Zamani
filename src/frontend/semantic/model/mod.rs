@@ -56,7 +56,7 @@
 //! - this module's identity and schema-version metadata;
 //! - facade-level integration contract tests.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! This module does not own:
 //!
@@ -384,7 +384,7 @@ mod tests {
 
         assert!(!completion.is_complete());
         assert!(!validity.is_valid());
-        assert!(SEMANTIC_PROGRAM_SCHEMA_VERSION > 0);
+        const { assert!(SEMANTIC_PROGRAM_SCHEMA_VERSION > 0) };
     }
 
     #[test]

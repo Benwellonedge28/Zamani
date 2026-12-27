@@ -168,6 +168,7 @@ impl DiagnosticCategory {
     /// Stable machine-readable category identifier.
     ///
     /// Extension category identifiers are owned by their extension provider.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
             Self::Structural => "structural",
@@ -194,6 +195,10 @@ impl DiagnosticCategory {
     /// The identifier must be non-empty and contain only lowercase ASCII
     /// letters, digits, hyphens, or dots. Leading/trailing separators and
     /// repeated separators are rejected to keep identifiers unambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CategoryError`] in these cases: the category identifier was empty; a separator was leading, trailing, or repeated; a character was not allowed in a category identifier.
     pub fn extension(value: impl Into<String>) -> Result<Self, CategoryError> {
         let value = value.into();
 
@@ -487,6 +492,10 @@ impl DiagnosticCode {
     /// - `ZAMANI-EXT-EXAMPLE-001`
     ///
     /// The constructor preserves the original spelling exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticCodeError`] when `validate_code` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, DiagnosticCodeError> {
         let value = value.into();
         validate_code(&value)?;
@@ -494,6 +503,7 @@ impl DiagnosticCode {
     }
 
     /// Return the exact stable identifier string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -504,6 +514,7 @@ impl DiagnosticCode {
     /// segments. If no core category can be inferred, `Extension` is used.
     /// Extensions needing a more specific category should store that
     /// information in their own registered metadata.
+    #[must_use]
     pub fn category(&self) -> DiagnosticCategory {
         category_for_code(self.as_str())
     }
@@ -512,6 +523,7 @@ impl DiagnosticCode {
     ///
     /// Unknown codes default to `Error`, conservatively avoiding the
     /// accidental treatment of an unrecognized semantic failure as harmless.
+    #[must_use]
     pub fn default_severity(&self) -> DiagnosticSeverity {
         match self.as_str() {
             "ZM-SEM-ANALYSIS-001" | "ZM-SEM-ANALYSIS-002" | "ZM-SEM-ANALYSIS-003" => {
@@ -530,6 +542,7 @@ impl DiagnosticCode {
     ///
     /// Returns `None` for extension-defined or unknown codes. A `None` result
     /// does not invalidate the code itself.
+    #[must_use]
     pub fn builtin_metadata(&self) -> Option<&'static BuiltinDiagnosticMetadata> {
         BUILTIN_DIAGNOSTICS
             .iter()
@@ -537,6 +550,7 @@ impl DiagnosticCode {
     }
 
     /// Whether this code is in the built-in catalog.
+    #[must_use]
     pub fn is_builtin(&self) -> bool {
         self.builtin_metadata().is_some()
     }
@@ -577,7 +591,7 @@ pub enum DiagnosticCodeError {
     TooFewSegments,
     /// A code segment was empty.
     EmptySegment,
-    /// A segment did not begin with an uppercase ASCII letter.
+    /// The leading segment did not begin with an uppercase ASCII letter.
     InvalidSegmentStart { segment: usize },
     /// A character was not an uppercase ASCII letter, digit, or hyphen.
     InvalidCharacter { index: usize, character: char },
@@ -610,7 +624,7 @@ impl Error for DiagnosticCodeError {}
 /// The summary is concise, machine-independent metadata. Detailed messages,
 /// source labels, contextual values, and remediation instructions belong to
 /// the diagnostic record and presentation layers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuiltinDiagnosticMetadata {
     /// Stable diagnostic identifier.
     pub code: &'static str,
@@ -920,7 +934,9 @@ fn validate_code(value: &str) -> Result<(), DiagnosticCodeError> {
             return Err(DiagnosticCodeError::InvalidCharacter { index, character });
         }
 
-        if segment_start && !character.is_ascii_uppercase() {
+        // The leading namespace segment starts with a letter; later segments,
+        // such as the numeric suffix in `ZM-SEM-TYPE-001`, may be digits.
+        if segment_start && segment_index == 0 && !character.is_ascii_uppercase() {
             return Err(DiagnosticCodeError::InvalidSegmentStart {
                 segment: segment_index,
             });
@@ -952,7 +968,6 @@ fn category_for_code(code: &str) -> DiagnosticCategory {
 
     match area {
         Some("STRUCTURE") => DiagnosticCategory::Structural,
-        Some("FEATURE") => DiagnosticCategory::Domain,
         Some("ANALYSIS") => DiagnosticCategory::Analysis,
         Some("NAME" | "IMPORT" | "DECL") => DiagnosticCategory::NameResolution,
         Some("TYPE" | "GENERIC" | "TRAIT" | "SHAPE") => DiagnosticCategory::Type,
@@ -963,10 +978,12 @@ fn category_for_code(code: &str) -> DiagnosticCategory {
         Some("RESOURCE") => DiagnosticCategory::Resource,
         Some("CONTRACT") => DiagnosticCategory::Contract,
         Some("PROVENANCE") => DiagnosticCategory::Provenance,
-        Some("DOMAIN" | "QUANTUM" | "HDL" | "CONCURRENCY") => DiagnosticCategory::Domain,
-        Some("EXTENSION") => DiagnosticCategory::Extension,
+        Some("FEATURE" | "DOMAIN" | "QUANTUM" | "HDL" | "CONCURRENCY") => {
+            DiagnosticCategory::Domain
+        }
         Some("CONST" | "CONSTRAINT") => DiagnosticCategory::Evaluation,
         Some("INTERNAL") => DiagnosticCategory::Internal,
+        // `EXTENSION` codes, and any area this table does not know yet.
         _ => DiagnosticCategory::Extension,
     }
 }
@@ -1075,7 +1092,7 @@ mod tests {
         assert_ne!(left, right);
         assert!(left < right);
 
-        let set = HashSet::from([left.clone(), same, right]);
+        let set = HashSet::from([left, same, right]);
         assert_eq!(set.len(), 2);
     }
 

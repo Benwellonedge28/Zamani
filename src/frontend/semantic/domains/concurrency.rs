@@ -1,4 +1,3 @@
-
 /*!
 PURPOSE
     Validate concurrency-related semantic facts for Zamani programs.
@@ -77,11 +76,14 @@ use std::fmt;
 /// Stable identity used inside a concurrency analysis projection.
 ///
 /// The AST adapter must map this identity to a canonical AST node identity.
-/// This type is not intended to replace the repository's AST NodeId.
+/// This type is not intended to replace the repository's AST `NodeId`.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct ConcurrencyNodeId(String);
 
 impl ConcurrencyNodeId {
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input is empty, malformed or out of range.
     pub fn new(value: impl Into<String>) -> Result<Self, ModelError> {
         let value = value.into();
         if value.trim().is_empty() {
@@ -90,6 +92,7 @@ impl ConcurrencyNodeId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -108,6 +111,9 @@ impl fmt::Display for ConcurrencyNodeId {
 pub struct ConcurrencyResourceId(String);
 
 impl ConcurrencyResourceId {
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input is empty, malformed or out of range.
     pub fn new(value: impl Into<String>) -> Result<Self, ModelError> {
         let value = value.into();
         if value.trim().is_empty() {
@@ -116,6 +122,7 @@ impl ConcurrencyResourceId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -138,10 +145,10 @@ pub struct QualifiedName {
 }
 
 impl QualifiedName {
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, ModelError> {
+    /// # Errors
+    ///
+    /// Returns a [`ModelError`] when the input is empty, malformed or out of range.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Result<Self, ModelError> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -155,10 +162,12 @@ impl QualifiedName {
         Ok(Self { namespace, name })
     }
 
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -229,11 +238,11 @@ pub enum AccessMode {
 }
 
 impl AccessMode {
-    fn is_write(self) -> bool {
+    const fn is_write(self) -> bool {
         matches!(self, Self::Write | Self::AtomicWrite)
     }
 
-    fn is_atomic(self) -> bool {
+    const fn is_atomic(self) -> bool {
         matches!(self, Self::AtomicRead | Self::AtomicWrite)
     }
 }
@@ -341,8 +350,9 @@ pub struct ConcurrencyProgram {
 }
 
 /// Analysis completeness is separate from whether errors were found.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub enum AnalysisCompleteness {
+    #[default]
     Complete,
     Incomplete,
 }
@@ -416,6 +426,7 @@ pub struct ConcurrencyReport {
 }
 
 impl ConcurrencyReport {
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.completeness == AnalysisCompleteness::Complete
             && !self
@@ -424,6 +435,7 @@ impl ConcurrencyReport {
                 .any(|d| d.severity == DiagnosticSeverity::Error)
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.diagnostics
             .iter()
@@ -448,17 +460,23 @@ pub struct ContextIssue {
 /// canonical operation, effect, capability, and reference-resolution services.
 /// It must not implement an independent type or effect system here.
 pub trait ConcurrencySemanticContext {
-    fn validate_operation(
-        &self,
-        entity: &ExecutionEntity,
-    ) -> Result<(), ContextIssue>;
+    /// # Errors
+    ///
+    /// Returns a [`ContextIssue`] when the adapter cannot validate the operation.
+    fn validate_operation(&self, entity: &ExecutionEntity) -> Result<(), ContextIssue>;
 
+    /// # Errors
+    ///
+    /// Returns a [`ContextIssue`] when the adapter cannot validate the effect.
     fn validate_effect(
         &self,
         entity: &ExecutionEntity,
         effect: &QualifiedName,
     ) -> Result<(), ContextIssue>;
 
+    /// # Errors
+    ///
+    /// Returns a [`ContextIssue`] when the adapter cannot validate the capability.
     fn validate_capability(
         &self,
         entity: &ExecutionEntity,
@@ -473,10 +491,7 @@ pub trait ConcurrencySemanticContext {
 pub struct StructuralOnlyContext;
 
 impl ConcurrencySemanticContext for StructuralOnlyContext {
-    fn validate_operation(
-        &self,
-        _entity: &ExecutionEntity,
-    ) -> Result<(), ContextIssue> {
+    fn validate_operation(&self, _entity: &ExecutionEntity) -> Result<(), ContextIssue> {
         Ok(())
     }
 
@@ -511,24 +526,9 @@ pub fn validate_concurrency(
 
     validate_entity_metadata(program, context, &mut state);
     validate_dependencies(program, &entity_index, &mut state);
-    validate_synchronization_participants(
-        program,
-        &entity_index,
-        &sync_index,
-        &mut state,
-    );
-    validate_access_protection(
-        program,
-        &entity_index,
-        &sync_index,
-        &mut state,
-    );
-    validate_potential_races(
-        program,
-        &entity_index,
-        &sync_index,
-        &mut state,
-    );
+    validate_synchronization_participants(program, &entity_index, &sync_index, &mut state);
+    validate_access_protection(program, &entity_index, &sync_index, &mut state);
+    validate_potential_races(program, &entity_index, &sync_index, &mut state);
 
     state.finish()
 }
@@ -537,12 +537,6 @@ pub fn validate_concurrency(
 struct ValidationState {
     diagnostics: Vec<ConcurrencyDiagnostic>,
     completeness: AnalysisCompleteness,
-}
-
-impl Default for AnalysisCompleteness {
-    fn default() -> Self {
-        Self::Complete
-    }
 }
 
 impl ValidationState {
@@ -684,30 +678,18 @@ fn validate_entity_metadata(
 ) {
     for entity in &program.entities {
         if let Err(issue) = context.validate_operation(entity) {
-            state.context_failure(
-                entity,
-                issue,
-                diagnostic_codes::CONTEXT_FAILURE,
-            );
+            state.context_failure(entity, issue, diagnostic_codes::CONTEXT_FAILURE);
         }
 
         for effect in &entity.effects {
             if let Err(issue) = context.validate_effect(entity, effect) {
-                state.context_failure(
-                    entity,
-                    issue,
-                    diagnostic_codes::CONTEXT_FAILURE,
-                );
+                state.context_failure(entity, issue, diagnostic_codes::CONTEXT_FAILURE);
             }
         }
 
         for capability in &entity.required_capabilities {
             if let Err(issue) = context.validate_capability(entity, capability) {
-                state.context_failure(
-                    entity,
-                    issue,
-                    diagnostic_codes::CONTEXT_FAILURE,
-                );
+                state.context_failure(entity, issue, diagnostic_codes::CONTEXT_FAILURE);
             }
         }
     }
@@ -723,8 +705,11 @@ fn validate_dependencies(
     state: &mut ValidationState,
 ) {
     let mut seen = BTreeSet::new();
-    let mut graph: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> =
-        entities.keys().cloned().map(|id| (id, BTreeSet::new())).collect();
+    let mut graph: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> = entities
+        .keys()
+        .cloned()
+        .map(|id| (id, BTreeSet::new()))
+        .collect();
 
     for dependency in &program.dependencies {
         let key = (
@@ -780,9 +765,7 @@ fn validate_dependencies(
             diagnostic_codes::DEPENDENCY_CYCLE,
             first.map(|id| id.to_string()),
             None,
-            format!(
-                "cyclic non-feedback dependency detected: {rendered}"
-            ),
+            format!("cyclic non-feedback dependency detected: {rendered}"),
             SourceOrigin::default(),
         );
     }
@@ -796,8 +779,11 @@ fn validate_dependencies(
 fn find_cycles(
     graph: &BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>>,
 ) -> Vec<Vec<ConcurrencyNodeId>> {
-    let mut reverse: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> =
-        graph.keys().cloned().map(|id| (id, BTreeSet::new())).collect();
+    let mut reverse: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> = graph
+        .keys()
+        .cloned()
+        .map(|id| (id, BTreeSet::new()))
+        .collect();
 
     for (from, successors) in graph {
         for to in successors {
@@ -920,9 +906,7 @@ fn validate_access_protection(
                         ),
                         access.origin.clone(),
                     ),
-                    Some(synchronization)
-                        if !synchronization.participants.contains(&entity.id) =>
-                    {
+                    Some(synchronization) if !synchronization.participants.contains(&entity.id) => {
                         state.error(
                             diagnostic_codes::UNKNOWN_PROTECTION,
                             Some(entity.id.to_string()),
@@ -978,11 +962,7 @@ fn validate_potential_races(
                         continue;
                     }
 
-                    if accesses_are_safely_excluded(
-                        left_access,
-                        right_access,
-                        sync_index,
-                    ) {
+                    if accesses_are_safely_excluded(left_access, right_access, sync_index) {
                         continue;
                     }
 
@@ -1002,7 +982,7 @@ fn validate_potential_races(
     }
 }
 
-fn conflicts(left: AccessMode, right: AccessMode) -> bool {
+const fn conflicts(left: AccessMode, right: AccessMode) -> bool {
     // Atomic accesses are not reported as ordinary non-atomic data races here.
     // Atomic ordering and mixed atomic/non-atomic access rules must be checked
     // by the language's memory-model validator.
@@ -1051,17 +1031,18 @@ fn dependency_reachability(
     program: &ConcurrencyProgram,
     entities: &BTreeMap<ConcurrencyNodeId, &ExecutionEntity>,
 ) -> BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> {
-    let mut graph: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> =
-        entities.keys().cloned().map(|id| (id, BTreeSet::new())).collect();
+    let mut graph: BTreeMap<ConcurrencyNodeId, BTreeSet<ConcurrencyNodeId>> = entities
+        .keys()
+        .cloned()
+        .map(|id| (id, BTreeSet::new()))
+        .collect();
 
     for dependency in &program.dependencies {
         if dependency.kind == DependencyKind::Feedback {
             continue;
         }
 
-        if entities.contains_key(&dependency.from)
-            && entities.contains_key(&dependency.to)
-        {
+        if entities.contains_key(&dependency.from) && entities.contains_key(&dependency.to) {
             graph
                 .entry(dependency.from.clone())
                 .or_default()
@@ -1153,10 +1134,7 @@ mod tests {
 
     #[test]
     fn accepts_an_empty_program() {
-        let report = validate_concurrency(
-            &ConcurrencyProgram::default(),
-            &StructuralOnlyContext,
-        );
+        let report = validate_concurrency(&ConcurrencyProgram::default(), &StructuralOnlyContext);
         assert!(report.is_valid());
         assert_eq!(report.completeness, AnalysisCompleteness::Complete);
     }
@@ -1170,9 +1148,10 @@ mod tests {
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
         assert!(report.has_errors());
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == diagnostic_codes::DUPLICATE_ENTITY
-        }));
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == diagnostic_codes::DUPLICATE_ENTITY }));
     }
 
     #[test]
@@ -1202,9 +1181,10 @@ mod tests {
         };
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == diagnostic_codes::DEPENDENCY_CYCLE
-        }));
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == diagnostic_codes::DEPENDENCY_CYCLE }));
     }
 
     #[test]
@@ -1219,9 +1199,10 @@ mod tests {
         };
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
-        assert!(!report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == diagnostic_codes::DEPENDENCY_CYCLE
-        }));
+        assert!(!report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == diagnostic_codes::DEPENDENCY_CYCLE }));
     }
 
     #[test]
@@ -1239,8 +1220,7 @@ mod tests {
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
         assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == diagnostic_codes::UNKNOWN_SYNCHRONIZATION_PARTICIPANT
+            diagnostic.code == diagnostic_codes::UNKNOWN_SYNCHRONIZATION_PARTICIPANT
         }));
     }
 
@@ -1270,9 +1250,10 @@ mod tests {
         };
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == diagnostic_codes::POTENTIAL_DATA_RACE
-        }));
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == diagnostic_codes::POTENTIAL_DATA_RACE }));
     }
 
     #[test]
@@ -1297,18 +1278,15 @@ mod tests {
 
         let program = ConcurrencyProgram {
             entities: vec![first, second],
-            dependencies: vec![dependency(
-                "first",
-                "second",
-                DependencyKind::Ordering,
-            )],
+            dependencies: vec![dependency("first", "second", DependencyKind::Ordering)],
             ..ConcurrencyProgram::default()
         };
 
         let report = validate_concurrency(&program, &StructuralOnlyContext);
-        assert!(!report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == diagnostic_codes::POTENTIAL_DATA_RACE
-        }));
+        assert!(!report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == diagnostic_codes::POTENTIAL_DATA_RACE }));
     }
 
     #[test]
@@ -1322,10 +1300,8 @@ mod tests {
             ..ConcurrencyProgram::default()
         };
 
-        let first =
-            validate_concurrency(&program, &StructuralOnlyContext);
-        let second =
-            validate_concurrency(&program, &StructuralOnlyContext);
+        let first = validate_concurrency(&program, &StructuralOnlyContext);
+        let second = validate_concurrency(&program, &StructuralOnlyContext);
 
         assert_eq!(first, second);
     }
@@ -1333,10 +1309,7 @@ mod tests {
     struct IncompleteContext;
 
     impl ConcurrencySemanticContext for IncompleteContext {
-        fn validate_operation(
-            &self,
-            _entity: &ExecutionEntity,
-        ) -> Result<(), ContextIssue> {
+        fn validate_operation(&self, _entity: &ExecutionEntity) -> Result<(), ContextIssue> {
             Err(ContextIssue {
                 code: "registry-unavailable".to_owned(),
                 message: "operation registry is unavailable".to_owned(),

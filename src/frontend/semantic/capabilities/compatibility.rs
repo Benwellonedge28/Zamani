@@ -195,7 +195,7 @@ impl CapabilityCompatibilityRecord {
     ) -> Self {
         Self {
             source_node: record.source_node(),
-            source_span: record.source_span().clone(),
+            source_span: *record.source_span(),
             requirement: record.requirement().clone(),
             status,
         }
@@ -237,7 +237,7 @@ pub struct CapabilityCompatibilitySummary {
 }
 
 impl CapabilityCompatibilitySummary {
-    fn include(&mut self, status: CapabilityCompatibilityStatus) {
+    const fn include(&mut self, status: CapabilityCompatibilityStatus) {
         match status {
             CapabilityCompatibilityStatus::Satisfied => {
                 self.satisfied += 1;
@@ -352,17 +352,18 @@ impl CapabilityCompatibilityReport {
 
     /// Return the number of evaluated requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Whether there were no requirements to evaluate.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// Iterate over results in deterministic source-node order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &CapabilityCompatibilityRecord> {
         self.records.iter()
     }
@@ -386,7 +387,7 @@ impl CapabilityCompatibilityReport {
     #[must_use]
     pub fn get(&self, source_node: NodeId) -> Option<&CapabilityCompatibilityRecord> {
         self.records
-            .binary_search_by_key(&source_node, |record| record.source_node())
+            .binary_search_by_key(&source_node, CapabilityCompatibilityRecord::source_node)
             .ok()
             .map(|index| &self.records[index])
     }
@@ -471,7 +472,7 @@ pub fn evaluate_compatibility(
     Ok(report)
 }
 
-fn map_evidence_result(result: CapabilityEvidenceResult) -> CapabilityCompatibilityStatus {
+const fn map_evidence_result(result: CapabilityEvidenceResult) -> CapabilityCompatibilityStatus {
     match result {
         CapabilityEvidenceResult::Satisfied => CapabilityCompatibilityStatus::Satisfied,
         CapabilityEvidenceResult::NotSatisfied => CapabilityCompatibilityStatus::Incompatible,
@@ -609,7 +610,9 @@ mod tests {
         let result = report.iter().next().expect("one result");
         assert_eq!(result.source_node(), NodeId::new(1).expect("node ID"));
         assert_eq!(
-            report.get(result.source_node()).map(|item| item.status()),
+            report
+                .get(result.source_node())
+                .map(super::CapabilityCompatibilityRecord::status),
             Some(CapabilityCompatibilityStatus::Satisfied)
         );
     }
@@ -635,7 +638,9 @@ mod tests {
             NodeMetadata::default(),
             "zamani.quantum",
             "dynamic_control",
-            crate::frontend::ast::node::capabilities::capability::CapabilityVersion::new(2, 0, 0),
+            crate::frontend::ast::node::capabilities::capability::CapabilityVersionConstraint::Exact(
+                crate::frontend::ast::node::capabilities::capability::CapabilityVersion::new(2, 0, 0),
+            ),
         )
         .expect("valid AST capability");
 

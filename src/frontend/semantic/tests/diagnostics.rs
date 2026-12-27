@@ -51,8 +51,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use crate::frontend::ast::node::source::source_id::SourceId;
-use crate::frontend::ast::node::source::span::{SourceOffset, Span};
+use crate::frontend::ast::node::source::span::{SourceId, SourceOffset, Span};
 
 use crate::frontend::semantic::diagnostics::{
     deduplicate_diagnostics, sort_diagnostics, Diagnostic, DiagnosticCategory, DiagnosticCode,
@@ -194,7 +193,7 @@ fn missing_source_span_is_supported_for_session_level_diagnostics() {
     let item = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "configured analysis budget exhausted",
         None,
@@ -231,7 +230,7 @@ fn zero_width_spans_are_valid_for_eof_and_insertions() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "required construct is missing",
         Some(eof),
@@ -279,7 +278,8 @@ fn unicode_source_locations_are_byte_based() {
     assert_eq!(lambda_span.start_raw(), 1);
     assert_eq!(lambda_span.end_raw(), 3);
     assert_eq!(
-        &source[lambda_span.start_raw() as usize..lambda_span.end_raw() as usize],
+        &source[usize::try_from(lambda_span.start_raw()).unwrap()
+            ..usize::try_from(lambda_span.end_raw()).unwrap()],
         "λ"
     );
 }
@@ -371,7 +371,7 @@ fn fix_its_preserve_edits_without_mutating_source() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "closing delimiter is missing",
         Some(span(1, 12, 12)),
@@ -523,7 +523,7 @@ fn source_less_diagnostics_sort_before_source_located_diagnostics() {
     let source_less = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "analysis budget exhausted",
         None,
@@ -733,7 +733,7 @@ fn resource_requirements_are_not_compiler_budget_failures() {
     let budget = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "the configured analysis budget was exhausted",
         None,
@@ -779,7 +779,7 @@ fn recoverable_diagnostics_retain_source_and_recovery_information() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "required expression is missing",
         Some(location),
@@ -834,7 +834,7 @@ fn diagnostic_phases_and_categories_are_explicit_for_core_semantic_failures() {
         Case {
             code: "ZM-SEM-STRUCTURE-001",
             phase: DiagnosticPhase::AstValidation,
-            category: DiagnosticCategory::Structural,
+            category: DiagnosticCategory::Syntax,
         },
         Case {
             code: "ZM-SEM-NAME-001",
@@ -874,7 +874,7 @@ fn diagnostic_phases_and_categories_are_explicit_for_core_semantic_failures() {
         Case {
             code: "ZM-SEM-ANALYSIS-002",
             phase: DiagnosticPhase::SemanticFinalization,
-            category: DiagnosticCategory::Analysis,
+            category: DiagnosticCategory::OperationalLimit,
         },
     ];
 

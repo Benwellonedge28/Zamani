@@ -97,7 +97,9 @@ pub trait TypeShape {
 ///
 /// Strings identifying primitives and nominal types must be canonical
 /// semantic identities, not merely display strings that may be ambiguous.
-#[derive(Clone, Copy, Debug)]
+// Clone and Copy are written by hand: the view only borrows `T`, so it is
+// copyable whatever `T` is, which a derive would not express.
+#[derive(Debug)]
 pub enum TypeView<'a, T> {
     /// A primitive semantic type, identified by a canonical key.
     ///
@@ -185,6 +187,14 @@ pub enum TypeView<'a, T> {
         arguments: &'a [T],
     },
 }
+
+impl<T> Clone for TypeView<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for TypeView<'_, T> {}
 
 /// A semantic array cardinality.
 ///
@@ -380,6 +390,14 @@ pub fn is_assignable<T: TypeShape>(actual: &T, expected: &T) -> Compatibility {
     check_compatibility(actual, expected, CompatibilityPolicy::assignable())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm documents its own rule, so equal arms stay apart"
+)]
 fn compare_views<'a, T: TypeShape>(
     actual: TypeView<'a, T>,
     expected: TypeView<'a, T>,
@@ -392,7 +410,7 @@ fn compare_views<'a, T: TypeShape>(
 
     // A tainted or unresolved type is not evidence of compatibility.
     match (actual, expected) {
-        (V::Error, _) | (_, V::Error) | (V::Unresolved, _) | (_, V::Unresolved) => {
+        (V::Error | V::Unresolved, _) | (_, V::Error | V::Unresolved) => {
             return Undetermined;
         }
         (V::InferenceVariable(left), V::InferenceVariable(right)) if left == right => {
@@ -706,6 +724,9 @@ mod tests {
     #[derive(Clone, Debug)]
     struct TestType(TestKind);
 
+    // Every shape of `TypeView` has a variant here, including shapes that no
+    // current test builds, so that the adapter below covers the whole view.
+    #[allow(dead_code, reason = "mirrors every TypeView shape")]
     #[derive(Clone, Debug)]
     enum TestKind {
         Primitive(&'static str),
@@ -974,6 +995,15 @@ mod tests {
         }
 
         assert_eq!(types_equal(&left, &right), Compatibility::Compatible);
+
+        // The derived drop of a nested box recurses once per level, so
+        // unwrap the chains one level at a time instead.
+        for value in [left, right] {
+            let mut current = value;
+            while let TestType(TestKind::Optional(inner)) = current {
+                current = *inner;
+            }
+        }
     }
 
     #[test]

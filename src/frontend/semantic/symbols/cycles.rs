@@ -96,6 +96,10 @@ impl DependencyKind {
     ///
     /// The identifier is preserved as supplied. Grammar-level identifier
     /// normalization, if any, must occur before this constructor is called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleGraphError`] in these cases: a dependency category was empty or whitespace-only.
     pub fn new(value: impl Into<String>) -> Result<Self, CycleGraphError> {
         let value = value.into();
 
@@ -174,7 +178,7 @@ pub struct DependencyEdge<N> {
 impl<N> DependencyEdge<N> {
     /// Construct an edge between two canonical dependency identities.
     #[must_use]
-    pub fn new(from: N, to: N, kind: DependencyKind, origin: Option<String>) -> Self {
+    pub const fn new(from: N, to: N, kind: DependencyKind, origin: Option<String>) -> Self {
         Self {
             from,
             to,
@@ -220,7 +224,7 @@ pub struct DependencyGraph<N> {
 
 impl<N> Default for DependencyGraph<N>
 where
-    N: Ord,
+    N: Ord + Clone,
 {
     fn default() -> Self {
         Self::new()
@@ -233,7 +237,7 @@ where
 {
     /// Create an empty dependency graph.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             nodes: BTreeSet::new(),
             edges: BTreeSet::new(),
@@ -299,12 +303,9 @@ where
             visited.insert(root.clone());
             let mut stack: Vec<(N, usize)> = vec![(root.clone(), 0)];
 
-            while !stack.is_empty() {
+            while let Some((node, next_index)) = stack.last_mut() {
                 let next_node = {
-                    let (node, next_index) =
-                        stack.last_mut().expect("stack is checked as non-empty");
-
-                    let neighbors = adjacency.get(node).map(Vec::as_slice).unwrap_or(&[]);
+                    let neighbors = adjacency.get(node).map_or(&[][..], Vec::as_slice);
 
                     if *next_index < neighbors.len() {
                         let neighbor = neighbors[*next_index].clone();
@@ -637,7 +638,7 @@ impl<N> DependencyCycle<N> {
 
     /// Return the dependency kinds that make this cycle forbidden.
     #[must_use]
-    pub fn forbidden_kinds(&self) -> &BTreeSet<DependencyKind> {
+    pub const fn forbidden_kinds(&self) -> &BTreeSet<DependencyKind> {
         &self.forbidden_kinds
     }
 
@@ -680,7 +681,7 @@ impl<N> CycleAnalysis<N> {
 
     /// Return whether any cyclic component was found, including permitted ones.
     #[must_use]
-    pub fn has_cycles(&self) -> bool {
+    pub const fn has_cycles(&self) -> bool {
         !self.cycles.is_empty()
     }
 }
@@ -706,10 +707,6 @@ impl Error for CycleGraphError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn kind(value: &str) -> DependencyKind {
-        DependencyKind::new(value).expect("non-empty dependency kind")
-    }
 
     fn edge(from: &str, to: &str, kind: DependencyKind) -> DependencyEdge<String> {
         DependencyEdge::new(from.to_owned(), to.to_owned(), kind, None)

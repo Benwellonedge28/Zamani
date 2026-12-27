@@ -275,19 +275,19 @@ impl InvariantReport {
     ///
     /// This does not mean that all verification obligations are proven.
     #[must_use]
-    pub fn is_consistent(&self) -> bool {
+    pub const fn is_consistent(&self) -> bool {
         self.violations.is_empty()
     }
 
     /// Return whether any structural invariant failed.
     #[must_use]
-    pub fn has_violations(&self) -> bool {
+    pub const fn has_violations(&self) -> bool {
         !self.violations.is_empty()
     }
 
     /// Return the number of structural violations.
     #[must_use]
-    pub fn violation_count(&self) -> usize {
+    pub const fn violation_count(&self) -> usize {
         self.violations.len()
     }
 
@@ -352,6 +352,7 @@ impl InvariantReport {
 ///
 /// This is not an infinite-resource guarantee. The function introduces no
 /// domain-specific or hardware-capacity limit.
+#[must_use]
 pub fn validate_semantic_invariants(
     contracts: &[Contract],
     obligations: &[ContractObligation],
@@ -494,9 +495,6 @@ fn origin_matches_kind(origin: ObligationOrigin, kind: &ContractKind) -> bool {
         ContractKind::Assertion => origin == ObligationOrigin::Assertion,
         ContractKind::Extension(_) => origin == ObligationOrigin::Extension,
         ContractKind::FailureCondition => origin == ObligationOrigin::SemanticRule,
-        // ContractKind is non-exhaustive. A future core kind must not be
-        // accepted by accident until its origin semantics are specified.
-        _ => false,
     }
 }
 
@@ -505,7 +503,7 @@ fn origin_matches_kind(origin: ObligationOrigin, kind: &ContractKind) -> bool {
 /// This helper intentionally does not infer proof from absence of a
 /// counterexample, completion of analysis, or a successful structural check.
 #[must_use]
-pub fn outcome_is_proven(outcome: &VerificationOutcome) -> bool {
+pub const fn outcome_is_proven(outcome: &VerificationOutcome) -> bool {
     matches!(outcome, VerificationOutcome::Proven { .. })
 }
 

@@ -244,6 +244,7 @@ impl<V> Default for SemanticCache<V> {
 
 impl<V> SemanticCache<V> {
     /// Create an empty cache.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -252,7 +253,8 @@ impl<V> SemanticCache<V> {
     ///
     /// This is not a source revision and must not be compared across
     /// unrelated cache instances.
-    pub fn revision(&self) -> u64 {
+    #[must_use]
+    pub const fn revision(&self) -> u64 {
         self.revision
     }
 
@@ -260,16 +262,19 @@ impl<V> SemanticCache<V> {
     ///
     /// Invalidated, computing, and failed entries remain tracked until
     /// explicitly removed or replaced.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether no entries are tracked.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Number of entries currently eligible for ordinary reads.
+    #[must_use]
     pub fn valid_len(&self) -> usize {
         self.entries
             .values()
@@ -278,6 +283,7 @@ impl<V> SemanticCache<V> {
     }
 
     /// Whether a node currently has a valid cached value.
+    #[must_use]
     pub fn contains_valid(&self, node: NodeId) -> bool {
         self.entries
             .get(&node)
@@ -285,11 +291,13 @@ impl<V> SemanticCache<V> {
     }
 
     /// Current state of a tracked entry, or `None` if the node is untracked.
+    #[must_use]
     pub fn state(&self, node: NodeId) -> Option<CacheState> {
         self.entries.get(&node).map(|entry| entry.state)
     }
 
     /// Revision at which this entry was most recently changed.
+    #[must_use]
     pub fn entry_revision(&self, node: NodeId) -> Option<u64> {
         self.entries.get(&node).map(|entry| entry.revision)
     }
@@ -298,6 +306,7 @@ impl<V> SemanticCache<V> {
     ///
     /// Invalidated, computing, failed, and missing entries return `None`.
     /// This is the safe default for semantic analysis consumers.
+    #[must_use]
     pub fn get(&self, node: NodeId) -> Option<&V> {
         let entry = self.entries.get(&node)?;
 
@@ -313,6 +322,7 @@ impl<V> SemanticCache<V> {
     /// This method does not certify validity. A value returned for an
     /// invalidated, computing, or failed entry must not be used as a
     /// current semantic fact without an independent validity check.
+    #[must_use]
     pub fn get_stale(&self, node: NodeId) -> Option<&V> {
         self.entries.get(&node)?.value.as_ref()
     }
@@ -326,6 +336,10 @@ impl<V> SemanticCache<V> {
     ///
     /// Returns the previous retained value, if any. A successful operation
     /// advances the cache revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `next_revision` fails.
     pub fn insert_valid(&mut self, node: NodeId, value: V) -> Result<Option<V>, CacheError> {
         let next_revision = self.next_revision()?;
 
@@ -358,6 +372,10 @@ impl<V> SemanticCache<V> {
     /// The operation checks revision exhaustion before changing any entry.
     /// It returns a report with the number of affected entries and retained
     /// old values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `next_revision` fails.
     pub fn apply_invalidation(
         &mut self,
         plan: &InvalidationPlan,
@@ -413,12 +431,16 @@ impl<V> SemanticCache<V> {
     /// A valid entry must first be invalidated, and a currently computing
     /// entry cannot be started a second time. On success the old value, if
     /// present, remains available only through `get_stale`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: a lifecycle operation was attempted from an unsupported state; or when `next_revision` fails.
     pub fn begin_recompute(&mut self, node: NodeId) -> Result<(), CacheError> {
         let current = self.state(node);
 
         match current {
-            None | Some(CacheState::Invalidated) | Some(CacheState::Failed) => {}
-            Some(CacheState::Valid) | Some(CacheState::Computing) => {
+            None | Some(CacheState::Invalidated | CacheState::Failed) => {}
+            Some(CacheState::Valid | CacheState::Computing) => {
                 return Err(CacheError::InvalidTransition {
                     node,
                     current,
@@ -446,6 +468,10 @@ impl<V> SemanticCache<V> {
     ///
     /// The entry must be in `Computing` state. Publication advances the
     /// revision and makes the new value available through `get`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: a lifecycle operation was attempted from an unsupported state; or when `next_revision` fails.
     pub fn publish(&mut self, node: NodeId, value: V) -> Result<(), CacheError> {
         if self.state(node) != Some(CacheState::Computing) {
             return Err(CacheError::InvalidTransition {
@@ -473,6 +499,10 @@ impl<V> SemanticCache<V> {
     ///
     /// Any older value is retained for explicit stale inspection, but is
     /// never returned by `get`. A missing or non-computing entry is an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: a lifecycle operation was attempted from an unsupported state; or when `next_revision` fails.
     pub fn mark_failed(&mut self, node: NodeId) -> Result<(), CacheError> {
         if self.state(node) != Some(CacheState::Computing) {
             return Err(CacheError::InvalidTransition {
@@ -500,6 +530,10 @@ impl<V> SemanticCache<V> {
     /// Removal of a tracked entry advances the revision. The caller is
     /// responsible for ensuring that dependent facts have already been
     /// invalidated or recomputed through the dependency coordinator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `next_revision` fails.
     pub fn remove(&mut self, node: NodeId) -> Result<Option<V>, CacheError> {
         if !self.entries.contains_key(&node) {
             return Ok(None);
@@ -517,6 +551,10 @@ impl<V> SemanticCache<V> {
     ///
     /// This does not mutate the dependency graph. A non-empty clear advances
     /// the revision once; clearing an empty cache is a no-op.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `next_revision` fails.
     pub fn clear(&mut self) -> Result<(), CacheError> {
         if self.entries.is_empty() {
             return Ok(());
@@ -747,7 +785,7 @@ mod tests {
 
         assert_eq!(plan.affected_count(), 2);
 
-        let mut cache = SemanticCache::new();
+        let mut cache: SemanticCache<u32> = SemanticCache::new();
         let report = cache.apply_invalidation(&plan).unwrap();
 
         assert_eq!(report.affected_entries, 2);

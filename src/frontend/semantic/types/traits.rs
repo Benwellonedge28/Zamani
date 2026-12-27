@@ -41,9 +41,30 @@ pub struct TraitRefPattern {
 }
 
 /// A required associated type declared by a trait.
+///
+/// `bound`, when present, constrains the type an implementation may supply;
+/// it is checked through [`TraitTypeSystem::associated_types_compatible`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AssociatedTypeRequirement {
     pub name: SemanticName,
+    pub bound: Option<SemanticType>,
+}
+
+impl AssociatedTypeRequirement {
+    /// A requirement that any complete type satisfies.
+    #[must_use]
+    pub const fn unconstrained(name: SemanticName) -> Self {
+        Self { name, bound: None }
+    }
+
+    /// A requirement that the supplied type must be compatible with `bound`.
+    #[must_use]
+    pub const fn bounded(name: SemanticName, bound: SemanticType) -> Self {
+        Self {
+            name,
+            bound: Some(bound),
+        }
+    }
 }
 
 /// A required method declared by a trait.
@@ -178,6 +199,10 @@ pub trait TraitTypeSystem {
     /// Generic variables in `pattern` are recorded in `bindings`.
     /// Return `Ok(false)` for a valid non-match; return `Err` for a semantic
     /// failure that the caller cannot safely interpret as a non-match.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot match the type pattern.
     fn match_type_pattern(
         &self,
         pattern: &SemanticType,
@@ -186,6 +211,10 @@ pub trait TraitTypeSystem {
     ) -> Result<bool, Self::Error>;
 
     /// Substitute generic bindings into a semantic type.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot substitute the type.
     fn substitute_type(
         &self,
         ty: &SemanticType,
@@ -194,6 +223,10 @@ pub trait TraitTypeSystem {
 
     /// Check whether two resolved types are compatible for a required
     /// trait method signature.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot compare the two signatures.
     fn method_signatures_compatible(
         &self,
         required: &SemanticType,
@@ -202,6 +235,10 @@ pub trait TraitTypeSystem {
 
     /// Check compatibility of an associated type with a declared
     /// associated-type constraint, when the language supports one.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot compare the two associated types.
     fn associated_types_compatible(
         &self,
         required: &SemanticType,
@@ -212,6 +249,10 @@ pub trait TraitTypeSystem {
     ///
     /// This must be conservative: return `true` whenever disjointness cannot
     /// be established. It is used for coherence validation, not dispatch.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot compare the two patterns.
     fn patterns_may_overlap(
         &self,
         left: &SemanticType,
@@ -237,11 +278,13 @@ pub struct TraitRegistry {
 }
 
 impl TraitRegistry {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Look up a trait declaration.
+    #[must_use]
     pub fn definition(&self, name: &QualifiedName) -> Option<&TraitDefinition> {
         self.definitions.get(name)
     }
@@ -260,6 +303,10 @@ impl TraitRegistry {
     ///
     /// AST-level checks—duplicate members, malformed generic declarations,
     /// and syntax-specific diagnostics—should happen before this operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] when the entry is malformed or already registered.
     pub fn register_trait<E>(&mut self, definition: TraitDefinition) -> Result<(), TraitError<E>> {
         if self.definitions.contains_key(&definition.name) {
             return Err(TraitError::DuplicateTrait {
@@ -329,6 +376,10 @@ impl TraitRegistry {
     ///
     /// The type-system adapter is responsible for semantic pattern matching
     /// and conservative overlap detection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] when `patterns_may_overlap` fails.
     pub fn register_implementation<TS: TraitTypeSystem>(
         &mut self,
         implementation: TraitImplementation,
@@ -428,6 +479,10 @@ impl TraitRegistry {
     /// `Satisfied` is returned only when a unique applicable implementation
     /// is found and all of its bounds, supertraits, methods, and associated
     /// types pass validation. `Deferred` is not equivalent to success.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraitError`] when the trait is unknown, its argument count is wrong, or the type-system adapter fails.
     pub fn solve<TS: TraitTypeSystem>(
         &self,
         self_type: &SemanticType,
@@ -608,7 +663,7 @@ impl TraitRegistry {
             }
         }
 
-        self.validate_members(
+        Self::validate_members(
             definition,
             implementation,
             &trait_bindings,
@@ -622,7 +677,6 @@ impl TraitRegistry {
     }
 
     fn validate_members<TS: TraitTypeSystem>(
-        &self,
         definition: &TraitDefinition,
         implementation: &TraitImplementation,
         trait_bindings: &TypeBindings,
@@ -680,10 +734,8 @@ impl TraitRegistry {
                 });
             };
 
-            // This basic requirement checks that the supplied type is usable.
-            // If the language adds constrained associated types, the
-            // constraint must be represented in the requirement and checked
-            // through the canonical type-system adapter.
+            // The supplied type must be complete before it can satisfy the
+            // requirement.
             if types.is_incomplete(&provided.value) {
                 return Err(TraitError::IncompleteType {
                     context: format!(
@@ -693,10 +745,20 @@ impl TraitRegistry {
                 });
             }
 
-            // Keep this hook available for constrained associated types.
-            // For unconstrained associated types, no expected type exists
-            // against which compatibility could meaningfully be checked.
-            let _compatibility_hook = &types.associated_types_compatible;
+            // A constrained associated type must be compatible with its
+            // bound. An unconstrained one accepts any complete type.
+            if let Some(bound) = &required.bound {
+                let compatible = types
+                    .associated_types_compatible(bound, &provided.value)
+                    .map_err(TraitError::TypeSystem)?;
+
+                if !compatible {
+                    return Err(TraitError::IncompatibleAssociatedType {
+                        trait_name: definition.name.clone(),
+                        associated_type: required.name.clone(),
+                    });
+                }
+            }
         }
 
         Ok(())
@@ -724,7 +786,7 @@ fn substitute_trait_pattern<TS: TraitTypeSystem>(
     })
 }
 
-fn has_duplicates<T: Eq>(items: &[T]) -> bool {
+fn has_duplicates<T: Eq + std::hash::Hash>(items: &[T]) -> bool {
     let mut seen = HashSet::with_capacity(items.len());
 
     items.iter().any(|item| !seen.insert(item))

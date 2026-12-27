@@ -33,7 +33,7 @@
 //! - Separation of binding conditions from advisory intent.
 //! - Explicit handling of symbolic quantities and incompatible units.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source parsing or grammar interpretation.
 //! - AST construction, identity, or traversal.
@@ -78,7 +78,7 @@
 //! - Violated: sufficient evidence disproves the condition.
 //! - Deferred: required evidence is unavailable or remains symbolic.
 //! - Invalid: evaluation encountered an invalid value or resolver failure.
-//! - NotApplicable: the requirement intent does not impose a testable condition.
+//! - `NotApplicable`: the requirement intent does not impose a testable condition.
 //!
 //! Deferred and invalid assessments are never represented as satisfied.
 //!
@@ -172,10 +172,9 @@ impl ConstraintEnforcement {
     pub const fn from_intent(intent: ResourceIntent) -> Self {
         match intent {
             ResourceIntent::Required => Self::Binding,
-            ResourceIntent::Preferred => Self::Advisory,
+            ResourceIntent::Preferred | ResourceIntent::Hint => Self::Advisory,
             ResourceIntent::Allowed => Self::Permission,
             ResourceIntent::Forbidden => Self::Prohibition,
-            ResourceIntent::Hint => Self::Advisory,
             ResourceIntent::Budget => Self::Budget,
         }
     }
@@ -200,7 +199,7 @@ pub struct ResolvedResourceValue {
 impl ResolvedResourceValue {
     /// Constructs a resolved value from a canonical exact quantity and unit.
     #[must_use]
-    pub fn new(quantity: ExactQuantity, unit: Option<ResourceUnit>) -> Self {
+    pub const fn new(quantity: ExactQuantity, unit: Option<ResourceUnit>) -> Self {
         Self { quantity, unit }
     }
 
@@ -208,6 +207,10 @@ impl ResolvedResourceValue {
     ///
     /// Returns an error if the quantity is not a valid exact non-negative
     /// decimal quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintEvaluationError`] in these cases: an exact resource quantity could not be parsed.
     pub fn from_decimal(
         quantity: impl AsRef<str>,
         unit: Option<ResourceUnit>,
@@ -220,13 +223,13 @@ impl ResolvedResourceValue {
 
     /// Returns the exact quantity.
     #[must_use]
-    pub fn quantity(&self) -> &ExactQuantity {
+    pub const fn quantity(&self) -> &ExactQuantity {
         &self.quantity
     }
 
     /// Returns the unit, if known.
     #[must_use]
-    pub fn unit(&self) -> Option<&ResourceUnit> {
+    pub const fn unit(&self) -> Option<&ResourceUnit> {
         self.unit.as_ref()
     }
 }
@@ -281,12 +284,20 @@ pub trait ResourceConstraintResolver {
     ///
     /// `Ok(None)` is not used: the resolution state is explicit in the
     /// returned `ResourceValueResolution`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the resolver cannot evaluate the resource value.
     fn resource_value(&self, kind: &ResourceKind) -> Result<ResourceValueResolution, String>;
 
     /// Resolves an AST expression to an exact resource quantity if possible.
     ///
     /// `Symbolic` and `Runtime` are not errors; they indicate that exact
     /// compile-time evaluation is not currently possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the resolver cannot evaluate the expression value.
     fn expression_value(&self, expression: NodeId) -> Result<ExpressionValueResolution, String>;
 
     /// Compares two quantities, accounting for their units.
@@ -301,6 +312,10 @@ pub trait ResourceConstraintResolver {
     /// are absent or when both units have the same canonical identity.
     /// Implementations with a validated unit registry may override this
     /// method to convert compatible units exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the two quantities use units that this resolver cannot compare.
     fn compare_quantities(
         &self,
         left: &ExactQuantity,
@@ -356,7 +371,7 @@ impl ConstraintAssessment {
             enforcement: ConstraintEnforcement::from_intent(intent),
             intent,
             source_node,
-            resource_kind: resource_kind.as_str().to_owned(),
+            resource_kind: resource_kind.as_str(),
             explanation: explanation.into(),
         }
     }
@@ -494,13 +509,13 @@ impl ResourceConstraintReport {
 
     /// Returns the number of assessments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.assessments.len()
     }
 
     /// Returns whether the report has no assessments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assessments.is_empty()
     }
 
@@ -573,6 +588,10 @@ impl ResourceConstraintEvaluator {
     ///
     /// A missing value, symbolic expression, or incompatible unit produces
     /// `Deferred`, not `Satisfied`. Resolver failures produce `Invalid`.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn evaluate_constraint<R: ResourceConstraintResolver + ?Sized>(
         &self,
         constraint: &ResourceConstraint,
@@ -591,12 +610,10 @@ impl ResourceConstraintEvaluator {
                     intent,
                     source_node,
                     kind,
-                    match expression {
-                        Some(id) => {
-                            format!("resource value remains symbolic at AST expression {id:?}")
-                        }
-                        None => "resource value remains symbolic".to_owned(),
-                    },
+                    expression.map_or_else(
+                        || "resource value remains symbolic".to_owned(),
+                        |id| format!("resource value remains symbolic at AST expression {id:?}"),
+                    ),
                 );
             }
             Ok(ResourceValueResolution::Unavailable) => {
@@ -713,6 +730,10 @@ impl ResourceConstraintEvaluator {
     /// These interpretations operate on already-resolved semantic quantities.
     /// The caller must ensure they match the normative language semantics
     /// for the specific resource declaration.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn evaluate_requirement<R: ResourceConstraintResolver + ?Sized>(
         &self,
         requirement: &ResourceRequirement,
@@ -742,12 +763,14 @@ impl ResourceConstraintEvaluator {
                     intent,
                     source_node,
                     kind,
-                    match expression {
-                        Some(id) => format!(
-                            "available resource quantity remains symbolic at AST expression {id:?}"
-                        ),
-                        None => "available resource quantity remains symbolic".to_owned(),
-                    },
+                    expression.map_or_else(
+                        || "available resource quantity remains symbolic".to_owned(),
+                        |id| {
+                            format!(
+                                "available resource quantity remains symbolic at AST expression {id:?}"
+                            )
+                        },
+                    ),
                 );
             }
             Ok(ResourceValueResolution::Unavailable) => {
@@ -1028,11 +1051,11 @@ fn assessment(
     )
 }
 
-fn resolve_operand<R: ResourceConstraintResolver + ?Sized>(
+fn resolve_operand<'unit, R: ResourceConstraintResolver + ?Sized>(
     operand: &ConstraintOperand,
-    unit: Option<&ResourceUnit>,
+    unit: Option<&'unit ResourceUnit>,
     resolver: &R,
-) -> Result<Option<(ExactQuantity, Option<&ResourceUnit>)>, String> {
+) -> Result<Option<(ExactQuantity, Option<&'unit ResourceUnit>)>, String> {
     match operand {
         ConstraintOperand::Known(quantity) => Ok(Some((quantity.clone(), unit))),
         ConstraintOperand::Expression(expression) => {

@@ -138,6 +138,10 @@ impl ConstraintIdAllocator {
     }
 
     /// Allocates an identity or reports exhaustion.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ConstraintError::IdentityExhausted`] once every identity has been issued.
     pub fn allocate(&mut self) -> Result<ConstraintId, ConstraintError> {
         let id = ConstraintId(self.next);
         self.next = self
@@ -203,6 +207,10 @@ pub enum TypeLevelOperand {
 
 impl TypeLevelOperand {
     /// Validates the operand's canonical representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         match self {
             Self::Cardinality(value) => value
@@ -277,6 +285,10 @@ impl TypeConstraint {
     /// Validates the structural integrity of a constraint.
     ///
     /// This does not establish that the obligation is true.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_type` or `validate` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         match self {
             Self::TypeRelation { left, right, .. } => {
@@ -405,13 +417,13 @@ impl Constraint {
 
     /// Returns the obligation.
     #[must_use]
-    pub fn obligation(&self) -> &TypeConstraint {
+    pub const fn obligation(&self) -> &TypeConstraint {
         &self.obligation
     }
 
     /// Returns the latest evaluation status.
     #[must_use]
-    pub fn status(&self) -> &ConstraintStatus {
+    pub const fn status(&self) -> &ConstraintStatus {
         &self.status
     }
 
@@ -426,13 +438,13 @@ impl Constraint {
 
     /// Whether this constraint has been proven.
     #[must_use]
-    pub fn is_proven(&self) -> bool {
+    pub const fn is_proven(&self) -> bool {
         matches!(self.status, ConstraintStatus::Proven)
     }
 
     /// Whether this constraint still requires evaluation.
     #[must_use]
-    pub fn is_unresolved(&self) -> bool {
+    pub const fn is_unresolved(&self) -> bool {
         matches!(self.status, ConstraintStatus::Unresolved { .. })
     }
 }
@@ -469,6 +481,10 @@ impl ConstraintSet {
     }
 
     /// Creates a collection with an explicit operational budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the input is empty, malformed or out of range.
     pub fn with_config(config: ConstraintConfig) -> Result<Self, ConstraintError> {
         if config.max_operations == Some(0) {
             return Err(ConstraintError::InvalidConfiguration);
@@ -487,6 +503,10 @@ impl ConstraintSet {
     /// Structural validation happens before allocation, so malformed input
     /// does not consume an identity. New obligations are never implicitly
     /// proven.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `charge_operation`, `validate` or `allocate` fails.
     pub fn insert(
         &mut self,
         obligation: TypeConstraint,
@@ -552,9 +572,7 @@ impl ConstraintSet {
     /// that all required analysis passes ran and that analysis did not abort.
     #[must_use]
     pub fn all_proven(&self) -> bool {
-        self.constraints
-            .values()
-            .all(|constraint| constraint.is_proven())
+        self.constraints.values().all(Constraint::is_proven)
     }
 
     /// Returns the number of unresolved obligations.
@@ -573,6 +591,10 @@ impl ConstraintSet {
     ///
     /// This method does not itself prove the obligation. The caller must only
     /// pass `Proven` after the authoritative solver has established the rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `charge_operation` or `get_mut` fails.
     pub fn record_status(
         &mut self,
         id: ConstraintId,
@@ -597,6 +619,10 @@ impl ConstraintSet {
     ///
     /// Incremental invalidation should call this for affected obligations
     /// rather than preserving a proof derived from stale dependencies.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the obligation is unknown or the operation counter or work budget runs out.
     pub fn invalidate(
         &mut self,
         id: ConstraintId,

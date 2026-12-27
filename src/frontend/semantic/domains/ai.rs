@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! AI and machine-learning semantic validation for Zamani.
@@ -75,6 +74,10 @@ impl AiId {
     /// Creates an identity from a non-empty identifier.
     ///
     /// Whitespace is not silently trimmed: doing so could merge distinct IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AiInputError`] when the input is empty, malformed or out of range.
     pub fn new(value: impl Into<String>) -> Result<Self, AiInputError> {
         let value = value.into();
 
@@ -85,6 +88,7 @@ impl AiId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -112,6 +116,9 @@ pub struct QualifiedName {
 }
 
 impl QualifiedName {
+    /// # Errors
+    ///
+    /// Returns an [`AiInputError`] when the input is empty, malformed or out of range.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -142,10 +149,10 @@ impl QualifiedName {
 pub enum DimensionExpr {
     Constant(u128),
     Symbol(AiId),
-    Add(Box<DimensionExpr>, Box<DimensionExpr>),
-    Multiply(Box<DimensionExpr>, Box<DimensionExpr>),
-    Subtract(Box<DimensionExpr>, Box<DimensionExpr>),
-    Divide(Box<DimensionExpr>, Box<DimensionExpr>),
+    Add(Box<Self>, Box<Self>),
+    Multiply(Box<Self>, Box<Self>),
+    Subtract(Box<Self>, Box<Self>),
+    Divide(Box<Self>, Box<Self>),
     /// A dimension expression represented by the shared constraint system.
     ///
     /// The adapter must resolve this identity through that system. Its
@@ -164,15 +171,18 @@ pub struct TensorShape {
 }
 
 impl TensorShape {
-    pub fn new(dimensions: Vec<DimensionExpr>) -> Self {
+    #[must_use]
+    pub const fn new(dimensions: Vec<DimensionExpr>) -> Self {
         Self { dimensions }
     }
 
-    pub fn rank(&self) -> usize {
+    #[must_use]
+    pub const fn rank(&self) -> usize {
         self.dimensions.len()
     }
 
-    pub fn is_scalar(&self) -> bool {
+    #[must_use]
+    pub const fn is_scalar(&self) -> bool {
         self.dimensions.is_empty()
     }
 }
@@ -304,7 +314,8 @@ pub struct ContextCheck {
 }
 
 impl ContextCheck {
-    pub fn valid() -> Self {
+    #[must_use]
+    pub const fn valid() -> Self {
         Self {
             status: CheckStatus::Valid,
             code: String::new(),
@@ -418,6 +429,7 @@ pub struct AiValidationReport {
 }
 
 impl AiValidationReport {
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.complete
             && !self
@@ -426,6 +438,7 @@ impl AiValidationReport {
                 .any(|issue| issue.severity == AiSeverity::Error)
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.issues
             .iter()
@@ -449,30 +462,15 @@ impl AiValidationReport {
         });
     }
 
-    fn apply_check(
-        &mut self,
-        check: ContextCheck,
-        entity: Option<AiId>,
-        origin: AiOrigin,
-    ) {
+    fn apply_check(&mut self, check: ContextCheck, entity: Option<AiId>, origin: AiOrigin) {
         match check.status {
             CheckStatus::Valid => {}
-            CheckStatus::Invalid => self.push(
-                AiSeverity::Error,
-                check.code,
-                check.message,
-                entity,
-                origin,
-            ),
+            CheckStatus::Invalid => {
+                self.push(AiSeverity::Error, check.code, check.message, entity, origin);
+            }
             CheckStatus::Incomplete => {
                 self.complete = false;
-                self.push(
-                    AiSeverity::Error,
-                    check.code,
-                    check.message,
-                    entity,
-                    origin,
-                );
+                self.push(AiSeverity::Error, check.code, check.message, entity, origin);
             }
         }
     }
@@ -489,6 +487,10 @@ impl AiProgram {
     /// This method does not parse source, resolve names, or establish hardware
     /// feasibility. It checks the integrity of the adapted records, invokes
     /// shared semantic services, and reports unresolved information explicitly.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn validate<C: AiSemanticContext>(&self, context: &C) -> AiValidationReport {
         let mut report = AiValidationReport {
             issues: Vec::new(),
@@ -510,10 +512,7 @@ impl AiProgram {
 
         let mut operations: BTreeMap<AiId, &AiOperation> = BTreeMap::new();
         for operation in &self.operations {
-            if operations
-                .insert(operation.id.clone(), operation)
-                .is_some()
-            {
+            if operations.insert(operation.id.clone(), operation).is_some() {
                 report.push(
                     AiSeverity::Error,
                     "AI002",
@@ -770,11 +769,7 @@ mod tests {
         }
     }
 
-    fn operation(
-        operation_id: &str,
-        inputs: Vec<&str>,
-        outputs: Vec<&str>,
-    ) -> AiOperation {
+    fn operation(operation_id: &str, inputs: Vec<&str>, outputs: Vec<&str>) -> AiOperation {
         AiOperation {
             id: id(operation_id),
             operation: qualified("ai", "operation"),
@@ -885,10 +880,7 @@ mod tests {
             }
 
             fn validate_dimension(&self, _: &DimensionExpr) -> ContextCheck {
-                ContextCheck::incomplete(
-                    "TYPE001",
-                    "symbolic dimension has not been resolved",
-                )
+                ContextCheck::incomplete("TYPE001", "symbolic dimension has not been resolved")
             }
 
             fn validate_flow(

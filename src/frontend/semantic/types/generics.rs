@@ -171,19 +171,19 @@ pub struct PendingConstraint<T> {
 impl<T> PendingConstraint<T> {
     /// The resolved type that must satisfy the bound.
     #[must_use]
-    pub fn actual_type(&self) -> &T {
+    pub const fn actual_type(&self) -> &T {
         &self.actual_type
     }
 
     /// The original source-level bound.
     #[must_use]
-    pub fn bound(&self) -> &TypeExpr {
+    pub const fn bound(&self) -> &TypeExpr {
         &self.bound
     }
 
     /// The source-order origin of this obligation.
     #[must_use]
-    pub fn origin(&self) -> &ConstraintOrigin {
+    pub const fn origin(&self) -> &ConstraintOrigin {
         &self.origin
     }
 
@@ -248,6 +248,7 @@ impl<T> GenericSubstitution<T> {
     }
 
     /// Deterministic iteration in parameter-name order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &T)> {
         self.values
             .iter()
@@ -260,13 +261,10 @@ impl<T> GenericSubstitution<T> {
         self.values
     }
 
-    fn insert_checked(
-        &mut self,
-        name: String,
-        value: T,
-    ) -> Result<(), GenericError<core::convert::Infallible>> {
+    fn insert_checked(&mut self, name: String, value: T) -> Result<(), String> {
+        // The error is the duplicated name.
         if self.values.contains_key(&name) {
-            return Err(GenericError::DuplicateSubstitution { name });
+            return Err(name);
         }
 
         self.values.insert(name, value);
@@ -289,7 +287,7 @@ pub struct GenericBinding<T> {
 impl<T> GenericBinding<T> {
     /// The resolved declaration-local substitutions.
     #[must_use]
-    pub fn substitutions(&self) -> &GenericSubstitution<T> {
+    pub const fn substitutions(&self) -> &GenericSubstitution<T> {
         &self.substitutions
     }
 
@@ -301,20 +299,20 @@ impl<T> GenericBinding<T> {
 
     /// Number of constraints proven satisfied during this pass.
     #[must_use]
-    pub fn satisfied_constraint_count(&self) -> usize {
+    pub const fn satisfied_constraint_count(&self) -> usize {
         self.satisfied_constraints
     }
 
     /// Whether all constraints examined by this pass were decided and
     /// satisfied.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.pending.is_empty()
     }
 
     /// Number of unresolved obligations.
     #[must_use]
-    pub fn pending_constraint_count(&self) -> usize {
+    pub const fn pending_constraint_count(&self) -> usize {
         self.pending.len()
     }
 
@@ -493,6 +491,10 @@ pub trait GenericTypeSystem {
     ///
     /// Name resolution, alias expansion, and inference-variable handling
     /// remain owned by their canonical services.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot resolve the type expr.
     fn resolve_type_expr(
         &mut self,
         expression: &TypeExpr,
@@ -504,6 +506,10 @@ pub trait GenericTypeSystem {
     /// Trait/interface lookup and bound semantics belong to the canonical
     /// trait/constraint subsystem. This method must not perform target
     /// capability negotiation or resource allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot check the bound.
     fn check_bound(
         &mut self,
         actual: &Self::Type,
@@ -517,6 +523,10 @@ pub trait GenericTypeSystem {
 /// This checks duplicate names and empty names only. Structural AST validation
 /// of each bound must be performed by the canonical AST validation layer.
 /// The function does not resolve bounds or decide their meaning.
+///
+/// # Errors
+///
+/// Returns a [`GenericError`] in these cases: a generic parameter name is empty or whitespace-only; a parameter name is declared more than once in the same generic list.
 pub fn validate_parameters<E>(parameters: &[TypeParameter]) -> Result<(), GenericError<E>> {
     let mut first_indices = BTreeMap::<String, usize>::new();
 
@@ -553,6 +563,10 @@ pub fn validate_parameters<E>(parameters: &[TypeParameter]) -> Result<(), Generi
 ///
 /// `Deferred` outcomes are retained as obligations. They do not count as
 /// successful proof of the generic constraints.
+///
+/// # Errors
+///
+/// Returns a [`GenericError`] in these cases: the number of supplied arguments does not match the declaration; a substitution key was inserted more than once; resolving a source type expression failed; the type system proved that a parameter bound was not satisfied; a `where` predicate has no bounds to check; or when `validate_parameters`, `insert_checked` or `check_where_predicate` fails.
 pub fn bind_type_arguments<S>(
     parameters: &[TypeParameter],
     arguments: &[S::Type],
@@ -577,12 +591,7 @@ where
         // Duplicate parameter names were already rejected above.
         substitutions
             .insert_checked(parameter.name_str().to_owned(), argument.clone())
-            .map_err(|error| match error {
-                GenericError::DuplicateSubstitution { name } => {
-                    GenericError::DuplicateSubstitution { name }
-                }
-                _ => unreachable!("insert_checked only returns duplicate-key errors"),
-            })?;
+            .map_err(|name| GenericError::DuplicateSubstitution { name })?;
     }
 
     let mut pending = Vec::new();
@@ -590,11 +599,8 @@ where
 
     // Parameter bounds are checked in declaration order, and each parameter's
     // bounds are checked in their original source order.
-    for (parameter_index, parameter) in parameters.iter().enumerate() {
-        let actual = arguments
-            .get(parameter_index)
-            .expect("arity was checked before binding");
-
+    // The arity check above makes the two lists the same length.
+    for (parameter, actual) in parameters.iter().zip(arguments) {
         for (bound_index, bound) in parameter.bounds().iter().enumerate() {
             let outcome = system
                 .check_bound(actual, bound, &substitutions)
@@ -718,6 +724,7 @@ where
 /// This helper handles a direct `GenericParameter` node only. Nested type
 /// substitution belongs to the canonical type substitution service and must
 /// not be implemented by string replacement here.
+#[must_use]
 pub fn lookup_parameter<'a, T>(
     name: &TypeParameterName,
     substitutions: &'a GenericSubstitution<T>,
@@ -775,7 +782,7 @@ mod tests {
             let bound_name = bound.to_string();
 
             match (actual.0.as_str(), bound_name.as_str()) {
-                ("i32", "Numeric") | ("f64", "Numeric") => Ok(ConstraintEvaluation::Satisfied),
+                ("i32" | "f64", "Numeric") => Ok(ConstraintEvaluation::Satisfied),
                 (_, "PendingBound") => Ok(ConstraintEvaluation::Deferred {
                     reason: "trait implementation is not yet known".to_owned(),
                 }),

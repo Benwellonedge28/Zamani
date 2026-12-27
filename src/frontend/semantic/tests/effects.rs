@@ -51,9 +51,8 @@ use crate::frontend::semantic::effects::{
     check_effect_compatibility, check_effect_compatibility_with, infer_effects,
     AuthorizationDecision, AuthorizationDecisionSource, AuthorizationRule, ConstantKey,
     DeclarationKey, EffectArgument, EffectAuthorizationPolicy, EffectCheckIssue,
-    EffectCheckingPolicy, EffectDependency, EffectInferenceError, EffectInferenceGraph,
-    EffectInstance, EffectKind as _, EffectPropagation, EffectRow, EffectSet, EffectVariable,
-    ExactEffectRelation, TypeKey,
+    EffectCheckingPolicy, EffectInferenceError, EffectInferenceGraph, EffectInstance,
+    EffectPropagation, EffectRow, EffectSet, EffectVariable, ExactEffectRelation, TypeKey,
 };
 
 // -----------------------------------------------------------------------------
@@ -209,7 +208,7 @@ fn effect_set_operations_have_structural_set_semantics() {
     let c = effect("example", "c");
 
     let left = EffectSet::from_effects([a.clone(), b.clone()]).unwrap();
-    let right = EffectSet::from_effects([b.clone(), c.clone()]).unwrap();
+    let right = EffectSet::from_effects([b.clone(), c]).unwrap();
 
     let union = left.union(&right);
     let intersection = left.intersection(&right);
@@ -456,7 +455,7 @@ fn inference_scales_with_a_generated_dependency_graph() {
 
     let result = infer_effects(&graph).unwrap();
 
-    assert_eq!(result.len(), node_count as usize);
+    assert_eq!(result.len(), usize::try_from(node_count).unwrap());
 
     let expected = row([effect("future_domain", "generated_effect")]);
 
@@ -779,7 +778,7 @@ fn inferred_effects_flow_through_contract_checking_and_authorization() {
     let inferred = infer_effects(&graph).unwrap();
     let actual = inferred.get(node_id(1)).unwrap();
 
-    let declared = row([io.clone(), measurement.clone()]);
+    let declared = row([io, measurement]);
     let compatibility = check_effect_compatibility(actual, &declared).unwrap();
 
     assert!(compatibility.is_compatible());

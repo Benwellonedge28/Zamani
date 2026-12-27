@@ -255,13 +255,13 @@ impl EffectWidening {
 
     /// Returns whether any concrete effects were accepted by widening.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.effects.is_empty()
     }
 
     /// Returns the number of concrete effects accepted by widening.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.effects.len()
     }
 }
@@ -282,25 +282,25 @@ impl EffectCheckReport {
 
     /// Returns the accepted widening, if any.
     #[must_use]
-    pub fn widening(&self) -> &EffectWidening {
+    pub const fn widening(&self) -> &EffectWidening {
         &self.widening
     }
 
     /// Returns whether the inferred row satisfies the declared contract.
     #[must_use]
-    pub fn is_compatible(&self) -> bool {
+    pub const fn is_compatible(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Returns whether the check accepted any widening.
     #[must_use]
-    pub fn widened(&self) -> bool {
+    pub const fn widened(&self) -> bool {
         !self.widening.is_empty()
     }
 
     /// Returns whether the result contains compatibility issues.
     #[must_use]
-    pub fn has_issues(&self) -> bool {
+    pub const fn has_issues(&self) -> bool {
         !self.issues.is_empty()
     }
 }
@@ -357,6 +357,10 @@ impl Error for EffectCheckingError {
 ///
 /// This function does not perform effect-variable substitution, alias
 /// resolution, authorization, or target-feasibility analysis.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] when either effect row is malformed; an incompatibility is reported, not returned as an error.
 pub fn check_effect_compatibility(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -384,6 +388,10 @@ pub fn check_effect_compatibility(
 /// Unmatched inferred effect variables are always reported. They must be
 /// resolved or proven compatible by the appropriate inference/substitution
 /// pass before this checker runs.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] in these cases: an inferred row is structurally malformed; a declared row is structurally malformed; or when `validate` fails.
 pub fn check_effect_compatibility_with<R>(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -448,9 +456,7 @@ where
     // and variables are already visited deterministically. Keep explicit
     // sorting here so the public report remains deterministic if the
     // collection implementation changes in the future.
-    report
-        .issues
-        .sort_by(|left, right| issue_sort_key(left).cmp(&issue_sort_key(right)));
+    report.issues.sort_by_key(issue_sort_key);
     report.widening.effects.sort();
 
     Ok(report)
@@ -468,6 +474,10 @@ fn issue_sort_key(issue: &EffectCheckIssue) -> (u8, String) {
 /// This is useful when a row was deserialized or constructed by an external
 /// integration. It does not prove that the row is declared, authorized, or
 /// compatible with a function contract.
+///
+/// # Errors
+///
+/// Returns an [`EffectModelError`] when it breaks one of its structural invariants.
 pub fn validate_effect_row(row: &EffectRow) -> Result<(), EffectModelError> {
     row.validate()
 }

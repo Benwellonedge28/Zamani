@@ -209,11 +209,12 @@ impl EffectInferenceNode {
 
     /// Returns the local effect row.
     #[must_use]
-    pub fn local_effects(&self) -> &EffectRow {
+    pub const fn local_effects(&self) -> &EffectRow {
         &self.local_effects
     }
 
     /// Returns the dependencies in deterministic order.
+    #[must_use]
     pub fn dependencies(&self) -> impl ExactSizeIterator<Item = &EffectDependency> {
         self.dependencies.iter()
     }
@@ -254,6 +255,7 @@ impl EffectInferenceGraph {
     }
 
     /// Iterates over registered nodes in stable identity order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&NodeId, &EffectInferenceNode)> {
         self.nodes.iter()
     }
@@ -399,6 +401,7 @@ impl EffectInferenceResult {
     }
 
     /// Iterates over inferred rows in stable node-identity order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = (&NodeId, &EffectRow)> {
         self.effects.iter()
     }

@@ -120,7 +120,6 @@ use core::num::TryFromIntError;
 use std::collections::HashSet;
 use std::convert::TryFrom;
 use std::error::Error;
-use std::io;
 use std::mem;
 
 use crate::frontend::ast::node::NodeId;
@@ -252,6 +251,10 @@ impl ScopeKind {
     ///
     /// The identifier must be non-empty after trimming. Its detailed syntax
     /// and registration are validated by the domain-extension subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a domain or extension scope was supplied an empty category.
     pub fn domain(name: impl Into<String>) -> Result<Self, ScopeError> {
         let name = name.into();
 
@@ -266,6 +269,10 @@ impl ScopeKind {
     ///
     /// Namespace and name must be non-empty after trimming. This method does
     /// not register or authorize the extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a domain or extension scope was supplied an empty category.
     pub fn extension(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -469,6 +476,10 @@ impl ScopeTree {
     ///
     /// This method reports allocation failures detectable through
     /// `try_reserve`. It cannot recover from process-level allocator aborts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a collection could not reserve the required additional capacity; or when `try_reserve` fails.
     pub fn try_new() -> Result<Self, ScopeError> {
         let mut scopes = Vec::new();
         scopes
@@ -514,19 +525,19 @@ impl ScopeTree {
 
     /// Returns the active lexical nesting depth, with the root at depth zero.
     #[must_use]
-    pub fn active_depth(&self) -> usize {
+    pub const fn active_depth(&self) -> usize {
         self.active.len().saturating_sub(1)
     }
 
     /// Returns the number of scopes recorded in this tree.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.scopes.len()
     }
 
     /// Returns whether only the root scope has been recorded.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.scopes.len() == 1
     }
 
@@ -540,6 +551,10 @@ impl ScopeTree {
     /// Returns the parent of a scope.
     ///
     /// The root has no parent. An unknown ID returns `ScopeError`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a requested parent or scope ID does not belong to this tree.
     pub fn parent_of(&self, id: ScopeId) -> Result<Option<ScopeId>, ScopeError> {
         self.get(id)
             .map(ScopeInfo::parent)
@@ -553,6 +568,10 @@ impl ScopeTree {
     ///
     /// The parent must already exist in this tree. `ScopeKind::Root` is
     /// reserved for the unique root.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: attempted to create a second root or used `Root` for a child scope; a requested parent or scope ID does not belong to this tree; scope ID space or the platform's index representation was exhausted; a collection could not reserve the required additional capacity; or when `index_of` or `try_reserve` fails.
     pub fn create_child(
         &mut self,
         parent: ScopeId,
@@ -612,6 +631,10 @@ impl ScopeTree {
     ///
     /// Pair this with `exit_scope`. Exiting removes only the active-stack
     /// entry; it does not delete the scope or its declarations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a collection could not reserve the required additional capacity; or when `try_reserve` or `create_child` fails.
     pub fn enter_scope(
         &mut self,
         kind: ScopeKind,
@@ -636,6 +659,10 @@ impl ScopeTree {
     ///
     /// The root cannot be exited. The complete tree remains available for
     /// subsequent passes, diagnostics, and tooling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: attempted to leave the root scope.
     pub fn exit_scope(&mut self) -> Result<ScopeId, ScopeError> {
         if self.active.len() <= 1 {
             return Err(ScopeError::CannotExitRoot);
@@ -650,6 +677,10 @@ impl ScopeTree {
     /// outermost, which is the order name resolution normally searches.
     ///
     /// A malformed parent chain is reported instead of looping indefinitely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a requested parent or scope ID does not belong to this tree; a collection could not reserve the required additional capacity; the supplied scope tree failed an integrity check; or when `try_reserve` fails.
     pub fn ancestor_chain(&self, id: ScopeId) -> Result<Vec<ScopeId>, ScopeError> {
         if self.get(id).is_none() {
             return Err(ScopeError::UnknownScope { scope: id });
@@ -698,6 +729,10 @@ impl ScopeTree {
     /// Returns whether `ancestor` is an ancestor of `descendant`.
     ///
     /// A scope is considered its own ancestor for this query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a requested parent or scope ID does not belong to this tree.
     pub fn is_ancestor(&self, ancestor: ScopeId, descendant: ScopeId) -> Result<bool, ScopeError> {
         if self.get(ancestor).is_none() {
             return Err(ScopeError::UnknownScope { scope: ancestor });
@@ -708,6 +743,10 @@ impl ScopeTree {
     }
 
     /// Returns the recorded children of a scope in creation order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: a requested parent or scope ID does not belong to this tree.
     pub fn children_of(&self, id: ScopeId) -> Result<&[ScopeId], ScopeError> {
         self.get(id)
             .map(ScopeInfo::children)
@@ -732,6 +771,14 @@ impl ScopeTree {
     /// Intended for tests, debug assertions, and integration gates. It checks
     /// root uniqueness, ID/index correspondence, parent/child reciprocity,
     /// reachability, depth consistency, duplicate children, and stack edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: the supplied scope tree failed an integrity check; scope ID space or the platform's index representation was exhausted; a requested parent or scope ID does not belong to this tree; or when `index_of` or `ancestor_chain` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn validate(&self) -> Result<(), ScopeError> {
         if self.scopes.is_empty() {
             return Err(ScopeError::InvalidTree {
@@ -839,8 +886,7 @@ impl ScopeTree {
             if child.parent != Some(parent_id) {
                 return Err(ScopeError::InvalidTree {
                     reason: format!(
-                        "active stack contains non-parent edge {} -> {}",
-                        parent_id, child_id
+                        "active stack contains non-parent edge {parent_id} -> {child_id}"
                     ),
                 });
             }
@@ -877,7 +923,7 @@ impl ScopeTree {
     /// inline storage. This is a lower-bound estimate: it excludes heap
     /// capacity and the allocations owned by strings and child vectors.
     #[must_use]
-    pub fn inline_storage_bytes(&self) -> usize {
+    pub const fn inline_storage_bytes(&self) -> usize {
         self.scopes
             .len()
             .saturating_mul(mem::size_of::<ScopeInfo>())

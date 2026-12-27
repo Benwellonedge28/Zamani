@@ -39,7 +39,7 @@
 //! The parent test module must be enabled from the semantic module with
 //! `#[cfg(test)] mod tests;` once the semantic module facade is integrated.
 //!
-//! The canonical frontend AST owns NodeId and Span. The symbols subsystem
+//! The canonical frontend AST owns `NodeId` and Span. The symbols subsystem
 //! owns semantic symbol records, scope structures, and resolution outcomes.
 
 use std::collections::BTreeSet;
@@ -52,8 +52,8 @@ use crate::frontend::semantic::symbols::{
     CyclePolicy, DeclarationCollectionOutcome, DeclarationCollector, DeclarationKind,
     DeclarationSpec, DeclarationVisibility, DependencyEdge, DependencyGraph, DependencyKind,
     ImportBinding, ImportLookup, ImportResolver, ImportTarget, ModulePath, ModuleRecord,
-    NameReference, QualifiedLookup, ResolutionEngine, ResolutionStatus, ScopeId, ScopeKind,
-    ScopeTree, SymbolNamespace, SymbolRecord, SymbolTable, SymbolTableError,
+    NameReference, ResolutionEngine, ResolutionStatus, ScopeId, ScopeKind, ScopeTree,
+    SymbolNamespace, SymbolRecord, SymbolTable, SymbolTableError,
 };
 
 // ---------------------------------------------------------------------------
@@ -79,7 +79,7 @@ fn reference(
     namespace: SymbolNamespace,
     segments: &[&str],
 ) -> NameReference {
-    let segments = segments
+    let segments: Vec<String> = segments
         .iter()
         .map(|segment| (*segment).to_owned())
         .collect();
@@ -133,7 +133,8 @@ fn scope_tree_starts_with_one_valid_root() {
     assert_eq!(scopes.active_scope(), ScopeId::root());
     assert_eq!(scopes.active_depth(), 0);
     assert_eq!(scopes.len(), 1);
-    assert!(!scopes.is_empty());
+    // `is_empty` means that no scope beyond the root has been recorded.
+    assert!(scopes.is_empty());
     assert!(scopes.validate().is_ok());
 }
 
@@ -215,8 +216,7 @@ fn scope_creation_rejects_invalid_parents_and_child_roots() {
     let unknown = ScopeId::root()
         .get()
         .checked_add(1_000_000)
-        .map(|raw| ScopeId::root().get().checked_add(raw))
-        .flatten()
+        .and_then(|raw| ScopeId::root().get().checked_add(raw))
         .and_then(|raw| raw.checked_add(1));
 
     // The test derives an ID outside the current tree without assuming that
@@ -709,7 +709,7 @@ fn declaration_collector_reports_duplicate_names_without_overwriting() {
     assert!(symbols.validate_invariants().is_ok());
 
     assert!(matches!(
-        report.outcomes().get(0),
+        report.outcomes().first(),
         Some(DeclarationCollectionOutcome::Registered { .. })
     ));
     assert!(matches!(
@@ -793,7 +793,7 @@ fn import_resolver_resolves_an_exported_symbol_through_an_alias() {
                 app.clone(),
                 "result",
                 ImportTarget::Symbol {
-                    module: math.clone(),
+                    module: math,
                     name: "answer".to_owned(),
                     namespace: value_namespace.clone(),
                 },
@@ -851,7 +851,7 @@ fn import_resolver_rejects_duplicate_module_paths_and_aliases() {
         .register_module(ModuleRecord::new(app.clone(), app_scope))
         .is_err());
 
-    let binding = ImportBinding::new(app.clone(), "m", ImportTarget::Module(math.clone()), false)
+    let binding = ImportBinding::new(app, "m", ImportTarget::Module(math), false)
         .expect("valid module alias");
 
     imports
@@ -980,7 +980,7 @@ fn symbol_table_scales_with_available_resources_without_a_language_ceiling() {
         .expect("unique declaration should be accepted");
     }
 
-    assert_eq!(symbols.len(), count as usize);
+    assert_eq!(symbols.len(), usize::try_from(count).unwrap());
     assert!(symbols.validate_invariants().is_ok());
 
     for id in [1, count / 2, count] {
@@ -1034,4 +1034,73 @@ fn distinct_semantic_namespaces_remain_extensible() {
     assert!(namespaces
         .iter()
         .all(|item| !item.as_str().trim().is_empty()));
+}
+
+#[test]
+fn a_name_both_exported_and_reexported_for_different_declarations_is_ambiguous() {
+    let mut scopes = ScopeTree::new();
+    let mut module_scope = || {
+        scopes
+            .create_child(ScopeId::root(), ScopeKind::Module, None)
+            .expect("module scope")
+    };
+    let (math_scope, app_scope, user_scope) = (module_scope(), module_scope(), module_scope());
+
+    let math = ModulePath::new(["math"]).expect("math path");
+    let app = ModulePath::new(["app"]).expect("app path");
+    let user = ModulePath::new(["user"]).expect("user path");
+    let value = namespace("value");
+
+    let mut imports = ImportResolver::<u64>::new();
+    for (path, scope) in [(&math, math_scope), (&app, app_scope), (&user, user_scope)] {
+        imports
+            .register_module(ModuleRecord::new(path.clone(), scope))
+            .expect("register module");
+    }
+
+    imports
+        .add_export(math.clone(), "answer", value.clone(), 77)
+        .expect("export from math");
+
+    // `app` declares its own `answer` and also re-exports math's `answer`
+    // under the same name.
+    imports
+        .add_export(app.clone(), "answer", value.clone(), 42)
+        .expect("export from app");
+    imports
+        .add_import(
+            ImportBinding::new(
+                app.clone(),
+                "answer",
+                ImportTarget::Symbol {
+                    module: math,
+                    name: "answer".to_owned(),
+                    namespace: value.clone(),
+                },
+                true,
+            )
+            .expect("valid re-export"),
+        )
+        .expect("register re-export");
+
+    imports
+        .add_import(
+            ImportBinding::new(
+                user.clone(),
+                "answer",
+                ImportTarget::Symbol {
+                    module: app,
+                    name: "answer".to_owned(),
+                    namespace: value.clone(),
+                },
+                false,
+            )
+            .expect("valid import"),
+        )
+        .expect("register import");
+
+    assert_eq!(
+        imports.resolve_unqualified(&user, "answer", &value),
+        ImportLookup::Ambiguous
+    );
 }

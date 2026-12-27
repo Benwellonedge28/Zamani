@@ -42,7 +42,7 @@
 //! - Tests of deterministic issue records.
 //! - Tests that the classical grammar delegates to canonical expressions.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Production semantic algorithms or production AST adapters.
 //! - Canonical AST or grammar definitions.
@@ -172,10 +172,6 @@ impl TestContext {
 
     fn child_reference_check_count(&self) -> usize {
         self.child_reference_checks.get()
-    }
-
-    fn extension_check_count(&self) -> usize {
-        self.extension_checks.get()
     }
 }
 

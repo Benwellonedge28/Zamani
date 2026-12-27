@@ -343,6 +343,10 @@ where
     ///
     /// The caller should create the context only after its configuration and
     /// extension registry have been validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: the session-owned collection could not reserve additional storage; or when `try_reserve` fails.
     pub fn new(context: Arc<C>) -> Result<Self, SessionError> {
         let policy = context.session_policy();
 
@@ -412,7 +416,7 @@ where
     /// This is intended for debugging and orchestration inspection. Passes
     /// should normally use `schedule_work` and `next_work`.
     #[must_use]
-    pub fn pending_work(&self) -> &VecDeque<W> {
+    pub const fn pending_work(&self) -> &VecDeque<W> {
         &self.work_queue
     }
 
@@ -430,17 +434,18 @@ where
     /// Callers must define work units consistently for each pass. A failed
     /// budget check marks the session incomplete and does not increment the
     /// counter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a counter cannot be incremented without overflowing its representation; a configured operational budget prevented an operation; or when `ensure_running` fails.
     pub fn record_work(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
-        let next = match self.usage.work_units.checked_add(1) {
-            Some(value) => value,
-            None => {
-                self.mark_incomplete();
-                return Err(SessionError::CounterOverflow {
-                    counter: "work_units",
-                });
-            }
+        let Some(next) = self.usage.work_units.checked_add(1) else {
+            self.mark_incomplete();
+            return Err(SessionError::CounterOverflow {
+                counter: "work_units",
+            });
         };
 
         if self
@@ -463,6 +468,10 @@ where
     /// Scheduling consumes one work unit. If either the work budget or
     /// collection reservation fails, the session becomes incomplete so the
     /// caller cannot mistake omitted work for completed analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: the session-owned collection could not reserve additional storage; or when `ensure_running` or `record_work` fails.
     pub fn schedule_work(&mut self, item: W) -> Result<(), SessionError> {
         self.ensure_running()?;
         self.record_work()?;
@@ -480,6 +489,10 @@ where
     ///
     /// Returning `None` means only that the queue is empty. It does not
     /// transition the session to `Completed`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] when `ensure_running` fails.
     pub fn next_work(&mut self) -> Result<Option<W>, SessionError> {
         self.ensure_running()?;
         Ok(self.work_queue.pop_front())
@@ -489,17 +502,18 @@ where
     ///
     /// Scope contents and symbol lookup remain owned by `symbols/`. This
     /// method tracks nesting and enforces the configured operational budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a counter cannot be incremented without overflowing its representation; a configured operational budget prevented an operation; or when `ensure_running` fails.
     pub fn enter_scope(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
-        let next = match self.usage.scope_depth.checked_add(1) {
-            Some(value) => value,
-            None => {
-                self.mark_incomplete();
-                return Err(SessionError::CounterOverflow {
-                    counter: "scope_depth",
-                });
-            }
+        let Some(next) = self.usage.scope_depth.checked_add(1) else {
+            self.mark_incomplete();
+            return Err(SessionError::CounterOverflow {
+                counter: "scope_depth",
+            });
         };
 
         if self
@@ -521,6 +535,10 @@ where
     ///
     /// Calling this method at depth zero is an orchestration error. It does
     /// not silently saturate the counter or conceal an unbalanced scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a scope cannot be exited because no scope is active; or when `ensure_running` fails.
     pub fn exit_scope(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -541,6 +559,10 @@ where
     ///
     /// Diagnostic ordering and deduplication remain the responsibility of
     /// `diagnostics/ordering.rs` and the pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a configured operational budget prevented an operation; the session-owned collection could not reserve additional storage; or when `ensure_running` fails.
     pub fn emit_diagnostic(&mut self, diagnostic: D) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -593,6 +615,10 @@ where
     /// This does not certify semantic validity. Final semantic validation and
     /// the public result constructor must separately establish that the
     /// program has no unresolved required obligations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: completion was requested while analysis remained incomplete or aborted; or when `ensure_running` fails.
     pub fn complete(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -606,7 +632,7 @@ where
         Ok(())
     }
 
-    fn ensure_running(&self) -> Result<(), SessionError> {
+    const fn ensure_running(&self) -> Result<(), SessionError> {
         if self.status.is_running() {
             Ok(())
         } else {

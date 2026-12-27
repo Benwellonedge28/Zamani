@@ -39,7 +39,7 @@
 //! - Reporting extraction failures without silently accepting invalid nodes.
 //! - Separating incomplete extraction from successful extraction.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Parsing or redefining resource syntax.
 //! - The canonical AST or AST node identity.
@@ -120,6 +120,10 @@ pub trait ResourceRequirementResolver {
     ///
     /// An unresolved name must produce an error; it must not be replaced with
     /// a guessed kind or an implicitly valid default.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the adapter cannot resolve the kind.
     fn resolve_kind(&self, resource: &AstResource) -> Result<ResourceKind, String>;
 
     /// Resolves an explicitly declared unit, if present.
@@ -129,6 +133,10 @@ pub trait ResourceRequirementResolver {
     ///
     /// Implementations must distinguish an absent unit from a present but
     /// invalid or unresolved unit and return an error for the latter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the adapter cannot resolve the unit.
     fn resolve_unit(&self, resource: &AstResource) -> Result<Option<ResourceUnit>, String>;
 
     /// Resolves the declaration's semantic intent.
@@ -136,6 +144,10 @@ pub trait ResourceRequirementResolver {
     /// The implementation must inspect the actual AST representation and
     /// relevant validated annotations. It must not infer intent from the
     /// resource's name or from target availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the adapter cannot resolve the intent.
     fn resolve_intent(&self, resource: &AstResource) -> Result<ResourceIntent, String>;
 }
 
@@ -270,7 +282,7 @@ impl RequirementExtractionReport {
 
     /// Returns whether every supplied resource was extracted successfully.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.errors.is_empty()
     }
 
@@ -279,19 +291,19 @@ impl RequirementExtractionReport {
     /// An empty report is not evidence that a program has no requirements
     /// unless the caller also knows that the input collection was complete.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty() && self.errors.is_empty()
     }
 
     /// Returns the number of successfully extracted requirements.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns the number of failed resource extractions.
     #[must_use]
-    pub fn error_count(&self) -> usize {
+    pub const fn error_count(&self) -> usize {
         self.errors.len()
     }
 
@@ -299,6 +311,10 @@ impl RequirementExtractionReport {
     /// was complete.
     ///
     /// Partial success is not silently promoted to complete success.
+    ///
+    /// # Errors
+    ///
+    /// Returns the collected diagnostics when extraction was incomplete.
     pub fn into_complete(
         self,
     ) -> Result<Vec<ResourceRequirement>, Vec<RequirementExtractionError>> {

@@ -46,7 +46,7 @@
 //!   `ResourceQuantity` representation.
 //! - Structured errors for invalid operations and exhausted work budgets.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source parsing or AST construction.
 //! - AST node identities or AST expression semantics.
@@ -64,7 +64,7 @@
 //! `model.rs` remains the owner of `ExactQuantity` and `ResourceQuantity`.
 //! `NodeId` remains the canonical identity of a source expression.
 //!
-//! This module does not invent a NodeId for a derived expression. If a
+//! This module does not invent a `NodeId` for a derived expression. If a
 //! compound symbolic expression must be represented in `ResourceQuantity`,
 //! the owning semantic-expression or AST-construction service must provide
 //! its real, canonical AST identity.
@@ -212,11 +212,20 @@ pub enum SymbolicResourceExpr {
         operator: SymbolicOperator,
 
         /// The left operand.
-        left: Box<SymbolicResourceExpr>,
+        left: Box<Self>,
 
         /// The right operand.
-        right: Box<SymbolicResourceExpr>,
+        right: Box<Self>,
     },
+}
+
+impl core::ops::Add for SymbolicResourceExpr {
+    type Output = Self;
+
+    /// Constructs an addition expression.
+    fn add(self, right: Self) -> Self {
+        Self::binary(SymbolicOperator::Add, self, right)
+    }
 }
 
 impl SymbolicResourceExpr {
@@ -224,6 +233,10 @@ impl SymbolicResourceExpr {
     ///
     /// The supplied text is validated and canonicalized by the existing
     /// semantic resource model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicError`] in these cases: the supplied constant is invalid.
     pub fn constant(value: impl AsRef<str>) -> Result<Self, SymbolicError> {
         ExactQuantity::new(value)
             .map(Self::Constant)
@@ -247,12 +260,6 @@ impl SymbolicResourceExpr {
             left: Box::new(left),
             right: Box::new(right),
         }
-    }
-
-    /// Constructs an addition expression.
-    #[must_use]
-    pub fn add(left: Self, right: Self) -> Self {
-        Self::binary(SymbolicOperator::Add, left, right)
     }
 
     /// Constructs a subtraction expression.
@@ -305,7 +312,7 @@ impl SymbolicResourceExpr {
 
     /// Returns the exact constant, if this expression is constant.
     #[must_use]
-    pub fn constant_value(&self) -> Option<&ExactQuantity> {
+    pub const fn constant_value(&self) -> Option<&ExactQuantity> {
         match self {
             Self::Constant(value) => Some(value),
             Self::AstExpression(_) | Self::Binary { .. } => None,
@@ -365,6 +372,10 @@ impl SymbolicResourceExpr {
     /// A compound expression is not converted into a guessed constant or
     /// assigned an invented `NodeId`. The semantic expression service must
     /// materialize or otherwise represent it using its canonical interface.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicError`] in these cases: a compound expression has no corresponding canonical AST identity.
     pub fn to_resource_quantity(&self) -> Result<ResourceQuantity, SymbolicError> {
         match self {
             Self::Constant(value) => Ok(ResourceQuantity::Known(value.clone())),
@@ -428,7 +439,7 @@ pub struct NormalizationResult {
 impl NormalizationResult {
     /// Returns the normalized expression.
     #[must_use]
-    pub fn expression(&self) -> &SymbolicResourceExpr {
+    pub const fn expression(&self) -> &SymbolicResourceExpr {
         &self.expression
     }
 
@@ -459,6 +470,10 @@ impl NormalizationResult {
 ///
 /// The caller is responsible for type checking, units, effect semantics, and
 /// whether the source language permits a given operation.
+///
+/// # Errors
+///
+/// Returns a [`SymbolicError`] in these cases: the normalization work counter could not be represented; the configured normalization budget was exceeded; the internal expression work stack did not contain the expected nodes; or when `pop` or `normalize_binary` fails.
 pub fn normalize(
     expression: SymbolicResourceExpr,
     budget: NormalizationBudget,
@@ -542,7 +557,7 @@ fn normalize_binary(
     if left == right {
         match operator {
             SymbolicOperator::Subtract => {
-                return Ok(SymbolicResourceExpr::constant("0")?);
+                return SymbolicResourceExpr::constant("0");
             }
             SymbolicOperator::Minimum | SymbolicOperator::Maximum => {
                 return Ok(left);
@@ -702,8 +717,13 @@ fn decimal_add(left: &str, right: &str) -> String {
 }
 
 /// Subtracts the smaller non-negative integer decimal string from the larger.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "each value is a decimal digit from 0 to 9"
+)]
 fn decimal_subtract(left: &str, right: &str) -> String {
-    debug_assert!(decimal_cmp(left, right) != Ordering::Less);
+    debug_assert_ne!(decimal_cmp(left, right), Ordering::Less);
 
     let a = left.as_bytes();
     let b = right.as_bytes();
@@ -743,6 +763,11 @@ fn decimal_subtract(left: &str, right: &str) -> String {
 }
 
 /// Multiplies arbitrary-length non-negative integer decimal strings.
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "each value is a decimal digit from 0 to 9"
+)]
 fn decimal_multiply(left: &str, right: &str) -> String {
     if left == "0" || right == "0" {
         return "0".to_owned();
@@ -893,11 +918,7 @@ mod tests {
         let left = SymbolicResourceExpr::constant("999999999999999999999999999999999999").unwrap();
         let right = SymbolicResourceExpr::constant("1").unwrap();
 
-        let result = normalize(
-            SymbolicResourceExpr::add(left, right),
-            NormalizationBudget::unlimited(),
-        )
-        .unwrap();
+        let result = normalize(left + right, NormalizationBudget::unlimited()).unwrap();
 
         assert_eq!(
             result.expression().constant_value().unwrap().as_str(),
@@ -1000,10 +1021,7 @@ mod tests {
         assert_eq!(multiplied.expression(), &expression);
 
         let added = normalize(
-            SymbolicResourceExpr::add(
-                expression.clone(),
-                SymbolicResourceExpr::constant("0").unwrap(),
-            ),
+            expression.clone() + SymbolicResourceExpr::constant("0").unwrap(),
             NormalizationBudget::unlimited(),
         )
         .unwrap();
@@ -1016,17 +1034,9 @@ mod tests {
         let a = SymbolicResourceExpr::constant("7").unwrap();
         let b = SymbolicResourceExpr::constant("11").unwrap();
 
-        let first = normalize(
-            SymbolicResourceExpr::add(a.clone(), b.clone()),
-            NormalizationBudget::unlimited(),
-        )
-        .unwrap();
+        let first = normalize(a.clone() + b.clone(), NormalizationBudget::unlimited()).unwrap();
 
-        let second = normalize(
-            SymbolicResourceExpr::add(b, a),
-            NormalizationBudget::unlimited(),
-        )
-        .unwrap();
+        let second = normalize(b + a, NormalizationBudget::unlimited()).unwrap();
 
         assert_eq!(first.expression(), second.expression());
         assert_eq!(
@@ -1037,10 +1047,8 @@ mod tests {
 
     #[test]
     fn reports_budget_exhaustion_explicitly() {
-        let expression = SymbolicResourceExpr::add(
-            SymbolicResourceExpr::constant("1").unwrap(),
-            SymbolicResourceExpr::constant("2").unwrap(),
-        );
+        let expression = SymbolicResourceExpr::constant("1").unwrap()
+            + SymbolicResourceExpr::constant("2").unwrap();
 
         let result = normalize(expression, NormalizationBudget::new(Some(2)));
 
@@ -1065,10 +1073,8 @@ mod tests {
 
     #[test]
     fn refuses_to_fabricate_identity_for_compound_expressions() {
-        let expression = SymbolicResourceExpr::add(
-            SymbolicResourceExpr::constant("1").unwrap(),
-            SymbolicResourceExpr::constant("2").unwrap(),
-        );
+        let expression = SymbolicResourceExpr::constant("1").unwrap()
+            + SymbolicResourceExpr::constant("2").unwrap();
 
         assert_eq!(
             expression.to_resource_quantity(),
@@ -1081,11 +1087,7 @@ mod tests {
         let left = SymbolicResourceExpr::constant("1.25").unwrap();
         let right = SymbolicResourceExpr::constant("2.5").unwrap();
 
-        let result = normalize(
-            SymbolicResourceExpr::add(left, right),
-            NormalizationBudget::unlimited(),
-        )
-        .unwrap();
+        let result = normalize(left + right, NormalizationBudget::unlimited()).unwrap();
 
         assert!(matches!(
             result.expression(),

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -297,7 +296,7 @@ impl QuantumIssue {
 
     /// Attach a related AST node.
     #[must_use]
-    pub fn with_related_node(mut self, related_node: NodeId) -> Self {
+    pub const fn with_related_node(mut self, related_node: NodeId) -> Self {
         self.related_node = Some(related_node);
         self
     }
@@ -363,6 +362,10 @@ impl OperationIdentity {
     /// Both components must be non-empty and contain no leading or trailing
     /// whitespace. More specific lexical and namespace rules are enforced by
     /// the canonical name resolver and extension registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationIdentityError`] in these cases: namespace was empty; operation name was empty; namespace or name contained leading/trailing whitespace.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -445,6 +448,10 @@ pub struct SemanticTypeIdentity {
 
 impl SemanticTypeIdentity {
     /// Construct a type identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationIdentityError`] in these cases: namespace was empty; operation name was empty; namespace or name contained leading/trailing whitespace.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -505,10 +512,11 @@ pub struct Cardinality {
 
 impl Cardinality {
     /// Construct a validated cardinality.
-    pub fn new(
-        minimum: u64,
-        maximum: Option<u64>,
-    ) -> Result<Self, CardinalityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CardinalityError`] in these cases: a finite maximum was less than the minimum.
+    pub fn new(minimum: u64, maximum: Option<u64>) -> Result<Self, CardinalityError> {
         if maximum.is_some_and(|upper| upper < minimum) {
             return Err(CardinalityError::MaximumBelowMinimum);
         }
@@ -541,8 +549,7 @@ impl Cardinality {
             return false;
         };
 
-        count >= self.minimum
-            && self.maximum.is_none_or(|maximum| count <= maximum)
+        count >= self.minimum && self.maximum.is_none_or(|maximum| count <= maximum)
     }
 }
 
@@ -556,9 +563,7 @@ pub enum CardinalityError {
 impl fmt::Display for CardinalityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MaximumBelowMinimum => {
-                f.write_str("cardinality maximum is below its minimum")
-            }
+            Self::MaximumBelowMinimum => f.write_str("cardinality maximum is below its minimum"),
         }
     }
 }
@@ -620,11 +625,14 @@ impl OperationContract {
     ///
     /// This method checks metadata shape only. It does not prove that the
     /// implementation exists or that a target can execute it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationContractError`] in these cases: a modifier identifier is malformed; a capability identifier is malformed; an effect identifier is malformed; a named parameter has an empty name.
     pub fn validate(&self) -> Result<(), OperationContractError> {
         for modifier in &self.allowed_modifiers {
-            validate_extension_identifier(modifier).map_err(|_| {
-                OperationContractError::InvalidModifierIdentity(modifier.clone())
-            })?;
+            validate_extension_identifier(modifier)
+                .map_err(|_| OperationContractError::InvalidModifierIdentity(modifier.clone()))?;
         }
 
         for capability in &self.required_capabilities {
@@ -634,13 +642,15 @@ impl OperationContract {
         }
 
         for effect in &self.declared_effects {
-            validate_extension_identifier(effect).map_err(|_| {
-                OperationContractError::InvalidEffectIdentity(effect.clone())
-            })?;
+            validate_extension_identifier(effect)
+                .map_err(|_| OperationContractError::InvalidEffectIdentity(effect.clone()))?;
         }
 
         if self.parameters.iter().any(|parameter| {
-            parameter.name.as_ref().is_some_and(|name| name.trim().is_empty())
+            parameter
+                .name
+                .as_ref()
+                .is_some_and(|name| name.trim().is_empty())
         }) {
             return Err(OperationContractError::EmptyParameterName);
         }
@@ -836,7 +846,7 @@ pub struct InvocationValidation {
 impl InvocationValidation {
     /// Return whether this invocation has no reported issues.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 }
@@ -911,15 +921,11 @@ pub trait QuantumSemanticContext {
 
     /// Return whether the shared semantic analysis has established that a
     /// value may cross the quantum/classical boundary in the given direction.
-    fn boundary_permitted(
-        &self,
-        at: NodeId,
-        direction: QuantumBoundaryDirection,
-    ) -> bool;
+    fn boundary_permitted(&self, at: NodeId, direction: QuantumBoundaryDirection) -> bool;
 }
 
 /// Direction of a semantic quantum/classical boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum QuantumBoundaryDirection {
     /// Quantum computation produces or exposes a classical observation.
     QuantumToClassical,
@@ -933,6 +939,10 @@ pub enum QuantumBoundaryDirection {
 /// This configuration contains semantic policy switches, not machine
 /// capacities. Work budgets are owned by the semantic session.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one independent check on or off"
+)]
 pub struct QuantumValidationOptions {
     /// Whether each operation's declared effects must be checked.
     pub check_effects: bool,
@@ -975,13 +985,19 @@ impl QuantumValidator {
     ///
     /// Duplicate operation identities are rejected instead of silently
     /// replacing one definition with another.
-    pub fn new(
-        contracts: impl IntoIterator<Item = OperationContract>,
-    ) -> QuantumResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`default`] when the input is empty, malformed or out of range.
+    pub fn new(contracts: impl IntoIterator<Item = OperationContract>) -> QuantumResult<Self> {
         Self::with_options(contracts, QuantumValidationOptions::default())
     }
 
     /// Construct a validator with explicit options.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` fails.
     pub fn with_options(
         contracts: impl IntoIterator<Item = OperationContract>,
         options: QuantumValidationOptions,
@@ -989,14 +1005,11 @@ impl QuantumValidator {
         let mut indexed = BTreeMap::new();
 
         for contract in contracts {
-            contract.validate().map_err(|error| {
-                QuantumAnalysisFailure::InvalidContext {
-                    message: format!(
-                        "invalid contract for `{}`: {error}",
-                        contract.identity
-                    ),
-                }
-            })?;
+            contract
+                .validate()
+                .map_err(|error| QuantumAnalysisFailure::InvalidContext {
+                    message: format!("invalid contract for `{}`: {error}", contract.identity),
+                })?;
 
             let identity = contract.identity.clone();
             if indexed.insert(identity.clone(), contract).is_some() {
@@ -1014,7 +1027,7 @@ impl QuantumValidator {
 
     /// Return the validation options.
     #[must_use]
-    pub fn options(&self) -> &QuantumValidationOptions {
+    pub const fn options(&self) -> &QuantumValidationOptions {
         &self.options
     }
 
@@ -1106,23 +1119,13 @@ impl QuantumValidator {
             };
         };
 
-        self.validate_arguments(invocation, contract, context, &mut issues);
+        Self::validate_arguments(invocation, contract, context, &mut issues);
         self.validate_targets(invocation, contract, context, &mut issues);
-        self.validate_controls(invocation, contract, context, &mut issues);
-        self.validate_modifiers(invocation, contract, &mut issues);
-        self.validate_results(invocation, contract, context, &mut issues);
-        self.validate_measurement_and_boundaries(
-            invocation,
-            contract,
-            context,
-            &mut issues,
-        );
-        self.validate_effects_and_capabilities(
-            invocation,
-            contract,
-            context,
-            &mut issues,
-        );
+        Self::validate_controls(invocation, contract, context, &mut issues);
+        Self::validate_modifiers(invocation, contract, &mut issues);
+        Self::validate_results(invocation, contract, context, &mut issues);
+        self.validate_measurement_and_boundaries(invocation, contract, context, &mut issues);
+        self.validate_effects_and_capabilities(invocation, contract, context, &mut issues);
 
         InvocationValidation {
             node: invocation.node,
@@ -1132,41 +1135,64 @@ impl QuantumValidator {
     }
 
     fn validate_arguments<C: QuantumSemanticContext>(
-        &self,
         invocation: &QuantumInvocation,
         contract: &OperationContract,
         context: &C,
         issues: &mut Vec<QuantumIssue>,
     ) {
-        let required = contract
-            .parameters
-            .iter()
-            .filter(|parameter| !parameter.optional)
-            .count();
-
-        if invocation.arguments.len() < required
-            || invocation.arguments.len() > contract.parameters.len()
-        {
-            issues.push(QuantumIssue::new(
-                QuantumIssueKind::ParameterSemantics,
-                invocation.node,
-                "QSEM0101",
-                format!(
-                    "operation `{}` expects between {} and {} arguments, but received {}",
-                    contract.identity,
-                    required,
-                    contract.parameters.len(),
-                    invocation.arguments.len()
-                ),
-            ));
-        }
+        // Bind each argument to a parameter: a named argument binds by name,
+        // an unnamed one by its position. Every problem is reported; binding
+        // continues past the first so that one call yields a full report.
+        let parameters = &contract.parameters;
+        let mut bound = vec![false; parameters.len()];
 
         for (index, argument) in invocation.arguments.iter().enumerate() {
-            let Some(parameter) = contract.parameters.get(index) else {
-                // The count mismatch above already records the excess input.
+            let target = argument.name.as_ref().map_or_else(
+                || (index < parameters.len()).then_some(index),
+                |name| {
+                    parameters
+                        .iter()
+                        .position(|parameter| parameter.name.as_deref() == Some(name.as_str()))
+                },
+            );
+
+            let Some(position) = target else {
+                if let Some(name) = &argument.name {
+                    issues.push(
+                        QuantumIssue::new(
+                            QuantumIssueKind::ParameterSemantics,
+                            argument.node,
+                            "QSEM0103",
+                            format!(
+                                "operation `{}` has no parameter named `{name}`",
+                                contract.identity
+                            ),
+                        )
+                        .with_related_node(invocation.node),
+                    );
+                }
+                // An excess positional argument is part of the count check.
                 continue;
             };
 
+            if bound[position] {
+                issues.push(
+                    QuantumIssue::new(
+                        QuantumIssueKind::ParameterSemantics,
+                        argument.node,
+                        "QSEM0103",
+                        format!(
+                            "parameter {position} of operation `{}` is given more than once",
+                            contract.identity
+                        ),
+                    )
+                    .with_related_node(invocation.node),
+                );
+                continue;
+            }
+            bound[position] = true;
+
+            let parameter = &parameters[position];
             if !context.types_compatible(&parameter.expected_type, &argument.ty) {
                 issues.push(
                     QuantumIssue::new(
@@ -1174,33 +1200,50 @@ impl QuantumValidator {
                         argument.node,
                         "QSEM0102",
                         format!(
-                            "argument {} of operation `{}` has an incompatible type",
-                            index,
+                            "argument {index} of operation `{}` has an incompatible type",
                             contract.identity
                         ),
                     )
                     .with_related_node(invocation.node),
                 );
             }
+        }
 
-            if let (Some(expected_name), Some(actual_name)) =
-                (&parameter.name, &argument.name)
-            {
-                if expected_name != actual_name {
-                    issues.push(
-                        QuantumIssue::new(
-                            QuantumIssueKind::ParameterSemantics,
-                            argument.node,
-                            "QSEM0103",
-                            format!(
-                                "named argument `{actual_name}` does not match parameter \
-                                 `{expected_name}`"
-                            ),
-                        )
-                        .with_related_node(invocation.node),
-                    );
-                }
-            }
+        let required = parameters
+            .iter()
+            .filter(|parameter| !parameter.optional)
+            .count();
+        let missing: Vec<String> = parameters
+            .iter()
+            .zip(&bound)
+            .enumerate()
+            .filter(|(_, (parameter, is_bound))| !parameter.optional && !**is_bound)
+            .map(|(position, (parameter, _))| {
+                parameter
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| format!("#{position}"))
+            })
+            .collect();
+
+        if invocation.arguments.len() > parameters.len() || !missing.is_empty() {
+            let detail = if missing.is_empty() {
+                String::new()
+            } else {
+                format!("; missing required {}", missing.join(", "))
+            };
+            issues.push(QuantumIssue::new(
+                QuantumIssueKind::ParameterSemantics,
+                invocation.node,
+                "QSEM0101",
+                format!(
+                    "operation `{}` expects between {} and {} arguments, but received {}{detail}",
+                    contract.identity,
+                    required,
+                    parameters.len(),
+                    invocation.arguments.len()
+                ),
+            ));
         }
     }
 
@@ -1258,7 +1301,6 @@ impl QuantumValidator {
     }
 
     fn validate_controls<C: QuantumSemanticContext>(
-        &self,
         invocation: &QuantumInvocation,
         contract: &OperationContract,
         context: &C,
@@ -1322,7 +1364,6 @@ impl QuantumValidator {
     }
 
     fn validate_modifiers(
-        &self,
         invocation: &QuantumInvocation,
         contract: &OperationContract,
         issues: &mut Vec<QuantumIssue>,
@@ -1370,7 +1411,6 @@ impl QuantumValidator {
     }
 
     fn validate_results<C: QuantumSemanticContext>(
-        &self,
         invocation: &QuantumInvocation,
         contract: &OperationContract,
         context: &C,
@@ -1512,9 +1552,7 @@ impl QuantumValidator {
                         QuantumIssueKind::CapabilitySemantics,
                         invocation.node,
                         "QSEM0702",
-                        format!(
-                            "required capability obligation `{capability}` is not established"
-                        ),
+                        format!("required capability obligation `{capability}` is not established"),
                     ));
                 }
             }
@@ -1563,11 +1601,7 @@ mod tests {
             !self.denied_effects.contains(effect)
         }
 
-        fn boundary_permitted(
-            &self,
-            _at: NodeId,
-            direction: QuantumBoundaryDirection,
-        ) -> bool {
+        fn boundary_permitted(&self, _at: NodeId, direction: QuantumBoundaryDirection) -> bool {
             !self.denied_boundaries.contains(&direction)
         }
     }
@@ -1649,10 +1683,7 @@ mod tests {
     fn accepts_declared_operation_without_a_closed_gate_list() {
         let validator = QuantumValidator::new([contract("future_operation")])
             .expect("contract should be valid");
-        let report = validator.validate(
-            &[invocation("future_operation")],
-            &TestContext::default(),
-        );
+        let report = validator.validate(&[invocation("future_operation")], &TestContext::default());
 
         assert!(report.is_valid());
         assert!(report.is_complete());
@@ -1660,22 +1691,16 @@ mod tests {
 
     #[test]
     fn rejects_unregistered_operation() {
-        let validator =
-            QuantumValidator::new([]).expect("empty registry is valid");
-        let report =
-            validator.validate(&[invocation("unknown")], &TestContext::default());
+        let validator = QuantumValidator::new([]).expect("empty registry is valid");
+        let report = validator.validate(&[invocation("unknown")], &TestContext::default());
 
         assert!(!report.is_valid());
-        assert_eq!(
-            report.issues[0].kind,
-            QuantumIssueKind::UnresolvedOperation
-        );
+        assert_eq!(report.issues[0].kind, QuantumIssueKind::UnresolvedOperation);
     }
 
     #[test]
     fn rejects_unresolved_invocation_facts() {
-        let validator = QuantumValidator::new([contract("op")])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([contract("op")]).expect("contract should be valid");
         let mut call = invocation("op");
         call.resolution_complete = false;
 
@@ -1696,24 +1721,19 @@ mod tests {
 
     #[test]
     fn rejects_repeated_target_identity_when_contract_forbids_it() {
-        let validator = QuantumValidator::new([contract("op")])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([contract("op")]).expect("contract should be valid");
         let mut call = invocation("op");
         call.targets
             .push(target(NodeId::new(3).expect("valid node id"), "q"));
 
         let report = validator.validate(&[call], &TestContext::default());
 
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.rule == "QSEM0203"));
+        assert!(report.issues.iter().any(|issue| issue.rule == "QSEM0203"));
     }
 
     #[test]
     fn rejects_control_that_is_also_a_target() {
-        let validator = QuantumValidator::new([contract("op")])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([contract("op")]).expect("contract should be valid");
         let mut call = invocation("op");
         call.controls.push(ResolvedControl {
             node: NodeId::new(4).expect("valid node id"),
@@ -1723,10 +1743,7 @@ mod tests {
 
         let report = validator.validate(&[call], &TestContext::default());
 
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.rule == "QSEM0303"));
+        assert!(report.issues.iter().any(|issue| issue.rule == "QSEM0303"));
     }
 
     #[test]
@@ -1736,8 +1753,7 @@ mod tests {
             .required_capabilities
             .insert("quantum.measurement".to_owned());
 
-        let validator = QuantumValidator::new([operation])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([operation]).expect("contract should be valid");
         let mut context = TestContext::default();
         context
             .missing_capabilities
@@ -1745,35 +1761,29 @@ mod tests {
 
         let report = validator.validate(&[invocation("op")], &context);
 
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.rule == "QSEM0702"));
+        assert!(report.issues.iter().any(|issue| issue.rule == "QSEM0702"));
     }
 
     #[test]
     fn reports_denied_effect() {
         let mut operation = contract("op");
-        operation.declared_effects.insert("quantum.execute".to_owned());
+        operation
+            .declared_effects
+            .insert("quantum.execute".to_owned());
 
-        let validator = QuantumValidator::new([operation])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([operation]).expect("contract should be valid");
         let mut context = TestContext::default();
         context.denied_effects.insert("quantum.execute".to_owned());
 
         let report = validator.validate(&[invocation("op")], &context);
 
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.rule == "QSEM0701"));
+        assert!(report.issues.iter().any(|issue| issue.rule == "QSEM0701"));
     }
 
     #[test]
     fn output_order_follows_invocation_order() {
-        let validator =
-            QuantumValidator::new([contract("first"), contract("second")])
-                .expect("contracts should be valid");
+        let validator = QuantumValidator::new([contract("first"), contract("second")])
+            .expect("contracts should be valid");
 
         let calls = [invocation("second"), invocation("first")];
         let report = validator.validate(&calls, &TestContext::default());
@@ -1791,8 +1801,7 @@ mod tests {
             optional: false,
         });
 
-        let validator = QuantumValidator::new([operation])
-            .expect("contract should be valid");
+        let validator = QuantumValidator::new([operation]).expect("contract should be valid");
         let mut call = invocation("op");
         call.arguments.push(ResolvedArgument {
             node: NodeId::new(5).expect("valid node id"),
@@ -1802,9 +1811,6 @@ mod tests {
 
         let report = validator.validate(&[call], &TestContext::default());
 
-        assert!(report
-            .issues
-            .iter()
-            .any(|issue| issue.rule == "QSEM0102"));
+        assert!(report.issues.iter().any(|issue| issue.rule == "QSEM0102"));
     }
 }

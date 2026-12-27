@@ -74,6 +74,10 @@ use crate::frontend::ast::node::validation::{
 /// [`validate_program_structure`] when validating a complete program.
 ///
 /// Structural graph checks are delegated to the canonical AST validator.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_structure<P>(
     provider: &P,
     root: NodeId,
@@ -89,6 +93,10 @@ where
 ///
 /// Operational limits supplied through `config` are safety budgets, not
 /// language-level restrictions on the size of a Zamani program.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_structure_with_config<P>(
     provider: &P,
     root: NodeId,
@@ -106,6 +114,10 @@ where
 /// The canonical AST validator verifies that the root has the required
 /// program-node kind and that the reachable structure satisfies its
 /// configured structural invariants.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_program_structure<P>(
     provider: &P,
     root: NodeId,

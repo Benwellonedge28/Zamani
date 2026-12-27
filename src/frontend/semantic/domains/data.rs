@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Data-domain semantic validation for Zamani.
@@ -56,6 +55,9 @@ use std::fmt;
 pub struct DataId(String);
 
 impl DataId {
+    /// # Errors
+    ///
+    /// Returns a [`DataModelError`] when the input is empty, malformed or out of range.
     pub fn new(value: impl Into<String>) -> Result<Self, DataModelError> {
         let value = value.into();
 
@@ -70,6 +72,7 @@ impl DataId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -102,6 +105,9 @@ pub struct DataTypeRef {
 }
 
 impl DataTypeRef {
+    /// # Errors
+    ///
+    /// Returns a [`DataModelError`] when the input is empty, malformed or out of range.
     pub fn new(name: impl Into<String>) -> Result<Self, DataModelError> {
         let qualified_name = name.into();
 
@@ -129,23 +135,33 @@ impl DataTypeRef {
 pub enum DimensionExpr {
     Known(u128),
     Symbol(DataId),
-    Add(Box<DimensionExpr>, Box<DimensionExpr>),
-    Multiply(Box<DimensionExpr>, Box<DimensionExpr>),
+    Add(Box<Self>, Box<Self>),
+    Multiply(Box<Self>, Box<Self>),
+}
+
+impl core::ops::Add for DimensionExpr {
+    type Output = Self;
+
+    /// Builds the symbolic sum of two dimensions.
+    fn add(self, right: Self) -> Self {
+        Self::Add(Box::new(self), Box::new(right))
+    }
 }
 
 impl DimensionExpr {
-    pub fn known(value: u128) -> Self {
+    #[must_use]
+    pub const fn known(value: u128) -> Self {
         Self::Known(value)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DataModelError`] when the input is empty, malformed or out of range.
     pub fn symbol(name: impl Into<String>) -> Result<Self, DataModelError> {
         Ok(Self::Symbol(DataId::new(name)?))
     }
 
-    pub fn add(left: Self, right: Self) -> Self {
-        Self::Add(Box::new(left), Box::new(right))
-    }
-
+    #[must_use]
     pub fn multiply(left: Self, right: Self) -> Self {
         Self::Multiply(Box::new(left), Box::new(right))
     }
@@ -154,30 +170,30 @@ impl DimensionExpr {
     ///
     /// `Ok(None)` means that at least one operand remains symbolic.
     /// Overflow is an error, never silent wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataModelError`] when `evaluate_known` fails.
     pub fn evaluate_known(&self) -> Result<Option<u128>, DataModelError> {
         match self {
             Self::Known(value) => Ok(Some(*value)),
             Self::Symbol(_) => Ok(None),
-            Self::Add(left, right) => match (
-                left.evaluate_known()?,
-                right.evaluate_known()?,
-            ) {
+            Self::Add(left, right) => match (left.evaluate_known()?, right.evaluate_known()?) {
                 (Some(a), Some(b)) => a
                     .checked_add(b)
                     .map(Some)
                     .ok_or(DataModelError::DimensionOverflow),
                 _ => Ok(None),
             },
-            Self::Multiply(left, right) => match (
-                left.evaluate_known()?,
-                right.evaluate_known()?,
-            ) {
-                (Some(a), Some(b)) => a
-                    .checked_mul(b)
-                    .map(Some)
-                    .ok_or(DataModelError::DimensionOverflow),
-                _ => Ok(None),
-            },
+            Self::Multiply(left, right) => {
+                match (left.evaluate_known()?, right.evaluate_known()?) {
+                    (Some(a), Some(b)) => a
+                        .checked_mul(b)
+                        .map(Some)
+                        .ok_or(DataModelError::DimensionOverflow),
+                    _ => Ok(None),
+                }
+            }
         }
     }
 }
@@ -331,21 +347,6 @@ impl DataIssue {
             message: message.into(),
         }
     }
-
-    fn warning(
-        code: impl Into<String>,
-        subject: Option<DataId>,
-        origin: DataOrigin,
-        message: impl Into<String>,
-    ) -> Self {
-        Self {
-            code: code.into(),
-            severity: DataSeverity::Warning,
-            subject,
-            origin,
-            message: message.into(),
-        }
-    }
 }
 
 /// Whether the validator completed its assigned work.
@@ -365,6 +366,7 @@ pub struct DataValidationReport {
 }
 
 impl DataValidationReport {
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.completeness == DataCompleteness::Complete
             && !self
@@ -373,31 +375,22 @@ impl DataValidationReport {
                 .any(|issue| issue.severity == DataSeverity::Error)
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.issues
             .iter()
             .any(|issue| issue.severity == DataSeverity::Error)
     }
 
-    fn finish(
-        mut issues: Vec<DataIssue>,
-        completeness: DataCompleteness,
-    ) -> Self {
+    fn finish(mut issues: Vec<DataIssue>, completeness: DataCompleteness) -> Self {
         issues.sort_by(|a, b| {
-            (
-                &a.subject,
-                &a.code,
-                &a.origin,
-                &a.message,
-                &a.severity,
-            )
-                .cmp(&(
-                    &b.subject,
-                    &b.code,
-                    &b.origin,
-                    &b.message,
-                    &b.severity,
-                ))
+            (&a.subject, &a.code, &a.origin, &a.message, &a.severity).cmp(&(
+                &b.subject,
+                &b.code,
+                &b.origin,
+                &b.message,
+                &b.severity,
+            ))
         });
         Self {
             issues,
@@ -422,12 +415,8 @@ impl fmt::Display for DataModelError {
             Self::WhitespaceAroundIdentifier => {
                 f.write_str("identifier must not have surrounding whitespace")
             }
-            Self::EmptyTypeReference => {
-                f.write_str("type reference must not be empty")
-            }
-            Self::DimensionOverflow => {
-                f.write_str("known dimension expression overflowed")
-            }
+            Self::EmptyTypeReference => f.write_str("type reference must not be empty"),
+            Self::DimensionOverflow => f.write_str("known dimension expression overflowed"),
         }
     }
 }
@@ -454,10 +443,7 @@ pub struct DataContextError {
 }
 
 impl DataContextError {
-    pub fn invalid(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invalid(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             kind: DataContextFailureKind::Invalid,
             code: code.into(),
@@ -465,10 +451,7 @@ impl DataContextError {
         }
     }
 
-    pub fn incomplete(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn incomplete(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             kind: DataContextFailureKind::Incomplete,
             code: code.into(),
@@ -485,16 +468,21 @@ impl DataContextError {
 pub trait DataSemanticContext {
     /// Validate the operation's registered semantics, effects, capabilities,
     /// resource constraints, and applicable contracts.
-    fn validate_operation(
-        &self,
-        operation: &DataOperation,
-    ) -> Result<(), DataContextError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataContextError`] when the adapter cannot validate the operation.
+    fn validate_operation(&self, operation: &DataOperation) -> Result<(), DataContextError>;
 
     /// Check whether a produced value can flow into a consumer's input.
     ///
     /// This includes canonical type compatibility, shape constraints, and
     /// permitted cross-domain flow. A target's current resource availability
     /// is not a source-language type rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataContextError`] when the adapter cannot validate the value flow.
     fn validate_value_flow(
         &self,
         producer: &DataOperation,
@@ -504,13 +492,18 @@ pub trait DataSemanticContext {
     ) -> Result<(), DataContextError>;
 
     /// Validate a declared schema against canonical type and shape rules.
-    fn validate_schema(
-        &self,
-        schema: &DataSchema,
-    ) -> Result<(), DataContextError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataContextError`] when the adapter cannot validate the schema.
+    fn validate_schema(&self, schema: &DataSchema) -> Result<(), DataContextError>;
 
     /// Validate explicit dependency semantics, including any domain-specific
     /// ordering or feedback restrictions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DataContextError`] when the adapter cannot validate the dependency.
     fn validate_dependency(
         &self,
         dependency: &DataDependency,
@@ -524,7 +517,8 @@ pub trait DataSemanticContext {
 pub struct DataSemanticValidator;
 
 impl DataSemanticValidator {
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self
     }
 
@@ -564,8 +558,7 @@ impl DataSemanticValidator {
             validate_operation_shape(operation, &mut issues);
         }
 
-        let output_index =
-            index_outputs(&program.operations, &operation_index, &mut issues);
+        let output_index = index_outputs(&program.operations, &operation_index, &mut issues);
 
         let mut graph_edges: BTreeSet<(DataId, DataId)> = BTreeSet::new();
 
@@ -612,10 +605,7 @@ impl DataSemanticValidator {
     }
 }
 
-fn index_schemas(
-    schemas: &[DataSchema],
-    issues: &mut Vec<DataIssue>,
-) -> BTreeMap<DataId, usize> {
+fn index_schemas(schemas: &[DataSchema], issues: &mut Vec<DataIssue>) -> BTreeMap<DataId, usize> {
     let mut index = BTreeMap::new();
 
     for (position, schema) in schemas.iter().enumerate() {
@@ -639,10 +629,7 @@ fn index_operations(
     let mut index = BTreeMap::new();
 
     for (position, operation) in operations.iter().enumerate() {
-        if index
-            .insert(operation.id.clone(), position)
-            .is_some()
-        {
+        if index.insert(operation.id.clone(), position).is_some() {
             issues.push(DataIssue::error(
                 "DATA_DUPLICATE_OPERATION",
                 Some(operation.id.clone()),
@@ -678,12 +665,7 @@ fn validate_schemas<C: DataSemanticContext>(
                 ));
             }
 
-            validate_shape(
-                &field.shape,
-                Some(schema.id.clone()),
-                field.origin.clone(),
-                issues,
-            );
+            validate_shape(&field.shape, Some(&schema.id), &field.origin, issues);
         }
 
         match context.validate_schema(schema) {
@@ -701,10 +683,7 @@ fn validate_schemas<C: DataSemanticContext>(
     }
 }
 
-fn validate_operation_shape(
-    operation: &DataOperation,
-    issues: &mut Vec<DataIssue>,
-) {
+fn validate_operation_shape(operation: &DataOperation, issues: &mut Vec<DataIssue>) {
     let mut output_ids = BTreeSet::new();
 
     for output in &operation.outputs {
@@ -720,26 +699,19 @@ fn validate_operation_shape(
             ));
         }
 
-        validate_shape(
-            &output.shape,
-            Some(operation.id.clone()),
-            output.origin.clone(),
-            issues,
-        );
+        validate_shape(&output.shape, Some(&operation.id), &output.origin, issues);
     }
 
     for input in &operation.inputs {
         validate_shape(
             &input.expected_shape.clone().unwrap_or_default(),
-            Some(operation.id.clone()),
-            input.origin.clone(),
+            Some(&operation.id),
+            &input.origin,
             issues,
         );
     }
 
-    if matches!(operation.kind, DataOperationKind::Source)
-        && !operation.inputs.is_empty()
-    {
+    if matches!(operation.kind, DataOperationKind::Source) && !operation.inputs.is_empty() {
         issues.push(DataIssue::error(
             "DATA_SOURCE_HAS_INPUTS",
             Some(operation.id.clone()),
@@ -748,9 +720,7 @@ fn validate_operation_shape(
         ));
     }
 
-    if matches!(operation.kind, DataOperationKind::Sink)
-        && !operation.outputs.is_empty()
-    {
+    if matches!(operation.kind, DataOperationKind::Sink) && !operation.outputs.is_empty() {
         issues.push(DataIssue::error(
             "DATA_SINK_HAS_OUTPUTS",
             Some(operation.id.clone()),
@@ -762,8 +732,8 @@ fn validate_operation_shape(
 
 fn validate_shape(
     shape: &DataShape,
-    subject: Option<DataId>,
-    origin: DataOrigin,
+    subject: Option<&DataId>,
+    origin: &DataOrigin,
     issues: &mut Vec<DataIssue>,
 ) {
     let Some(dimensions) = &shape.dimensions else {
@@ -772,14 +742,13 @@ fn validate_shape(
 
     for dimension in dimensions {
         match dimension.evaluate_known() {
-            Ok(Some(0)) => {
-                // Zero-sized dimensions are not universally invalid.
-                // Their validity is defined by the relevant type/domain rules.
-            }
-            Ok(Some(_)) | Ok(None) => {}
+            // Known sizes, zero included, and symbolic ones are accepted here:
+            // a zero-sized dimension is not invalid in general, and its
+            // validity belongs to the relevant type and domain rules.
+            Ok(_) => {}
             Err(error) => issues.push(DataIssue::error(
                 "DATA_DIMENSION_OVERFLOW",
-                subject.clone(),
+                subject.cloned(),
                 origin.clone(),
                 error.to_string(),
             )),
@@ -849,16 +818,12 @@ fn validate_inputs_and_build_edges<C: DataSemanticContext>(
                     "DATA_UNKNOWN_INPUT_VALUE",
                     Some(consumer.id.clone()),
                     input.origin.clone(),
-                    format!(
-                        "input value '{}' has no declared producer",
-                        input.value
-                    ),
+                    format!("input value '{}' has no declared producer", input.value),
                 ));
                 continue;
             };
 
-            let Some(producer_position) =
-                operation_index.get(&location.operation_id).copied()
+            let Some(producer_position) = operation_index.get(&location.operation_id).copied()
             else {
                 // This can occur when an operation identifier is duplicated.
                 // The report is already invalid; do not invent a producer.
@@ -914,9 +879,7 @@ fn validate_dependencies<C: DataSemanticContext>(
     complete: &mut bool,
 ) {
     for dependency in dependencies {
-        let Some(from_position) =
-            operation_index.get(&dependency.from).copied()
-        else {
+        let Some(from_position) = operation_index.get(&dependency.from).copied() else {
             issues.push(DataIssue::error(
                 "DATA_UNKNOWN_DEPENDENCY_SOURCE",
                 Some(dependency.from.clone()),
@@ -929,8 +892,7 @@ fn validate_dependencies<C: DataSemanticContext>(
             continue;
         };
 
-        let Some(to_position) = operation_index.get(&dependency.to).copied()
-        else {
+        let Some(to_position) = operation_index.get(&dependency.to).copied() else {
             issues.push(DataIssue::error(
                 "DATA_UNKNOWN_DEPENDENCY_TARGET",
                 Some(dependency.to.clone()),
@@ -947,25 +909,12 @@ fn validate_dependencies<C: DataSemanticContext>(
             graph_edges.insert((dependency.from.clone(), dependency.to.clone()));
         }
 
-        let Some(from) = operation_index
-            .get(&dependency.from)
-            .and_then(|_| Some(from_position))
-            .and_then(|position| position.checked_add(0))
-            .and_then(|position| {
-                // The actual operation list is not available in this helper.
-                // The positions are validated by the caller-facing index.
-                Some(position)
-            })
-        else {
+        let Some(from) = operation_index.get(&dependency.from).map(|_| from_position) else {
             *complete = false;
             continue;
         };
 
-        let Some(to) = operation_index
-            .get(&dependency.to)
-            .and_then(|_| Some(to_position))
-            .and_then(|position| Some(position))
-        else {
+        let Some(to) = operation_index.get(&dependency.to).map(|_| to_position) else {
             *complete = false;
             continue;
         };
@@ -987,8 +936,7 @@ fn validate_acyclic_dependencies(
     issues: &mut Vec<DataIssue>,
 ) {
     let nodes: BTreeSet<DataId> = operation_index.keys().cloned().collect();
-    let mut indegree: BTreeMap<DataId, usize> =
-        nodes.iter().cloned().map(|id| (id, 0)).collect();
+    let mut indegree: BTreeMap<DataId, usize> = nodes.iter().cloned().map(|id| (id, 0)).collect();
     let mut outgoing: BTreeMap<DataId, BTreeSet<DataId>> = BTreeMap::new();
 
     for (from, to) in edges {
@@ -996,11 +944,7 @@ fn validate_acyclic_dependencies(
             continue;
         }
 
-        if outgoing
-            .entry(from.clone())
-            .or_default()
-            .insert(to.clone())
-        {
+        if outgoing.entry(from.clone()).or_default().insert(to.clone()) {
             if let Some(degree) = indegree.get_mut(to) {
                 *degree = degree.saturating_add(1);
             }
@@ -1069,12 +1013,7 @@ fn record_context_error(
         *complete = false;
     }
 
-    issues.push(DataIssue::error(
-        error.code,
-        subject,
-        origin,
-        error.message,
-    ));
+    issues.push(DataIssue::error(error.code, subject, origin, error.message));
 }
 
 #[cfg(test)]
@@ -1085,10 +1024,7 @@ mod tests {
     struct AcceptingContext;
 
     impl DataSemanticContext for AcceptingContext {
-        fn validate_operation(
-            &self,
-            _operation: &DataOperation,
-        ) -> Result<(), DataContextError> {
+        fn validate_operation(&self, _operation: &DataOperation) -> Result<(), DataContextError> {
             Ok(())
         }
 
@@ -1102,10 +1038,7 @@ mod tests {
             Ok(())
         }
 
-        fn validate_schema(
-            &self,
-            _schema: &DataSchema,
-        ) -> Result<(), DataContextError> {
+        fn validate_schema(&self, _schema: &DataSchema) -> Result<(), DataContextError> {
             Ok(())
         }
 
@@ -1180,16 +1113,14 @@ mod tests {
 
     #[test]
     fn symbolic_dimensions_remain_unresolved() {
-        let expression =
-            DimensionExpr::add(DimensionExpr::Known(2), DimensionExpr::symbol("n").unwrap());
+        let expression = DimensionExpr::Known(2) + DimensionExpr::symbol("n").unwrap();
 
         assert_eq!(expression.evaluate_known().unwrap(), None);
     }
 
     #[test]
     fn known_dimension_overflow_is_reported() {
-        let expression =
-            DimensionExpr::add(DimensionExpr::Known(u128::MAX), DimensionExpr::Known(1));
+        let expression = DimensionExpr::Known(u128::MAX) + DimensionExpr::Known(1);
 
         assert_eq!(
             expression.evaluate_known().unwrap_err(),
@@ -1218,8 +1149,7 @@ mod tests {
             dependencies: vec![],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(report.is_valid(), "{:?}", report.issues);
     }
@@ -1239,8 +1169,7 @@ mod tests {
             dependencies: vec![],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(report.has_errors());
         assert!(report
@@ -1270,8 +1199,7 @@ mod tests {
             dependencies: vec![],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(report
             .issues
@@ -1300,8 +1228,7 @@ mod tests {
             dependencies: vec![],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(report
             .issues
@@ -1343,8 +1270,7 @@ mod tests {
             ],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(report
             .issues
@@ -1386,8 +1312,7 @@ mod tests {
             ],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &AcceptingContext);
+        let report = DataSemanticValidator::new().validate(&program, &AcceptingContext);
 
         assert!(!report
             .issues
@@ -1420,10 +1345,7 @@ mod tests {
                 Ok(())
             }
 
-            fn validate_schema(
-                &self,
-                _schema: &DataSchema,
-            ) -> Result<(), DataContextError> {
+            fn validate_schema(&self, _schema: &DataSchema) -> Result<(), DataContextError> {
                 Ok(())
             }
 
@@ -1448,8 +1370,7 @@ mod tests {
             dependencies: vec![],
         };
 
-        let report = DataSemanticValidator::new()
-            .validate(&program, &IncompleteContext);
+        let report = DataSemanticValidator::new().validate(&program, &IncompleteContext);
 
         assert_eq!(report.completeness, DataCompleteness::Incomplete);
         assert!(!report.is_valid());

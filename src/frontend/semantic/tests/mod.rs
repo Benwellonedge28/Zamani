@@ -46,7 +46,7 @@
 //! - The integration contract between the semantic root and its test suite.
 //! - Suite-wide safety, determinism, portability, and scalability principles.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! This module does not implement:
 //! - Semantic analysis or type checking.

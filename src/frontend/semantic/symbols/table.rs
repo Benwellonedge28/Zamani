@@ -99,6 +99,10 @@ impl SymbolNamespace {
     /// Empty and whitespace-only namespaces are rejected. The supplied value
     /// is otherwise preserved exactly; normalization belongs to the
     /// language-defined name-resolution layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: a namespace was empty or consisted only of whitespace.
     pub fn new(value: impl Into<String>) -> Result<Self, SymbolTableError> {
         let value = value.into();
 
@@ -110,6 +114,7 @@ impl SymbolNamespace {
     }
 
     /// Return the namespace's exact stored spelling.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -152,6 +157,10 @@ impl<Id, ScopeId, T> SymbolRecord<Id, ScopeId, T> {
     ///
     /// This constructor validates the name and namespace. It does not insert
     /// the record or establish that its ID or scope is unique.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: a symbol name was empty or consisted only of whitespace.
     pub fn new(
         id: Id,
         scope: ScopeId,
@@ -175,17 +184,17 @@ impl<Id, ScopeId, T> SymbolRecord<Id, ScopeId, T> {
     }
 
     /// Return the stable semantic identity supplied by the caller.
-    pub fn id(&self) -> &Id {
+    pub const fn id(&self) -> &Id {
         &self.id
     }
 
     /// Return the declaring scope identity.
-    pub fn scope(&self) -> &ScopeId {
+    pub const fn scope(&self) -> &ScopeId {
         &self.scope
     }
 
     /// Return the name namespace.
-    pub fn namespace(&self) -> &SymbolNamespace {
+    pub const fn namespace(&self) -> &SymbolNamespace {
         &self.namespace
     }
 
@@ -195,7 +204,7 @@ impl<Id, ScopeId, T> SymbolRecord<Id, ScopeId, T> {
     }
 
     /// Return the symbol payload.
-    pub fn value(&self) -> &T {
+    pub const fn value(&self) -> &T {
         &self.value
     }
 
@@ -203,7 +212,7 @@ impl<Id, ScopeId, T> SymbolRecord<Id, ScopeId, T> {
     ///
     /// Mutating the payload must not change the record's ID, scope, namespace,
     /// or name. Those fields are intentionally not exposed mutably.
-    pub fn value_mut(&mut self) -> &mut T {
+    pub const fn value_mut(&mut self) -> &mut T {
         &mut self.value
     }
 
@@ -286,7 +295,8 @@ where
     ScopeId: Ord + Clone,
 {
     /// Create an empty symbol table.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             by_key: BTreeMap::new(),
             by_id: BTreeMap::new(),
@@ -294,11 +304,13 @@ where
     }
 
     /// Return the number of registered symbols.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.by_id.len()
     }
 
     /// Return whether the table contains no symbols.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.by_id.is_empty()
     }
@@ -307,6 +319,10 @@ where
     ///
     /// The operation checks both identity and scoped-name uniqueness before
     /// changing either index. A rejected insertion leaves the table unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: another symbol already uses this ID; another symbol already uses this name in this scope and namespace.
     pub fn insert(&mut self, record: SymbolRecord<Id, ScopeId, T>) -> Result<(), SymbolTableError> {
         let key = SymbolKey {
             scope: record.scope.clone(),
@@ -389,7 +405,7 @@ where
     /// Return all symbols in one scope in deterministic namespace/name order.
     pub fn in_scope<'a>(
         &'a self,
-        scope: &ScopeId,
+        scope: &'a ScopeId,
     ) -> impl Iterator<Item = &'a SymbolRecord<Id, ScopeId, T>> + 'a {
         self.by_id
             .values()
@@ -406,6 +422,10 @@ where
     /// Both indexes are updated together. If the secondary index is
     /// inconsistent, the operation returns an error instead of silently
     /// leaving an orphaned index entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: the requested symbol identity does not exist; a requested operation would violate a table invariant; or when `remove` fails.
     pub fn remove(&mut self, id: &Id) -> Result<T, SymbolTableError> {
         let record = self.by_id.get(id).ok_or(SymbolTableError::UnknownId)?;
 
@@ -435,6 +455,10 @@ where
     /// `symbols/scopes.rs`. This method only removes the scope's records.
     ///
     /// The returned payloads follow deterministic symbol-ID order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: a requested operation would violate a table invariant; or when `remove` fails.
     pub fn remove_scope(&mut self, scope: &ScopeId) -> Result<Vec<T>, SymbolTableError> {
         let ids: Vec<Id> = self
             .by_id
@@ -487,6 +511,10 @@ where
     /// Intended for tests, debug assertions, and integration validation.
     /// This is a linear-time check and should not be run automatically on
     /// every production lookup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolTableError`] in these cases: a requested operation would violate a table invariant.
     pub fn validate_invariants(&self) -> Result<(), SymbolTableError> {
         if self.by_id.len() != self.by_key.len() {
             return Err(SymbolTableError::InvariantViolation);

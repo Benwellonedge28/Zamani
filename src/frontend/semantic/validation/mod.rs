@@ -41,7 +41,7 @@
 //! - The guarantee that missing or incomplete validation is never reported
 //!   as complete and successful.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - AST nodes, node identities, source spans, or AST traversal algorithms.
 //! - Parsing, lexical analysis, or grammar interpretation.
@@ -432,12 +432,12 @@ impl ValidationPassReport {
     /// Mark the pass incomplete.
     ///
     /// Incomplete results must never be interpreted as successful validation.
-    pub fn mark_incomplete(&mut self) {
+    pub const fn mark_incomplete(&mut self) {
         self.complete = false;
     }
 
     /// Mark the pass as blocking dependent passes.
-    pub fn block_dependents(&mut self) {
+    pub const fn block_dependents(&mut self) {
         self.blocks_dependents = true;
     }
 
@@ -620,13 +620,13 @@ impl ValidationPolicy {
     }
 
     /// Configure whether later non-blocked stages continue after an error.
-    pub fn set_continue_after_non_blocking_failure(&mut self, value: bool) {
+    pub const fn set_continue_after_non_blocking_failure(&mut self, value: bool) {
         self.continue_after_non_blocking_failure = value;
     }
 
     /// Return the required stage set.
     #[must_use]
-    pub fn required_stages(&self) -> &BTreeSet<ValidationStage> {
+    pub const fn required_stages(&self) -> &BTreeSet<ValidationStage> {
         &self.required_stages
     }
 
@@ -783,7 +783,7 @@ impl<C> ValidationOrchestrator<C> {
 
     /// Return the active orchestration policy.
     #[must_use]
-    pub fn policy(&self) -> &ValidationPolicy {
+    pub const fn policy(&self) -> &ValidationPolicy {
         &self.policy
     }
 
@@ -791,6 +791,10 @@ impl<C> ValidationOrchestrator<C> {
     ///
     /// Registration rejects duplicate stages. Silently replacing a pass
     /// would make semantic results dependent on construction order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationRegistrationError`] in these cases: the stage is not part of the canonical stage order; another pass already owns the requested stage.
     pub fn register<P>(&mut self, pass: P) -> Result<(), ValidationRegistrationError>
     where
         P: ValidationPass<C> + 'static,
@@ -832,6 +836,10 @@ impl<C> ValidationOrchestrator<C> {
     ///
     /// A blocked stage is not called. Its absence of diagnostics is not
     /// interpreted as successful validation.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn run(&self, context: &mut C) -> ValidationReport {
         let mut report = ValidationReport {
             complete: true,
@@ -1107,15 +1115,6 @@ mod tests {
 
     #[test]
     fn diagnostics_are_normalized_to_their_owning_stage() {
-        let mut pass = ValidationPassReport::completed();
-
-        pass.push_issue(ValidationIssue::new(
-            ValidationStage::Invariants,
-            ValidationIssueKind::PassFailure,
-            ValidationIssueSeverity::Warning,
-            "test warning",
-        ));
-
         struct WarningPass(ValidationPassReport);
 
         impl ValidationPass<TestContext> for WarningPass {
@@ -1127,6 +1126,15 @@ mod tests {
                 self.0.clone()
             }
         }
+
+        let mut pass = ValidationPassReport::completed();
+
+        pass.push_issue(ValidationIssue::new(
+            ValidationStage::Invariants,
+            ValidationIssueKind::PassFailure,
+            ValidationIssueSeverity::Warning,
+            "test warning",
+        ));
 
         let mut orchestrator = ValidationOrchestrator::new(ValidationPolicy::requiring([
             ValidationStage::Declarations,

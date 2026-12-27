@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -248,7 +247,7 @@ impl ClassicalIssue {
 
     /// Attaches a related AST node.
     #[must_use]
-    pub fn with_related_node(mut self, related_node: NodeId) -> Self {
+    pub const fn with_related_node(mut self, related_node: NodeId) -> Self {
         self.related_node = Some(related_node);
         self
     }
@@ -287,7 +286,7 @@ pub struct ClassicalValidation {
 impl ClassicalValidation {
     /// Creates a completed result without issues.
     #[must_use]
-    pub fn success(expressions_checked: usize) -> Self {
+    pub const fn success(expressions_checked: usize) -> Self {
         Self {
             completion: ClassicalCompletion::Complete,
             issues: Vec::new(),
@@ -297,10 +296,7 @@ impl ClassicalValidation {
 
     /// Creates a completed result containing issues.
     #[must_use]
-    pub fn with_issues(
-        expressions_checked: usize,
-        issues: Vec<ClassicalIssue>,
-    ) -> Self {
+    pub const fn with_issues(expressions_checked: usize, issues: Vec<ClassicalIssue>) -> Self {
         let completion = if issues.is_empty() {
             ClassicalCompletion::Complete
         } else {
@@ -388,7 +384,10 @@ impl fmt::Display for ClassicalAnalysisFailure {
                 write!(f, "invalid classical analysis policy: {message}")
             }
             Self::ServiceFailure { service, message } => {
-                write!(f, "classical semantic service `{service}` failed: {message}")
+                write!(
+                    f,
+                    "classical semantic service `{service}` failed: {message}"
+                )
             }
         }
     }
@@ -430,6 +429,10 @@ impl ClassicalValidationPolicy {
     ///
     /// A zero budget is rejected rather than silently interpreted as
     /// unrestricted. Call `unrestricted()` to request no local limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when it breaks one of its structural invariants.
     pub fn validate(self) -> ClassicalResult<()> {
         if self.max_expressions == Some(0) {
             return Err(ClassicalAnalysisFailure::InvalidPolicy {
@@ -463,6 +466,10 @@ impl ClassicalValidationPolicy {
 /// that prevent analysis from completing are returned as `ClassicalResult`.
 pub trait ClassicalSemanticContext {
     /// Checks the name-resolution and visibility obligations for a reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the name.
     fn check_name(
         &mut self,
         _expression: &Expression,
@@ -472,6 +479,10 @@ pub trait ClassicalSemanticContext {
     }
 
     /// Checks the type and language-defined semantics of an operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the operator.
     fn check_operator(
         &mut self,
         _expression: &Expression,
@@ -485,6 +496,10 @@ pub trait ClassicalSemanticContext {
     ///
     /// This method must implement the actual Zamani condition semantics.
     /// It must not assume that arbitrary non-boolean values are truthy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the condition.
     fn check_condition(
         &mut self,
         _expression: &Expression,
@@ -495,6 +510,10 @@ pub trait ClassicalSemanticContext {
 
     /// Checks callable resolution, generic instantiation, argument types,
     /// arity, effects, and return type as applicable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the call.
     fn check_call(
         &mut self,
         _expression: &Expression,
@@ -506,6 +525,10 @@ pub trait ClassicalSemanticContext {
 
     /// Checks assignment target validity, mutability, ownership, and value
     /// compatibility according to the normative language rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the assignment.
     fn check_assignment(
         &mut self,
         _expression: &Expression,
@@ -518,10 +541,11 @@ pub trait ClassicalSemanticContext {
 
     /// Checks whether an asynchronous operation is legal in the current
     /// execution context and whether its effects are permitted.
-    fn check_async(
-        &mut self,
-        _expression: &Expression,
-    ) -> ClassicalResult<Vec<ClassicalIssue>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the async.
+    fn check_async(&mut self, _expression: &Expression) -> ClassicalResult<Vec<ClassicalIssue>> {
         Ok(Vec::new())
     }
 
@@ -531,6 +555,10 @@ pub trait ClassicalSemanticContext {
     /// Returning no issues means the extension handler successfully validated
     /// the construct. Implementations must not silently accept an unknown
     /// extension merely because it is structurally representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the adapter cannot check the extension.
     fn check_extension(
         &mut self,
         expression: &Expression,
@@ -538,10 +566,11 @@ pub trait ClassicalSemanticContext {
     ) -> ClassicalResult<Vec<ClassicalIssue>>;
 
     /// Checks shared effects and authorization obligations for an expression.
-    fn check_effects(
-        &mut self,
-        _expression: &Expression,
-    ) -> ClassicalResult<Vec<ClassicalIssue>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the effects.
+    fn check_effects(&mut self, _expression: &Expression) -> ClassicalResult<Vec<ClassicalIssue>> {
         Ok(Vec::new())
     }
 
@@ -550,6 +579,10 @@ pub trait ClassicalSemanticContext {
     ///
     /// The AST graph store is owned by the caller. This hook permits the
     /// structural validator to consult it without duplicating AST storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context cannot check the child references.
     fn check_child_references(
         &mut self,
         _expression: &Expression,
@@ -582,6 +615,18 @@ pub trait ClassicalSemanticContext {
 /// The caller must include every expression required by the selected traversal
 /// policy and ensure that each AST node is submitted according to the pipeline's
 /// deduplication rules.
+///
+/// # Errors
+///
+/// Returns an error when `check_child_references`, `check_name`, `check_operator` or `check_condition` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm documents its own rule, so equal arms stay apart"
+)]
 pub fn validate_expression<C: ClassicalSemanticContext>(
     expression: &Expression,
     context: &mut C,
@@ -617,11 +662,7 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
             operator,
             right,
         } => {
-            issues.extend(context.check_operator(
-                expression,
-                operator,
-                &[*left, *right],
-            )?);
+            issues.extend(context.check_operator(expression, operator, &[*left, *right])?);
         }
 
         ExpressionKind::Conditional {
@@ -633,18 +674,17 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
 
             // Branch type compatibility belongs to the shared type subsystem.
             // It is intentionally not reimplemented here.
-            let branches = match else_branch {
-                Some(other) => vec![*then_branch, *other],
-                None => vec![*then_branch],
-            };
+            let branches =
+                else_branch.map_or_else(|| vec![*then_branch], |other| vec![*then_branch, other]);
 
             issues.extend(context.check_operator(
                 expression,
-                &OperatorRef::native("conditional")
-                    .map_err(|error| ClassicalAnalysisFailure::ServiceFailure {
+                &OperatorRef::native("conditional").map_err(|error| {
+                    ClassicalAnalysisFailure::ServiceFailure {
                         service: "AST operator identity".to_owned(),
                         message: error.to_string(),
-                    })?,
+                    }
+                })?,
                 &branches,
             )?);
         }
@@ -724,12 +764,7 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
         }
 
         ExpressionKind::Assignment { target, value } => {
-            issues.extend(context.check_assignment(
-                expression,
-                *target,
-                *value,
-                None,
-            )?);
+            issues.extend(context.check_assignment(expression, *target, *value, None)?);
         }
 
         ExpressionKind::CompoundAssignment {
@@ -737,18 +772,9 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
             operator,
             value,
         } => {
-            issues.extend(context.check_assignment(
-                expression,
-                *target,
-                *value,
-                Some(operator),
-            )?);
+            issues.extend(context.check_assignment(expression, *target, *value, Some(operator))?);
 
-            issues.extend(context.check_operator(
-                expression,
-                operator,
-                &[*target, *value],
-            )?);
+            issues.extend(context.check_operator(expression, operator, &[*target, *value])?);
         }
 
         ExpressionKind::Try { expression: value } => {
@@ -768,26 +794,11 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
             arguments,
         } => {
             issues.extend(context.check_name(expression, *type_name)?);
-            issues.extend(context.check_call(
-                expression,
-                *type_name,
-                arguments,
-            )?);
+            issues.extend(context.check_call(expression, *type_name, arguments)?);
         }
 
         ExpressionKind::Extension(extension) => {
             issues.extend(context.check_extension(expression, extension)?);
-        }
-
-        // ExpressionKind is non-exhaustive. A future AST variant must not be
-        // silently treated as fully checked by this validator.
-        _ => {
-            issues.push(ClassicalIssue::new(
-                ClassicalIssueKind::UnsupportedExtension,
-                context.fallback_node(expression),
-                "classical.expression.unhandled",
-                "This expression kind has no registered classical semantic rule",
-            ));
         }
     }
 
@@ -814,6 +825,10 @@ pub fn validate_expression<C: ClassicalSemanticContext>(
 ///
 /// If a configured budget is exhausted, the pass returns an incomplete result
 /// rather than reporting semantic success.
+///
+/// # Errors
+///
+/// Returns an [`I:`] when `validate` or `validate_expression` fails.
 pub fn validate_classical<C, I>(
     expressions: I,
     context: &mut C,
@@ -927,25 +942,11 @@ mod tests {
         let incomplete = ClassicalValidation::incomplete(
             0,
             Vec::new(),
-            // A concrete NodeId is intentionally supplied by AST-level
-            // integration tests; this test exercises only the result model.
-            panic_node_id_not_available(),
+            NodeId::new(1).expect("one is a valid node ID"),
             "test analysis stopped",
         );
 
         assert!(!incomplete.is_clean());
-        assert_eq!(
-            incomplete.completion,
-            ClassicalCompletion::Incomplete
-        );
-    }
-
-    // This helper is intentionally replaced by the canonical NodeId
-    // construction used in the repository's AST test utilities before freeze.
-    fn panic_node_id_not_available() -> NodeId {
-        panic!(
-            "Replace with the canonical NodeId test constructor \
-             from src/frontend/ast/node/node_id.rs before enabling this test"
-        )
+        assert_eq!(incomplete.completion, ClassicalCompletion::Incomplete);
     }
 }

@@ -44,7 +44,7 @@
 //! - Operation and value-flow integrity tests.
 //! - Determinism, extensibility, and grammar-authority tests.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - A replacement AST, type system, or AI intermediate representation.
 //! - Parsing or AST construction.
@@ -76,8 +76,7 @@ use std::cell::Cell;
 
 use crate::frontend::semantic::domains::ai::{
     AiId, AiOperation, AiOperationKind, AiOrigin, AiProgram, AiSemanticContext, AiSeverity,
-    AiValue, AiValueFlow, AiValueKind, CheckStatus, ContextCheck, DimensionExpr, QualifiedName,
-    TensorShape,
+    AiValue, AiValueFlow, AiValueKind, ContextCheck, DimensionExpr, QualifiedName, TensorShape,
 };
 
 // These paths are relative to src/frontend/semantic/tests/.
@@ -159,21 +158,6 @@ fn flow(producer: &str, consumer: &str, value: &str) -> AiValueFlow {
         expected_type_identity: Some("core.tensor".to_owned()),
         origin: AiOrigin::default(),
     }
-}
-
-fn has_code(program: &AiProgram, context: &TestContext, code: &str) -> bool {
-    program
-        .validate(context)
-        .issues
-        .iter()
-        .any(|issue| issue.code == code)
-}
-
-fn has_report_code(
-    report: &crate::frontend::semantic::domains::ai::AiValidationReport,
-    code: &str,
-) -> bool {
-    report.issues.iter().any(|issue| issue.code == code)
 }
 
 fn has_error_code(

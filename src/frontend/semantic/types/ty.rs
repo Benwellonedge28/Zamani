@@ -140,6 +140,10 @@ impl SemanticName {
     }
 
     /// Validates the name's basic structural requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), TypeValidationError> {
         if self.is_empty() {
             return Err(TypeValidationError::EmptyName);
@@ -175,7 +179,7 @@ impl fmt::Display for SemanticName {
 ///
 /// The segments are ordered and preserve qualification. The path itself does
 /// not prove that the referenced declaration exists.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct QualifiedName {
     segments: Vec<SemanticName>,
 }
@@ -183,7 +187,7 @@ pub struct QualifiedName {
 impl QualifiedName {
     /// Creates a qualified name from ordered segments.
     #[must_use]
-    pub fn new(segments: Vec<SemanticName>) -> Self {
+    pub const fn new(segments: Vec<SemanticName>) -> Self {
         Self { segments }
     }
 
@@ -215,13 +219,13 @@ impl QualifiedName {
 
     /// Returns the number of segments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.segments.len()
     }
 
     /// Returns whether the path has no segments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }
 
@@ -242,6 +246,10 @@ impl QualifiedName {
     }
 
     /// Validates the path and every segment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), TypeValidationError> {
         if self.segments.is_empty() {
             return Err(TypeValidationError::EmptyQualifiedName);
@@ -273,7 +281,7 @@ impl fmt::Display for QualifiedName {
 // =============================================================================
 
 /// Signedness of an integer semantic type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum IntegerSignedness {
     Signed,
     Unsigned,
@@ -284,7 +292,7 @@ pub enum IntegerSignedness {
 /// `Bits` stores a positive decimal integer as text so widths beyond the host's
 /// `usize` can be represented without truncation. This does not promise that
 /// every backend can implement every width.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum IntegerWidth {
     /// A statically specified positive number of bits, encoded in base-10.
     Bits(Arc<str>),
@@ -306,6 +314,10 @@ impl IntegerWidth {
     ///
     /// Leading zeroes are accepted and normalized away. Zero and non-decimal
     /// values are rejected. No machine-sized integer conversion is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when the input is empty, malformed or out of range.
     pub fn bits(decimal: impl AsRef<str>) -> Result<Self, TypeValidationError> {
         let input = decimal.as_ref();
 
@@ -323,6 +335,10 @@ impl IntegerWidth {
     }
 
     /// Constructs a symbolic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when the input is empty, malformed or out of range.
     pub fn symbolic(expression: impl AsRef<str>) -> Result<Self, TypeValidationError> {
         let expression = expression.as_ref();
 
@@ -343,6 +359,10 @@ impl IntegerWidth {
     }
 
     /// Validates a width, including values created by deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), TypeValidationError> {
         match self {
             Self::Bits(value) => {
@@ -370,7 +390,7 @@ impl IntegerWidth {
 ///
 /// A format is a language-level precision request, not a guarantee that every
 /// target natively supports that format.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum FloatFormat {
     /// Standardized binary floating-point format.
     Binary16,
@@ -394,7 +414,7 @@ pub enum FloatFormat {
 /// Primitive semantic types.
 ///
 /// Named user-defined and domain-specific types are represented separately.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PrimitiveType {
     Unit,
     Boolean,
@@ -417,7 +437,7 @@ pub enum PrimitiveType {
 ///
 /// Integer values are decimal strings rather than machine integers. Arithmetic
 /// and evaluation belong to the checked constant-evaluation subsystem.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TypeLevelValue {
     /// A non-negative integer represented in base 10.
     Integer(Arc<str>),
@@ -431,19 +451,23 @@ pub enum TypeLevelValue {
     /// A structured expression retained for a later constraint solver.
     Expression {
         operator: SemanticName,
-        operands: Vec<TypeLevelValue>,
+        operands: Vec<Self>,
     },
 
     /// A domain extension's type-level value.
     Extension {
         namespace: QualifiedName,
         name: SemanticName,
-        arguments: Vec<TypeLevelValue>,
+        arguments: Vec<Self>,
     },
 }
 
 impl TypeLevelValue {
     /// Constructs a non-negative decimal integer without narrowing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when the input is empty, malformed or out of range.
     pub fn integer(decimal: impl AsRef<str>) -> Result<Self, TypeValidationError> {
         let input = decimal.as_ref();
 
@@ -462,6 +486,10 @@ impl TypeLevelValue {
     }
 
     /// Validates the structure, including deserialized values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), TypeValidationError> {
         match self {
             Self::Integer(value) => {
@@ -500,7 +528,7 @@ impl TypeLevelValue {
 /// `Unspecified` means the source type does not establish a fixed cardinality;
 /// it must not be treated as equal to every known length during compatibility
 /// checking.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Cardinality {
     Known(TypeLevelValue),
     Symbolic(TypeLevelValue),
@@ -509,6 +537,10 @@ pub enum Cardinality {
 
 impl Cardinality {
     /// Validates a cardinality.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), TypeValidationError> {
         match self {
             Self::Known(value) | Self::Symbolic(value) => value.validate(),
@@ -530,7 +562,7 @@ impl Cardinality {
 pub struct TypeVariableId(pub u64);
 
 /// Generic type parameter identity within a declaration.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TypeParameter {
     /// Source-level parameter name.
     pub name: SemanticName,
@@ -553,7 +585,7 @@ pub struct TypeParameter {
 /// Recursive children use `Box` or `Vec` to keep the enum finite-sized.
 /// A compiler may intern or reference-count complete types in a separate
 /// type store without changing this vocabulary.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum SemanticType {
     /// A resolved primitive type.
@@ -568,7 +600,7 @@ pub enum SemanticType {
     Named {
         name: QualifiedName,
         nominal_id: Option<QualifiedName>,
-        arguments: Vec<SemanticType>,
+        arguments: Vec<Self>,
     },
 
     /// A generic parameter reference.
@@ -582,16 +614,16 @@ pub enum SemanticType {
     Variable(TypeVariableId),
 
     /// A tuple type whose component order is semantically significant.
-    Tuple(Vec<SemanticType>),
+    Tuple(Vec<Self>),
 
     /// An array with an element type and semantic cardinality.
     Array {
-        element: Box<SemanticType>,
+        element: Box<Self>,
         cardinality: Cardinality,
     },
 
     /// A dynamically sized sequence.
-    Slice(Box<SemanticType>),
+    Slice(Box<Self>),
 
     /// A function type.
     ///
@@ -600,7 +632,7 @@ pub enum SemanticType {
     /// effect subsystem remains authoritative for effect meaning.
     Function {
         parameters: Vec<FunctionParameter>,
-        result: Box<SemanticType>,
+        result: Box<Self>,
         effects: Vec<QualifiedName>,
         is_async: bool,
     },
@@ -609,30 +641,24 @@ pub enum SemanticType {
     Reference {
         mutable: bool,
         lifetime: Option<SemanticName>,
-        referent: Box<SemanticType>,
+        referent: Box<Self>,
     },
 
     /// A pointer type. Pointer validity and unsafe-operation policies are
     /// semantic rules, not consequences of this representation.
-    Pointer {
-        mutable: bool,
-        pointee: Box<SemanticType>,
-    },
+    Pointer { mutable: bool, pointee: Box<Self> },
 
     /// Optional value.
-    Optional(Box<SemanticType>),
+    Optional(Box<Self>),
 
     /// Result value with success and error types.
-    Result {
-        ok: Box<SemanticType>,
-        error: Box<SemanticType>,
-    },
+    Result { ok: Box<Self>, error: Box<Self> },
 
     /// A union type. Canonicalization and subtype semantics are separate.
-    Union(Vec<SemanticType>),
+    Union(Vec<Self>),
 
     /// An intersection type. Canonicalization and trait semantics are separate.
-    Intersection(Vec<SemanticType>),
+    Intersection(Vec<Self>),
 
     /// The never type, representing computations that do not return normally.
     Never,
@@ -644,47 +670,44 @@ pub enum SemanticType {
     SelfType,
 
     /// Quantum value abstraction, independent of physical qubit allocation.
-    Quantum(Box<SemanticType>),
+    Quantum(Box<Self>),
 
     /// Linear resource semantics.
-    Linear(Box<SemanticType>),
+    Linear(Box<Self>),
 
     /// Affine resource semantics.
-    Affine(Box<SemanticType>),
+    Affine(Box<Self>),
 
     /// Temporal or lifetime-sensitive type abstraction.
-    Temporal(Box<SemanticType>),
+    Temporal(Box<Self>),
 
     /// Dependent function type.
     Pi {
         parameter: TypeParameter,
-        parameter_type: Box<SemanticType>,
-        body: Box<SemanticType>,
+        parameter_type: Box<Self>,
+        body: Box<Self>,
     },
 
     /// Dependent pair type.
     Sigma {
         parameter: TypeParameter,
-        parameter_type: Box<SemanticType>,
-        body: Box<SemanticType>,
+        parameter_type: Box<Self>,
+        body: Box<Self>,
     },
 
     /// Type equality proposition.
-    Identity {
-        left: Box<SemanticType>,
-        right: Box<SemanticType>,
-    },
+    Identity { left: Box<Self>, right: Box<Self> },
 
     /// Associated type projection awaiting or carrying resolution.
     Associated {
-        base: Box<SemanticType>,
+        base: Box<Self>,
         member: SemanticName,
     },
 
     /// Type-level constructor application.
     TypeApplication {
-        constructor: Box<SemanticType>,
-        arguments: Vec<SemanticType>,
+        constructor: Box<Self>,
+        arguments: Vec<Self>,
     },
 
     /// Extensible domain type.
@@ -694,7 +717,7 @@ pub enum SemanticType {
     Extension {
         namespace: QualifiedName,
         name: SemanticName,
-        arguments: Vec<SemanticType>,
+        arguments: Vec<Self>,
         attributes: Vec<TypeAttribute>,
     },
 
@@ -706,7 +729,7 @@ pub enum SemanticType {
 }
 
 /// A parameter in a semantic function type.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct FunctionParameter {
     pub name: Option<SemanticName>,
     pub ty: SemanticType,
@@ -714,7 +737,7 @@ pub struct FunctionParameter {
 }
 
 /// Function parameter passing semantics.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ParameterMode {
     Value,
     SharedReference,
@@ -723,7 +746,7 @@ pub enum ParameterMode {
 }
 
 /// Namespaced attribute attached to an extensible semantic type.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct TypeAttribute {
     pub namespace: QualifiedName,
     pub name: SemanticName,
@@ -737,7 +760,7 @@ pub struct TypeAttribute {
 impl SemanticType {
     /// Creates a named type.
     #[must_use]
-    pub fn named(name: QualifiedName) -> Self {
+    pub const fn named(name: QualifiedName) -> Self {
         Self::Named {
             name,
             nominal_id: None,
@@ -747,7 +770,7 @@ impl SemanticType {
 
     /// Creates a parameterized named type.
     #[must_use]
-    pub fn applied(name: QualifiedName, arguments: Vec<SemanticType>) -> Self {
+    pub const fn applied(name: QualifiedName, arguments: Vec<Self>) -> Self {
         Self::Named {
             name,
             nominal_id: None,
@@ -757,13 +780,13 @@ impl SemanticType {
 
     /// Creates an integer semantic type.
     #[must_use]
-    pub fn integer(signedness: IntegerSignedness, width: IntegerWidth) -> Self {
+    pub const fn integer(signedness: IntegerSignedness, width: IntegerWidth) -> Self {
         Self::Primitive(PrimitiveType::Integer { signedness, width })
     }
 
     /// Creates a symbolic array type.
     #[must_use]
-    pub fn array(element: SemanticType, cardinality: Cardinality) -> Self {
+    pub fn array(element: Self, cardinality: Cardinality) -> Self {
         Self::Array {
             element: Box::new(element),
             cardinality,
@@ -774,7 +797,7 @@ impl SemanticType {
     #[must_use]
     pub fn function(
         parameters: Vec<FunctionParameter>,
-        result: SemanticType,
+        result: Self,
         effects: Vec<QualifiedName>,
         is_async: bool,
     ) -> Self {
@@ -865,10 +888,22 @@ impl SemanticType {
     ///
     /// This does not perform name resolution, type compatibility, unification,
     /// trait resolution, or domain-specific semantic validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeValidationError`] when it breaks one of its structural invariants.
     pub fn validate(&self, policy: &TypeValidationPolicy) -> Result<(), TypeValidationError> {
         self.validate_at(policy, 0)
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm documents its own rule, so equal arms stay apart"
+    )]
     fn validate_at(
         &self,
         policy: &TypeValidationPolicy,
@@ -903,6 +938,9 @@ impl SemanticType {
             Self::Primitive(PrimitiveType::Complex(inner)) => {
                 inner.validate_at(policy, next)?;
             }
+
+            // Leaf primitives carry nothing further to validate.
+            Self::Primitive(_) => {}
 
             Self::Named {
                 name,
@@ -1166,6 +1204,10 @@ impl fmt::Display for Cardinality {
 }
 
 impl fmt::Display for SemanticType {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Primitive(primitive) => match primitive {

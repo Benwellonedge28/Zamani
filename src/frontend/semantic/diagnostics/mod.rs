@@ -178,7 +178,6 @@ impl From<RegisteredDiagnosticSeverity> for DiagnosticSeverity {
             RegisteredDiagnosticSeverity::Warning => Self::Warning,
             RegisteredDiagnosticSeverity::Error => Self::Error,
             RegisteredDiagnosticSeverity::Fatal => Self::Fatal,
-            _ => Self::Error,
         }
     }
 }
@@ -202,7 +201,6 @@ impl From<RegisteredDiagnosticCategory> for DiagnosticCategory {
             RegisteredDiagnosticCategory::Analysis => Self::OperationalLimit,
             RegisteredDiagnosticCategory::Internal => Self::Internal,
             RegisteredDiagnosticCategory::ExtensionCategory(name) => Self::Extension(name),
-            _ => Self::Extension(String::from("unclassified")),
         }
     }
 }

@@ -8,7 +8,7 @@
 //! PURPOSE
 //! Verify generic argument binding, substitutions, parameter bounds,
 //! where-clause obligations, deferred results, error propagation, determinism,
-//! and scalability using the canonical AST and SemanticType representation.
+//! and scalability using the canonical AST and `SemanticType` representation.
 //!
 //! AUTHORITY
 //! - grammar/functions/generics.g4
@@ -17,8 +17,8 @@
 //! - grammar/specification/types.md
 //! - grammar/specification/semantics.md
 //! - src/frontend/ast/node/generics/parameter.rs
-//! - src/frontend/ast/node/generics/where_clause.rs
-//! - src/frontend/ast/node/types/type_expr.rs
+//! - `src/frontend/ast/node/generics/where_clause.rs`
+//! - `src/frontend/ast/node/types/type_expr.rs`
 //! - src/frontend/semantic/types/generics.rs
 //! - src/frontend/semantic/types/ty.rs
 //!
@@ -27,8 +27,8 @@
 //! generic binder, production type resolver, trait registry, or compiler pass.
 //!
 //! TEST ADAPTER
-//! TestTypeSystem is a deliberately small, deterministic adapter implementing
-//! GenericTypeSystem. It supplies controlled bound outcomes so the generic
+//! `TestTypeSystem` is a deliberately small, deterministic adapter implementing
+//! `GenericTypeSystem`. It supplies controlled bound outcomes so the generic
 //! orchestration can be tested independently of the still-separate production
 //! type-resolution and trait-resolution integration.
 //!
@@ -103,7 +103,9 @@ impl TestTypeSystem {
 
     fn source_name(expression: &TypeExpr) -> Option<&str> {
         match expression {
-            TypeExpr::Identifier(path) => path.last().map(|name| name.as_str()),
+            TypeExpr::Identifier(path) => path
+                .last()
+                .map(crate::frontend::ast::node::types::type_expr::TypeName::as_str),
             _ => None,
         }
     }
@@ -132,7 +134,9 @@ impl GenericTypeSystem for TestTypeSystem {
                 }
 
                 let name = QualifiedName::from_segments(
-                    path.segments().iter().map(|segment| segment.as_str()),
+                    path.segments()
+                        .iter()
+                        .map(crate::frontend::ast::node::types::type_expr::TypeName::as_str),
                 );
 
                 Ok(SemanticType::named(name))
@@ -629,7 +633,7 @@ fn resolves_a_nested_generic_type_using_bound_arguments() {
     );
 
     let resolved = TestTypeSystem
-        .resolve_type_expr(&mut TestTypeSystem, &source_type, binding.substitutions())
+        .resolve_type_expr(&source_type, binding.substitutions())
         .expect("nested generic arguments should resolve recursively");
 
     let expected = SemanticType::applied(
@@ -645,8 +649,6 @@ fn resolves_a_nested_generic_type_using_bound_arguments() {
 
 #[test]
 fn lookup_parameter_uses_the_canonical_ast_parameter_name() {
-    let mut substitutions = GenericSubstitution::new();
-
     // This test module exercises the public generic substitution contract.
     // Insertion itself remains owned by the generic binder.
     let parameters = vec![TypeParameter::new("T")];
@@ -656,7 +658,7 @@ fn lookup_parameter_uses_the_canonical_ast_parameter_name() {
         .expect("the substitution should be constructed");
 
     // Avoid inventing a second insertion API: use the binding's canonical map.
-    substitutions = binding.substitutions().clone();
+    let substitutions = binding.substitutions().clone();
 
     let parameter_name = TypeParameterName::new("T");
     let result = lookup_parameter(&parameter_name, &substitutions);
