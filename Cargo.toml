@@ -115,3 +115,29 @@ debug = true
 name = "compiler_bench"
 harness = false
 required-features = ["full"]
+# Parser benchmarks. Each is a plain executable that times one workload;
+# run with `cargo bench --bench <name>`.
+[[bench]]
+name = "parser_expressions"
+path = "src/frontend/parser/benches/expressions.rs"
+harness = false
+
+[[bench]]
+name = "parser_large_programs"
+path = "src/frontend/parser/benches/large_programs.rs"
+harness = false
+
+[[bench]]
+name = "parser_lex_parse"
+path = "src/frontend/parser/benches/lex_parse.rs"
+harness = false
+
+[[bench]]
+name = "parser_recovery"
+path = "src/frontend/parser/benches/recovery.rs"
+harness = false
+
+# Shared benchmark support, built as a test so its own unit tests run.
+[[test]]
+name = "parser_bench_support"
+path = "src/frontend/parser/benches/mod.rs"

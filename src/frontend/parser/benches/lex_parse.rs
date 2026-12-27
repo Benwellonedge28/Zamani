@@ -1,9 +1,13 @@
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "throughput figures are reported as approximate floating-point rates"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Zamani frontend lexing and expression-parsing benchmark.
 //!
-//! File: src/frontend/parser/benches/lex_parse.rs
+//! File: `src/frontend/parser/benches/lex_parse.rs`
 //! Edition: Rust 2021
 //! Minimum Rust version: 1.97
 //! Safety: Safe Rust only.
@@ -29,10 +33,10 @@
 //!
 //! # Environment configuration
 //!
-//! ZAMANI_BENCH_STATEMENTS  Number of generated statements.
-//! ZAMANI_BENCH_TERMS       Operands per expression.
-//! ZAMANI_BENCH_ITERATIONS  Number of measured iterations.
-//! ZAMANI_BENCH_NESTING     Expression-parser nesting budget.
+//! `ZAMANI_BENCH_STATEMENTS`  Number of generated statements.
+//! `ZAMANI_BENCH_TERMS`       Operands per expression.
+//! `ZAMANI_BENCH_ITERATIONS`  Number of measured iterations.
+//! `ZAMANI_BENCH_NESTING`     Expression-parser nesting budget.
 //!
 //! Every value must be a positive integer. These are workload settings,
 //! not language-level limits. Workloads remain bounded by available memory,
@@ -44,20 +48,20 @@
 //! benchmark targets:
 //
 //! [[bench]]
-//! name = "lex_parse"
-//! path = "src/frontend/parser/benches/lex_parse.rs"
+//! name = "`lex_parse`"
+//! path = "`src/frontend/parser/benches/lex_parse.rs`"
 //! harness = false
 //!
 //! Run with:
 //!
-//! cargo bench --bench lex_parse
+//! cargo bench --bench `lex_parse`
 //!
 //! Example workload configuration:
 //!
-//! ZAMANI_BENCH_STATEMENTS=100000 \
-//! ZAMANI_BENCH_TERMS=32 \
-//! ZAMANI_BENCH_ITERATIONS=10 \
-//! cargo bench --bench lex_parse
+//! `ZAMANI_BENCH_STATEMENTS=100000` \
+//! `ZAMANI_BENCH_TERMS=32` \
+//! `ZAMANI_BENCH_ITERATIONS=10` \
+//! cargo bench --bench `lex_parse`
 
 use std::error::Error;
 use std::fmt::Write as FmtWrite;
@@ -68,16 +72,12 @@ use std::time::{Duration, Instant};
 use zamani_compiler::frontend::lexer::api::TokenSource;
 use zamani_compiler::frontend::lexer::config::LexerConfig;
 use zamani_compiler::frontend::lexer::keyword_registry::KeywordRegistry;
-use zamani_compiler::frontend::lexer::operator_registry::{
-    OperatorDefinition,
-    OperatorRegistry,
-};
+use zamani_compiler::frontend::lexer::operator_registry::{OperatorDefinition, OperatorRegistry};
 use zamani_compiler::frontend::lexer::scanner::Scanner;
 use zamani_compiler::frontend::lexer::token::Token;
 use zamani_compiler::frontend::lexer::token_kind::TokenKind;
 use zamani_compiler::frontend::parser::grammar::expressions::{
-    parse_expression_prefix,
-    ExpressionParserConfig,
+    parse_expression_prefix, ExpressionParserConfig,
 };
 
 type BenchResult<T> = Result<T, Box<dyn Error>>;
@@ -102,40 +102,25 @@ struct BenchmarkConfig {
 impl BenchmarkConfig {
     fn from_environment() -> BenchResult<Self> {
         let config = Self {
-            statements: read_positive_usize(
-                "ZAMANI_BENCH_STATEMENTS",
-                DEFAULT_STATEMENTS,
-            )?,
-            terms: read_positive_usize(
-                "ZAMANI_BENCH_TERMS",
-                DEFAULT_TERMS,
-            )?,
-            iterations: read_positive_usize(
-                "ZAMANI_BENCH_ITERATIONS",
-                DEFAULT_ITERATIONS,
-            )?,
-            nesting_budget: read_positive_usize(
-                "ZAMANI_BENCH_NESTING",
-                DEFAULT_NESTING_BUDGET,
-            )?,
+            statements: read_positive_usize("ZAMANI_BENCH_STATEMENTS", DEFAULT_STATEMENTS)?,
+            terms: read_positive_usize("ZAMANI_BENCH_TERMS", DEFAULT_TERMS)?,
+            iterations: read_positive_usize("ZAMANI_BENCH_ITERATIONS", DEFAULT_ITERATIONS)?,
+            nesting_budget: read_positive_usize("ZAMANI_BENCH_NESTING", DEFAULT_NESTING_BUDGET)?,
         };
 
         // Reject workloads whose basic operand count cannot be represented.
         // This is arithmetic validation, not a workload ceiling.
-        config
-            .statements
-            .checked_mul(config.terms)
-            .ok_or_else(|| {
-                benchmark_error(
-                    "statement count multiplied by terms per expression \
+        config.statements.checked_mul(config.terms).ok_or_else(|| {
+            benchmark_error(
+                "statement count multiplied by terms per expression \
                      exceeds the representable workload size",
-                )
-            })?;
+            )
+        })?;
 
         Ok(config)
     }
 
-    fn expression_parser_config(self) -> ExpressionParserConfig {
+    const fn expression_parser_config(self) -> ExpressionParserConfig {
         ExpressionParserConfig {
             max_nesting: self.nesting_budget,
         }
@@ -183,14 +168,12 @@ fn read_positive_usize(name: &str, default: usize) -> BenchResult<usize> {
         .into_string()
         .map_err(|_| benchmark_error(format!("{name} must be valid Unicode")))?;
 
-    let parsed = value.parse::<usize>().map_err(|error| {
-        benchmark_error(format!("invalid {name} value {value:?}: {error}"))
-    })?;
+    let parsed = value
+        .parse::<usize>()
+        .map_err(|error| benchmark_error(format!("invalid {name} value {value:?}: {error}")))?;
 
     if parsed == 0 {
-        return Err(benchmark_error(format!(
-            "{name} must be greater than zero"
-        )));
+        return Err(benchmark_error(format!("{name} must be greater than zero")));
     }
 
     Ok(parsed)
@@ -222,10 +205,7 @@ fn build_operator_registry() -> BenchResult<OperatorRegistry> {
 /// parsing, precedence handling, and statement-boundary recognition.
 ///
 /// `terms_per_expression` must be positive.
-fn generate_source(
-    statement_count: usize,
-    terms_per_expression: usize,
-) -> BenchResult<String> {
+fn generate_source(statement_count: usize, terms_per_expression: usize) -> BenchResult<String> {
     if statement_count == 0 || terms_per_expression == 0 {
         return Err(benchmark_error(
             "statement count and terms per expression must be positive",
@@ -262,10 +242,7 @@ fn generate_source(
                 }
             }
 
-            write!(
-                &mut source,
-                "value_{statement_index}_{term_index}"
-            )?;
+            write!(&mut source, "value_{statement_index}_{term_index}")?;
         }
 
         source.push_str(";\n");
@@ -281,7 +258,7 @@ fn generate_source(
 ///
 /// The function requires the canonical scanner to emit an explicit EOF token.
 /// It does not silently accept a truncated stream.
-fn lex_source<'src>(source: &'src str) -> BenchResult<Vec<Token<'src>>> {
+fn lex_source(source: &str) -> BenchResult<Vec<Token<'_>>> {
     let mut scanner = Scanner::new(
         source,
         LexerConfig::new(),
@@ -342,11 +319,8 @@ fn parse_expression_statements(
 
         let previous_position = position;
 
-        let (_expression, next_position) = parse_expression_prefix(
-            black_box(tokens),
-            position,
-            parser_config,
-        )?;
+        let (_expression, next_position) =
+            parse_expression_prefix(black_box(tokens), position, parser_config)?;
 
         if next_position <= previous_position {
             return Err(benchmark_error(
@@ -399,11 +373,7 @@ fn run_parse(
     parser_config: ExpressionParserConfig,
     expected_statements: usize,
 ) -> BenchResult<ParseStats> {
-    let stats = parse_expression_statements(
-        black_box(tokens),
-        parser_config,
-        expected_statements,
-    )?;
+    let stats = parse_expression_statements(black_box(tokens), parser_config, expected_statements)?;
 
     black_box(stats);
     Ok(stats)
@@ -413,11 +383,7 @@ fn run_parse(
 ///
 /// The returned duration covers only the timed iterations. Errors are
 /// propagated immediately instead of being hidden inside benchmark output.
-fn measure<F>(
-    label: &str,
-    iterations: usize,
-    mut operation: F,
-) -> BenchResult<Duration>
+fn measure<F>(label: &str, iterations: usize, mut operation: F) -> BenchResult<Duration>
 where
     F: FnMut() -> BenchResult<()>,
 {
@@ -484,11 +450,7 @@ fn run() -> BenchResult<()> {
     // Perform one canonical lex and parse pass before timing. This catches
     // incompatible generated syntax and configuration errors up front.
     let tokens = lex_source(&source)?;
-    let baseline_stats = run_parse(
-        &tokens,
-        parser_config,
-        config.statements,
-    )?;
+    let baseline_stats = run_parse(&tokens, parser_config, config.statements)?;
 
     if baseline_stats.expressions != config.statements {
         return Err(benchmark_error(
@@ -498,25 +460,24 @@ fn run() -> BenchResult<()> {
 
     println!("Baseline token count: {}", tokens.len());
     println!("Baseline parsed statements: {}", baseline_stats.statements);
-    println!("Baseline parsed expressions: {}", baseline_stats.expressions);
+    println!(
+        "Baseline parsed expressions: {}",
+        baseline_stats.expressions
+    );
 
     // Benchmark lexer throughput independently of parser work.
-    let lex_elapsed = measure(
-        "lex_only",
-        config.iterations,
-        || {
-            let measured_tokens = lex_source(black_box(source.as_str()))?;
+    let lex_elapsed = measure("lex_only", config.iterations, || {
+        let measured_tokens = lex_source(black_box(source.as_str()))?;
 
-            if measured_tokens.last().map(Token::kind) != Some(TokenKind::Eof) {
-                return Err(benchmark_error(
-                    "measured lexer stream has no final EOF token",
-                ));
-            }
+        if measured_tokens.last().map(Token::kind) != Some(TokenKind::Eof) {
+            return Err(benchmark_error(
+                "measured lexer stream has no final EOF token",
+            ));
+        }
 
-            black_box(measured_tokens);
-            Ok(())
-        },
-    )?;
+        black_box(measured_tokens);
+        Ok(())
+    })?;
 
     print_throughput(
         "lex_only_throughput",
@@ -528,25 +489,21 @@ fn run() -> BenchResult<()> {
 
     // Benchmark parser throughput using a single pre-tokenized stream.
     // Tokenization is intentionally outside this measurement.
-    let parse_elapsed = measure(
-        "parse_only",
-        config.iterations,
-        || {
-            let stats = run_parse(
-                black_box(tokens.as_slice()),
-                parser_config,
-                config.statements,
-            )?;
+    let parse_elapsed = measure("parse_only", config.iterations, || {
+        let stats = run_parse(
+            black_box(tokens.as_slice()),
+            parser_config,
+            config.statements,
+        )?;
 
-            if stats != baseline_stats {
-                return Err(benchmark_error(
-                    "parser results changed between identical benchmark runs",
-                ));
-            }
+        if stats != baseline_stats {
+            return Err(benchmark_error(
+                "parser results changed between identical benchmark runs",
+            ));
+        }
 
-            Ok(())
-        },
-    )?;
+        Ok(())
+    })?;
 
     print_throughput(
         "parse_only_throughput",
@@ -558,27 +515,23 @@ fn run() -> BenchResult<()> {
 
     // Benchmark the combined path. Every timed iteration creates a fresh
     // scanner, token vector, and expression syntax tree.
-    let combined_elapsed = measure(
-        "lex_parse",
-        config.iterations,
-        || {
-            let measured_tokens = lex_source(black_box(source.as_str()))?;
-            let stats = run_parse(
-                black_box(measured_tokens.as_slice()),
-                parser_config,
-                config.statements,
-            )?;
+    let combined_elapsed = measure("lex_parse", config.iterations, || {
+        let measured_tokens = lex_source(black_box(source.as_str()))?;
+        let stats = run_parse(
+            black_box(measured_tokens.as_slice()),
+            parser_config,
+            config.statements,
+        )?;
 
-            if stats != baseline_stats {
-                return Err(benchmark_error(
-                    "combined results changed between identical benchmark runs",
-                ));
-            }
+        if stats != baseline_stats {
+            return Err(benchmark_error(
+                "combined results changed between identical benchmark runs",
+            ));
+        }
 
-            black_box(measured_tokens);
-            Ok(())
-        },
-    )?;
+        black_box(measured_tokens);
+        Ok(())
+    })?;
 
     print_throughput(
         "lex_parse_throughput",

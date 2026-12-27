@@ -1,4 +1,12 @@
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "throughput figures are reported as approximate floating-point rates"
+)]
+#![allow(
+    dead_code,
+    reason = "shared helpers for the benchmark executables; built here so their unit tests run"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Shared benchmark support for the Zamani frontend parser.
@@ -65,9 +73,7 @@ use std::time::{Duration, Instant};
 use zamani_compiler::frontend::lexer::api::TokenSource;
 use zamani_compiler::frontend::lexer::config::LexerConfig;
 use zamani_compiler::frontend::lexer::keyword_registry::KeywordRegistry;
-use zamani_compiler::frontend::lexer::operator_registry::{
-    OperatorDefinition, OperatorRegistry,
-};
+use zamani_compiler::frontend::lexer::operator_registry::{OperatorDefinition, OperatorRegistry};
 use zamani_compiler::frontend::lexer::scanner::Scanner;
 use zamani_compiler::frontend::lexer::token::Token;
 use zamani_compiler::frontend::lexer::token_kind::TokenKind;
@@ -103,10 +109,7 @@ impl Measurement {
 
 /// Construct a descriptive error for invalid benchmark configuration.
 pub(crate) fn benchmark_error(message: impl Into<String>) -> Box<dyn Error> {
-    Box::new(io::Error::new(
-        io::ErrorKind::InvalidInput,
-        message.into(),
-    ))
+    Box::new(io::Error::new(io::ErrorKind::InvalidInput, message.into()))
 }
 
 /// Read a positive integer from an environment variable.
@@ -115,10 +118,7 @@ pub(crate) fn benchmark_error(message: impl Into<String>) -> Box<dyn Error> {
 /// invalid integers, and zero are reported as errors.
 ///
 /// A returned value is a workload setting, not a language-level limit.
-pub(crate) fn read_positive_usize(
-    name: &str,
-    default: usize,
-) -> BenchResult<usize> {
+pub(crate) fn read_positive_usize(name: &str, default: usize) -> BenchResult<usize> {
     let Some(raw) = std::env::var_os(name) else {
         if default == 0 {
             return Err(benchmark_error(format!(
@@ -133,14 +133,12 @@ pub(crate) fn read_positive_usize(
         .into_string()
         .map_err(|_| benchmark_error(format!("{name} must contain valid Unicode text")))?;
 
-    let value = text.parse::<usize>().map_err(|error| {
-        benchmark_error(format!("invalid {name} value {text:?}: {error}"))
-    })?;
+    let value = text
+        .parse::<usize>()
+        .map_err(|error| benchmark_error(format!("invalid {name} value {text:?}: {error}")))?;
 
     if value == 0 {
-        return Err(benchmark_error(format!(
-            "{name} must be greater than zero"
-        )));
+        return Err(benchmark_error(format!("{name} must be greater than zero")));
     }
 
     Ok(value)
@@ -150,11 +148,7 @@ pub(crate) fn read_positive_usize(
 ///
 /// Use this before reserving or generating a workload. This helper detects
 /// representational overflow; it does not impose an arbitrary workload cap.
-pub(crate) fn checked_product(
-    left: usize,
-    right: usize,
-    description: &str,
-) -> BenchResult<usize> {
+pub(crate) fn checked_product(left: usize, right: usize, description: &str) -> BenchResult<usize> {
     left.checked_mul(right).ok_or_else(|| {
         benchmark_error(format!(
             "{description} exceeds the representable workload size"
@@ -163,11 +157,7 @@ pub(crate) fn checked_product(
 }
 
 /// Calculate a workload size using checked addition.
-pub(crate) fn checked_sum(
-    left: usize,
-    right: usize,
-    description: &str,
-) -> BenchResult<usize> {
+pub(crate) fn checked_sum(left: usize, right: usize, description: &str) -> BenchResult<usize> {
     left.checked_add(right).ok_or_else(|| {
         benchmark_error(format!(
             "{description} exceeds the representable workload size"
@@ -219,11 +209,7 @@ pub(crate) fn lex_source<'src>(
 
     let mut tokens = Vec::new();
 
-    loop {
-        let Some(token) = scanner.next_token()? else {
-            break;
-        };
-
+    while let Some(token) = scanner.next_token()? {
         let is_eof = token.kind() == TokenKind::Eof;
         tokens.push(token);
 
@@ -253,9 +239,7 @@ pub(crate) fn generate_expression_statements(
     terms_per_expression: usize,
 ) -> BenchResult<String> {
     if statement_count == 0 {
-        return Err(benchmark_error(
-            "statement_count must be greater than zero",
-        ));
+        return Err(benchmark_error("statement_count must be greater than zero"));
     }
 
     if terms_per_expression == 0 {
@@ -292,10 +276,7 @@ pub(crate) fn generate_expression_statements(
             }
 
             // Writing to String is infallible under the fmt::Write contract.
-            let _ = write!(
-                source,
-                "value_{statement_index}_{term_index}"
-            );
+            let _ = write!(source, "value_{statement_index}_{term_index}");
         }
 
         source.push_str(";\n");
@@ -323,9 +304,7 @@ pub(crate) fn generate_recovery_statements(
     malformed_interval: usize,
 ) -> BenchResult<String> {
     if statement_count == 0 {
-        return Err(benchmark_error(
-            "statement_count must be greater than zero",
-        ));
+        return Err(benchmark_error("statement_count must be greater than zero"));
     }
 
     if malformed_interval == 0 {
@@ -344,10 +323,7 @@ pub(crate) fn generate_recovery_statements(
         if (index + 1) % malformed_interval == 0 {
             let _ = writeln!(source, "value_{index}_left + ;");
         } else {
-            let _ = writeln!(
-                source,
-                "value_{index}_left + value_{index}_right;"
-            );
+            let _ = writeln!(source, "value_{index}_left + value_{index}_right;");
         }
     }
 
@@ -356,7 +332,7 @@ pub(crate) fn generate_recovery_statements(
 
 /// Count the malformed statements emitted by `generate_recovery_statements`.
 #[must_use]
-pub(crate) fn expected_recovery_errors(
+pub(crate) const fn expected_recovery_errors(
     statement_count: usize,
     malformed_interval: usize,
 ) -> Option<usize> {
@@ -377,10 +353,7 @@ pub(crate) fn expected_recovery_errors(
 /// Each execution should construct fresh mutable parser/session state where
 /// appropriate. Reuse immutable inputs when that matches the workload being
 /// measured, and document that choice in the individual benchmark.
-pub(crate) fn measure<F>(
-    iterations: usize,
-    mut operation: F,
-) -> BenchResult<Measurement>
+pub(crate) fn measure<F>(iterations: usize, mut operation: F) -> BenchResult<Measurement>
 where
     F: FnMut() -> BenchResult<()>,
 {
@@ -405,10 +378,7 @@ where
 }
 
 /// Print a consistent summary for a completed measurement.
-pub(crate) fn report_measurement(
-    label: &str,
-    measurement: Measurement,
-) {
+pub(crate) fn report_measurement(label: &str, measurement: Measurement) {
     println!(
         "{label}: iterations={}, total={:?}, mean={:.2} ns/iteration",
         measurement.iterations,

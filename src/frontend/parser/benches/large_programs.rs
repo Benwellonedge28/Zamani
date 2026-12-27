@@ -1,9 +1,13 @@
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "throughput figures are reported as approximate floating-point rates"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Zamani parser benchmark: large source workloads.
 //!
-//! File: src/frontend/parser/benches/large_programs.rs
+//! File: `src/frontend/parser/benches/large_programs.rs`
 //! Edition: Rust 2021
 //! Minimum Rust version: 1.97
 //! Safety: Safe Rust only.
@@ -19,7 +23,7 @@
 //!
 //! This benchmark does not use the legacy parser and does not implement a
 //! replacement parser. It uses the canonical frontend Scanner and the
-//! existing grammar::expressions::parse_expression_prefix implementation.
+//! existing `grammar::expressions::parse_expression_prefix` implementation.
 //!
 //! Until the complete-program parser is exposed through a stable public API,
 //! this file measures a large collection of expression statements, not the
@@ -27,9 +31,9 @@
 //!
 //! # Workload controls
 //!
-//! ZAMANI_BENCH_STATEMENTS  Number of expression statements to generate.
-//! ZAMANI_BENCH_TERMS       Number of operands per expression.
-//! ZAMANI_BENCH_ITERATIONS  Number of timed iterations.
+//! `ZAMANI_BENCH_STATEMENTS`  Number of expression statements to generate.
+//! `ZAMANI_BENCH_TERMS`       Number of operands per expression.
+//! `ZAMANI_BENCH_ITERATIONS`  Number of timed iterations.
 //!
 //! Values must be positive integers. There is no hard-coded workload ceiling.
 //! Actual workload size is constrained by available resources, address space,
@@ -39,7 +43,7 @@
 //!
 //! After registering this file as a Cargo benchmark target:
 //!
-//! cargo bench --bench large_programs
+//! cargo bench --bench `large_programs`
 //!
 //! Safe Rust only; no additional benchmark dependency is required.
 
@@ -51,16 +55,12 @@ use std::time::{Duration, Instant};
 use zamani_compiler::frontend::lexer::api::TokenSource;
 use zamani_compiler::frontend::lexer::config::LexerConfig;
 use zamani_compiler::frontend::lexer::keyword_registry::KeywordRegistry;
-use zamani_compiler::frontend::lexer::operator_registry::{
-    OperatorDefinition,
-    OperatorRegistry,
-};
+use zamani_compiler::frontend::lexer::operator_registry::{OperatorDefinition, OperatorRegistry};
 use zamani_compiler::frontend::lexer::scanner::Scanner;
 use zamani_compiler::frontend::lexer::token::Token;
 use zamani_compiler::frontend::lexer::token_kind::TokenKind;
 use zamani_compiler::frontend::parser::grammar::expressions::{
-    parse_expression_prefix,
-    ExpressionParserConfig,
+    parse_expression_prefix, ExpressionParserConfig,
 };
 
 const DEFAULT_STATEMENTS: usize = 10_000;
@@ -78,30 +78,18 @@ struct BenchmarkConfig {
 impl BenchmarkConfig {
     fn from_environment() -> Result<Self, Box<dyn Error>> {
         let config = Self {
-            statements: read_positive_usize(
-                "ZAMANI_BENCH_STATEMENTS",
-                DEFAULT_STATEMENTS,
-            )?,
-            terms: read_positive_usize(
-                "ZAMANI_BENCH_TERMS",
-                DEFAULT_TERMS,
-            )?,
-            iterations: read_positive_usize(
-                "ZAMANI_BENCH_ITERATIONS",
-                DEFAULT_ITERATIONS,
-            )?,
+            statements: read_positive_usize("ZAMANI_BENCH_STATEMENTS", DEFAULT_STATEMENTS)?,
+            terms: read_positive_usize("ZAMANI_BENCH_TERMS", DEFAULT_TERMS)?,
+            iterations: read_positive_usize("ZAMANI_BENCH_ITERATIONS", DEFAULT_ITERATIONS)?,
         };
 
         // Fail early on arithmetic overflow instead of silently wrapping.
-        let _ = config
-            .statements
-            .checked_mul(config.terms)
-            .ok_or_else(|| {
-                benchmark_error(
-                    "statement count multiplied by terms per expression \
+        let _ = config.statements.checked_mul(config.terms).ok_or_else(|| {
+            benchmark_error(
+                "statement count multiplied by terms per expression \
                      exceeds the representable workload size",
-                )
-            })?;
+            )
+        })?;
 
         Ok(config)
     }
@@ -111,10 +99,7 @@ fn benchmark_error(message: impl Into<String>) -> Box<dyn Error> {
     Box::new(std::io::Error::other(message.into()))
 }
 
-fn read_positive_usize(
-    variable: &str,
-    default: usize,
-) -> Result<usize, Box<dyn Error>> {
+fn read_positive_usize(variable: &str, default: usize) -> Result<usize, Box<dyn Error>> {
     let value = match std::env::var(variable) {
         Ok(value) => value.parse::<usize>()?,
         Err(std::env::VarError::NotPresent) => default,
@@ -160,9 +145,7 @@ fn generate_source(
     terms_per_expression: usize,
 ) -> Result<String, Box<dyn Error>> {
     if statement_count == 0 {
-        return Err(benchmark_error(
-            "statement count must be greater than zero",
-        ));
+        return Err(benchmark_error("statement count must be greater than zero"));
     }
 
     if terms_per_expression == 0 {
@@ -197,10 +180,7 @@ fn generate_source(
                 }
             }
 
-            write!(
-                &mut source,
-                "value_{statement_index}_{term_index}"
-            )?;
+            write!(&mut source, "value_{statement_index}_{term_index}")?;
         }
 
         source.push_str(";\n");
@@ -213,18 +193,11 @@ fn generate_source(
 ///
 /// Tokens borrow their lexemes from `source`, so the source must outlive the
 /// returned token vector. The caller retains both for the benchmark duration.
-fn lex_source<'src>(
-    source: &'src str,
-) -> Result<Vec<Token<'src>>, Box<dyn Error>> {
+fn lex_source(source: &str) -> Result<Vec<Token<'_>>, Box<dyn Error>> {
     let keywords = KeywordRegistry::new();
     let operators = build_operator_registry()?;
 
-    let mut scanner = Scanner::new(
-        source,
-        LexerConfig::new(),
-        keywords,
-        operators,
-    )?;
+    let mut scanner = Scanner::new(source, LexerConfig::new(), keywords, operators)?;
 
     let mut tokens = Vec::new();
 
@@ -232,11 +205,7 @@ fn lex_source<'src>(
     // introducing a fixed token-count ceiling.
     tokens.try_reserve(source.len() / 2)?;
 
-    loop {
-        let Some(token) = scanner.next_token()? else {
-            break;
-        };
-
+    while let Some(token) = scanner.next_token()? {
         let is_eof = token.kind() == TokenKind::Eof;
         tokens.push(token);
 
@@ -273,24 +242,17 @@ fn parse_expression_statements(
 
         let previous_position = position;
 
-        let (_expression, next_position) = parse_expression_prefix(
-            black_box(tokens),
-            position,
-            parser_config,
-        )?;
+        let (_expression, next_position) =
+            parse_expression_prefix(black_box(tokens), position, parser_config)?;
 
         if next_position <= previous_position {
-            return Err(benchmark_error(
-                "expression parser did not consume input",
-            ));
+            return Err(benchmark_error("expression parser did not consume input"));
         }
 
         position = next_position;
 
         let Some(separator) = tokens.get(position) else {
-            return Err(benchmark_error(
-                "expected a statement separator or EOF",
-            ));
+            return Err(benchmark_error("expected a statement separator or EOF"));
         };
 
         if separator.kind() != TokenKind::Semicolon {
@@ -330,12 +292,9 @@ fn report_measurement(
     work_units_per_iteration: usize,
     work_unit_label: &str,
 ) {
-    let nanos_per_iteration =
-        elapsed.as_nanos() / u128::try_from(iterations).unwrap_or(1);
+    let nanos_per_iteration = elapsed.as_nanos() / u128::try_from(iterations).unwrap_or(1);
 
-    let total_work_units = work_units_per_iteration
-        .checked_mul(iterations)
-        .unwrap_or(usize::MAX);
+    let total_work_units = work_units_per_iteration.saturating_mul(iterations);
 
     let units_per_second = if elapsed.is_zero() {
         0.0
@@ -406,10 +365,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     // Confirm the workload is valid before collecting timing results.
     let tokens = lex_source(&source)?;
-    let expected_expressions = parse_expression_statements(
-        &tokens,
-        parser_config,
-    )?;
+    let expected_expressions = parse_expression_statements(&tokens, parser_config)?;
 
     if expected_expressions != config.statements {
         return Err(benchmark_error(format!(
@@ -441,10 +397,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         expected_expressions,
         "expressions",
         || {
-            let parsed = parse_expression_statements(
-                black_box(tokens.as_slice()),
-                parser_config,
-            )?;
+            let parsed = parse_expression_statements(black_box(tokens.as_slice()), parser_config)?;
 
             if parsed != expected_expressions {
                 return Err(benchmark_error(
@@ -464,10 +417,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         "expressions",
         || {
             let tokens = lex_source(black_box(source.as_str()))?;
-            let parsed = parse_expression_statements(
-                black_box(tokens.as_slice()),
-                parser_config,
-            )?;
+            let parsed = parse_expression_statements(black_box(tokens.as_slice()), parser_config)?;
 
             if parsed != expected_expressions {
                 return Err(benchmark_error(
