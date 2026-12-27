@@ -339,6 +339,12 @@ pub mod result;
 /// Source identity and source-span adaptation.
 pub mod source;
 
+/// Production parser from source text to the source syntax tree.
+pub mod source_parser;
+
+/// The source syntax tree produced by the production parser.
+pub mod syntax;
+
 /// Per-invocation parser state.
 pub mod session;
 
@@ -368,6 +374,10 @@ pub use parser::{Parser, ParserError, ParserErrorKind, ParserGrammar};
 
 /// Canonical parse outcome.
 pub use result::ParseResult;
+
+/// The production parser service and its syntax tree.
+pub use source_parser::StandardParser;
+pub use syntax::SourceFile;
 
 // =============================================================================
 // Module identity

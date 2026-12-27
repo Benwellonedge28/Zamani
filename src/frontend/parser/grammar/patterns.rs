@@ -598,6 +598,8 @@ impl PatternParser<'_, '_> {
                 "]" if square > 0 => square -= 1,
                 "<" => angle = angle.saturating_add(1),
                 ">" if angle > 0 => angle -= 1,
+                // `>>` closes two levels of nested type arguments.
+                ">>" if angle > 0 => angle = angle.saturating_sub(2),
                 "{" => curly = curly.saturating_add(1),
                 "}" if curly > 0 => curly -= 1,
                 // An unmatched closer ends the annotation.

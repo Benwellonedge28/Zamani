@@ -120,7 +120,7 @@ pub struct ScannerError {
 }
 
 impl ScannerError {
-    fn new(
+    pub(crate) fn new(
         kind: ScannerErrorKind,
         start: CursorPosition,
         end: CursorPosition,
@@ -723,6 +723,20 @@ impl<'src> Scanner<'src> {
             return self
                 .make_token(
                     operator.kind(),
+                    start,
+                    self.cursor.position(),
+                    TokenChannel::Default,
+                )
+                .map(Some);
+        }
+
+        // `::` is the one two-character punctuation spelling. It is checked
+        // before the single-character table so a path separator is never
+        // split into two colons.
+        if self.cursor.remaining().starts_with("::") && self.cursor.consume_str("::") {
+            return self
+                .make_token(
+                    TokenKind::DoubleColon,
                     start,
                     self.cursor.position(),
                     TokenChannel::Default,

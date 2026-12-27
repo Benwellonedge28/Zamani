@@ -225,6 +225,7 @@ mod expressions;
 mod fuzz;
 mod recovery;
 mod roundtrip;
+mod source_parser;
 mod stress;
 mod types;
 
