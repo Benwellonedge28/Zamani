@@ -923,6 +923,7 @@
 ///
 /// `block.rs` provides the lowest-level structural unit used by local and
 /// region-aware optimization.
+#[cfg(feature = "full")]
 pub mod block;
 
 /// Classically controlled conditional regions.
@@ -935,12 +936,14 @@ pub mod conditional;
 ///
 /// This module relates blocks, regions, loops, and conditionals without taking
 /// ownership of canonical quantum semantics.
+#[cfg(feature = "full")]
 pub mod control_flow;
 
 /// Loop-aware structural optimization.
 ///
 /// The source file is `loop.rs`; the raw identifier is required because
 /// `loop` is a Rust language keyword.
+#[cfg(feature = "full")]
 pub mod r#loop;
 
 /// Semantic optimization regions and region hierarchies.

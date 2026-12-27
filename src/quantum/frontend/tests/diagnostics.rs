@@ -892,7 +892,7 @@ fn clear_removes_diagnostics_and_resets_truncation() {
 // =============================================================================
 
 #[test]
-fn_shared_iteration_preserves_insertion_order() {
+fn shared_iteration_preserves_insertion_order() {
     let mut bag = DiagnosticBag::with_max_diagnostics(3);
 
     bag.push(error(code(910), "one"));

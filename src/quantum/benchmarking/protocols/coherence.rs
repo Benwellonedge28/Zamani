@@ -188,16 +188,9 @@ use serde::{Deserialize, Serialize};
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::benchmarking::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use crate::quantum::benchmarking::core::limits::{BenchmarkLimits, LimitError};
 use crate::quantum::benchmarking::statistics::regression::{
-    RegressionConfig,
-    RegressionEngine,
-    RegressionError,
-    RegressionFit,
-    RegressionObservation,
+    RegressionConfig, RegressionEngine, RegressionError, RegressionFit, RegressionObservation,
 };
 
 /// Stable benchmark identifier.
@@ -216,20 +209,16 @@ pub const COHERENCE_PROTOCOL_VERSION: u32 = 1;
 pub const COHERENCE_RESULT_SCHEMA_VERSION: u32 = 1;
 
 /// Stable T1 analysis identifier.
-pub const T1_ANALYSIS_VERSION: &str =
-    "zamani.coherence.t1.exponential.v1";
+pub const T1_ANALYSIS_VERSION: &str = "zamani.coherence.t1.exponential.v1";
 
 /// Stable Hahn-T2 analysis identifier.
-pub const T2_HAHN_ANALYSIS_VERSION: &str =
-    "zamani.coherence.t2_hahn.exponential.v1";
+pub const T2_HAHN_ANALYSIS_VERSION: &str = "zamani.coherence.t2_hahn.exponential.v1";
 
 /// Stable Ramsey-T2* analysis identifier.
-pub const T2_STAR_ANALYSIS_VERSION: &str =
-    "zamani.coherence.t2_star.damped_cosine.v1";
+pub const T2_STAR_ANALYSIS_VERSION: &str = "zamani.coherence.t2_star.damped_cosine.v1";
 
 /// Stable Tphi analysis identifier.
-pub const TPHI_ANALYSIS_VERSION: &str =
-    "zamani.coherence.tphi.rate_difference.v1";
+pub const TPHI_ANALYSIS_VERSION: &str = "zamani.coherence.tphi.rate_difference.v1";
 
 /// Minimum number of observations required by the exponential model.
 ///
@@ -289,31 +278,19 @@ pub enum CoherenceError {
     InvalidQubit,
 
     /// Qubit identifier exceeds the configured benchmarking limits.
-    QubitLimitExceeded {
-        qubit: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { qubit: usize, maximum: usize },
 
     /// No observations were supplied.
     EmptyObservations,
 
     /// Too few observations were supplied.
-    InsufficientObservations {
-        actual: usize,
-        minimum: usize,
-    },
+    InsufficientObservations { actual: usize, minimum: usize },
 
     /// Too many observations were supplied.
-    TooManyObservations {
-        actual: usize,
-        maximum: usize,
-    },
+    TooManyObservations { actual: usize, maximum: usize },
 
     /// Delay is invalid.
-    InvalidDelay {
-        index: usize,
-        delay_s: f64,
-    },
+    InvalidDelay { index: usize, delay_s: f64 },
 
     /// Delays are not strictly increasing.
     NonIncreasingDelays {
@@ -323,26 +300,16 @@ pub enum CoherenceError {
     },
 
     /// Delay values contain duplicates.
-    DuplicateDelay {
-        delay_s: f64,
-    },
+    DuplicateDelay { delay_s: f64 },
 
     /// Signal is not finite.
-    NonFiniteSignal {
-        index: usize,
-        value: f64,
-    },
+    NonFiniteSignal { index: usize, value: f64 },
 
     /// Signal lies outside its physical normalized interval.
-    InvalidSignal {
-        index: usize,
-        value: f64,
-    },
+    InvalidSignal { index: usize, value: f64 },
 
     /// Shot count is zero.
-    InvalidShotCount {
-        index: usize,
-    },
+    InvalidShotCount { index: usize },
 
     /// Shot count exceeds the configured maximum.
     TooManyShots {
@@ -352,36 +319,22 @@ pub enum CoherenceError {
     },
 
     /// Frequency is invalid.
-    InvalidFrequency {
-        value_hz: f64,
-    },
+    InvalidFrequency { value_hz: f64 },
 
     /// Frequency exceeds the configured analysis limit.
-    FrequencyTooLarge {
-        value_hz: f64,
-        maximum_hz: f64,
-    },
+    FrequencyTooLarge { value_hz: f64, maximum_hz: f64 },
 
     /// Search grid is invalid.
-    InvalidGridSize {
-        name: &'static str,
-        value: usize,
-    },
+    InvalidGridSize { name: &'static str, value: usize },
 
     /// Refinement iteration count is invalid.
-    InvalidIterationCount {
-        value: usize,
-    },
+    InvalidIterationCount { value: usize },
 
     /// Maximum delay is invalid.
-    InvalidMaximumDelay {
-        value_s: f64,
-    },
+    InvalidMaximumDelay { value_s: f64 },
 
     /// Maximum coherence time is invalid.
-    InvalidMaximumCoherenceTime {
-        value_s: f64,
-    },
+    InvalidMaximumCoherenceTime { value_s: f64 },
 
     /// Workload calculation overflowed.
     WorkloadOverflow,
@@ -393,14 +346,10 @@ pub enum CoherenceError {
     Regression(RegressionError),
 
     /// Regression produced a physically impossible coherence time.
-    InvalidFittedCoherenceTime {
-        value_s: f64,
-    },
+    InvalidFittedCoherenceTime { value_s: f64 },
 
     /// Regression produced a non-positive decay rate.
-    InvalidDecayRate {
-        value: f64,
-    },
+    InvalidDecayRate { value: f64 },
 
     /// Ramsey fit could not find a finite solution.
     NoFiniteRamseyFit,
@@ -409,30 +358,19 @@ pub enum CoherenceError {
     SingularRamseyModel,
 
     /// Ramsey fit produced an invalid decay rate.
-    InvalidRamseyDecayRate {
-        value: f64,
-    },
+    InvalidRamseyDecayRate { value: f64 },
 
     /// Ramsey fit produced an invalid frequency.
-    InvalidRamseyFrequency {
-        value_hz: f64,
-    },
+    InvalidRamseyFrequency { value_hz: f64 },
 
     /// Tphi cannot be inferred as a finite positive time.
-    InvalidTphiRate {
-        rate_per_s: f64,
-    },
+    InvalidTphiRate { rate_per_s: f64 },
 
     /// Tphi inputs are inconsistent.
-    InconsistentTphiInputs {
-        t1_s: f64,
-        t2_s: f64,
-    },
+    InconsistentTphiInputs { t1_s: f64, t2_s: f64 },
 
     /// Numerical operation produced a non-finite value.
-    NumericalFailure {
-        operation: &'static str,
-    },
+    NumericalFailure { operation: &'static str },
 }
 
 impl fmt::Display for CoherenceError {
@@ -489,10 +427,7 @@ impl fmt::Display for CoherenceError {
             }
 
             Self::DuplicateDelay { delay_s } => {
-                write!(
-                    formatter,
-                    "duplicate coherence delay: {delay_s} s"
-                )
+                write!(formatter, "duplicate coherence delay: {delay_s} s")
             }
 
             Self::NonFiniteSignal { index, value } => {
@@ -510,10 +445,7 @@ impl fmt::Display for CoherenceError {
             }
 
             Self::InvalidShotCount { index } => {
-                write!(
-                    formatter,
-                    "observation {index} has zero shots"
-                )
+                write!(formatter, "observation {index} has zero shots")
             }
 
             Self::TooManyShots {
@@ -590,45 +522,27 @@ impl fmt::Display for CoherenceError {
             }
 
             Self::InvalidFittedCoherenceTime { value_s } => {
-                write!(
-                    formatter,
-                    "fitted coherence time is invalid: {value_s} s"
-                )
+                write!(formatter, "fitted coherence time is invalid: {value_s} s")
             }
 
             Self::InvalidDecayRate { value } => {
-                write!(
-                    formatter,
-                    "fitted decay rate is invalid: {value}"
-                )
+                write!(formatter, "fitted decay rate is invalid: {value}")
             }
 
             Self::NoFiniteRamseyFit => {
-                write!(
-                    formatter,
-                    "Ramsey analysis did not produce a finite fit"
-                )
+                write!(formatter, "Ramsey analysis did not produce a finite fit")
             }
 
             Self::SingularRamseyModel => {
-                write!(
-                    formatter,
-                    "Ramsey damped-cosine linear model is singular"
-                )
+                write!(formatter, "Ramsey damped-cosine linear model is singular")
             }
 
             Self::InvalidRamseyDecayRate { value } => {
-                write!(
-                    formatter,
-                    "Ramsey decay rate is invalid: {value}"
-                )
+                write!(formatter, "Ramsey decay rate is invalid: {value}")
             }
 
             Self::InvalidRamseyFrequency { value_hz } => {
-                write!(
-                    formatter,
-                    "Ramsey frequency is invalid: {value_hz} Hz"
-                )
+                write!(formatter, "Ramsey frequency is invalid: {value_hz} Hz")
             }
 
             Self::InvalidTphiRate { rate_per_s } => {
@@ -646,10 +560,7 @@ impl fmt::Display for CoherenceError {
             }
 
             Self::NumericalFailure { operation } => {
-                write!(
-                    formatter,
-                    "non-finite numerical result during {operation}"
-                )
+                write!(formatter, "non-finite numerical result during {operation}")
             }
         }
     }
@@ -762,12 +673,9 @@ impl Default for CoherenceConfig {
             max_delay_s: 86_400.0,
             max_coherence_time_s: 86_400.0,
             max_ramsey_frequency_hz: DEFAULT_MAX_RAMSEY_FREQUENCY_HZ,
-            ramsey_frequency_grid_points:
-                DEFAULT_RAMSEY_FREQUENCY_GRID_POINTS,
-            ramsey_decay_grid_points:
-                DEFAULT_RAMSEY_DECAY_GRID_POINTS,
-            ramsey_refinement_iterations:
-                DEFAULT_RAMSEY_REFINEMENT_ITERATIONS,
+            ramsey_frequency_grid_points: DEFAULT_RAMSEY_FREQUENCY_GRID_POINTS,
+            ramsey_decay_grid_points: DEFAULT_RAMSEY_DECAY_GRID_POINTS,
+            ramsey_refinement_iterations: DEFAULT_RAMSEY_REFINEMENT_ITERATIONS,
             ramsey_frequency_hint_hz: None,
             use_shot_weights: true,
             require_strictly_increasing_delays: true,
@@ -785,10 +693,7 @@ impl CoherenceConfig {
     }
 
     /// Validates the configuration without executing anything.
-    pub fn validate(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), CoherenceError> {
+    pub fn validate(&self, limits: &BenchmarkLimits) -> Result<(), CoherenceError> {
         limits.validate()?;
 
         if self.qubit >= limits.max_qubits {
@@ -814,9 +719,7 @@ impl CoherenceConfig {
             });
         }
 
-        if self.max_shots_per_delay == 0
-            || self.max_shots_per_delay > limits.max_shots
-        {
+        if self.max_shots_per_delay == 0 || self.max_shots_per_delay > limits.max_shots {
             return Err(CoherenceError::TooManyShots {
                 index: 0,
                 shots: self.max_shots_per_delay,
@@ -824,27 +727,19 @@ impl CoherenceConfig {
             });
         }
 
-        if !self.max_delay_s.is_finite()
-            || self.max_delay_s <= 0.0
-        {
+        if !self.max_delay_s.is_finite() || self.max_delay_s <= 0.0 {
             return Err(CoherenceError::InvalidMaximumDelay {
                 value_s: self.max_delay_s,
             });
         }
 
-        if !self.max_coherence_time_s.is_finite()
-            || self.max_coherence_time_s <= 0.0
-        {
-            return Err(
-                CoherenceError::InvalidMaximumCoherenceTime {
-                    value_s: self.max_coherence_time_s,
-                },
-            );
+        if !self.max_coherence_time_s.is_finite() || self.max_coherence_time_s <= 0.0 {
+            return Err(CoherenceError::InvalidMaximumCoherenceTime {
+                value_s: self.max_coherence_time_s,
+            });
         }
 
-        if !self.max_ramsey_frequency_hz.is_finite()
-            || self.max_ramsey_frequency_hz <= 0.0
-        {
+        if !self.max_ramsey_frequency_hz.is_finite() || self.max_ramsey_frequency_hz <= 0.0 {
             return Err(CoherenceError::InvalidFrequency {
                 value_hz: self.max_ramsey_frequency_hz,
             });
@@ -871,10 +766,7 @@ impl CoherenceConfig {
         }
 
         if let Some(frequency) = self.ramsey_frequency_hint_hz {
-            validate_frequency(
-                frequency,
-                self.max_ramsey_frequency_hz,
-            )?;
+            validate_frequency(frequency, self.max_ramsey_frequency_hz)?;
         }
 
         Ok(())
@@ -910,11 +802,7 @@ pub struct CoherenceObservation {
 
 impl CoherenceObservation {
     /// Creates an observation.
-    pub const fn new(
-        delay_s: f64,
-        signal: f64,
-        shots: u64,
-    ) -> Self {
+    pub const fn new(delay_s: f64, signal: f64, shots: u64) -> Self {
         Self {
             delay_s,
             signal,
@@ -941,11 +829,7 @@ pub struct RamseyObservation {
 
 impl RamseyObservation {
     /// Creates a Ramsey observation.
-    pub const fn new(
-        delay_s: f64,
-        signal: f64,
-        shots: u64,
-    ) -> Self {
+    pub const fn new(delay_s: f64, signal: f64, shots: u64) -> Self {
         Self {
             delay_s,
             signal,
@@ -985,62 +869,43 @@ impl CoherenceTimeEstimate {
         analysis_version: &'static str,
     ) -> Result<Self, CoherenceError> {
         if !decay_rate.is_finite() || decay_rate <= 0.0 {
-            return Err(CoherenceError::InvalidDecayRate {
-                value: decay_rate,
-            });
+            return Err(CoherenceError::InvalidDecayRate { value: decay_rate });
         }
 
         let value_s = 1.0 / decay_rate;
 
-        if !value_s.is_finite()
-            || value_s < MIN_COHERENCE_TIME_S
-        {
-            return Err(
-                CoherenceError::InvalidFittedCoherenceTime {
-                    value_s,
-                },
-            );
+        if !value_s.is_finite() || value_s < MIN_COHERENCE_TIME_S {
+            return Err(CoherenceError::InvalidFittedCoherenceTime { value_s });
         }
 
-        let standard_error_s =
-            decay_rate_standard_error
-                .filter(|value| value.is_finite() && *value >= 0.0)
-                .map(|standard_error| {
-                    standard_error / (decay_rate * decay_rate)
-                });
+        let standard_error_s = decay_rate_standard_error
+            .filter(|value| value.is_finite() && *value >= 0.0)
+            .map(|standard_error| standard_error / (decay_rate * decay_rate));
 
-        let (lower_s, upper_s) =
-            match standard_error_s {
-                Some(error) if error.is_finite() => {
-                    let z = normal_quantile(confidence_level);
-                    let lower_rate =
-                        (decay_rate - z * decay_rate_standard_error.unwrap())
-                            .max(MIN_COHERENCE_TIME_S);
-                    let upper_rate =
-                        decay_rate
-                            + z
-                                * decay_rate_standard_error
-                                    .unwrap();
+        let (lower_s, upper_s) = match standard_error_s {
+            Some(error) if error.is_finite() => {
+                let z = normal_quantile(confidence_level);
+                let lower_rate =
+                    (decay_rate - z * decay_rate_standard_error.unwrap()).max(MIN_COHERENCE_TIME_S);
+                let upper_rate = decay_rate + z * decay_rate_standard_error.unwrap();
 
-                    let lower_time =
-                        if upper_rate > 0.0 {
-                            Some(1.0 / upper_rate)
-                        } else {
-                            None
-                        };
+                let lower_time = if upper_rate > 0.0 {
+                    Some(1.0 / upper_rate)
+                } else {
+                    None
+                };
 
-                    let upper_time =
-                        if lower_rate > 0.0 {
-                            Some(1.0 / lower_rate)
-                        } else {
-                            None
-                        };
+                let upper_time = if lower_rate > 0.0 {
+                    Some(1.0 / lower_rate)
+                } else {
+                    None
+                };
 
-                    (lower_time, upper_time)
-                }
+                (lower_time, upper_time)
+            }
 
-                _ => (None, None),
-            };
+            _ => (None, None),
+        };
 
         Ok(Self {
             value_s,
@@ -1206,8 +1071,7 @@ impl CoherenceResult {
         Self {
             benchmark_id: COHERENCE_BENCHMARK_ID.to_string(),
             protocol_version: COHERENCE_PROTOCOL_VERSION,
-            result_schema_version:
-                COHERENCE_RESULT_SCHEMA_VERSION,
+            result_schema_version: COHERENCE_RESULT_SCHEMA_VERSION,
             qubit,
             t1: None,
             t2_hahn: None,
@@ -1231,9 +1095,7 @@ pub struct CoherenceAnalyzer {
 
 impl CoherenceAnalyzer {
     /// Creates an analyzer with production resource limits.
-    pub fn new(
-        config: CoherenceConfig,
-    ) -> Result<Self, CoherenceError> {
+    pub fn new(config: CoherenceConfig) -> Result<Self, CoherenceError> {
         let limits = BenchmarkLimits::production();
         config.validate(&limits)?;
 
@@ -1269,37 +1131,26 @@ impl CoherenceAnalyzer {
         let mut previous_delay = None;
 
         for (index, observation) in observations.iter().enumerate() {
-            validate_delay(
-                index,
-                observation.delay_s,
-                self.config.max_delay_s,
-            )?;
+            validate_delay(index, observation.delay_s, self.config.max_delay_s)?;
 
-            validate_unit_interval_signal(
-                index,
-                observation.signal,
-            )?;
+            validate_unit_interval_signal(index, observation.signal)?;
 
             self.validate_shots(index, observation.shots)?;
 
             if self.config.require_strictly_increasing_delays {
                 if let Some(previous) = previous_delay {
                     if observation.delay_s < previous {
-                        return Err(
-                            CoherenceError::NonIncreasingDelays {
-                                index,
-                                previous_s: previous,
-                                current_s: observation.delay_s,
-                            },
-                        );
+                        return Err(CoherenceError::NonIncreasingDelays {
+                            index,
+                            previous_s: previous,
+                            current_s: observation.delay_s,
+                        });
                     }
 
                     if observation.delay_s == previous {
-                        return Err(
-                            CoherenceError::DuplicateDelay {
-                                delay_s: observation.delay_s,
-                            },
-                        );
+                        return Err(CoherenceError::DuplicateDelay {
+                            delay_s: observation.delay_s,
+                        });
                     }
                 }
             }
@@ -1320,11 +1171,7 @@ impl CoherenceAnalyzer {
         let mut previous_delay = None;
 
         for (index, observation) in observations.iter().enumerate() {
-            validate_delay(
-                index,
-                observation.delay_s,
-                self.config.max_delay_s,
-            )?;
+            validate_delay(index, observation.delay_s, self.config.max_delay_s)?;
 
             if !observation.signal.is_finite() {
                 return Err(CoherenceError::NonFiniteSignal {
@@ -1347,21 +1194,17 @@ impl CoherenceAnalyzer {
             if self.config.require_strictly_increasing_delays {
                 if let Some(previous) = previous_delay {
                     if observation.delay_s < previous {
-                        return Err(
-                            CoherenceError::NonIncreasingDelays {
-                                index,
-                                previous_s: previous,
-                                current_s: observation.delay_s,
-                            },
-                        );
+                        return Err(CoherenceError::NonIncreasingDelays {
+                            index,
+                            previous_s: previous,
+                            current_s: observation.delay_s,
+                        });
                     }
 
                     if observation.delay_s == previous {
-                        return Err(
-                            CoherenceError::DuplicateDelay {
-                                delay_s: observation.delay_s,
-                            },
-                        );
+                        return Err(CoherenceError::DuplicateDelay {
+                            delay_s: observation.delay_s,
+                        });
                     }
                 }
             }
@@ -1381,24 +1224,18 @@ impl CoherenceAnalyzer {
     ) -> Result<T1Result, CoherenceError> {
         self.validate_observations(observations)?;
 
-        let regression =
-            self.fit_exponential(observations)?;
+        let regression = self.fit_exponential(observations)?;
 
-        let t1 =
-            CoherenceTimeEstimate::from_decay_rate(
-                regression.decay_rate.value,
-                regression.decay_rate.standard_error,
-                self.config.confidence_level,
-                T1_ANALYSIS_VERSION,
-            )?;
+        let t1 = CoherenceTimeEstimate::from_decay_rate(
+            regression.decay_rate.value,
+            regression.decay_rate.standard_error,
+            self.config.confidence_level,
+            T1_ANALYSIS_VERSION,
+        )?;
 
         let mut warnings = Vec::new();
 
-        self.append_exponential_warnings(
-            &regression,
-            "T1",
-            &mut warnings,
-        );
+        self.append_exponential_warnings(&regression, "T1", &mut warnings);
 
         if observations.len() < 8 {
             push_warning(
@@ -1409,10 +1246,7 @@ impl CoherenceAnalyzer {
         }
 
         if total_shots(observations) < 1_000 {
-            push_warning(
-                &mut warnings,
-                "T1 uses fewer than 1000 total shots.",
-            );
+            push_warning(&mut warnings, "T1 uses fewer than 1000 total shots.");
         }
 
         Ok(T1Result {
@@ -1434,24 +1268,18 @@ impl CoherenceAnalyzer {
     ) -> Result<T2HahnResult, CoherenceError> {
         self.validate_observations(observations)?;
 
-        let regression =
-            self.fit_exponential(observations)?;
+        let regression = self.fit_exponential(observations)?;
 
-        let t2 =
-            CoherenceTimeEstimate::from_decay_rate(
-                regression.decay_rate.value,
-                regression.decay_rate.standard_error,
-                self.config.confidence_level,
-                T2_HAHN_ANALYSIS_VERSION,
-            )?;
+        let t2 = CoherenceTimeEstimate::from_decay_rate(
+            regression.decay_rate.value,
+            regression.decay_rate.standard_error,
+            self.config.confidence_level,
+            T2_HAHN_ANALYSIS_VERSION,
+        )?;
 
         let mut warnings = Vec::new();
 
-        self.append_exponential_warnings(
-            &regression,
-            "T2 Hahn",
-            &mut warnings,
-        );
+        self.append_exponential_warnings(&regression, "T2 Hahn", &mut warnings);
 
         if observations.len() < 8 {
             push_warning(
@@ -1474,8 +1302,10 @@ impl CoherenceAnalyzer {
     ///
     /// The analysis uses:
     ///
-    ///     y(t) = B + exp(-k t)
-    ///              * [C cos(2π f t) + D sin(2π f t)]
+    /// ```text
+    /// y(t) = B + exp(-k t)
+    ///          * [C cos(2π f t) + D sin(2π f t)]
+    /// ```
     ///
     /// and returns T2* = 1/k.
     pub fn analyze_t2_star(
@@ -1485,32 +1315,25 @@ impl CoherenceAnalyzer {
         self.validate_ramsey_observations(observations)?;
 
         if observations.len() < MIN_RAMSEY_OBSERVATIONS {
-            return Err(
-                CoherenceError::InsufficientObservations {
-                    actual: observations.len(),
-                    minimum: MIN_RAMSEY_OBSERVATIONS,
-                },
-            );
+            return Err(CoherenceError::InsufficientObservations {
+                actual: observations.len(),
+                minimum: MIN_RAMSEY_OBSERVATIONS,
+            });
         }
 
-        let total_shots =
-            observations.iter().try_fold(
-                0_u64,
-                |sum, observation| {
-                    sum.checked_add(observation.shots)
-                        .ok_or(CoherenceError::WorkloadOverflow)
-                },
-            )?;
+        let total_shots = observations.iter().try_fold(0_u64, |sum, observation| {
+            sum.checked_add(observation.shots)
+                .ok_or(CoherenceError::WorkloadOverflow)
+        })?;
 
         let fit = self.fit_ramsey(observations)?;
 
-        let t2_star =
-            CoherenceTimeEstimate::from_decay_rate(
-                fit.decay_rate,
-                None,
-                self.config.confidence_level,
-                T2_STAR_ANALYSIS_VERSION,
-            )?;
+        let t2_star = CoherenceTimeEstimate::from_decay_rate(
+            fit.decay_rate,
+            None,
+            self.config.confidence_level,
+            T2_STAR_ANALYSIS_VERSION,
+        )?;
 
         let mut warnings = Vec::new();
 
@@ -1576,7 +1399,9 @@ impl CoherenceAnalyzer {
 
     /// Derives Tphi from T1 and T2.
     ///
-    ///     gamma_phi = gamma_2 - gamma_1 / 2
+    /// ```text
+    /// gamma_phi = gamma_2 - gamma_1 / 2
+    /// ```
     ///
     /// A non-positive gamma_phi is not converted to infinity. The result
     /// contains `time_s = None` and a diagnostic warning.
@@ -1590,12 +1415,10 @@ impl CoherenceAnalyzer {
             || t1.value_s <= 0.0
             || t2.value_s <= 0.0
         {
-            return Err(
-                CoherenceError::InconsistentTphiInputs {
-                    t1_s: t1.value_s,
-                    t2_s: t2.value_s,
-                },
-            );
+            return Err(CoherenceError::InconsistentTphiInputs {
+                t1_s: t1.value_s,
+                t2_s: t2.value_s,
+            });
         }
 
         let gamma_1 = 1.0 / t1.value_s;
@@ -1609,72 +1432,55 @@ impl CoherenceAnalyzer {
             });
         }
 
-        let sigma_t1 =
-            t1.standard_error_s.unwrap_or(0.0);
+        let sigma_t1 = t1.standard_error_s.unwrap_or(0.0);
 
-        let sigma_t2 =
-            t2.standard_error_s.unwrap_or(0.0);
+        let sigma_t2 = t2.standard_error_s.unwrap_or(0.0);
 
-        let sigma_gamma_1 =
-            if sigma_t1 > 0.0 {
-                sigma_t1 / (t1.value_s * t1.value_s)
-            } else {
-                0.0
-            };
+        let sigma_gamma_1 = if sigma_t1 > 0.0 {
+            sigma_t1 / (t1.value_s * t1.value_s)
+        } else {
+            0.0
+        };
 
-        let sigma_gamma_2 =
-            if sigma_t2 > 0.0 {
-                sigma_t2 / (t2.value_s * t2.value_s)
-            } else {
-                0.0
-            };
+        let sigma_gamma_2 = if sigma_t2 > 0.0 {
+            sigma_t2 / (t2.value_s * t2.value_s)
+        } else {
+            0.0
+        };
 
         let rate_standard_error =
-            (sigma_gamma_2 * sigma_gamma_2
-                + 0.25 * sigma_gamma_1 * sigma_gamma_1)
-                .sqrt();
+            (sigma_gamma_2 * sigma_gamma_2 + 0.25 * sigma_gamma_1 * sigma_gamma_1).sqrt();
 
         if rate <= RATE_EPSILON {
             return Ok(TphiResult {
                 rate_per_s: rate,
                 time_s: None,
-                rate_standard_error_per_s: Some(
-                    rate_standard_error,
-                ),
+                rate_standard_error_per_s: Some(rate_standard_error),
                 time_standard_error_s: None,
                 confidence_level: self.config.confidence_level,
                 physically_positive: false,
-                warnings: vec![
-                    "The inferred pure-dephasing rate is zero or negative. \
+                warnings: vec!["The inferred pure-dephasing rate is zero or negative. \
                      No finite positive Tphi is reported. This may indicate \
                      that the measured T2 is relaxation-limited, that the \
                      uncertainties overlap zero, or that the simple rate \
                      model is not adequate."
-                        .to_string(),
-                ],
+                    .to_string()],
             });
         }
 
         let time_s = 1.0 / rate;
 
         if !time_s.is_finite() || time_s <= 0.0 {
-            return Err(CoherenceError::InvalidTphiRate {
-                rate_per_s: rate,
-            });
+            return Err(CoherenceError::InvalidTphiRate { rate_per_s: rate });
         }
 
-        let time_standard_error =
-            rate_standard_error / (rate * rate);
+        let time_standard_error = rate_standard_error / (rate * rate);
 
         Ok(TphiResult {
             rate_per_s: rate,
             time_s: Some(time_s),
-            rate_standard_error_per_s: Some(
-                rate_standard_error,
-            ),
-            time_standard_error_s: Some(
-                time_standard_error,
-            ),
+            rate_standard_error_per_s: Some(rate_standard_error),
+            time_standard_error_s: Some(time_standard_error),
             confidence_level: self.config.confidence_level,
             physically_positive: true,
             warnings: Vec::new(),
@@ -1691,8 +1497,7 @@ impl CoherenceAnalyzer {
         let t2 = self.analyze_t2_hahn(t2_observations)?;
         let tphi = self.derive_tphi(&t1.t1, &t2.t2)?;
 
-        let mut result =
-            CoherenceResult::new(self.config.qubit);
+        let mut result = CoherenceResult::new(self.config.qubit);
 
         result.t1 = Some(t1);
         result.t2_hahn = Some(t2);
@@ -1713,13 +1518,11 @@ impl CoherenceAnalyzer {
     ) -> Result<CoherenceResult, CoherenceError> {
         let t1 = self.analyze_t1(t1_observations)?;
         let t2 = self.analyze_t2_hahn(t2_observations)?;
-        let t2_star =
-            self.analyze_t2_star(t2_star_observations)?;
+        let t2_star = self.analyze_t2_star(t2_star_observations)?;
 
         let tphi = self.derive_tphi(&t1.t1, &t2.t2)?;
 
-        let mut result =
-            CoherenceResult::new(self.config.qubit);
+        let mut result = CoherenceResult::new(self.config.qubit);
 
         result.t1 = Some(t1);
         result.t2_hahn = Some(t2);
@@ -1732,38 +1535,23 @@ impl CoherenceAnalyzer {
     }
 
     /// Validates a completed coherence result.
-    pub fn validate_result(
-        &self,
-        result: &CoherenceResult,
-    ) -> Result<(), CoherenceError> {
+    pub fn validate_result(&self, result: &CoherenceResult) -> Result<(), CoherenceError> {
         if result.qubit != self.config.qubit {
             return Err(CoherenceError::InvalidQubit);
         }
 
         if let Some(t1) = &result.t1 {
-            validate_coherence_time(
-                t1.t1.value_s,
-                self.config.max_coherence_time_s,
-            )?;
+            validate_coherence_time(t1.t1.value_s, self.config.max_coherence_time_s)?;
         }
 
         if let Some(t2) = &result.t2_hahn {
-            validate_coherence_time(
-                t2.t2.value_s,
-                self.config.max_coherence_time_s,
-            )?;
+            validate_coherence_time(t2.t2.value_s, self.config.max_coherence_time_s)?;
         }
 
         if let Some(t2_star) = &result.t2_star {
-            validate_coherence_time(
-                t2_star.t2_star.value_s,
-                self.config.max_coherence_time_s,
-            )?;
+            validate_coherence_time(t2_star.t2_star.value_s, self.config.max_coherence_time_s)?;
 
-            validate_frequency(
-                t2_star.frequency_hz,
-                self.config.max_ramsey_frequency_hz,
-            )?;
+            validate_frequency(t2_star.frequency_hz, self.config.max_ramsey_frequency_hz)?;
         }
 
         if let Some(tphi) = &result.tphi {
@@ -1775,11 +1563,9 @@ impl CoherenceAnalyzer {
 
             if let Some(time_s) = tphi.time_s {
                 if !time_s.is_finite() || time_s <= 0.0 {
-                    return Err(
-                        CoherenceError::InvalidTphiRate {
-                            rate_per_s: tphi.rate_per_s,
-                        },
-                    );
+                    return Err(CoherenceError::InvalidTphiRate {
+                        rate_per_s: tphi.rate_per_s,
+                    });
                 }
             }
         }
@@ -1795,66 +1581,42 @@ impl CoherenceAnalyzer {
         &self,
         observations: &[CoherenceObservation],
     ) -> Result<RegressionFit, CoherenceError> {
-        let mut config =
-            RegressionConfig::production();
+        let mut config = RegressionConfig::production();
 
         config.confidence_level =
             crate::quantum::benchmarking::statistics::confidence::ConfidenceLevel::new(
                 self.config.confidence_level,
             )
-            .map_err(|_| {
-                CoherenceError::NumericalFailure {
-                    operation:
-                        "confidence level construction",
-                }
+            .map_err(|_| CoherenceError::NumericalFailure {
+                operation: "confidence level construction",
             })?;
 
-        config.max_decay_rate =
-            1.0 / MIN_COHERENCE_TIME_S;
+        config.max_decay_rate = 1.0 / MIN_COHERENCE_TIME_S;
 
-        let engine =
-            RegressionEngine::with_limits(
-                config,
-                self.limits,
-            )?;
+        let engine = RegressionEngine::with_limits(config, self.limits)?;
 
-        let regression_observations =
-            observations
-                .iter()
-                .map(|observation| {
-                    if self.config.use_shot_weights {
-                        let probability =
-                            observation.signal
-                                .clamp(0.0, 1.0);
+        let regression_observations = observations
+            .iter()
+            .map(|observation| {
+                if self.config.use_shot_weights {
+                    let probability = observation.signal.clamp(0.0, 1.0);
 
-                        let variance =
-                            (probability
-                                * (1.0 - probability))
-                                / observation.shots
-                                    as f64;
+                    let variance = (probability * (1.0 - probability)) / observation.shots as f64;
 
-                        if variance > 0.0
-                            && variance.is_finite()
-                        {
-                            RegressionObservation::weighted(
-                                observation.delay_s,
-                                probability,
-                                1.0 / variance,
-                            )
-                        } else {
-                            RegressionObservation::new(
-                                observation.delay_s,
-                                probability,
-                            )
-                        }
-                    } else {
-                        RegressionObservation::new(
+                    if variance > 0.0 && variance.is_finite() {
+                        RegressionObservation::weighted(
                             observation.delay_s,
-                            observation.signal,
+                            probability,
+                            1.0 / variance,
                         )
+                    } else {
+                        RegressionObservation::new(observation.delay_s, probability)
                     }
-                })
-                .collect::<Vec<_>>();
+                } else {
+                    RegressionObservation::new(observation.delay_s, observation.signal)
+                }
+            })
+            .collect::<Vec<_>>();
 
         Ok(engine.fit(&regression_observations)?)
     }
@@ -1875,9 +1637,7 @@ impl CoherenceAnalyzer {
             );
         }
 
-        if regression.diagnostics.r_squared.is_finite()
-            && regression.diagnostics.r_squared < 0.8
-        {
+        if regression.diagnostics.r_squared.is_finite() && regression.diagnostics.r_squared < 0.8 {
             push_warning(
                 warnings,
                 &format!(
@@ -1887,14 +1647,10 @@ impl CoherenceAnalyzer {
             );
         }
 
-        if regression.decay_rate.value <= 0.0
-            || !regression.decay_rate.value.is_finite()
-        {
+        if regression.decay_rate.value <= 0.0 || !regression.decay_rate.value.is_finite() {
             push_warning(
                 warnings,
-                &format!(
-                    "{name} produced an invalid positive decay rate."
-                ),
+                &format!("{name} produced an invalid positive decay rate."),
             );
         }
     }
@@ -1907,14 +1663,11 @@ impl CoherenceAnalyzer {
         &self,
         observations: &[RamseyObservation],
     ) -> Result<RamseyInternalFit, CoherenceError> {
-        let max_frequency =
-            self.config.max_ramsey_frequency_hz;
+        let max_frequency = self.config.max_ramsey_frequency_hz;
 
-        let min_decay =
-            1.0 / self.config.max_coherence_time_s;
+        let min_decay = 1.0 / self.config.max_coherence_time_s;
 
-        let max_decay =
-            1.0 / MIN_COHERENCE_TIME_S;
+        let max_decay = 1.0 / MIN_COHERENCE_TIME_S;
 
         if !min_decay.is_finite()
             || !max_decay.is_finite()
@@ -1926,44 +1679,24 @@ impl CoherenceAnalyzer {
             });
         }
 
-        let frequency_points =
-            self.config.ramsey_frequency_grid_points;
+        let frequency_points = self.config.ramsey_frequency_grid_points;
 
-        let decay_points =
-            self.config.ramsey_decay_grid_points;
+        let decay_points = self.config.ramsey_decay_grid_points;
 
         let mut best: Option<RamseyCandidate> = None;
 
         for frequency_index in 0..frequency_points {
-            let frequency =
-                grid_value(
-                    0.0,
-                    max_frequency,
-                    frequency_index,
-                    frequency_points,
-                );
+            let frequency = grid_value(0.0, max_frequency, frequency_index, frequency_points);
 
             for decay_index in 0..decay_points {
-                let decay =
-                    log_grid_value(
-                        min_decay,
-                        max_decay,
-                        decay_index,
-                        decay_points,
-                    );
+                let decay = log_grid_value(min_decay, max_decay, decay_index, decay_points);
 
                 if let Some(candidate) =
-                    self.evaluate_ramsey_candidate(
-                        observations,
-                        frequency,
-                        decay,
-                    )?
+                    self.evaluate_ramsey_candidate(observations, frequency, decay)?
                 {
                     if best
                         .as_ref()
-                        .map(|current| {
-                            candidate.sse < current.sse
-                        })
+                        .map(|current| candidate.sse < current.sse)
                         .unwrap_or(true)
                     {
                         best = Some(candidate);
@@ -1972,67 +1705,35 @@ impl CoherenceAnalyzer {
             }
         }
 
-        let mut candidate =
-            best.ok_or(
-                CoherenceError::NoFiniteRamseyFit,
-            )?;
+        let mut candidate = best.ok_or(CoherenceError::NoFiniteRamseyFit)?;
 
-        let mut frequency_step =
-            max_frequency
-                / frequency_points.max(1) as f64;
+        let mut frequency_step = max_frequency / frequency_points.max(1) as f64;
 
-        let mut decay_log_step =
-            (max_decay.ln() - min_decay.ln())
-                / decay_points.max(1) as f64;
+        let mut decay_log_step = (max_decay.ln() - min_decay.ln()) / decay_points.max(1) as f64;
 
         for _ in 0..self.config.ramsey_refinement_iterations {
-            let frequency_low =
-                (candidate.frequency
-                    - frequency_step)
-                    .max(0.0);
+            let frequency_low = (candidate.frequency - frequency_step).max(0.0);
 
-            let frequency_high =
-                (candidate.frequency
-                    + frequency_step)
-                    .min(max_frequency);
+            let frequency_high = (candidate.frequency + frequency_step).min(max_frequency);
 
-            let decay_log =
-                candidate.decay.max(min_decay).ln();
+            let decay_log = candidate.decay.max(min_decay).ln();
 
-            let decay_low =
-                (decay_log - decay_log_step)
-                    .max(min_decay.ln());
+            let decay_low = (decay_log - decay_log_step).max(min_decay.ln());
 
-            let decay_high =
-                (decay_log + decay_log_step)
-                    .min(max_decay.ln());
+            let decay_high = (decay_log + decay_log_step).min(max_decay.ln());
 
-            let frequency_candidates = [
-                frequency_low,
-                candidate.frequency,
-                frequency_high,
-            ];
+            let frequency_candidates = [frequency_low, candidate.frequency, frequency_high];
 
-            let decay_candidates = [
-                decay_low.exp(),
-                candidate.decay,
-                decay_high.exp(),
-            ];
+            let decay_candidates = [decay_low.exp(), candidate.decay, decay_high.exp()];
 
             let mut improved = false;
 
             for frequency in frequency_candidates {
                 for decay in decay_candidates {
                     if let Some(next) =
-                        self.evaluate_ramsey_candidate(
-                            observations,
-                            frequency,
-                            decay,
-                        )?
+                        self.evaluate_ramsey_candidate(observations, frequency, decay)?
                     {
-                        if next.sse + 1.0e-18
-                            < candidate.sse
-                        {
+                        if next.sse + 1.0e-18 < candidate.sse {
                             candidate = next;
                             improved = true;
                         }
@@ -2044,32 +1745,23 @@ impl CoherenceAnalyzer {
             decay_log_step *= 0.5;
 
             if !improved
-                && frequency_step
-                    <= self.config.max_ramsey_frequency_hz
-                        * 1.0e-12
+                && frequency_step <= self.config.max_ramsey_frequency_hz * 1.0e-12
                 && decay_log_step <= 1.0e-12
             {
                 break;
             }
         }
 
-        let frequency_at_boundary =
-            candidate.frequency <= frequency_step * 2.0
-                || candidate.frequency
-                    >= max_frequency - frequency_step * 2.0;
+        let frequency_at_boundary = candidate.frequency <= frequency_step * 2.0
+            || candidate.frequency >= max_frequency - frequency_step * 2.0;
 
-        let decay_at_boundary =
-            candidate.decay <= min_decay * (1.0 + 1.0e-9)
-                || candidate.decay
-                    >= max_decay * (1.0 - 1.0e-9);
+        let decay_at_boundary = candidate.decay <= min_decay * (1.0 + 1.0e-9)
+            || candidate.decay >= max_decay * (1.0 - 1.0e-9);
 
-        let r_squared =
-            calculate_r_squared(
-                observations
-                    .iter()
-                    .map(|observation| observation.signal),
-                candidate.sse,
-            );
+        let r_squared = calculate_r_squared(
+            observations.iter().map(|observation| observation.signal),
+            candidate.sse,
+        );
 
         Ok(RamseyInternalFit {
             decay_rate: candidate.decay,
@@ -2077,17 +1769,11 @@ impl CoherenceAnalyzer {
             offset: candidate.offset,
             cosine_amplitude: candidate.cosine_amplitude,
             sine_amplitude: candidate.sine_amplitude,
-            fringe_amplitude: (
-                candidate.cosine_amplitude
-                    * candidate.cosine_amplitude
-                    + candidate.sine_amplitude
-                        * candidate.sine_amplitude
-            )
-            .sqrt(),
-            residual_sum_squares: candidate.sse,
-            rmse: (candidate.sse
-                / observations.len() as f64)
+            fringe_amplitude: (candidate.cosine_amplitude * candidate.cosine_amplitude
+                + candidate.sine_amplitude * candidate.sine_amplitude)
                 .sqrt(),
+            residual_sum_squares: candidate.sse,
+            rmse: (candidate.sse / observations.len() as f64).sqrt(),
             r_squared,
             frequency_at_boundary,
             decay_at_boundary,
@@ -2102,21 +1788,16 @@ impl CoherenceAnalyzer {
     ) -> Result<Option<RamseyCandidate>, CoherenceError> {
         if !frequency_hz.is_finite()
             || frequency_hz < 0.0
-            || frequency_hz
-                > self.config.max_ramsey_frequency_hz
+            || frequency_hz > self.config.max_ramsey_frequency_hz
         {
             return Ok(None);
         }
 
-        if !decay_rate.is_finite()
-            || decay_rate <= 0.0
-        {
+        if !decay_rate.is_finite() || decay_rate <= 0.0 {
             return Ok(None);
         }
 
-        let omega =
-            2.0 * std::f64::consts::PI
-                * frequency_hz;
+        let omega = 2.0 * std::f64::consts::PI * frequency_hz;
 
         let mut s00 = 0.0;
         let mut s01 = 0.0;
@@ -2130,25 +1811,19 @@ impl CoherenceAnalyzer {
         let mut b2 = 0.0;
 
         for observation in observations {
-            let weight =
-                if self.config.use_shot_weights {
-                    observation.shots as f64
-                } else {
-                    1.0
-                };
+            let weight = if self.config.use_shot_weights {
+                observation.shots as f64
+            } else {
+                1.0
+            };
 
-            let envelope =
-                (-decay_rate * observation.delay_s)
-                    .exp();
+            let envelope = (-decay_rate * observation.delay_s).exp();
 
-            let phase =
-                omega * observation.delay_s;
+            let phase = omega * observation.delay_s;
 
             let x0 = 1.0;
-            let x1 =
-                envelope * phase.cos();
-            let x2 =
-                envelope * phase.sin();
+            let x1 = envelope * phase.cos();
+            let x2 = envelope * phase.sin();
 
             let y = observation.signal;
 
@@ -2164,69 +1839,21 @@ impl CoherenceAnalyzer {
             b2 += weight * x2 * y;
         }
 
-        let determinant =
-            determinant_3x3(
-                s00,
-                s01,
-                s02,
-                s01,
-                s11,
-                s12,
-                s02,
-                s12,
-                s22,
-            );
+        let determinant = determinant_3x3(s00, s01, s02, s01, s11, s12, s02, s12, s22);
 
-        if !determinant.is_finite()
-            || determinant.abs()
-                <= LINEAR_SYSTEM_EPSILON
-        {
+        if !determinant.is_finite() || determinant.abs() <= LINEAR_SYSTEM_EPSILON {
             return Ok(None);
         }
 
-        let offset =
-            determinant_3x3(
-                b0,
-                s01,
-                s02,
-                b1,
-                s11,
-                s12,
-                b2,
-                s12,
-                s22,
-            ) / determinant;
+        let offset = determinant_3x3(b0, s01, s02, b1, s11, s12, b2, s12, s22) / determinant;
 
         let cosine_amplitude =
-            determinant_3x3(
-                s00,
-                b0,
-                s02,
-                s01,
-                b1,
-                s12,
-                s02,
-                b2,
-                s22,
-            ) / determinant;
+            determinant_3x3(s00, b0, s02, s01, b1, s12, s02, b2, s22) / determinant;
 
         let sine_amplitude =
-            determinant_3x3(
-                s00,
-                s01,
-                b0,
-                s01,
-                s11,
-                b1,
-                s02,
-                s12,
-                b2,
-            ) / determinant;
+            determinant_3x3(s00, s01, b0, s01, s11, b1, s02, s12, b2) / determinant;
 
-        if !offset.is_finite()
-            || !cosine_amplitude.is_finite()
-            || !sine_amplitude.is_finite()
-        {
+        if !offset.is_finite() || !cosine_amplitude.is_finite() || !sine_amplitude.is_finite() {
             return Err(CoherenceError::NumericalFailure {
                 operation: "Ramsey linear least-squares solution",
             });
@@ -2235,23 +1862,14 @@ impl CoherenceAnalyzer {
         let mut sse = 0.0;
 
         for observation in observations {
-            let envelope =
-                (-decay_rate * observation.delay_s)
-                    .exp();
+            let envelope = (-decay_rate * observation.delay_s).exp();
 
-            let phase =
-                omega * observation.delay_s;
+            let phase = omega * observation.delay_s;
 
             let predicted =
-                offset
-                    + envelope
-                        * (cosine_amplitude
-                            * phase.cos()
-                            + sine_amplitude
-                                * phase.sin());
+                offset + envelope * (cosine_amplitude * phase.cos() + sine_amplitude * phase.sin());
 
-            let residual =
-                observation.signal - predicted;
+            let residual = observation.signal - predicted;
 
             sse += residual * residual;
         }
@@ -2272,47 +1890,33 @@ impl CoherenceAnalyzer {
         }))
     }
 
-    fn validate_observation_count(
-        &self,
-        count: usize,
-    ) -> Result<(), CoherenceError> {
+    fn validate_observation_count(&self, count: usize) -> Result<(), CoherenceError> {
         if count == 0 {
             return Err(CoherenceError::EmptyObservations);
         }
 
         if count < MIN_EXPONENTIAL_OBSERVATIONS {
-            return Err(
-                CoherenceError::InsufficientObservations {
-                    actual: count,
-                    minimum: MIN_EXPONENTIAL_OBSERVATIONS,
-                },
-            );
+            return Err(CoherenceError::InsufficientObservations {
+                actual: count,
+                minimum: MIN_EXPONENTIAL_OBSERVATIONS,
+            });
         }
 
         if count > self.config.max_delay_points {
-            return Err(
-                CoherenceError::TooManyObservations {
-                    actual: count,
-                    maximum: self.config.max_delay_points,
-                },
-            );
+            return Err(CoherenceError::TooManyObservations {
+                actual: count,
+                maximum: self.config.max_delay_points,
+            });
         }
 
-        self.limits
-            .check_observations(count as u64)?;
+        self.limits.check_observations(count as u64)?;
 
         Ok(())
     }
 
-    fn validate_shots(
-        &self,
-        index: usize,
-        shots: u64,
-    ) -> Result<(), CoherenceError> {
+    fn validate_shots(&self, index: usize, shots: u64) -> Result<(), CoherenceError> {
         if shots == 0 {
-            return Err(
-                CoherenceError::InvalidShotCount { index },
-            );
+            return Err(CoherenceError::InvalidShotCount { index });
         }
 
         if shots > self.config.max_shots_per_delay {
@@ -2362,12 +1966,8 @@ struct RamseyInternalFit {
 // Validation helpers
 // =============================================================================
 
-fn validate_confidence_level(
-    value: f64,
-) -> Result<(), CoherenceError> {
-    if !value.is_finite()
-        || !(0.0 < value && value < 1.0)
-    {
+fn validate_confidence_level(value: f64) -> Result<(), CoherenceError> {
+    if !value.is_finite() || !(0.0 < value && value < 1.0) {
         return Err(CoherenceError::NumericalFailure {
             operation: "confidence level validation",
         });
@@ -2376,84 +1976,44 @@ fn validate_confidence_level(
     Ok(())
 }
 
-fn validate_delay(
-    index: usize,
-    delay_s: f64,
-    maximum_s: f64,
-) -> Result<(), CoherenceError> {
-    if !delay_s.is_finite()
-        || delay_s < 0.0
-        || delay_s > maximum_s
-    {
-        return Err(CoherenceError::InvalidDelay {
-            index,
-            delay_s,
-        });
+fn validate_delay(index: usize, delay_s: f64, maximum_s: f64) -> Result<(), CoherenceError> {
+    if !delay_s.is_finite() || delay_s < 0.0 || delay_s > maximum_s {
+        return Err(CoherenceError::InvalidDelay { index, delay_s });
     }
 
     Ok(())
 }
 
-fn validate_unit_interval_signal(
-    index: usize,
-    value: f64,
-) -> Result<(), CoherenceError> {
+fn validate_unit_interval_signal(index: usize, value: f64) -> Result<(), CoherenceError> {
     if !value.is_finite() {
-        return Err(CoherenceError::NonFiniteSignal {
-            index,
-            value,
-        });
+        return Err(CoherenceError::NonFiniteSignal { index, value });
     }
 
-    if value < -UNIT_INTERVAL_EPSILON
-        || value > 1.0 + UNIT_INTERVAL_EPSILON
-    {
-        return Err(CoherenceError::InvalidSignal {
-            index,
-            value,
-        });
+    if value < -UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+        return Err(CoherenceError::InvalidSignal { index, value });
     }
 
     Ok(())
 }
 
-fn validate_frequency(
-    value_hz: f64,
-    maximum_hz: f64,
-) -> Result<(), CoherenceError> {
-    if !value_hz.is_finite()
-        || value_hz < 0.0
-    {
-        return Err(CoherenceError::InvalidFrequency {
-            value_hz,
-        });
+fn validate_frequency(value_hz: f64, maximum_hz: f64) -> Result<(), CoherenceError> {
+    if !value_hz.is_finite() || value_hz < 0.0 {
+        return Err(CoherenceError::InvalidFrequency { value_hz });
     }
 
     if value_hz > maximum_hz {
-        return Err(
-            CoherenceError::FrequencyTooLarge {
-                value_hz,
-                maximum_hz,
-            },
-        );
+        return Err(CoherenceError::FrequencyTooLarge {
+            value_hz,
+            maximum_hz,
+        });
     }
 
     Ok(())
 }
 
-fn validate_coherence_time(
-    value_s: f64,
-    maximum_s: f64,
-) -> Result<(), CoherenceError> {
-    if !value_s.is_finite()
-        || value_s < MIN_COHERENCE_TIME_S
-        || value_s > maximum_s
-    {
-        return Err(
-            CoherenceError::InvalidFittedCoherenceTime {
-                value_s,
-            },
-        );
+fn validate_coherence_time(value_s: f64, maximum_s: f64) -> Result<(), CoherenceError> {
+    if !value_s.is_finite() || value_s < MIN_COHERENCE_TIME_S || value_s > maximum_s {
+        return Err(CoherenceError::InvalidFittedCoherenceTime { value_s });
     }
 
     Ok(())
@@ -2463,9 +2023,7 @@ fn validate_coherence_time(
 // Numerical helpers
 // =============================================================================
 
-fn total_shots(
-    observations: &[CoherenceObservation],
-) -> u64 {
+fn total_shots(observations: &[CoherenceObservation]) -> u64 {
     observations
         .iter()
         .map(|observation| observation.shots)
@@ -2473,29 +2031,16 @@ fn total_shots(
 }
 
 /// Linear grid including both endpoints when there is more than one point.
-fn grid_value(
-    minimum: f64,
-    maximum: f64,
-    index: usize,
-    points: usize,
-) -> f64 {
+fn grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f64 {
     if points <= 1 {
         return minimum;
     }
 
-    minimum
-        + (maximum - minimum)
-            * index as f64
-            / (points - 1) as f64
+    minimum + (maximum - minimum) * index as f64 / (points - 1) as f64
 }
 
 /// Logarithmic grid for strictly positive values.
-fn log_grid_value(
-    minimum: f64,
-    maximum: f64,
-    index: usize,
-    points: usize,
-) -> f64 {
+fn log_grid_value(minimum: f64, maximum: f64, index: usize, points: usize) -> f64 {
     if points <= 1 {
         return minimum;
     }
@@ -2503,11 +2048,7 @@ fn log_grid_value(
     let log_min = minimum.ln();
     let log_max = maximum.ln();
 
-    (log_min
-        + (log_max - log_min)
-            * index as f64
-            / (points - 1) as f64)
-        .exp()
+    (log_min + (log_max - log_min) * index as f64 / (points - 1) as f64).exp()
 }
 
 fn determinant_3x3(
@@ -2521,38 +2062,28 @@ fn determinant_3x3(
     a21: f64,
     a22: f64,
 ) -> f64 {
-    a00 * (a11 * a22 - a12 * a21)
-        - a01 * (a10 * a22 - a12 * a20)
-        + a02 * (a10 * a21 - a11 * a20)
+    a00 * (a11 * a22 - a12 * a21) - a01 * (a10 * a22 - a12 * a20) + a02 * (a10 * a21 - a11 * a20)
 }
 
-fn calculate_r_squared<I>(
-    values: I,
-    residual_sum_squares: f64,
-) -> Option<f64>
+fn calculate_r_squared<I>(values: I, residual_sum_squares: f64) -> Option<f64>
 where
     I: Iterator<Item = f64>,
 {
     let values: Vec<f64> = values.collect();
 
-    if values.is_empty()
-        || !residual_sum_squares.is_finite()
-    {
+    if values.is_empty() || !residual_sum_squares.is_finite() {
         return None;
     }
 
-    let mean =
-        values.iter().copied().sum::<f64>()
-            / values.len() as f64;
+    let mean = values.iter().copied().sum::<f64>() / values.len() as f64;
 
-    let total_sum_squares =
-        values
-            .iter()
-            .map(|value| {
-                let difference = *value - mean;
-                difference * difference
-            })
-            .sum::<f64>();
+    let total_sum_squares = values
+        .iter()
+        .map(|value| {
+            let difference = *value - mean;
+            difference * difference
+        })
+        .sum::<f64>();
 
     if !total_sum_squares.is_finite() {
         return None;
@@ -2562,9 +2093,7 @@ where
         return None;
     }
 
-    let r_squared =
-        1.0 - residual_sum_squares
-            / total_sum_squares;
+    let r_squared = 1.0 - residual_sum_squares / total_sum_squares;
 
     if r_squared.is_finite() {
         Some(r_squared.clamp(-1.0, 1.0))
@@ -2573,13 +2102,8 @@ where
     }
 }
 
-fn push_warning(
-    warnings: &mut Vec<String>,
-    warning: &str,
-) {
-    if warnings.len() < MAX_WARNINGS
-        && !warnings.iter().any(|item| item == warning)
-    {
+fn push_warning(warnings: &mut Vec<String>, warning: &str) {
+    if warnings.len() < MAX_WARNINGS && !warnings.iter().any(|item| item == warning) {
         warnings.push(warning.to_string());
     }
 }
@@ -2592,18 +2116,13 @@ fn push_warning(
 /// It deliberately avoids a statistical dependency for this protocol-level
 /// transformation. Exact confidence-interval machinery remains owned by
 /// `statistics::confidence`.
-fn normal_quantile(
-    confidence_level: f64,
-) -> f64 {
-    let p =
-        0.5 + confidence_level / 2.0;
+fn normal_quantile(confidence_level: f64) -> f64 {
+    let p = 0.5 + confidence_level / 2.0;
 
     inverse_standard_normal(p)
 }
 
-fn inverse_standard_normal(
-    p: f64,
-) -> f64 {
+fn inverse_standard_normal(p: f64) -> f64 {
     if p <= 0.0 {
         return f64::NEG_INFINITY;
     }
@@ -2642,59 +2161,24 @@ fn inverse_standard_normal(
     const P_HIGH: f64 = 1.0 - P_LOW;
 
     if p < P_LOW {
-        let q =
-            (-2.0 * p.ln()).sqrt();
+        let q = (-2.0 * p.ln()).sqrt();
 
-        return (((((C1 * q + C2) * q + C3)
-            * q
-            + C4)
-            * q
-            + C5)
-            * q
-            + C6)
-            / ((((D1 * q + D2) * q + D3)
-                * q
-                + D4)
-                * q
-                + 1.0);
+        return (((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
+            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0);
     }
 
     if p > P_HIGH {
-        let q =
-            (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        return -(((((C1 * q + C2) * q + C3)
-            * q
-            + C4)
-            * q
-            + C5)
-            * q
-            + C6)
-            / ((((D1 * q + D2) * q + D3)
-                * q
-                + D4)
-                * q
-                + 1.0));
+        return -(((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
+            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0);
     }
 
     let q = p - 0.5;
     let r = q * q;
 
-    (((((A1 * r + A2) * r + A3)
-        * r
-        + A4)
-        * r
-        + A5)
-        * r
-        + A6)
-        * q
-        / (((((B1 * r + B2) * r + B3)
-            * r
-            + B4)
-            * r
-            + B5)
-            * r
-            + 1.0)
+    (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r + A6) * q
+        / (((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r + 1.0)
 }
 
 // =============================================================================
@@ -2706,15 +2190,11 @@ mod tests {
     use super::*;
 
     fn analyzer() -> CoherenceAnalyzer {
-        CoherenceAnalyzer::new(
-            CoherenceConfig::production(0),
-        )
-        .expect("production configuration must be valid")
+        CoherenceAnalyzer::new(CoherenceConfig::production(0))
+            .expect("production configuration must be valid")
     }
 
-    fn exponential_data(
-        tau_s: f64,
-    ) -> Vec<CoherenceObservation> {
+    fn exponential_data(tau_s: f64) -> Vec<CoherenceObservation> {
         let delays = [
             0.0,
             tau_s * 0.25,
@@ -2728,13 +2208,7 @@ mod tests {
 
         delays
             .iter()
-            .map(|delay| {
-                CoherenceObservation::new(
-                    *delay,
-                    (-delay / tau_s).exp(),
-                    100_000,
-                )
-            })
+            .map(|delay| CoherenceObservation::new(*delay, (-delay / tau_s).exp(), 100_000))
             .collect()
     }
 
@@ -2742,122 +2216,90 @@ mod tests {
     fn t1_recovers_known_exponential_time() {
         let analyzer = analyzer();
 
-        let observations =
-            exponential_data(20.0e-6);
+        let observations = exponential_data(20.0e-6);
 
-        let result =
-            analyzer
-                .analyze_t1(&observations)
-                .expect("T1 fit should succeed");
+        let result = analyzer
+            .analyze_t1(&observations)
+            .expect("T1 fit should succeed");
 
-        let relative_error =
-            (result.t1.value_s - 20.0e-6).abs()
-                / 20.0e-6;
+        let relative_error = (result.t1.value_s - 20.0e-6).abs() / 20.0e-6;
 
-        assert!(
-            relative_error < 0.02,
-            "relative error was {relative_error}"
-        );
+        assert!(relative_error < 0.02, "relative error was {relative_error}");
     }
 
     #[test]
     fn t2_hahn_recovers_known_exponential_time() {
         let analyzer = analyzer();
 
-        let observations =
-            exponential_data(30.0e-6);
+        let observations = exponential_data(30.0e-6);
 
-        let result =
-            analyzer
-                .analyze_t2_hahn(&observations)
-                .expect("T2 fit should succeed");
+        let result = analyzer
+            .analyze_t2_hahn(&observations)
+            .expect("T2 fit should succeed");
 
-        let relative_error =
-            (result.t2.value_s - 30.0e-6).abs()
-                / 30.0e-6;
+        let relative_error = (result.t2.value_s - 30.0e-6).abs() / 30.0e-6;
 
-        assert!(
-            relative_error < 0.02,
-            "relative error was {relative_error}"
-        );
+        assert!(relative_error < 0.02, "relative error was {relative_error}");
     }
 
     #[test]
     fn tphi_rate_is_derived_correctly() {
         let analyzer = analyzer();
 
-        let t1 =
-            CoherenceTimeEstimate {
-                value_s: 100.0,
-                standard_error_s: None,
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T1_ANALYSIS_VERSION.to_string(),
-            };
+        let t1 = CoherenceTimeEstimate {
+            value_s: 100.0,
+            standard_error_s: None,
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T1_ANALYSIS_VERSION.to_string(),
+        };
 
-        let t2 =
-            CoherenceTimeEstimate {
-                value_s: 80.0,
-                standard_error_s: None,
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T2_HAHN_ANALYSIS_VERSION
-                        .to_string(),
-            };
+        let t2 = CoherenceTimeEstimate {
+            value_s: 80.0,
+            standard_error_s: None,
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T2_HAHN_ANALYSIS_VERSION.to_string(),
+        };
 
-        let result =
-            analyzer
-                .derive_tphi(&t1, &t2)
-                .expect("Tphi derivation should succeed");
+        let result = analyzer
+            .derive_tphi(&t1, &t2)
+            .expect("Tphi derivation should succeed");
 
-        let expected =
-            1.0 / 80.0 - 1.0 / (2.0 * 100.0);
+        let expected = 1.0 / 80.0 - 1.0 / (2.0 * 100.0);
 
-        assert!(
-            (result.rate_per_s - expected).abs()
-                < 1.0e-12
-        );
+        assert!((result.rate_per_s - expected).abs() < 1.0e-12);
 
-        assert!(
-            result.time_s.is_some()
-        );
+        assert!(result.time_s.is_some());
     }
 
     #[test]
     fn non_positive_tphi_rate_is_not_reported_as_infinity() {
         let analyzer = analyzer();
 
-        let t1 =
-            CoherenceTimeEstimate {
-                value_s: 10.0,
-                standard_error_s: None,
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T1_ANALYSIS_VERSION.to_string(),
-            };
+        let t1 = CoherenceTimeEstimate {
+            value_s: 10.0,
+            standard_error_s: None,
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T1_ANALYSIS_VERSION.to_string(),
+        };
 
-        let t2 =
-            CoherenceTimeEstimate {
-                value_s: 20.0,
-                standard_error_s: None,
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T2_HAHN_ANALYSIS_VERSION
-                        .to_string(),
-            };
+        let t2 = CoherenceTimeEstimate {
+            value_s: 20.0,
+            standard_error_s: None,
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T2_HAHN_ANALYSIS_VERSION.to_string(),
+        };
 
-        let result =
-            analyzer
-                .derive_tphi(&t1, &t2)
-                .expect("Tphi derivation should not fail");
+        let result = analyzer
+            .derive_tphi(&t1, &t2)
+            .expect("Tphi derivation should not fail");
 
         assert!(!result.physically_positive);
         assert!(result.time_s.is_none());
@@ -2869,33 +2311,13 @@ mod tests {
         let analyzer = analyzer();
 
         let observations = [
-            CoherenceObservation::new(
-                0.0,
-                1.1,
-                100,
-            ),
-            CoherenceObservation::new(
-                1.0,
-                0.8,
-                100,
-            ),
-            CoherenceObservation::new(
-                2.0,
-                0.6,
-                100,
-            ),
-            CoherenceObservation::new(
-                3.0,
-                0.4,
-                100,
-            ),
+            CoherenceObservation::new(0.0, 1.1, 100),
+            CoherenceObservation::new(1.0, 0.8, 100),
+            CoherenceObservation::new(2.0, 0.6, 100),
+            CoherenceObservation::new(3.0, 0.4, 100),
         ];
 
-        assert!(
-            analyzer
-                .validate_observations(&observations)
-                .is_err()
-        );
+        assert!(analyzer.validate_observations(&observations).is_err());
     }
 
     #[test]
@@ -2903,33 +2325,13 @@ mod tests {
         let analyzer = analyzer();
 
         let observations = [
-            CoherenceObservation::new(
-                0.0,
-                1.0,
-                100,
-            ),
-            CoherenceObservation::new(
-                1.0,
-                0.8,
-                100,
-            ),
-            CoherenceObservation::new(
-                1.0,
-                0.7,
-                100,
-            ),
-            CoherenceObservation::new(
-                2.0,
-                0.6,
-                100,
-            ),
+            CoherenceObservation::new(0.0, 1.0, 100),
+            CoherenceObservation::new(1.0, 0.8, 100),
+            CoherenceObservation::new(1.0, 0.7, 100),
+            CoherenceObservation::new(2.0, 0.6, 100),
         ];
 
-        assert!(
-            analyzer
-                .validate_observations(&observations)
-                .is_err()
-        );
+        assert!(analyzer.validate_observations(&observations).is_err());
     }
 
     #[test]
@@ -2937,184 +2339,102 @@ mod tests {
         let analyzer = analyzer();
 
         let observations = [
-            CoherenceObservation::new(
-                0.0,
-                1.0,
-                100,
-            ),
-            CoherenceObservation::new(
-                1.0,
-                0.8,
-                100,
-            ),
-            CoherenceObservation::new(
-                2.0,
-                0.6,
-                0,
-            ),
-            CoherenceObservation::new(
-                3.0,
-                0.4,
-                100,
-            ),
+            CoherenceObservation::new(0.0, 1.0, 100),
+            CoherenceObservation::new(1.0, 0.8, 100),
+            CoherenceObservation::new(2.0, 0.6, 0),
+            CoherenceObservation::new(3.0, 0.4, 100),
         ];
 
-        assert!(
-            analyzer
-                .validate_observations(&observations)
-                .is_err()
-        );
+        assert!(analyzer.validate_observations(&observations).is_err());
     }
 
     #[test]
     fn ramsey_fit_recovers_known_frequency_and_decay() {
-        let mut config =
-            CoherenceConfig::production(0);
+        let mut config = CoherenceConfig::production(0);
 
-        config.max_ramsey_frequency_hz =
-            2.0e6;
+        config.max_ramsey_frequency_hz = 2.0e6;
 
-        config.ramsey_frequency_grid_points =
-            48;
+        config.ramsey_frequency_grid_points = 48;
 
-        config.ramsey_decay_grid_points =
-            48;
+        config.ramsey_decay_grid_points = 48;
 
-        config.ramsey_refinement_iterations =
-            32;
+        config.ramsey_refinement_iterations = 32;
 
-        let analyzer =
-            CoherenceAnalyzer::new(config)
-                .expect("configuration must be valid");
+        let analyzer = CoherenceAnalyzer::new(config).expect("configuration must be valid");
 
         let t2_star = 40.0e-6;
         let frequency = 250_000.0;
 
-        let mut observations =
-            Vec::new();
+        let mut observations = Vec::new();
 
         for index in 0..40 {
-            let delay =
-                index as f64 * 2.0e-6;
+            let delay = index as f64 * 2.0e-6;
 
             let signal =
-                (-delay / t2_star).exp()
-                    * (2.0
-                        * std::f64::consts::PI
-                        * frequency
-                        * delay)
-                        .cos();
+                (-delay / t2_star).exp() * (2.0 * std::f64::consts::PI * frequency * delay).cos();
 
-            observations.push(
-                RamseyObservation::new(
-                    delay,
-                    signal,
-                    100_000,
-                ),
-            );
+            observations.push(RamseyObservation::new(delay, signal, 100_000));
         }
 
-        let result =
-            analyzer
-                .analyze_t2_star(&observations)
-                .expect("Ramsey fit should succeed");
+        let result = analyzer
+            .analyze_t2_star(&observations)
+            .expect("Ramsey fit should succeed");
 
-        let frequency_error =
-            (result.frequency_hz - frequency)
-                .abs()
-                / frequency;
+        let frequency_error = (result.frequency_hz - frequency).abs() / frequency;
 
-        let time_error =
-            (result.t2_star.value_s - t2_star)
-                .abs()
-                / t2_star;
+        let time_error = (result.t2_star.value_s - t2_star).abs() / t2_star;
 
         assert!(
             frequency_error < 0.05,
             "frequency error was {frequency_error}"
         );
 
-        assert!(
-            time_error < 0.10,
-            "T2* error was {time_error}"
-        );
+        assert!(time_error < 0.10, "T2* error was {time_error}");
     }
 
     #[test]
     fn tphi_uncertainty_propagates_from_t1_and_t2() {
         let analyzer = analyzer();
 
-        let t1 =
-            CoherenceTimeEstimate {
-                value_s: 100.0,
-                standard_error_s: Some(1.0),
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T1_ANALYSIS_VERSION.to_string(),
-            };
+        let t1 = CoherenceTimeEstimate {
+            value_s: 100.0,
+            standard_error_s: Some(1.0),
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T1_ANALYSIS_VERSION.to_string(),
+        };
 
-        let t2 =
-            CoherenceTimeEstimate {
-                value_s: 80.0,
-                standard_error_s: Some(1.0),
-                lower_s: None,
-                upper_s: None,
-                confidence_level: 0.95,
-                analysis_version:
-                    T2_HAHN_ANALYSIS_VERSION
-                        .to_string(),
-            };
+        let t2 = CoherenceTimeEstimate {
+            value_s: 80.0,
+            standard_error_s: Some(1.0),
+            lower_s: None,
+            upper_s: None,
+            confidence_level: 0.95,
+            analysis_version: T2_HAHN_ANALYSIS_VERSION.to_string(),
+        };
 
-        let result =
-            analyzer
-                .derive_tphi(&t1, &t2)
-                .expect("Tphi should succeed");
+        let result = analyzer.derive_tphi(&t1, &t2).expect("Tphi should succeed");
 
-        assert!(
-            result
-                .rate_standard_error_per_s
-                .is_some()
-        );
+        assert!(result.rate_standard_error_per_s.is_some());
 
-        assert!(
-            result
-                .time_standard_error_s
-                .is_some()
-        );
+        assert!(result.time_standard_error_s.is_some());
     }
 
     #[test]
     fn configuration_rejects_invalid_confidence() {
-        let mut config =
-            CoherenceConfig::production(0);
+        let mut config = CoherenceConfig::production(0);
 
         config.confidence_level = 1.0;
 
-        assert!(
-            CoherenceAnalyzer::new(config)
-                .is_err()
-        );
+        assert!(CoherenceAnalyzer::new(config).is_err());
     }
 
     #[test]
     fn frequency_grid_is_deterministic() {
-        let a =
-            grid_value(
-                0.0,
-                100.0,
-                5,
-                11,
-            );
+        let a = grid_value(0.0, 100.0, 5, 11);
 
-        let b =
-            grid_value(
-                0.0,
-                100.0,
-                5,
-                11,
-            );
+        let b = grid_value(0.0, 100.0, 5, 11);
 
         assert_eq!(a, b);
     }
@@ -3122,44 +2442,25 @@ mod tests {
     #[test]
     fn logarithmic_grid_is_positive() {
         for index in 0..20 {
-            let value =
-                log_grid_value(
-                    1.0e-6,
-                    1.0e6,
-                    index,
-                    20,
-                );
+            let value = log_grid_value(1.0e-6, 1.0e6, index, 20);
 
-            assert!(
-                value.is_finite()
-                    && value > 0.0
-            );
+            assert!(value.is_finite() && value > 0.0);
         }
     }
 
     #[test]
     fn result_schema_is_stable() {
-        let result =
-            CoherenceResult::new(3);
+        let result = CoherenceResult::new(3);
 
-        assert_eq!(
-            result.benchmark_id,
-            COHERENCE_BENCHMARK_ID
-        );
+        assert_eq!(result.benchmark_id, COHERENCE_BENCHMARK_ID);
 
-        assert_eq!(
-            result.protocol_version,
-            COHERENCE_PROTOCOL_VERSION
-        );
+        assert_eq!(result.protocol_version, COHERENCE_PROTOCOL_VERSION);
 
         assert_eq!(
             result.result_schema_version,
             COHERENCE_RESULT_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            result.qubit,
-            3
-        );
+        assert_eq!(result.qubit, 3);
     }
 }

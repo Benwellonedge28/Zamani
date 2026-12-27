@@ -9,25 +9,27 @@
 //!
 //! Architectural position:
 //!
-//!     OBSERVE
-//!        |
-//!        v
-//!     DETECT
-//!        |
-//!        v
-//!     DIAGNOSE
-//!        |
-//!        v
-//!     POLICY  <--- this module
-//!        |
-//!        v
-//!     PLAN
-//!        |
-//!        v
-//!     ADAPT / RECOVER / MITIGATE
-//!        |
-//!        v
-//!     VERIFY
+//! ```text
+//! OBSERVE
+//!    |
+//!    v
+//! DETECT
+//!    |
+//!    v
+//! DIAGNOSE
+//!    |
+//!    v
+//! POLICY  <--- this module
+//!    |
+//!    v
+//! PLAN
+//!    |
+//!    v
+//! ADAPT / RECOVER / MITIGATE
+//!    |
+//!    v
+//! VERIFY
+//! ```
 //!
 //! This module decides WHAT the resilience system is permitted or required
 //! to do. It does not implement HOW an action is executed.
@@ -67,30 +69,42 @@
 //!
 //! The authoritative quantum identities remain:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module does not redefine either type.
 //!
 //! Fault semantics remain owned by:
 //!
-//!     crate::quantum::zqn
+//! ```text
+//! crate::quantum::zqn
+//! ```
 //!
 //! Hardware capabilities remain owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! Routing remains owned by:
 //!
-//!     crate::quantum::routing
+//! ```text
+//! crate::quantum::routing
+//! ```
 //!
 //! Scheduling remains owned by:
 //!
-//!     crate::quantum::scheduling
+//! ```text
+//! crate::quantum::scheduling
+//! ```
 //!
 //! Optimization remains owned by:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! QEC remains owned by the QEC subsystem.
 //!
@@ -104,17 +118,21 @@
 //!
 //! It MUST NOT contain:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_RECOVERY_ATTEMPTS
-//!     MAX_RETRIES
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_RECOVERY_ATTEMPTS
+//! MAX_RETRIES
+//! ```
 //!
 //! It MUST NOT contain provider branches such as:
 //!
-//!     if backend == "ibm" { ... }
-//!     if backend == "ionq" { ... }
+//! ```text
+//! if backend == "ibm" { ... }
+//! if backend == "ionq" { ... }
+//! ```
 //!
 //! It MUST NOT assume a particular topology, qubit count, gate set, timing
 //! model, or execution model.
@@ -208,14 +226,8 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use crate::quantum::resilience::api::request::{
-    AdaptationPermissions,
-    MitigationPermission,
-    QecAdaptationPermission,
-    RecoveryPermissions,
-    ResourcePreference,
-    ResilienceExecutionMode,
-    ResilienceRequest,
-    SemanticGuarantee,
+    AdaptationPermissions, MitigationPermission, QecAdaptationPermission, RecoveryPermissions,
+    ResilienceExecutionMode, ResilienceRequest, ResourcePreference, SemanticGuarantee,
 };
 
 // =============================================================================
@@ -223,8 +235,7 @@ use crate::quantum::resilience::api::request::{
 // =============================================================================
 
 /// Stable schema identifier for the resilience policy contract.
-pub const RESILIENCE_POLICY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy";
+pub const RESILIENCE_POLICY_SCHEMA_ID: &str = "zamani.quantum.resilience.policy";
 
 /// Semantic version of the resilience policy contract.
 ///
@@ -592,9 +603,7 @@ impl PolicyConfidence {
             return None;
         }
 
-        let scaled = numerator
-            .saturating_mul(u64::from(Self::SCALE))
-            / denominator;
+        let scaled = numerator.saturating_mul(u64::from(Self::SCALE)) / denominator;
 
         let scaled = u32::try_from(scaled).ok()?;
 
@@ -667,10 +676,7 @@ impl EvidenceTrust {
 
     /// Returns whether the evidence is unsafe for autonomous action.
     pub const fn is_unsafe(self) -> bool {
-        matches!(
-            self,
-            Self::Unknown | Self::Untrusted | Self::Conflicting
-        )
+        matches!(self, Self::Unknown | Self::Untrusted | Self::Conflicting)
     }
 }
 
@@ -1155,11 +1161,7 @@ pub struct ActionRule {
 
 impl ActionRule {
     /// Creates an action rule.
-    pub const fn new(
-        allowed: bool,
-        autonomous: bool,
-        verification_required: bool,
-    ) -> Self {
+    pub const fn new(allowed: bool, autonomous: bool, verification_required: bool) -> Self {
         Self {
             allowed,
             autonomous,
@@ -1310,11 +1312,7 @@ impl ResiliencePolicy {
 
             continue_rule: ActionRule::autonomous(),
 
-            retry_rule: ActionRule::new(
-                recovery.retry_allowed(),
-                recovery.retry_allowed(),
-                true,
-            ),
+            retry_rule: ActionRule::new(recovery.retry_allowed(), recovery.retry_allowed(), true),
 
             restart_rule: ActionRule::new(
                 recovery.restart_allowed(),
@@ -1453,10 +1451,7 @@ impl ResiliencePolicy {
     /// Sets the minimum diagnosis confidence for autonomous intervention.
     ///
     /// This is a policy threshold, not a hardware/noise threshold.
-    pub const fn with_diagnosis_confidence(
-        mut self,
-        confidence: PolicyConfidence,
-    ) -> Self {
+    pub const fn with_diagnosis_confidence(mut self, confidence: PolicyConfidence) -> Self {
         self.diagnosis_confidence = confidence;
         self
     }
@@ -1470,10 +1465,7 @@ impl ResiliencePolicy {
     ///
     /// Enabling this should normally be reserved for carefully controlled
     /// policies. Safety-critical verification requirements remain in force.
-    pub const fn with_uncertain_autonomous_action(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_uncertain_autonomous_action(mut self, allowed: bool) -> Self {
         self.allow_uncertain_autonomous_action = allowed;
         self
     }
@@ -1555,10 +1547,7 @@ impl ResiliencePolicy {
     /// - retries execution.
     pub fn evaluate(&self, input: PolicyInput) -> PolicyDecision {
         if input.policy_state_stale() {
-            return PolicyDecision::reject(
-                PolicyReason::StalePolicyState,
-                PolicyAction::Escalate,
-            );
+            return PolicyDecision::reject(PolicyReason::StalePolicyState, PolicyAction::Escalate);
         }
 
         if !input.execution_state_valid() {
@@ -1594,40 +1583,23 @@ impl ResiliencePolicy {
         }
 
         match input.diagnosis() {
-            DiagnosisState::None | DiagnosisState::Benign => {
-                self.evaluate_no_intervention(input)
-            }
+            DiagnosisState::None | DiagnosisState::Benign => self.evaluate_no_intervention(input),
 
-            DiagnosisState::Degraded => {
-                self.evaluate_degraded(input)
-            }
+            DiagnosisState::Degraded => self.evaluate_degraded(input),
 
-            DiagnosisState::AdaptationRequired => {
-                self.evaluate_adaptation(input)
-            }
+            DiagnosisState::AdaptationRequired => self.evaluate_adaptation(input),
 
-            DiagnosisState::RecoveryRequired => {
-                self.evaluate_recovery(input)
-            }
+            DiagnosisState::RecoveryRequired => self.evaluate_recovery(input),
 
-            DiagnosisState::MitigationRequired => {
-                self.evaluate_mitigation(input)
-            }
+            DiagnosisState::MitigationRequired => self.evaluate_mitigation(input),
 
-            DiagnosisState::Critical => {
-                self.evaluate_critical(input)
-            }
+            DiagnosisState::Critical => self.evaluate_critical(input),
 
-            DiagnosisState::Conflicting | DiagnosisState::Unknown => {
-                self.handle_unknown()
-            }
+            DiagnosisState::Conflicting | DiagnosisState::Unknown => self.handle_unknown(),
         }
     }
 
-    fn evaluate_no_intervention(
-        &self,
-        input: PolicyInput,
-    ) -> PolicyDecision {
+    fn evaluate_no_intervention(&self, input: PolicyInput) -> PolicyDecision {
         if input.verification() == VerificationState::NotPerformed
             && self.semantic_guarantee == SemanticGuarantee::Strict
         {
@@ -1649,10 +1621,8 @@ impl ResiliencePolicy {
 
     fn evaluate_degraded(&self, input: PolicyInput) -> PolicyDecision {
         match self.resource_preference {
-            ResourcePreference::CorrectnessFirst
-            | ResourcePreference::PolicyDriven => {
-                if self.semantic_guarantee
-                    == SemanticGuarantee::AllowVerifiedDegradation
+            ResourcePreference::CorrectnessFirst | ResourcePreference::PolicyDriven => {
+                if self.semantic_guarantee == SemanticGuarantee::AllowVerifiedDegradation
                     && input.verification() == VerificationState::VerifiedDegraded
                 {
                     PolicyDecision::new(
@@ -1662,35 +1632,27 @@ impl ResiliencePolicy {
                         false,
                     )
                 } else {
-                    self.find_first_allowed_adaptation()
-                        .unwrap_or_else(|| {
-                            self.escalate_or_reject(
-                                PolicyReason::ResourceConstraint,
-                            )
-                        })
+                    self.find_first_allowed_adaptation().unwrap_or_else(|| {
+                        self.escalate_or_reject(PolicyReason::ResourceConstraint)
+                    })
                 }
             }
 
-            ResourcePreference::AvailabilityFirst => {
-                self.find_first_allowed_adaptation()
-                    .or_else(|| {
-                        if self.mitigation_rule.allowed() {
-                            Some(PolicyDecision::new(
-                                PolicyOutcome::Mitigate,
-                                PolicyAction::Mitigate,
-                                PolicyReason::MitigationPermitted,
-                                true,
-                            ))
-                        } else {
-                            None
-                        }
-                    })
-                    .unwrap_or_else(|| {
-                        self.escalate_or_reject(
-                            PolicyReason::ResourceConstraint,
-                        )
-                    })
-            }
+            ResourcePreference::AvailabilityFirst => self
+                .find_first_allowed_adaptation()
+                .or_else(|| {
+                    if self.mitigation_rule.allowed() {
+                        Some(PolicyDecision::new(
+                            PolicyOutcome::Mitigate,
+                            PolicyAction::Mitigate,
+                            PolicyReason::MitigationPermitted,
+                            true,
+                        ))
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_else(|| self.escalate_or_reject(PolicyReason::ResourceConstraint)),
 
             ResourcePreference::ResourceEfficient => {
                 if input.verification().is_verified() {
@@ -1703,9 +1665,7 @@ impl ResiliencePolicy {
                 } else {
                     self.find_first_low_overhead_adaptation()
                         .unwrap_or_else(|| {
-                            self.escalate_or_reject(
-                                PolicyReason::ResourceConstraint,
-                            )
+                            self.escalate_or_reject(PolicyReason::ResourceConstraint)
                         })
                 }
             }
@@ -1714,37 +1674,24 @@ impl ResiliencePolicy {
 
     fn evaluate_adaptation(&self, input: PolicyInput) -> PolicyDecision {
         if !input.capability().is_available() {
-            return self.escalate_or_reject(
-                PolicyReason::CapabilityUnavailable,
-            );
+            return self.escalate_or_reject(PolicyReason::CapabilityUnavailable);
         }
 
         if !input.resources().is_available()
             && !matches!(input.resources(), ResourceState::Degraded)
         {
-            return self.escalate_or_reject(
-                PolicyReason::ResourceConstraint,
-            );
+            return self.escalate_or_reject(PolicyReason::ResourceConstraint);
         }
 
         self.find_first_allowed_adaptation()
-            .unwrap_or_else(|| {
-                self.escalate_or_reject(
-                    PolicyReason::ActionNotPermitted,
-                )
-            })
+            .unwrap_or_else(|| self.escalate_or_reject(PolicyReason::ActionNotPermitted))
     }
 
     fn evaluate_recovery(&self, input: PolicyInput) -> PolicyDecision {
-        if input.budgets().retry_exhausted()
-            && self.retry_rule.allowed()
-        {
-            return self.find_first_non_retry_recovery()
-                .unwrap_or_else(|| {
-                    self.escalate_or_reject(
-                        PolicyReason::BudgetExhausted,
-                    )
-                });
+        if input.budgets().retry_exhausted() && self.retry_rule.allowed() {
+            return self
+                .find_first_non_retry_recovery()
+                .unwrap_or_else(|| self.escalate_or_reject(PolicyReason::BudgetExhausted));
         }
 
         if input.capability() == CapabilityState::Unavailable
@@ -1761,25 +1708,18 @@ impl ResiliencePolicy {
         }
 
         self.find_first_recovery()
-            .unwrap_or_else(|| {
-                self.escalate_or_reject(
-                    PolicyReason::ActionNotPermitted,
-                )
-            })
+            .unwrap_or_else(|| self.escalate_or_reject(PolicyReason::ActionNotPermitted))
     }
 
     fn evaluate_mitigation(&self, input: PolicyInput) -> PolicyDecision {
         match self.mitigation {
-            MitigationPermission::Disabled => self.escalate_or_reject(
-                PolicyReason::ActionNotPermitted,
-            ),
+            MitigationPermission::Disabled => {
+                self.escalate_or_reject(PolicyReason::ActionNotPermitted)
+            }
 
-            MitigationPermission::Allowed
-            | MitigationPermission::Required => {
+            MitigationPermission::Allowed | MitigationPermission::Required => {
                 if input.capability() == CapabilityState::Unavailable {
-                    return self.escalate_or_reject(
-                        PolicyReason::CapabilityUnavailable,
-                    );
+                    return self.escalate_or_reject(PolicyReason::CapabilityUnavailable);
                 }
 
                 if self.mitigation_rule.allowed() {
@@ -1790,9 +1730,7 @@ impl ResiliencePolicy {
                         self.mitigation_rule.verification_required(),
                     )
                 } else {
-                    self.escalate_or_reject(
-                        PolicyReason::ActionNotPermitted,
-                    )
+                    self.escalate_or_reject(PolicyReason::ActionNotPermitted)
                 }
             }
         }
@@ -1812,16 +1750,10 @@ impl ResiliencePolicy {
             );
         }
 
-        PolicyDecision::reject(
-            PolicyReason::EscalationForbidden,
-            PolicyAction::Reject,
-        )
+        PolicyDecision::reject(PolicyReason::EscalationForbidden, PolicyAction::Reject)
     }
 
-    fn handle_untrusted_evidence(
-        &self,
-        input: PolicyInput,
-    ) -> PolicyDecision {
+    fn handle_untrusted_evidence(&self, input: PolicyInput) -> PolicyDecision {
         if input.diagnosis().requires_intervention() {
             self.fail_closed(PolicyReason::UntrustedEvidence)
         } else {
@@ -1843,10 +1775,7 @@ impl ResiliencePolicy {
                 true,
             )
         } else {
-            PolicyDecision::reject(
-                PolicyReason::InsufficientConfidence,
-                PolicyAction::Reject,
-            )
+            PolicyDecision::reject(PolicyReason::InsufficientConfidence, PolicyAction::Reject)
         }
     }
 
@@ -1859,10 +1788,7 @@ impl ResiliencePolicy {
                 true,
             )
         } else {
-            PolicyDecision::reject(
-                PolicyReason::ConflictingEvidence,
-                PolicyAction::Reject,
-            )
+            PolicyDecision::reject(PolicyReason::ConflictingEvidence, PolicyAction::Reject)
         }
     }
 
@@ -1875,10 +1801,7 @@ impl ResiliencePolicy {
                 true,
             )
         } else {
-            PolicyDecision::reject(
-                PolicyReason::InsufficientConfidence,
-                PolicyAction::Reject,
-            )
+            PolicyDecision::reject(PolicyReason::InsufficientConfidence, PolicyAction::Reject)
         }
     }
 
@@ -1891,10 +1814,7 @@ impl ResiliencePolicy {
                 true,
             )
         } else {
-            PolicyDecision::reject(
-                PolicyReason::DeadlineConstraint,
-                PolicyAction::Reject,
-            )
+            PolicyDecision::reject(PolicyReason::DeadlineConstraint, PolicyAction::Reject)
         }
     }
 
@@ -1907,10 +1827,7 @@ impl ResiliencePolicy {
                 true,
             )
         } else {
-            PolicyDecision::reject(
-                PolicyReason::UnverifiedRecovery,
-                PolicyAction::Reject,
-            )
+            PolicyDecision::reject(PolicyReason::UnverifiedRecovery, PolicyAction::Reject)
         }
     }
 
@@ -1964,9 +1881,7 @@ impl ResiliencePolicy {
                 continue;
             }
 
-            if action == PolicyAction::Migrate
-                && !self.adaptation.migration_allowed()
-            {
+            if action == PolicyAction::Migrate && !self.adaptation.migration_allowed() {
                 continue;
             }
 
@@ -1981,9 +1896,7 @@ impl ResiliencePolicy {
         None
     }
 
-    fn find_first_low_overhead_adaptation(
-        &self,
-    ) -> Option<PolicyDecision> {
+    fn find_first_low_overhead_adaptation(&self) -> Option<PolicyDecision> {
         let candidates = [
             PolicyAction::Reschedule,
             PolicyAction::Reroute,
@@ -1999,8 +1912,7 @@ impl ResiliencePolicy {
 
             if rule.allowed() && rule.autonomous() {
                 if action == PolicyAction::AdaptQec
-                    && self.qec_adaptation
-                        == QecAdaptationPermission::Disabled
+                    && self.qec_adaptation == QecAdaptationPermission::Disabled
                 {
                     continue;
                 }
@@ -2117,10 +2029,7 @@ impl PolicyDecision {
     }
 
     /// Creates a rejection decision.
-    pub const fn reject(
-        reason: PolicyReason,
-        action: PolicyAction,
-    ) -> Self {
+    pub const fn reject(reason: PolicyReason, action: PolicyAction) -> Self {
         Self {
             outcome: PolicyOutcome::Reject,
             action,
@@ -2238,23 +2147,15 @@ impl ResiliencePolicy {
         }
 
         if self.escalate_rule.autonomous() && !self.escalation_allowed {
-            return Err(
-                PolicyValidationError::EscalationConfigurationConflict,
-            );
+            return Err(PolicyValidationError::EscalationConfigurationConflict);
         }
 
-        if self.qec_adaptation == QecAdaptationPermission::Required
-            && !self.qec_rule.allowed()
-        {
+        if self.qec_adaptation == QecAdaptationPermission::Required && !self.qec_rule.allowed() {
             return Err(PolicyValidationError::RequiredQecActionDenied);
         }
 
-        if self.mitigation == MitigationPermission::Required
-            && !self.mitigate_rule.allowed()
-        {
-            return Err(
-                PolicyValidationError::RequiredMitigationActionDenied,
-            );
+        if self.mitigation == MitigationPermission::Required && !self.mitigate_rule.allowed() {
+            return Err(PolicyValidationError::RequiredMitigationActionDenied);
         }
 
         let actions = [
@@ -2280,9 +2181,7 @@ impl ResiliencePolicy {
             let rule = self.rule(action);
 
             if rule.autonomous() && !rule.allowed() {
-                return Err(
-                    PolicyValidationError::AutonomousRuleDenied(action),
-                );
+                return Err(PolicyValidationError::AutonomousRuleDenied(action));
             }
         }
 
@@ -2311,188 +2210,151 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Creates a builder from request options.
-    pub fn from_request(
-        request: &ResilienceRequest,
-    ) -> Self {
+    pub fn from_request(request: &ResilienceRequest) -> Self {
         Self {
             policy: ResiliencePolicy::from_request(request),
         }
     }
 
     /// Sets diagnosis confidence.
-    pub const fn with_diagnosis_confidence(
-        mut self,
-        confidence: PolicyConfidence,
-    ) -> Self {
+    pub const fn with_diagnosis_confidence(mut self, confidence: PolicyConfidence) -> Self {
         self.policy.diagnosis_confidence = confidence;
         self
     }
 
     /// Controls uncertain autonomous actions.
-    pub const fn with_uncertain_autonomous_action(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_uncertain_autonomous_action(mut self, allowed: bool) -> Self {
         self.policy.allow_uncertain_autonomous_action = allowed;
         self
     }
 
     /// Sets resource preference.
-    pub const fn with_resource_preference(
-        mut self,
-        preference: ResourcePreference,
-    ) -> Self {
+    pub const fn with_resource_preference(mut self, preference: ResourcePreference) -> Self {
         self.policy.resource_preference = preference;
         self
     }
 
     /// Sets semantic guarantee.
-    pub const fn with_semantic_guarantee(
-        mut self,
-        guarantee: SemanticGuarantee,
-    ) -> Self {
+    pub const fn with_semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.policy.semantic_guarantee = guarantee;
         self
     }
 
     /// Sets execution mode.
-    pub const fn with_execution_mode(
-        mut self,
-        mode: ResilienceExecutionMode,
-    ) -> Self {
+    pub const fn with_execution_mode(mut self, mode: ResilienceExecutionMode) -> Self {
         self.policy.execution_mode = mode;
         self
     }
 
     /// Sets adaptation permissions.
-    pub const fn with_adaptation(
-        mut self,
-        permissions: AdaptationPermissions,
-    ) -> Self {
+    pub const fn with_adaptation(mut self, permissions: AdaptationPermissions) -> Self {
         self.policy.adaptation = permissions;
 
-        self.policy.remap_rule =
-            self.policy.remap_rule.with_allowed(
-                permissions.remapping_allowed(),
-            );
+        self.policy.remap_rule = self
+            .policy
+            .remap_rule
+            .with_allowed(permissions.remapping_allowed());
 
-        self.policy.reroute_rule =
-            self.policy.reroute_rule.with_allowed(
-                permissions.rerouting_allowed(),
-            );
+        self.policy.reroute_rule = self
+            .policy
+            .reroute_rule
+            .with_allowed(permissions.rerouting_allowed());
 
-        self.policy.reschedule_rule =
-            self.policy.reschedule_rule.with_allowed(
-                permissions.rescheduling_allowed(),
-            );
+        self.policy.reschedule_rule = self
+            .policy
+            .reschedule_rule
+            .with_allowed(permissions.rescheduling_allowed());
 
-        self.policy.recompile_rule =
-            self.policy.recompile_rule.with_allowed(
-                permissions.recompilation_allowed(),
-            );
+        self.policy.recompile_rule = self
+            .policy
+            .recompile_rule
+            .with_allowed(permissions.recompilation_allowed());
 
-        self.policy.reoptimize_rule =
-            self.policy.reoptimize_rule.with_allowed(
-                permissions.reoptimization_allowed(),
-            );
+        self.policy.reoptimize_rule = self
+            .policy
+            .reoptimize_rule
+            .with_allowed(permissions.reoptimization_allowed());
 
-        self.policy.migrate_rule =
-            self.policy.migrate_rule.with_allowed(
-                permissions.migration_allowed(),
-            );
+        self.policy.migrate_rule = self
+            .policy
+            .migrate_rule
+            .with_allowed(permissions.migration_allowed());
 
         self
     }
 
     /// Sets recovery permissions.
-    pub const fn with_recovery(
-        mut self,
-        permissions: RecoveryPermissions,
-    ) -> Self {
+    pub const fn with_recovery(mut self, permissions: RecoveryPermissions) -> Self {
         self.policy.recovery = permissions;
 
-        self.policy.retry_rule =
-            self.policy.retry_rule.with_allowed(
-                permissions.retry_allowed(),
-            );
+        self.policy.retry_rule = self
+            .policy
+            .retry_rule
+            .with_allowed(permissions.retry_allowed());
 
-        self.policy.restart_rule =
-            self.policy.restart_rule.with_allowed(
-                permissions.restart_allowed(),
-            );
+        self.policy.restart_rule = self
+            .policy
+            .restart_rule
+            .with_allowed(permissions.restart_allowed());
 
-        self.policy.resume_rule =
-            self.policy.resume_rule.with_allowed(
-                permissions.resume_allowed(),
-            );
+        self.policy.resume_rule = self
+            .policy
+            .resume_rule
+            .with_allowed(permissions.resume_allowed());
 
-        self.policy.rollback_rule =
-            self.policy.rollback_rule.with_allowed(
-                permissions.rollback_allowed(),
-            );
+        self.policy.rollback_rule = self
+            .policy
+            .rollback_rule
+            .with_allowed(permissions.rollback_allowed());
 
-        self.policy.compensate_rule =
-            self.policy.compensate_rule.with_allowed(
-                permissions.compensation_allowed(),
-            );
+        self.policy.compensate_rule = self
+            .policy
+            .compensate_rule
+            .with_allowed(permissions.compensation_allowed());
 
-        self.policy.migrate_rule =
-            self.policy.migrate_rule.with_allowed(
-                permissions.migration_allowed(),
-            );
+        self.policy.migrate_rule = self
+            .policy
+            .migrate_rule
+            .with_allowed(permissions.migration_allowed());
 
         self
     }
 
     /// Sets mitigation permission.
-    pub const fn with_mitigation(
-        mut self,
-        permission: MitigationPermission,
-    ) -> Self {
+    pub const fn with_mitigation(mut self, permission: MitigationPermission) -> Self {
         self.policy.mitigation = permission;
 
-        self.policy.mitigate_rule =
-            self.policy.mitigate_rule.with_allowed(
-                !matches!(permission, MitigationPermission::Disabled),
-            );
+        self.policy.mitigate_rule = self
+            .policy
+            .mitigate_rule
+            .with_allowed(!matches!(permission, MitigationPermission::Disabled));
 
         self
     }
 
     /// Sets QEC adaptation permission.
-    pub const fn with_qec_adaptation(
-        mut self,
-        permission: QecAdaptationPermission,
-    ) -> Self {
+    pub const fn with_qec_adaptation(mut self, permission: QecAdaptationPermission) -> Self {
         self.policy.qec_adaptation = permission;
 
-        self.policy.qec_rule =
-            self.policy.qec_rule.with_allowed(
-                !matches!(permission, QecAdaptationPermission::Disabled),
-            );
+        self.policy.qec_rule = self
+            .policy
+            .qec_rule
+            .with_allowed(!matches!(permission, QecAdaptationPermission::Disabled));
 
         self
     }
 
     /// Controls escalation.
-    pub const fn with_escalation(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn with_escalation(mut self, allowed: bool) -> Self {
         self.policy.escalation_allowed = allowed;
 
-        self.policy.escalate_rule =
-            self.policy.escalate_rule.with_allowed(allowed);
+        self.policy.escalate_rule = self.policy.escalate_rule.with_allowed(allowed);
 
         self
     }
 
     /// Overrides an individual action rule.
-    pub const fn with_action_rule(
-        mut self,
-        action: PolicyAction,
-        rule: ActionRule,
-    ) -> Self {
+    pub const fn with_action_rule(mut self, action: PolicyAction, rule: ActionRule) -> Self {
         match action {
             PolicyAction::Continue => self.policy.continue_rule = rule,
             PolicyAction::Retry => self.policy.retry_rule = rule,
@@ -2501,26 +2363,14 @@ impl ResiliencePolicyBuilder {
             PolicyAction::Rollback => self.policy.rollback_rule = rule,
             PolicyAction::Remap => self.policy.remap_rule = rule,
             PolicyAction::Reroute => self.policy.reroute_rule = rule,
-            PolicyAction::Reschedule => {
-                self.policy.reschedule_rule = rule
-            }
-            PolicyAction::Recompile => {
-                self.policy.recompile_rule = rule
-            }
-            PolicyAction::Reoptimize => {
-                self.policy.reoptimize_rule = rule
-            }
+            PolicyAction::Reschedule => self.policy.reschedule_rule = rule,
+            PolicyAction::Recompile => self.policy.recompile_rule = rule,
+            PolicyAction::Reoptimize => self.policy.reoptimize_rule = rule,
             PolicyAction::AdaptQec => self.policy.qec_rule = rule,
-            PolicyAction::Mitigate => {
-                self.policy.mitigate_rule = rule
-            }
+            PolicyAction::Mitigate => self.policy.mitigate_rule = rule,
             PolicyAction::Migrate => self.policy.migrate_rule = rule,
-            PolicyAction::Compensate => {
-                self.policy.compensate_rule = rule
-            }
-            PolicyAction::Escalate => {
-                self.policy.escalate_rule = rule
-            }
+            PolicyAction::Compensate => self.policy.compensate_rule = rule,
+            PolicyAction::Escalate => self.policy.escalate_rule = rule,
             PolicyAction::Reject => self.policy.reject_rule = rule,
         }
 
@@ -2528,9 +2378,7 @@ impl ResiliencePolicyBuilder {
     }
 
     /// Finalizes and validates the policy.
-    pub fn build(
-        self,
-    ) -> Result<ResiliencePolicy, PolicyValidationError> {
+    pub fn build(self) -> Result<ResiliencePolicy, PolicyValidationError> {
         self.policy.validate()?;
         Ok(self.policy)
     }
@@ -2561,11 +2409,7 @@ impl PolicyEvaluator {
     }
 
     /// Evaluates an explicit policy/input pair.
-    pub fn evaluate(
-        &self,
-        policy: &ResiliencePolicy,
-        input: PolicyInput,
-    ) -> PolicyDecision {
+    pub fn evaluate(&self, policy: &ResiliencePolicy, input: PolicyInput) -> PolicyDecision {
         policy.evaluate(input)
     }
 
@@ -2656,14 +2500,8 @@ mod tests {
         assert!(policy.validate().is_ok());
         assert!(!policy.adaptation.remapping_allowed());
         assert!(!policy.recovery.retry_allowed());
-        assert_eq!(
-            policy.mitigation,
-            MitigationPermission::Disabled
-        );
-        assert_eq!(
-            policy.qec_adaptation,
-            QecAdaptationPermission::Disabled
-        );
+        assert_eq!(policy.mitigation, MitigationPermission::Disabled);
+        assert_eq!(policy.qec_adaptation, QecAdaptationPermission::Disabled);
         assert!(policy.escalation_allowed);
     }
 
@@ -2698,10 +2536,7 @@ mod tests {
 
         assert_eq!(decision.outcome(), PolicyOutcome::Reject);
         assert_eq!(decision.action(), PolicyAction::Escalate);
-        assert_eq!(
-            decision.reason(),
-            PolicyReason::StalePolicyState
-        );
+        assert_eq!(decision.reason(), PolicyReason::StalePolicyState);
     }
 
     #[test]
@@ -2723,10 +2558,7 @@ mod tests {
         let decision = policy.evaluate(input);
 
         assert_eq!(decision.action(), PolicyAction::Escalate);
-        assert_eq!(
-            decision.reason(),
-            PolicyReason::ResourceConstraint
-        );
+        assert_eq!(decision.reason(), PolicyReason::ResourceConstraint);
     }
 
     #[test]
@@ -2748,10 +2580,7 @@ mod tests {
         let decision = policy.evaluate(input);
 
         assert_eq!(decision.action(), PolicyAction::Escalate);
-        assert_eq!(
-            decision.reason(),
-            PolicyReason::UntrustedEvidence
-        );
+        assert_eq!(decision.reason(), PolicyReason::UntrustedEvidence);
     }
 
     #[test]
@@ -2773,10 +2602,7 @@ mod tests {
         let decision = policy.evaluate(input);
 
         assert_eq!(decision.action(), PolicyAction::Escalate);
-        assert_eq!(
-            decision.reason(),
-            PolicyReason::ConflictingEvidence
-        );
+        assert_eq!(decision.reason(), PolicyReason::ConflictingEvidence);
     }
 
     #[test]
@@ -2824,8 +2650,7 @@ mod tests {
 
     #[test]
     fn adaptation_can_be_enabled_without_hardware_assumptions() {
-        let permissions = AdaptationPermissions::deny_all()
-            .with_rerouting(true);
+        let permissions = AdaptationPermissions::deny_all().with_rerouting(true);
 
         let policy = ResiliencePolicyBuilder::new()
             .with_adaptation(permissions)
@@ -2868,12 +2693,7 @@ mod tests {
             VerificationState::NotPerformed,
             CapabilityState::Available,
             ResourceState::Available,
-            PolicyBudgetState::new(
-                NonZeroU64::new(1),
-                None,
-                None,
-                false,
-            ),
+            PolicyBudgetState::new(NonZeroU64::new(1), None, None, false),
             true,
             false,
         );
@@ -2885,11 +2705,9 @@ mod tests {
 
     #[test]
     fn unavailable_target_can_trigger_migration_when_allowed() {
-        let adaptation = AdaptationPermissions::deny_all()
-            .with_migration(true);
+        let adaptation = AdaptationPermissions::deny_all().with_migration(true);
 
-        let recovery = RecoveryPermissions::deny_all()
-            .with_migration(true);
+        let recovery = RecoveryPermissions::deny_all().with_migration(true);
 
         let policy = ResiliencePolicyBuilder::new()
             .with_adaptation(adaptation)

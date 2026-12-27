@@ -9,49 +9,53 @@
 //!
 //! Architectural position:
 //!
-//!     quantum::ir::qubit
-//!         └── owns canonical logical/physical qubit identities
+//! ```text
+//! quantum::ir::qubit
+//!     └── owns canonical logical/physical qubit identities
 //!
-//!     quantum::hardware
-//!         └── owns actual target capabilities and availability
+//! quantum::hardware
+//!     └── owns actual target capabilities and availability
 //!
-//!     quantum::routing
-//!         └── determines physical realization requirements
+//! quantum::routing
+//!     └── determines physical realization requirements
 //!
-//!     quantum::scheduling
-//!         └── determines temporal/concurrency requirements
+//! quantum::scheduling
+//!     └── determines temporal/concurrency requirements
 //!
-//!     quantum::optimization
-//!         └── may change resource demand
+//! quantum::optimization
+//!     └── may change resource demand
 //!
-//!     quantum::resilience::limits::limits
-//!         └── owns limit semantics
+//! quantum::resilience::limits::limits
+//!     └── owns limit semantics
 //!
-//!     quantum::resilience::limits::resource
-//!         └── owns resource demand/availability semantics
+//! quantum::resilience::limits::resource
+//!     └── owns resource demand/availability semantics
 //!
-//!     quantum::resilience::limits::validation
-//!         └── owns validation orchestration and validation reports
+//! quantum::resilience::limits::validation
+//!     └── owns validation orchestration and validation reports
 //!
-//!     quantum::resilience::planning
-//!         └── consumes validation results for plan feasibility
+//! quantum::resilience::planning
+//!     └── consumes validation results for plan feasibility
 //!
-//!     quantum::resilience::recovery
-//!         └── validates recovery resource requirements before execution
+//! quantum::resilience::recovery
+//!     └── validates recovery resource requirements before execution
+//! ```
 //!
 //! This module deliberately does NOT:
 //!
-//!     - discover hardware;
-//!     - perform routing;
-//!     - perform scheduling;
-//!     - perform optimization;
-//!     - implement QEC;
-//!     - implement error mitigation;
-//!     - execute quantum operations;
-//!     - reserve hardware resources;
-//!     - mutate runtime state;
-//!     - define a second qubit identity system;
-//!     - impose fixed machine-size limits.
+//! ```text
+//! - discover hardware;
+//! - perform routing;
+//! - perform scheduling;
+//! - perform optimization;
+//! - implement QEC;
+//! - implement error mitigation;
+//! - execute quantum operations;
+//! - reserve hardware resources;
+//! - mutate runtime state;
+//! - define a second qubit identity system;
+//! - impose fixed machine-size limits.
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! CORE INVARIANTS
@@ -88,31 +92,39 @@
 //!
 //! It supports:
 //!
-//!     one qubit
-//!     small QPUs
-//!     large QPUs
-//!     logical-qubit systems
-//!     distributed quantum systems
-//!     heterogeneous quantum systems
+//! ```text
+//! one qubit
+//! small QPUs
+//! large QPUs
+//! logical-qubit systems
+//! distributed quantum systems
+//! heterogeneous quantum systems
+//! ```
 //!
 //! by validating quantities supplied by the current execution context.
 //!
 //! "Infinity" means:
 //!
-//!     no artificial limit imposed by this layer.
+//! ```text
+//! no artificial limit imposed by this layer.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     infinite physical resources.
+//! ```text
+//! infinite physical resources.
+//! ```
 //!
 //! Actual feasibility is always determined by the intersection of:
 //!
-//!     requested demand
-//!         ∩ explicit resilience limits
-//!         ∩ target availability
-//!         ∩ runtime resources
-//!         ∩ security constraints
-//!         ∩ execution policy
+//! ```text
+//! requested demand
+//!     ∩ explicit resilience limits
+//!     ∩ target availability
+//!     ∩ runtime resources
+//!     ∩ security constraints
+//!     ∩ execution policy
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! INTEGRATION CONTRACT
@@ -166,14 +178,18 @@
 //! Whenever a caller needs to identify a logical or physical qubit, it must use
 //! the canonical definitions owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! This module must never introduce:
 //!
-//!     ResilienceQubitId
-//!     ResourceQubitId
-//!     LogicalQubitId
-//!     PhysicalQubitId
+//! ```text
+//! ResilienceQubitId
+//! ResourceQubitId
+//! LogicalQubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! as competing identity systems.
 //!
@@ -184,26 +200,28 @@
 //! The canonical order is the order of `ResourceKind` dimensions exposed by
 //! the limits/resource architecture:
 //!
-//!     LogicalQubits
-//!     PhysicalQubits
-//!     Operations
-//!     CircuitDepth
-//!     Shots
-//!     RecoveryAttempts
-//!     MitigationExecutions
-//!     Checkpoints
-//!     StorageBytes
-//!     CpuUnits
-//!     GpuUnits
-//!     NetworkBytes
-//!     TelemetryEvents
-//!     ConcurrentExecutions
-//!     ExecutionTimeNanos
-//!     CompilationTimeNanos
-//!     QueueTimeNanos
-//!     RecoveryTimeNanos
-//!     CostUnits
-//!     EnergyUnits
+//! ```text
+//! LogicalQubits
+//! PhysicalQubits
+//! Operations
+//! CircuitDepth
+//! Shots
+//! RecoveryAttempts
+//! MitigationExecutions
+//! Checkpoints
+//! StorageBytes
+//! CpuUnits
+//! GpuUnits
+//! NetworkBytes
+//! TelemetryEvents
+//! ConcurrentExecutions
+//! ExecutionTimeNanos
+//! CompilationTimeNanos
+//! QueueTimeNanos
+//! RecoveryTimeNanos
+//! CostUnits
+//! EnergyUnits
+//! ```
 //!
 //! Keeping the order deterministic is important for reproducible planning,
 //! testing, logging, and provenance.
@@ -216,17 +234,21 @@
 //!
 //! For safety-critical execution:
 //!
-//!     Known sufficient       -> valid
-//!     Known insufficient     -> invalid
-//!     Unknown                -> cannot prove feasibility
+//! ```text
+//! Known sufficient       -> valid
+//! Known insufficient     -> invalid
+//! Unknown                -> cannot prove feasibility
+//! ```
 //!
 //! The caller may subsequently acquire better capability information and run
 //! validation again.
 //!
 //! Validation therefore never converts:
 //!
-//!     Unknown -> Unlimited
-//!     Unknown -> zero
+//! ```text
+//! Unknown -> Unlimited
+//! Unknown -> zero
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! NO RESOURCE RESERVATION
@@ -238,9 +260,11 @@
 //!
 //! Actual reservation/coordination belongs to:
 //!
-//!     quantum::resilience::coordination
-//!     runtime/execution
-//!     quantum::hardware
+//! ```text
+//! quantum::resilience::coordination
+//! runtime/execution
+//! quantum::hardware
+//! ```
 //!
 //! A caller requiring atomic "validate + reserve" semantics must perform that
 //! operation in the appropriate resource coordinator, not in this pure module.
@@ -251,8 +275,10 @@
 //!
 //! Designed for:
 //!
-//!     Rust 2021
-//!     Rust 1.97 / 1.97.1
+//! ```text
+//! Rust 2021
+//! Rust 1.97 / 1.97.1
+//! ```
 //!
 //! No `unsafe`.
 //!
@@ -262,7 +288,7 @@
 
 use core::fmt;
 
-use super::limits::{LimitSet, ResourceKind, ResourceViolation};
+use super::limits::{LimitSet, ResourceKind};
 use super::resource::{
     assess_resource, validate, validate_resource, ResourceAssessment, ResourceAvailability,
     ResourceDemand, ResourceValidation, ResourceValue,

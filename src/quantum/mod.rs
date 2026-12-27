@@ -278,7 +278,7 @@
 //!
 //! Its integration point is deliberately one module:
 //!
-//! ```rust
+//! ```text
 //! pub mod resilience;
 //! ```
 //!
@@ -675,6 +675,7 @@ pub mod algorithms;
 pub mod benchmarking;
 
 /// Quantum error correction and fault-tolerant mechanisms.
+#[cfg(feature = "full")]
 pub mod error_correction;
 
 /// Quantum language/external-format frontend and canonical-IR lowering.
@@ -688,6 +689,9 @@ pub mod ir;
 
 /// Quantum/hybrid memory and state-resource management.
 pub mod memory;
+
+/// Numerical helpers shared across the quantum subsystem.
+pub mod numeric;
 
 /// Backend-independent quantum optimization.
 pub mod optimization;
@@ -726,17 +730,18 @@ pub mod zqn;
 /// Example:
 ///
 /// ```rust
-/// use crate::quantum::prelude::{ir, resilience};
+/// use zamani_compiler::quantum::prelude::{ir, resilience};
 /// ```
 ///
 /// Canonical qubit identity remains available through:
 ///
 /// ```rust
-/// use crate::quantum::ir::qubit::QubitId;
+/// use zamani_compiler::quantum::ir::qubit::QubitId;
 /// ```
 pub mod prelude {
     pub use super::algorithms;
     pub use super::benchmarking;
+    #[cfg(feature = "full")]
     pub use super::error_correction;
     pub use super::frontend;
     pub use super::hardware;

@@ -191,9 +191,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 // =============================================================================
 
 /// Lifecycle/stability state of a hardware capability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CapabilityStatus {
     /// Fully supported and considered part of the stable backend contract.
+    #[default]
     Stable,
 
     /// Supported, but exposed as experimental by the backend/provider.
@@ -208,6 +209,7 @@ pub enum CapabilityStatus {
 
 impl CapabilityStatus {
     /// Stable serialized identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Stable => "stable",
@@ -218,34 +220,33 @@ impl CapabilityStatus {
     }
 
     /// Returns whether this status represents currently usable support.
+    #[must_use]
     pub const fn is_supported(self) -> bool {
         matches!(self, Self::Stable | Self::Experimental)
     }
 
     /// Returns whether the capability is stable.
+    #[must_use]
     pub const fn is_stable(self) -> bool {
         matches!(self, Self::Stable)
     }
 
     /// Returns whether the capability is experimental.
+    #[must_use]
     pub const fn is_experimental(self) -> bool {
         matches!(self, Self::Experimental)
     }
 
     /// Returns whether the capability is deprecated.
+    #[must_use]
     pub const fn is_deprecated(self) -> bool {
         matches!(self, Self::Deprecated)
     }
 
     /// Returns whether the capability is unavailable.
+    #[must_use]
     pub const fn is_unavailable(self) -> bool {
         matches!(self, Self::Unavailable)
-    }
-}
-
-impl Default for CapabilityStatus {
-    fn default() -> Self {
-        Self::Stable
     }
 }
 
@@ -361,6 +362,7 @@ pub enum CapabilityCategory {
 
 impl CapabilityCategory {
     /// Stable serialized identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Measurement => "measurement",
@@ -979,6 +981,11 @@ pub enum QuantumCapability {
 
 impl QuantumCapability {
     /// Stable serialized identifier.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Measurement => "measurement",
@@ -1156,6 +1163,11 @@ impl QuantumCapability {
     }
 
     /// Human-readable capability name.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::Measurement => "Measurement",
@@ -1333,6 +1345,11 @@ impl QuantumCapability {
     }
 
     /// Returns the capability category.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn category(self) -> CapabilityCategory {
         match self {
             Self::Measurement
@@ -1423,10 +1440,7 @@ impl QuantumCapability {
             | Self::ContinuousVariableOperations
             | Self::FockStateOperations
             | Self::GaussianOperations
-            | Self::NonGaussianOperations
-            | Self::PhotonNumberMeasurement
-            | Self::HomodyneMeasurement
-            | Self::HeterodyneMeasurement => CapabilityCategory::Photonic,
+            | Self::NonGaussianOperations => CapabilityCategory::Photonic,
 
             Self::LogicalQubits
             | Self::LogicalGates
@@ -1437,7 +1451,6 @@ impl QuantumCapability {
             | Self::FaultTolerantOperations
             | Self::TransversalOperations
             | Self::MagicStateSupport
-            | Self::LogicalReset
             | Self::LogicalErrorRates => CapabilityCategory::FaultTolerance,
 
             Self::NoiseModel
@@ -1518,6 +1531,7 @@ impl QuantumCapability {
     ///
     /// This is used by compatibility and execution policy layers to prevent
     /// accidental assumptions about powerful or provider-sensitive features.
+    #[must_use]
     pub const fn requires_explicit_opt_in(self) -> bool {
         matches!(
             self,
@@ -1623,19 +1637,19 @@ impl fmt::Display for CapabilityParseError {
             Self::Empty => write!(f, "capability identifier cannot be empty"),
 
             Self::InvalidIdentifier { value } => {
-                write!(f, "invalid capability identifier '{}'", value)
+                write!(f, "invalid capability identifier '{value}'")
             }
 
             Self::UnknownCapability { value } => {
-                write!(f, "unknown quantum capability '{}'", value)
+                write!(f, "unknown quantum capability '{value}'")
             }
 
             Self::UnknownCategory { value } => {
-                write!(f, "unknown capability category '{}'", value)
+                write!(f, "unknown capability category '{value}'")
             }
 
             Self::UnknownStatus { value } => {
-                write!(f, "unknown capability status '{}'", value)
+                write!(f, "unknown capability status '{value}'")
             }
         }
     }
@@ -1670,7 +1684,8 @@ pub struct CapabilityDescriptor {
 
 impl CapabilityDescriptor {
     /// Construct a stable capability descriptor.
-    pub fn stable(capability: QuantumCapability) -> Self {
+    #[must_use]
+    pub const fn stable(capability: QuantumCapability) -> Self {
         Self {
             capability,
             status: CapabilityStatus::Stable,
@@ -1680,7 +1695,8 @@ impl CapabilityDescriptor {
     }
 
     /// Construct an experimental capability descriptor.
-    pub fn experimental(capability: QuantumCapability) -> Self {
+    #[must_use]
+    pub const fn experimental(capability: QuantumCapability) -> Self {
         Self {
             capability,
             status: CapabilityStatus::Experimental,
@@ -1690,12 +1706,14 @@ impl CapabilityDescriptor {
     }
 
     /// Set a description.
+    #[must_use]
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
 
     /// Set an external non-secret identifier.
+    #[must_use]
     pub fn with_external_identifier(mut self, identifier: impl Into<String>) -> Self {
         self.external_identifier = Some(identifier.into());
         self
@@ -1703,7 +1721,8 @@ impl CapabilityDescriptor {
 
     /// Returns whether the descriptor currently represents supported
     /// capability.
-    pub fn is_supported(&self) -> bool {
+    #[must_use]
+    pub const fn is_supported(&self) -> bool {
         self.status.is_supported()
     }
 }
@@ -1714,9 +1733,10 @@ impl CapabilityDescriptor {
 
 /// Policy controlling which capability statuses are acceptable during
 /// compatibility checking.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CapabilityPolicy {
     /// Only stable capabilities satisfy requirements.
+    #[default]
     StableOnly,
 
     /// Stable and experimental capabilities satisfy requirements.
@@ -1732,14 +1752,9 @@ pub enum CapabilityPolicy {
     AllSupported,
 }
 
-impl Default for CapabilityPolicy {
-    fn default() -> Self {
-        Self::StableOnly
-    }
-}
-
 impl CapabilityPolicy {
     /// Determine whether a capability status satisfies this policy.
+    #[must_use]
     pub const fn accepts(self, status: CapabilityStatus) -> bool {
         match self {
             Self::StableOnly => matches!(status, CapabilityStatus::Stable),
@@ -1835,7 +1850,8 @@ impl Default for CapabilitySet {
 
 impl CapabilitySet {
     /// Construct an empty capability set.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             capabilities: BTreeMap::new(),
         }
@@ -1878,29 +1894,33 @@ impl CapabilitySet {
     }
 
     /// Returns whether a capability is present regardless of lifecycle status.
+    #[must_use]
     pub fn contains(&self, capability: QuantumCapability) -> bool {
         self.capabilities.contains_key(&capability)
     }
 
     /// Returns whether a capability satisfies the supplied policy.
+    #[must_use]
     pub fn supports(&self, capability: QuantumCapability, policy: CapabilityPolicy) -> bool {
         self.capabilities
             .get(&capability)
-            .map(|descriptor| policy.accepts(descriptor.status))
-            .unwrap_or(false)
+            .is_some_and(|descriptor| policy.accepts(descriptor.status))
     }
 
     /// Returns the descriptor for a capability.
+    #[must_use]
     pub fn descriptor(&self, capability: QuantumCapability) -> Option<&CapabilityDescriptor> {
         self.capabilities.get(&capability)
     }
 
     /// Return the number of advertised capabilities.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.capabilities.len()
     }
 
     /// Return whether the set contains no capabilities.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.capabilities.is_empty()
     }
@@ -1916,11 +1936,13 @@ impl CapabilitySet {
     }
 
     /// Return all capabilities in a deterministic set.
+    #[must_use]
     pub fn to_set(&self) -> BTreeSet<QuantumCapability> {
         self.capabilities.keys().copied().collect()
     }
 
     /// Return all capabilities in one category.
+    #[must_use]
     pub fn by_category(&self, category: CapabilityCategory) -> Vec<QuantumCapability> {
         self.capabilities
             .keys()
@@ -1930,6 +1952,7 @@ impl CapabilitySet {
     }
 
     /// Return all capabilities accepted by a policy.
+    #[must_use]
     pub fn supported(&self, policy: CapabilityPolicy) -> Vec<QuantumCapability> {
         self.capabilities
             .iter()
@@ -1940,6 +1963,7 @@ impl CapabilitySet {
     }
 
     /// Return all experimental capabilities.
+    #[must_use]
     pub fn experimental(&self) -> Vec<QuantumCapability> {
         self.capabilities
             .iter()
@@ -1950,6 +1974,7 @@ impl CapabilitySet {
     }
 
     /// Return all deprecated capabilities.
+    #[must_use]
     pub fn deprecated(&self) -> Vec<QuantumCapability> {
         self.capabilities
             .iter()
@@ -1960,6 +1985,7 @@ impl CapabilitySet {
     }
 
     /// Return all unavailable capabilities.
+    #[must_use]
     pub fn unavailable(&self) -> Vec<QuantumCapability> {
         self.capabilities
             .iter()
@@ -1970,6 +1996,7 @@ impl CapabilitySet {
     }
 
     /// Require every capability in `requirements`.
+    #[must_use]
     pub fn check(
         &self,
         requirements: &CapabilityRequirements,
@@ -2025,7 +2052,7 @@ impl CapabilitySet {
     /// The incoming descriptor replaces the existing descriptor for the same
     /// capability. This is intentionally explicit rather than silently
     /// combining lifecycle states.
-    pub fn merge(&mut self, other: &CapabilitySet) {
+    pub fn merge(&mut self, other: &Self) {
         for descriptor in other.capabilities.values() {
             self.insert_descriptor(descriptor.clone());
         }
@@ -2071,7 +2098,8 @@ impl Default for CapabilityRequirements {
 impl CapabilityRequirements {
     /// Construct empty requirements using the production-safe
     /// `StableOnly` policy.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             required: BTreeSet::new(),
             preferred: BTreeSet::new(),
@@ -2080,12 +2108,14 @@ impl CapabilityRequirements {
     }
 
     /// Require one capability.
+    #[must_use]
     pub fn require(mut self, capability: QuantumCapability) -> Self {
         self.required.insert(capability);
         self
     }
 
     /// Require multiple capabilities.
+    #[must_use]
     pub fn require_all<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = QuantumCapability>,
@@ -2095,12 +2125,14 @@ impl CapabilityRequirements {
     }
 
     /// Prefer one capability.
+    #[must_use]
     pub fn prefer(mut self, capability: QuantumCapability) -> Self {
         self.preferred.insert(capability);
         self
     }
 
     /// Prefer multiple capabilities.
+    #[must_use]
     pub fn prefer_all<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = QuantumCapability>,
@@ -2110,22 +2142,26 @@ impl CapabilityRequirements {
     }
 
     /// Set the capability acceptance policy.
-    pub fn with_policy(mut self, policy: CapabilityPolicy) -> Self {
+    #[must_use]
+    pub const fn with_policy(mut self, policy: CapabilityPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Returns whether no requirements exist.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.required.is_empty() && self.preferred.is_empty()
     }
 
     /// Returns whether a capability is mandatory.
+    #[must_use]
     pub fn requires(&self, capability: QuantumCapability) -> bool {
         self.required.contains(&capability)
     }
 
     /// Returns whether a capability is preferred.
+    #[must_use]
     pub fn prefers(&self, capability: QuantumCapability) -> bool {
         self.preferred.contains(&capability)
     }
@@ -2152,15 +2188,15 @@ impl fmt::Display for CapabilityWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PreferredUnavailable { capability } => {
-                write!(f, "preferred capability '{}' is unavailable", capability)
+                write!(f, "preferred capability '{capability}' is unavailable")
             }
 
             Self::ExplicitOptInRequired { capability } => {
-                write!(f, "capability '{}' requires explicit opt-in", capability)
+                write!(f, "capability '{capability}' requires explicit opt-in")
             }
 
             Self::DeprecatedCapability { capability } => {
-                write!(f, "capability '{}' is deprecated", capability)
+                write!(f, "capability '{capability}' is deprecated")
             }
         }
     }
@@ -2187,16 +2223,19 @@ pub struct CapabilityCheckResult {
 
 impl CapabilityCheckResult {
     /// Returns whether there is any incompatibility.
-    pub fn is_incompatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_incompatible(&self) -> bool {
         !self.compatible
     }
 
     /// Returns whether warnings were generated.
-    pub fn has_warnings(&self) -> bool {
+    #[must_use]
+    pub const fn has_warnings(&self) -> bool {
         !self.warnings.is_empty()
     }
 
     /// Returns the total number of blocking requirements.
+    #[must_use]
     pub fn blocking_count(&self) -> usize {
         self.missing.len() + self.rejected_status.len()
     }
@@ -2248,6 +2287,11 @@ pub enum CapabilityProfile {
 
 impl CapabilityProfile {
     /// Construct the baseline capabilities for this profile.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn capabilities(self) -> CapabilitySet {
         match self {
             Self::GateModel => CapabilitySet::from_capabilities([

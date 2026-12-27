@@ -281,10 +281,7 @@ impl fmt::Display for FeedbackError {
                 feedback_id,
                 reason,
             } => {
-                write!(
-                    f,
-                    "conflicting feedback for `{feedback_id}`: {reason}"
-                )
+                write!(f, "conflicting feedback for `{feedback_id}`: {reason}")
             }
             Self::ModelMismatch { reason } => {
                 write!(f, "feedback model mismatch: {reason}")
@@ -653,10 +650,7 @@ impl OutcomeValue {
     pub fn is_finite(&self) -> bool {
         match self {
             Self::Scalar(value) => value.is_finite(),
-            Self::Boolean(_)
-            | Self::Category(_)
-            | Self::Integer(_)
-            | Self::Unsigned(_) => true,
+            Self::Boolean(_) | Self::Category(_) | Self::Integer(_) | Self::Unsigned(_) => true,
         }
     }
 }
@@ -1249,8 +1243,7 @@ impl FeedbackSink for InMemoryFeedbackSink {
 
                 return Err(FeedbackError::Conflict {
                     feedback_id: id,
-                    reason: "same quarantined feedback ID has a different fingerprint"
-                        .to_owned(),
+                    reason: "same quarantined feedback ID has a different fingerprint".to_owned(),
                 });
             }
 
@@ -1260,8 +1253,7 @@ impl FeedbackSink for InMemoryFeedbackSink {
     }
 
     fn contains(&self, feedback_id: &FeedbackId) -> FeedbackResult<bool> {
-        Ok(self.records.contains_key(feedback_id)
-            || self.quarantined.contains_key(feedback_id))
+        Ok(self.records.contains_key(feedback_id) || self.quarantined.contains_key(feedback_id))
     }
 }
 
@@ -1549,11 +1541,7 @@ mod tests {
     }
 
     fn outcome() -> ObservedOutcome {
-        ObservedOutcome::new(
-            "failure",
-            OutcomeValue::Boolean(false),
-        )
-        .expect("valid outcome")
+        ObservedOutcome::new("failure", OutcomeValue::Boolean(false)).expect("valid outcome")
     }
 
     fn trusted_record() -> FeedbackRecord {
@@ -1572,14 +1560,8 @@ mod tests {
         let record = trusted_record();
 
         assert!(record.is_trusted());
-        assert_eq!(
-            record.verification_status,
-            VerificationStatus::Verified
-        );
-        assert_eq!(
-            record.eligibility,
-            FeedbackEligibility::Eligible
-        );
+        assert_eq!(record.verification_status, VerificationStatus::Verified);
+        assert_eq!(record.eligibility, FeedbackEligibility::Eligible);
     }
 
     #[test]
@@ -1644,10 +1626,7 @@ mod tests {
         .expect("valid pending feedback");
 
         assert!(!record.is_trusted());
-        assert_eq!(
-            record.eligibility,
-            FeedbackEligibility::PendingVerification
-        );
+        assert_eq!(record.eligibility, FeedbackEligibility::PendingVerification);
     }
 
     #[test]
@@ -1677,11 +1656,7 @@ mod tests {
         let mut record = trusted_record();
 
         record.outcomes.push(
-            ObservedOutcome::new(
-                "failure",
-                OutcomeValue::Boolean(true),
-            )
-            .expect("valid outcome"),
+            ObservedOutcome::new("failure", OutcomeValue::Boolean(true)).expect("valid outcome"),
         );
 
         assert!(matches!(
@@ -1692,15 +1667,9 @@ mod tests {
 
     #[test]
     fn non_finite_scalar_is_rejected() {
-        let result = ObservedOutcome::new(
-            "fidelity",
-            OutcomeValue::Scalar(f64::NAN),
-        );
+        let result = ObservedOutcome::new("fidelity", OutcomeValue::Scalar(f64::NAN));
 
-        assert!(matches!(
-            result,
-            Err(FeedbackError::InvalidField { .. })
-        ));
+        assert!(matches!(result, Err(FeedbackError::InvalidField { .. })));
     }
 
     #[test]
@@ -1710,10 +1679,8 @@ mod tests {
         let first = trusted_record();
 
         let mut second = trusted_record();
-        second.feedback_id =
-            FeedbackId::new("feedback-2").expect("valid feedback ID");
-        second.fingerprint =
-            FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
+        second.feedback_id = FeedbackId::new("feedback-2").expect("valid feedback ID");
+        second.fingerprint = FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
 
         let result = collector
             .submit_batch(vec![first, second])
@@ -1729,14 +1696,11 @@ mod tests {
         let first = trusted_record();
 
         let mut second = trusted_record();
-        second.feedback_id =
-            FeedbackId::new("feedback-2").expect("valid feedback ID");
-        second.fingerprint =
-            FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
+        second.feedback_id = FeedbackId::new("feedback-2").expect("valid feedback ID");
+        second.fingerprint = FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
         second.strategy_identity = Some("reroute".to_owned());
 
-        let statistics =
-            FeedbackStatistics::from_records([&first, &second]);
+        let statistics = FeedbackStatistics::from_records([&first, &second]);
 
         assert_eq!(statistics.trusted_records, 2);
         assert_eq!(statistics.verified_records, 2);
@@ -1748,8 +1712,7 @@ mod tests {
     #[test]
     fn prediction_and_provenance_must_reference_same_prediction() {
         let mut provenance = provenance();
-        provenance.prediction_id =
-            PredictionId::new("different").expect("valid ID");
+        provenance.prediction_id = PredictionId::new("different").expect("valid ID");
 
         let result = verified_feedback(
             FeedbackId::new("feedback-1").expect("valid ID"),

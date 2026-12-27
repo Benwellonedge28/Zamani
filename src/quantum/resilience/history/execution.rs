@@ -8,29 +8,31 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani program
-//!          |
-//!          v
-//!     Canonical Quantum IR
-//!          |
-//!          v
-//!     compilation / routing / scheduling
-//!          |
-//!          v
-//!     execution runtime / hardware HAL
-//!          |
-//!          +--------------------+
-//!          |                    |
-//!          v                    v
-//!      observations          result
-//!          |                    |
-//!          +---------+----------+
-//!                    |
-//!                    v
-//!             verification
-//!                    |
-//!                    v
-//!          history::execution
+//! ```text
+//! Zamani program
+//!      |
+//!      v
+//! Canonical Quantum IR
+//!      |
+//!      v
+//! compilation / routing / scheduling
+//!      |
+//!      v
+//! execution runtime / hardware HAL
+//!      |
+//!      +--------------------+
+//!      |                    |
+//!      v                    v
+//!  observations          result
+//!      |                    |
+//!      +---------+----------+
+//!                |
+//!                v
+//!         verification
+//!                |
+//!                v
+//!      history::execution
+//! ```
 //!
 //! This module records what happened during an execution.
 //!
@@ -338,8 +340,8 @@
 use core::fmt;
 use std::sync::Arc;
 
-use super::super::errors::codes::ResilienceErrorCode;
 use super::super::model::incident::IncidentId;
+use crate::quantum::resilience::errors::codes::ResilienceErrorCode;
 
 // =============================================================================
 // Stable execution sequence

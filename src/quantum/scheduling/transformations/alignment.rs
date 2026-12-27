@@ -1080,12 +1080,12 @@ impl AlignmentTransformConfig {
 
 /// Result of transforming a collection of scheduled operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AlignmentTransformResult {
+pub struct AlignmentTransformReport {
     operations: Vec<ScheduledOperation>,
     statistics: AlignmentTransformStatistics,
 }
 
-impl AlignmentTransformResult {
+impl AlignmentTransformReport {
     /// Creates a collection result.
     fn new(operations: Vec<ScheduledOperation>, statistics: AlignmentTransformStatistics) -> Self {
         Self {
@@ -1236,7 +1236,7 @@ impl AlignmentTransformer {
         &self,
         operations: I,
         rule: &AlignmentRule,
-    ) -> AlignmentTransformResult
+    ) -> AlignmentTransformReport
     where
         I: IntoIterator<Item = ScheduledOperation>,
     {
@@ -1273,7 +1273,7 @@ impl AlignmentTransformer {
             output.push(aligned.into_operation());
         }
 
-        Ok(AlignmentTransformResult::new(output, statistics))
+        Ok(AlignmentTransformReport::new(output, statistics))
     }
 
     // =========================================================================
@@ -1528,7 +1528,7 @@ pub fn align_operation(
 /// Applies an alignment rule to a collection of scheduled operations.
 ///
 /// The input order is preserved.
-pub fn align_operations<I>(operations: I, rule: &AlignmentRule) -> AlignmentTransformResult
+pub fn align_operations<I>(operations: I, rule: &AlignmentRule) -> AlignmentTransformReport
 where
     I: IntoIterator<Item = ScheduledOperation>,
 {

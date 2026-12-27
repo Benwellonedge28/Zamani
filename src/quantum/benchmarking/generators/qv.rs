@@ -80,13 +80,7 @@ use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 
 use crate::quantum::ir::{
-    CircuitId,
-    Gate,
-    GateKind,
-    Parameter,
-    QubitId,
-    QuantumCircuit,
-    QuantumIrLimits,
+    CircuitId, Gate, GateKind, Parameter, QuantumCircuit, QuantumIrLimits, QubitId,
 };
 
 /// Stable generator implementation identifier.
@@ -117,36 +111,19 @@ pub enum QuantumVolumeGenerationError {
 
     InvalidDepth,
 
-    QubitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { requested: usize, maximum: usize },
 
-    DepthLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    DepthLimitExceeded { requested: usize, maximum: usize },
 
     InvalidCircuitCount,
 
-    CircuitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    CircuitLimitExceeded { requested: usize, maximum: usize },
 
-    CircuitIndexOutOfRange {
-        index: usize,
-        count: usize,
-    },
+    CircuitIndexOutOfRange { index: usize, count: usize },
 
-    OperationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { requested: usize, maximum: usize },
 
-    ArithmeticOverflow {
-        calculation: &'static str,
-    },
+    ArithmeticOverflow { calculation: &'static str },
 
     NonFiniteParameter,
 
@@ -154,16 +131,10 @@ pub enum QuantumVolumeGenerationError {
 }
 
 impl fmt::Display for QuantumVolumeGenerationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubitCount => {
-                write!(
-                    f,
-                    "Quantum Volume requires at least one logical qubit"
-                )
+                write!(f, "Quantum Volume requires at least one logical qubit")
             }
 
             Self::InvalidDepth => {
@@ -173,20 +144,14 @@ impl fmt::Display for QuantumVolumeGenerationError {
                 )
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "Quantum Volume width {requested} exceeds generator limit {maximum}"
                 )
             }
 
-            Self::DepthLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DepthLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "Quantum Volume depth {requested} exceeds generator limit {maximum}"
@@ -194,63 +159,40 @@ impl fmt::Display for QuantumVolumeGenerationError {
             }
 
             Self::InvalidCircuitCount => {
-                write!(
-                    f,
-                    "Quantum Volume circuit count must be greater than zero"
-                )
+                write!(f, "Quantum Volume circuit count must be greater than zero")
             }
 
-            Self::CircuitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "Quantum Volume circuit count {requested} exceeds generator limit {maximum}"
                 )
             }
 
-            Self::CircuitIndexOutOfRange {
-                index,
-                count,
-            } => {
+            Self::CircuitIndexOutOfRange { index, count } => {
                 write!(
                     f,
                     "Quantum Volume circuit index {index} is outside circuit count {count}"
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "generated operation count {requested} exceeds generator limit {maximum}"
                 )
             }
 
-            Self::ArithmeticOverflow {
-                calculation,
-            } => {
-                write!(
-                    f,
-                    "arithmetic overflow while calculating {calculation}"
-                )
+            Self::ArithmeticOverflow { calculation } => {
+                write!(f, "arithmetic overflow while calculating {calculation}")
             }
 
             Self::NonFiniteParameter => {
-                write!(
-                    f,
-                    "generated quantum gate parameter was not finite"
-                )
+                write!(f, "generated quantum gate parameter was not finite")
             }
 
             Self::InvalidCircuit(message) => {
-                write!(
-                    f,
-                    "generated Quantum IR circuit is invalid: {message}"
-                )
+                write!(f, "generated Quantum IR circuit is invalid: {message}")
             }
         }
     }
@@ -315,43 +257,33 @@ impl Default for QuantumVolumeGeneratorLimits {
 
 impl QuantumVolumeGeneratorLimits {
     /// Validates the limit configuration itself.
-    pub fn validate(
-        self,
-    ) -> Result<(), QuantumVolumeGenerationError> {
+    pub fn validate(self) -> Result<(), QuantumVolumeGenerationError> {
         if self.max_qubits == 0 {
-            return Err(
-                QuantumVolumeGenerationError::QubitLimitExceeded {
-                    requested: 1,
-                    maximum: 0,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::QubitLimitExceeded {
+                requested: 1,
+                maximum: 0,
+            });
         }
 
         if self.max_depth == 0 {
-            return Err(
-                QuantumVolumeGenerationError::DepthLimitExceeded {
-                    requested: 1,
-                    maximum: 0,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::DepthLimitExceeded {
+                requested: 1,
+                maximum: 0,
+            });
         }
 
         if self.max_operations == 0 {
-            return Err(
-                QuantumVolumeGenerationError::OperationLimitExceeded {
-                    requested: 1,
-                    maximum: 0,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::OperationLimitExceeded {
+                requested: 1,
+                maximum: 0,
+            });
         }
 
         if self.max_circuits == 0 {
-            return Err(
-                QuantumVolumeGenerationError::CircuitLimitExceeded {
-                    requested: 1,
-                    maximum: 0,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::CircuitLimitExceeded {
+                requested: 1,
+                maximum: 0,
+            });
         }
 
         Ok(())
@@ -397,30 +329,20 @@ pub struct QuantumVolumeCircuit {
 
 impl QuantumVolumeCircuit {
     /// Returns the stable ensemble identifier.
-    pub const fn ensemble_id(
-        &self,
-    ) -> &'static str {
+    pub const fn ensemble_id(&self) -> &'static str {
         self.ensemble.id()
     }
 
     /// Returns the logical circuit identity.
-    pub const fn circuit_id(
-        &self,
-    ) -> CircuitId {
+    pub const fn circuit_id(&self) -> CircuitId {
         self.circuit.id()
     }
 
     /// Validates the generated circuit against canonical Quantum IR.
-    pub fn validate(
-        &self,
-    ) -> Result<(), QuantumVolumeGenerationError> {
+    pub fn validate(&self) -> Result<(), QuantumVolumeGenerationError> {
         self.circuit
             .validate()
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))
     }
 }
 
@@ -474,23 +396,16 @@ impl QuantumVolumeGenerator {
     ) -> Result<Self, QuantumVolumeGenerationError> {
         limits.validate()?;
 
-        Ok(Self {
-            limits,
-            ensemble,
-        })
+        Ok(Self { limits, ensemble })
     }
 
     /// Returns configured resource limits.
-    pub const fn limits(
-        &self,
-    ) -> QuantumVolumeGeneratorLimits {
+    pub const fn limits(&self) -> QuantumVolumeGeneratorLimits {
         self.limits
     }
 
     /// Returns the configured ensemble.
-    pub const fn ensemble(
-        &self,
-    ) -> QuantumVolumeEnsemble {
+    pub const fn ensemble(&self) -> QuantumVolumeEnsemble {
         self.ensemble
     }
 
@@ -504,82 +419,58 @@ impl QuantumVolumeGenerator {
         self.limits.validate()?;
 
         if width == 0 {
-            return Err(
-                QuantumVolumeGenerationError::InvalidQubitCount
-            );
+            return Err(QuantumVolumeGenerationError::InvalidQubitCount);
         }
 
         if depth == 0 {
-            return Err(
-                QuantumVolumeGenerationError::InvalidDepth
-            );
+            return Err(QuantumVolumeGenerationError::InvalidDepth);
         }
 
         if width > self.limits.max_qubits {
-            return Err(
-                QuantumVolumeGenerationError::QubitLimitExceeded {
-                    requested: width,
-                    maximum: self.limits.max_qubits,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::QubitLimitExceeded {
+                requested: width,
+                maximum: self.limits.max_qubits,
+            });
         }
 
         if depth > self.limits.max_depth {
-            return Err(
-                QuantumVolumeGenerationError::DepthLimitExceeded {
-                    requested: depth,
-                    maximum: self.limits.max_depth,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::DepthLimitExceeded {
+                requested: depth,
+                maximum: self.limits.max_depth,
+            });
         }
 
         if circuit_count == 0 {
-            return Err(
-                QuantumVolumeGenerationError::InvalidCircuitCount
-            );
+            return Err(QuantumVolumeGenerationError::InvalidCircuitCount);
         }
 
         if circuit_count > self.limits.max_circuits {
-            return Err(
-                QuantumVolumeGenerationError::CircuitLimitExceeded {
-                    requested: circuit_count,
-                    maximum: self.limits.max_circuits,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::CircuitLimitExceeded {
+                requested: circuit_count,
+                maximum: self.limits.max_circuits,
+            });
         }
 
-        let estimated =
-            Self::estimate_operations(width, depth)?;
+        let estimated = Self::estimate_operations(width, depth)?;
 
         if estimated > self.limits.max_operations {
-            return Err(
-                QuantumVolumeGenerationError::OperationLimitExceeded {
-                    requested: estimated,
-                    maximum: self.limits.max_operations,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::OperationLimitExceeded {
+                requested: estimated,
+                maximum: self.limits.max_operations,
+            });
         }
 
         // Ensure the current production IR policy can represent the
         // generated circuit before allocating it.
-        let ir_limits =
-            QuantumIrLimits::production();
+        let ir_limits = QuantumIrLimits::production();
 
         ir_limits
             .check_qubits(width)
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         ir_limits
             .check_operations(estimated)
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         Ok(())
     }
@@ -597,49 +488,33 @@ impl QuantumVolumeGenerator {
         depth: usize,
     ) -> Result<usize, QuantumVolumeGenerationError> {
         if width == 0 {
-            return Err(
-                QuantumVolumeGenerationError::InvalidQubitCount
-            );
+            return Err(QuantumVolumeGenerationError::InvalidQubitCount);
         }
 
         if depth == 0 {
-            return Err(
-                QuantumVolumeGenerationError::InvalidDepth
-            );
+            return Err(QuantumVolumeGenerationError::InvalidDepth);
         }
 
         let single_qubit_ops = width
             .checked_mul(2)
-            .and_then(|value| {
-                value.checked_mul(depth)
-            })
-            .ok_or(
-                QuantumVolumeGenerationError::ArithmeticOverflow {
-                    calculation:
-                        "QV single-qubit operation count",
-                },
-            )?;
+            .and_then(|value| value.checked_mul(depth))
+            .ok_or(QuantumVolumeGenerationError::ArithmeticOverflow {
+                calculation: "QV single-qubit operation count",
+            })?;
 
-        let pair_count =
-            width / 2;
+        let pair_count = width / 2;
 
-        let entangling_ops = pair_count
-            .checked_mul(depth)
-            .ok_or(
-                QuantumVolumeGenerationError::ArithmeticOverflow {
-                    calculation:
-                        "QV entangling operation count",
-                },
-            )?;
+        let entangling_ops = pair_count.checked_mul(depth).ok_or(
+            QuantumVolumeGenerationError::ArithmeticOverflow {
+                calculation: "QV entangling operation count",
+            },
+        )?;
 
-        single_qubit_ops
-            .checked_add(entangling_ops)
-            .ok_or(
-                QuantumVolumeGenerationError::ArithmeticOverflow {
-                    calculation:
-                        "QV total operation count",
-                },
-            )
+        single_qubit_ops.checked_add(entangling_ops).ok_or(
+            QuantumVolumeGenerationError::ArithmeticOverflow {
+                calculation: "QV total operation count",
+            },
+        )
     }
 
     /// Generates one deterministic QV circuit.
@@ -650,176 +525,80 @@ impl QuantumVolumeGenerator {
         seed: u64,
         circuit_index: usize,
         circuit_count: usize,
-    ) -> Result<
-        QuantumVolumeCircuit,
-        QuantumVolumeGenerationError,
-    > {
-        self.validate_experiment(
-            width,
-            depth,
-            circuit_count,
-        )?;
+    ) -> Result<QuantumVolumeCircuit, QuantumVolumeGenerationError> {
+        self.validate_experiment(width, depth, circuit_count)?;
 
         if circuit_index >= circuit_count {
-            return Err(
-                QuantumVolumeGenerationError::CircuitIndexOutOfRange {
-                    index: circuit_index,
-                    count: circuit_count,
-                },
-            );
+            return Err(QuantumVolumeGenerationError::CircuitIndexOutOfRange {
+                index: circuit_index,
+                count: circuit_count,
+            });
         }
 
-        let operation_count =
-            Self::estimate_operations(
-                width,
-                depth,
-            )?;
+        let operation_count = Self::estimate_operations(width, depth)?;
 
-        let circuit_id =
-            derive_circuit_id(
-                seed,
-                circuit_index,
-                width,
-                depth,
-            );
+        let circuit_id = derive_circuit_id(seed, circuit_index, width, depth);
 
         let mut circuit =
-            QuantumCircuit::with_identity(
-                circuit_id,
-                width,
-                0,
-                QuantumIrLimits::production(),
-            )
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            QuantumCircuit::with_identity(circuit_id, width, 0, QuantumIrLimits::production())
+                .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         circuit
-            .set_name(Some(format!(
-                "zamani-qv-{width}x{depth}-{circuit_index}"
-            )))
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            .set_name(Some(format!("zamani-qv-{width}x{depth}-{circuit_index}")))
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         circuit
-            .set_source(Some(format!(
-                "{GENERATOR_ID}:{}",
-                self.ensemble.id()
-            )))
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            .set_source(Some(format!("{GENERATOR_ID}:{}", self.ensemble.id())))
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
-        let mut rng =
-            circuit_rng(
-                seed,
-                circuit_index,
-                width,
-                depth,
-            );
+        let mut rng = circuit_rng(seed, circuit_index, width, depth);
 
-        let mut two_qubit_blocks =
-            0usize;
+        let mut two_qubit_blocks = 0usize;
 
         for _layer in 0..depth {
-            let permutation =
-                random_permutation(
-                    width,
-                    &mut rng,
-                );
+            let permutation = random_permutation(width, &mut rng);
 
-            for pair_start
-                in (0..width).step_by(2)
-            {
-                let first =
-                    permutation[pair_start];
+            for pair_start in (0..width).step_by(2) {
+                let first = permutation[pair_start];
 
                 if pair_start + 1 < width {
-                    let second =
-                        permutation[pair_start + 1];
+                    let second = permutation[pair_start + 1];
 
-                    append_random_u3(
-                        &mut circuit,
-                        first,
-                        &mut rng,
+                    append_random_u3(&mut circuit, first, &mut rng)?;
+
+                    append_random_u3(&mut circuit, second, &mut rng)?;
+
+                    append_cx(&mut circuit, first, second)?;
+
+                    append_random_u3(&mut circuit, first, &mut rng)?;
+
+                    append_random_u3(&mut circuit, second, &mut rng)?;
+
+                    two_qubit_blocks = two_qubit_blocks.checked_add(1).ok_or(
+                        QuantumVolumeGenerationError::ArithmeticOverflow {
+                            calculation: "QV two-qubit block count",
+                        },
                     )?;
-
-                    append_random_u3(
-                        &mut circuit,
-                        second,
-                        &mut rng,
-                    )?;
-
-                    append_cx(
-                        &mut circuit,
-                        first,
-                        second,
-                    )?;
-
-                    append_random_u3(
-                        &mut circuit,
-                        first,
-                        &mut rng,
-                    )?;
-
-                    append_random_u3(
-                        &mut circuit,
-                        second,
-                        &mut rng,
-                    )?;
-
-                    two_qubit_blocks =
-                        two_qubit_blocks
-                            .checked_add(1)
-                            .ok_or(
-                                QuantumVolumeGenerationError::ArithmeticOverflow {
-                                    calculation:
-                                        "QV two-qubit block count",
-                                },
-                            )?;
                 } else {
                     // Odd-width layers have one unpaired logical qubit.
-                    append_random_u3(
-                        &mut circuit,
-                        first,
-                        &mut rng,
-                    )?;
+                    append_random_u3(&mut circuit, first, &mut rng)?;
 
-                    append_random_u3(
-                        &mut circuit,
-                        first,
-                        &mut rng,
-                    )?;
+                    append_random_u3(&mut circuit, first, &mut rng)?;
                 }
             }
         }
 
         if circuit.len() != operation_count {
-            return Err(
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    format!(
-                        "generator emitted {} operations but resource model predicted {}",
-                        circuit.len(),
-                        operation_count
-                    ),
-                ),
-            );
+            return Err(QuantumVolumeGenerationError::InvalidCircuit(format!(
+                "generator emitted {} operations but resource model predicted {}",
+                circuit.len(),
+                operation_count
+            )));
         }
 
         circuit
             .validate()
-            .map_err(|error| {
-                QuantumVolumeGenerationError::InvalidCircuit(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
         Ok(QuantumVolumeCircuit {
             circuit,
@@ -828,8 +607,7 @@ impl QuantumVolumeGenerator {
             circuit_index,
             seed,
             generator_id: GENERATOR_ID,
-            generator_version:
-                GENERATOR_VERSION,
+            generator_version: GENERATOR_VERSION,
             ensemble: self.ensemble,
             two_qubit_blocks,
             operation_count,
@@ -847,31 +625,13 @@ impl QuantumVolumeGenerator {
         depth: usize,
         seed: u64,
         circuit_count: usize,
-    ) -> Result<
-        Vec<QuantumVolumeCircuit>,
-        QuantumVolumeGenerationError,
-    > {
-        self.validate_experiment(
-            width,
-            depth,
-            circuit_count,
-        )?;
+    ) -> Result<Vec<QuantumVolumeCircuit>, QuantumVolumeGenerationError> {
+        self.validate_experiment(width, depth, circuit_count)?;
 
-        let mut circuits =
-            Vec::with_capacity(circuit_count);
+        let mut circuits = Vec::with_capacity(circuit_count);
 
-        for circuit_index
-            in 0..circuit_count
-        {
-            circuits.push(
-                self.generate(
-                    width,
-                    depth,
-                    seed,
-                    circuit_index,
-                    circuit_count,
-                )?,
-            );
+        for circuit_index in 0..circuit_count {
+            circuits.push(self.generate(width, depth, seed, circuit_index, circuit_count)?);
         }
 
         Ok(circuits)
@@ -879,37 +639,16 @@ impl QuantumVolumeGenerator {
 }
 
 /// Creates the deterministic RNG stream for one QV circuit.
-fn circuit_rng(
-    seed: u64,
-    circuit_index: usize,
-    width: usize,
-    depth: usize,
-) -> StdRng {
-    let mut material =
-        [0u8; 32];
+fn circuit_rng(seed: u64, circuit_index: usize, width: usize, depth: usize) -> StdRng {
+    let mut material = [0u8; 32];
 
-    material[0..8]
-        .copy_from_slice(
-            &seed.to_le_bytes(),
-        );
+    material[0..8].copy_from_slice(&seed.to_le_bytes());
 
-    material[8..16]
-        .copy_from_slice(
-            &(circuit_index as u64)
-                .to_le_bytes(),
-        );
+    material[8..16].copy_from_slice(&(circuit_index as u64).to_le_bytes());
 
-    material[16..24]
-        .copy_from_slice(
-            &(width as u64)
-                .to_le_bytes(),
-        );
+    material[16..24].copy_from_slice(&(width as u64).to_le_bytes());
 
-    material[24..32]
-        .copy_from_slice(
-            &(depth as u64)
-                .to_le_bytes(),
-        );
+    material[24..32].copy_from_slice(&(depth as u64).to_le_bytes());
 
     StdRng::from_seed(material)
 }
@@ -917,34 +656,16 @@ fn circuit_rng(
 /// Derives a stable circuit identity without a global counter.
 ///
 /// This is an identity derivation primitive, not a cryptographic hash.
-fn derive_circuit_id(
-    seed: u64,
-    index: usize,
-    width: usize,
-    depth: usize,
-) -> CircuitId {
-    let mut x =
-        seed
-            ^ (index as u64)
-                .wrapping_mul(
-                    0x9E37_79B9_7F4A_7C15,
-                )
-            ^ (width as u64)
-                .rotate_left(17)
-            ^ (depth as u64)
-                .rotate_left(31)
-            ^ (GENERATOR_VERSION as u64)
-                .rotate_left(47);
+fn derive_circuit_id(seed: u64, index: usize, width: usize, depth: usize) -> CircuitId {
+    let mut x = seed
+        ^ (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (width as u64).rotate_left(17)
+        ^ (depth as u64).rotate_left(31)
+        ^ (GENERATOR_VERSION as u64).rotate_left(47);
 
-    x = (x ^ (x >> 30))
-        .wrapping_mul(
-            0xBF58_476D_1CE4_E5B9,
-        );
+    x = (x ^ (x >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    x = (x ^ (x >> 27))
-        .wrapping_mul(
-            0x94D0_49BB_1331_11EB,
-        );
+    x = (x ^ (x >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     x ^= x >> 31;
 
@@ -952,17 +673,11 @@ fn derive_circuit_id(
 }
 
 /// Generates a Fisher-Yates permutation using the circuit-local RNG.
-fn random_permutation(
-    width: usize,
-    rng: &mut StdRng,
-) -> Vec<usize> {
-    let mut permutation:
-        Vec<usize> =
-        (0..width).collect();
+fn random_permutation(width: usize, rng: &mut StdRng) -> Vec<usize> {
+    let mut permutation: Vec<usize> = (0..width).collect();
 
     for i in (1..width).rev() {
-        let j =
-            rng.gen_range(0..=i);
+        let j = rng.gen_range(0..=i);
 
         permutation.swap(i, j);
     }
@@ -979,37 +694,13 @@ fn append_random_u3(
     qubit: usize,
     rng: &mut StdRng,
 ) -> Result<(), QuantumVolumeGenerationError> {
-    let theta =
-        rng.gen_range(
-            0.0..std::f64::consts::PI,
-        );
+    let theta = rng.gen_range(0.0..std::f64::consts::PI);
 
-    let phi =
-        rng.gen_range(
-            0.0..(
-                2.0
-                    * std::f64::consts::PI
-            ),
-        );
+    let phi = rng.gen_range(0.0..(2.0 * std::f64::consts::PI));
 
-    let lambda =
-        rng.gen_range(
-            0.0..(
-                2.0
-                    * std::f64::consts::PI
-            ),
-        );
+    let lambda = rng.gen_range(0.0..(2.0 * std::f64::consts::PI));
 
-    append_gate(
-        circuit,
-        GateKind::U3,
-        vec![qubit],
-        vec![
-            theta,
-            phi,
-            lambda,
-        ],
-    )
+    append_gate(circuit, GateKind::U3, vec![qubit], vec![theta, phi, lambda])
 }
 
 /// Appends a logical CNOT to the canonical IR.
@@ -1018,15 +709,7 @@ fn append_cx(
     control: usize,
     target: usize,
 ) -> Result<(), QuantumVolumeGenerationError> {
-    append_gate(
-        circuit,
-        GateKind::CX,
-        vec![
-            control,
-            target,
-        ],
-        Vec::new(),
-    )
+    append_gate(circuit, GateKind::CX, vec![control, target], Vec::new())
 }
 
 /// Constructs and appends one validated canonical IR gate.
@@ -1036,54 +719,27 @@ fn append_gate(
     qubits: Vec<usize>,
     parameter_values: Vec<f64>,
 ) -> Result<(), QuantumVolumeGenerationError> {
-    let mut parameters =
-        Vec::with_capacity(
-            parameter_values.len(),
-        );
+    let mut parameters = Vec::with_capacity(parameter_values.len());
 
     for value in parameter_values {
         if !value.is_finite() {
-            return Err(
-                QuantumVolumeGenerationError::NonFiniteParameter
-            );
+            return Err(QuantumVolumeGenerationError::NonFiniteParameter);
         }
 
-        let parameter =
-            Parameter::constant(value)
-                .map_err(|_| {
-                    QuantumVolumeGenerationError::NonFiniteParameter
-                })?;
+        let parameter = Parameter::constant(value)
+            .map_err(|_| QuantumVolumeGenerationError::NonFiniteParameter)?;
 
         parameters.push(parameter);
     }
 
-    let qubits =
-        qubits
-            .into_iter()
-            .map(QubitId::new)
-            .collect();
+    let qubits = qubits.into_iter().map(QubitId::new).collect();
 
-    let gate =
-        Gate::new(
-            kind,
-            qubits,
-            parameters,
-            None,
-            None,
-        )
-        .map_err(|error| {
-            QuantumVolumeGenerationError::InvalidCircuit(
-                error.to_string(),
-            )
-        })?;
+    let gate = Gate::new(kind, qubits, parameters, None, None)
+        .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            QuantumVolumeGenerationError::InvalidCircuit(
-                error.to_string(),
-            )
-        })
+        .map_err(|error| QuantumVolumeGenerationError::InvalidCircuit(error.to_string()))
 }
 
 #[cfg(test)]
@@ -1092,58 +748,33 @@ mod tests {
 
     #[test]
     fn default_limits_are_valid() {
-        assert!(
-            QuantumVolumeGeneratorLimits::default()
-                .validate()
-                .is_ok()
-        );
+        assert!(QuantumVolumeGeneratorLimits::default().validate().is_ok());
     }
 
     #[test]
     fn rejects_zero_width() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
         assert_eq!(
-            generator.validate_experiment(
-                0,
-                4,
-                1,
-            ),
-            Err(
-                QuantumVolumeGenerationError
-                    ::InvalidQubitCount
-            )
+            generator.validate_experiment(0, 4, 1,),
+            Err(QuantumVolumeGenerationError::InvalidQubitCount)
         );
     }
 
     #[test]
     fn rejects_zero_depth() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
         assert_eq!(
-            generator.validate_experiment(
-                4,
-                0,
-                1,
-            ),
-            Err(
-                QuantumVolumeGenerationError
-                    ::InvalidDepth
-            )
+            generator.validate_experiment(4, 0, 1,),
+            Err(QuantumVolumeGenerationError::InvalidDepth)
         );
     }
 
     #[test]
     fn operation_estimate_matches_even_width_generation() {
         assert_eq!(
-            QuantumVolumeGenerator
-                ::estimate_operations(
-                    4,
-                    3,
-                )
-                .unwrap(),
+            QuantumVolumeGenerator::estimate_operations(4, 3,).unwrap(),
             30
         );
     }
@@ -1151,326 +782,136 @@ mod tests {
     #[test]
     fn operation_estimate_matches_odd_width_generation() {
         assert_eq!(
-            QuantumVolumeGenerator
-                ::estimate_operations(
-                    5,
-                    3,
-                )
-                .unwrap(),
+            QuantumVolumeGenerator::estimate_operations(5, 3,).unwrap(),
             36
         );
     }
 
     #[test]
     fn same_seed_and_identity_produce_identical_circuits() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let left =
-            generator
-                .generate(
-                    4,
-                    4,
-                    42,
-                    0,
-                    8,
-                )
-                .unwrap();
+        let left = generator.generate(4, 4, 42, 0, 8).unwrap();
 
-        let right =
-            generator
-                .generate(
-                    4,
-                    4,
-                    42,
-                    0,
-                    8,
-                )
-                .unwrap();
+        let right = generator.generate(4, 4, 42, 0, 8).unwrap();
 
-        assert_eq!(
-            left.circuit,
-            right.circuit
-        );
+        assert_eq!(left.circuit, right.circuit);
 
-        assert_eq!(
-            left.circuit_id(),
-            right.circuit_id()
-        );
+        assert_eq!(left.circuit_id(), right.circuit_id());
 
-        assert_eq!(
-            left.operation_count,
-            right.operation_count
-        );
+        assert_eq!(left.operation_count, right.operation_count);
     }
 
     #[test]
     fn circuit_index_is_part_of_reproducible_stream() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let first =
-            generator
-                .generate(
-                    4,
-                    4,
-                    42,
-                    0,
-                    8,
-                )
-                .unwrap();
+        let first = generator.generate(4, 4, 42, 0, 8).unwrap();
 
-        let second =
-            generator
-                .generate(
-                    4,
-                    4,
-                    42,
-                    1,
-                    8,
-                )
-                .unwrap();
+        let second = generator.generate(4, 4, 42, 1, 8).unwrap();
 
-        assert_ne!(
-            first.circuit,
-            second.circuit
-        );
+        assert_ne!(first.circuit, second.circuit);
 
-        assert_ne!(
-            first.circuit_id(),
-            second.circuit_id()
-        );
+        assert_ne!(first.circuit_id(), second.circuit_id());
     }
 
     #[test]
     fn changing_seed_changes_the_circuit() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let first =
-            generator
-                .generate(
-                    4,
-                    4,
-                    42,
-                    0,
-                    8,
-                )
-                .unwrap();
+        let first = generator.generate(4, 4, 42, 0, 8).unwrap();
 
-        let second =
-            generator
-                .generate(
-                    4,
-                    4,
-                    43,
-                    0,
-                    8,
-                )
-                .unwrap();
+        let second = generator.generate(4, 4, 43, 0, 8).unwrap();
 
-        assert_ne!(
-            first.circuit,
-            second.circuit
-        );
+        assert_ne!(first.circuit, second.circuit);
     }
 
     #[test]
     fn generated_circuit_is_canonical_ir_valid() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let generated =
-            generator
-                .generate(
-                    5,
-                    3,
-                    42,
-                    0,
-                    4,
-                )
-                .unwrap();
+        let generated = generator.generate(5, 3, 42, 0, 4).unwrap();
 
-        assert_eq!(
-            generated.width,
-            5
-        );
+        assert_eq!(generated.width, 5);
 
-        assert_eq!(
-            generated.depth,
-            3
-        );
+        assert_eq!(generated.depth, 3);
 
-        assert_eq!(
-            generated.circuit.num_qubits(),
-            5
-        );
+        assert_eq!(generated.circuit.num_qubits(), 5);
 
-        assert_eq!(
-            generated.circuit.len(),
-            36
-        );
+        assert_eq!(generated.circuit.len(), 36);
 
-        assert_eq!(
-            generated.two_qubit_blocks,
-            6
-        );
+        assert_eq!(generated.two_qubit_blocks, 6);
 
-        assert!(
-            generated.validate().is_ok()
-        );
+        assert!(generated.validate().is_ok());
     }
 
     #[test]
     fn generated_operations_have_expected_kinds() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let generated =
-            generator
-                .generate(
-                    4,
-                    2,
-                    42,
-                    0,
-                    1,
-                )
-                .unwrap();
+        let generated = generator.generate(4, 2, 42, 0, 1).unwrap();
 
-        assert_eq!(
-            generated.circuit.len(),
-            20
-        );
+        assert_eq!(generated.circuit.len(), 20);
 
-        assert!(
-            generated
-                .circuit
-                .operations()
-                .iter()
-                .any(
-                    |gate| {
-                        gate.kind()
-                            == GateKind::CX
-                    }
-                )
-        );
+        assert!(generated
+            .circuit
+            .operations()
+            .iter()
+            .any(|gate| { gate.kind() == GateKind::CX }));
 
-        assert!(
-            generated
-                .circuit
-                .operations()
-                .iter()
-                .all(
-                    |gate| {
-                        matches!(
-                            gate.kind(),
-                            GateKind::U3
-                                | GateKind::CX
-                        )
-                    }
-                )
-        );
+        assert!(generated
+            .circuit
+            .operations()
+            .iter()
+            .all(|gate| { matches!(gate.kind(), GateKind::U3 | GateKind::CX) }));
     }
 
     #[test]
     fn resource_limit_prevents_excessive_generation() {
-        let limits =
-            QuantumVolumeGeneratorLimits {
-                max_qubits: 4,
-                max_depth: 4,
-                max_operations: 10,
-                max_circuits: 2,
-            };
+        let limits = QuantumVolumeGeneratorLimits {
+            max_qubits: 4,
+            max_depth: 4,
+            max_operations: 10,
+            max_circuits: 2,
+        };
 
-        let generator =
-            QuantumVolumeGenerator
-                ::with_limits(
-                    limits,
-                )
-                .unwrap();
+        let generator = QuantumVolumeGenerator::with_limits(limits).unwrap();
 
-        let error =
-            generator
-                .generate(
-                    4,
-                    4,
-                    1,
-                    0,
-                    1,
-                )
-                .unwrap_err();
+        let error = generator.generate(4, 4, 1, 0, 1).unwrap_err();
 
         assert!(matches!(
             error,
-            QuantumVolumeGenerationError
-                ::OperationLimitExceeded {
-                    ..
-                }
+            QuantumVolumeGenerationError::OperationLimitExceeded { .. }
         ));
     }
 
     #[test]
     fn circuit_count_is_validated_before_allocation() {
-        let limits =
-            QuantumVolumeGeneratorLimits {
-                max_qubits: 8,
-                max_depth: 8,
-                max_operations: 1_000,
-                max_circuits: 2,
-            };
+        let limits = QuantumVolumeGeneratorLimits {
+            max_qubits: 8,
+            max_depth: 8,
+            max_operations: 1_000,
+            max_circuits: 2,
+        };
 
-        let generator =
-            QuantumVolumeGenerator
-                ::with_limits(
-                    limits,
-                )
-                .unwrap();
+        let generator = QuantumVolumeGenerator::with_limits(limits).unwrap();
 
         assert!(matches!(
-            generator.generate_all(
-                4,
-                4,
-                1,
-                3,
-            ),
-            Err(
-                QuantumVolumeGenerationError
-                    ::CircuitLimitExceeded {
-                        ..
-                    }
-            )
+            generator.generate_all(4, 4, 1, 3,),
+            Err(QuantumVolumeGenerationError::CircuitLimitExceeded { .. })
         ));
     }
 
     #[test]
     fn generated_circuit_metadata_contains_generator_identity() {
-        let generator =
-            QuantumVolumeGenerator::new();
+        let generator = QuantumVolumeGenerator::new();
 
-        let generated =
-            generator
-                .generate(
-                    2,
-                    2,
-                    7,
-                    0,
-                    1,
-                )
-                .unwrap();
+        let generated = generator.generate(2, 2, 7, 0, 1).unwrap();
 
-        assert_eq!(
-            generated.generator_id,
-            GENERATOR_ID
-        );
+        assert_eq!(generated.generator_id, GENERATOR_ID);
 
-        assert_eq!(
-            generated.generator_version,
-            GENERATOR_VERSION
-        );
+        assert_eq!(generated.generator_version, GENERATOR_VERSION);
 
-        assert_eq!(
-            generated.ensemble_id(),
-            "portable-u3-cx.v1"
-        );
+        assert_eq!(generated.ensemble_id(), "portable-u3-cx.v1");
     }
 }

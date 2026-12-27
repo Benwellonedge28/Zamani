@@ -9,31 +9,33 @@
 //
 //! Architectural role:
 //!
-//!     detection
-//!         |
-//!         v
-//!     diagnosis
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         +--> action.rs
-//!         +--> cost.rs
-//!         +--> feasibility.rs
-//!         +--> ranking.rs
-//!         +--> planner_state.rs
-//!         |
-//!         v
-//!     RecoveryPlan                 <-- this file
-//!         |
-//!         v
-//!     adaptation / recovery
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! detection
+//!     |
+//!     v
+//! diagnosis
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     +--> action.rs
+//!     +--> cost.rs
+//!     +--> feasibility.rs
+//!     +--> ranking.rs
+//!     +--> planner_state.rs
+//!     |
+//!     v
+//! RecoveryPlan                 <-- this file
+//!     |
+//!     v
+//! adaptation / recovery
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! This file owns the immutable plan contract.
 //!
@@ -83,8 +85,10 @@
 //! When future action/precondition implementations need to identify a quantum
 //! qubit, they MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! as appropriate.
 //!
@@ -151,8 +155,10 @@
 //!
 //! If a material input changes:
 //!
-//!     old plan -> stale
-//!     new observation -> new plan
+//! ```text
+//! old plan -> stale
+//! new observation -> new plan
+//! ```
 //!
 //! The executor must not modify an active plan in place.
 //!

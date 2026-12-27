@@ -566,7 +566,7 @@
 //!
 //! The existing `volume_estimator.rs` intentionally remains a pure
 //! mathematical/statistical component and explicitly does not generate or
-//! execute circuits. 
+//! execute circuits.
 //!
 //! The QV generator must therefore never be moved into
 //! `volume_estimator.rs`.
@@ -673,7 +673,7 @@
 //! Benchmark randomness is not cryptographic randomness. The canonical random
 //! subsystem documents this distinction and must not be used for secrets,
 //! authentication, cryptographic keys, or security nonces. The benchmark RNG
-//! exists for reproducible scientific experiments. 
+//! exists for reproducible scientific experiments.
 //!
 //! # Testing policy
 //!
@@ -753,6 +753,7 @@ pub mod random;
 /// Deterministic circuit/workload generation for fixtures and reproducibility.
 ///
 /// This module must remain independent from randomized benchmark generation.
+#[cfg(feature = "full")]
 pub mod deterministic;
 
 // -----------------------------------------------------------------------------
@@ -763,6 +764,7 @@ pub mod deterministic;
 ///
 /// Used primarily by randomized-benchmarking protocols and reusable by other
 /// Clifford-based experiments.
+#[cfg(feature = "full")]
 pub mod clifford;
 
 /// Pauli generation and Pauli-related circuit primitives.
@@ -780,6 +782,7 @@ pub mod pauli;
 /// This is the common random-circuit construction layer for XEB, random
 /// circuit sampling, volumetric experiments, simulator stress workloads, and
 /// other protocols requiring randomized circuits.
+#[cfg(feature = "full")]
 pub mod random_circuits;
 
 // -----------------------------------------------------------------------------
@@ -790,12 +793,14 @@ pub mod random_circuits;
 ///
 /// This module constructs QV workloads only; QV execution and statistical
 /// scoring remain outside this module.
+#[cfg(feature = "full")]
 pub mod qv;
 
 /// Mirror-circuit generation.
 ///
 /// Construction belongs here; execution and mirror-circuit fidelity analysis
 /// belong to the protocol/analysis layers.
+#[cfg(feature = "full")]
 pub mod mirror_circuits;
 
 // -----------------------------------------------------------------------------
@@ -806,6 +811,7 @@ pub mod mirror_circuits;
 ///
 /// This provides reusable generation contracts and primitives for application
 /// benchmarks such as Grover, QFT, VQE, QAOA, and user-defined workloads.
+#[cfg(feature = "full")]
 pub mod application;
 
 // =============================================================================
@@ -826,13 +832,19 @@ pub mod application;
 /// For long-lived public APIs, explicit module paths remain preferable because
 /// they make the generator family visible at the call site.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::application;
+    #[cfg(feature = "full")]
     pub use super::clifford;
+    #[cfg(feature = "full")]
     pub use super::deterministic;
+    #[cfg(feature = "full")]
     pub use super::mirror_circuits;
     pub use super::pauli;
+    #[cfg(feature = "full")]
     pub use super::qv;
     pub use super::random;
+    #[cfg(feature = "full")]
     pub use super::random_circuits;
 }
 
@@ -847,8 +859,7 @@ pub mod prelude {
 /// Individual generators must expose their own algorithm/generator identifiers
 /// because changing QV generation, for example, must not invalidate unrelated
 /// deterministic application generators.
-pub const GENERATORS_SUBSYSTEM_ID: &str =
-    "zamani.quantum.benchmarking.generators";
+pub const GENERATORS_SUBSYSTEM_ID: &str = "zamani.quantum.benchmarking.generators";
 
 /// Public API version of the generator module boundary.
 ///
@@ -897,16 +908,13 @@ pub const fn module_ids() -> &'static [&'static str] {
 // Integration tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.benchmarking.generators"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.benchmarking.generators");
     }
 
     #[test]
@@ -933,11 +941,7 @@ mod tests {
 
     #[test]
     fn generator_module_inventory_contains_no_empty_identifiers() {
-        assert!(
-            module_ids()
-                .iter()
-                .all(|identifier| !identifier.is_empty())
-        );
+        assert!(module_ids().iter().all(|identifier| !identifier.is_empty()));
     }
 
     #[test]

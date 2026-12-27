@@ -240,7 +240,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::quantum::ir::gate::Gate;
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 // ============================================================================

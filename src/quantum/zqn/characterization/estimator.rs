@@ -287,6 +287,10 @@ pub struct ConfidenceLevel(f64);
 
 impl ConfidenceLevel {
     /// Creates a confidence level in the open interval (0, 1).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a numerical value was NaN or infinite; a requested confidence level is invalid.
     pub fn new(value: f64) -> EstimatorResult<Self> {
         if !value.is_finite() {
             return Err(EstimatorError::NonFiniteValue {
@@ -304,7 +308,8 @@ impl ConfidenceLevel {
     }
 
     /// Returns the confidence value.
-    pub fn value(self) -> f64 {
+    #[must_use]
+    pub const fn value(self) -> f64 {
         self.0
     }
 }
@@ -331,6 +336,10 @@ pub enum Tolerance {
 
 impl Tolerance {
     /// Validates the tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `validate_positive_finite` fails.
     pub fn validate(self) -> EstimatorResult<()> {
         match self {
             Self::Absolute(value) | Self::Relative(value) => {
@@ -344,6 +353,10 @@ impl Tolerance {
     }
 
     /// Determines whether two estimates satisfy the tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `validate_finite` or `validate` fails.
     pub fn satisfied(self, previous: f64, current: f64) -> EstimatorResult<bool> {
         validate_finite(previous, "previous estimate")?;
         validate_finite(current, "current estimate")?;
@@ -402,6 +415,10 @@ pub enum PrecisionPolicy {
 
 impl PrecisionPolicy {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `validate_positive_finite` fails.
     pub fn validate(self) -> EstimatorResult<()> {
         match self {
             Self::None => Ok(()),
@@ -459,12 +476,16 @@ pub enum CharacterizationResource {
     Named(String),
 
     /// Composite resource containing multiple resources.
-    Composite(Vec<CharacterizationResource>),
+    Composite(Vec<Self>),
 }
 
 impl CharacterizationResource {
     /// Validates the resource recursively without assuming a fixed number of
     /// resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a resource identifier is invalid.
     pub fn validate(&self) -> EstimatorResult<()> {
         let mut stack = vec![self];
 
@@ -498,6 +519,10 @@ pub struct EstimateId(String);
 
 impl EstimateId {
     /// Creates an estimate identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a required identifier was empty.
     pub fn new(value: impl Into<String>) -> EstimatorResult<Self> {
         let value = value.into();
 
@@ -511,6 +536,7 @@ impl EstimateId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -534,6 +560,10 @@ pub struct ScalarEstimate {
 
 impl ScalarEstimate {
     /// Creates an estimate after validating all values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a probability interval was malformed; or when `validate_finite`, `validate_non_negative_finite` or `validate` fails.
     pub fn new(
         value: f64,
         samples: u64,
@@ -580,6 +610,10 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Creates a validated confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a probability interval was malformed; or when `validate_finite` fails.
     pub fn new(lower: f64, upper: f64, confidence: ConfidenceLevel) -> EstimatorResult<Self> {
         validate_finite(lower, "interval lower bound")?;
         validate_finite(upper, "interval upper bound")?;
@@ -598,6 +632,10 @@ impl ConfidenceInterval {
     }
 
     /// Validates the interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a probability interval was malformed; or when `validate_finite` fails.
     pub fn validate(self) -> EstimatorResult<()> {
         validate_finite(self.lower, "interval lower bound")?;
         validate_finite(self.upper, "interval upper bound")?;
@@ -612,11 +650,13 @@ impl ConfidenceInterval {
     }
 
     /// Width of the interval.
+    #[must_use]
     pub fn width(self) -> f64 {
         self.upper - self.lower
     }
 
     /// Half-width of the interval.
+    #[must_use]
     pub fn half_width(self) -> f64 {
         self.width() / 2.0
     }
@@ -648,6 +688,7 @@ pub struct BernoulliAccumulator {
 
 impl BernoulliAccumulator {
     /// Creates an empty accumulator.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             successes: 0,
@@ -656,6 +697,10 @@ impl BernoulliAccumulator {
     }
 
     /// Adds one Bernoulli observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed.
     pub fn observe(&mut self, observation: BernoulliObservation) -> EstimatorResult<()> {
         self.trials = self
             .trials
@@ -677,6 +722,10 @@ impl BernoulliAccumulator {
     }
 
     /// Merges another accumulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed; a configuration is internally inconsistent.
     pub fn merge(&mut self, other: Self) -> EstimatorResult<()> {
         self.successes = self.successes.checked_add(other.successes).ok_or(
             EstimatorError::ArithmeticOverflow {
@@ -701,16 +750,26 @@ impl BernoulliAccumulator {
     }
 
     /// Number of successes.
+    #[must_use]
     pub const fn successes(&self) -> u64 {
         self.successes
     }
 
     /// Number of trials.
+    #[must_use]
     pub const fn trials(&self) -> u64 {
         self.trials
     }
 
     /// Estimates the probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: an estimator received no observations.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn estimate(&self) -> EstimatorResult<ScalarEstimate> {
         if self.trials == 0 {
             return Err(EstimatorError::InsufficientObservations {
@@ -742,6 +801,7 @@ pub struct MomentsAccumulator {
 
 impl MomentsAccumulator {
     /// Creates an empty accumulator.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             count: 0,
@@ -751,6 +811,14 @@ impl MomentsAccumulator {
     }
 
     /// Adds one scalar observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed; a numerical value was NaN or infinite; or when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn observe(&mut self, value: f64) -> EstimatorResult<()> {
         validate_finite(value, "scalar observation")?;
 
@@ -771,7 +839,7 @@ impl MomentsAccumulator {
         let delta = value - self.mean;
         let next_mean = self.mean + delta / next_count as f64;
         let delta2 = value - next_mean;
-        let next_m2 = self.m2 + delta * delta2;
+        let next_m2 = delta.mul_add(delta2, self.m2);
 
         if !next_mean.is_finite() || !next_m2.is_finite() {
             return Err(EstimatorError::NonFiniteValue {
@@ -790,6 +858,14 @@ impl MomentsAccumulator {
     ///
     /// The merge operation is mathematically equivalent to processing the
     /// two partitions as one dataset, subject to floating-point rounding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed; a numerical value was NaN or infinite.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn merge(&mut self, other: Self) -> EstimatorResult<()> {
         if other.count == 0 {
             return Ok(());
@@ -831,12 +907,17 @@ impl MomentsAccumulator {
     }
 
     /// Number of observations.
+    #[must_use]
     pub const fn count(&self) -> u64 {
         self.count
     }
 
     /// Mean.
-    pub fn mean(&self) -> EstimatorResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: an estimator received no observations.
+    pub const fn mean(&self) -> EstimatorResult<f64> {
         if self.count == 0 {
             return Err(EstimatorError::InsufficientObservations { estimator: "mean" });
         }
@@ -845,6 +926,14 @@ impl MomentsAccumulator {
     }
 
     /// Population variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: an estimator received no observations.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn population_variance(&self) -> EstimatorResult<f64> {
         if self.count == 0 {
             return Err(EstimatorError::InsufficientObservations {
@@ -856,6 +945,14 @@ impl MomentsAccumulator {
     }
 
     /// Sample variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: an estimator received no observations.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn sample_variance(&self) -> EstimatorResult<f64> {
         if self.count < 2 {
             return Err(EstimatorError::InsufficientObservations {
@@ -867,11 +964,23 @@ impl MomentsAccumulator {
     }
 
     /// Standard deviation based on sample variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `sample_variance` fails.
     pub fn sample_standard_deviation(&self) -> EstimatorResult<f64> {
         Ok(self.sample_variance()?.sqrt())
     }
 
     /// Converts the accumulator to a mean estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `mean` or `sample_variance` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn mean_estimate(&self) -> EstimatorResult<ScalarEstimate> {
         let mean = self.mean()?;
 
@@ -901,6 +1010,7 @@ pub struct WeightedMeanAccumulator {
 
 impl WeightedMeanAccumulator {
     /// Creates an empty weighted accumulator.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             weight_sum: 0.0,
@@ -910,6 +1020,10 @@ impl WeightedMeanAccumulator {
     }
 
     /// Adds a weighted observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a weighting factor is invalid; a numerical value was NaN or infinite; a count or accumulator overflowed; or when `validate_finite` fails.
     pub fn observe(&mut self, value: f64, weight: f64) -> EstimatorResult<()> {
         validate_finite(value, "weighted observation")?;
 
@@ -920,7 +1034,7 @@ impl WeightedMeanAccumulator {
         }
 
         let weight_sum = self.weight_sum + weight;
-        let weighted_value_sum = self.weighted_value_sum + value * weight;
+        let weighted_value_sum = value.mul_add(weight, self.weighted_value_sum);
 
         if !weight_sum.is_finite() || !weighted_value_sum.is_finite() {
             return Err(EstimatorError::NonFiniteValue {
@@ -942,6 +1056,10 @@ impl WeightedMeanAccumulator {
     }
 
     /// Merges another accumulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a numerical value was NaN or infinite; a count or accumulator overflowed.
     pub fn merge(&mut self, other: Self) -> EstimatorResult<()> {
         let weight_sum = self.weight_sum + other.weight_sum;
         let weighted_value_sum = self.weighted_value_sum + other.weighted_value_sum;
@@ -966,6 +1084,10 @@ impl WeightedMeanAccumulator {
     }
 
     /// Returns the weighted mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: an estimator received no observations; a denominator required by an estimator was zero.
     pub fn estimate(&self) -> EstimatorResult<ScalarEstimate> {
         if self.observations == 0 {
             return Err(EstimatorError::InsufficientObservations {
@@ -1030,6 +1152,10 @@ pub struct EstimatorConfig {
 
 impl EstimatorConfig {
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when `validate` fails.
     pub fn validate(&self) -> EstimatorResult<()> {
         if let Some(tolerance) = self.convergence {
             tolerance.validate()?;
@@ -1083,7 +1209,8 @@ pub struct CharacterizationEstimate {
 
 impl CharacterizationEstimate {
     /// Creates an estimate.
-    pub fn new(id: EstimateId, estimate: ScalarEstimate, method: EstimatorKind) -> Self {
+    #[must_use]
+    pub const fn new(id: EstimateId, estimate: ScalarEstimate, method: EstimatorKind) -> Self {
         Self {
             id,
             estimate,
@@ -1097,6 +1224,10 @@ impl CharacterizationEstimate {
     ///
     /// The canonical QubitId/PhysicalQubitId remains the underlying resource
     /// identity. This string field is deliberately metadata-oriented.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a resource identifier is invalid.
     pub fn with_resource(mut self, resource: impl Into<String>) -> EstimatorResult<Self> {
         let resource = resource.into();
 
@@ -1111,6 +1242,10 @@ impl CharacterizationEstimate {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a required identifier was empty.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1143,7 +1278,11 @@ pub struct BernoulliCounts {
 
 impl BernoulliCounts {
     /// Validates the counts.
-    pub fn validate(&self) -> EstimatorResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a configuration is internally inconsistent.
+    pub const fn validate(&self) -> EstimatorResult<()> {
         if self.successes > self.trials {
             return Err(EstimatorError::InvalidConfiguration {
                 reason: "success count exceeds trial count",
@@ -1154,6 +1293,10 @@ impl BernoulliCounts {
     }
 
     /// Adds the counts to an accumulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed; a configuration is internally inconsistent; or when `validate` fails.
     pub fn add_to(&self, accumulator: &mut BernoulliAccumulator) -> EstimatorResult<()> {
         self.validate()?;
 
@@ -1180,6 +1323,14 @@ impl BernoulliCounts {
 }
 
 /// Produces a normal-approximation confidence interval for a probability.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] in these cases: an estimator received no observations; a configuration is internally inconsistent; or when `normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn normal_probability_interval(
     successes: u64,
     trials: u64,
@@ -1218,6 +1369,14 @@ pub fn normal_probability_interval(
 /// This is the preferred built-in probability interval because it behaves
 /// substantially better than the Wald interval for probabilities close to
 /// zero or one.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] in these cases: an estimator received no observations; a configuration is internally inconsistent; a denominator required by an estimator was zero; or when `normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_probability_interval(
     successes: u64,
     trials: u64,
@@ -1260,6 +1419,14 @@ pub fn wilson_probability_interval(
 }
 
 /// Estimates a probability from aggregated counts.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] in these cases: an estimator received no observations; or when `validate`, `normal_probability_interval` or `wilson_probability_interval` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn estimate_probability(
     id: EstimateId,
     counts: BernoulliCounts,
@@ -1304,6 +1471,10 @@ pub fn estimate_probability(
 }
 
 /// Estimates a mean from a moments accumulator.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] when `validate` or `mean_estimate` fails.
 pub fn estimate_mean(
     id: EstimateId,
     accumulator: &MomentsAccumulator,
@@ -1321,6 +1492,10 @@ pub fn estimate_mean(
 }
 
 /// Estimates variance from a moments accumulator.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] when `validate` or `sample_variance` fails.
 pub fn estimate_variance(
     id: EstimateId,
     accumulator: &MomentsAccumulator,
@@ -1340,6 +1515,10 @@ pub fn estimate_variance(
 }
 
 /// Estimates standard deviation from a moments accumulator.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] when `validate` or `sample_standard_deviation` fails.
 pub fn estimate_standard_deviation(
     id: EstimateId,
     accumulator: &MomentsAccumulator,
@@ -1359,6 +1538,10 @@ pub fn estimate_standard_deviation(
 }
 
 /// Estimates a weighted mean.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] when `validate` or `estimate` fails.
 pub fn estimate_weighted_mean(
     id: EstimateId,
     accumulator: &WeightedMeanAccumulator,
@@ -1383,6 +1566,22 @@ pub fn estimate_weighted_mean(
 /// For rigorous adaptive protocols, the protocol/experiment layer should
 /// continue collecting observations and use the resulting interval itself as
 /// the stopping criterion.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] in these cases: a denominator required by an estimator was zero; a numerical value was NaN or infinite; a count or accumulator overflowed; or when `validate_probability`, `validate_positive_finite` or `normal_quantile` fails.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn approximate_required_probability_samples(
     probability: f64,
     absolute_half_width: f64,
@@ -1419,6 +1618,10 @@ pub fn approximate_required_probability_samples(
 }
 
 /// Evaluates convergence between successive scalar estimates.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] when the input violates this function's preconditions.
 pub fn converged(
     previous: &ScalarEstimate,
     current: &ScalarEstimate,
@@ -1432,6 +1635,14 @@ pub fn converged(
 ///
 /// This helper is intentionally conservative: callers must provide the
 /// appropriate aggregation weights.
+///
+/// # Errors
+///
+/// Returns an [`EstimatorError`] in these cases: a count or accumulator overflowed; or when `validate_finite` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn merge_means(
     left: &ScalarEstimate,
     right: &ScalarEstimate,
@@ -1456,14 +1667,17 @@ pub fn merge_means(
 
     let total_f = total as f64;
 
-    let value = (left.value * left.samples as f64 + right.value * right.samples as f64) / total_f;
+    let value = right
+        .value
+        .mul_add(right.samples as f64, left.value * left.samples as f64)
+        / total_f;
 
     ScalarEstimate::new(value, total, None, None)
 }
 
 /// A collection of estimates keyed by their stable IDs.
 ///
-/// BTreeMap provides deterministic iteration order.
+/// `BTreeMap` provides deterministic iteration order.
 #[derive(Debug, Default, Clone)]
 pub struct EstimateSet {
     estimates: BTreeMap<EstimateId, CharacterizationEstimate>,
@@ -1471,34 +1685,42 @@ pub struct EstimateSet {
 
 impl EstimateSet {
     /// Creates an empty estimate set.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             estimates: BTreeMap::new(),
         }
     }
 
     /// Inserts an estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EstimatorError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, estimate: CharacterizationEstimate) -> EstimatorResult<()> {
         self.estimates.insert(estimate.id.clone(), estimate);
         Ok(())
     }
 
     /// Returns an estimate.
+    #[must_use]
     pub fn get(&self, id: &EstimateId) -> Option<&CharacterizationEstimate> {
         self.estimates.get(id)
     }
 
     /// Returns the number of estimates.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.estimates.len()
     }
 
     /// Returns whether the set is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.estimates.is_empty()
     }
 
-    /// Iterates deterministically by EstimateId.
+    /// Iterates deterministically by `EstimateId`.
     pub fn iter(&self) -> impl Iterator<Item = (&EstimateId, &CharacterizationEstimate)> {
         self.estimates.iter()
     }
@@ -1523,7 +1745,7 @@ fn normal_quantile(confidence: f64) -> EstimatorResult<f64> {
         });
     }
 
-    let p = (1.0 + confidence) / 2.0;
+    let p = f64::midpoint(1.0, confidence);
 
     // Coefficients for Peter J. Acklam's inverse-normal approximation.
     let a1 = -39.696_830_286_653_8;
@@ -1557,19 +1779,36 @@ fn normal_quantile(confidence: f64) -> EstimatorResult<f64> {
     let result = if p < plow {
         let q = (-2.0 * p.ln()).sqrt();
 
-        (((((c1 * q + c2) * q + c3) * q + c4) * q + c5) * q + c6)
-            / ((((d1 * q + d2) * q + d3) * q + d4) * q + 1.0)
+        (c1 * q + c2)
+            .mul_add(q, c3)
+            .mul_add(q, c4)
+            .mul_add(q, c5)
+            .mul_add(q, c6)
+            / (d1 * q + d2).mul_add(q, d3).mul_add(q, d4).mul_add(q, 1.0)
     } else if p <= phigh {
         let q = p - 0.5;
         let r = q * q;
 
-        (((((a1 * r + a2) * r + a3) * r + a4) * r + a5) * r + a6) * q
-            / (((((b1 * r + b2) * r + b3) * r + b4) * r + b5) * r + 1.0)
+        (a1 * r + a2)
+            .mul_add(r, a3)
+            .mul_add(r, a4)
+            .mul_add(r, a5)
+            .mul_add(r, a6)
+            * q
+            / (b1 * r + b2)
+                .mul_add(r, b3)
+                .mul_add(r, b4)
+                .mul_add(r, b5)
+                .mul_add(r, 1.0)
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        -(((((c1 * q + c2) * q + c3) * q + c4) * q + c5) * q + c6)
-            / ((((d1 * q + d2) * q + d3) * q + d4) * q + 1.0)
+        -(c1 * q + c2)
+            .mul_add(q, c3)
+            .mul_add(q, c4)
+            .mul_add(q, c5)
+            .mul_add(q, c6)
+            / (d1 * q + d2).mul_add(q, d3).mul_add(q, d4).mul_add(q, 1.0)
     };
 
     validate_finite(result, "normal quantile")?;
@@ -1578,7 +1817,7 @@ fn normal_quantile(confidence: f64) -> EstimatorResult<f64> {
 }
 
 /// Validates a finite floating-point value.
-fn validate_finite(value: f64, field: &'static str) -> EstimatorResult<()> {
+const fn validate_finite(value: f64, field: &'static str) -> EstimatorResult<()> {
     if !value.is_finite() {
         return Err(EstimatorError::NonFiniteValue { field });
     }
@@ -1624,6 +1863,10 @@ fn validate_probability(value: f64, field: &'static str) -> EstimatorResult<()> 
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

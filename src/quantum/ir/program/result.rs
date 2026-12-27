@@ -143,7 +143,7 @@
 //! quantum::ir::qubit::QubitId
 //! ```
 //!
-//! This module must never use the historical `quantum::ir::qubits::QubitId`
+//! This module must never use the historical `quantum::ir::qubit::QubitId`
 //! spelling.
 //!
 //! # Single-source-of-truth rule
@@ -517,9 +517,9 @@
 
 use std::fmt;
 
-use super::classical::ClassicalBitId;
 use super::identity::{OperationId, ValueId};
 use super::qubit::QubitId;
+use crate::quantum::ir::classical::bit::ClassicalBitId;
 
 // =============================================================================
 // Result error

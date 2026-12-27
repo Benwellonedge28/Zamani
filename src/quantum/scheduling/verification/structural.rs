@@ -59,11 +59,15 @@
 //!
 //! Qubit identities are the canonical:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where physical identity is required:
 //!
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module MUST NOT define another qubit or operation identity type.
 //!

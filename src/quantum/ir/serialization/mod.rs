@@ -255,34 +255,34 @@
 // `src/quantum/ir/serialization/serialization.rs` should not be compiled.
 // It is retained temporarily only as migration/reference material.
 
+#[cfg(feature = "full")]
 pub mod canonical;
+#[cfg(feature = "full")]
 pub mod compatibility;
+#[cfg(feature = "full")]
 pub mod decoder;
+#[cfg(feature = "full")]
 pub mod encoder;
 pub mod schema;
+
+/// This module defines the low-level, deterministic, bounded serialization.
+#[cfg(feature = "full")]
+pub mod serialization;
 
 // ============================================================================
 // Stable public re-exports
 // ============================================================================
 
+#[cfg(feature = "full")]
 pub use canonical::{
-    decode_document,
-    decode_document_with_limits,
-    encode_document,
-    CanonicalDocument,
-    CanonicalError,
-    DecodeLimits,
-    FORMAT_VERSION,
-    HEADER_LEN,
-    MAGIC,
+    decode_document, decode_document_with_limits, encode_document, CanonicalDocument,
+    CanonicalError, DecodeLimits, FORMAT_VERSION, HEADER_LEN, MAGIC,
 };
 
 pub use decoder::Decoder;
 
-pub use encoder::{
-    EncodeLimits,
-    Encoder,
-};
+#[cfg(feature = "full")]
+pub use encoder::{EncodeLimits, Encoder};
 
 pub use schema::*;
 
@@ -473,9 +473,7 @@ impl AsRef<[u8]> for SerializedIr {
 /// This is the normal production entry point.
 ///
 /// The result is deterministic for a deterministic semantic object.
-pub fn serialize<T: IrEncode>(
-    value: &T,
-) -> SerializationResult<Vec<u8>> {
+pub fn serialize<T: IrEncode>(value: &T) -> SerializationResult<Vec<u8>> {
     serialize_with_version(value, crate::quantum::ir::identity::IrVersion::CURRENT)
 }
 
@@ -532,9 +530,7 @@ pub fn serialize_with_version_and_limits<T: IrEncode>(
 }
 
 /// Serializes an IR object and returns an owned canonical artifact wrapper.
-pub fn serialize_artifact<T: IrEncode>(
-    value: &T,
-) -> SerializationResult<SerializedIr> {
+pub fn serialize_artifact<T: IrEncode>(value: &T) -> SerializationResult<SerializedIr> {
     let bytes = serialize(value)?;
 
     SerializedIr::from_bytes(bytes)
@@ -548,10 +544,7 @@ pub fn serialize_artifact_with_limits<T: IrEncode>(
 ) -> SerializationResult<SerializedIr> {
     let bytes = serialize_with_limits(value, limits)?;
 
-    SerializedIr::from_bytes_with_limits(
-        bytes,
-        DecodeLimits::default(),
-    )
+    SerializedIr::from_bytes_with_limits(bytes, DecodeLimits::default())
 }
 
 // ============================================================================
@@ -562,9 +555,7 @@ pub fn serialize_artifact_with_limits<T: IrEncode>(
 /// policy.
 ///
 /// Structural validation occurs before the semantic codec is invoked.
-pub fn deserialize<T: IrDecode>(
-    document: &[u8],
-) -> SerializationResult<T> {
+pub fn deserialize<T: IrDecode>(document: &[u8]) -> SerializationResult<T> {
     deserialize_with_limits(document, DecodeLimits::default())
 }
 
@@ -586,8 +577,7 @@ pub fn deserialize_with_limits<T: IrDecode>(
     // The public facade additionally enforces the current semantic compatibility
     // contract before invoking an object decoder.
     //
-    let current_version =
-        crate::quantum::ir::identity::IrVersion::CURRENT;
+    let current_version = crate::quantum::ir::identity::IrVersion::CURRENT;
 
     if !encoded_version.is_compatible_with(current_version) {
         return Err(SerializationError::UnsupportedIrVersion {
@@ -620,9 +610,7 @@ pub fn deserialize_with_limits<T: IrDecode>(
 /// This API is useful to storage, cache, transport, and compatibility layers
 /// that need to inspect version and payload framing without constructing a
 /// semantic IR object.
-pub fn inspect(
-    document: &[u8],
-) -> SerializationResult<CanonicalDocument<'_>> {
+pub fn inspect(document: &[u8]) -> SerializationResult<CanonicalDocument<'_>> {
     decode_document(document)
 }
 
@@ -652,9 +640,7 @@ pub fn inspect_with_limits(
 /// - timing correctness;
 /// - pulse correctness;
 /// - model-specific invariants.
-pub fn validate_document(
-    document: &[u8],
-) -> SerializationResult<()> {
+pub fn validate_document(document: &[u8]) -> SerializationResult<()> {
     decode_document(document)?;
     Ok(())
 }
@@ -692,8 +678,7 @@ pub const fn magic() -> [u8; 4] {
 
 /// Returns the current semantic Quantum IR version.
 #[must_use]
-pub const fn current_ir_version(
-) -> crate::quantum::ir::identity::IrVersion {
+pub const fn current_ir_version() -> crate::quantum::ir::identity::IrVersion {
     crate::quantum::ir::identity::IrVersion::CURRENT
 }
 
@@ -713,10 +698,7 @@ mod tests {
     }
 
     impl IrEncode for TestObject {
-        fn encode(
-            &self,
-            encoder: &mut Encoder,
-        ) -> SerializationResult<()> {
+        fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
             //
             // The exact primitive methods belong to encoder.rs.
             //
@@ -733,9 +715,7 @@ mod tests {
     }
 
     impl IrDecode for TestObject {
-        fn decode(
-            decoder: &mut Decoder<'_>,
-        ) -> SerializationResult<Self> {
+        fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
             Ok(Self {
                 version: decoder.read_ir_version()?,
                 logical_qubit: decoder.read_qubit_id()?,
@@ -774,13 +754,7 @@ mod tests {
     #[test]
     fn serialized_artifact_exposes_exact_bytes() {
         let artifact = SerializedIr::from_bytes(vec![
-            b'Z', b'Q', b'I', b'R',
-            1, 0,
-            1, 0,
-            0, 0,
-            0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0,
+            b'Z', b'Q', b'I', b'R', 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         ]);
 
         assert!(artifact.is_err());

@@ -6,7 +6,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/hardware/adapters/quera.rs
+//! ```text
+//! src/quantum/hardware/adapters/quera.rs
+//! ```
 //!
 //! # Responsibility
 //!

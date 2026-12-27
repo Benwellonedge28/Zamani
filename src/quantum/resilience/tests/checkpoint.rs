@@ -29,65 +29,81 @@
 //!
 //! Architectural rule:
 //!
-//!     These tests verify contracts. They must not depend on a particular
-//!     quantum provider, QPU topology, number of qubits, storage vendor,
-//!     compiler implementation, scheduler implementation, routing algorithm,
-//!     QEC implementation, or retry count.
+//! ```text
+//! These tests verify contracts. They must not depend on a particular
+//! quantum provider, QPU topology, number of qubits, storage vendor,
+//! compiler implementation, scheduler implementation, routing algorithm,
+//! QEC implementation, or retry count.
+//! ```
 //!
 //! Scalability:
 //!
-//!     The tests deliberately avoid production-size constants such as:
+//! ```text
+//! The tests deliberately avoid production-size constants such as:
 //!
-//!         MAX_QUBITS
-//!         MAX_CHECKPOINTS
-//!         MAX_ARTIFACTS
-//!         MAX_DEVICES
+//!     MAX_QUBITS
+//!     MAX_CHECKPOINTS
+//!     MAX_ARTIFACTS
+//!     MAX_DEVICES
 //!
-//!     Test data uses generated collections and boundary identifiers only.
-//!     Any concrete allocation remains bounded by the test process resources.
+//! Test data uses generated collections and boundary identifiers only.
+//! Any concrete allocation remains bounded by the test process resources.
+//! ```
 //!
 //! Canonical quantum identity:
 //!
-//!     All quantum resource tests use:
+//! ```text
+//! All quantum resource tests use:
 //!
-//!         crate::quantum::ir::qubit::QubitId
+//!     crate::quantum::ir::qubit::QubitId
 //!
-//!     The checkpoint subsystem must never introduce a competing QubitId.
+//! The checkpoint subsystem must never introduce a competing QubitId.
+//! ```
 //!
 //! Quantum correctness:
 //!
-//!     These tests explicitly verify that an arbitrary unknown quantum state
-//!     cannot be represented as though it were automatically restorable.
+//! ```text
+//! These tests explicitly verify that an arbitrary unknown quantum state
+//! cannot be represented as though it were automatically restorable.
+//! ```
 //!
 //! Safety:
 //!
-//!     This file contains no unsafe code.
+//! ```text
+//! This file contains no unsafe code.
+//! ```
 //!
 //! Rust:
 //!
-//!     Rust 1.97 / 1.97.1
-//!     Rust 2021
-//!     stable Rust
+//! ```text
+//! Rust 1.97 / 1.97.1
+//! Rust 2021
+//! stable Rust
+//! ```
 //!
 //! Integration:
 //!
-//!     `src/quantum/resilience/tests/mod.rs` must expose this module with:
+//! ```text
+//! `src/quantum/resilience/tests/mod.rs` must expose this module with:
 //!
-//!         #[cfg(test)]
-//!         mod checkpoint;
+//!     #[cfg(test)]
+//!     mod checkpoint;
 //!
-//!     The tests consume only public checkpoint contracts so that later
-//!     implementation changes remain localized.
+//! The tests consume only public checkpoint contracts so that later
+//! implementation changes remain localized.
+//! ```
 //!
 //! Related modules:
 //!
-//!     quantum::resilience::checkpoint::checkpoint
-//!     quantum::resilience::checkpoint::manifest
-//!     quantum::resilience::checkpoint::storage
-//!     quantum::resilience::checkpoint::integrity
-//!     quantum::resilience::checkpoint::compatibility
-//!     quantum::resilience::recovery
-//!     quantum::resilience::verification
+//! ```text
+//! quantum::resilience::checkpoint::checkpoint
+//! quantum::resilience::checkpoint::manifest
+//! quantum::resilience::checkpoint::storage
+//! quantum::resilience::checkpoint::integrity
+//! quantum::resilience::checkpoint::compatibility
+//! quantum::resilience::recovery
+//! quantum::resilience::verification
+//! ```
 //!
 //! No test in this file should become a hidden implementation dependency.
 

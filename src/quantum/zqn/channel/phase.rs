@@ -541,6 +541,10 @@ impl PhaseDampingChannel {
     }
 
     /// Creates a one-qubit phase-damping channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn single(
         id: ChannelId,
         qubit: QubitId,
@@ -554,6 +558,10 @@ impl PhaseDampingChannel {
     ///
     /// The number of qubits is determined entirely by the supplied iterator.
     /// No fixed machine-size assumption is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support; the channel has no valid support.
     pub fn uniform<I>(
         id: ChannelId,
         qubits: I,
@@ -591,6 +599,10 @@ impl PhaseDampingChannel {
     /// Therefore a phase-flip probability greater than `1/2` does not
     /// correspond to the conventional non-negative phase-damping coherence
     /// factor represented by this type and is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a channel parameter is outside its declared domain; the channel contains a non-finite semantic parameter.
     pub fn from_phase_flip_probabilities<I>(id: ChannelId, probabilities: I) -> ChannelResult<Self>
     where
         I: IntoIterator<Item = (QubitId, Probability)>,
@@ -604,7 +616,7 @@ impl PhaseDampingChannel {
                     return Err(ChannelError::ParameterOutOfRange);
                 }
 
-                let lambda = 1.0 - (2.0 * value);
+                let lambda = 2.0f64.mul_add(-value, 1.0);
 
                 let factor =
                     Probability::new(lambda).map_err(|_| ChannelError::NonFiniteParameter)?;
@@ -618,7 +630,7 @@ impl PhaseDampingChannel {
 
     /// Returns the stable semantic channel identity.
     #[must_use]
-    pub fn channel_id(&self) -> ChannelId {
+    pub const fn channel_id(&self) -> ChannelId {
         self.descriptor.id
     }
 
@@ -662,6 +674,10 @@ impl PhaseDampingChannel {
     /// ```text
     /// p_Z = (1 - lambda) / 2
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel contains a non-finite semantic parameter.
     pub fn phase_flip_probability(&self, qubit: QubitId) -> ChannelResult<Option<Probability>> {
         let Some(lambda) = self.coherence_factor(qubit) else {
             return Ok(None);
@@ -688,6 +704,10 @@ impl PhaseDampingChannel {
     /// p_I = (1 + lambda) / 2
     /// p_Z = (1 - lambda) / 2
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel contains a non-finite semantic parameter.
     pub fn pauli_probabilities(
         &self,
         qubit: QubitId,
@@ -696,7 +716,7 @@ impl PhaseDampingChannel {
             return Ok(None);
         };
 
-        let p_identity = Probability::new((1.0 + lambda.value()) / 2.0)
+        let p_identity = Probability::new(f64::midpoint(1.0, lambda.value()))
             .map_err(|_| ChannelError::NonFiniteParameter)?;
 
         let p_z = Probability::new((1.0 - lambda.value()) / 2.0)
@@ -719,6 +739,10 @@ impl PhaseDampingChannel {
     /// These are coefficient magnitudes for `I` and `Z`, respectively.
     ///
     /// This method does not materialize matrices.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `pauli_probabilities` fails.
     pub fn kraus_coefficients(&self, qubit: QubitId) -> ChannelResult<Option<(f64, f64)>> {
         let Some((p_identity, p_z)) = self.pauli_probabilities(qubit)? else {
             return Ok(None);
@@ -740,6 +764,7 @@ impl PhaseDampingChannel {
     /// ```text
     /// (1, lambda, lambda, 1)
     /// ```
+    #[must_use]
     pub fn pauli_transfer_diagonal(&self, qubit: QubitId) -> Option<(f64, f64, f64, f64)> {
         self.coherence_factor(qubit).map(|factor| {
             let lambda = factor.value();
@@ -755,6 +780,10 @@ impl PhaseDampingChannel {
     ///
     /// The input is interpreted as a set. Duplicate resource identities are
     /// rejected so that caller mistakes cannot silently alter the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support; the channel contains a non-finite semantic parameter.
     pub fn coherence_attenuation(&self, differing_qubits: &[QubitId]) -> ChannelResult<f64> {
         let mut seen = BTreeSet::new();
         let mut attenuation = 1.0_f64;
@@ -810,6 +839,10 @@ impl PhaseDampingChannel {
     /// ```
     ///
     /// The caller supplies the identity of the resulting channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: input and output domains are incompatible; a composition cannot be represented without violating an explicit semantic constraint.
     pub fn compose_sequential(&self, next: &Self, result_id: ChannelId) -> ChannelResult<Self> {
         if self.factors.len() != next.factors.len() {
             return Err(ChannelError::DomainMismatch {
@@ -847,6 +880,10 @@ impl PhaseDampingChannel {
     /// Tensor composition requires disjoint supports. Overlapping resources
     /// are rejected because overlap is not independent tensor-product
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support.
     pub fn tensor(&self, other: &Self, result_id: ChannelId) -> ChannelResult<Self> {
         let mut factors = self.factors.clone();
 
@@ -865,6 +902,10 @@ impl PhaseDampingChannel {
     ///
     /// This creates a new channel rather than mutating an existing channel,
     /// keeping channel values immutable after construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the value is rejected.
     pub fn with_factor(
         &self,
         result_id: ChannelId,
@@ -882,6 +923,10 @@ impl PhaseDampingChannel {
     ///
     /// This method is intentionally explicit even though the private
     /// representation and constructor already maintain the invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; the channel contains a non-finite semantic parameter; a channel parameter is outside its declared domain; the implementation cannot prove a requested property; or when `validate` fails.
     pub fn validate_physical_phase_damping(&self) -> ChannelResult<()> {
         self.validate()?;
 
@@ -900,7 +945,7 @@ impl PhaseDampingChannel {
                 return Err(ChannelError::ParameterOutOfRange);
             }
 
-            let p_identity = (1.0 + lambda) / 2.0;
+            let p_identity = f64::midpoint(1.0, lambda);
             let p_z = (1.0 - lambda) / 2.0;
 
             if !p_identity.is_finite()
@@ -1057,6 +1102,10 @@ impl fmt::Display for PhaseDampingChannel {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1148,7 +1197,7 @@ mod tests {
             .expect("query succeeds")
             .expect("qubit is modeled");
 
-        let normalization = (a * a) + (b * b);
+        let normalization = b.mul_add(b, a * a);
 
         assert!((normalization - 1.0).abs() <= f64::EPSILON);
     }
@@ -1307,7 +1356,7 @@ mod tests {
     fn phase_flip_probability_above_half_is_rejected() {
         let result = PhaseDampingChannel::from_phase_flip_probabilities(
             id(25),
-            [(q(0), probability(0.5000000001))],
+            [(q(0), probability(0.500_000_000_1))],
         );
 
         assert!(matches!(result, Err(ChannelError::ParameterOutOfRange)));

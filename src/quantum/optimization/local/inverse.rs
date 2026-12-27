@@ -20,11 +20,15 @@
 //!
 //! This module performs one specific transformation:
 //!
-//!     U ; U†  -> identity
+//! ```text
+//! U ; U†  -> identity
+//! ```
 //!
 //! and, where the canonical IR proves the relationship:
 //!
-//!     U ; U    -> identity
+//! ```text
+//! U ; U    -> identity
+//! ```
 //!
 //! for self-inverse operations.
 //!
@@ -89,15 +93,21 @@
 //!
 //! Consider:
 //!
-//!     A ; B ; B† ; A†
+//! ```text
+//! A ; B ; B† ; A†
+//! ```
 //!
 //! A stack-style left-to-right scan first removes:
 //!
-//!     B ; B†
+//! ```text
+//! B ; B†
+//! ```
 //!
 //! leaving:
 //!
-//!     A ; A†
+//! ```text
+//! A ; A†
+//! ```
 //!
 //! which is then removed.
 //!
@@ -134,7 +144,9 @@
 //!
 //! For constants, an inverse relationship is accepted only when:
 //!
-//!     a + b == 0.0
+//! ```text
+//! a + b == 0.0
+//! ```
 //!
 //! exactly in the represented IEEE-754 values.
 //!
@@ -145,15 +157,19 @@
 //!
 //! The following are safe:
 //!
-//!     RX(theta) ; RX(-theta)
-//!     RZ(theta) ; RZ(-theta)
+//! ```text
+//! RX(theta) ; RX(-theta)
+//! RZ(theta) ; RZ(-theta)
+//! ```
 //!
 //! when the negation relationship is represented explicitly in the canonical
 //! parameter expression.
 //!
 //! The pass does not attempt arbitrary algebra such as proving:
 //!
-//!     a + b = 0
+//! ```text
+//! a + b = 0
+//! ```
 //!
 //! from unrelated symbolic expressions. That belongs to the parameter
 //! simplification/algebra subsystem.
@@ -913,21 +929,29 @@ fn parameterized_inverse_pair(
 ///
 /// It recognizes:
 ///
-///     c ; -c
+/// ```text
+/// c ; -c
+/// ```
 ///
 /// for concrete constants.
 ///
 /// It also recognizes explicit symbolic negation:
 ///
-///     theta ; -theta
+/// ```text
+/// theta ; -theta
+/// ```
 ///
 /// and structurally identical expression negation:
 ///
-///     expr ; -(expr)
+/// ```text
+/// expr ; -(expr)
+/// ```
 ///
 /// It does not attempt algebraic normalization such as:
 ///
-///     -(a + b) == -a - b
+/// ```text
+/// -(a + b) == -a - b
+/// ```
 ///
 /// unless the canonical parameter representation already makes that identity
 /// explicit.
@@ -1022,7 +1046,7 @@ mod tests {
 
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)

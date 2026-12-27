@@ -340,7 +340,7 @@ pub mod schema;
 //
 // ============================================================================
 
-pub use decode::{decode, decode_with_limits, DecodeError, DecodeLimits};
+pub use decode::{decode, DecodeError, DecodeLimits};
 
 pub use encode::{
     canonical_payload_digest, encode, encode_canonical_json, encode_to_writer, EncodeError,

@@ -194,7 +194,7 @@
 //! In particular, the historical/non-canonical path:
 //!
 //! ```text
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! must never be introduced.
@@ -343,21 +343,26 @@ use std::fmt;
 // =============================================================================
 
 /// General optimizer properties and invariants.
+#[cfg(feature = "full")]
 mod properties;
 
 /// Equivalence and semantic-preservation tests.
+#[cfg(feature = "full")]
 mod equivalence;
 
 /// Permanent regression tests.
+#[cfg(feature = "full")]
 mod regression;
 
 /// Deterministic scalable optimization corpus.
+#[cfg(feature = "full")]
 mod corpus;
 
 /// Cross-component optimization integration tests.
 ///
 /// The physical repository filename currently uses an uppercase `I`. Keep the
 /// Rust module identifier lowercase and explicitly bind it to that file.
+#[cfg(feature = "full")]
 #[path = "Integration.rs"]
 mod integration;
 
@@ -369,13 +374,13 @@ mod integration;
 ///
 /// This is deliberately test-only. It is not a production optimization
 /// limit and must never be consumed by production optimizer code.
-pub(crate) const TEST_SCALE_ENV: &str = "ZAMANI_OPTIMIZATION_TEST_SCALE";
+pub const TEST_SCALE_ENV: &str = "ZAMANI_OPTIMIZATION_TEST_SCALE";
 
 /// Conservative default workload scale for ordinary CI.
 ///
 /// Individual tests may select smaller workloads when their algorithmic
 /// complexity is intentionally high.
-pub(crate) const DEFAULT_TEST_SCALE: usize = 1_024;
+pub const DEFAULT_TEST_SCALE: usize = 1_024;
 
 /// Absolute parser-side upper bound used only to prevent accidental integer
 /// overflow or pathological environment-variable input from turning an
@@ -384,13 +389,13 @@ pub(crate) const DEFAULT_TEST_SCALE: usize = 1_024;
 /// This is NOT a quantum-circuit architectural limit.
 ///
 /// Production limits remain owned by the optimization and IR limit systems.
-pub(crate) const MAX_PARSED_TEST_SCALE: usize = usize::MAX;
+pub const MAX_PARSED_TEST_SCALE: usize = usize::MAX;
 
 /// Deterministic seed used by test code that requires a reproducible seed.
 ///
 /// Tests must pass this seed explicitly to the subsystem under test rather
 /// than obtaining randomness from the operating system.
-pub(crate) const DEFAULT_TEST_SEED: u64 = 0x5A4D_414E_495F_5155;
+pub const DEFAULT_TEST_SEED: u64 = 0x5A4D_414E_495F_5155;
 
 // =============================================================================
 // Shared test errors
@@ -402,7 +407,7 @@ pub(crate) const DEFAULT_TEST_SEED: u64 = 0x5A4D_414E_495F_5155;
 /// `OptimizationError`. A malformed test environment is a test-harness
 /// problem, not an optimizer failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum TestHarnessError {
+pub enum TestHarnessError {
     /// The requested environment variable contained invalid UTF-8 or could not
     /// be read through the standard environment API.
     EnvironmentUnavailable { variable: &'static str },
@@ -475,7 +480,7 @@ impl std::error::Error for TestHarnessError {}
 /// - malformed integer → error.
 ///
 /// The function never panics because of malformed environment input.
-pub(crate) fn test_scale() -> Result<usize, TestHarnessError> {
+pub fn test_scale() -> Result<usize, TestHarnessError> {
     match env::var(TEST_SCALE_ENV) {
         Ok(value) => parse_test_scale(&value),
 
@@ -491,7 +496,11 @@ pub(crate) fn test_scale() -> Result<usize, TestHarnessError> {
 ///
 /// This helper is intentionally independent from any production optimizer
 /// configuration.
-pub(crate) fn parse_test_scale(value: &str) -> Result<usize, TestHarnessError> {
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
+pub fn parse_test_scale(value: &str) -> Result<usize, TestHarnessError> {
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
@@ -531,7 +540,7 @@ pub(crate) fn parse_test_scale(value: &str) -> Result<usize, TestHarnessError> {
 ///
 /// Test generators should use this helper before allocating vectors based on
 /// derived workload sizes.
-pub(crate) fn checked_workload_size(left: usize, right: usize) -> Result<usize, TestHarnessError> {
+pub fn checked_workload_size(left: usize, right: usize) -> Result<usize, TestHarnessError> {
     left.checked_mul(right)
         .ok_or(TestHarnessError::ScaleOverflow { left, right })
 }
@@ -540,7 +549,7 @@ pub(crate) fn checked_workload_size(left: usize, right: usize) -> Result<usize, 
 ///
 /// This is useful when a test derives the number of operations from multiple
 /// independent workload components.
-pub(crate) fn checked_workload_add(left: usize, right: usize) -> Result<usize, TestHarnessError> {
+pub fn checked_workload_add(left: usize, right: usize) -> Result<usize, TestHarnessError> {
     left.checked_add(right)
         .ok_or(TestHarnessError::ScaleOverflow { left, right })
 }
@@ -552,7 +561,7 @@ pub(crate) fn checked_workload_add(left: usize, right: usize) -> Result<usize, T
 /// Returns the deterministic test seed.
 ///
 /// Keeping the seed in one place ensures reproducibility across test families.
-pub(crate) const fn default_test_seed() -> u64 {
+pub const fn default_test_seed() -> u64 {
     DEFAULT_TEST_SEED
 }
 
@@ -563,7 +572,7 @@ pub(crate) const fn default_test_seed() -> u64 {
 /// It merely provides stable independent identifiers for reproducible tests.
 ///
 /// No external randomness is involved.
-pub(crate) fn derive_test_seed(seed: u64, case_id: u64) -> u64 {
+pub fn derive_test_seed(seed: u64, case_id: u64) -> u64 {
     // SplitMix64-style integer mixing. The operation is entirely deterministic
     // and uses only defined wrapping arithmetic.
     let mut value = seed
@@ -585,13 +594,13 @@ pub(crate) fn derive_test_seed(seed: u64, case_id: u64) -> u64 {
 ///
 /// The important architectural property is that this function uses
 /// `crate::quantum::ir::qubit::QubitId` rather than introducing a local
-/// integer alias or the obsolete `quantum::ir::qubits::QubitId` path.
+/// integer alias or the obsolete `quantum::ir::qubit::QubitId` path.
 ///
 /// This helper is intentionally small so it can be adapted to the exact
 /// constructor exposed by the canonical IR without forcing every test family
 /// to duplicate the naming decision.
 #[inline]
-pub(crate) fn canonical_qubit_id(index: usize) -> crate::quantum::ir::qubit::QubitId {
+pub fn canonical_qubit_id(index: usize) -> crate::quantum::ir::qubit::QubitId {
     crate::quantum::ir::qubit::QubitId::from(index)
 }
 
@@ -600,7 +609,7 @@ pub(crate) fn canonical_qubit_id(index: usize) -> crate::quantum::ir::qubit::Qub
 /// No fixed architectural maximum is imposed here. The only practical
 /// limitation is the available memory and the canonical IR's own validation
 /// rules.
-pub(crate) fn canonical_qubits(count: usize) -> Vec<crate::quantum::ir::qubit::QubitId> {
+pub fn canonical_qubits(count: usize) -> Vec<crate::quantum::ir::qubit::QubitId> {
     (0..count).map(canonical_qubit_id).collect()
 }
 
@@ -612,7 +621,7 @@ pub(crate) fn canonical_qubits(count: usize) -> Vec<crate::quantum::ir::qubit::Q
 /// label in the panic message.
 ///
 /// This helper is deliberately generic and contains no quantum semantics.
-pub(crate) fn assert_test_equal<T>(label: &str, expected: &T, actual: &T)
+pub fn assert_test_equal<T>(label: &str, expected: &T, actual: &T)
 where
     T: PartialEq + fmt::Debug,
 {
@@ -623,7 +632,7 @@ where
 }
 
 /// Asserts that a condition is true with a standardized diagnostic.
-pub(crate) fn assert_test_condition(condition: bool, label: &str) {
+pub fn assert_test_condition(condition: bool, label: &str) {
     assert!(condition, "optimization test condition failed: {label}");
 }
 
@@ -636,7 +645,7 @@ pub(crate) fn assert_test_condition(condition: bool, label: &str) {
 ///
 /// The identifier is suitable for assertion diagnostics and regression
 /// reports. It is not used as a semantic circuit identifier.
-pub(crate) fn test_case_name(family: &str, case_id: usize) -> String {
+pub fn test_case_name(family: &str, case_id: usize) -> String {
     format!("{family}::{case_id}")
 }
 
@@ -670,6 +679,10 @@ mod api_contract_tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn test_scale_default_is_positive() {
         assert!(super::DEFAULT_TEST_SCALE > 0);
     }

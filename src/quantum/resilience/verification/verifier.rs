@@ -10,7 +10,9 @@
 //!
 //! It answers one question:
 //!
-//!     "May the outcome of this resilient execution be accepted?"
+//! ```text
+//! "May the outcome of this resilient execution be accepted?"
+//! ```
 //!
 //! It does NOT assume that:
 //!
@@ -67,8 +69,10 @@
 //!
 //! Logical and physical quantum resources use the canonical IR identities:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module deliberately defines no resilience-local qubit identifier.
 //!
@@ -399,8 +403,10 @@ impl VerificationState {
 ///
 /// Range:
 ///
-///     0     = 0%
-///     10000 = 100%
+/// ```text
+/// 0     = 0%
+/// 10000 = 100%
+/// ```
 ///
 /// Integer representation avoids floating-point NaN/ordering problems in the
 /// authoritative acceptance path.

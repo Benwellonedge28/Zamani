@@ -2,7 +2,9 @@
 //!
 //! Production test suite for:
 //!
-//!     crate::quantum::memory::density_matrix
+//! ```text
+//! crate::quantum::memory::density_matrix
+//! ```
 //!
 //! # Purpose
 //!
@@ -2080,7 +2082,7 @@ fn read_only_storage_matches_element_count() {
 // =============================================================================
 
 #[test]
-fn_density_matrix_public_contract_contains_no_vendor_state() {
+fn density_matrix_public_contract_contains_no_vendor_state() {
     // This is intentionally a compile-time/API-boundary test expressed as a
     // normal Rust test. The density matrix is represented entirely through
     // Zamani scalar/state types and therefore does not require any vendor

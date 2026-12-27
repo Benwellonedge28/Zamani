@@ -63,12 +63,16 @@
 //!
 //! A threshold detector asks:
 //!
-//!     "Is x outside an allowed absolute range?"
+//! ```text
+//! "Is x outside an allowed absolute range?"
+//! ```
 //!
 //! This detector asks:
 //!
-//!     "Has the statistical behavior of x moved away from its reference
-//!      behavior sufficiently to constitute drift?"
+//! ```text
+//! "Has the statistical behavior of x moved away from its reference
+//!  behavior sufficiently to constitute drift?"
+//! ```
 //!
 //! ## Quantum resource identity
 //!
@@ -238,7 +242,9 @@ pub enum DriftMeasure {
 
     /// Relative difference:
     ///
-    ///     |current - baseline| / |baseline|
+    /// ```text
+    /// |current - baseline| / |baseline|
+    /// ```
     ///
     /// A configured denominator floor avoids division by zero.
     Relative {

@@ -12,42 +12,44 @@
 //! ARCHITECTURAL POSITION
 //! ============================================================================
 //!
-//!     Execution
-//!         |
-//!         v
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planning
-//!         |
-//!         v
-//!     RecoveryAction::Resume
-//!         |
-//!         v
-//!     ResumeController
-//!         |
-//!         +--> checkpoint validation
-//!         +--> execution identity validation
-//!         +--> semantic compatibility
-//!         +--> capability validation
-//!         +--> authorization
-//!         +--> continuation
-//!         +--> post-resume verification
-//!         |
-//!         v
-//!     Verification
-//!         |
-//!         +--> Accepted
-//!         +--> Degraded
-//!         +--> Rejected
-//!         +--> NeedsReplan
-//!         +--> Escalated
+//! ```text
+//! Execution
+//!     |
+//!     v
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planning
+//!     |
+//!     v
+//! RecoveryAction::Resume
+//!     |
+//!     v
+//! ResumeController
+//!     |
+//!     +--> checkpoint validation
+//!     +--> execution identity validation
+//!     +--> semantic compatibility
+//!     +--> capability validation
+//!     +--> authorization
+//!     +--> continuation
+//!     +--> post-resume verification
+//!     |
+//!     v
+//! Verification
+//!     |
+//!     +--> Accepted
+//!     +--> Degraded
+//!     +--> Rejected
+//!     +--> NeedsReplan
+//!     +--> Escalated
+//! ```
 //!
 //! ============================================================================
 //! OWNERSHIP
@@ -108,7 +110,9 @@
 //!
 //! However:
 //!
-//!     arbitrary unknown quantum state
+//! ```text
+//! arbitrary unknown quantum state
+//! ```
 //!
 //! MUST NOT be assumed to be serializable, cloneable, checkpointable or
 //! restorable merely because some bytes can be written to storage.
@@ -124,35 +128,41 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_CHECKPOINTS
-//!     MAX_RESUME_ATTEMPTS
-//!     MAX_RESOURCES
-//!     MAX_PROGRAM_SIZE
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_CHECKPOINTS
+//! MAX_RESUME_ATTEMPTS
+//! MAX_RESOURCES
+//! MAX_PROGRAM_SIZE
+//! ```
 //!
 //! A resume request identifies logical execution state and opaque resources.
 //!
 //! Physical realization remains the responsibility of:
 //!
-//!     hardware
-//!     routing
-//!     scheduling
-//!     compiler
-//!     QEC
+//! ```text
+//! hardware
+//! routing
+//! scheduling
+//! compiler
+//! QEC
+//! ```
 //!
 //! Actual scale is determined by available resources and capabilities.
 //!
 //! Therefore the same logical Zamani program can conceptually continue on:
 //!
-//!     one-qubit systems
-//!     small QPUs
-//!     large QPUs
-//!     fault-tolerant machines
-//!     simulators
-//!     emulators
-//!     heterogeneous fleets
-//!     distributed quantum systems
+//! ```text
+//! one-qubit systems
+//! small QPUs
+//! large QPUs
+//! fault-tolerant machines
+//! simulators
+//! emulators
+//! heterogeneous fleets
+//! distributed quantum systems
+//! ```
 //!
 //! ============================================================================
 //! SAFETY INVARIANT
@@ -160,25 +170,27 @@
 //!
 //! Resume may be accepted only when all required conditions hold:
 //!
-//!     authorization
-//!         AND
-//!     checkpoint validity
-//!         AND
-//!     execution identity validity
-//!         AND
-//!     program identity validity
-//!         AND
-//!     semantic compatibility
-//!         AND
-//!     target capability compatibility
-//!         AND
-//!     continuation-boundary validity
-//!         AND
-//!     provenance validity
-//!         AND
-//!     continuation succeeds
-//!         AND
-//!     verification succeeds
+//! ```text
+//! authorization
+//!     AND
+//! checkpoint validity
+//!     AND
+//! execution identity validity
+//!     AND
+//! program identity validity
+//!     AND
+//! semantic compatibility
+//!     AND
+//! target capability compatibility
+//!     AND
+//! continuation-boundary validity
+//!     AND
+//! provenance validity
+//!     AND
+//! continuation succeeds
+//!     AND
+//! verification succeeds
+//! ```
 //!
 //! Availability alone is never sufficient.
 //!
@@ -251,7 +263,9 @@
 //! When an integration implementation needs to identify a quantum resource,
 //! it MUST use the canonical repository identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! No resilience-local quantum identity is introduced here.
 //!

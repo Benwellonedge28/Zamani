@@ -461,25 +461,33 @@
 /// This is the lowest-level operator algebra used by the optimizer.
 ///
 /// It is independent of circuits, routing, scheduling, and hardware.
+#[cfg(feature = "full")]
 pub mod pauli;
 
 /// Exact Clifford conjugation and tableau algebra.
 ///
 /// This module uses Pauli mathematics to represent the action of Clifford
 /// operations without constructing dense unitary matrices.
+#[cfg(feature = "full")]
 pub mod clifford;
 
 /// Computational-basis diagonal-operation algebra.
 ///
 /// This module provides semantic classification and manipulation of diagonal
 /// logical operations without owning circuit rewrites.
+#[cfg(feature = "full")]
 pub mod diagonal;
 
 /// Exact symbolic phase-polynomial algebra.
 ///
 /// This module represents affine Boolean parity phases and their coefficients
 /// using Zamani's canonical parameter representation.
+#[cfg(feature = "full")]
 pub mod phase_polynomial;
+
+/// Production-grade binary symplectic representation for Clifford.
+#[cfg(feature = "full")]
+pub mod symplectic;
 
 // =============================================================================
 // Stable namespace prelude
@@ -503,6 +511,7 @@ pub mod phase_polynomial;
 /// let _ = prelude::phase_polynomial;
 /// ```
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{clifford, diagonal, pauli, phase_polynomial};
 }
 
@@ -532,7 +541,7 @@ pub const fn foundational_module_count() -> usize {
 // Compile-time boundary tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

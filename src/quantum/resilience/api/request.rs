@@ -83,7 +83,9 @@
 //!
 //! Logical qubit scoping uses:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This module MUST NOT define another logical or physical qubit identifier.
 //!

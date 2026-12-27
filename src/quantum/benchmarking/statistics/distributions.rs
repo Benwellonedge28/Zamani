@@ -179,6 +179,10 @@ use crate::quantum::benchmarking::core::errors::{BenchmarkError, BenchmarkResult
 const PROBABILITY_ROUNDOFF_EPSILON: f64 = 1.0e-12;
 
 /// Minimum positive probability accepted by logarithmic probability helpers.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const MIN_POSITIVE_PROBABILITY: f64 = f64::MIN_POSITIVE;
 
 /// Lanczos approximation parameter for log-gamma.
@@ -208,6 +212,10 @@ const LOG_SQRT_2_PI: f64 = 0.918_938_533_204_672_8;
 ///
 /// We do not multiply factorials directly, but this is retained as a semantic
 /// guard when a caller asks for an exact discrete combinatorial value.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const MAX_EXACT_F64_INTEGER: u64 = 9_007_199_254_740_992;
 
 // =============================================================================
@@ -286,7 +294,7 @@ fn normalize_probability(field: &str, value: f64) -> BenchmarkResult<f64> {
         return Ok(value);
     }
 
-    if value < 0.0 && value >= -PROBABILITY_ROUNDOFF_EPSILON {
+    if (-PROBABILITY_ROUNDOFF_EPSILON..0.0).contains(&value) {
         return Ok(0.0);
     }
 
@@ -319,12 +327,16 @@ fn validate_count(field: &str, count: u64, total: Option<u64>) -> BenchmarkResul
 /// Convert a u64 to f64 while preserving the fact that benchmark counts are
 /// non-negative.
 #[inline]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn count_to_f64(field: &str, value: u64) -> BenchmarkResult<f64> {
     let result = value as f64;
 
     if !result.is_finite() {
         return Err(BenchmarkError::NumericalOverflow {
-            operation: format!("convert {} count to f64", field),
+            operation: format!("convert {field} count to f64"),
             value: Some(value.to_string()),
         });
     }
@@ -333,7 +345,15 @@ fn count_to_f64(field: &str, value: u64) -> BenchmarkResult<f64> {
 }
 
 /// Numerically stable log(1 - p).
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `normalize_probability` fails.
 #[inline]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 pub fn ln_one_minus_probability(p: f64) -> BenchmarkResult<f64> {
     let p = normalize_probability("p", p)?;
 
@@ -345,6 +365,10 @@ pub fn ln_one_minus_probability(p: f64) -> BenchmarkResult<f64> {
 }
 
 /// Numerically stable log(p).
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `normalize_probability` fails.
 #[inline]
 pub fn ln_probability(p: f64) -> BenchmarkResult<f64> {
     let p = normalize_probability("p", p)?;
@@ -367,6 +391,10 @@ pub fn ln_probability(p: f64) -> BenchmarkResult<f64> {
 ///
 /// This is intentionally private at the raw mathematical level; the public
 /// `log_gamma` wrapper performs production validation.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn log_gamma_unchecked(z: f64) -> f64 {
     if z < 0.5 {
         // Reflection formula:
@@ -389,7 +417,7 @@ fn log_gamma_unchecked(z: f64) -> f64 {
 
     let t = z_minus_one + LANCZOS_G + 0.5;
 
-    LOG_SQRT_2_PI + (z_minus_one + 0.5) * t.ln() - t + x.ln()
+    (z_minus_one + 0.5).mul_add(t.ln(), LOG_SQRT_2_PI) - t + x.ln()
 }
 
 /// Natural logarithm of the gamma function.
@@ -417,11 +445,23 @@ pub fn log_gamma(z: f64) -> BenchmarkResult<f64> {
 ///
 /// This uses log-gamma rather than explicitly constructing n!, preventing
 /// overflow for realistic quantum benchmarking shot counts.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn log_factorial(n: u64) -> BenchmarkResult<f64> {
     log_gamma((n as f64) + 1.0)
 }
 
 /// Natural logarithm of the binomial coefficient C(n, k).
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `log_factorial` fails.
 pub fn log_binomial_coefficient(n: u64, k: u64) -> BenchmarkResult<f64> {
     if k > n {
         return Err(BenchmarkError::InvalidRange {
@@ -438,14 +478,12 @@ pub fn log_binomial_coefficient(n: u64, k: u64) -> BenchmarkResult<f64> {
         return Ok(0.0);
     }
 
-    let result = log_factorial(n)?
-        - log_factorial(k)?
-        - log_factorial(n - k)?;
+    let result = log_factorial(n)? - log_factorial(k)? - log_factorial(n - k)?;
 
     if !result.is_finite() {
         return Err(BenchmarkError::NumericalOverflow {
             operation: "log_binomial_coefficient".to_owned(),
-            value: Some(format!("n={}, k={}", n, k)),
+            value: Some(format!("n={n}, k={k}")),
         });
     }
 
@@ -456,6 +494,10 @@ pub fn log_binomial_coefficient(n: u64, k: u64) -> BenchmarkResult<f64> {
 ///
 /// For extremely large coefficients, returning infinity is not scientifically
 /// useful, so the function returns a numerical-overflow error instead.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `log_binomial_coefficient` fails.
 pub fn binomial_coefficient(n: u64, k: u64) -> BenchmarkResult<f64> {
     let log_value = log_binomial_coefficient(n, k)?;
 
@@ -464,7 +506,7 @@ pub fn binomial_coefficient(n: u64, k: u64) -> BenchmarkResult<f64> {
     if !value.is_finite() {
         return Err(BenchmarkError::NumericalOverflow {
             operation: "binomial_coefficient".to_owned(),
-            value: Some(format!("n={}, k={}", n, k)),
+            value: Some(format!("n={n}, k={k}")),
         });
     }
 
@@ -493,6 +535,10 @@ pub struct Bernoulli {
 
 impl Bernoulli {
     /// Construct a Bernoulli distribution with success probability `p`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn new(p: f64) -> BenchmarkResult<Self> {
         validate_probability("probability", p)?;
 
@@ -501,17 +547,20 @@ impl Bernoulli {
 
     /// Success probability.
     #[inline]
+    #[must_use]
     pub const fn probability(self) -> f64 {
         self.probability
     }
 
     /// Failure probability.
     #[inline]
+    #[must_use]
     pub fn failure_probability(self) -> f64 {
         1.0 - self.probability
     }
 
     /// Probability mass at x ∈ {0, 1}.
+    #[must_use]
     pub fn pmf(self, x: bool) -> f64 {
         if x {
             self.probability
@@ -521,6 +570,11 @@ impl Bernoulli {
     }
 
     /// Natural logarithm of the probability mass.
+    #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn log_pmf(self, x: bool) -> f64 {
         if x {
             if self.probability == 0.0 {
@@ -537,23 +591,27 @@ impl Bernoulli {
 
     /// Mean.
     #[inline]
+    #[must_use]
     pub const fn mean(self) -> f64 {
         self.probability
     }
 
     /// Variance.
     #[inline]
+    #[must_use]
     pub fn variance(self) -> f64 {
         self.probability * self.failure_probability()
     }
 
     /// Standard deviation.
     #[inline]
+    #[must_use]
     pub fn standard_deviation(self) -> f64 {
         self.variance().sqrt()
     }
 
     /// Entropy in nats.
+    #[must_use]
     pub fn entropy(self) -> f64 {
         let p = self.probability;
         let q = self.failure_probability();
@@ -585,6 +643,10 @@ impl Binomial {
     /// Construct a binomial distribution.
     ///
     /// `trials` is the number of independent Bernoulli trials.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn new(trials: u64, probability: f64) -> BenchmarkResult<Self> {
         validate_probability("probability", probability)?;
 
@@ -605,18 +667,21 @@ impl Binomial {
 
     /// Number of trials.
     #[inline]
+    #[must_use]
     pub const fn trials(self) -> u64 {
         self.trials
     }
 
     /// Success probability.
     #[inline]
+    #[must_use]
     pub const fn probability(self) -> f64 {
         self.probability
     }
 
     /// Failure probability.
     #[inline]
+    #[must_use]
     pub fn failure_probability(self) -> f64 {
         1.0 - self.probability
     }
@@ -624,6 +689,14 @@ impl Binomial {
     /// Probability mass P(X = k).
     ///
     /// Uses logarithmic combinatorics to avoid direct factorial overflow.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_count` or `log_pmf` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn pmf(&self, k: u64) -> BenchmarkResult<f64> {
         validate_count("k", k, Some(self.trials))?;
 
@@ -650,6 +723,14 @@ impl Binomial {
     }
 
     /// Natural logarithm of P(X = k).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_count`, `count_to_f64` or `log_binomial_coefficient` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn log_pmf(&self, k: u64) -> BenchmarkResult<f64> {
         validate_count("k", k, Some(self.trials))?;
 
@@ -669,9 +750,13 @@ impl Binomial {
         let n_f = count_to_f64("trials", self.trials)?;
         let failures = n_f - k_f;
 
-        let result = log_binomial_coefficient(self.trials, k)?
-            + k_f * self.probability.ln()
-            + failures * (-self.probability).ln_1p();
+        let result = failures.mul_add(
+            (-self.probability).ln_1p(),
+            k_f.mul_add(
+                self.probability.ln(),
+                log_binomial_coefficient(self.trials, k)?,
+            ),
+        );
 
         if result.is_nan() {
             return Err(BenchmarkError::NumericalOverflow {
@@ -684,23 +769,44 @@ impl Binomial {
     }
 
     /// Mean number of successes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `count_to_f64` fails.
     pub fn mean(&self) -> BenchmarkResult<f64> {
         let n = count_to_f64("trials", self.trials)?;
         Ok(n * self.probability)
     }
 
     /// Variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `count_to_f64` fails.
     pub fn variance(&self) -> BenchmarkResult<f64> {
         let n = count_to_f64("trials", self.trials)?;
         Ok(n * self.probability * self.failure_probability())
     }
 
     /// Standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `variance` fails.
     pub fn standard_deviation(&self) -> BenchmarkResult<f64> {
         Ok(self.variance()?.sqrt())
     }
 
     /// Probability of at least one success.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn probability_at_least_one_success(&self) -> f64 {
         if self.probability == 0.0 {
             0.0
@@ -712,6 +818,15 @@ impl Binomial {
     }
 
     /// Probability of zero successes.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn probability_zero_successes(&self) -> f64 {
         if self.probability == 1.0 {
             0.0
@@ -734,6 +849,10 @@ pub struct Normal {
 
 impl Normal {
     /// Construct a normal distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` or `validate_positive` fails.
     pub fn new(mean: f64, standard_deviation: f64) -> BenchmarkResult<Self> {
         validate_finite("mean", mean)?;
         validate_positive("standard_deviation", standard_deviation)?;
@@ -746,31 +865,37 @@ impl Normal {
 
     /// Mean.
     #[inline]
+    #[must_use]
     pub const fn mean(self) -> f64 {
         self.mean
     }
 
     /// Standard deviation.
     #[inline]
+    #[must_use]
     pub const fn standard_deviation(self) -> f64 {
         self.standard_deviation
     }
 
     /// Variance.
     #[inline]
+    #[must_use]
     pub fn variance(self) -> f64 {
         self.standard_deviation * self.standard_deviation
     }
 
     /// Probability density function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
     pub fn pdf(self, x: f64) -> BenchmarkResult<f64> {
         validate_finite("x", x)?;
 
         let z = (x - self.mean) / self.standard_deviation;
         let exponent = -0.5 * z * z;
 
-        let normalization =
-            self.standard_deviation * (2.0 * std::f64::consts::PI).sqrt();
+        let normalization = self.standard_deviation * (2.0 * std::f64::consts::PI).sqrt();
 
         let result = exponent.exp() / normalization;
 
@@ -785,20 +910,26 @@ impl Normal {
     }
 
     /// Natural logarithm of the probability density.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
     pub fn log_pdf(self, x: f64) -> BenchmarkResult<f64> {
         validate_finite("x", x)?;
 
         let z = (x - self.mean) / self.standard_deviation;
 
-        Ok(-0.5 * z * z
-            - self.standard_deviation.ln()
-            - LOG_SQRT_2_PI)
+        Ok((-0.5 * z).mul_add(z, -self.standard_deviation.ln()) - LOG_SQRT_2_PI)
     }
 
     /// Cumulative distribution function.
     ///
     /// Uses a high-quality error-function approximation without introducing
     /// an external numerical dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
     pub fn cdf(self, x: f64) -> BenchmarkResult<f64> {
         validate_finite("x", x)?;
 
@@ -810,6 +941,10 @@ impl Normal {
     }
 
     /// Survival function, P(X > x).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `cdf` fails.
     pub fn survival_function(self, x: f64) -> BenchmarkResult<f64> {
         let cdf = self.cdf(x)?;
         normalize_probability("normal survival function", 1.0 - cdf)
@@ -819,6 +954,14 @@ impl Normal {
     ///
     /// Uses the Acklam rational approximation, followed by a Newton refinement
     /// step. This is useful for confidence intervals and normal approximations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` or `inverse_standard_normal` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn inverse_cdf(self, probability: f64) -> BenchmarkResult<f64> {
         validate_probability("probability", probability)?;
 
@@ -832,7 +975,7 @@ impl Normal {
 
         let z = inverse_standard_normal(probability)?;
 
-        Ok(self.mean + self.standard_deviation * z)
+        Ok(self.standard_deviation.mul_add(z, self.mean))
     }
 }
 
@@ -861,6 +1004,10 @@ pub struct Beta {
 
 impl Beta {
     /// Construct a beta distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive` fails.
     pub fn new(alpha: f64, beta: f64) -> BenchmarkResult<Self> {
         validate_positive("alpha", alpha)?;
         validate_positive("beta", beta)?;
@@ -870,24 +1017,28 @@ impl Beta {
 
     /// First shape parameter.
     #[inline]
+    #[must_use]
     pub const fn alpha(self) -> f64 {
         self.alpha
     }
 
     /// Second shape parameter.
     #[inline]
+    #[must_use]
     pub const fn beta(self) -> f64 {
         self.beta
     }
 
     /// Mean.
     #[inline]
+    #[must_use]
     pub fn mean(self) -> f64 {
         self.alpha / (self.alpha + self.beta)
     }
 
     /// Variance.
     #[inline]
+    #[must_use]
     pub fn variance(self) -> f64 {
         let sum = self.alpha + self.beta;
 
@@ -898,12 +1049,10 @@ impl Beta {
     ///
     /// Returns `None` for distributions where the conventional interior mode
     /// does not exist, including alpha <= 1 or beta <= 1.
+    #[must_use]
     pub fn mode(self) -> Option<f64> {
         if self.alpha > 1.0 && self.beta > 1.0 {
-            Some(
-                (self.alpha - 1.0)
-                    / (self.alpha + self.beta - 2.0),
-            )
+            Some((self.alpha - 1.0) / (self.alpha + self.beta - 2.0))
         } else {
             None
         }
@@ -912,10 +1061,13 @@ impl Beta {
     /// Beta-function logarithm:
     ///
     /// ln B(a,b) = ln Γ(a) + ln Γ(b) - ln Γ(a+b)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `log_gamma` fails.
     pub fn log_normalization(self) -> BenchmarkResult<f64> {
-        let result = log_gamma(self.alpha)?
-            + log_gamma(self.beta)?
-            - log_gamma(self.alpha + self.beta)?;
+        let result =
+            log_gamma(self.alpha)? + log_gamma(self.beta)? - log_gamma(self.alpha + self.beta)?;
 
         if !result.is_finite() {
             return Err(BenchmarkError::NumericalOverflow {
@@ -928,6 +1080,14 @@ impl Beta {
     }
 
     /// Probability density function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` or `log_normalization` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn pdf(&self, x: f64) -> BenchmarkResult<f64> {
         validate_probability("x", x)?;
 
@@ -955,8 +1115,7 @@ impl Beta {
             return Ok(0.0);
         }
 
-        let log_density = (self.alpha - 1.0) * x.ln()
-            + (self.beta - 1.0) * (1.0 - x).ln()
+        let log_density = (self.beta - 1.0).mul_add((1.0 - x).ln(), (self.alpha - 1.0) * x.ln())
             - self.log_normalization()?;
 
         let result = log_density.exp();
@@ -972,6 +1131,14 @@ impl Beta {
     }
 
     /// Natural logarithm of the density.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` or `log_normalization` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn log_pdf(&self, x: f64) -> BenchmarkResult<f64> {
         validate_probability("x", x)?;
 
@@ -995,9 +1162,10 @@ impl Beta {
             };
         }
 
-        Ok((self.alpha - 1.0) * x.ln()
-            + (self.beta - 1.0) * (1.0 - x).ln()
-            - self.log_normalization()?)
+        Ok(
+            (self.beta - 1.0).mul_add((1.0 - x).ln(), (self.alpha - 1.0) * x.ln())
+                - self.log_normalization()?,
+        )
     }
 
     /// Cumulative distribution function.
@@ -1005,6 +1173,14 @@ impl Beta {
     /// Uses the regularized incomplete beta function evaluated with a
     /// continued fraction. This implementation is deterministic and does not
     /// require an external special-functions crate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` or `regularized_incomplete_beta` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn cdf(&self, x: f64) -> BenchmarkResult<f64> {
         validate_probability("x", x)?;
 
@@ -1022,6 +1198,10 @@ impl Beta {
     }
 
     /// Survival function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `cdf` fails.
     pub fn survival_function(&self, x: f64) -> BenchmarkResult<f64> {
         let cdf = self.cdf(x)?;
         normalize_probability("beta survival function", 1.0 - cdf)
@@ -1050,6 +1230,10 @@ impl Multinomial {
     /// - contain only finite values;
     /// - contain no negative values;
     /// - sum to one within floating-point tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
     pub fn new(probabilities: Vec<f64>) -> BenchmarkResult<Self> {
         if probabilities.is_empty() {
             return Err(BenchmarkError::InvalidConfiguration {
@@ -1061,10 +1245,7 @@ impl Multinomial {
         let mut sum = 0.0;
 
         for (index, probability) in probabilities.iter().copied().enumerate() {
-            validate_probability(
-                &format!("probabilities[{}]", index),
-                probability,
-            )?;
+            validate_probability(&format!("probabilities[{index}]"), probability)?;
 
             sum += probability;
         }
@@ -1079,7 +1260,7 @@ impl Multinomial {
         if (sum - 1.0).abs() > PROBABILITY_ROUNDOFF_EPSILON {
             return Err(BenchmarkError::ValidationFailed {
                 invariant: "multinomial probabilities sum to one".to_owned(),
-                reason: format!("sum was {:.17}", sum),
+                reason: format!("sum was {sum:.17}"),
             });
         }
 
@@ -1090,6 +1271,10 @@ impl Multinomial {
     ///
     /// This method is intentionally explicit because normalization is a
     /// semantic operation and must not happen implicitly in `new`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative` or `validate_positive` fails.
     pub fn from_weights(weights: Vec<f64>) -> BenchmarkResult<Self> {
         if weights.is_empty() {
             return Err(BenchmarkError::InvalidConfiguration {
@@ -1101,10 +1286,7 @@ impl Multinomial {
         let mut total = 0.0;
 
         for (index, weight) in weights.iter().copied().enumerate() {
-            validate_non_negative(
-                &format!("weights[{}]", index),
-                weight,
-            )?;
+            validate_non_negative(&format!("weights[{index}]"), weight)?;
 
             total += weight;
         }
@@ -1121,17 +1303,23 @@ impl Multinomial {
 
     /// Number of categories.
     #[inline]
-    pub fn categories(&self) -> usize {
+    #[must_use]
+    pub const fn categories(&self) -> usize {
         self.probabilities.len()
     }
 
     /// Borrow the category probabilities.
     #[inline]
+    #[must_use]
     pub fn probabilities(&self) -> &[f64] {
         &self.probabilities
     }
 
     /// Probability of a particular category.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn probability(&self, index: usize) -> BenchmarkResult<f64> {
         self.probabilities
             .get(index)
@@ -1140,12 +1328,7 @@ impl Multinomial {
                 field: "category index".to_owned(),
                 value: index.to_string(),
                 minimum: Some("0".to_owned()),
-                maximum: Some(
-                    self.probabilities
-                        .len()
-                        .saturating_sub(1)
-                        .to_string(),
-                ),
+                maximum: Some(self.probabilities.len().saturating_sub(1).to_string()),
             })
     }
 
@@ -1153,11 +1336,11 @@ impl Multinomial {
     ///
     /// The count vector must have exactly the same number of entries as the
     /// distribution and must sum to `trials`.
-    pub fn log_pmf(
-        &self,
-        counts: &[u64],
-        trials: u64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `log_factorial` or `count_to_f64` fails.
+    pub fn log_pmf(&self, counts: &[u64], trials: u64) -> BenchmarkResult<f64> {
         if counts.len() != self.probabilities.len() {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "counts".to_owned(),
@@ -1185,10 +1368,7 @@ impl Multinomial {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "counts".to_owned(),
                 second: "trials".to_owned(),
-                reason: format!(
-                    "counts sum to {}, but trials is {}",
-                    total_count, trials
-                ),
+                reason: format!("counts sum to {total_count}, but trials is {trials}"),
             });
         }
 
@@ -1210,13 +1390,13 @@ impl Multinomial {
             }
 
             let count_f = count_to_f64("multinomial count", count)?;
-            result += count_f * probability.ln();
+            result = count_f.mul_add(probability.ln(), result);
         }
 
         if result.is_nan() {
             return Err(BenchmarkError::NumericalOverflow {
                 operation: "multinomial log pmf".to_owned(),
-                value: Some(format!("trials={}", trials)),
+                value: Some(format!("trials={trials}")),
             });
         }
 
@@ -1224,11 +1404,11 @@ impl Multinomial {
     }
 
     /// Probability of a category-count vector.
-    pub fn pmf(
-        &self,
-        counts: &[u64],
-        trials: u64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `log_pmf` fails.
+    pub fn pmf(&self, counts: &[u64], trials: u64) -> BenchmarkResult<f64> {
         let log_probability = self.log_pmf(counts, trials)?;
 
         if log_probability == f64::NEG_INFINITY {
@@ -1240,7 +1420,7 @@ impl Multinomial {
         if !probability.is_finite() {
             return Err(BenchmarkError::NumericalOverflow {
                 operation: "multinomial pmf".to_owned(),
-                value: Some(format!("trials={}", trials)),
+                value: Some(format!("trials={trials}")),
             });
         }
 
@@ -1248,10 +1428,11 @@ impl Multinomial {
     }
 
     /// Expected count for each category.
-    pub fn expected_counts(
-        &self,
-        trials: u64,
-    ) -> BenchmarkResult<Vec<f64>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `count_to_f64` fails.
+    pub fn expected_counts(&self, trials: u64) -> BenchmarkResult<Vec<f64>> {
         let trials = count_to_f64("trials", trials)?;
 
         Ok(self
@@ -1262,12 +1443,11 @@ impl Multinomial {
     }
 
     /// Covariance between two category counts.
-    pub fn covariance(
-        &self,
-        trials: u64,
-        i: usize,
-        j: usize,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `probability` or `count_to_f64` fails.
+    pub fn covariance(&self, trials: u64, i: usize, j: usize) -> BenchmarkResult<f64> {
         let pi = self.probability(i)?;
         let pj = self.probability(j)?;
         let n = count_to_f64("trials", trials)?;
@@ -1298,6 +1478,10 @@ impl EmpiricalDistribution {
     /// Construct an empirical distribution.
     ///
     /// All observations must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
     pub fn new(observations: Vec<f64>) -> BenchmarkResult<Self> {
         if observations.is_empty() {
             return Err(BenchmarkError::InsufficientSamples {
@@ -1308,10 +1492,7 @@ impl EmpiricalDistribution {
         }
 
         for (index, observation) in observations.iter().copied().enumerate() {
-            validate_finite(
-                &format!("observations[{}]", index),
-                observation,
-            )?;
+            validate_finite(&format!("observations[{index}]"), observation)?;
         }
 
         Ok(Self { observations })
@@ -1319,7 +1500,8 @@ impl EmpiricalDistribution {
 
     /// Number of observations.
     #[inline]
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
@@ -1328,17 +1510,23 @@ impl EmpiricalDistribution {
     /// This is always false for a successfully constructed instance, but is
     /// provided for collection-like API consistency.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
     /// Borrow the original observations.
     #[inline]
+    #[must_use]
     pub fn observations(&self) -> &[f64] {
         &self.observations
     }
 
     /// Arithmetic mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn mean(&self) -> BenchmarkResult<f64> {
         let mut mean = 0.0;
         let mut count = 0.0;
@@ -1360,6 +1548,14 @@ impl EmpiricalDistribution {
     }
 
     /// Population variance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `mean` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn population_variance(&self) -> BenchmarkResult<f64> {
         if self.observations.is_empty() {
             return Err(BenchmarkError::InsufficientSamples {
@@ -1374,7 +1570,7 @@ impl EmpiricalDistribution {
 
         for observation in &self.observations {
             let delta = *observation - mean;
-            sum += delta * delta;
+            sum = delta.mul_add(delta, sum);
         }
 
         let variance = sum / self.observations.len() as f64;
@@ -1392,6 +1588,14 @@ impl EmpiricalDistribution {
     /// Unbiased sample variance.
     ///
     /// Requires at least two observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `mean` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn sample_variance(&self) -> BenchmarkResult<f64> {
         if self.observations.len() < 2 {
             return Err(BenchmarkError::InsufficientSamples {
@@ -1406,7 +1610,7 @@ impl EmpiricalDistribution {
 
         for observation in &self.observations {
             let delta = *observation - mean;
-            sum += delta * delta;
+            sum = delta.mul_add(delta, sum);
         }
 
         let variance = sum / (self.observations.len() - 1) as f64;
@@ -1422,16 +1626,28 @@ impl EmpiricalDistribution {
     }
 
     /// Population standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `population_variance` fails.
     pub fn population_standard_deviation(&self) -> BenchmarkResult<f64> {
         Ok(self.population_variance()?.sqrt())
     }
 
     /// Unbiased sample standard deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `sample_variance` fails.
     pub fn sample_standard_deviation(&self) -> BenchmarkResult<f64> {
         Ok(self.sample_variance()?.sqrt())
     }
 
     /// Minimum observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn min(&self) -> BenchmarkResult<f64> {
         self.observations
             .iter()
@@ -1445,6 +1661,10 @@ impl EmpiricalDistribution {
     }
 
     /// Maximum observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn max(&self) -> BenchmarkResult<f64> {
         self.observations
             .iter()
@@ -1461,16 +1681,20 @@ impl EmpiricalDistribution {
     ///
     /// This method clones and sorts the data so the original observation order
     /// remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     pub fn median(&self) -> BenchmarkResult<f64> {
         let mut values = self.observations.clone();
         values.sort_by(f64::total_cmp);
 
         let middle = values.len() / 2;
 
-        if values.len() % 2 == 0 {
+        if values.len().is_multiple_of(2) {
             let left = values[middle - 1];
             let right = values[middle];
-            Ok(left + (right - left) * 0.5)
+            Ok((right - left).mul_add(0.5, left))
         } else {
             Ok(values[middle])
         }
@@ -1479,6 +1703,22 @@ impl EmpiricalDistribution {
     /// Quantile using linear interpolation between ordered observations.
     ///
     /// `q = 0` returns the minimum and `q = 1` returns the maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_probability` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn quantile(&self, q: f64) -> BenchmarkResult<f64> {
         validate_probability("q", q)?;
 
@@ -1499,13 +1739,20 @@ impl EmpiricalDistribution {
 
         let fraction = position - lower as f64;
 
-        Ok(values[lower]
-            + (values[upper] - values[lower]) * fraction)
+        Ok((values[upper] - values[lower]).mul_add(fraction, values[lower]))
     }
 
     /// Empirical cumulative distribution function:
     ///
     /// P(X <= x).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn cdf(&self, x: f64) -> BenchmarkResult<f64> {
         validate_finite("x", x)?;
 
@@ -1521,6 +1768,14 @@ impl EmpiricalDistribution {
     /// Empirical survival function:
     ///
     /// P(X > x).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn survival_function(&self, x: f64) -> BenchmarkResult<f64> {
         validate_finite("x", x)?;
 
@@ -1545,10 +1800,11 @@ impl EmpiricalDistribution {
 /// measurement is:
 ///
 /// `successes / shots`.
-pub fn binomial_from_counts(
-    successes: u64,
-    trials: u64,
-) -> BenchmarkResult<Binomial> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_count` or `count_to_f64` fails.
+pub fn binomial_from_counts(successes: u64, trials: u64) -> BenchmarkResult<Binomial> {
     if trials == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "trials".to_owned(),
@@ -1567,10 +1823,11 @@ pub fn binomial_from_counts(
 }
 
 /// Empirical success probability from counts.
-pub fn empirical_probability(
-    successes: u64,
-    trials: u64,
-) -> BenchmarkResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `binomial_from_counts` fails.
+pub fn empirical_probability(successes: u64, trials: u64) -> BenchmarkResult<f64> {
     let distribution = binomial_from_counts(successes, trials)?;
     Ok(distribution.probability())
 }
@@ -1604,8 +1861,7 @@ fn erf(x: f64) -> f64 {
 
     let t = 1.0 / (1.0 + p * ax);
 
-    let polynomial =
-        (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t;
+    let polynomial = (a5 * t + a4).mul_add(t, a3).mul_add(t, a2).mul_add(t, a1) * t;
 
     let value = 1.0 - polynomial * (-ax * ax).exp();
 
@@ -1619,6 +1875,14 @@ fn erf(x: f64) -> f64 {
 /// Inverse CDF of the standard normal distribution.
 ///
 /// Uses Peter J. Acklam's rational approximation.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
     validate_probability("probability", p)?;
 
@@ -1671,14 +1935,18 @@ fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        let numerator =
-            ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4])
-                * q
-                + C[5];
+        let numerator = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5]);
 
-        let denominator =
-            (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-                + 1.0;
+        let denominator = D[0]
+            .mul_add(q, D[1])
+            .mul_add(q, D[2])
+            .mul_add(q, D[3])
+            .mul_add(q, 1.0);
 
         return Ok(numerator / denominator);
     }
@@ -1686,14 +1954,18 @@ fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
     if p > HIGH {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        let numerator =
-            ((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4])
-                * q
-                + C[5];
+        let numerator = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5]);
 
-        let denominator =
-            (((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-                + 1.0;
+        let denominator = D[0]
+            .mul_add(q, D[1])
+            .mul_add(q, D[2])
+            .mul_add(q, D[3])
+            .mul_add(q, 1.0);
 
         return Ok(-numerator / denominator);
     }
@@ -1701,15 +1973,20 @@ fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
     let q = p - 0.5;
     let r = q * q;
 
-    let numerator =
-        (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4])
-            * r
-            + A[5])
-            * q;
+    let numerator = A[0]
+        .mul_add(r, A[1])
+        .mul_add(r, A[2])
+        .mul_add(r, A[3])
+        .mul_add(r, A[4])
+        .mul_add(r, A[5])
+        * q;
 
-    let denominator =
-        ((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r
-            + 1.0;
+    let denominator = B[0]
+        .mul_add(r, B[1])
+        .mul_add(r, B[2])
+        .mul_add(r, B[3])
+        .mul_add(r, B[4])
+        .mul_add(r, 1.0);
 
     Ok(numerator / denominator)
 }
@@ -1721,11 +1998,15 @@ fn inverse_standard_normal(p: f64) -> BenchmarkResult<f64> {
 /// Continued-fraction evaluation for the incomplete beta function.
 ///
 /// Adapted from the standard Numerical Recipes continued-fraction form.
-fn beta_continued_fraction(
-    a: f64,
-    b: f64,
-    x: f64,
-) -> BenchmarkResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::many_single_char_names,
+    reason = "names follow the notation of the published formula"
+)]
+fn beta_continued_fraction(a: f64, b: f64, x: f64) -> BenchmarkResult<f64> {
     const MAX_ITERATIONS: usize = 20_000;
     const EPSILON: f64 = 3.0e-14;
     const FPMIN: f64 = 1.0e-300;
@@ -1749,8 +2030,7 @@ fn beta_continued_fraction(
         let m_f = m as f64;
         let m2 = 2.0 * m_f;
 
-        let numerator =
-            m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
+        let numerator = m_f * (b - m_f) * x / ((qam + m2) * (a + m2));
 
         d = 1.0 + numerator * d;
 
@@ -1768,8 +2048,7 @@ fn beta_continued_fraction(
 
         h *= d * c;
 
-        let numerator = -(a + m_f) * (qab + m_f) * x
-            / ((a + m2) * (qap + m2));
+        let numerator = -(a + m_f) * (qab + m_f) * x / ((a + m2) * (qap + m2));
 
         d = 1.0 + numerator * d;
 
@@ -1796,19 +2075,16 @@ fn beta_continued_fraction(
 
     Err(BenchmarkError::StatisticalFitFailed {
         model: "regularized incomplete beta continued fraction".to_owned(),
-        reason: format!(
-            "failed to converge after {} iterations",
-            MAX_ITERATIONS
-        ),
+        reason: format!("failed to converge after {MAX_ITERATIONS} iterations"),
     })
 }
 
-/// Regularized incomplete beta I_x(a,b).
-fn regularized_incomplete_beta(
-    x: f64,
-    a: f64,
-    b: f64,
-) -> BenchmarkResult<f64> {
+/// Regularized incomplete beta `I_x(a,b)`.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> BenchmarkResult<f64> {
     validate_probability("x", x)?;
     validate_positive("a", a)?;
     validate_positive("b", b)?;
@@ -1821,28 +2097,23 @@ fn regularized_incomplete_beta(
         return Ok(1.0);
     }
 
-    let log_beta =
-        log_gamma(a)? + log_gamma(b)? - log_gamma(a + b)?;
+    let log_beta = log_gamma(a)? + log_gamma(b)? - log_gamma(a + b)?;
 
-    let log_prefactor =
-        a * x.ln() + b * (1.0 - x).ln() - log_beta;
+    let log_prefactor = b.mul_add((1.0 - x).ln(), a * x.ln()) - log_beta;
 
     let prefactor = log_prefactor.exp();
 
     if !prefactor.is_finite() {
         return Err(BenchmarkError::NumericalOverflow {
             operation: "incomplete beta prefactor".to_owned(),
-            value: Some(format!("x={}, a={}, b={}", x, a, b)),
+            value: Some(format!("x={x}, a={a}, b={b}")),
         });
     }
 
     let result = if x < (a + 1.0) / (a + b + 2.0) {
         prefactor * beta_continued_fraction(a, b, x)? / a
     } else {
-        1.0
-            - prefactor
-                * beta_continued_fraction(b, a, 1.0 - x)?
-                / b
+        1.0 - prefactor * beta_continued_fraction(b, a, 1.0 - x)? / b
     };
 
     normalize_probability("regularized incomplete beta", result)
@@ -1854,22 +2125,13 @@ fn regularized_incomplete_beta(
 
 impl fmt::Display for Bernoulli {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Bernoulli(p={:.17})",
-            self.probability
-        )
+        write!(f, "Bernoulli(p={:.17})", self.probability)
     }
 }
 
 impl fmt::Display for Binomial {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Binomial(n={}, p={:.17})",
-            self.trials,
-            self.probability
-        )
+        write!(f, "Binomial(n={}, p={:.17})", self.trials, self.probability)
     }
 }
 
@@ -1878,20 +2140,14 @@ impl fmt::Display for Normal {
         write!(
             f,
             "Normal(mean={:.17}, sd={:.17})",
-            self.mean,
-            self.standard_deviation
+            self.mean, self.standard_deviation
         )
     }
 }
 
 impl fmt::Display for Beta {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "Beta(alpha={:.17}, beta={:.17})",
-            self.alpha,
-            self.beta
-        )
+        write!(f, "Beta(alpha={:.17}, beta={:.17})", self.alpha, self.beta)
     }
 }
 
@@ -1904,7 +2160,7 @@ impl fmt::Display for Multinomial {
                 f.write_str(", ")?;
             }
 
-            write!(f, "{:.17}", probability)?;
+            write!(f, "{probability:.17}")?;
         }
 
         f.write_str(")")
@@ -1913,11 +2169,7 @@ impl fmt::Display for Multinomial {
 
 impl fmt::Display for EmpiricalDistribution {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "EmpiricalDistribution(n={})",
-            self.observations.len()
-        )
+        write!(f, "EmpiricalDistribution(n={})", self.observations.len())
     }
 }
 
@@ -1926,6 +2178,10 @@ impl fmt::Display for EmpiricalDistribution {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1939,125 +2195,89 @@ mod tests {
 
     #[test]
     fn bernoulli_basic_properties() {
-        let distribution =
-            Bernoulli::new(0.25).expect("valid Bernoulli");
+        let distribution = Bernoulli::new(0.25).expect("valid Bernoulli");
 
         assert!((distribution.probability() - 0.25).abs() < 1e-15);
         assert!((distribution.failure_probability() - 0.75).abs() < 1e-15);
         assert!((distribution.mean() - 0.25).abs() < 1e-15);
-        assert!(
-            (distribution.variance() - 0.1875).abs() < 1e-15
-        );
+        assert!((distribution.variance() - 0.1875).abs() < 1e-15);
         assert!((distribution.pmf(true) - 0.25).abs() < 1e-15);
         assert!((distribution.pmf(false) - 0.75).abs() < 1e-15);
     }
 
     #[test]
     fn binomial_known_values() {
-        let distribution =
-            Binomial::new(10, 0.5).expect("valid binomial");
+        let distribution = Binomial::new(10, 0.5).expect("valid binomial");
 
-        let probability =
-            distribution.pmf(5).expect("valid pmf");
+        let probability = distribution.pmf(5).expect("valid pmf");
 
         let expected = 252.0 / 1024.0;
 
         assert!((probability - expected).abs() < 1e-12);
-        assert!(
-            (distribution.mean().expect("mean") - 5.0).abs() < 1e-12
-        );
-        assert!(
-            (distribution.variance().expect("variance") - 2.5).abs()
-                < 1e-12
-        );
+        assert!((distribution.mean().expect("mean") - 5.0).abs() < 1e-12);
+        assert!((distribution.variance().expect("variance") - 2.5).abs() < 1e-12);
     }
 
     #[test]
     fn binomial_extreme_probabilities_are_stable() {
-        let zero =
-            Binomial::new(1_000_000, 0.0).expect("valid binomial");
+        let zero = Binomial::new(1_000_000, 0.0).expect("valid binomial");
 
-        assert_eq!(
-            zero.pmf(0).expect("pmf"),
-            1.0
-        );
+        assert_eq!(zero.pmf(0).expect("pmf"), 1.0);
 
-        assert_eq!(
-            zero.pmf(1).expect("pmf"),
-            0.0
-        );
+        assert_eq!(zero.pmf(1).expect("pmf"), 0.0);
 
-        let one =
-            Binomial::new(1_000_000, 1.0).expect("valid binomial");
+        let one = Binomial::new(1_000_000, 1.0).expect("valid binomial");
 
-        assert_eq!(
-            one.pmf(1_000_000).expect("pmf"),
-            1.0
-        );
+        assert_eq!(one.pmf(1_000_000).expect("pmf"), 1.0);
 
-        assert_eq!(
-            one.pmf(999_999).expect("pmf"),
-            0.0
-        );
+        assert_eq!(one.pmf(999_999).expect("pmf"), 0.0);
     }
 
     #[test]
     fn binomial_from_counts_is_correct() {
-        let distribution =
-            binomial_from_counts(25, 100).expect("valid counts");
+        let distribution = binomial_from_counts(25, 100).expect("valid counts");
 
         assert!((distribution.probability() - 0.25).abs() < 1e-15);
     }
 
     #[test]
     fn normal_standard_distribution() {
-        let normal =
-            Normal::new(0.0, 1.0).expect("valid normal");
+        let normal = Normal::new(0.0, 1.0).expect("valid normal");
 
-        let density =
-            normal.pdf(0.0).expect("pdf");
+        let density = normal.pdf(0.0).expect("pdf");
 
-        assert!(
-            (density - 0.398_942_280_401_432_7).abs() < 1e-10
-        );
+        assert!((density - 0.398_942_280_401_432_7).abs() < 1e-10);
 
-        let cdf =
-            normal.cdf(0.0).expect("cdf");
+        let cdf = normal.cdf(0.0).expect("cdf");
 
         assert!((cdf - 0.5).abs() < 1e-7);
 
-        let upper =
-            normal.cdf(1.959_963_984_540_054).expect("cdf");
+        let upper = normal.cdf(1.959_963_984_540_054).expect("cdf");
 
         assert!((upper - 0.975).abs() < 1e-6);
     }
 
     #[test]
     fn normal_inverse_cdf_is_reasonable() {
-        let normal =
-            Normal::new(0.0, 1.0).expect("valid normal");
+        let normal = Normal::new(0.0, 1.0).expect("valid normal");
 
-        let z =
-            normal.inverse_cdf(0.975).expect("inverse cdf");
+        let z = normal.inverse_cdf(0.975).expect("inverse cdf");
 
         assert!((z - 1.959_963_984_540_054).abs() < 1e-4);
     }
 
     #[test]
     fn beta_uniform_distribution() {
-        let beta =
-            Beta::new(1.0, 1.0).expect("valid beta");
+        let beta = Beta::new(1.0, 1.0).expect("valid beta");
 
         assert!((beta.mean() - 0.5).abs() < 1e-15);
         assert!((beta.variance() - 1.0 / 12.0).abs() < 1e-15);
 
-        let density =
-            beta.pdf(0.25).expect("pdf");
+        let density = beta.pdf(0.25).expect("pdf");
 
         assert!((density - 1.0).abs() < 1e-10);
 
-        let cdf =
-            beta.cdf(0.25).expect("cdf");
+        let cdf = beta.cdf(0.25).expect("cdf");
 
         assert!((cdf - 0.25).abs() < 1e-10);
     }
@@ -2069,117 +2289,74 @@ mod tests {
         // F(x) = 3x^2 - 2x^3
         //
         // at x = 0.5 this is 0.5.
-        let beta =
-            Beta::new(2.0, 2.0).expect("valid beta");
+        let beta = Beta::new(2.0, 2.0).expect("valid beta");
 
-        let cdf =
-            beta.cdf(0.5).expect("cdf");
+        let cdf = beta.cdf(0.5).expect("cdf");
 
         assert!((cdf - 0.5).abs() < 1e-10);
     }
 
     #[test]
     fn multinomial_probabilities_must_sum_to_one() {
-        assert!(
-            Multinomial::new(vec![0.25, 0.25, 0.5]).is_ok()
-        );
+        assert!(Multinomial::new(vec![0.25, 0.25, 0.5]).is_ok());
 
-        assert!(
-            Multinomial::new(vec![0.25, 0.25, 0.25]).is_err()
-        );
+        assert!(Multinomial::new(vec![0.25, 0.25, 0.25]).is_err());
     }
 
     #[test]
     fn multinomial_known_probability() {
-        let distribution =
-            Multinomial::new(vec![0.5, 0.5])
-                .expect("valid multinomial");
+        let distribution = Multinomial::new(vec![0.5, 0.5]).expect("valid multinomial");
 
         // Counts (2,2) for n=4:
         //
         // 4! / (2!2!) * 0.5^4
         // = 6/16
         // = 0.375
-        let probability = distribution
-            .pmf(&[2, 2], 4)
-            .expect("pmf");
+        let probability = distribution.pmf(&[2, 2], 4).expect("pmf");
 
         assert!((probability - 0.375).abs() < 1e-12);
     }
 
     #[test]
     fn multinomial_from_weights_normalizes_explicitly() {
-        let distribution =
-            Multinomial::from_weights(vec![1.0, 2.0, 1.0])
-                .expect("valid weights");
+        let distribution = Multinomial::from_weights(vec![1.0, 2.0, 1.0]).expect("valid weights");
 
-        assert!(
-            (distribution.probability(0).expect("p0") - 0.25).abs()
-                < 1e-15
-        );
+        assert!((distribution.probability(0).expect("p0") - 0.25).abs() < 1e-15);
 
-        assert!(
-            (distribution.probability(1).expect("p1") - 0.5).abs()
-                < 1e-15
-        );
+        assert!((distribution.probability(1).expect("p1") - 0.5).abs() < 1e-15);
 
-        assert!(
-            (distribution.probability(2).expect("p2") - 0.25).abs()
-                < 1e-15
-        );
+        assert!((distribution.probability(2).expect("p2") - 0.25).abs() < 1e-15);
     }
 
     #[test]
     fn empirical_distribution_statistics() {
         let empirical =
-            EmpiricalDistribution::new(vec![1.0, 2.0, 3.0, 4.0])
-                .expect("valid observations");
+            EmpiricalDistribution::new(vec![1.0, 2.0, 3.0, 4.0]).expect("valid observations");
 
         assert_eq!(empirical.len(), 4);
         assert!(!empirical.is_empty());
 
-        assert!(
-            (empirical.mean().expect("mean") - 2.5).abs() < 1e-15
-        );
+        assert!((empirical.mean().expect("mean") - 2.5).abs() < 1e-15);
 
-        assert!(
-            (empirical.population_variance().expect("variance") - 1.25)
-                .abs()
-                < 1e-15
-        );
+        assert!((empirical.population_variance().expect("variance") - 1.25).abs() < 1e-15);
 
-        assert!(
-            (empirical.sample_variance().expect("variance") - 5.0 / 3.0)
-                .abs()
-                < 1e-15
-        );
+        assert!((empirical.sample_variance().expect("variance") - 5.0 / 3.0).abs() < 1e-15);
 
-        assert!(
-            (empirical.median().expect("median") - 2.5).abs() < 1e-15
-        );
+        assert!((empirical.median().expect("median") - 2.5).abs() < 1e-15);
 
-        assert!(
-            (empirical.quantile(0.25).expect("quantile") - 1.75).abs()
-                < 1e-15
-        );
+        assert!((empirical.quantile(0.25).expect("quantile") - 1.75).abs() < 1e-15);
     }
 
     #[test]
     fn empirical_distribution_rejects_non_finite_values() {
-        assert!(
-            EmpiricalDistribution::new(vec![1.0, f64::NAN]).is_err()
-        );
+        assert!(EmpiricalDistribution::new(vec![1.0, f64::NAN]).is_err());
 
-        assert!(
-            EmpiricalDistribution::new(vec![1.0, f64::INFINITY]).is_err()
-        );
+        assert!(EmpiricalDistribution::new(vec![1.0, f64::INFINITY]).is_err());
     }
 
     #[test]
     fn logarithmic_combinatorics_do_not_use_factorial_overflow() {
-        let value =
-            log_binomial_coefficient(1_000_000, 500_000)
-                .expect("log combination");
+        let value = log_binomial_coefficient(1_000_000, 500_000).expect("log combination");
 
         assert!(value.is_finite());
         assert!(value > 0.0);
@@ -2193,52 +2370,35 @@ mod tests {
         );
 
         assert_eq!(
-            ln_one_minus_probability(1.0)
-                .expect("log complement"),
+            ln_one_minus_probability(1.0).expect("log complement"),
             f64::NEG_INFINITY
         );
 
-        assert!(
-            ln_probability(0.5)
-                .expect("log probability")
-                .is_finite()
-        );
+        assert!(ln_probability(0.5).expect("log probability").is_finite());
 
-        assert!(
-            ln_one_minus_probability(0.5)
-                .expect("log complement")
-                .is_finite()
-        );
+        assert!(ln_one_minus_probability(0.5)
+            .expect("log complement")
+            .is_finite());
     }
 
     #[test]
     fn count_validation_rejects_successes_above_trials() {
-        assert!(
-            binomial_from_counts(101, 100).is_err()
-        );
+        assert!(binomial_from_counts(101, 100).is_err());
     }
 
     #[test]
     fn distribution_display_is_stable_and_non_empty() {
-        let bernoulli =
-            Bernoulli::new(0.5).expect("valid Bernoulli");
+        let bernoulli = Bernoulli::new(0.5).expect("valid Bernoulli");
 
-        let binomial =
-            Binomial::new(10, 0.5).expect("valid binomial");
+        let binomial = Binomial::new(10, 0.5).expect("valid binomial");
 
-        let normal =
-            Normal::new(0.0, 1.0).expect("valid normal");
+        let normal = Normal::new(0.0, 1.0).expect("valid normal");
 
-        let beta =
-            Beta::new(2.0, 3.0).expect("valid beta");
+        let beta = Beta::new(2.0, 3.0).expect("valid beta");
 
-        let multinomial =
-            Multinomial::new(vec![0.5, 0.5])
-                .expect("valid multinomial");
+        let multinomial = Multinomial::new(vec![0.5, 0.5]).expect("valid multinomial");
 
-        let empirical =
-            EmpiricalDistribution::new(vec![1.0, 2.0])
-                .expect("valid empirical");
+        let empirical = EmpiricalDistribution::new(vec![1.0, 2.0]).expect("valid empirical");
 
         assert!(!bernoulli.to_string().is_empty());
         assert!(!binomial.to_string().is_empty());
@@ -2250,13 +2410,12 @@ mod tests {
 
     #[test]
     fn beta_cdf_is_monotonic_for_representative_points() {
-        let beta =
-            Beta::new(2.5, 4.0).expect("valid beta");
+        let beta = Beta::new(2.5, 4.0).expect("valid beta");
 
         let mut previous = 0.0;
 
         for i in 0..=100 {
-            let x = i as f64 / 100.0;
+            let x = f64::from(i) / 100.0;
             let current = beta.cdf(x).expect("cdf");
 
             assert!(current + 1e-12 >= previous);
@@ -2268,17 +2427,15 @@ mod tests {
 
     #[test]
     fn multinomial_covariance_has_correct_sign() {
-        let distribution =
-            Multinomial::new(vec![0.25, 0.75])
-                .expect("valid multinomial");
+        let distribution = Multinomial::new(vec![0.25, 0.75]).expect("valid multinomial");
 
-        let diagonal =
-            distribution.covariance(100, 0, 0)
-                .expect("diagonal covariance");
+        let diagonal = distribution
+            .covariance(100, 0, 0)
+            .expect("diagonal covariance");
 
-        let off_diagonal =
-            distribution.covariance(100, 0, 1)
-                .expect("off diagonal covariance");
+        let off_diagonal = distribution
+            .covariance(100, 0, 1)
+            .expect("off diagonal covariance");
 
         assert!((diagonal - 18.75).abs() < 1e-12);
         assert!((off_diagonal + 18.75).abs() < 1e-12);
@@ -2286,32 +2443,20 @@ mod tests {
 
     #[test]
     fn exact_f64_integer_constant_is_sane() {
-        assert_eq!(
-            MAX_EXACT_F64_INTEGER,
-            9_007_199_254_740_992
-        );
+        assert_eq!(MAX_EXACT_F64_INTEGER, 9_007_199_254_740_992);
     }
 
     #[test]
     fn probability_normalization_accepts_only_roundoff_outside_bounds() {
-        assert_eq!(
-            normalize_probability("p", -5.0e-13)
-                .expect("roundoff"),
-            0.0
-        );
+        assert_eq!(normalize_probability("p", -5.0e-13).expect("roundoff"), 0.0);
 
         assert_eq!(
-            normalize_probability("p", 1.0 + 5.0e-13)
-                .expect("roundoff"),
+            normalize_probability("p", 1.0 + 5.0e-13).expect("roundoff"),
             1.0
         );
 
-        assert!(
-            normalize_probability("p", -1.0e-3).is_err()
-        );
+        assert!(normalize_probability("p", -1.0e-3).is_err());
 
-        assert!(
-            normalize_probability("p", 1.0 + 1.0e-3).is_err()
-        );
+        assert!(normalize_probability("p", 1.0 + 1.0e-3).is_err());
     }
 }

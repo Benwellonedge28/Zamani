@@ -9,17 +9,19 @@
 //!
 //! This file tests the "write once, scale everywhere" contract:
 //!
-//!     one logical qubit
-//!          ↓
-//!     small QPU
-//!          ↓
-//!     large QPU
-//!          ↓
-//!     logical/fault-tolerant machine
-//!          ↓
-//!     heterogeneous execution fabric
-//!          ↓
-//!     distributed quantum system
+//! ```text
+//! one logical qubit
+//!      ↓
+//! small QPU
+//!      ↓
+//! large QPU
+//!      ↓
+//! logical/fault-tolerant machine
+//!      ↓
+//! heterogeneous execution fabric
+//!      ↓
+//! distributed quantum system
+//! ```
 //!
 //! The test suite deliberately avoids making any concrete machine size a
 //! semantic architectural limit.
@@ -67,8 +69,10 @@
 //!
 //! This file is intentionally written against stable, canonical contracts:
 //!
-//!     quantum::ir::qubit
-//!     quantum::resilience::model::resource
+//! ```text
+//! quantum::ir::qubit
+//! quantum::resilience::model::resource
+//! ```
 //!
 //! It does not depend on concrete hardware providers, vendor SDKs, routing
 //! algorithms, scheduler implementations, QEC implementations, or backend
@@ -79,8 +83,10 @@
 //!
 //! The containing resilience test module should include this file with:
 //!
-//!     #[path = "scalability.rs"]
-//!     mod scalability;
+//! ```text
+//! #[path = "scalability.rs"]
+//! mod scalability;
+//! ```
 //!
 //! No production runtime code is required by this test file.
 //!
@@ -94,19 +100,23 @@
 //!
 //! Hardware/resource capacity is supplied through:
 //!
-//!     - test-generated domains;
-//!     - optional environment configuration;
-//!     - the host's representable identifier domain;
-//!     - the available test-process resource budget.
+//! ```text
+//! - test-generated domains;
+//! - optional environment configuration;
+//! - the host's representable identifier domain;
+//! - the available test-process resource budget.
+//! ```
 //!
 //! The tests never define:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_DEVICES
-//!     MAX_INCIDENTS
-//!     MAX_TELEMETRY_EVENTS
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_DEVICES
+//! MAX_INCIDENTS
+//! MAX_TELEMETRY_EVENTS
+//! ```
 //!
 //! as architectural limits.
 //!
@@ -330,16 +340,20 @@ impl FusedIterator for PhysicalQubitGenerator {}
 ///
 /// A domain is represented by:
 ///
-///     node
-///     local-resource-count
+/// ```text
+/// node
+/// local-resource-count
+/// ```
 ///
 /// rather than by a globally allocated matrix.
 ///
 /// This allows the tests to model:
 ///
-///     one node
-///     many nodes
-///     many resources per node
+/// ```text
+/// one node
+/// many nodes
+/// many resources per node
+/// ```
 ///
 /// without imposing a fixed distributed-machine size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -482,7 +496,9 @@ impl ScalingObservation {
 ///
 /// Mathematically:
 ///
-///     n/2 * (first + last)
+/// ```text
+/// n/2 * (first + last)
+/// ```
 ///
 /// is used only after overflow-safe arithmetic has established that the
 /// resulting value is representable.

@@ -13,12 +13,16 @@
 //!
 //! The canonical quantum operation remains owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular:
 //!
-//!     crate::quantum::ir::identity::OperationId
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::identity::OperationId
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! are canonical identities.
 //!

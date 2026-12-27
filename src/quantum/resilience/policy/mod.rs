@@ -9,46 +9,52 @@
 //!
 //! Architectural role:
 //!
-//!     OBSERVE
-//!        |
-//!        v
-//!     DETECT
-//!        |
-//!        v
-//!     DIAGNOSE
-//!        |
-//!        v
-//!     POLICY
-//!        |
-//!        +--> constraints
-//!        +--> objectives
-//!        +--> budgets
-//!        +--> retry
-//!        +--> escalation
-//!        +--> SAFETY  <--- this module
-//!        |
-//!        v
-//!     PLAN
-//!        |
-//!        v
-//!     ADAPT / RECOVER / MITIGATE
-//!        |
-//!        v
-//!     VERIFY
+//! ```text
+//! OBSERVE
+//!    |
+//!    v
+//! DETECT
+//!    |
+//!    v
+//! DIAGNOSE
+//!    |
+//!    v
+//! POLICY
+//!    |
+//!    +--> constraints
+//!    +--> objectives
+//!    +--> budgets
+//!    +--> retry
+//!    +--> escalation
+//!    +--> SAFETY  <--- this module
+//!    |
+//!    v
+//! PLAN
+//!    |
+//!    v
+//! ADAPT / RECOVER / MITIGATE
+//!    |
+//!    v
+//! VERIFY
+//! ```
 //!
 //! This module answers one question:
 //!
-//!     "May this proposed resilience action pass the safety-policy gate?"
+//! ```text
+//! "May this proposed resilience action pass the safety-policy gate?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Should this be the best plan?"
-//!     "How is the action executed?"
-//!     "Which backend should be used?"
-//!     "How should qubits be routed?"
-//!     "How should the circuit be scheduled?"
-//!     "How should QEC be implemented?"
-//!     "How should a result be verified?"
+//! ```text
+//! "Should this be the best plan?"
+//! "How is the action executed?"
+//! "Which backend should be used?"
+//! "How should qubits be routed?"
+//! "How should the circuit be scheduled?"
+//! "How should QEC be implemented?"
+//! "How should a result be verified?"
+//! ```
 //!
 //! Those responsibilities remain with their owning subsystems.
 //!
@@ -89,8 +95,10 @@
 //!
 //! Canonical qubit identity remains:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module intentionally does not import or duplicate those types because
 //! the safety policy is resource-identity neutral. Any future resource-scoped
@@ -98,33 +106,47 @@
 //!
 //! Fault semantics remain owned by:
 //!
-//!     crate::quantum::zqn
+//! ```text
+//! crate::quantum::zqn
+//! ```
 //!
 //! Hardware capability/state remains owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! Routing remains owned by:
 //!
-//!     crate::quantum::routing
+//! ```text
+//! crate::quantum::routing
+//! ```
 //!
 //! Scheduling remains owned by:
 //!
-//!     crate::quantum::scheduling
+//! ```text
+//! crate::quantum::scheduling
+//! ```
 //!
 //! Optimization remains owned by:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! QEC remains owned by the QEC subsystem.
 //!
 //! Verification remains owned by:
 //!
-//!     crate::quantum::resilience::verification
+//! ```text
+//! crate::quantum::resilience::verification
+//! ```
 //!
 //! Recovery remains owned by:
 //!
-//!     crate::quantum::resilience::recovery
+//! ```text
+//! crate::quantum::resilience::recovery
+//! ```
 //!
 //! =============================================================================
 //! SAFETY INVARIANT
@@ -142,16 +164,18 @@
 //!
 //! A normal execution-changing action must satisfy all applicable safety gates:
 //!
-//!     action authorization
-//!     evidence trust
-//!     evidence consistency
-//!     freshness
-//!     semantic preservation
-//!     capability availability
-//!     resource availability
-//!     budget availability
-//!     provenance
-//!     verification contract
+//! ```text
+//! action authorization
+//! evidence trust
+//! evidence consistency
+//! freshness
+//! semantic preservation
+//! capability availability
+//! resource availability
+//! budget availability
+//! provenance
+//! verification contract
+//! ```
 //!
 //! Unknown information is never silently converted into approval.
 //!
@@ -172,17 +196,21 @@
 //!
 //! This prevents the safety layer from creating an unsafe paradox:
 //!
-//!     unsafe execution
-//!         |
-//!         X  "unsafe, therefore no action is allowed"
+//! ```text
+//! unsafe execution
+//!     |
+//!     X  "unsafe, therefore no action is allowed"
+//! ```
 //!
 //! Instead:
 //!
-//!     unsafe execution
-//!         |
-//!         +--> ordinary recovery/adaptation: DENY
-//!         |
-//!         +--> protective abort: MAY ALLOW
+//! ```text
+//! unsafe execution
+//!     |
+//!     +--> ordinary recovery/adaptation: DENY
+//!     |
+//!     +--> protective abort: MAY ALLOW
+//! ```
 //!
 //! Abort authorization still does NOT execute the abort. The recovery/execution
 //! subsystem remains responsible for actually stopping execution.
@@ -193,13 +221,15 @@
 //!
 //! This file deliberately contains no machine-size constants:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_RECOVERY_ATTEMPTS
-//!     MAX_RETRIES
-//!     MAX_PLAN_SIZE
-//!     MAX_RESOURCES
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_RECOVERY_ATTEMPTS
+//! MAX_RETRIES
+//! MAX_PLAN_SIZE
+//! MAX_RESOURCES
+//! ```
 //!
 //! It contains no provider names.
 //!
@@ -2328,6 +2358,31 @@ const fn requires_provenance(action: SafetyAction) -> bool {
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// src/quantum/resilience/policy/budgets.rs.
+#[cfg(feature = "full")]
+pub mod budgets;
+
+/// src/quantum/resilience/policy/constraints.rs.
+#[cfg(feature = "full")]
+pub mod constraints;
+
+/// src/quantum/resilience/policy/escalation.rs.
+pub mod escalation;
+
+/// src/quantum/resilience/policy/objectives.rs.
+pub mod objectives;
+
+/// src/quantum/resilience/policy/policy.rs.
+#[cfg(feature = "full")]
+pub mod policy;
+
+/// src/quantum/resilience/policy/retry.rs.
+#[cfg(feature = "full")]
+pub mod retry;
+
+/// src/quantum/resilience/policy/safety.rs.
+pub mod safety;
 
 #[cfg(test)]
 mod tests {

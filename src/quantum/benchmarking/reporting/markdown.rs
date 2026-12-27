@@ -194,11 +194,7 @@
 use std::fmt::Write as FmtWrite;
 
 use super::summary::{
-    BenchmarkSummary,
-    SummaryEnvironment,
-    SummaryFinding,
-    SummaryMetric,
-    SummarySeverity,
+    BenchmarkSummary, SummaryEnvironment, SummaryFinding, SummaryMetric, SummarySeverity,
     SummaryStatus,
 };
 
@@ -207,8 +203,7 @@ use super::summary::{
 // =============================================================================
 
 /// Stable Markdown report schema identifier.
-pub const MARKDOWN_REPORT_SCHEMA_ID: &str =
-    "zamani.quantum.benchmark.markdown";
+pub const MARKDOWN_REPORT_SCHEMA_ID: &str = "zamani.quantum.benchmark.markdown";
 
 /// Stable Markdown report schema version.
 pub const MARKDOWN_REPORT_SCHEMA_VERSION: u16 = 1;
@@ -233,8 +228,7 @@ pub const DEFAULT_MAX_TEXT_BYTES: usize = 16 * 1024;
 pub const MAX_TEXT_BYTES: usize = 1 * 1024 * 1024;
 
 /// Default document title.
-pub const DEFAULT_DOCUMENT_TITLE: &str =
-    "Zamani Quantum Benchmark Report";
+pub const DEFAULT_DOCUMENT_TITLE: &str = "Zamani Quantum Benchmark Report";
 
 // =============================================================================
 // Errors
@@ -297,16 +291,12 @@ pub enum MarkdownReportError {
 }
 
 impl std::fmt::Display for MarkdownReportError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDecimalPlaces { value } => write!(
                 formatter,
                 "Markdown decimal places {} exceed the maximum of {}",
-                value,
-                MAX_DECIMAL_PLACES
+                value, MAX_DECIMAL_PLACES
             ),
 
             Self::InvalidOutputLimit => {
@@ -587,11 +577,9 @@ impl MarkdownReport {
             normalized.max_text_bytes = DEFAULT_MAX_TEXT_BYTES;
         }
 
-        normalized.max_text_bytes =
-            normalized.max_text_bytes.min(MAX_TEXT_BYTES);
+        normalized.max_text_bytes = normalized.max_text_bytes.min(MAX_TEXT_BYTES);
 
-        normalized.decimal_places =
-            normalized.decimal_places.min(MAX_DECIMAL_PLACES);
+        normalized.decimal_places = normalized.decimal_places.min(MAX_DECIMAL_PLACES);
 
         Self {
             options: normalized,
@@ -599,9 +587,7 @@ impl MarkdownReport {
     }
 
     /// Creates a renderer while returning invalid configuration errors.
-    pub fn try_new(
-        options: MarkdownReportOptions,
-    ) -> MarkdownResult<Self> {
+    pub fn try_new(options: MarkdownReportOptions) -> MarkdownResult<Self> {
         options.validate()?;
 
         Ok(Self { options })
@@ -616,10 +602,7 @@ impl MarkdownReport {
     /// Renders one complete benchmark summary.
     ///
     /// This is the primary public integration point for `report.rs`.
-    pub fn render(
-        &self,
-        summary: &BenchmarkSummary,
-    ) -> MarkdownResult<String> {
+    pub fn render(&self, summary: &BenchmarkSummary) -> MarkdownResult<String> {
         self.validate_summary(summary)?;
 
         let mut document = String::new();
@@ -643,9 +626,7 @@ impl MarkdownReport {
     }
 
     /// Renders a summary using the default production configuration.
-    pub fn render_default(
-        summary: &BenchmarkSummary,
-    ) -> MarkdownResult<String> {
+    pub fn render_default(summary: &BenchmarkSummary) -> MarkdownResult<String> {
         Self::default().render(summary)
     }
 
@@ -653,28 +634,21 @@ impl MarkdownReport {
     // Validation
     // -------------------------------------------------------------------------
 
-    fn validate_summary(
-        &self,
-        summary: &BenchmarkSummary,
-    ) -> MarkdownResult<()> {
+    fn validate_summary(&self, summary: &BenchmarkSummary) -> MarkdownResult<()> {
         self.options.validate()?;
 
         if summary.identity.benchmark_id.trim().is_empty() {
             return Err(MarkdownReportError::EmptyBenchmarkIdentifier);
         }
 
-        if summary.identity.benchmark_id.len()
-            > self.options.max_text_bytes
-        {
+        if summary.identity.benchmark_id.len() > self.options.max_text_bytes {
             return Err(MarkdownReportError::SummaryTooLarge {
                 field: "benchmark_id",
             });
         }
 
         if summary.headline.len() > self.options.max_text_bytes {
-            return Err(MarkdownReportError::SummaryTooLarge {
-                field: "headline",
-            });
+            return Err(MarkdownReportError::SummaryTooLarge { field: "headline" });
         }
 
         if let Some(description) = &summary.description {
@@ -693,9 +667,7 @@ impl MarkdownReport {
             if finding.code.len() > self.options.max_text_bytes
                 || finding.message.len() > self.options.max_text_bytes
             {
-                return Err(MarkdownReportError::SummaryTooLarge {
-                    field: "finding",
-                });
+                return Err(MarkdownReportError::SummaryTooLarge { field: "finding" });
             }
         }
 
@@ -712,10 +684,7 @@ impl MarkdownReport {
         Ok(())
     }
 
-    fn validate_metric(
-        &self,
-        metric: &SummaryMetric,
-    ) -> MarkdownResult<()> {
+    fn validate_metric(&self, metric: &SummaryMetric) -> MarkdownResult<()> {
         if !metric.value.is_finite() {
             return Err(MarkdownReportError::NonFiniteMetricValue {
                 metric_id: metric.id.clone(),
@@ -724,44 +693,34 @@ impl MarkdownReport {
 
         if let Some(uncertainty) = metric.uncertainty {
             if !uncertainty.is_finite() || uncertainty < 0.0 {
-                return Err(
-                    MarkdownReportError::InvalidMetricUncertainty {
-                        metric_id: metric.id.clone(),
-                    },
-                );
+                return Err(MarkdownReportError::InvalidMetricUncertainty {
+                    metric_id: metric.id.clone(),
+                });
             }
         }
 
         if let Some(confidence) = &metric.confidence {
-            if !confidence.level.is_finite()
-                || !(0.0 < confidence.level && confidence.level < 1.0)
+            if !confidence.level.is_finite() || !(0.0 < confidence.level && confidence.level < 1.0)
             {
-                return Err(
-                    MarkdownReportError::InvalidConfidenceLevel {
-                        metric_id: metric.id.clone(),
-                    },
-                );
+                return Err(MarkdownReportError::InvalidConfidenceLevel {
+                    metric_id: metric.id.clone(),
+                });
             }
 
             if !confidence.lower.is_finite()
                 || !confidence.upper.is_finite()
                 || confidence.lower > confidence.upper
             {
-                return Err(
-                    MarkdownReportError::InvalidConfidenceInterval {
-                        metric_id: metric.id.clone(),
-                    },
-                );
+                return Err(MarkdownReportError::InvalidConfidenceInterval {
+                    metric_id: metric.id.clone(),
+                });
             }
         }
 
         Ok(())
     }
 
-    fn validate_environment(
-        &self,
-        environment: &SummaryEnvironment,
-    ) -> MarkdownResult<()> {
+    fn validate_environment(&self, environment: &SummaryEnvironment) -> MarkdownResult<()> {
         let fields = [
             environment.backend_id.as_deref(),
             environment.provider.as_deref(),
@@ -789,10 +748,7 @@ impl MarkdownReport {
     // Document sections
     // -------------------------------------------------------------------------
 
-    fn render_title(
-        &self,
-        document: &mut String,
-    ) -> MarkdownResult<()> {
+    fn render_title(&self, document: &mut String) -> MarkdownResult<()> {
         push_line(
             document,
             &format!(
@@ -821,21 +777,14 @@ impl MarkdownReport {
         push_line(document, "## Report Metadata");
         push_line(document, "");
 
-        push_line(
-            document,
-            "| Field | Value |",
-        );
-        push_line(
-            document,
-            "| --- | --- |",
-        );
+        push_line(document, "| Field | Value |");
+        push_line(document, "| --- | --- |");
 
         push_line(
             document,
             &format!(
                 "| Report schema | `{}` v{} |",
-                MARKDOWN_REPORT_SCHEMA_ID,
-                MARKDOWN_REPORT_SCHEMA_VERSION
+                MARKDOWN_REPORT_SCHEMA_ID, MARKDOWN_REPORT_SCHEMA_VERSION
             ),
         );
 
@@ -853,45 +802,28 @@ impl MarkdownReport {
             document,
             &format!(
                 "| Benchmark | `{}` |",
-                escape_table_text(
-                    &summary.identity.benchmark_id
-                )
+                escape_table_text(&summary.identity.benchmark_id)
             ),
         );
 
-        if let Some(version) =
-            summary.identity.benchmark_version.as_deref()
-        {
+        if let Some(version) = summary.identity.benchmark_version.as_deref() {
             push_line(
                 document,
-                &format!(
-                    "| Benchmark version | `{}` |",
-                    escape_table_text(version)
-                ),
+                &format!("| Benchmark version | `{}` |", escape_table_text(version)),
             );
         }
 
-        if let Some(experiment_id) =
-            summary.identity.experiment_id.as_deref()
-        {
+        if let Some(experiment_id) = summary.identity.experiment_id.as_deref() {
             push_line(
                 document,
-                &format!(
-                    "| Experiment | `{}` |",
-                    escape_table_text(experiment_id)
-                ),
+                &format!("| Experiment | `{}` |", escape_table_text(experiment_id)),
             );
         }
 
-        if let Some(workload_id) =
-            summary.identity.workload_id.as_deref()
-        {
+        if let Some(workload_id) = summary.identity.workload_id.as_deref() {
             push_line(
                 document,
-                &format!(
-                    "| Workload | `{}` |",
-                    escape_table_text(workload_id)
-                ),
+                &format!("| Workload | `{}` |", escape_table_text(workload_id)),
             );
         }
 
@@ -914,27 +846,15 @@ impl MarkdownReport {
 
         push_line(
             document,
-            &format!(
-                "**Status:** {}",
-                status_badge(summary.status)
-            ),
+            &format!("**Status:** {}", status_badge(summary.status)),
         );
 
         push_line(
             document,
-            &format!(
-                "**Successful:** {}",
-                boolean_label(summary.successful)
-            ),
+            &format!("**Successful:** {}", boolean_label(summary.successful)),
         );
 
-        push_line(
-            document,
-            &format!(
-                "**Metrics:** {}",
-                summary.metric_count
-            ),
-        );
+        push_line(document, &format!("**Metrics:** {}", summary.metric_count));
 
         push_line(
             document,
@@ -952,12 +872,10 @@ impl MarkdownReport {
 
         push_line(
             document,
-            &escape_paragraph_text(
-                &bounded_text(
-                    &summary.headline,
-                    self.options.max_text_bytes,
-                ),
-            ),
+            &escape_paragraph_text(&bounded_text(
+                &summary.headline,
+                self.options.max_text_bytes,
+            )),
         );
 
         push_line(document, "");
@@ -967,12 +885,7 @@ impl MarkdownReport {
             push_line(document, "");
             push_line(
                 document,
-                &escape_paragraph_text(
-                    &bounded_text(
-                        description,
-                        self.options.max_text_bytes,
-                    ),
-                ),
+                &escape_paragraph_text(&bounded_text(description, self.options.max_text_bytes)),
             );
             push_line(document, "");
         }
@@ -993,16 +906,12 @@ impl MarkdownReport {
         push_line(document, "");
 
         if summary.metrics.is_empty() {
-            push_line(
-                document,
-                "_No metrics were produced._",
-            );
+            push_line(document, "_No metrics were produced._");
             push_line(document, "");
             return Ok(());
         }
 
-        let mut header =
-            String::from("| Metric | Value | Unit");
+        let mut header = String::from("| Metric | Value | Unit");
 
         if self.options.show_metric_ids {
             header.push_str(" | ID");
@@ -1018,8 +927,7 @@ impl MarkdownReport {
 
         push_line(document, &header);
 
-        let mut separator =
-            String::from("| --- | ---: | ---");
+        let mut separator = String::from("| --- | ---: | ---");
 
         if self.options.show_metric_ids {
             separator.push_str(" | ---");
@@ -1039,57 +947,39 @@ impl MarkdownReport {
             let mut row = String::new();
 
             row.push_str("| ");
-            row.push_str(
-                &escape_table_text(&metric.name)
-            );
+            row.push_str(&escape_table_text(&metric.name));
             row.push_str(" | ");
 
-            row.push_str(
-                &format_float(
-                    metric.value,
-                    self.options.decimal_places,
-                    self.options.scientific_notation,
-                ),
-            );
+            row.push_str(&format_float(
+                metric.value,
+                self.options.decimal_places,
+                self.options.scientific_notation,
+            ));
 
             row.push_str(" | ");
-            row.push_str(
-                &escape_table_text(&metric.unit)
-            );
+            row.push_str(&escape_table_text(&metric.unit));
 
             if self.options.show_metric_ids {
                 row.push_str(" | `");
-                row.push_str(
-                    &escape_table_text(&metric.id)
-                );
+                row.push_str(&escape_table_text(&metric.id));
                 row.push('`');
             }
 
             row.push_str(" | ");
-            row.push_str(
-                &escape_table_text(
-                    metric_direction_label(metric)
-                ),
-            );
+            row.push_str(&escape_table_text(metric_direction_label(metric)));
 
             row.push_str(" | ");
-            row.push_str(
-                &escape_table_text(
-                    metric_quality_label(metric)
-                ),
-            );
+            row.push_str(&escape_table_text(metric_quality_label(metric)));
 
             if self.options.sections.confidence {
                 row.push_str(" | ");
 
                 match metric.uncertainty {
-                    Some(value) => row.push_str(
-                        &format_float(
-                            value,
-                            self.options.decimal_places,
-                            self.options.scientific_notation,
-                        ),
-                    ),
+                    Some(value) => row.push_str(&format_float(
+                        value,
+                        self.options.decimal_places,
+                        self.options.scientific_notation,
+                    )),
                     None => row.push('—'),
                 }
 
@@ -1097,35 +987,27 @@ impl MarkdownReport {
 
                 match &metric.confidence {
                     Some(confidence) => {
-                        row.push_str(
-                            &format_confidence(
-                                confidence.level,
-                                confidence.lower,
-                                confidence.upper,
-                                &confidence.method,
-                                self.options.decimal_places,
-                                self.options.scientific_notation,
-                            ),
-                        );
+                        row.push_str(&format_confidence(
+                            confidence.level,
+                            confidence.lower,
+                            confidence.upper,
+                            &confidence.method,
+                            self.options.decimal_places,
+                            self.options.scientific_notation,
+                        ));
                     }
                     None => row.push('—'),
                 }
             }
 
             row.push_str(" | ");
-            row.push_str(
-                &optional_count(metric.sample_count),
-            );
+            row.push_str(&optional_count(metric.sample_count));
 
             row.push_str(" | ");
-            row.push_str(
-                &optional_count(metric.shot_count),
-            );
+            row.push_str(&optional_count(metric.shot_count));
 
             row.push_str(" | ");
-            row.push_str(
-                &optional_count(metric.circuit_count),
-            );
+            row.push_str(&optional_count(metric.circuit_count));
 
             row.push_str(" |");
 
@@ -1139,11 +1021,7 @@ impl MarkdownReport {
         Ok(())
     }
 
-    fn render_metric_descriptions(
-        &self,
-        document: &mut String,
-        summary: &BenchmarkSummary,
-    ) {
+    fn render_metric_descriptions(&self, document: &mut String, summary: &BenchmarkSummary) {
         let described = summary
             .metrics
             .iter()
@@ -1153,10 +1031,7 @@ impl MarkdownReport {
 
         for metric in described {
             if !emitted {
-                push_line(
-                    document,
-                    "### Metric Descriptions",
-                );
+                push_line(document, "### Metric Descriptions");
                 push_line(document, "");
                 emitted = true;
             }
@@ -1166,15 +1041,10 @@ impl MarkdownReport {
                 &format!(
                     "- **{}** — {}",
                     escape_inline_text(&metric.name),
-                    escape_paragraph_text(
-                        &bounded_text(
-                            metric
-                                .description
-                                .as_deref()
-                                .unwrap_or(""),
-                            self.options.max_text_bytes,
-                        ),
-                    ),
+                    escape_paragraph_text(&bounded_text(
+                        metric.description.as_deref().unwrap_or(""),
+                        self.options.max_text_bytes,
+                    ),),
                 ),
             );
         }
@@ -1199,38 +1069,17 @@ impl MarkdownReport {
             return Ok(());
         }
 
-        push_line(
-            document,
-            "## Execution Environment",
-        );
+        push_line(document, "## Execution Environment");
         push_line(document, "");
 
-        push_line(
-            document,
-            "| Field | Value |",
-        );
-        push_line(
-            document,
-            "| --- | --- |",
-        );
+        push_line(document, "| Field | Value |");
+        push_line(document, "| --- | --- |");
 
-        render_environment_field(
-            document,
-            "Backend",
-            environment.backend_id.as_deref(),
-        );
+        render_environment_field(document, "Backend", environment.backend_id.as_deref());
 
-        render_environment_field(
-            document,
-            "Provider",
-            environment.provider.as_deref(),
-        );
+        render_environment_field(document, "Provider", environment.provider.as_deref());
 
-        render_environment_field(
-            document,
-            "Technology",
-            environment.technology.as_deref(),
-        );
+        render_environment_field(document, "Technology", environment.technology.as_deref());
 
         render_environment_field(
             document,
@@ -1304,28 +1153,18 @@ impl MarkdownReport {
 
             if !finding.code.is_empty() {
                 line.push('`');
-                line.push_str(
-                    &escape_inline_text(&finding.code),
-                );
+                line.push_str(&escape_inline_text(&finding.code));
                 line.push_str("` ");
             }
 
-            line.push_str(
-                &escape_paragraph_text(
-                    &bounded_text(
-                        &finding.message,
-                        self.options.max_text_bytes,
-                    ),
-                ),
-            );
+            line.push_str(&escape_paragraph_text(&bounded_text(
+                &finding.message,
+                self.options.max_text_bytes,
+            )));
 
-            if let Some(metric_id) =
-                finding.metric_id.as_deref()
-            {
+            if let Some(metric_id) = finding.metric_id.as_deref() {
                 line.push_str(" — metric `");
-                line.push_str(
-                    &escape_inline_text(metric_id),
-                );
+                line.push_str(&escape_inline_text(metric_id));
                 line.push('`');
             }
 
@@ -1346,17 +1185,11 @@ impl MarkdownReport {
             return Ok(());
         }
 
-        push_line(
-            document,
-            "## Recommendations",
-        );
+        push_line(document, "## Recommendations");
         push_line(document, "");
 
         if summary.recommendations.is_empty() {
-            push_line(
-                document,
-                "_No recommendations were generated._",
-            );
+            push_line(document, "_No recommendations were generated._");
             push_line(document, "");
             return Ok(());
         }
@@ -1366,12 +1199,10 @@ impl MarkdownReport {
                 document,
                 &format!(
                     "- {}",
-                    escape_paragraph_text(
-                        &bounded_text(
-                            recommendation,
-                            self.options.max_text_bytes,
-                        ),
-                    ),
+                    escape_paragraph_text(&bounded_text(
+                        recommendation,
+                        self.options.max_text_bytes,
+                    ),),
                 ),
             );
         }
@@ -1381,22 +1212,15 @@ impl MarkdownReport {
         Ok(())
     }
 
-    fn render_footer(
-        &self,
-        document: &mut String,
-    ) -> MarkdownResult<()> {
-        push_line(
-            document,
-            "---",
-        );
+    fn render_footer(&self, document: &mut String) -> MarkdownResult<()> {
+        push_line(document, "---");
 
         push_line(
             document,
             &format!(
                 "_Generated by Zamani Quantum Benchmarking Markdown \
                  reporter `{}` v{}._",
-                MARKDOWN_REPORT_SCHEMA_ID,
-                MARKDOWN_REPORT_SCHEMA_VERSION
+                MARKDOWN_REPORT_SCHEMA_ID, MARKDOWN_REPORT_SCHEMA_VERSION
             ),
         );
 
@@ -1412,9 +1236,7 @@ impl MarkdownReport {
 /// configuration.
 ///
 /// This is intentionally a thin convenience wrapper around `MarkdownReport`.
-pub fn render_markdown(
-    summary: &BenchmarkSummary,
-) -> MarkdownResult<String> {
+pub fn render_markdown(summary: &BenchmarkSummary) -> MarkdownResult<String> {
     MarkdownReport::default().render(summary)
 }
 
@@ -1430,25 +1252,16 @@ pub fn render_markdown_with_options(
 // Formatting helpers
 // =============================================================================
 
-fn push_line(
-    output: &mut String,
-    line: &str,
-) {
+fn push_line(output: &mut String, line: &str) {
     output.push_str(line);
     output.push('\n');
 }
 
-fn bounded_text(
-    value: &str,
-    max_bytes: usize,
-) -> String {
+fn bounded_text(value: &str, max_bytes: usize) -> String {
     truncate_utf8(value, max_bytes)
 }
 
-fn truncate_utf8(
-    value: &str,
-    max_bytes: usize,
-) -> String {
+fn truncate_utf8(value: &str, max_bytes: usize) -> String {
     if value.len() <= max_bytes {
         return sanitize_text(value);
     }
@@ -1520,11 +1333,7 @@ fn escape_paragraph_text(value: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn format_float(
-    value: f64,
-    decimal_places: usize,
-    scientific_notation: bool,
-) -> String {
+fn format_float(value: f64, decimal_places: usize, scientific_notation: bool) -> String {
     if !value.is_finite() {
         return "invalid".to_string();
     }
@@ -1535,9 +1344,7 @@ fn format_float(
 
     let absolute = value.abs();
 
-    if scientific_notation
-        && (absolute >= 1.0e12 || absolute < 1.0e-9)
-    {
+    if scientific_notation && (absolute >= 1.0e12 || absolute < 1.0e-9) {
         format!("{:.*e}", decimal_places, value)
     } else {
         format!("{:.*}", decimal_places, value)
@@ -1552,26 +1359,11 @@ fn format_confidence(
     decimal_places: usize,
     scientific_notation: bool,
 ) -> String {
-    let level_percent =
-        format_float(
-            level * 100.0,
-            decimal_places,
-            scientific_notation,
-        );
+    let level_percent = format_float(level * 100.0, decimal_places, scientific_notation);
 
-    let lower =
-        format_float(
-            lower,
-            decimal_places,
-            scientific_notation,
-        );
+    let lower = format_float(lower, decimal_places, scientific_notation);
 
-    let upper =
-        format_float(
-            upper,
-            decimal_places,
-            scientific_notation,
-        );
+    let upper = format_float(upper, decimal_places, scientific_notation);
 
     format!(
         "{}% [{} … {}] ({})",
@@ -1601,27 +1393,17 @@ fn status_badge(status: SummaryStatus) -> &'static str {
     match status {
         SummaryStatus::Complete => "PASS — complete",
 
-        SummaryStatus::CompleteWithWarnings => {
-            "PASS — complete with warnings"
-        }
+        SummaryStatus::CompleteWithWarnings => "PASS — complete with warnings",
 
         SummaryStatus::Failed => "FAIL — benchmark criterion failed",
 
-        SummaryStatus::Inconclusive => {
-            "INCONCLUSIVE — no scientific decision"
-        }
+        SummaryStatus::Inconclusive => "INCONCLUSIVE — no scientific decision",
 
-        SummaryStatus::NotApplicable => {
-            "NOT APPLICABLE"
-        }
+        SummaryStatus::NotApplicable => "NOT APPLICABLE",
 
-        SummaryStatus::Cancelled => {
-            "CANCELLED"
-        }
+        SummaryStatus::Cancelled => "CANCELLED",
 
-        SummaryStatus::TimedOut => {
-            "TIMED OUT"
-        }
+        SummaryStatus::TimedOut => "TIMED OUT",
     }
 }
 
@@ -1635,57 +1417,33 @@ fn finding_prefix(severity: SummarySeverity) -> &'static str {
     }
 }
 
-fn metric_direction_label(
-    metric: &SummaryMetric,
-) -> &'static str {
+fn metric_direction_label(metric: &SummaryMetric) -> &'static str {
     match metric.direction {
-        super::super::core::metric::MetricDirection::HigherIsBetter => {
-            "higher is better"
-        }
+        super::super::core::metric::MetricDirection::HigherIsBetter => "higher is better",
 
-        super::super::core::metric::MetricDirection::LowerIsBetter => {
-            "lower is better"
-        }
+        super::super::core::metric::MetricDirection::LowerIsBetter => "lower is better",
 
-        super::super::core::metric::MetricDirection::Target => {
-            "target"
-        }
+        super::super::core::metric::MetricDirection::Target => "target",
 
-        super::super::core::metric::MetricDirection::Neutral => {
-            "neutral"
-        }
+        super::super::core::metric::MetricDirection::Neutral => "neutral",
     }
 }
 
-fn metric_quality_label(
-    metric: &SummaryMetric,
-) -> &'static str {
+fn metric_quality_label(metric: &SummaryMetric) -> &'static str {
     match metric.quality {
-        super::super::core::metric::MetricQuality::Measured => {
-            "measured"
-        }
+        super::super::core::metric::MetricQuality::Measured => "measured",
 
-        super::super::core::metric::MetricQuality::Estimated => {
-            "estimated"
-        }
+        super::super::core::metric::MetricQuality::Estimated => "estimated",
 
-        super::super::core::metric::MetricQuality::Derived => {
-            "derived"
-        }
+        super::super::core::metric::MetricQuality::Derived => "derived",
 
-        super::super::core::metric::MetricQuality::Simulated => {
-            "simulated"
-        }
+        super::super::core::metric::MetricQuality::Simulated => "simulated",
 
-        super::super::core::metric::MetricQuality::Unavailable => {
-            "unavailable"
-        }
+        super::super::core::metric::MetricQuality::Unavailable => "unavailable",
     }
 }
 
-fn environment_is_empty(
-    environment: &SummaryEnvironment,
-) -> bool {
+fn environment_is_empty(environment: &SummaryEnvironment) -> bool {
     environment.backend_id.is_none()
         && environment.provider.is_none()
         && environment.technology.is_none()
@@ -1697,11 +1455,7 @@ fn environment_is_empty(
         && environment.calibration_timestamp.is_none()
 }
 
-fn render_environment_field(
-    document: &mut String,
-    name: &str,
-    value: Option<&str>,
-) {
+fn render_environment_field(document: &mut String, name: &str, value: Option<&str>) {
     if let Some(value) = value {
         push_line(
             document,
@@ -1727,35 +1481,23 @@ mod tests {
         let options = MarkdownReportOptions::default();
 
         assert!(options.validate().is_ok());
-        assert_eq!(
-            options.decimal_places,
-            DEFAULT_DECIMAL_PLACES
-        );
+        assert_eq!(options.decimal_places, DEFAULT_DECIMAL_PLACES);
     }
 
     #[test]
     fn renderer_normalizes_zero_limits() {
-        let renderer = MarkdownReport::new(
-            MarkdownReportOptions {
-                max_output_bytes: 0,
-                max_text_bytes: 0,
-                decimal_places: 100,
-                ..MarkdownReportOptions::default()
-            },
-        );
+        let renderer = MarkdownReport::new(MarkdownReportOptions {
+            max_output_bytes: 0,
+            max_text_bytes: 0,
+            decimal_places: 100,
+            ..MarkdownReportOptions::default()
+        });
 
-        assert!(
-            renderer.options().max_output_bytes > 0
-        );
+        assert!(renderer.options().max_output_bytes > 0);
 
-        assert!(
-            renderer.options().max_text_bytes > 0
-        );
+        assert!(renderer.options().max_text_bytes > 0);
 
-        assert!(
-            renderer.options().decimal_places
-                <= MAX_DECIMAL_PLACES
-        );
+        assert!(renderer.options().decimal_places <= MAX_DECIMAL_PLACES);
     }
 
     #[test]
@@ -1798,75 +1540,40 @@ mod tests {
 
         let truncated = truncate_utf8(value, 8);
 
-        assert!(truncated.is_char_boundary(
-            truncated.len()
-        ));
+        assert!(truncated.is_char_boundary(truncated.len()));
     }
 
     #[test]
     fn finite_float_formatting_is_deterministic() {
-        assert_eq!(
-            format_float(1.23456789, 4, false),
-            "1.2346"
-        );
+        assert_eq!(format_float(1.23456789, 4, false), "1.2346");
 
-        assert_eq!(
-            format_float(0.0, 4, false),
-            "0.0000"
-        );
+        assert_eq!(format_float(0.0, 4, false), "0.0000");
     }
 
     #[test]
     fn non_finite_float_is_not_rendered_as_nan_or_infinity() {
-        assert_eq!(
-            format_float(
-                f64::NAN,
-                4,
-                false
-            ),
-            "invalid"
-        );
+        assert_eq!(format_float(f64::NAN, 4, false), "invalid");
 
-        assert_eq!(
-            format_float(
-                f64::INFINITY,
-                4,
-                false
-            ),
-            "invalid"
-        );
+        assert_eq!(format_float(f64::INFINITY, 4, false), "invalid");
     }
 
     #[test]
     fn status_labels_preserve_scientific_distinctions() {
-        assert_eq!(
-            status_badge(
-                SummaryStatus::Complete
-            ),
-            "PASS — complete"
-        );
+        assert_eq!(status_badge(SummaryStatus::Complete), "PASS — complete");
 
         assert_eq!(
-            status_badge(
-                SummaryStatus::Failed
-            ),
+            status_badge(SummaryStatus::Failed),
             "FAIL — benchmark criterion failed"
         );
 
         assert_eq!(
-            status_badge(
-                SummaryStatus::Inconclusive
-            ),
+            status_badge(SummaryStatus::Inconclusive),
             "INCONCLUSIVE — no scientific decision"
         );
     }
 
     #[test]
     fn empty_environment_is_detected() {
-        assert!(
-            environment_is_empty(
-                &SummaryEnvironment::default()
-            )
-        );
+        assert!(environment_is_empty(&SummaryEnvironment::default()));
     }
 }

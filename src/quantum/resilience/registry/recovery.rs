@@ -9,31 +9,33 @@
 //
 //! Architectural position:
 //!
-//!     RecoveryPlan
-//!          |
-//!          v
-//!     RecoveryAction
-//!          |
-//!          v
-//!     RecoveryRegistry
-//!          |
-//!          +--> Retry implementation
-//!          +--> Restart implementation
-//!          +--> Resume implementation
-//!          +--> Rollback implementation
-//!          +--> Checkpoint implementation
-//!          +--> Remap implementation
-//!          +--> Reroute implementation
-//!          +--> Reschedule implementation
-//!          +--> Recompile implementation
-//!          +--> Reoptimize implementation
-//!          +--> QEC adaptation implementation
-//!          +--> Mitigation implementation
-//!          +--> Migration implementation
-//!          +--> Quarantine implementation
-//!          +--> Compensation implementation
-//!          +--> Escalation implementation
-//!          +--> Abort implementation
+//! ```text
+//! RecoveryPlan
+//!      |
+//!      v
+//! RecoveryAction
+//!      |
+//!      v
+//! RecoveryRegistry
+//!      |
+//!      +--> Retry implementation
+//!      +--> Restart implementation
+//!      +--> Resume implementation
+//!      +--> Rollback implementation
+//!      +--> Checkpoint implementation
+//!      +--> Remap implementation
+//!      +--> Reroute implementation
+//!      +--> Reschedule implementation
+//!      +--> Recompile implementation
+//!      +--> Reoptimize implementation
+//!      +--> QEC adaptation implementation
+//!      +--> Mitigation implementation
+//!      +--> Migration implementation
+//!      +--> Quarantine implementation
+//!      +--> Compensation implementation
+//!      +--> Escalation implementation
+//!      +--> Abort implementation
+//! ```
 //!
 //! The registry does NOT execute recovery by itself. It resolves an
 //! ActionKind to a concrete implementation. The caller remains responsible
@@ -134,22 +136,28 @@
 //!
 //! Every registered implementation has a stable:
 //!
-//!     name
-//!     version
+//! ```text
+//! name
+//! version
+//! ```
 //!
 //! and declares the ActionKind values it implements.
 //!
 //! The registry key is:
 //!
-//!     (ActionKind, implementation name, implementation version)
+//! ```text
+//! (ActionKind, implementation name, implementation version)
+//! ```
 //!
 //! Multiple implementations may therefore coexist for the same ActionKind.
 //!
 //! Example:
 //!
-//!     retry / default / 1
-//!     retry / hardware-aware / 1
-//!     retry / deterministic / 2
+//! ```text
+//! retry / default / 1
+//! retry / hardware-aware / 1
+//! retry / deterministic / 2
+//! ```
 //!
 //! The registry does not decide which implementation is best. Selection is
 //! owned by planning/policy/feasibility or another higher-level component.
@@ -183,7 +191,9 @@
 //!
 //! Concrete implementations must use the canonical:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! types whenever quantum-resource identity is required.
 //!
@@ -287,9 +297,11 @@ pub const RECOVERY_REGISTRY_SCHEMA_VERSION: u16 = 1;
 ///
 /// Examples:
 ///
-///     ("retry", "default", "1")
-///     ("retry", "deterministic", "2")
-///     ("rollback", "checkpoint-aware", "1")
+/// ```text
+/// ("retry", "default", "1")
+/// ("retry", "deterministic", "2")
+/// ("rollback", "checkpoint-aware", "1")
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct RecoveryImplementationId {
     name: String,

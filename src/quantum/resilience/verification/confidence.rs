@@ -11,7 +11,9 @@
 //!
 //! It deliberately builds on the foundational:
 //!
-//!     crate::quantum::resilience::model::Confidence
+//! ```text
+//! crate::quantum::resilience::model::Confidence
+//! ```
 //!
 //! rather than defining another normalized floating-point confidence type.
 //!

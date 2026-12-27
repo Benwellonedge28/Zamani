@@ -256,14 +256,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use super::super::generators::pauli::{
-    Pauli,
-    PauliError,
-};
-use super::super::generators::random::{
-    RandomError,
-    RandomSource,
-};
+use super::super::generators::pauli::{Pauli, PauliError};
+use super::super::generators::random::{RandomError, RandomSource};
 
 // =============================================================================
 // Public protocol identity
@@ -280,8 +274,7 @@ pub const CYCLE_BENCHMARK_ID: &str = "cycle_benchmarking";
 pub const CYCLE_BENCHMARK_PROTOCOL_VERSION: &str = "1.0.0";
 
 /// Stable identifier for the canonical CB circuit construction.
-pub const CYCLE_BENCHMARK_CIRCUIT_CONVENTION: &str =
-    "pauli-twirled-cycle-r_m-g-r_m-1-g-r_0-v1";
+pub const CYCLE_BENCHMARK_CIRCUIT_CONVENTION: &str = "pauli-twirled-cycle-r_m-g-r_m-1-g-r_0-v1";
 
 /// Stable identifier for the preferred exponential model.
 pub const CYCLE_BENCHMARK_FIT_MODEL: &str = "A*p^m";
@@ -341,11 +334,12 @@ const FINITE_EPSILON: f64 = 1.0e-12;
 // =============================================================================
 
 /// Mathematical model used to fit a Pauli decay.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum CycleFitModel {
     /// Standard CB model:
     ///
     /// `f(m) = A * p^m`.
+    #[default]
     NoOffset,
 
     /// Diagnostic model:
@@ -359,17 +353,12 @@ pub enum CycleFitModel {
 
 impl CycleFitModel {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NoOffset => CYCLE_BENCHMARK_FIT_MODEL,
             Self::WithOffset => CYCLE_BENCHMARK_OFFSET_FIT_MODEL,
         }
-    }
-}
-
-impl Default for CycleFitModel {
-    fn default() -> Self {
-        Self::NoOffset
     }
 }
 
@@ -381,10 +370,7 @@ impl Default for CycleFitModel {
 #[derive(Debug, Clone, PartialEq)]
 pub enum CycleBenchmarkError {
     /// Configuration is invalid.
-    InvalidConfiguration {
-        field: &'static str,
-        reason: String,
-    },
+    InvalidConfiguration { field: &'static str, reason: String },
 
     /// A resource limit was exceeded.
     ResourceLimitExceeded {
@@ -394,40 +380,25 @@ pub enum CycleBenchmarkError {
     },
 
     /// The number of qubits is invalid.
-    InvalidQubitCount {
-        qubits: usize,
-    },
+    InvalidQubitCount { qubits: usize },
 
     /// A sequence length is invalid.
-    InvalidSequenceLength {
-        length: usize,
-    },
+    InvalidSequenceLength { length: usize },
 
     /// Sequence lengths were not strictly increasing.
     NonIncreasingSequenceLengths,
 
     /// The sequence length does not satisfy the requested cycle period.
-    SequenceLengthNotMultipleOfPeriod {
-        length: usize,
-        period: usize,
-    },
+    SequenceLengthNotMultipleOfPeriod { length: usize, period: usize },
 
     /// A Pauli frame has the wrong number of qubits.
-    PauliWidthMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    PauliWidthMismatch { expected: usize, actual: usize },
 
     /// A duplicate Pauli was supplied where uniqueness is required.
-    DuplicatePauli {
-        pauli: String,
-    },
+    DuplicatePauli { pauli: String },
 
     /// Too many unique Pauli operators were requested.
-    PauliSetExhausted {
-        requested: usize,
-        available: usize,
-    },
+    PauliSetExhausted { requested: usize, available: usize },
 
     /// Random generation failed.
     Random(RandomError),
@@ -436,21 +407,13 @@ pub enum CycleBenchmarkError {
     Pauli(PauliError),
 
     /// An execution observation is invalid.
-    InvalidObservation {
-        reason: String,
-    },
+    InvalidObservation { reason: String },
 
     /// A fit cannot be performed.
-    InsufficientFitData {
-        pauli: String,
-        lengths: usize,
-    },
+    InsufficientFitData { pauli: String, lengths: usize },
 
     /// The fit failed numerically.
-    FitFailure {
-        pauli: String,
-        reason: String,
-    },
+    FitFailure { pauli: String, reason: String },
 
     /// A fit generated an invalid parameter.
     InvalidFitParameter {
@@ -460,39 +423,36 @@ pub enum CycleBenchmarkError {
     },
 
     /// The Hilbert-space dimension overflowed.
-    DimensionOverflow {
-        qubits: usize,
-    },
+    DimensionOverflow { qubits: usize },
 
     /// A fidelity calculation produced an invalid value.
-    InvalidFidelity {
-        value: f64,
-    },
+    InvalidFidelity { value: f64 },
 
     /// A process-fidelity estimate cannot be produced.
-    ProcessFidelityUnavailable {
-        reason: String,
-    },
+    ProcessFidelityUnavailable { reason: String },
 
     /// The protocol received no observations.
     EmptyObservations,
 
     /// A requested execution item is missing.
-    MissingObservation {
-        instance_id: String,
-    },
+    MissingObservation { instance_id: String },
 
     /// A supplied observation appears more than once.
-    DuplicateObservation {
-        instance_id: String,
-    },
+    DuplicateObservation { instance_id: String },
 }
 
 impl fmt::Display for CycleBenchmarkError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { field, reason } => {
-                write!(f, "invalid Cycle Benchmarking configuration '{field}': {reason}")
+                write!(
+                    f,
+                    "invalid Cycle Benchmarking configuration '{field}': {reason}"
+                )
             }
 
             Self::ResourceLimitExceeded {
@@ -561,7 +521,10 @@ impl fmt::Display for CycleBenchmarkError {
             }
 
             Self::InvalidObservation { reason } => {
-                write!(f, "invalid Cycle Benchmarking execution observation: {reason}")
+                write!(
+                    f,
+                    "invalid Cycle Benchmarking execution observation: {reason}"
+                )
             }
 
             Self::InsufficientFitData { pauli, lengths } => {
@@ -573,7 +536,10 @@ impl fmt::Display for CycleBenchmarkError {
             }
 
             Self::FitFailure { pauli, reason } => {
-                write!(f, "Cycle Benchmarking fit failed for Pauli {pauli}: {reason}")
+                write!(
+                    f,
+                    "Cycle Benchmarking fit failed for Pauli {pauli}: {reason}"
+                )
             }
 
             Self::InvalidFitParameter {
@@ -669,6 +635,10 @@ pub struct PauliFrame {
 
 impl PauliFrame {
     /// Constructs a Pauli frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid.
     pub fn new(factors: Vec<Pauli>) -> CycleBenchmarkResult<Self> {
         if factors.is_empty() {
             return Err(CycleBenchmarkError::InvalidQubitCount { qubits: 0 });
@@ -678,6 +648,10 @@ impl PauliFrame {
     }
 
     /// Constructs the all-identity frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid.
     pub fn identity(qubits: usize) -> CycleBenchmarkResult<Self> {
         if qubits == 0 {
             return Err(CycleBenchmarkError::InvalidQubitCount { qubits: 0 });
@@ -690,6 +664,10 @@ impl PauliFrame {
 
     /// Constructs a uniformly random Pauli frame using Zamani's canonical
     /// random-source contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid; or when `random` fails.
     pub fn random<R: RandomSource + ?Sized>(
         qubits: usize,
         rng: &mut R,
@@ -711,6 +689,10 @@ impl PauliFrame {
     ///
     /// This is useful for sampling preparation/measurement bases because the
     /// identity basis does not provide a non-trivial Pauli decay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid; or when `random`, `range_usize` or `random_non_identity` fails.
     pub fn random_non_identity<R: RandomSource + ?Sized>(
         qubits: usize,
         rng: &mut R,
@@ -734,27 +716,32 @@ impl PauliFrame {
 
     /// Returns the number of qubits represented by this frame.
     #[inline]
-    pub fn qubits(&self) -> usize {
+    #[must_use]
+    pub const fn qubits(&self) -> usize {
         self.factors.len()
     }
 
     /// Returns the individual factors.
     #[inline]
+    #[must_use]
     pub fn factors(&self) -> &[Pauli] {
         &self.factors
     }
 
     /// Returns whether this is the identity Pauli.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.factors.iter().all(|p| p.is_identity())
     }
 
     /// Returns the number of non-identity factors.
+    #[must_use]
     pub fn weight(&self) -> usize {
         self.factors.iter().map(|p| p.weight()).sum()
     }
 
     /// Returns a stable textual label such as `IXYZ`.
+    #[must_use]
     pub fn label(&self) -> String {
         self.factors.iter().map(|p| p.symbol()).collect()
     }
@@ -808,10 +795,11 @@ pub struct CycleDefinition {
 
 impl CycleDefinition {
     /// Creates a validated cycle definition.
-    pub fn new(
-        id: impl Into<String>,
-        qubits: usize,
-    ) -> CycleBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid; the number of qubits is invalid.
+    pub fn new(id: impl Into<String>, qubits: usize) -> CycleBenchmarkResult<Self> {
         let id = id.into();
 
         if id.trim().is_empty() {
@@ -837,23 +825,24 @@ impl CycleDefinition {
 
     /// Sets operation count metadata.
     #[must_use]
-    pub fn with_operation_count(mut self, count: usize) -> Self {
+    pub const fn with_operation_count(mut self, count: usize) -> Self {
         self.operation_count = Some(count);
         self
     }
 
     /// Sets two-qubit operation count metadata.
     #[must_use]
-    pub fn with_two_qubit_operation_count(mut self, count: usize) -> Self {
+    pub const fn with_two_qubit_operation_count(mut self, count: usize) -> Self {
         self.two_qubit_operation_count = Some(count);
         self
     }
 
     /// Sets the number of logical layers represented by the cycle.
-    pub fn with_depth(
-        mut self,
-        depth: usize,
-    ) -> CycleBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid.
+    pub fn with_depth(mut self, depth: usize) -> CycleBenchmarkResult<Self> {
         if depth == 0 {
             return Err(CycleBenchmarkError::InvalidConfiguration {
                 field: "cycle.depth",
@@ -866,10 +855,11 @@ impl CycleDefinition {
     }
 
     /// Sets the ideal cycle's finite identity period.
-    pub fn with_identity_period(
-        mut self,
-        period: usize,
-    ) -> CycleBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid.
+    pub fn with_identity_period(mut self, period: usize) -> CycleBenchmarkResult<Self> {
         if period == 0 {
             return Err(CycleBenchmarkError::InvalidConfiguration {
                 field: "cycle.identity_period",
@@ -882,10 +872,11 @@ impl CycleDefinition {
     }
 
     /// Validates compatibility with the supplied protocol configuration.
-    pub fn validate(
-        &self,
-        config: &CycleBenchmarkConfig,
-    ) -> CycleBenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid; the sequence length does not satisfy the requested cycle period.
+    pub fn validate(&self, config: &CycleBenchmarkConfig) -> CycleBenchmarkResult<()> {
         if self.qubits != config.qubits {
             return Err(CycleBenchmarkError::InvalidConfiguration {
                 field: "cycle.qubits",
@@ -900,12 +891,10 @@ impl CycleDefinition {
             if config.require_periodic_lengths {
                 for &length in &config.sequence_lengths {
                     if length % period != 0 {
-                        return Err(
-                            CycleBenchmarkError::SequenceLengthNotMultipleOfPeriod {
-                                length,
-                                period,
-                            },
-                        );
+                        return Err(CycleBenchmarkError::SequenceLengthNotMultipleOfPeriod {
+                            length,
+                            period,
+                        });
                     }
                 }
             }
@@ -1004,6 +993,14 @@ impl Default for CycleBenchmarkConfig {
 
 impl CycleBenchmarkConfig {
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid; a resource limit was exceeded; configuration is invalid; a sequence length is invalid; sequence lengths were not strictly increasing.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> CycleBenchmarkResult<()> {
         if self.qubits == 0 {
             return Err(CycleBenchmarkError::InvalidQubitCount {
@@ -1127,6 +1124,10 @@ impl CycleBenchmarkConfig {
     }
 
     /// Returns the expected number of generated circuit instances.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: a resource limit was exceeded; or when `validate` fails.
     pub fn instance_count(&self) -> CycleBenchmarkResult<usize> {
         self.validate()?;
 
@@ -1141,16 +1142,20 @@ impl CycleBenchmarkConfig {
     }
 
     /// Returns the total requested shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: a resource limit was exceeded; or when `instance_count` fails.
     pub fn total_shots(&self) -> CycleBenchmarkResult<usize> {
         let instances = self.instance_count()?;
 
-        instances.checked_mul(self.shots).ok_or(
+        instances.checked_mul(self.shots).ok_or_else(|| {
             CycleBenchmarkError::ResourceLimitExceeded {
                 resource: "total_shots",
                 requested: usize::MAX,
                 maximum: self.max_instances.saturating_mul(self.max_shots),
-            },
-        )
+            }
+        })
     }
 }
 
@@ -1177,8 +1182,8 @@ pub struct CycleBenchmarkInstance {
     pub sequence_length: usize,
 
     /// Random Pauli cycles.
-///
-/// There must be `sequence_length + 1` entries.
+    ///
+    /// There must be `sequence_length + 1` entries.
     pub random_pauli_cycles: Vec<PauliFrame>,
 
     /// Trial index for this Pauli/length pair.
@@ -1187,6 +1192,10 @@ pub struct CycleBenchmarkInstance {
 
 impl CycleBenchmarkInstance {
     /// Creates a validated CB instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: a sequence length is invalid; A Pauli frame has the wrong number of qubits; a resource limit was exceeded; configuration is invalid.
     pub fn new(
         cycle: &CycleDefinition,
         measured_pauli: PauliFrame,
@@ -1208,13 +1217,13 @@ impl CycleBenchmarkInstance {
         }
 
         let expected_randomizations =
-            sequence_length.checked_add(1).ok_or(
-                CycleBenchmarkError::ResourceLimitExceeded {
+            sequence_length
+                .checked_add(1)
+                .ok_or(CycleBenchmarkError::ResourceLimitExceeded {
                     resource: "random_pauli_cycles",
                     requested: usize::MAX,
                     maximum: usize::MAX,
-                },
-            )?;
+                })?;
 
         if random_pauli_cycles.len() != expected_randomizations {
             return Err(CycleBenchmarkError::InvalidConfiguration {
@@ -1275,10 +1284,11 @@ pub struct CycleExecutionRequest {
 
 impl CycleExecutionRequest {
     /// Constructs a validated execution request.
-    pub fn new(
-        instance: CycleBenchmarkInstance,
-        shots: usize,
-    ) -> CycleBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid.
+    pub fn new(instance: CycleBenchmarkInstance, shots: usize) -> CycleBenchmarkResult<Self> {
         if shots == 0 {
             return Err(CycleBenchmarkError::InvalidConfiguration {
                 field: "shots",
@@ -1315,6 +1325,10 @@ pub struct CycleExecutionObservation {
 
 impl CycleExecutionObservation {
     /// Creates a validated execution observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: an execution observation is invalid.
     pub fn new(
         instance_id: impl Into<String>,
         matching_outcomes: usize,
@@ -1336,10 +1350,7 @@ impl CycleExecutionObservation {
 
         if matching_outcomes > shots {
             return Err(CycleBenchmarkError::InvalidObservation {
-                reason: format!(
-                    "matching outcomes {} exceed shots {}",
-                    matching_outcomes, shots
-                ),
+                reason: format!("matching outcomes {matching_outcomes} exceed shots {shots}"),
             });
         }
 
@@ -1353,12 +1364,17 @@ impl CycleExecutionObservation {
 
     /// Adds execution timing metadata.
     #[must_use]
-    pub fn with_execution_time_ns(mut self, value: u64) -> Self {
+    pub const fn with_execution_time_ns(mut self, value: u64) -> Self {
         self.execution_time_ns = Some(value);
         self
     }
 
     /// Returns the measured matching probability.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn matching_probability(&self) -> f64 {
         self.matching_outcomes as f64 / self.shots as f64
     }
@@ -1369,8 +1385,9 @@ impl CycleExecutionObservation {
     /// outcomes correspond to -1, then:
     ///
     /// `E = 2 p - 1`.
+    #[must_use]
     pub fn expectation(&self) -> f64 {
-        2.0 * self.matching_probability() - 1.0
+        2.0f64.mul_add(self.matching_probability(), -1.0)
     }
 }
 
@@ -1398,6 +1415,10 @@ pub trait CycleBenchmarkExecutor {
     type Error: Error + Send + Sync + 'static;
 
     /// Executes one CB circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn execute(
         &mut self,
         request: &CycleExecutionRequest,
@@ -1429,6 +1450,14 @@ pub struct CycleBenchmarkExperiment {
 
 impl CycleBenchmarkExperiment {
     /// Validates the complete experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: configuration is invalid; A Pauli frame has the wrong number of qubits; a duplicate Pauli was supplied where uniqueness is required; a resource limit was exceeded; a supplied observation appears more than once; or when `validate` or `instance_count` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn validate(&self) -> CycleBenchmarkResult<()> {
         self.config.validate()?;
         self.cycle.validate(&self.config)?;
@@ -1492,10 +1521,7 @@ impl CycleBenchmarkExperiment {
         let mut instance_ids = BTreeMap::<String, ()>::new();
 
         for instance in &self.instances {
-            if instance_ids
-                .insert(instance.id.clone(), ())
-                .is_some()
-            {
+            if instance_ids.insert(instance.id.clone(), ()).is_some() {
                 return Err(CycleBenchmarkError::DuplicateObservation {
                     instance_id: instance.id.clone(),
                 });
@@ -1522,9 +1548,7 @@ impl CycleBenchmarkExperiment {
                 });
             }
 
-            if instance.random_pauli_cycles.len()
-                != instance.sequence_length + 1
-            {
+            if instance.random_pauli_cycles.len() != instance.sequence_length + 1 {
                 return Err(CycleBenchmarkError::InvalidConfiguration {
                     field: "instance.random_pauli_cycles",
                     reason: "random Pauli cycle count must equal m + 1".to_owned(),
@@ -1541,6 +1565,10 @@ impl CycleBenchmarkExperiment {
 // =============================================================================
 
 /// Selects a unique random set of Pauli preparation/measurement bases.
+///
+/// # Errors
+///
+/// Returns a [`CycleBenchmarkError`] in these cases: the number of qubits is invalid; configuration is invalid; too many unique Pauli operators were requested; or when `checked_non_identity_pauli_count`, `random` or `random_non_identity` fails.
 pub fn select_random_paulis<R: RandomSource + ?Sized>(
     qubits: usize,
     count: usize,
@@ -1559,7 +1587,7 @@ pub fn select_random_paulis<R: RandomSource + ?Sized>(
     }
 
     let available = checked_non_identity_pauli_count(qubits)?
-        .checked_add(if include_identity { 1 } else { 0 })
+        .checked_add(usize::from(include_identity))
         .ok_or(CycleBenchmarkError::PauliSetExhausted {
             requested: count,
             available: usize::MAX,
@@ -1608,6 +1636,10 @@ pub fn select_random_paulis<R: RandomSource + ?Sized>(
 /// Randomness MUST be supplied explicitly through Zamani's benchmark
 /// `RandomSource`. This guarantees that the caller controls the root seed and
 /// can record it in benchmark provenance.
+///
+/// # Errors
+///
+/// Returns a [`CycleBenchmarkError`] when `validate`, `select_random_paulis`, `instance_count` or `random` fails.
 pub fn generate_experiment<R: RandomSource + ?Sized>(
     cycle: CycleDefinition,
     config: CycleBenchmarkConfig,
@@ -1629,13 +1661,10 @@ pub fn generate_experiment<R: RandomSource + ?Sized>(
     for pauli in &paulis {
         for &sequence_length in &config.sequence_lengths {
             for trial_index in 0..config.randomizations_per_length {
-                let mut random_pauli_cycles =
-                    Vec::with_capacity(sequence_length + 1);
+                let mut random_pauli_cycles = Vec::with_capacity(sequence_length + 1);
 
                 for _ in 0..=sequence_length {
-                    random_pauli_cycles.push(
-                        PauliFrame::random(config.qubits, rng)?,
-                    );
+                    random_pauli_cycles.push(PauliFrame::random(config.qubits, rng)?);
                 }
 
                 instances.push(CycleBenchmarkInstance::new(
@@ -1690,14 +1719,21 @@ pub struct CycleDecayPoint {
 
 impl CycleDecayPoint {
     /// Creates a decay point from raw observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: an execution observation is invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_observations(
         sequence_length: usize,
         observations: &[CycleExecutionObservation],
     ) -> CycleBenchmarkResult<Self> {
         if observations.is_empty() {
             return Err(CycleBenchmarkError::InvalidObservation {
-                reason: "cannot construct a decay point from zero observations"
-                    .to_owned(),
+                reason: "cannot construct a decay point from zero observations".to_owned(),
             });
         }
 
@@ -1705,11 +1741,11 @@ impl CycleDecayPoint {
         let mut values = Vec::with_capacity(observations.len());
 
         for observation in observations {
-            total_shots = total_shots.checked_add(observation.shots).ok_or(
+            total_shots = total_shots.checked_add(observation.shots).ok_or_else(|| {
                 CycleBenchmarkError::InvalidObservation {
                     reason: "total shot count overflowed".to_owned(),
-                },
-            )?;
+                }
+            })?;
 
             values.push(observation.expectation());
         }
@@ -1772,8 +1808,8 @@ pub struct CycleDecayFit {
     pub decay_parameter: f64,
 
     /// Fitted offset B.
-///
-/// For `NoOffset`, this is exactly zero.
+    ///
+    /// For `NoOffset`, this is exactly zero.
     pub offset: f64,
 
     /// Sum of squared residuals.
@@ -1805,19 +1841,22 @@ pub struct CycleDecayFit {
 
 impl CycleDecayFit {
     /// Returns the Pauli infidelity `1 - p`.
+    #[must_use]
     pub fn pauli_infidelity(&self) -> f64 {
         1.0 - self.decay_parameter
     }
 
     /// Predicts the expectation value at sequence length m.
+    #[must_use]
     pub fn predict(&self, sequence_length: usize) -> f64 {
         let power = safe_power(self.decay_parameter, sequence_length);
 
-        self.amplitude * power + self.offset
+        self.amplitude.mul_add(power, self.offset)
     }
 
     /// Returns whether the fitted parameter is inside the mathematically
     /// possible Pauli-transfer interval.
+    #[must_use]
     pub fn decay_parameter_is_physical(&self) -> bool {
         self.decay_parameter.is_finite()
             && self.decay_parameter >= -1.0 - FINITE_EPSILON
@@ -1844,11 +1883,13 @@ pub struct PauliCycleResult {
 
 impl PauliCycleResult {
     /// Returns the fitted Pauli fidelity.
-    pub fn pauli_fidelity(&self) -> f64 {
+    #[must_use]
+    pub const fn pauli_fidelity(&self) -> f64 {
         self.fit.decay_parameter
     }
 
     /// Returns the fitted Pauli infidelity.
+    #[must_use]
     pub fn pauli_infidelity(&self) -> f64 {
         1.0 - self.fit.decay_parameter
     }
@@ -1894,6 +1935,14 @@ pub struct CompositeCycleFidelity {
 
 impl CompositeCycleFidelity {
     /// Computes a composite process-fidelity estimate from Pauli decay fits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: a process-fidelity estimate cannot be produced; a fidelity calculation produced an invalid value; the Hilbert-space dimension overflowed; or when `checked_non_identity_pauli_count`, `hilbert_dimension` or `validate_fidelity` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_pauli_results(
         qubits: usize,
         results: &[PauliCycleResult],
@@ -1904,8 +1953,7 @@ impl CompositeCycleFidelity {
             });
         }
 
-        let complete_non_identity_terms =
-            checked_non_identity_pauli_count(qubits)?;
+        let complete_non_identity_terms = checked_non_identity_pauli_count(qubits)?;
 
         let mut values = Vec::with_capacity(results.len());
 
@@ -1913,9 +1961,7 @@ impl CompositeCycleFidelity {
             let fidelity = result.pauli_fidelity();
 
             if !fidelity.is_finite() {
-                return Err(CycleBenchmarkError::InvalidFidelity {
-                    value: fidelity,
-                });
+                return Err(CycleBenchmarkError::InvalidFidelity { value: fidelity });
             }
 
             values.push(fidelity);
@@ -1958,18 +2004,14 @@ impl CompositeCycleFidelity {
             // Unbiased estimator when nonidentity Paulis are sampled uniformly:
             //
             // F = [1 + (d² - 1) * mean(f_P)] / d²
-            (1.0
-                + complete_non_identity_terms as f64 * mean)
-                / d_squared as f64
+            (complete_non_identity_terms as f64).mul_add(mean, 1.0) / d_squared as f64
         };
 
         validate_fidelity(process_fidelity)?;
 
         let process_infidelity = 1.0 - process_fidelity;
 
-        let average_gate_fidelity =
-            (d as f64 * process_fidelity + 1.0)
-                / (d as f64 + 1.0);
+        let average_gate_fidelity = (d as f64).mul_add(process_fidelity, 1.0) / (d as f64 + 1.0);
 
         validate_fidelity(average_gate_fidelity)?;
 
@@ -2032,12 +2074,14 @@ pub struct CycleBenchmarkProtocolResult {
 
 impl CycleBenchmarkProtocolResult {
     /// Returns the process fidelity.
-    pub fn process_fidelity(&self) -> f64 {
+    #[must_use]
+    pub const fn process_fidelity(&self) -> f64 {
         self.composite_fidelity.process_fidelity
     }
 
     /// Returns the process infidelity.
-    pub fn process_infidelity(&self) -> f64 {
+    #[must_use]
+    pub const fn process_infidelity(&self) -> f64 {
         self.composite_fidelity.process_infidelity
     }
 }
@@ -2048,6 +2092,10 @@ impl CycleBenchmarkProtocolResult {
 
 /// Assumptions and interpretation flags attached to every CB result.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CycleBenchmarkAssumptions {
     /// Whether the target cycle is asserted to have the required finite
     /// identity period.
@@ -2097,15 +2145,21 @@ pub struct CycleBenchmarkProtocol {
 
 impl CycleBenchmarkProtocol {
     /// Creates a validated protocol.
-    pub fn new(
-        config: CycleBenchmarkConfig,
-    ) -> CycleBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] when `validate` fails.
+    pub fn new(config: CycleBenchmarkConfig) -> CycleBenchmarkResult<Self> {
         config.validate()?;
 
         Ok(Self { config })
     }
 
     /// Generates a reproducible CB experiment using the supplied RNG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] when the input violates this function's preconditions.
     pub fn generate<R: RandomSource + ?Sized>(
         &self,
         cycle: CycleDefinition,
@@ -2117,6 +2171,10 @@ impl CycleBenchmarkProtocol {
     /// Executes all generated instances using the supplied executor.
     ///
     /// Execution remains backend-independent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: an execution observation is invalid; or when `validate` or `execute` fails.
     pub fn execute<E: CycleBenchmarkExecutor>(
         &self,
         experiment: &CycleBenchmarkExperiment,
@@ -2124,21 +2182,16 @@ impl CycleBenchmarkProtocol {
     ) -> CycleBenchmarkResult<Vec<CycleExecutionObservation>> {
         experiment.validate()?;
 
-        let mut observations =
-            Vec::with_capacity(experiment.instances.len());
+        let mut observations = Vec::with_capacity(experiment.instances.len());
 
         for instance in &experiment.instances {
-            let request =
-                CycleExecutionRequest::new(instance.clone(), self.config.shots)?;
+            let request = CycleExecutionRequest::new(instance.clone(), self.config.shots)?;
 
-            let observation = executor
-                .execute(&request)
-                .map_err(|error| CycleBenchmarkError::InvalidObservation {
-                    reason: format!(
-                        "executor failed for '{}': {}",
-                        instance.id, error
-                    ),
-                })?;
+            let observation = executor.execute(&request).map_err(|error| {
+                CycleBenchmarkError::InvalidObservation {
+                    reason: format!("executor failed for '{}': {}", instance.id, error),
+                }
+            })?;
 
             if observation.instance_id != instance.id {
                 return Err(CycleBenchmarkError::InvalidObservation {
@@ -2154,9 +2207,7 @@ impl CycleBenchmarkProtocol {
                 return Err(CycleBenchmarkError::InvalidObservation {
                     reason: format!(
                         "executor returned {} shots for '{}', expected {}",
-                        observation.shots,
-                        instance.id,
-                        self.config.shots
+                        observation.shots, instance.id, self.config.shots
                     ),
                 });
             }
@@ -2176,6 +2227,14 @@ impl CycleBenchmarkProtocol {
     /// - regression tests;
     /// - archived hardware-result analysis;
     /// - simulator-vs-hardware comparison.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] in these cases: the protocol received no observations; a requested execution item is missing; an execution observation is invalid; or when `validate`, `index_observations`, `from_observations` or `fit_decay` fails.
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     pub fn analyze(
         &self,
         experiment: &CycleBenchmarkExperiment,
@@ -2197,20 +2256,13 @@ impl CycleBenchmarkProtocol {
         let mut has_timing = false;
 
         for pauli in &experiment.paulis {
-            let mut decay_points = Vec::with_capacity(
-                experiment.config.sequence_lengths.len(),
-            );
+            let mut decay_points = Vec::with_capacity(experiment.config.sequence_lengths.len());
 
-            for &sequence_length in
-                &experiment.config.sequence_lengths
-            {
-                let mut point_observations = Vec::with_capacity(
-                    experiment.config.randomizations_per_length,
-                );
+            for &sequence_length in &experiment.config.sequence_lengths {
+                let mut point_observations =
+                    Vec::with_capacity(experiment.config.randomizations_per_length);
 
-                for trial_index in
-                    0..experiment.config.randomizations_per_length
-                {
+                for trial_index in 0..experiment.config.randomizations_per_length {
                     let instance_id = format!(
                         "{}::{}::m{}::trial{}",
                         experiment.cycle.id,
@@ -2219,36 +2271,28 @@ impl CycleBenchmarkProtocol {
                         trial_index
                     );
 
-                    let observation = observation_map
-                        .get(&instance_id)
-                        .ok_or_else(|| {
-                            CycleBenchmarkError::MissingObservation {
-                                instance_id: instance_id.clone(),
-                            }
-                        })?;
+                    let observation = observation_map.get(&instance_id).ok_or_else(|| {
+                        CycleBenchmarkError::MissingObservation {
+                            instance_id: instance_id.clone(),
+                        }
+                    })?;
 
-                    executed_circuits =
-                        executed_circuits.saturating_add(1);
+                    executed_circuits = executed_circuits.saturating_add(1);
 
-                    executed_shots = executed_shots
-                        .checked_add(observation.shots)
-                        .ok_or(CycleBenchmarkError::InvalidObservation {
-                            reason: "executed shot count overflowed".to_owned(),
-                        })?;
+                    executed_shots =
+                        executed_shots
+                            .checked_add(observation.shots)
+                            .ok_or_else(|| CycleBenchmarkError::InvalidObservation {
+                                reason: "executed shot count overflowed".to_owned(),
+                            })?;
 
-                    if let Some(duration) =
-                        observation.execution_time_ns
-                    {
+                    if let Some(duration) = observation.execution_time_ns {
                         has_timing = true;
-                        total_execution_time_ns =
-                            total_execution_time_ns
-                                .checked_add(duration)
-                                .ok_or(
-                                    CycleBenchmarkError::InvalidObservation {
-                                        reason: "execution time overflowed"
-                                            .to_owned(),
-                                    },
-                                )?;
+                        total_execution_time_ns = total_execution_time_ns
+                            .checked_add(duration)
+                            .ok_or_else(|| CycleBenchmarkError::InvalidObservation {
+                                reason: "execution time overflowed".to_owned(),
+                            })?;
                     }
 
                     point_observations.push(observation.clone());
@@ -2260,11 +2304,7 @@ impl CycleBenchmarkProtocol {
                 )?);
             }
 
-            let fit = fit_decay(
-                pauli,
-                &decay_points,
-                self.config.fit_model,
-            )?;
+            let fit = fit_decay(pauli, &decay_points, self.config.fit_model)?;
 
             pauli_results.push(PauliCycleResult {
                 pauli: pauli.clone(),
@@ -2274,19 +2314,14 @@ impl CycleBenchmarkProtocol {
         }
 
         let composite_fidelity =
-            CompositeCycleFidelity::from_pauli_results(
-                experiment.config.qubits,
-                &pauli_results,
-            )?;
+            CompositeCycleFidelity::from_pauli_results(experiment.config.qubits, &pauli_results)?;
 
         let mut assumptions = CycleBenchmarkAssumptions::default();
 
-        assumptions.periodic_cycle_verified =
-            experiment.cycle.identity_period.is_some()
-                && experiment.config.require_periodic_lengths;
+        assumptions.periodic_cycle_verified = experiment.cycle.identity_period.is_some()
+            && experiment.config.require_periodic_lengths;
 
-        assumptions.exhaustive_pauli_basis =
-            composite_fidelity.exhaustive;
+        assumptions.exhaustive_pauli_basis = composite_fidelity.exhaustive;
 
         Ok(CycleBenchmarkProtocolResult {
             benchmark_id: CYCLE_BENCHMARK_ID,
@@ -2307,6 +2342,10 @@ impl CycleBenchmarkProtocol {
     }
 
     /// Convenience method that generates and executes a complete experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CycleBenchmarkError`] when `generate` or `execute` fails.
     pub fn run<E, R>(
         &self,
         cycle: CycleDefinition,
@@ -2334,10 +2373,7 @@ fn index_observations(
 
     for observation in observations {
         if indexed
-            .insert(
-                observation.instance_id.clone(),
-                observation.clone(),
-            )
+            .insert(observation.instance_id.clone(), observation.clone())
             .is_some()
         {
             return Err(CycleBenchmarkError::DuplicateObservation {
@@ -2369,6 +2405,10 @@ fn index_observations(
 /// It is not a replacement for a future statistically weighted regression
 /// module; its result is a stable protocol-level baseline that can later be
 /// cross-validated against `statistics::regression`.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_decay(
     pauli: &PauliFrame,
     points: &[CycleDecayPoint],
@@ -2394,25 +2434,23 @@ fn fit_decay(
         {
             return Err(CycleBenchmarkError::FitFailure {
                 pauli: pauli.label(),
-                reason: format!(
-                    "expectation {} is outside [-1, 1]",
-                    point.mean_expectation
-                ),
+                reason: format!("expectation {} is outside [-1, 1]", point.mean_expectation),
             });
         }
     }
 
-    let (best_p, amplitude, offset, sse) =
-        optimize_decay_parameter(points, model)?;
+    let (best_p, amplitude, offset, sse) = optimize_decay_parameter(points, model)?;
 
     let fitted_parameters = match model {
         CycleFitModel::NoOffset => 2,
         CycleFitModel::WithOffset => 3,
     };
 
-    let mean_y =
-        points.iter().map(|point| point.mean_expectation).sum::<f64>()
-            / points.len() as f64;
+    let mean_y = points
+        .iter()
+        .map(|point| point.mean_expectation)
+        .sum::<f64>()
+        / points.len() as f64;
 
     let total_sum_squares = points
         .iter()
@@ -2434,8 +2472,7 @@ fn fit_decay(
 
     let rmse = (sse / points.len() as f64).sqrt();
 
-    let decay_standard_error =
-        estimate_decay_standard_error(points, best_p, model);
+    let decay_standard_error = estimate_decay_standard_error(points, best_p, model);
 
     let fit = CycleDecayFit {
         amplitude,
@@ -2488,8 +2525,8 @@ fn optimize_decay_parameter(
 
     let golden_ratio = 0.618_033_988_749_894_8_f64;
 
-    let mut x1 = upper - golden_ratio * (upper - lower);
-    let mut x2 = lower + golden_ratio * (upper - lower);
+    let mut x1 = golden_ratio.mul_add(-(upper - lower), upper);
+    let mut x2 = golden_ratio.mul_add(upper - lower, lower);
 
     let mut f1 = linear_parameters_for_decay(points, x1, model)?;
     let mut f2 = linear_parameters_for_decay(points, x2, model)?;
@@ -2500,21 +2537,20 @@ fn optimize_decay_parameter(
             x2 = x1;
             f2 = f1;
 
-            x1 = upper - golden_ratio * (upper - lower);
+            x1 = golden_ratio.mul_add(-(upper - lower), upper);
             f1 = linear_parameters_for_decay(points, x1, model)?;
         } else {
             lower = x1;
             x1 = x2;
             f1 = f2;
 
-            x2 = lower + golden_ratio * (upper - lower);
+            x2 = golden_ratio.mul_add(upper - lower, lower);
             f2 = linear_parameters_for_decay(points, x2, model)?;
         }
     }
 
     let midpoint = 0.5 * (lower + upper);
-    let final_fit =
-        linear_parameters_for_decay(points, midpoint, model)?;
+    let final_fit = linear_parameters_for_decay(points, midpoint, model)?;
 
     Ok(final_fit)
 }
@@ -2526,6 +2562,10 @@ fn optimize_decay_parameter(
 /// ```text
 /// (p, A, B, SSE)
 /// ```
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn linear_parameters_for_decay(
     points: &[CycleDecayPoint],
     p: f64,
@@ -2546,8 +2586,8 @@ fn linear_parameters_for_decay(
             for point in points {
                 let x = safe_power(p, point.sequence_length);
 
-                xx += x * x;
-                xy += x * point.mean_expectation;
+                xx = x.mul_add(x, xx);
+                xy = x.mul_add(point.mean_expectation, xy);
             }
 
             if xx <= FINITE_EPSILON {
@@ -2569,11 +2609,9 @@ fn linear_parameters_for_decay(
             let mut sse = 0.0;
 
             for point in points {
-                let prediction =
-                    amplitude * safe_power(p, point.sequence_length);
+                let prediction = amplitude * safe_power(p, point.sequence_length);
 
-                let residual =
-                    point.mean_expectation - prediction;
+                let residual = point.mean_expectation - prediction;
 
                 sse += residual * residual;
             }
@@ -2593,45 +2631,38 @@ fn linear_parameters_for_decay(
 
                 sx += x;
                 sy += y;
-                sxx += x * x;
-                sxy += x * y;
+                sxx = x.mul_add(x, sxx);
+                sxy = x.mul_add(y, sxy);
             }
 
             let n = points.len() as f64;
 
-            let determinant = n * sxx - sx * sx;
+            let determinant = n.mul_add(sxx, -(sx * sx));
 
             if determinant.abs() <= FINITE_EPSILON {
                 return Err(CycleBenchmarkError::FitFailure {
                     pauli: "<unknown>".to_owned(),
-                    reason: "amplitude/offset linear system is singular"
-                        .to_owned(),
+                    reason: "amplitude/offset linear system is singular".to_owned(),
                 });
             }
 
-            let amplitude =
-                (n * sxy - sx * sy) / determinant;
+            let amplitude = n.mul_add(sxy, -(sx * sy)) / determinant;
 
-            let offset =
-                (sy - amplitude * sx) / n;
+            let offset = (sy - amplitude * sx) / n;
 
             if !amplitude.is_finite() || !offset.is_finite() {
                 return Err(CycleBenchmarkError::FitFailure {
                     pauli: "<unknown>".to_owned(),
-                    reason: "linear fit produced a non-finite parameter"
-                        .to_owned(),
+                    reason: "linear fit produced a non-finite parameter".to_owned(),
                 });
             }
 
             let mut sse = 0.0;
 
             for point in points {
-                let prediction = amplitude
-                    * safe_power(p, point.sequence_length)
-                    + offset;
+                let prediction = amplitude * safe_power(p, point.sequence_length) + offset;
 
-                let residual =
-                    point.mean_expectation - prediction;
+                let residual = point.mean_expectation - prediction;
 
                 sse += residual * residual;
             }
@@ -2646,6 +2677,10 @@ fn linear_parameters_for_decay(
 /// This is deliberately labelled as an approximate standard error. It is not
 /// a bootstrap confidence interval and must not be represented as one by
 /// reporting layers.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn estimate_decay_standard_error(
     points: &[CycleDecayPoint],
     best_p: f64,
@@ -2660,46 +2695,37 @@ fn estimate_decay_standard_error(
         return None;
     }
 
-    let center =
-        linear_parameters_for_decay(points, best_p, model).ok()?;
-    let left =
-        linear_parameters_for_decay(points, left_p, model).ok()?;
-    let right =
-        linear_parameters_for_decay(points, right_p, model).ok()?;
+    let center = linear_parameters_for_decay(points, best_p, model).ok()?;
+    let left = linear_parameters_for_decay(points, left_p, model).ok()?;
+    let right = linear_parameters_for_decay(points, right_p, model).ok()?;
 
     let step_left = best_p - left_p;
     let step_right = right_p - best_p;
 
     let curvature = if (step_left - step_right).abs() <= 1.0e-10 {
-        (right.3 - 2.0 * center.3 + left.3)
-            / (step_left * step_left)
+        (2.0f64.mul_add(-center.3, right.3) + left.3) / (step_left * step_left)
     } else {
-        let slope_left =
-            (center.3 - left.3) / step_left;
+        let slope_left = (center.3 - left.3) / step_left;
 
-        let slope_right =
-            (right.3 - center.3) / step_right;
+        let slope_right = (right.3 - center.3) / step_right;
 
-        2.0 * (slope_right - slope_left)
-            / (step_left + step_right)
+        2.0 * (slope_right - slope_left) / (step_left + step_right)
     };
 
     if !curvature.is_finite() || curvature <= FINITE_EPSILON {
         return None;
     }
 
-    let residual_dof =
-        points.len().saturating_sub(match model {
-            CycleFitModel::NoOffset => 2,
-            CycleFitModel::WithOffset => 3,
-        });
+    let residual_dof = points.len().saturating_sub(match model {
+        CycleFitModel::NoOffset => 2,
+        CycleFitModel::WithOffset => 3,
+    });
 
     if residual_dof == 0 {
         return None;
     }
 
-    let variance =
-        center.3 / residual_dof as f64;
+    let variance = center.3 / residual_dof as f64;
 
     if !variance.is_finite() || variance < 0.0 {
         return None;
@@ -2712,12 +2738,9 @@ fn estimate_decay_standard_error(
     // so the local variance estimate is approximately:
     //
     // sigma² / (H/2)
-    let parameter_variance =
-        2.0 * variance / curvature;
+    let parameter_variance = 2.0 * variance / curvature;
 
-    if !parameter_variance.is_finite()
-        || parameter_variance < 0.0
-    {
+    if !parameter_variance.is_finite() || parameter_variance < 0.0 {
         return None;
     }
 
@@ -2732,6 +2755,14 @@ fn estimate_decay_standard_error(
 ///
 /// For the CB decay parameter domain `[-1, 1]`, this is numerically safe for
 /// the normal sequence lengths used by the protocol.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn safe_power(base: f64, exponent: usize) -> f64 {
     if exponent == 0 {
         return 1.0;
@@ -2749,20 +2780,18 @@ fn safe_power(base: f64, exponent: usize) -> f64 {
 ///
 /// CB's process-fidelity formula needs `d²`, so callers additionally perform
 /// a checked multiplication.
-fn hilbert_dimension(
-    qubits: usize,
-) -> CycleBenchmarkResult<usize> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn hilbert_dimension(qubits: usize) -> CycleBenchmarkResult<usize> {
     if qubits >= usize::BITS as usize {
-        return Err(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        });
+        return Err(CycleBenchmarkError::DimensionOverflow { qubits });
     }
 
     1usize
         .checked_shl(qubits as u32)
-        .ok_or(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        })
+        .ok_or(CycleBenchmarkError::DimensionOverflow { qubits })
 }
 
 /// Calculates the number of non-identity n-qubit Pauli operators.
@@ -2770,49 +2799,36 @@ fn hilbert_dimension(
 /// ```text
 /// 4^n - 1
 /// ```
-fn checked_non_identity_pauli_count(
-    qubits: usize,
-) -> CycleBenchmarkResult<usize> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn checked_non_identity_pauli_count(qubits: usize) -> CycleBenchmarkResult<usize> {
     if qubits == 0 {
-        return Err(CycleBenchmarkError::InvalidQubitCount {
-            qubits,
-        });
+        return Err(CycleBenchmarkError::InvalidQubitCount { qubits });
     }
 
     let exponent = qubits
         .checked_mul(2)
-        .ok_or(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        })?;
+        .ok_or(CycleBenchmarkError::DimensionOverflow { qubits })?;
 
     if exponent >= usize::BITS as usize {
-        return Err(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        });
+        return Err(CycleBenchmarkError::DimensionOverflow { qubits });
     }
 
     let total = 1usize
         .checked_shl(exponent as u32)
-        .ok_or(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        })?;
+        .ok_or(CycleBenchmarkError::DimensionOverflow { qubits })?;
 
     total
         .checked_sub(1)
-        .ok_or(CycleBenchmarkError::DimensionOverflow {
-            qubits,
-        })
+        .ok_or(CycleBenchmarkError::DimensionOverflow { qubits })
 }
 
 /// Validates a process or average gate fidelity.
 fn validate_fidelity(value: f64) -> CycleBenchmarkResult<()> {
-    if !value.is_finite()
-        || value < -FINITE_EPSILON
-        || value > 1.0 + FINITE_EPSILON
-    {
-        return Err(CycleBenchmarkError::InvalidFidelity {
-            value,
-        });
+    if !value.is_finite() || !(-FINITE_EPSILON..=1.0 + FINITE_EPSILON).contains(&value) {
+        return Err(CycleBenchmarkError::InvalidFidelity { value });
     }
 
     Ok(())
@@ -2822,25 +2838,19 @@ fn validate_fidelity(value: f64) -> CycleBenchmarkResult<()> {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
-    use crate::quantum::benchmarking::generators::random::{
-        BenchmarkSeed,
-        RandomStream,
-    };
+    use crate::quantum::benchmarking::generators::random::{BenchmarkSeed, RandomStream};
 
     fn rng() -> RandomStream {
-        RandomStream::from_seed(
-            BenchmarkSeed::from_u64(0xCB_2026_08_26),
-        )
+        RandomStream::from_seed(BenchmarkSeed::from_u64(0xCB_2026_08_26))
     }
 
     #[test]
     fn identity_pauli_frame_has_correct_width() {
-        let frame = PauliFrame::identity(4)
-            .expect("identity Pauli frame should be valid");
+        let frame = PauliFrame::identity(4).expect("identity Pauli frame should be valid");
 
         assert_eq!(frame.qubits(), 4);
         assert!(frame.is_identity());
@@ -2853,9 +2863,8 @@ mod tests {
         let mut random = rng();
 
         for _ in 0..100 {
-            let frame =
-                PauliFrame::random_non_identity(5, &mut random)
-                    .expect("random Pauli generation should succeed");
+            let frame = PauliFrame::random_non_identity(5, &mut random)
+                .expect("random Pauli generation should succeed");
 
             assert_eq!(frame.qubits(), 5);
             assert!(!frame.is_identity());
@@ -2868,9 +2877,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(CycleBenchmarkError::InvalidQubitCount {
-                qubits: 0
-            })
+            Err(CycleBenchmarkError::InvalidQubitCount { qubits: 0 })
         ));
     }
 
@@ -2899,9 +2906,7 @@ mod tests {
         };
 
         assert_eq!(
-            config
-                .instance_count()
-                .expect("instance count should fit"),
+            config.instance_count().expect("instance count should fit"),
             5 * 3 * 7
         );
     }
@@ -2910,9 +2915,8 @@ mod tests {
     fn random_pauli_selection_is_unique() {
         let mut random = rng();
 
-        let paulis =
-            select_random_paulis(3, 10, false, &mut random)
-                .expect("Pauli selection should succeed");
+        let paulis = select_random_paulis(3, 10, false, &mut random)
+            .expect("Pauli selection should succeed");
 
         assert_eq!(paulis.len(), 10);
 
@@ -2931,8 +2935,7 @@ mod tests {
         let mut random = rng();
 
         // One qubit has exactly 3 non-identity Paulis.
-        let result =
-            select_random_paulis(1, 4, false, &mut random);
+        let result = select_random_paulis(1, 4, false, &mut random);
 
         assert!(matches!(
             result,
@@ -2945,32 +2948,21 @@ mod tests {
 
     #[test]
     fn instance_contains_m_plus_one_random_paulis() {
-        let cycle =
-            CycleDefinition::new("test-cycle", 2)
-                .expect("cycle should be valid");
+        let cycle = CycleDefinition::new("test-cycle", 2).expect("cycle should be valid");
 
-        let pauli = PauliFrame::identity(2)
-            .expect("Pauli should be valid");
+        let pauli = PauliFrame::identity(2).expect("Pauli should be valid");
 
         let mut random = rng();
 
         let mut random_paulis = Vec::new();
 
         for _ in 0..=8 {
-            random_paulis.push(
-                PauliFrame::random(2, &mut random)
-                    .expect("random Pauli should succeed"),
-            );
+            random_paulis
+                .push(PauliFrame::random(2, &mut random).expect("random Pauli should succeed"));
         }
 
-        let instance = CycleBenchmarkInstance::new(
-            &cycle,
-            pauli,
-            8,
-            random_paulis,
-            0,
-        )
-        .expect("instance should be valid");
+        let instance = CycleBenchmarkInstance::new(&cycle, pauli, 8, random_paulis, 0)
+            .expect("instance should be valid");
 
         assert_eq!(instance.random_pauli_cycles.len(), 9);
     }
@@ -2978,8 +2970,7 @@ mod tests {
     #[test]
     fn observation_expectation_is_correct() {
         let observation =
-            CycleExecutionObservation::new("x", 750, 1000)
-                .expect("observation should be valid");
+            CycleExecutionObservation::new("x", 750, 1000).expect("observation should be valid");
 
         assert!((observation.matching_probability() - 0.75).abs() < 1e-12);
         assert!((observation.expectation() - 0.5).abs() < 1e-12);
@@ -2987,17 +2978,14 @@ mod tests {
 
     #[test]
     fn observation_rejects_impossible_counts() {
-        let result =
-            CycleExecutionObservation::new("x", 1001, 1000);
+        let result = CycleExecutionObservation::new("x", 1001, 1000);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn no_offset_fit_recovers_exact_decay() {
-        let pauli =
-            PauliFrame::new(vec![Pauli::X])
-                .expect("Pauli should be valid");
+        let pauli = PauliFrame::new(vec![Pauli::X]).expect("Pauli should be valid");
 
         let true_p = 0.92;
         let true_a = 0.83;
@@ -3033,9 +3021,7 @@ mod tests {
             },
         ];
 
-        let fit =
-            fit_decay(&pauli, &points, CycleFitModel::NoOffset)
-                .expect("fit should succeed");
+        let fit = fit_decay(&pauli, &points, CycleFitModel::NoOffset).expect("fit should succeed");
 
         assert!(
             (fit.decay_parameter - true_p).abs() < 1e-4,
@@ -3056,9 +3042,7 @@ mod tests {
 
     #[test]
     fn offset_fit_recovers_exact_decay() {
-        let pauli =
-            PauliFrame::new(vec![Pauli::Y])
-                .expect("Pauli should be valid");
+        let pauli = PauliFrame::new(vec![Pauli::Y]).expect("Pauli should be valid");
 
         let true_p = 0.88;
         let true_a = 0.71;
@@ -3067,32 +3051,28 @@ mod tests {
         let points = vec![
             CycleDecayPoint {
                 sequence_length: 1,
-                mean_expectation:
-                    true_a * true_p.powi(1) + true_b,
+                mean_expectation: true_a * true_p.powi(1) + true_b,
                 standard_error: 0.001,
                 randomizations: 30,
                 total_shots: 30_000,
             },
             CycleDecayPoint {
                 sequence_length: 2,
-                mean_expectation:
-                    true_a * true_p.powi(2) + true_b,
+                mean_expectation: true_a * true_p.powi(2) + true_b,
                 standard_error: 0.001,
                 randomizations: 30,
                 total_shots: 30_000,
             },
             CycleDecayPoint {
                 sequence_length: 4,
-                mean_expectation:
-                    true_a * true_p.powi(4) + true_b,
+                mean_expectation: true_a * true_p.powi(4) + true_b,
                 standard_error: 0.001,
                 randomizations: 30,
                 total_shots: 30_000,
             },
             CycleDecayPoint {
                 sequence_length: 8,
-                mean_expectation:
-                    true_a * true_p.powi(8) + true_b,
+                mean_expectation: true_a * true_p.powi(8) + true_b,
                 standard_error: 0.001,
                 randomizations: 30,
                 total_shots: 30_000,
@@ -3100,8 +3080,7 @@ mod tests {
         ];
 
         let fit =
-            fit_decay(&pauli, &points, CycleFitModel::WithOffset)
-                .expect("fit should succeed");
+            fit_decay(&pauli, &points, CycleFitModel::WithOffset).expect("fit should succeed");
 
         assert!(
             (fit.decay_parameter - true_p).abs() < 1e-4,
@@ -3127,9 +3106,7 @@ mod tests {
 
     #[test]
     fn composite_process_fidelity_for_perfect_cycle_is_one() {
-        let pauli =
-            PauliFrame::new(vec![Pauli::X])
-                .expect("Pauli should be valid");
+        let pauli = PauliFrame::new(vec![Pauli::X]).expect("Pauli should be valid");
 
         let points = vec![
             CycleDecayPoint {
@@ -3155,9 +3132,8 @@ mod tests {
             },
         ];
 
-        let fit =
-            fit_decay(&pauli, &points, CycleFitModel::NoOffset)
-                .expect("perfect fit should succeed");
+        let fit = fit_decay(&pauli, &points, CycleFitModel::NoOffset)
+            .expect("perfect fit should succeed");
 
         let result = PauliCycleResult {
             pauli,
@@ -3165,9 +3141,8 @@ mod tests {
             fit,
         };
 
-        let fidelity =
-            CompositeCycleFidelity::from_pauli_results(1, &[result])
-                .expect("fidelity should be computable");
+        let fidelity = CompositeCycleFidelity::from_pauli_results(1, &[result])
+            .expect("fidelity should be computable");
 
         assert!((fidelity.process_fidelity - 1.0).abs() < 1e-12);
         assert!((fidelity.average_gate_fidelity - 1.0).abs() < 1e-12);
@@ -3175,18 +3150,13 @@ mod tests {
 
     #[test]
     fn hilbert_dimension_is_checked() {
-        assert_eq!(
-            hilbert_dimension(3).expect("dimension should fit"),
-            8
-        );
+        assert_eq!(hilbert_dimension(3).expect("dimension should fit"), 8);
     }
 
     #[test]
     fn process_fidelity_marks_sampled_pauli_set() {
         let make_result = |label: Pauli| {
-            let pauli =
-                PauliFrame::new(vec![label])
-                    .expect("Pauli should be valid");
+            let pauli = PauliFrame::new(vec![label]).expect("Pauli should be valid");
 
             let points = vec![
                 CycleDecayPoint {
@@ -3213,8 +3183,7 @@ mod tests {
             ];
 
             let fit =
-                fit_decay(&pauli, &points, CycleFitModel::NoOffset)
-                    .expect("fit should succeed");
+                fit_decay(&pauli, &points, CycleFitModel::NoOffset).expect("fit should succeed");
 
             PauliCycleResult {
                 pauli,
@@ -3223,11 +3192,7 @@ mod tests {
             }
         };
 
-        let result =
-            CompositeCycleFidelity::from_pauli_results(
-                1,
-                &[make_result(Pauli::X)],
-            )
+        let result = CompositeCycleFidelity::from_pauli_results(1, &[make_result(Pauli::X)])
             .expect("sampled fidelity should be computable");
 
         assert!(!result.exhaustive);

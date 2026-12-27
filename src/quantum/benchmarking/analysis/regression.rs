@@ -251,7 +251,7 @@
 //! The baseline layer explicitly defines regression as a downstream consumer
 //! of `BaselineComparison`. It also preserves scoped dimensions so that,
 //! for example, QV at width 8 cannot accidentally be compared with QV at
-//! width 16. 
+//! width 16.
 //!
 //! # Future integration
 //!
@@ -356,15 +356,21 @@
 //!
 //! `analysis::compare` answers:
 //!
-//!     "What changed?"
+//! ```text
+//! "What changed?"
+//! ```
 //!
 //! `analysis::baseline` answers:
 //!
-//!     "Which historical/reference value corresponds to this candidate?"
+//! ```text
+//! "Which historical/reference value corresponds to this candidate?"
+//! ```
 //!
 //! `analysis::regression` answers:
 //!
-//!     "Does that change violate the configured regression policy?"
+//! ```text
+//! "Does that change violate the configured regression policy?"
+//! ```
 //!
 //! Keeping those questions separate prevents the benchmarking architecture
 //! from accumulating competing definitions of regression.
@@ -375,18 +381,11 @@
 use std::fmt;
 
 use crate::quantum::benchmarking::analysis::baseline::{
-    Baseline,
-    BaselineComparison,
-    BaselineComparisonPolicy,
-    BaselineError,
-    BaselineMetric,
+    Baseline, BaselineComparison, BaselineComparisonPolicy, BaselineError, BaselineMetric,
     BaselineSetComparison,
 };
 
-use crate::quantum::benchmarking::analysis::compare::{
-    ComparisonConclusion,
-    MetricComparison,
-};
+use crate::quantum::benchmarking::analysis::compare::{ComparisonConclusion, MetricComparison};
 
 use crate::quantum::benchmarking::core::metric::MetricDirection;
 
@@ -453,8 +452,7 @@ pub const DEFAULT_FAIL_ON_NEUTRAL: bool = false;
 pub const MAX_REGRESSION_THRESHOLD: f64 = 1.0;
 
 /// Maximum accepted metric count for a report.
-pub const MAX_REGRESSION_REPORT_METRICS: usize =
-    DEFAULT_MAX_REGRESSION_METRICS;
+pub const MAX_REGRESSION_REPORT_METRICS: usize = DEFAULT_MAX_REGRESSION_METRICS;
 
 // =============================================================================
 // Regression severity
@@ -491,10 +489,7 @@ impl RegressionSeverity {
 }
 
 impl fmt::Display for RegressionSeverity {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.id())
     }
 }
@@ -566,10 +561,7 @@ impl RegressionDecision {
 }
 
 impl fmt::Display for RegressionDecision {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.id())
     }
 }
@@ -631,22 +623,17 @@ pub struct RegressionPolicy {
 impl Default for RegressionPolicy {
     fn default() -> Self {
         Self {
-            absolute_degradation_threshold:
-                DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
+            absolute_degradation_threshold: DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
 
-            relative_degradation_threshold:
-                DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
+            relative_degradation_threshold: DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
 
             threshold_is_either: true,
 
-            require_complete_baseline:
-                DEFAULT_REQUIRE_COMPLETE_BASELINE,
+            require_complete_baseline: DEFAULT_REQUIRE_COMPLETE_BASELINE,
 
-            require_complete_candidate:
-                DEFAULT_REQUIRE_COMPLETE_CANDIDATE,
+            require_complete_candidate: DEFAULT_REQUIRE_COMPLETE_CANDIDATE,
 
-            fail_on_statistically_unresolved:
-                DEFAULT_FAIL_ON_STATISTICALLY_UNRESOLVED,
+            fail_on_statistically_unresolved: DEFAULT_FAIL_ON_STATISTICALLY_UNRESOLVED,
 
             fail_on_neutral: DEFAULT_FAIL_ON_NEUTRAL,
 
@@ -660,11 +647,9 @@ impl RegressionPolicy {
     #[must_use]
     pub const fn ci() -> Self {
         Self {
-            absolute_degradation_threshold:
-                DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
+            absolute_degradation_threshold: DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
 
-            relative_degradation_threshold:
-                DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
+            relative_degradation_threshold: DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
 
             threshold_is_either: true,
 
@@ -687,11 +672,9 @@ impl RegressionPolicy {
     #[must_use]
     pub const fn analysis() -> Self {
         Self {
-            absolute_degradation_threshold:
-                DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
+            absolute_degradation_threshold: DEFAULT_ABSOLUTE_DEGRADATION_THRESHOLD,
 
-            relative_degradation_threshold:
-                DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
+            relative_degradation_threshold: DEFAULT_RELATIVE_DEGRADATION_THRESHOLD,
 
             threshold_is_either: true,
 
@@ -720,11 +703,9 @@ impl RegressionPolicy {
         )?;
 
         if self.max_metrics == 0 {
-            return Err(
-                RegressionError::InvalidMetricLimit {
-                    maximum: self.max_metrics,
-                },
-            );
+            return Err(RegressionError::InvalidMetricLimit {
+                maximum: self.max_metrics,
+            });
         }
 
         Ok(())
@@ -778,27 +759,27 @@ pub struct MetricRegression {
     pub severity: RegressionSeverity,
 
     /// Direction-normalized degradation.
-///
-/// For a higher-is-better metric:
-///
-/// ```text
-/// baseline - candidate
-/// ```
-///
-/// For a lower-is-better metric:
-///
-/// ```text
-/// candidate - baseline
-/// ```
-///
-/// Therefore positive values always mean degradation.
+    ///
+    /// For a higher-is-better metric:
+    ///
+    /// ```text
+    /// baseline - candidate
+    /// ```
+    ///
+    /// For a lower-is-better metric:
+    ///
+    /// ```text
+    /// candidate - baseline
+    /// ```
+    ///
+    /// Therefore positive values always mean degradation.
     pub degradation: f64,
 
     /// Direction-normalized relative degradation.
-///
-/// Positive values represent degradation.
-///
-/// `None` means the underlying relative comparison is undefined.
+    ///
+    /// Positive values represent degradation.
+    ///
+    /// `None` means the underlying relative comparison is undefined.
     pub relative_degradation: Option<f64>,
 
     /// Whether the absolute threshold was exceeded.
@@ -923,21 +904,13 @@ impl RegressionReport {
     }
 
     /// Returns an iterator over actual regressions.
-    pub fn regressions(
-        &self,
-    ) -> impl Iterator<Item = &MetricRegression> {
-        self.metrics
-            .iter()
-            .filter(|metric| metric.is_regression())
+    pub fn regressions(&self) -> impl Iterator<Item = &MetricRegression> {
+        self.metrics.iter().filter(|metric| metric.is_regression())
     }
 
     /// Returns an iterator over metrics that fail the CI gate.
-    pub fn gate_failures(
-        &self,
-    ) -> impl Iterator<Item = &MetricRegression> {
-        self.metrics
-            .iter()
-            .filter(|metric| metric.fails_gate())
+    pub fn gate_failures(&self) -> impl Iterator<Item = &MetricRegression> {
+        self.metrics.iter().filter(|metric| metric.fails_gate())
     }
 }
 
@@ -1011,17 +984,13 @@ pub enum RegressionError {
 }
 
 impl fmt::Display for RegressionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidThreshold { field, value } => {
                 write!(
                     formatter,
                     "invalid regression threshold `{}`: {}",
-                    field,
-                    value
+                    field, value
                 )
             }
 
@@ -1033,15 +1002,11 @@ impl fmt::Display for RegressionError {
                 )
             }
 
-            Self::TooManyMetrics {
-                count,
-                maximum,
-            } => {
+            Self::TooManyMetrics { count, maximum } => {
                 write!(
                     formatter,
                     "regression analysis received {} metrics; maximum is {}",
-                    count,
-                    maximum
+                    count, maximum
                 )
             }
 
@@ -1062,34 +1027,22 @@ impl fmt::Display for RegressionError {
             }
 
             Self::Baseline { source } => {
-                write!(
-                    formatter,
-                    "baseline comparison failed: {}",
-                    source
-                )
+                write!(formatter, "baseline comparison failed: {}", source)
             }
 
-            Self::NonFiniteDegradation {
-                identity,
-                value,
-            } => {
+            Self::NonFiniteDegradation { identity, value } => {
                 write!(
                     formatter,
                     "metric `{}` produced non-finite degradation {}",
-                    identity,
-                    value
+                    identity, value
                 )
             }
 
-            Self::NonFiniteRelativeDegradation {
-                identity,
-                value,
-            } => {
+            Self::NonFiniteRelativeDegradation { identity, value } => {
                 write!(
                     formatter,
                     "metric `{}` produced non-finite relative degradation {}",
-                    identity,
-                    value
+                    identity, value
                 )
             }
         }
@@ -1169,8 +1122,7 @@ pub fn evaluate_baseline(
     }
 
     let baseline_policy = BaselineComparisonPolicy {
-        metric_policy:
-            crate::quantum::benchmarking::analysis::compare::ComparisonPolicy::default(),
+        metric_policy: crate::quantum::benchmarking::analysis::compare::ComparisonPolicy::default(),
 
         // Completeness is deliberately enforced below because the regression
         // policy owns the CI semantics.
@@ -1179,16 +1131,10 @@ pub fn evaluate_baseline(
     };
 
     let comparison = baseline
-        .compare_metrics(
-            candidates,
-            &baseline_policy,
-        )
+        .compare_metrics(candidates, &baseline_policy)
         .map_err(RegressionError::Baseline)?;
 
-    evaluate_baseline_comparison(
-        &comparison,
-        policy,
-    )
+    evaluate_baseline_comparison(&comparison, policy)
 }
 
 // =============================================================================
@@ -1214,90 +1160,59 @@ pub fn evaluate_baseline_comparison(
 ) -> Result<RegressionReport, RegressionError> {
     policy.validate()?;
 
-    if comparison.comparisons.len()
-        > policy.max_metrics
-    {
+    if comparison.comparisons.len() > policy.max_metrics {
         return Err(RegressionError::TooManyMetrics {
             count: comparison.comparisons.len(),
             maximum: policy.max_metrics,
         });
     }
 
-    if policy.require_complete_baseline
-        && !comparison.missing_baseline.is_empty()
-    {
-        return Err(
-            RegressionError::IncompleteBaseline {
-                count: comparison.missing_baseline.len(),
-            },
-        );
+    if policy.require_complete_baseline && !comparison.missing_baseline.is_empty() {
+        return Err(RegressionError::IncompleteBaseline {
+            count: comparison.missing_baseline.len(),
+        });
     }
 
-    if policy.require_complete_candidate
-        && !comparison.missing_candidate.is_empty()
-    {
-        return Err(
-            RegressionError::IncompleteCandidate {
-                count: comparison.missing_candidate.len(),
-            },
-        );
+    if policy.require_complete_candidate && !comparison.missing_candidate.is_empty() {
+        return Err(RegressionError::IncompleteCandidate {
+            count: comparison.missing_candidate.len(),
+        });
     }
 
-    let mut metrics = Vec::with_capacity(
-        comparison.comparisons.len(),
-    );
+    let mut metrics = Vec::with_capacity(comparison.comparisons.len());
 
     for item in &comparison.comparisons {
-        metrics.push(
-            evaluate_metric_comparison(
-                item,
-                policy,
-            )?,
-        );
+        metrics.push(evaluate_metric_comparison(item, policy)?);
     }
 
     let regression_count = metrics
         .iter()
-        .filter(|item| {
-            item.decision == RegressionDecision::Regression
-        })
+        .filter(|item| item.decision == RegressionDecision::Regression)
         .count();
 
     let improvement_count = metrics
         .iter()
-        .filter(|item| {
-            item.decision == RegressionDecision::Improvement
-        })
+        .filter(|item| item.decision == RegressionDecision::Improvement)
         .count();
 
     let below_threshold_count = metrics
         .iter()
-        .filter(|item| {
-            item.decision
-                == RegressionDecision::BelowThreshold
-        })
+        .filter(|item| item.decision == RegressionDecision::BelowThreshold)
         .count();
 
     let statistically_unresolved_count = metrics
         .iter()
-        .filter(|item| {
-            item.decision
-                == RegressionDecision::StatisticallyUnresolved
-        })
+        .filter(|item| item.decision == RegressionDecision::StatisticallyUnresolved)
         .count();
 
     let neutral_count = metrics
         .iter()
-        .filter(|item| {
-            item.decision == RegressionDecision::Neutral
-        })
+        .filter(|item| item.decision == RegressionDecision::Neutral)
         .count();
 
-    let missing_baseline_count =
-        comparison.missing_baseline.len();
+    let missing_baseline_count = comparison.missing_baseline.len();
 
-    let missing_candidate_count =
-        comparison.missing_candidate.len();
+    let missing_candidate_count = comparison.missing_candidate.len();
 
     let mut severity = RegressionSeverity::None;
 
@@ -1305,9 +1220,7 @@ pub fn evaluate_baseline_comparison(
         severity = RegressionSeverity::Error;
     }
 
-    if policy.fail_on_statistically_unresolved
-        && statistically_unresolved_count > 0
-    {
+    if policy.fail_on_statistically_unresolved && statistically_unresolved_count > 0 {
         severity = RegressionSeverity::Error;
     }
 
@@ -1315,17 +1228,12 @@ pub fn evaluate_baseline_comparison(
         severity = RegressionSeverity::Error;
     }
 
-    let ci_failure =
-        severity.fails_gate()
-            || (policy.require_complete_baseline
-                && missing_baseline_count > 0)
-            || (policy.require_complete_candidate
-                && missing_candidate_count > 0);
+    let ci_failure = severity.fails_gate()
+        || (policy.require_complete_baseline && missing_baseline_count > 0)
+        || (policy.require_complete_candidate && missing_candidate_count > 0);
 
     if !ci_failure
-        && (statistically_unresolved_count > 0
-            || neutral_count > 0
-            || below_threshold_count > 0)
+        && (statistically_unresolved_count > 0 || neutral_count > 0 || below_threshold_count > 0)
     {
         severity = RegressionSeverity::Warning;
     }
@@ -1335,18 +1243,12 @@ pub fn evaluate_baseline_comparison(
         policy_id: policy.id(),
         baseline_id: comparison.baseline_id.clone(),
         benchmark_id: comparison.benchmark_id.clone(),
-        benchmark_version:
-            comparison.benchmark_version.clone(),
-        candidate_metric_count:
-            comparison.comparisons.len()
-                + comparison.missing_baseline.len(),
-        compared_metric_count:
-            comparison.comparisons.len(),
+        benchmark_version: comparison.benchmark_version.clone(),
+        candidate_metric_count: comparison.comparisons.len() + comparison.missing_baseline.len(),
+        compared_metric_count: comparison.comparisons.len(),
         metrics,
-        missing_baseline:
-            comparison.missing_baseline.clone(),
-        missing_candidate:
-            comparison.missing_candidate.clone(),
+        missing_baseline: comparison.missing_baseline.clone(),
+        missing_candidate: comparison.missing_candidate.clone(),
         regression_count,
         improvement_count,
         below_threshold_count,
@@ -1374,70 +1276,49 @@ pub fn evaluate_metric_comparison(
 
     let metric = &comparison.comparison;
 
-    let degradation =
-        direction_normalized_degradation(metric);
+    let degradation = direction_normalized_degradation(metric);
 
     if !degradation.is_finite() {
-        return Err(
-            RegressionError::NonFiniteDegradation {
-                identity: comparison.identity(),
-                value: degradation,
-            },
-        );
+        return Err(RegressionError::NonFiniteDegradation {
+            identity: comparison.identity(),
+            value: degradation,
+        });
     }
 
-    let relative_degradation =
-        direction_normalized_relative_degradation(
-            metric,
-            degradation,
-        );
+    let relative_degradation = direction_normalized_relative_degradation(metric, degradation);
 
     if let Some(value) = relative_degradation {
         if !value.is_finite() {
-            return Err(
-                RegressionError::NonFiniteRelativeDegradation {
-                    identity: comparison.identity(),
-                    value,
-                },
-            );
+            return Err(RegressionError::NonFiniteRelativeDegradation {
+                identity: comparison.identity(),
+                value,
+            });
         }
     }
 
     let exceeded_absolute_threshold =
-        degradation
-            >= policy.absolute_degradation_threshold
-            && degradation > 0.0;
+        degradation >= policy.absolute_degradation_threshold && degradation > 0.0;
 
-    let exceeded_relative_threshold =
-        match relative_degradation {
-            Some(value) => {
-                value
-                    >= policy.relative_degradation_threshold
-                    && value > 0.0
-            }
+    let exceeded_relative_threshold = match relative_degradation {
+        Some(value) => value >= policy.relative_degradation_threshold && value > 0.0,
 
-            None => false,
-        };
+        None => false,
+    };
 
-    let threshold_exceeded =
-        if policy.threshold_is_either {
-            exceeded_absolute_threshold
-                || exceeded_relative_threshold
-        } else {
-            exceeded_absolute_threshold
-                && exceeded_relative_threshold
-        };
+    let threshold_exceeded = if policy.threshold_is_either {
+        exceeded_absolute_threshold || exceeded_relative_threshold
+    } else {
+        exceeded_absolute_threshold && exceeded_relative_threshold
+    };
 
     let (decision, severity) = match metric.conclusion {
-        ComparisonConclusion::Improvement => (
-            RegressionDecision::Improvement,
-            RegressionSeverity::None,
-        ),
+        ComparisonConclusion::Improvement => {
+            (RegressionDecision::Improvement, RegressionSeverity::None)
+        }
 
-        ComparisonConclusion::NoMaterialChange => (
-            RegressionDecision::NoRegression,
-            RegressionSeverity::None,
-        ),
+        ComparisonConclusion::NoMaterialChange => {
+            (RegressionDecision::NoRegression, RegressionSeverity::None)
+        }
 
         ComparisonConclusion::Neutral => (
             RegressionDecision::Neutral,
@@ -1459,17 +1340,14 @@ pub fn evaluate_metric_comparison(
 
         ComparisonConclusion::Regression => {
             if threshold_exceeded {
-                (
-                    RegressionDecision::Regression,
-                    RegressionSeverity::Error,
-                )
+                (RegressionDecision::Regression, RegressionSeverity::Error)
             } else {
                 (
                     RegressionDecision::BelowThreshold,
                     RegressionSeverity::Warning,
                 )
             }
-        },
+        }
     };
 
     Ok(MetricRegression {
@@ -1500,19 +1378,11 @@ pub fn evaluate_metric_comparison(
 ///
 /// This function does not infer direction; it consumes the direction already
 /// attached to `MetricComparison`.
-fn direction_normalized_degradation(
-    comparison: &MetricComparison,
-) -> f64 {
+fn direction_normalized_degradation(comparison: &MetricComparison) -> f64 {
     match comparison.direction {
-        MetricDirection::HigherIsBetter => {
-            comparison.baseline_value
-                - comparison.candidate_value
-        }
+        MetricDirection::HigherIsBetter => comparison.baseline_value - comparison.candidate_value,
 
-        MetricDirection::LowerIsBetter => {
-            comparison.candidate_value
-                - comparison.baseline_value
-        }
+        MetricDirection::LowerIsBetter => comparison.candidate_value - comparison.baseline_value,
 
         MetricDirection::Neutral => 0.0,
     }
@@ -1540,13 +1410,9 @@ fn direction_normalized_relative_degradation(
     match comparison.relative_change.fraction() {
         Some(relative_change) => {
             let value = match comparison.direction {
-                MetricDirection::HigherIsBetter => {
-                    -relative_change
-                }
+                MetricDirection::HigherIsBetter => -relative_change,
 
-                MetricDirection::LowerIsBetter => {
-                    relative_change
-                }
+                MetricDirection::LowerIsBetter => relative_change,
 
                 MetricDirection::Neutral => 0.0,
             };
@@ -1569,20 +1435,9 @@ fn direction_normalized_relative_degradation(
 }
 
 /// Validates one policy threshold.
-fn validate_threshold(
-    value: f64,
-    field: &'static str,
-) -> Result<(), RegressionError> {
-    if !value.is_finite()
-        || value < 0.0
-        || value > MAX_REGRESSION_THRESHOLD
-    {
-        return Err(
-            RegressionError::InvalidThreshold {
-                field,
-                value,
-            },
-        );
+fn validate_threshold(value: f64, field: &'static str) -> Result<(), RegressionError> {
+    if !value.is_finite() || value < 0.0 || value > MAX_REGRESSION_THRESHOLD {
+        return Err(RegressionError::InvalidThreshold { field, value });
     }
 
     Ok(())
@@ -1596,59 +1451,34 @@ fn validate_threshold(
 mod tests {
     use super::*;
 
-    use crate::quantum::benchmarking::analysis::baseline::{
-        Baseline,
-        BaselineMetric,
-    };
+    use crate::quantum::benchmarking::analysis::baseline::{Baseline, BaselineMetric};
 
-    use crate::quantum::benchmarking::core::metric::{
-        Metric,
-        MetricKind,
-        MetricUnit,
-    };
+    use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
-    fn metric(
-        kind: MetricKind,
-        value: f64,
-    ) -> Metric {
-        Metric::new(
-            kind,
-            MetricUnit::Dimensionless,
-            value,
-        )
-        .expect("test metric must be valid")
+    fn metric(kind: MetricKind, value: f64) -> Metric {
+        Metric::new(kind, MetricUnit::Dimensionless, value).expect("test metric must be valid")
     }
 
-    fn baseline_with_metric(
-        metric: Metric,
-    ) -> Baseline {
+    fn baseline_with_metric(metric: Metric) -> Baseline {
         Baseline::builder("test-baseline")
             .benchmark("test", "1.0")
-            .add_metric(
-                vec![("size", "8")],
-                metric,
-            )
+            .add_metric(vec![("size", "8")], metric)
             .expect("metric should be accepted")
             .build()
             .expect("baseline should be valid")
     }
 
-    fn candidate(
-        metric: Metric,
-    ) -> Vec<BaselineMetric> {
-        vec![
-            BaselineMetric::new(
-                vec![
-                    crate::quantum::benchmarking::analysis::baseline::BaselineDimension::new(
-                        "size",
-                        "8",
-                    )
-                    .expect("dimension"),
-                ],
-                metric,
-            )
-            .expect("candidate metric"),
-        ]
+    fn candidate(metric: Metric) -> Vec<BaselineMetric> {
+        vec![BaselineMetric::new(
+            vec![
+                crate::quantum::benchmarking::analysis::baseline::BaselineDimension::new(
+                    "size", "8",
+                )
+                .expect("dimension"),
+            ],
+            metric,
+        )
+        .expect("candidate metric")]
     }
 
     #[test]
@@ -1679,224 +1509,130 @@ mod tests {
             ..RegressionPolicy::default()
         };
 
-        assert!(
-            policy.validate().is_err()
-        );
+        assert!(policy.validate().is_err());
     }
 
     #[test]
     fn invalid_nan_threshold_is_rejected() {
         let policy = RegressionPolicy {
-            relative_degradation_threshold:
-                f64::NAN,
+            relative_degradation_threshold: f64::NAN,
             ..RegressionPolicy::default()
         };
 
-        assert!(
-            policy.validate().is_err()
-        );
+        assert!(policy.validate().is_err());
     }
 
     #[test]
     fn invalid_infinite_threshold_is_rejected() {
         let policy = RegressionPolicy {
-            relative_degradation_threshold:
-                f64::INFINITY,
+            relative_degradation_threshold: f64::INFINITY,
             ..RegressionPolicy::default()
         };
 
-        assert!(
-            policy.validate().is_err()
-        );
+        assert!(policy.validate().is_err());
     }
 
     #[test]
     fn improvement_is_not_regression() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::QuantumVolume,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::QuantumVolume, 100.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::QuantumVolume,
-                120.0,
-            )),
+            &candidate(metric(MetricKind::QuantumVolume, 120.0)),
             &RegressionPolicy::default(),
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            0
-        );
+        assert_eq!(report.regression_count, 0);
 
-        assert_eq!(
-            report.improvement_count,
-            1
-        );
+        assert_eq!(report.improvement_count, 1);
 
         assert!(!report.has_regression());
     }
 
     #[test]
     fn higher_is_better_detects_relative_regression() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::QuantumVolume,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::QuantumVolume, 100.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::QuantumVolume,
-                90.0,
-            )),
+            &candidate(metric(MetricKind::QuantumVolume, 90.0)),
             &RegressionPolicy::default(),
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            1
-        );
+        assert_eq!(report.regression_count, 1);
 
-        assert!(
-            report.has_regression()
-        );
+        assert!(report.has_regression());
 
-        assert!(
-            report.is_ci_failure()
-        );
+        assert!(report.is_ci_failure());
 
-        let item =
-            &report.metrics[0];
+        let item = &report.metrics[0];
 
-        assert_eq!(
-            item.decision,
-            RegressionDecision::Regression
-        );
+        assert_eq!(item.decision, RegressionDecision::Regression);
 
-        assert!(
-            item.degradation > 0.0
-        );
+        assert!(item.degradation > 0.0);
 
-        assert!(
-            item.relative_degradation
-                .expect("relative degradation")
-                > 0.05
-        );
+        assert!(item.relative_degradation.expect("relative degradation") > 0.05);
     }
 
     #[test]
     fn small_regression_is_below_threshold() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::QuantumVolume,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::QuantumVolume, 100.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::QuantumVolume,
-                97.0,
-            )),
+            &candidate(metric(MetricKind::QuantumVolume, 97.0)),
             &RegressionPolicy::default(),
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            0
-        );
+        assert_eq!(report.regression_count, 0);
 
-        assert_eq!(
-            report.below_threshold_count,
-            1
-        );
+        assert_eq!(report.below_threshold_count, 1);
 
-        assert!(
-            !report.has_regression()
-        );
+        assert!(!report.has_regression());
     }
 
     #[test]
     fn lower_is_better_reverses_degradation_direction() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::ExecutionTime,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::ExecutionTime, 100.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::ExecutionTime,
-                110.0,
-            )),
+            &candidate(metric(MetricKind::ExecutionTime, 110.0)),
             &RegressionPolicy::default(),
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            1
-        );
+        assert_eq!(report.regression_count, 1);
 
-        assert!(
-            report.metrics[0]
-                .degradation
-                > 0.0
-        );
+        assert!(report.metrics[0].degradation > 0.0);
     }
 
     #[test]
-    fn_lower_is_better_improvement_is_not_regression() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::ExecutionTime,
-                100.0,
-            ));
+    fn lower_is_better_improvement_is_not_regression() {
+        let baseline = baseline_with_metric(metric(MetricKind::ExecutionTime, 100.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::ExecutionTime,
-                90.0,
-            )),
+            &candidate(metric(MetricKind::ExecutionTime, 90.0)),
             &RegressionPolicy::default(),
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            0
-        );
+        assert_eq!(report.regression_count, 0);
 
-        assert_eq!(
-            report.improvement_count,
-            1
-        );
+        assert_eq!(report.improvement_count, 1);
     }
 
     #[test]
     fn zero_baseline_does_not_create_infinite_relative_degradation() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::ExecutionTime,
-                0.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::ExecutionTime, 0.0));
 
         let report = evaluate_baseline(
             &baseline,
-            &candidate(metric(
-                MetricKind::ExecutionTime,
-                1.0,
-            )),
+            &candidate(metric(MetricKind::ExecutionTime, 1.0)),
             &RegressionPolicy {
                 absolute_degradation_threshold: 0.5,
                 relative_degradation_threshold: 0.05,
@@ -1905,134 +1641,74 @@ mod tests {
         )
         .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            1
-        );
+        assert_eq!(report.regression_count, 1);
 
-        assert!(
-            report.metrics[0]
-                .relative_degradation
-                .is_none()
-        );
+        assert!(report.metrics[0].relative_degradation.is_none());
     }
 
     #[test]
     fn missing_candidate_is_reported() {
-        let baseline =
-            Baseline::builder("test-baseline")
-                .benchmark("test", "1.0")
-                .add_metric(
-                    vec![("size", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        100.0,
-                    ),
-                )
-                .expect("metric")
-                .add_metric(
-                    vec![("size", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        200.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
-
-        let candidates = candidate(
-            metric(
-                MetricKind::QuantumVolume,
-                110.0,
-            ),
-        );
-
-        let policy =
-            RegressionPolicy::analysis();
-
-        let report =
-            evaluate_baseline(
-                &baseline,
-                &candidates,
-                &policy,
+        let baseline = Baseline::builder("test-baseline")
+            .benchmark("test", "1.0")
+            .add_metric(
+                vec![("size", "8")],
+                metric(MetricKind::QuantumVolume, 100.0),
             )
+            .expect("metric")
+            .add_metric(
+                vec![("size", "16")],
+                metric(MetricKind::QuantumVolume, 200.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
+
+        let candidates = candidate(metric(MetricKind::QuantumVolume, 110.0));
+
+        let policy = RegressionPolicy::analysis();
+
+        let report = evaluate_baseline(&baseline, &candidates, &policy)
             .expect("analysis policy should allow missing candidate");
 
-        assert_eq!(
-            report.missing_candidate_count,
-            1
-        );
+        assert_eq!(report.missing_candidate_count, 1);
 
-        assert!(
-            !report.has_regression()
-        );
+        assert!(!report.has_regression());
     }
 
     #[test]
     fn missing_candidate_fails_ci_policy() {
-        let baseline =
-            Baseline::builder("test-baseline")
-                .benchmark("test", "1.0")
-                .add_metric(
-                    vec![("size", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        100.0,
-                    ),
-                )
-                .expect("metric")
-                .add_metric(
-                    vec![("size", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        200.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
-
-        let candidates = candidate(
-            metric(
-                MetricKind::QuantumVolume,
-                110.0,
-            ),
-        );
-
-        let result =
-            evaluate_baseline(
-                &baseline,
-                &candidates,
-                &RegressionPolicy::ci(),
-            );
-
-        assert!(
-            matches!(
-                result,
-                Err(
-                    RegressionError::IncompleteCandidate {
-                        ..
-                    }
-                )
+        let baseline = Baseline::builder("test-baseline")
+            .benchmark("test", "1.0")
+            .add_metric(
+                vec![("size", "8")],
+                metric(MetricKind::QuantumVolume, 100.0),
             )
-        );
+            .expect("metric")
+            .add_metric(
+                vec![("size", "16")],
+                metric(MetricKind::QuantumVolume, 200.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
+
+        let candidates = candidate(metric(MetricKind::QuantumVolume, 110.0));
+
+        let result = evaluate_baseline(&baseline, &candidates, &RegressionPolicy::ci());
+
+        assert!(matches!(
+            result,
+            Err(RegressionError::IncompleteCandidate { .. })
+        ));
     }
 
     #[test]
     fn policy_identifier_is_deterministic() {
-        let first =
-            RegressionPolicy::default()
-                .id();
+        let first = RegressionPolicy::default().id();
 
-        let second =
-            RegressionPolicy::default()
-                .id();
+        let second = RegressionPolicy::default().id();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
@@ -2044,27 +1720,16 @@ mod tests {
             ..RegressionPolicy::default()
         };
 
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::ExecutionTime,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::ExecutionTime, 100.0));
 
-        let report =
-            evaluate_baseline(
-                &baseline,
-                &candidate(metric(
-                    MetricKind::ExecutionTime,
-                    106.0,
-                )),
-                &policy,
-            )
-            .expect("evaluation should succeed");
+        let report = evaluate_baseline(
+            &baseline,
+            &candidate(metric(MetricKind::ExecutionTime, 106.0)),
+            &policy,
+        )
+        .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            1
-        );
+        assert_eq!(report.regression_count, 1);
     }
 
     #[test]
@@ -2076,130 +1741,75 @@ mod tests {
             ..RegressionPolicy::default()
         };
 
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::ExecutionTime,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::ExecutionTime, 100.0));
 
-        let report =
-            evaluate_baseline(
-                &baseline,
-                &candidate(metric(
-                    MetricKind::ExecutionTime,
-                    106.0,
-                )),
-                &policy,
-            )
-            .expect("evaluation should succeed");
+        let report = evaluate_baseline(
+            &baseline,
+            &candidate(metric(MetricKind::ExecutionTime, 106.0)),
+            &policy,
+        )
+        .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            0
-        );
+        assert_eq!(report.regression_count, 0);
 
-        assert_eq!(
-            report.below_threshold_count,
-            1
-        );
+        assert_eq!(report.below_threshold_count, 1);
     }
 
     #[test]
     fn excessive_candidate_count_is_rejected() {
-        let policy =
-            RegressionPolicy {
-                max_metrics: 1,
-                ..RegressionPolicy::default()
-            };
+        let policy = RegressionPolicy {
+            max_metrics: 1,
+            ..RegressionPolicy::default()
+        };
 
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::QuantumVolume,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::QuantumVolume, 100.0));
 
         let candidates = vec![
             BaselineMetric::new(
                 vec![
                     crate::quantum::benchmarking::analysis::baseline::BaselineDimension::new(
-                        "size",
-                        "8",
+                        "size", "8",
                     )
                     .expect("dimension"),
                 ],
-                metric(
-                    MetricKind::QuantumVolume,
-                    100.0,
-                ),
+                metric(MetricKind::QuantumVolume, 100.0),
             )
             .expect("candidate"),
             BaselineMetric::new(
                 vec![
                     crate::quantum::benchmarking::analysis::baseline::BaselineDimension::new(
-                        "size",
-                        "9",
+                        "size", "9",
                     )
                     .expect("dimension"),
                 ],
-                metric(
-                    MetricKind::QuantumVolume,
-                    100.0,
-                ),
+                metric(MetricKind::QuantumVolume, 100.0),
             )
             .expect("candidate"),
         ];
 
-        let result =
-            evaluate_baseline(
-                &baseline,
-                &candidates,
-                &policy,
-            );
+        let result = evaluate_baseline(&baseline, &candidates, &policy);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    RegressionError::TooManyMetrics {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(RegressionError::TooManyMetrics { .. })
+        ));
     }
 
     #[test]
     fn no_material_change_is_not_regression() {
-        let baseline =
-            baseline_with_metric(metric(
-                MetricKind::QuantumVolume,
-                100.0,
-            ));
+        let baseline = baseline_with_metric(metric(MetricKind::QuantumVolume, 100.0));
 
-        let report =
-            evaluate_baseline(
-                &baseline,
-                &candidate(metric(
-                    MetricKind::QuantumVolume,
-                    100.0,
-                )),
-                &RegressionPolicy::default(),
-            )
-            .expect("evaluation should succeed");
+        let report = evaluate_baseline(
+            &baseline,
+            &candidate(metric(MetricKind::QuantumVolume, 100.0)),
+            &RegressionPolicy::default(),
+        )
+        .expect("evaluation should succeed");
 
-        assert_eq!(
-            report.regression_count,
-            0
-        );
+        assert_eq!(report.regression_count, 0);
 
-        assert_eq!(
-            report.improvement_count,
-            0
-        );
+        assert_eq!(report.improvement_count, 0);
 
-        assert_eq!(
-            report.below_threshold_count,
-            0
-        );
+        assert_eq!(report.below_threshold_count, 0);
     }
 }

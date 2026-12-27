@@ -845,7 +845,7 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::gate::{Gate, GateKind};
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn x(qubit: usize) -> Gate {
         Gate::new(

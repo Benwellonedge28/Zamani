@@ -530,6 +530,10 @@ impl Error for LimitsError {}
 /// The policy should be supplied explicitly at security boundaries rather than
 /// being hidden inside individual IR objects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct QuantumIrLimits {
     max_qubits: usize,
     max_classical_bits: usize,
@@ -1425,7 +1429,10 @@ impl QuantumIrLimits {
     ///
     /// Validation and analysis are required security operations and therefore
     /// require at least one work unit.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: the policy itself is invalid.
     pub const fn validate(&self) -> Result<(), LimitsError> {
         if self.max_validation_steps == 0 {
             return Err(LimitsError::InvalidConfiguration {
@@ -1494,37 +1501,55 @@ impl QuantumIrLimits {
 
 impl QuantumIrLimits {
     /// Checks a logical-qubit resource count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_qubits(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::LogicalQubits, requested)
     }
 
     /// Checks a classical-bit resource count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_classical_bits(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ClassicalBits, requested)
     }
 
     /// Checks a register count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_registers(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Registers, requested)
     }
 
     /// Checks a total operation count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_operations(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Operations, requested)
     }
 
     /// Checks operands attached to one operation.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_operands(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::OperandsPerOperation, requested)
     }
 
     /// Checks parameters attached to one operation.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_parameters_per_operation(
         &self,
         requested: usize,
@@ -1533,193 +1558,289 @@ impl QuantumIrLimits {
     }
 
     /// Checks total symbolic parameters.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_parameters(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Parameters, requested)
     }
 
     /// Checks symbolic-expression node count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_expression_nodes(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ExpressionNodes, requested)
     }
 
     /// Checks region count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_regions(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Regions, requested)
     }
 
     /// Checks block count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_blocks(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Blocks, requested)
     }
 
     /// Checks IR-value count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_values(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Values, requested)
     }
 
     /// Checks symbol count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_symbols(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Symbols, requested)
     }
 
     /// Checks dependency count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_dependencies(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Dependencies, requested)
     }
 
     /// Checks control-flow nesting depth.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_control_flow_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ControlFlowDepth, requested)
     }
 
     /// Checks general IR nesting depth.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_nesting_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::NestingDepth, requested)
     }
 
     /// Checks circuit depth.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_circuit_depth(requested)
     }
 
     /// Checks circuit depth.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_circuit_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::CircuitDepth, requested)
     }
 
     /// Checks IR-processing depth.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_processing_depth(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ProcessingDepth, requested)
     }
 
     /// Checks measurement count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_measurements(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Measurements, requested)
     }
 
     /// Checks barrier count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_barriers(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Barriers, requested)
     }
 
     /// Checks pulse-operation count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_pulse_operations(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::PulseOperations, requested)
     }
 
     /// Checks waveform sample count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_waveform_samples(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::WaveformSamples, requested)
     }
 
     /// Checks waveform byte storage.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_waveform_bytes(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::WaveformBytes, requested)
     }
 
     /// Checks channel count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_channels(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Channels, requested)
     }
 
     /// Checks frame count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_frames(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Frames, requested)
     }
 
     /// Checks scheduled-operation count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_scheduled_operations(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ScheduledOperations, requested)
     }
 
     /// Checks mapping-entry count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_mapping_entries(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::MappingEntries, requested)
     }
 
     /// Checks resource-requirement count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_resource_requirements(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ResourceRequirements, requested)
     }
 
     /// Checks extension count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_extensions(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Extensions, requested)
     }
 
     /// Checks diagnostic count.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_diagnostics(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::Diagnostics, requested)
     }
 
     /// Checks metadata byte size.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_metadata_bytes(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::MetadataBytes, requested)
     }
 
     /// Checks source-information byte size.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_source_bytes(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::SourceBytes, requested)
     }
 
     /// Checks serialized program byte size.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_program_bytes(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ProgramBytes, requested)
     }
 
     /// Checks validation work.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_validation_steps(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::ValidationSteps, requested)
     }
 
     /// Checks analysis work.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_analysis_steps(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::AnalysisSteps, requested)
     }
 
     /// Checks transformation work.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_transformation_steps(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::TransformationSteps, requested)
     }
 
     /// Checks compilation work.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_compilation_steps(&self, requested: usize) -> Result<(), LimitsError> {
         self.check_resource(ResourceKind::CompilationSteps, requested)
     }
 
     /// Checks abstract schedule time.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a schedule-time quantity exceeded the configured policy.
     pub const fn check_schedule_time_units(&self, requested: u128) -> Result<(), LimitsError> {
         if requested > self.max_schedule_time_units {
             return Err(LimitsError::ScheduleTimeExceeded {
@@ -1741,7 +1862,10 @@ impl QuantumIrLimits {
     ///
     /// `ScheduleTime` is intentionally handled by the dedicated
     /// `check_schedule_time_units` API because schedule time uses `u128`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the check fails.
     pub const fn check_resource(
         &self,
         resource: ResourceKind,
@@ -1790,7 +1914,10 @@ impl QuantumIrLimits {
     }
 
     /// Internal allocation-free finite-resource check.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a requested resource exceeds its configured limit.
     pub const fn check(
         resource: ResourceKind,
         requested: usize,
@@ -1816,7 +1943,10 @@ impl QuantumIrLimits {
     /// Adds two finite resource quantities without overflow.
     ///
     /// The resulting quantity must not exceed `maximum`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a requested resource exceeds its configured limit; A `usize` addition overflowed.
     pub const fn checked_add(
         resource: ResourceKind,
         current: usize,
@@ -1843,7 +1973,10 @@ impl QuantumIrLimits {
     /// Multiplies two finite resource quantities without overflow.
     ///
     /// The resulting quantity must not exceed `maximum`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a requested resource exceeds its configured limit; A `usize` multiplication overflowed.
     pub const fn checked_mul(
         resource: ResourceKind,
         left: usize,
@@ -1868,7 +2001,10 @@ impl QuantumIrLimits {
     }
 
     /// Adds schedule-time quantities without overflow.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a schedule-time quantity exceeded the configured policy; A `u128` addition overflowed.
     pub const fn checked_add_time(
         current: u128,
         additional: u128,
@@ -1891,7 +2027,10 @@ impl QuantumIrLimits {
     }
 
     /// Multiplies schedule-time quantities without overflow.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] in these cases: a schedule-time quantity exceeded the configured policy; A `u128` multiplication overflowed.
     pub const fn checked_mul_time(
         left: u128,
         right: u128,
@@ -1914,7 +2053,10 @@ impl QuantumIrLimits {
     }
 
     /// Adds two finite quantities and checks them against this policy.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the input violates this function's preconditions.
     pub const fn checked_add_with_policy(
         &self,
         resource: ResourceKind,
@@ -1965,7 +2107,10 @@ impl QuantumIrLimits {
 
     /// Multiplies two finite quantities and checks the result against this
     /// policy.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the input violates this function's preconditions.
     pub const fn checked_mul_with_policy(
         &self,
         resource: ResourceKind,
@@ -2015,7 +2160,10 @@ impl QuantumIrLimits {
     }
 
     /// Adds schedule time using this policy's schedule-time maximum.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the input violates this function's preconditions.
     pub const fn checked_add_time_with_policy(
         &self,
         current: u128,
@@ -2025,7 +2173,10 @@ impl QuantumIrLimits {
     }
 
     /// Multiplies schedule time using this policy's schedule-time maximum.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitsError`] when the input violates this function's preconditions.
     pub const fn checked_mul_time_with_policy(
         &self,
         left: u128,
@@ -2049,7 +2200,7 @@ impl Default for QuantumIrLimits {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

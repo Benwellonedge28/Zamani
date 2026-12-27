@@ -685,6 +685,7 @@
 /// deterministic point-level data model.
 ///
 /// This is the lowest-level module in the volumetric subsystem.
+#[cfg(feature = "full")]
 pub mod volume;
 
 /// Measured volumetric performance surface.
@@ -696,12 +697,14 @@ pub mod surface;
 /// Supported/performance frontier extraction.
 ///
 /// This module derives boundaries from an already validated surface.
+#[cfg(feature = "full")]
 pub mod frontier;
 
 /// Cross-surface and cross-system volumetric positioning/comparison.
 ///
 /// This module performs comparison and positioning but does not alter the
 /// underlying measurement semantics.
+#[cfg(feature = "full")]
 pub mod positioning;
 
 // ============================================================================
@@ -712,12 +715,14 @@ pub mod positioning;
 ///
 /// Re-exported from `volume` so callers do not need to know which implementation
 /// file owns the constant.
+#[cfg(feature = "full")]
 pub use volume::VOLUMETRIC_BENCHMARK_ID;
 
 /// Stable volumetric data-model schema version.
 ///
 /// This is the schema version of the underlying volumetric point/data model,
 /// not the version of the entire Zamani benchmark framework.
+#[cfg(feature = "full")]
 pub use volume::VOLUMETRIC_VOLUME_SCHEMA_VERSION;
 
 // ============================================================================
@@ -734,115 +739,67 @@ pub use volume::VOLUMETRIC_VOLUME_SCHEMA_VERSION;
 /// is stable. Specialized frontier and positioning APIs remain under their
 /// respective modules to avoid namespace collisions as the subsystem evolves.
 pub mod prelude {
-    pub use super::volume::{
-        QualityDirection,
-        QualityDomain,
-        QualitySpec,
-    };
+    #[cfg(feature = "full")]
+    pub use super::volume::{QualityDirection, QualityDomain, QualitySpec};
 }
 
 // ============================================================================
 // Architectural smoke tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
     #[test]
     fn canonical_modules_are_reachable() {
-        let _ = std::any::TypeId::of::<
-            volume::QualityDirection,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualityDirection>();
 
-        let _ = std::any::TypeId::of::<
-            volume::QualityDomain,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualityDomain>();
 
-        let _ = std::any::TypeId::of::<
-            volume::QualitySpec,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualitySpec>();
     }
 
     #[test]
     fn canonical_benchmark_identity_is_stable() {
-        assert_eq!(
-            VOLUMETRIC_BENCHMARK_ID,
-            "volumetric"
-        );
+        assert_eq!(VOLUMETRIC_BENCHMARK_ID, "volumetric");
     }
 
     #[test]
     fn canonical_schema_version_is_nonzero() {
-        assert!(
-            VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0
-        );
+        assert!(VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0);
     }
 
     #[test]
     fn quality_direction_semantics_are_explicit() {
-        assert!(
-            QualityDirection::HigherIsBetter
-                .satisfies(0.95, 0.90)
-        );
+        assert!(QualityDirection::HigherIsBetter.satisfies(0.95, 0.90));
 
-        assert!(
-            QualityDirection::LowerIsBetter
-                .satisfies(0.05, 0.10)
-        );
+        assert!(QualityDirection::LowerIsBetter.satisfies(0.05, 0.10));
 
-        assert!(
-            QualityDirection::HigherIsBetter
-                .is_better(0.95, 0.90)
-        );
+        assert!(QualityDirection::HigherIsBetter.is_better(0.95, 0.90));
 
-        assert!(
-            QualityDirection::LowerIsBetter
-                .is_better(0.05, 0.10)
-        );
+        assert!(QualityDirection::LowerIsBetter.is_better(0.05, 0.10));
     }
 
     #[test]
     fn quality_domains_are_explicit() {
-        assert_eq!(
-            QualityDomain::UnitInterval.as_str(),
-            "unit_interval"
-        );
+        assert_eq!(QualityDomain::UnitInterval.as_str(), "unit_interval");
 
-        assert_eq!(
-            QualityDomain::Finite.as_str(),
-            "finite"
-        );
+        assert_eq!(QualityDomain::Finite.as_str(), "finite");
     }
 
     #[test]
     fn standard_quality_specifications_are_constructible() {
-        let fidelity =
-            QualitySpec::fidelity(0.90)
-                .expect("valid fidelity specification");
+        let fidelity = QualitySpec::fidelity(0.90).expect("valid fidelity specification");
 
-        assert_eq!(
-            fidelity.metric_id,
-            "fidelity"
-        );
+        assert_eq!(fidelity.metric_id, "fidelity");
 
-        assert_eq!(
-            fidelity.direction,
-            QualityDirection::HigherIsBetter
-        );
+        assert_eq!(fidelity.direction, QualityDirection::HigherIsBetter);
 
-        let error_rate =
-            QualitySpec::error_rate(0.10)
-                .expect("valid error-rate specification");
+        let error_rate = QualitySpec::error_rate(0.10).expect("valid error-rate specification");
 
-        assert_eq!(
-            error_rate.metric_id,
-            "error_rate"
-        );
+        assert_eq!(error_rate.metric_id, "error_rate");
 
-        assert_eq!(
-            error_rate.direction,
-            QualityDirection::LowerIsBetter
-        );
+        assert_eq!(error_rate.direction, QualityDirection::LowerIsBetter);
     }
 }

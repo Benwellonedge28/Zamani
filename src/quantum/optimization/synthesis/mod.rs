@@ -577,30 +577,35 @@ pub const SYNTHESIS_API_VERSION: u32 = 1;
 /// This module operates on fixed-size 2×2 complex matrices and can decompose
 /// arbitrary validated single-qubit unitaries into canonical Zamani gate
 /// operations.
+#[cfg(feature = "full")]
 pub mod single_qubit;
 
 /// Two-qubit unitary synthesis and decomposition.
 ///
 /// This module owns two-qubit-specific mathematical decomposition algorithms
 /// and their resource controls.
+#[cfg(feature = "full")]
 pub mod two_qubit;
 
 /// Exact Clifford transformation synthesis.
 ///
 /// The implementation uses the Zamani Clifford/tableau representation rather
 /// than exponentially sized dense matrices.
+#[cfg(feature = "full")]
 pub mod clifford;
 
 /// Phase-polynomial and parity-network synthesis.
 ///
 /// This module owns phase-gadget, parity-network and affine-parity synthesis
 /// plans.
+#[cfg(feature = "full")]
 pub mod phase;
 
 /// General unitary synthesis.
 ///
 /// Potentially exponential algorithms in this module must remain explicitly
 /// budgeted and must never silently bypass resource limits.
+#[cfg(feature = "full")]
 pub mod unitary;
 
 /// Isometry and state-preparation synthesis.
@@ -608,6 +613,10 @@ pub mod unitary;
 /// Potentially exponential algorithms in this module must expose explicit
 /// resource controls and failure modes.
 pub mod isometry;
+
+/// Backend-independent decomposition infrastructure for Zamani's canonical Quantum IR.
+#[cfg(feature = "full")]
+pub mod decomposition;
 
 /// Stable synthesis-domain classification.
 ///

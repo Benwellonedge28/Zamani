@@ -9,38 +9,44 @@
 //!
 //! Architectural role:
 //!
-//!     This module is the namespace boundary for resilience-domain values.
-//!     It owns module composition and public namespace organization.
-//!     It does NOT implement resilience algorithms.
+//! ```text
+//! This module is the namespace boundary for resilience-domain values.
+//! It owns module composition and public namespace organization.
+//! It does NOT implement resilience algorithms.
+//! ```
 //!
 //! The model layer describes:
 //!
-//!     - resources;
-//!     - resource capabilities;
-//!     - health;
-//!     - degradation;
-//!     - faults;
-//!     - incidents;
-//!     - severity;
-//!     - evidentiary confidence.
+//! ```text
+//! - resources;
+//! - resource capabilities;
+//! - health;
+//! - degradation;
+//! - faults;
+//! - incidents;
+//! - severity;
+//! - evidentiary confidence.
+//! ```
 //!
 //! It deliberately does not perform:
 //!
-//!     - fault detection;
-//!     - diagnosis;
-//!     - planning;
-//!     - routing;
-//!     - scheduling;
-//!     - compilation;
-//!     - optimization;
-//!     - QEC;
-//!     - error mitigation;
-//!     - execution;
-//!     - recovery;
-//!     - hardware discovery;
-//!     - persistence;
-//!     - telemetry transport;
-//!     - authorization.
+//! ```text
+//! - fault detection;
+//! - diagnosis;
+//! - planning;
+//! - routing;
+//! - scheduling;
+//! - compilation;
+//! - optimization;
+//! - QEC;
+//! - error mitigation;
+//! - execution;
+//! - recovery;
+//! - hardware discovery;
+//! - persistence;
+//! - telemetry transport;
+//! - authorization.
+//! ```
 //!
 //! Those responsibilities belong to sibling resilience subsystems and to
 //! the corresponding quantum subsystems elsewhere in the repository.
@@ -590,24 +596,30 @@
 
 /// Effective capabilities available to resilience after considering the
 /// current execution/resource condition.
+#[cfg(feature = "full")]
 pub mod capability;
 
 /// Evidentiary confidence associated with observations and resilience claims.
 pub mod confidence;
 
 /// Representation of degradation in resources or effective capabilities.
+#[cfg(feature = "full")]
 pub mod degradation;
 
 /// Normalized resilience-level fault semantics.
+#[cfg(feature = "full")]
 pub mod fault;
 
 /// Operational health state of a resilience resource or execution capability.
+#[cfg(feature = "full")]
 pub mod health;
 
 /// Grouping and lifecycle representation of related resilience faults.
+#[cfg(feature = "full")]
 pub mod incident;
 
 /// Canonical resource identity and availability semantics for resilience.
+#[cfg(feature = "full")]
 pub mod resource;
 
 /// Operational consequence/severity semantics for resilience incidents and
@@ -618,7 +630,7 @@ pub mod severity;
 // Architectural compile-time checks
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

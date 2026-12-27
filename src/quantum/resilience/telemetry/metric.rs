@@ -113,14 +113,18 @@
 //!
 //! This module uses the canonical identities from:
 //!
-//!     quantum::ir::qubit
+//! ```text
+//! quantum::ir::qubit
+//! ```
 //!
 //! New resilience-local qubit identifiers are forbidden.
 //!
 //! The authoritative types are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! # Determinism
 //!
@@ -158,10 +162,12 @@
 //!
 //! The model intentionally does not hard-code metric names such as:
 //!
-//!     fidelity
-//!     readout_error
-//!     logical_error_rate
-//!     gate_error
+//! ```text
+//! fidelity
+//! readout_error
+//! logical_error_rate
+//! gate_error
+//! ```
 //!
 //! Such names are semantic conventions and may evolve.
 //!
@@ -216,7 +222,9 @@
 //!
 //! Serialization is intentionally owned by:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! This module therefore does not derive or implement a serialization format.
 //!
@@ -227,11 +235,15 @@
 //!
 //! `telemetry/mod.rs` should expose:
 //!
-//!     pub mod metric;
+//! ```text
+//! pub mod metric;
+//! ```
 //!
 //! Consumers should import:
 //!
-//!     crate::quantum::resilience::telemetry::metric::Metric
+//! ```text
+//! crate::quantum::resilience::telemetry::metric::Metric
+//! ```
 //!
 //! `telemetry::event` remains the canonical event representation.
 //!

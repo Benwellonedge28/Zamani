@@ -7,16 +7,20 @@
 //!
 //! Its responsibility is to answer one question:
 //!
-//!     Did adaptation/recovery change WHAT the Zamani program means?
+//! ```text
+//! Did adaptation/recovery change WHAT the Zamani program means?
+//! ```
 //!
 //! It deliberately does not answer:
 //!
-//!     Which physical qubits were used?
-//!     When was an operation executed?
-//!     Which route was selected?
-//!     Which provider executed the program?
-//!     Which pulse implementation was selected?
-//!     Which QEC decoder was used?
+//! ```text
+//! Which physical qubits were used?
+//! When was an operation executed?
+//! Which route was selected?
+//! Which provider executed the program?
+//! Which pulse implementation was selected?
+//! Which QEC decoder was used?
+//! ```
 //!
 //! Those concerns belong to their owning subsystems.
 //!
@@ -24,15 +28,21 @@
 //!
 //! The authoritative quantum IR remains:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Logical qubit identity is always:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Operation identity is always the canonical:
 //!
-//!     crate::quantum::ir::core::identity::OperationId
+//! ```text
+//! crate::quantum::ir::core::identity::OperationId
+//! ```
 //!
 //! This module does not define replacement quantum IR types.
 //!
@@ -56,7 +66,9 @@
 //! For N operations, Q quantum references, C classical references, P
 //! parameters, and D dependency references, comparison is approximately:
 //!
-//!     O(N + Q + C + P + D)
+//! ```text
+//! O(N + Q + C + P + D)
+//! ```
 //!
 //! plus the cost of caller-provided containers.
 //!
@@ -66,11 +78,15 @@
 //!
 //! A valid adaptation may transform:
 //!
-//!     logical q0 -> physical q17
+//! ```text
+//! logical q0 -> physical q17
+//! ```
 //!
 //! without changing:
 //!
-//!     X(q0)
+//! ```text
+//! X(q0)
+//! ```
 //!
 //! Therefore physical qubit IDs must never be inserted into the semantic
 //! fingerprint merely because routing changed.
@@ -82,9 +98,11 @@
 //!
 //! Example:
 //!
-//!     measure(q0) -> c0
-//!     if c0 == 1:
-//!         X(q1)
+//! ```text
+//! measure(q0) -> c0
+//! if c0 == 1:
+//!     X(q1)
+//! ```
 //!
 //! The verifier checks preservation of the condition, but does not implement
 //! classical control itself.
@@ -133,23 +151,25 @@
 //!
 //! The intended flow is:
 //!
-//!     canonical IR
-//!         |
-//!         v
-//!     semantic adapter
-//!         |
-//!         +----------------------+
-//!         |                      |
-//!         v                      v
-//!     source view            adapted view
-//!         |                      |
-//!         +----------+-----------+
-//!                    |
-//!                    v
-//!             SemanticVerifier
-//!                    |
-//!                    v
-//!              verification
+//! ```text
+//! canonical IR
+//!     |
+//!     v
+//! semantic adapter
+//!     |
+//!     +----------------------+
+//!     |                      |
+//!     v                      v
+//! source view            adapted view
+//!     |                      |
+//!     +----------+-----------+
+//!                |
+//!                v
+//!         SemanticVerifier
+//!                |
+//!                v
+//!          verification
+//! ```
 //!
 //! `routing`, `scheduling`, `hardware`, `QEC`, `optimization`, and runtime
 //! implementations can evolve independently as long as their adapters

@@ -84,7 +84,7 @@ use std::fmt;
 use std::ops::Range;
 
 use crate::quantum::ir::gate::Gate;
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::limits::{OptimizationLimits, OptimizationLimitsError, OptimizationResource};
@@ -1545,7 +1545,7 @@ mod tests {
     use super::*;
     use crate::quantum::ir::gate::{Gate, GateKind};
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::ir::QuantumCircuit;
 
     fn x(qubit: usize) -> Gate {

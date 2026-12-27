@@ -284,8 +284,7 @@ use crate::quantum::zqn::channel::kraus::{KrausChannel, KrausError};
 // =============================================================================
 
 /// Stable schema identifier for this execution contract.
-pub const CHANNEL_ENGINE_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.simulation.channel_engine";
+pub const CHANNEL_ENGINE_SCHEMA_ID: &str = "zamani.quantum.zqn.simulation.channel_engine";
 
 /// Semantic version of this execution contract.
 pub const CHANNEL_ENGINE_SCHEMA_VERSION: u16 = 1;
@@ -294,8 +293,7 @@ pub const CHANNEL_ENGINE_SCHEMA_VERSION: u16 = 1;
 ///
 /// This is derived from the canonical type rather than used as an architectural
 /// capacity.
-const COMPLEX64_BYTES: usize =
-    <Complex64 as ComplexScalar>::BYTE_SIZE;
+const COMPLEX64_BYTES: usize = <Complex64 as ComplexScalar>::BYTE_SIZE;
 
 // =============================================================================
 // Cancellation
@@ -500,9 +498,7 @@ pub enum ChannelState {
 
 impl ChannelState {
     /// Creates a state-vector state after validating finiteness.
-    pub fn state_vector(
-        amplitudes: Vec<Complex64>,
-    ) -> Result<Self, ChannelEngineError> {
+    pub fn state_vector(amplitudes: Vec<Complex64>) -> Result<Self, ChannelEngineError> {
         validate_complex_slice(&amplitudes)?;
 
         if amplitudes.is_empty() {
@@ -919,11 +915,12 @@ impl ChannelEngine {
         let mut last_operator_count = 0_usize;
 
         for channel in channels {
-            operations = operations
-                .checked_add(1)
-                .ok_or(ChannelEngineError::ArithmeticOverflow {
-                    operation: "sequence operation count",
-                })?;
+            operations =
+                operations
+                    .checked_add(1)
+                    .ok_or(ChannelEngineError::ArithmeticOverflow {
+                        operation: "sequence operation count",
+                    })?;
 
             if let Some(limit) = self.config.max_batch_operations {
                 if operations > limit {
@@ -946,8 +943,7 @@ impl ChannelEngine {
                 });
             }
 
-            let result =
-                self.apply_kraus_to_density_matrix(channel, &current, context)?;
+            let result = self.apply_kraus_to_density_matrix(channel, &current, context)?;
 
             let next = match result.state {
                 ChannelState::DensityMatrix {
@@ -1066,10 +1062,7 @@ impl ChannelEngine {
         Ok(())
     }
 
-    fn check_matrix_resources(
-        &self,
-        dimension: usize,
-    ) -> Result<(), ChannelEngineError> {
+    fn check_matrix_resources(&self, dimension: usize) -> Result<(), ChannelEngineError> {
         let elements = square_element_count(dimension)?;
 
         if let Some(limit) = self.config.max_matrix_elements {
@@ -1082,11 +1075,11 @@ impl ChannelEngine {
             }
         }
 
-        let bytes = elements
-            .checked_mul(COMPLEX64_BYTES)
-            .ok_or(ChannelEngineError::ArithmeticOverflow {
+        let bytes = elements.checked_mul(COMPLEX64_BYTES).ok_or(
+            ChannelEngineError::ArithmeticOverflow {
                 operation: "matrix byte-size calculation",
-            })?;
+            },
+        )?;
 
         let bytes_u128 = bytes as u128;
 
@@ -1203,9 +1196,8 @@ fn validate_square_matrix(
 ) -> Result<(), ChannelEngineError> {
     let expected_u128 = square_element_count(dimension)?;
 
-    let expected = usize::try_from(expected_u128).map_err(|_| {
-        ChannelEngineError::DimensionOverflow { dimension }
-    })?;
+    let expected = usize::try_from(expected_u128)
+        .map_err(|_| ChannelEngineError::DimensionOverflow { dimension })?;
 
     if expected != actual_elements {
         return Err(ChannelEngineError::ElementCountMismatch {
@@ -1224,9 +1216,7 @@ fn validate_square_matrix(
 ///
 /// Integer arithmetic is used rather than floating-point square roots so that
 /// no rounding ambiguity can turn an invalid matrix into a valid one.
-fn infer_square_dimension(
-    elements: usize,
-) -> Result<usize, ChannelEngineError> {
+fn infer_square_dimension(elements: usize) -> Result<usize, ChannelEngineError> {
     if elements == 0 {
         return Err(ChannelEngineError::ZeroDimension);
     }
@@ -1265,9 +1255,7 @@ fn infer_square_dimension(
 }
 
 /// Validates all complex values in a slice.
-fn validate_complex_slice(
-    values: &[Complex64],
-) -> Result<(), ChannelEngineError> {
+fn validate_complex_slice(values: &[Complex64]) -> Result<(), ChannelEngineError> {
     for (index, value) in values.iter().copied().enumerate() {
         if !value.is_finite() {
             return Err(ChannelEngineError::NonFiniteElement { index });
@@ -1337,8 +1325,7 @@ mod tests {
     fn pure_state_conversion_has_correct_shape() {
         let state = qubit_zero();
 
-        let density =
-            pure_state_to_density_matrix(&state).expect("conversion must succeed");
+        let density = pure_state_to_density_matrix(&state).expect("conversion must succeed");
 
         assert_eq!(density.len(), 4);
         assert_eq!(density[0], Complex64::ONE);
@@ -1375,11 +1362,7 @@ mod tests {
         let context = ChannelExecutionContext::default();
 
         let result = engine
-            .apply_kraus_to_density_matrix(
-                &channel,
-                &density,
-                &context,
-            )
+            .apply_kraus_to_density_matrix(&channel, &density, &context)
             .expect("identity execution must succeed");
 
         match result.state {
@@ -1405,11 +1388,7 @@ mod tests {
         let context = ChannelExecutionContext::default();
 
         let result = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &qubit_zero(),
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &qubit_zero(), &context)
             .expect("identity execution must succeed");
 
         match result.state {
@@ -1436,11 +1415,7 @@ mod tests {
         let context = ChannelExecutionContext::default();
 
         let error = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &state,
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &state, &context)
             .expect_err("wrong dimension must fail");
 
         assert!(matches!(
@@ -1462,11 +1437,7 @@ mod tests {
         let context = ChannelExecutionContext::default();
 
         let error = engine
-            .apply_kraus_to_density_matrix(
-                &channel,
-                &density,
-                &context,
-            )
+            .apply_kraus_to_density_matrix(&channel, &density, &context)
             .expect_err("non-square matrix must fail");
 
         assert!(matches!(
@@ -1480,19 +1451,12 @@ mod tests {
         let engine = ChannelEngine::unrestricted();
         let channel = identity_channel(2);
 
-        let invalid = vec![
-            Complex64::new(f64::NAN, 0.0),
-            Complex64::ZERO,
-        ];
+        let invalid = vec![Complex64::new(f64::NAN, 0.0), Complex64::ZERO];
 
         let context = ChannelExecutionContext::default();
 
         let error = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &invalid,
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &invalid, &context)
             .expect_err("non-finite state must fail");
 
         assert!(matches!(
@@ -1508,19 +1472,14 @@ mod tests {
             ..ChannelEngineConfig::default()
         };
 
-        let engine =
-            ChannelEngine::new(config).expect("configuration must be valid");
+        let engine = ChannelEngine::new(config).expect("configuration must be valid");
 
         let channel = identity_channel(2);
 
         let context = ChannelExecutionContext::default();
 
         let error = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &qubit_zero(),
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &qubit_zero(), &context)
             .expect_err("limit must be enforced");
 
         assert!(matches!(
@@ -1539,18 +1498,13 @@ mod tests {
             ..ChannelEngineConfig::default()
         };
 
-        let engine =
-            ChannelEngine::new(config).expect("configuration must be valid");
+        let engine = ChannelEngine::new(config).expect("configuration must be valid");
 
         let channel = identity_channel(2);
         let context = ChannelExecutionContext::default();
 
         let error = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &qubit_zero(),
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &qubit_zero(), &context)
             .expect_err("allocation limit must be enforced");
 
         assert!(matches!(
@@ -1564,11 +1518,8 @@ mod tests {
 
     #[test]
     fn canonical_qubit_binding_is_supported() {
-        let binding = ChannelResourceBinding::new(vec![
-            QubitId::new(0),
-            QubitId::new(1),
-        ])
-        .expect("unique canonical qubits must be accepted");
+        let binding = ChannelResourceBinding::new(vec![QubitId::new(0), QubitId::new(1)])
+            .expect("unique canonical qubits must be accepted");
 
         assert_eq!(binding.len(), 2);
         assert!(!binding.is_empty());
@@ -1578,9 +1529,8 @@ mod tests {
     fn duplicate_qubit_binding_is_rejected() {
         let qubit = QubitId::new(7);
 
-        let error =
-            ChannelResourceBinding::new(vec![qubit, qubit])
-                .expect_err("duplicate resources must fail");
+        let error = ChannelResourceBinding::new(vec![qubit, qubit])
+            .expect_err("duplicate resources must fail");
 
         assert!(matches!(
             error,
@@ -1606,19 +1556,11 @@ mod tests {
         let context = ChannelExecutionContext::default();
 
         let a = engine
-            .apply_kraus_sequence(
-                channels.iter().copied(),
-                &density,
-                &context,
-            )
+            .apply_kraus_sequence(channels.iter().copied(), &density, &context)
             .expect("first execution must succeed");
 
         let b = engine
-            .apply_kraus_sequence(
-                channels.iter().copied(),
-                &density,
-                &context,
-            )
+            .apply_kraus_sequence(channels.iter().copied(), &density, &context)
             .expect("second execution must succeed");
 
         assert_eq!(a, b);
@@ -1629,10 +1571,8 @@ mod tests {
         let engine = ChannelEngine::unrestricted();
         let channel = identity_channel(2);
 
-        let states = (0..4).map(|_| {
-            ChannelState::StateVector {
-                amplitudes: qubit_zero(),
-            }
+        let states = (0..4).map(|_| ChannelState::StateVector {
+            amplitudes: qubit_zero(),
         });
 
         let context = ChannelExecutionContext::default();
@@ -1667,11 +1607,7 @@ mod tests {
         };
 
         let error = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &qubit_zero(),
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &qubit_zero(), &context)
             .expect_err("cancelled execution must fail");
 
         assert!(matches!(error, ChannelEngineError::Cancelled));
@@ -1679,16 +1615,14 @@ mod tests {
 
     #[test]
     fn zero_dimension_is_rejected() {
-        let error =
-            validate_square_matrix(0, 0).expect_err("zero dimension must fail");
+        let error = validate_square_matrix(0, 0).expect_err("zero dimension must fail");
 
         assert!(matches!(error, ChannelEngineError::ZeroDimension));
     }
 
     #[test]
     fn non_square_element_count_is_rejected() {
-        let error =
-            infer_square_dimension(6).expect_err("six is not a perfect square");
+        let error = infer_square_dimension(6).expect_err("six is not a perfect square");
 
         assert!(matches!(
             error,
@@ -1704,20 +1638,12 @@ mod tests {
         // hard-coded around qubits.
         let channel = identity_channel(3);
 
-        let amplitudes = vec![
-            Complex64::ONE,
-            Complex64::ZERO,
-            Complex64::ZERO,
-        ];
+        let amplitudes = vec![Complex64::ONE, Complex64::ZERO, Complex64::ZERO];
 
         let context = ChannelExecutionContext::default();
 
         let result = engine
-            .apply_kraus_to_state_vector(
-                &channel,
-                &amplitudes,
-                &context,
-            )
+            .apply_kraus_to_state_vector(&channel, &amplitudes, &context)
             .expect("finite arbitrary dimension must work");
 
         assert_eq!(result.dimension(), 3);

@@ -562,34 +562,40 @@
 /// Canonical checkpoint semantic model, identity, lifecycle and validation.
 ///
 /// This is the authoritative owner of checkpoint semantics.
+#[cfg(feature = "full")]
 pub mod checkpoint;
 
 /// Checkpoint compatibility negotiation.
 ///
 /// This module determines whether a checkpoint can be interpreted/restored
 /// against a requested schema, runtime, QEC configuration, or target.
+#[cfg(feature = "full")]
 pub mod compatibility;
 
 /// Checkpoint integrity and authenticity contracts.
 ///
 /// Cryptographic implementation remains behind the integrity abstraction.
+#[cfg(feature = "full")]
 pub mod integrity;
 
 /// Canonical checkpoint manifest and artifact enumeration.
 ///
 /// A manifest describes artifacts; it does not contain their payload bytes.
+#[cfg(feature = "full")]
 pub mod manifest;
 
 /// Provider/runtime snapshot semantics.
 ///
 /// This module describes explicitly supported snapshot forms and does not
 /// imply that arbitrary unknown quantum states are serializable.
+#[cfg(feature = "full")]
 pub mod snapshot;
 
 /// Provider-neutral physical checkpoint persistence.
 ///
 /// This module abstracts object storage, streaming, conditional operations,
 /// versions, namespaces and storage capabilities.
+#[cfg(feature = "full")]
 pub mod storage;
 
 // ============================================================================
@@ -606,6 +612,7 @@ pub mod storage;
 // checkpoint.rs
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::checkpoint::{
     ArtifactId, Checkpoint, CheckpointBoundary, CheckpointError, CheckpointId,
     CheckpointPayloadLocation, CheckpointResourceScope, CheckpointStateKind, CheckpointTimestamp,
@@ -616,6 +623,7 @@ pub use self::checkpoint::{
 // manifest.rs
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::manifest::{
     CheckpointManifest, ManifestArtifact, ManifestArtifactRole, ManifestError, ManifestId,
     ManifestLineage, ManifestMetadata, ManifestSchemaVersion, ManifestState,
@@ -627,12 +635,14 @@ pub use self::manifest::{
 // snapshot.rs
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::snapshot::SnapshotError;
 
 // -----------------------------------------------------------------------------
 // storage.rs
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::storage::{
     StorageBackendIdentity, StorageCapabilities, StorageConsistency, StorageDurability,
     StorageError, StorageLimits, StorageNamespace, StorageObjectId, StorageObjectMetadata,

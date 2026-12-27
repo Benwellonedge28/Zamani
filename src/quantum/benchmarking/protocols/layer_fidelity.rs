@@ -258,10 +258,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::super::statistics::regression::{
-    fit_exponential_decay,
-    RegressionError,
-    RegressionFit,
-    RegressionObservation,
+    fit_exponential_decay, RegressionError, RegressionFit, RegressionObservation,
 };
 
 // ============================================================================
@@ -278,8 +275,7 @@ pub const LAYER_FIDELITY_SCHEMA_VERSION: u32 = 1;
 ///
 /// Change this whenever the mathematical interpretation of the protocol
 /// changes in a scientifically meaningful way.
-pub const LAYER_FIDELITY_ALGORITHM_ID: &str =
-    "zamani.layer_fidelity.direct_rb.v1";
+pub const LAYER_FIDELITY_ALGORITHM_ID: &str = "zamani.layer_fidelity.direct_rb.v1";
 
 /// Maximum number of layers accepted by the protocol.
 ///
@@ -382,16 +378,10 @@ impl LayerSubsystemId {
             });
         }
 
-        if !value
-            .chars()
-            .all(|character| {
-                character.is_ascii_alphanumeric()
-                    || matches!(
-                        character,
-                        '_' | '-' | ':' | '.' | '(' | ')' | ','
-                    )
-            })
-        {
+        if !value.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '_' | '-' | ':' | '.' | '(' | ')' | ',')
+        }) {
             return Err(LayerFidelityError::InvalidSubsystemId);
         }
 
@@ -427,10 +417,7 @@ pub struct QubitSet {
 
 impl QubitSet {
     /// Creates a validated qubit set for the supplied subsystem kind.
-    pub fn new(
-        kind: LayerSubsystemKind,
-        qubits: Vec<usize>,
-    ) -> Result<Self, LayerFidelityError> {
+    pub fn new(kind: LayerSubsystemKind, qubits: Vec<usize>) -> Result<Self, LayerFidelityError> {
         if qubits.len() != kind.qubit_count() {
             return Err(LayerFidelityError::WrongQubitCount {
                 kind,
@@ -444,9 +431,7 @@ impl QubitSet {
 
         for pair in sorted.windows(2) {
             if pair[0] == pair[1] {
-                return Err(LayerFidelityError::DuplicateQubit {
-                    qubit: pair[0],
-                });
+                return Err(LayerFidelityError::DuplicateQubit { qubit: pair[0] });
             }
         }
 
@@ -462,9 +447,7 @@ impl QubitSet {
     /// Returns whether this set overlaps another set.
     #[must_use]
     pub fn overlaps(&self, other: &Self) -> bool {
-        self.qubits
-            .iter()
-            .any(|qubit| other.contains(*qubit))
+        self.qubits.iter().any(|qubit| other.contains(*qubit))
     }
 }
 
@@ -516,10 +499,7 @@ pub struct LayerSpec {
 
 impl LayerSpec {
     /// Creates a validated layer.
-    pub fn new(
-        index: usize,
-        subsystems: Vec<LayerSubsystem>,
-    ) -> Result<Self, LayerFidelityError> {
+    pub fn new(index: usize, subsystems: Vec<LayerSubsystem>) -> Result<Self, LayerFidelityError> {
         if subsystems.is_empty() {
             return Err(LayerFidelityError::EmptyLayer { index });
         }
@@ -534,11 +514,7 @@ impl LayerSpec {
     pub fn two_qubit_count(&self) -> usize {
         self.subsystems
             .iter()
-            .filter(|subsystem| {
-                subsystem
-                    .kind
-                    .contributes_to_two_qubit_count()
-            })
+            .filter(|subsystem| subsystem.kind.contributes_to_two_qubit_count())
             .count()
     }
 
@@ -593,17 +569,12 @@ impl LayerRbObservation {
         }
 
         if successes > shots {
-            return Err(LayerFidelityError::SuccessesExceedShots {
-                successes,
-                shots,
-            });
+            return Err(LayerFidelityError::SuccessesExceedShots { successes, shots });
         }
 
         if let Some(weight) = weight {
             if !weight.is_finite() || weight <= 0.0 {
-                return Err(LayerFidelityError::InvalidWeight {
-                    value: weight,
-                });
+                return Err(LayerFidelityError::InvalidWeight { value: weight });
             }
         }
 
@@ -616,24 +587,16 @@ impl LayerRbObservation {
     }
 
     /// Returns the observed survival probability.
-    pub fn survival_probability(
-        &self,
-    ) -> Result<f64, LayerFidelityError> {
-        let probability =
-            self.successes as f64 / self.shots as f64;
+    pub fn survival_probability(&self) -> Result<f64, LayerFidelityError> {
+        let probability = self.successes as f64 / self.shots as f64;
 
-        validate_unit_interval(
-            probability,
-            "survival probability",
-        )?;
+        validate_unit_interval(probability, "survival probability")?;
 
         Ok(probability)
     }
 
     /// Converts the observation to Zamani's canonical regression format.
-    pub fn as_regression_observation(
-        &self,
-    ) -> Result<RegressionObservation, LayerFidelityError> {
+    pub fn as_regression_observation(&self) -> Result<RegressionObservation, LayerFidelityError> {
         Ok(RegressionObservation {
             x: self.sequence_length as f64,
             y: self.survival_probability()?,
@@ -712,8 +675,7 @@ impl Default for LayerFidelityConfig {
         Self {
             max_layers: DEFAULT_MAX_LAYERS,
             max_subsystems: DEFAULT_MAX_SUBSYSTEMS,
-            max_observations_per_subsystem:
-                DEFAULT_MAX_OBSERVATIONS_PER_SUBSYSTEM,
+            max_observations_per_subsystem: DEFAULT_MAX_OBSERVATIONS_PER_SUBSYSTEM,
             allow_boundary_fits: false,
             allow_non_converged_fits: false,
             clip_numerical_rounding: true,
@@ -736,12 +698,9 @@ impl LayerFidelityConfig {
             });
         }
 
-        if self.max_observations_per_subsystem
-            < MIN_OBSERVATIONS_PER_SUBSYSTEM
-        {
+        if self.max_observations_per_subsystem < MIN_OBSERVATIONS_PER_SUBSYSTEM {
             return Err(LayerFidelityError::InvalidConfiguration {
-                reason:
-                    "max_observations_per_subsystem is below the minimum \
+                reason: "max_observations_per_subsystem is below the minimum \
                      required for exponential regression",
             });
         }
@@ -801,8 +760,7 @@ impl SubsystemFidelityResult {
     /// depolarizing interpretation.
     #[must_use]
     pub fn average_gate_fidelity(&self) -> f64 {
-        let dimension =
-            self.subsystem.kind.dimension() as f64;
+        let dimension = self.subsystem.kind.dimension() as f64;
 
         1.0 - self.rb_error_rate
     }
@@ -926,20 +884,14 @@ impl LayerFidelityResult {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LayerFidelityWarning {
     /// A direct-RB fit landed at a model boundary.
-    BoundaryFit {
-        subsystem: String,
-    },
+    BoundaryFit { subsystem: String },
 
     /// A direct-RB fit did not converge within the configured iteration
     /// budget.
-    NonConvergedFit {
-        subsystem: String,
-    },
+    NonConvergedFit { subsystem: String },
 
     /// A regression covariance estimate was unavailable.
-    UncertaintyUnavailable {
-        subsystem: String,
-    },
+    UncertaintyUnavailable { subsystem: String },
 
     /// The aggregate result includes simultaneous operations, so crosstalk
     /// may make independent-product interpretation conservative.
@@ -962,19 +914,11 @@ impl LayerFidelityWarning {
         match self {
             Self::BoundaryFit { .. } => "boundary_fit",
             Self::NonConvergedFit { .. } => "non_converged_fit",
-            Self::UncertaintyUnavailable { .. } => {
-                "uncertainty_unavailable"
-            }
-            Self::SimultaneousCrosstalkInterpretation => {
-                "simultaneous_crosstalk_interpretation"
-            }
-            Self::AverageGateConversionApplied => {
-                "average_gate_conversion_applied"
-            }
+            Self::UncertaintyUnavailable { .. } => "uncertainty_unavailable",
+            Self::SimultaneousCrosstalkInterpretation => "simultaneous_crosstalk_interpretation",
+            Self::AverageGateConversionApplied => "average_gate_conversion_applied",
             Self::NoTwoQubitGates => "no_two_qubit_gates",
-            Self::IncludesOneQubitSubsystems => {
-                "includes_one_qubit_subsystems"
-            }
+            Self::IncludesOneQubitSubsystems => "includes_one_qubit_subsystems",
         }
     }
 }
@@ -987,37 +931,25 @@ impl LayerFidelityWarning {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum LayerFidelityError {
     /// Configuration is invalid.
-    InvalidConfiguration {
-        reason: &'static str,
-    },
+    InvalidConfiguration { reason: &'static str },
 
     /// No layers were supplied.
     EmptyExperiment,
 
     /// Too many layers were supplied.
-    TooManyLayers {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManyLayers { requested: usize, maximum: usize },
 
     /// Too many subsystems were supplied.
-    TooManySubsystems {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManySubsystems { requested: usize, maximum: usize },
 
     /// A layer contains no subsystem.
-    EmptyLayer {
-        index: usize,
-    },
+    EmptyLayer { index: usize },
 
     /// A subsystem identifier is empty.
     EmptySubsystemId,
 
     /// A subsystem identifier is too long.
-    SubsystemIdTooLong {
-        length: usize,
-    },
+    SubsystemIdTooLong { length: usize },
 
     /// A subsystem identifier contains unsupported characters.
     InvalidSubsystemId,
@@ -1030,9 +962,7 @@ pub enum LayerFidelityError {
     },
 
     /// A qubit occurs twice in a subsystem.
-    DuplicateQubit {
-        qubit: usize,
-    },
+    DuplicateQubit { qubit: usize },
 
     /// Two simultaneous subsystems overlap.
     OverlappingSubsystems {
@@ -1059,33 +989,19 @@ pub enum LayerFidelityError {
     ZeroShots,
 
     /// Successful shots exceed total shots.
-    SuccessesExceedShots {
-        successes: u64,
-        shots: u64,
-    },
+    SuccessesExceedShots { successes: u64, shots: u64 },
 
     /// Regression weight is invalid.
-    InvalidWeight {
-        value: f64,
-    },
+    InvalidWeight { value: f64 },
 
     /// A probability/fidelity is outside [0,1].
-    InvalidProbability {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidProbability { field: &'static str, value: f64 },
 
     /// The fitted RB parameter is outside the expected physical interval.
-    InvalidDecayParameter {
-        subsystem: String,
-        value: f64,
-    },
+    InvalidDecayParameter { subsystem: String, value: f64 },
 
     /// The derived process fidelity is outside [0,1].
-    InvalidProcessFidelity {
-        subsystem: String,
-        value: f64,
-    },
+    InvalidProcessFidelity { subsystem: String, value: f64 },
 
     /// The aggregate LF could not be calculated.
     InvalidAggregateFidelity,
@@ -1095,44 +1011,28 @@ pub enum LayerFidelityError {
 
     /// A fit is at a statistical boundary and the production configuration
     /// does not allow it.
-    BoundaryFitRejected {
-        subsystem: String,
-    },
+    BoundaryFitRejected { subsystem: String },
 
     /// A fit failed to converge and production configuration does not allow
     /// the result.
-    NonConvergedFitRejected {
-        subsystem: String,
-    },
+    NonConvergedFitRejected { subsystem: String },
 
     /// The underlying canonical regression failed.
     Regression(RegressionError),
 }
 
 impl fmt::Display for LayerFidelityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { reason } => {
-                write!(
-                    formatter,
-                    "invalid Layer Fidelity configuration: {reason}"
-                )
+                write!(formatter, "invalid Layer Fidelity configuration: {reason}")
             }
 
             Self::EmptyExperiment => {
-                write!(
-                    formatter,
-                    "Layer Fidelity requires at least one layer"
-                )
+                write!(formatter, "Layer Fidelity requires at least one layer")
             }
 
-            Self::TooManyLayers {
-                requested,
-                maximum,
-            } => {
+            Self::TooManyLayers { requested, maximum } => {
                 write!(
                     formatter,
                     "Layer Fidelity requested {requested} layers; \
@@ -1140,10 +1040,7 @@ impl fmt::Display for LayerFidelityError {
                 )
             }
 
-            Self::TooManySubsystems {
-                requested,
-                maximum,
-            } => {
+            Self::TooManySubsystems { requested, maximum } => {
                 write!(
                     formatter,
                     "Layer Fidelity requested {requested} \
@@ -1152,10 +1049,7 @@ impl fmt::Display for LayerFidelityError {
             }
 
             Self::EmptyLayer { index } => {
-                write!(
-                    formatter,
-                    "Layer {index} contains no subsystems"
-                )
+                write!(formatter, "Layer {index} contains no subsystems")
             }
 
             Self::EmptySubsystemId => {
@@ -1240,10 +1134,7 @@ impl fmt::Display for LayerFidelityError {
                 write!(formatter, "shot count must be greater than zero")
             }
 
-            Self::SuccessesExceedShots {
-                successes,
-                shots,
-            } => {
+            Self::SuccessesExceedShots { successes, shots } => {
                 write!(
                     formatter,
                     "success count {successes} exceeds shot count {shots}"
@@ -1265,10 +1156,7 @@ impl fmt::Display for LayerFidelityError {
                 )
             }
 
-            Self::InvalidDecayParameter {
-                subsystem,
-                value,
-            } => {
+            Self::InvalidDecayParameter { subsystem, value } => {
                 write!(
                     formatter,
                     "subsystem '{subsystem}' has invalid decay \
@@ -1276,10 +1164,7 @@ impl fmt::Display for LayerFidelityError {
                 )
             }
 
-            Self::InvalidProcessFidelity {
-                subsystem,
-                value,
-            } => {
+            Self::InvalidProcessFidelity { subsystem, value } => {
                 write!(
                     formatter,
                     "subsystem '{subsystem}' has invalid process \
@@ -1320,10 +1205,7 @@ impl fmt::Display for LayerFidelityError {
             }
 
             Self::Regression(error) => {
-                write!(
-                    formatter,
-                    "Layer Fidelity regression failed: {error}"
-                )
+                write!(formatter, "Layer Fidelity regression failed: {error}")
             }
         }
     }
@@ -1357,9 +1239,7 @@ impl LayerFidelityAnalyzer {
     }
 
     /// Creates an analyzer with explicit configuration.
-    pub fn new(
-        config: LayerFidelityConfig,
-    ) -> Result<Self, LayerFidelityError> {
+    pub fn new(config: LayerFidelityConfig) -> Result<Self, LayerFidelityError> {
         config.validate()?;
 
         Ok(Self { config })
@@ -1382,42 +1262,30 @@ impl LayerFidelityAnalyzer {
     ) -> Result<LayerFidelityResult, LayerFidelityError> {
         self.validate_experiment(layers, experiments)?;
 
-        let mut layer_results =
-            Vec::with_capacity(layers.len());
+        let mut layer_results = Vec::with_capacity(layers.len());
 
         let mut total_two_qubit_count = 0usize;
 
         for layer in layers {
-            let mut subsystem_results = Vec::with_capacity(
-                layer.subsystems.len(),
-            );
+            let mut subsystem_results = Vec::with_capacity(layer.subsystems.len());
 
             for subsystem in &layer.subsystems {
-                let experiment = find_experiment(
-                    experiments,
-                    &subsystem.id,
-                )?;
+                let experiment = find_experiment(experiments, &subsystem.id)?;
 
-                let result =
-                    self.analyze_subsystem(experiment)?;
+                let result = self.analyze_subsystem(experiment)?;
 
                 subsystem_results.push(result);
             }
 
-            let layer_fidelity =
-                product_fidelity(&subsystem_results)?;
+            let layer_fidelity = product_fidelity(&subsystem_results)?;
 
-            let two_qubit_count =
-                layer.two_qubit_count();
+            let two_qubit_count = layer.two_qubit_count();
 
-            total_two_qubit_count = total_two_qubit_count
-                .checked_add(two_qubit_count)
-                .ok_or(
-                    LayerFidelityError::InvalidConfiguration {
-                        reason:
-                            "two-qubit operation count overflowed",
-                    },
-                )?;
+            total_two_qubit_count = total_two_qubit_count.checked_add(two_qubit_count).ok_or(
+                LayerFidelityError::InvalidConfiguration {
+                    reason: "two-qubit operation count overflowed",
+                },
+            )?;
 
             layer_results.push(LayerResult {
                 layer: layer.clone(),
@@ -1428,111 +1296,71 @@ impl LayerFidelityAnalyzer {
             });
         }
 
-        let aggregate_fidelity =
-            product_layer_fidelity(&layer_results)?;
+        let aggregate_fidelity = product_layer_fidelity(&layer_results)?;
 
-        let layer_process_error =
-            1.0 - aggregate_fidelity;
+        let layer_process_error = 1.0 - aggregate_fidelity;
 
-        let eplg_process =
-            calculate_eplg(
-                aggregate_fidelity,
-                total_two_qubit_count,
-            )?;
+        let eplg_process = calculate_eplg(aggregate_fidelity, total_two_qubit_count)?;
 
-        let eplg_average_gate =
-            eplg_process.map(|value| {
-                // For two-qubit gates:
-                //
-                // average gate error
-                //     = (d / (d + 1)) * process error
-                //     = 4 / 5 * process error.
-                4.0 / 5.0 * value
-            });
+        let eplg_average_gate = eplg_process.map(|value| {
+            // For two-qubit gates:
+            //
+            // average gate error
+            //     = (d / (d + 1)) * process error
+            //     = 4 / 5 * process error.
+            4.0 / 5.0 * value
+        });
 
         let mut warnings = Vec::new();
 
         if total_two_qubit_count == 0 {
-            warnings.push(
-                LayerFidelityWarning::NoTwoQubitGates,
-            );
+            warnings.push(LayerFidelityWarning::NoTwoQubitGates);
         } else {
-            warnings.push(
-                LayerFidelityWarning::AverageGateConversionApplied,
-            );
+            warnings.push(LayerFidelityWarning::AverageGateConversionApplied);
         }
 
         if layers.iter().any(|layer| {
-            layer.subsystems.iter().any(|subsystem| {
-                matches!(
-                    subsystem.kind,
-                    LayerSubsystemKind::OneQubit
-                )
-            })
+            layer
+                .subsystems
+                .iter()
+                .any(|subsystem| matches!(subsystem.kind, LayerSubsystemKind::OneQubit))
         }) {
-            warnings.push(
-                LayerFidelityWarning::IncludesOneQubitSubsystems,
-            );
+            warnings.push(LayerFidelityWarning::IncludesOneQubitSubsystems);
         }
 
-        warnings.push(
-            LayerFidelityWarning::SimultaneousCrosstalkInterpretation,
-        );
+        warnings.push(LayerFidelityWarning::SimultaneousCrosstalkInterpretation);
 
         for layer_result in &layer_results {
             for subsystem_result in &layer_result.subsystems {
-                let diagnostics =
-                    &subsystem_result.regression.diagnostics;
+                let diagnostics = &subsystem_result.regression.diagnostics;
 
                 if diagnostics.boundary_solution {
-                    warnings.push(
-                        LayerFidelityWarning::BoundaryFit {
-                            subsystem: subsystem_result
-                                .subsystem
-                                .id
-                                .as_str()
-                                .to_owned(),
-                        },
-                    );
+                    warnings.push(LayerFidelityWarning::BoundaryFit {
+                        subsystem: subsystem_result.subsystem.id.as_str().to_owned(),
+                    });
                 }
 
                 if !diagnostics.converged {
-                    warnings.push(
-                        LayerFidelityWarning::NonConvergedFit {
-                            subsystem: subsystem_result
-                                .subsystem
-                                .id
-                                .as_str()
-                                .to_owned(),
-                        },
-                    );
+                    warnings.push(LayerFidelityWarning::NonConvergedFit {
+                        subsystem: subsystem_result.subsystem.id.as_str().to_owned(),
+                    });
                 }
 
                 if !diagnostics.covariance_available {
-                    warnings.push(
-                        LayerFidelityWarning::UncertaintyUnavailable {
-                            subsystem: subsystem_result
-                                .subsystem
-                                .id
-                                .as_str()
-                                .to_owned(),
-                        },
-                    );
+                    warnings.push(LayerFidelityWarning::UncertaintyUnavailable {
+                        subsystem: subsystem_result.subsystem.id.as_str().to_owned(),
+                    });
                 }
             }
         }
 
         Ok(LayerFidelityResult {
-            benchmark_id:
-                LAYER_FIDELITY_ID.to_owned(),
-            schema_version:
-                LAYER_FIDELITY_SCHEMA_VERSION,
-            algorithm:
-                LAYER_FIDELITY_ALGORITHM_ID.to_owned(),
+            benchmark_id: LAYER_FIDELITY_ID.to_owned(),
+            schema_version: LAYER_FIDELITY_SCHEMA_VERSION,
+            algorithm: LAYER_FIDELITY_ALGORITHM_ID.to_owned(),
             layer_count: layers.len(),
             subsystem_count: experiments.len(),
-            two_qubit_gate_count:
-                total_two_qubit_count,
+            two_qubit_gate_count: total_two_qubit_count,
             layers: layer_results,
             layer_fidelity: aggregate_fidelity,
             layer_process_error,
@@ -1554,131 +1382,71 @@ impl LayerFidelityAnalyzer {
             .map(LayerRbObservation::as_regression_observation)
             .collect::<Result<Vec<_>, _>>()?;
 
-        let regression =
-            fit_exponential_decay(&regression_observations)?;
+        let regression = fit_exponential_decay(&regression_observations)?;
 
-        let alpha =
-            regression.decay_parameter.value;
+        let alpha = regression.decay_parameter.value;
 
         if !alpha.is_finite()
-            || !(-UNIT_INTERVAL_EPSILON..=1.0
-                + UNIT_INTERVAL_EPSILON)
-                .contains(&alpha)
+            || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&alpha)
         {
-            return Err(
-                LayerFidelityError::InvalidDecayParameter {
-                    subsystem: experiment
-                        .subsystem
-                        .id
-                        .as_str()
-                        .to_owned(),
-                    value: alpha,
-                },
-            );
+            return Err(LayerFidelityError::InvalidDecayParameter {
+                subsystem: experiment.subsystem.id.as_str().to_owned(),
+                value: alpha,
+            });
         }
 
-        if regression.diagnostics.boundary_solution
-            && !self.config.allow_boundary_fits
-        {
-            return Err(
-                LayerFidelityError::BoundaryFitRejected {
-                    subsystem: experiment
-                        .subsystem
-                        .id
-                        .as_str()
-                        .to_owned(),
-                },
-            );
+        if regression.diagnostics.boundary_solution && !self.config.allow_boundary_fits {
+            return Err(LayerFidelityError::BoundaryFitRejected {
+                subsystem: experiment.subsystem.id.as_str().to_owned(),
+            });
         }
 
-        if !regression.diagnostics.converged
-            && !self.config.allow_non_converged_fits
-        {
-            return Err(
-                LayerFidelityError::NonConvergedFitRejected {
-                    subsystem: experiment
-                        .subsystem
-                        .id
-                        .as_str()
-                        .to_owned(),
-                },
-            );
+        if !regression.diagnostics.converged && !self.config.allow_non_converged_fits {
+            return Err(LayerFidelityError::NonConvergedFitRejected {
+                subsystem: experiment.subsystem.id.as_str().to_owned(),
+            });
         }
 
-        let alpha =
-            alpha.clamp(0.0, 1.0);
+        let alpha = alpha.clamp(0.0, 1.0);
 
-        let dimension =
-            experiment.subsystem.kind.dimension()
-                as f64;
+        let dimension = experiment.subsystem.kind.dimension() as f64;
 
-        let rb_error_rate =
-            ((dimension - 1.0) / dimension)
-                * (1.0 - alpha);
+        let rb_error_rate = ((dimension - 1.0) / dimension) * (1.0 - alpha);
 
         if !rb_error_rate.is_finite()
-            || !(-UNIT_INTERVAL_EPSILON
-                ..=1.0 + UNIT_INTERVAL_EPSILON)
-                .contains(&rb_error_rate)
+            || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&rb_error_rate)
         {
-            return Err(
-                LayerFidelityError::InvalidProcessFidelity {
-                    subsystem: experiment
-                        .subsystem
-                        .id
-                        .as_str()
-                        .to_owned(),
-                    value: rb_error_rate,
-                },
-            );
+            return Err(LayerFidelityError::InvalidProcessFidelity {
+                subsystem: experiment.subsystem.id.as_str().to_owned(),
+                value: rb_error_rate,
+            });
         }
 
         let process_fidelity =
-            1.0 - ((dimension * dimension - 1.0)
-                / (dimension * dimension))
-                * (1.0 - alpha);
+            1.0 - ((dimension * dimension - 1.0) / (dimension * dimension)) * (1.0 - alpha);
 
         if !process_fidelity.is_finite()
-            || !(-UNIT_INTERVAL_EPSILON
-                ..=1.0 + UNIT_INTERVAL_EPSILON)
-                .contains(&process_fidelity)
+            || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&process_fidelity)
         {
-            return Err(
-                LayerFidelityError::InvalidProcessFidelity {
-                    subsystem: experiment
-                        .subsystem
-                        .id
-                        .as_str()
-                        .to_owned(),
-                    value: process_fidelity,
-                },
-            );
+            return Err(LayerFidelityError::InvalidProcessFidelity {
+                subsystem: experiment.subsystem.id.as_str().to_owned(),
+                value: process_fidelity,
+            });
         }
 
-        let process_fidelity =
-            process_fidelity.clamp(0.0, 1.0);
+        let process_fidelity = process_fidelity.clamp(0.0, 1.0);
 
-        let (
-            process_lower,
-            process_upper,
-        ) = process_fidelity_bounds(
-            &regression,
-            dimension,
-        );
+        let (process_lower, process_upper) = process_fidelity_bounds(&regression, dimension);
 
         Ok(SubsystemFidelityResult {
             subsystem: experiment.subsystem.clone(),
             observations: experiment.observations.len(),
             decay_parameter: alpha,
-            decay_parameter_lower:
-                regression.decay_parameter.lower,
-            decay_parameter_upper:
-                regression.decay_parameter.upper,
+            decay_parameter_lower: regression.decay_parameter.lower,
+            decay_parameter_upper: regression.decay_parameter.upper,
             process_fidelity,
-            process_fidelity_lower:
-                process_lower,
-            process_fidelity_upper:
-                process_upper,
+            process_fidelity_lower: process_lower,
+            process_fidelity_upper: process_upper,
             rb_error_rate,
             regression,
         })
@@ -1690,46 +1458,34 @@ impl LayerFidelityAnalyzer {
         experiments: &[LayerSubsystemExperiment],
     ) -> Result<(), LayerFidelityError> {
         if layers.is_empty() {
-            return Err(
-                LayerFidelityError::EmptyExperiment
-            );
+            return Err(LayerFidelityError::EmptyExperiment);
         }
 
         if layers.len() > self.config.max_layers {
-            return Err(
-                LayerFidelityError::TooManyLayers {
-                    requested: layers.len(),
-                    maximum: self.config.max_layers,
-                },
-            );
+            return Err(LayerFidelityError::TooManyLayers {
+                requested: layers.len(),
+                maximum: self.config.max_layers,
+            });
         }
 
         if experiments.is_empty() {
-            return Err(
-                LayerFidelityError::EmptyExperiment
-            );
+            return Err(LayerFidelityError::EmptyExperiment);
         }
 
         if experiments.len() > self.config.max_subsystems {
-            return Err(
-                LayerFidelityError::TooManySubsystems {
-                    requested: experiments.len(),
-                    maximum: self.config.max_subsystems,
-                },
-            );
+            return Err(LayerFidelityError::TooManySubsystems {
+                requested: experiments.len(),
+                maximum: self.config.max_subsystems,
+            });
         }
 
-        let mut expected_ids =
-            Vec::<String>::new();
+        let mut expected_ids = Vec::<String>::new();
 
         for layer in layers {
             for subsystem in &layer.subsystems {
-                let id =
-                    subsystem.id.as_str().to_owned();
+                let id = subsystem.id.as_str().to_owned();
 
-                if expected_ids.iter().any(|existing| {
-                    existing == &id
-                }) {
+                if expected_ids.iter().any(|existing| existing == &id) {
                     continue;
                 }
 
@@ -1738,76 +1494,47 @@ impl LayerFidelityAnalyzer {
         }
 
         for experiment in experiments {
-            if !expected_ids.iter().any(|id| {
-                id == experiment.subsystem.id.as_str()
-            }) {
-                return Err(
-                    LayerFidelityError::InvalidConfiguration {
-                        reason:
-                            "an experiment was supplied for a \
+            if !expected_ids
+                .iter()
+                .any(|id| id == experiment.subsystem.id.as_str())
+            {
+                return Err(LayerFidelityError::InvalidConfiguration {
+                    reason: "an experiment was supplied for a \
                              subsystem that is not present in \
                              the layer specification",
-                    },
-                );
+                });
             }
 
-            if experiment.observations.len()
-                < MIN_OBSERVATIONS_PER_SUBSYSTEM
-            {
-                return Err(
-                    LayerFidelityError::InsufficientObservations {
-                        subsystem: experiment
-                            .subsystem
-                            .id
-                            .as_str()
-                            .to_owned(),
-                        observations:
-                            experiment.observations.len(),
-                        minimum:
-                            MIN_OBSERVATIONS_PER_SUBSYSTEM,
-                    },
-                );
+            if experiment.observations.len() < MIN_OBSERVATIONS_PER_SUBSYSTEM {
+                return Err(LayerFidelityError::InsufficientObservations {
+                    subsystem: experiment.subsystem.id.as_str().to_owned(),
+                    observations: experiment.observations.len(),
+                    minimum: MIN_OBSERVATIONS_PER_SUBSYSTEM,
+                });
             }
 
-            if experiment.observations.len()
-                > self.config.max_observations_per_subsystem
-            {
-                return Err(
-                    LayerFidelityError::TooManyObservations {
-                        subsystem: experiment
-                            .subsystem
-                            .id
-                            .as_str()
-                            .to_owned(),
-                        observations:
-                            experiment.observations.len(),
-                        maximum: self
-                            .config
-                            .max_observations_per_subsystem,
-                    },
-                );
+            if experiment.observations.len() > self.config.max_observations_per_subsystem {
+                return Err(LayerFidelityError::TooManyObservations {
+                    subsystem: experiment.subsystem.id.as_str().to_owned(),
+                    observations: experiment.observations.len(),
+                    maximum: self.config.max_observations_per_subsystem,
+                });
             }
         }
 
         for layer in layers {
-            validate_layer_subsystems(
-                &layer.subsystems,
-                layer.index,
-            )?;
+            validate_layer_subsystems(&layer.subsystems, layer.index)?;
         }
 
         for expected_id in &expected_ids {
-            if !experiments.iter().any(|experiment| {
-                experiment.subsystem.id.as_str()
-                    == expected_id
-            }) {
-                return Err(
-                    LayerFidelityError::InvalidConfiguration {
-                        reason:
-                            "a layer subsystem is missing its \
+            if !experiments
+                .iter()
+                .any(|experiment| experiment.subsystem.id.as_str() == expected_id)
+            {
+                return Err(LayerFidelityError::InvalidConfiguration {
+                    reason: "a layer subsystem is missing its \
                              direct-RB observations",
-                    },
-                );
+                });
             }
         }
 
@@ -1828,35 +1555,25 @@ fn process_fidelity_bounds(
     regression: &RegressionFit,
     dimension: f64,
 ) -> (Option<f64>, Option<f64>) {
-    let coefficient =
-        (dimension * dimension - 1.0)
-            / (dimension * dimension);
+    let coefficient = (dimension * dimension - 1.0) / (dimension * dimension);
 
-    let lower =
-        regression.decay_parameter.lower
-            .map(|alpha| {
-                (1.0 - coefficient * (1.0 - alpha))
-                    .clamp(0.0, 1.0)
-            });
+    let lower = regression
+        .decay_parameter
+        .lower
+        .map(|alpha| (1.0 - coefficient * (1.0 - alpha)).clamp(0.0, 1.0));
 
-    let upper =
-        regression.decay_parameter.upper
-            .map(|alpha| {
-                (1.0 - coefficient * (1.0 - alpha))
-                    .clamp(0.0, 1.0)
-            });
+    let upper = regression
+        .decay_parameter
+        .upper
+        .map(|alpha| (1.0 - coefficient * (1.0 - alpha)).clamp(0.0, 1.0));
 
     (lower, upper)
 }
 
 /// Calculates the product of subsystem fidelities.
-fn product_fidelity(
-    results: &[SubsystemFidelityResult],
-) -> Result<f64, LayerFidelityError> {
+fn product_fidelity(results: &[SubsystemFidelityResult]) -> Result<f64, LayerFidelityError> {
     if results.is_empty() {
-        return Err(
-            LayerFidelityError::InvalidAggregateFidelity
-        );
+        return Err(LayerFidelityError::InvalidAggregateFidelity);
     }
 
     let mut product = 1.0_f64;
@@ -1865,9 +1582,7 @@ fn product_fidelity(
         product *= result.process_fidelity;
 
         if !product.is_finite() {
-            return Err(
-                LayerFidelityError::InvalidAggregateFidelity
-            );
+            return Err(LayerFidelityError::InvalidAggregateFidelity);
         }
     }
 
@@ -1875,13 +1590,9 @@ fn product_fidelity(
 }
 
 /// Calculates aggregate Layer Fidelity from all layers.
-fn product_layer_fidelity(
-    layers: &[LayerResult],
-) -> Result<f64, LayerFidelityError> {
+fn product_layer_fidelity(layers: &[LayerResult]) -> Result<f64, LayerFidelityError> {
     if layers.is_empty() {
-        return Err(
-            LayerFidelityError::InvalidAggregateFidelity
-        );
+        return Err(LayerFidelityError::InvalidAggregateFidelity);
     }
 
     let mut product = 1.0_f64;
@@ -1890,9 +1601,7 @@ fn product_layer_fidelity(
         product *= layer.layer_fidelity;
 
         if !product.is_finite() {
-            return Err(
-                LayerFidelityError::InvalidAggregateFidelity
-            );
+            return Err(LayerFidelityError::InvalidAggregateFidelity);
         }
     }
 
@@ -1912,47 +1621,27 @@ fn calculate_eplg(
         return Ok(None);
     }
 
-    if !layer_fidelity.is_finite()
-        || !(0.0..=1.0).contains(&layer_fidelity)
-    {
-        return Err(
-            LayerFidelityError::InvalidAggregateFidelity
-        );
+    if !layer_fidelity.is_finite() || !(0.0..=1.0).contains(&layer_fidelity) {
+        return Err(LayerFidelityError::InvalidAggregateFidelity);
     }
 
-    let exponent =
-        1.0 / two_qubit_count as f64;
+    let exponent = 1.0 / two_qubit_count as f64;
 
-    let root =
-        layer_fidelity.powf(exponent);
+    let root = layer_fidelity.powf(exponent);
 
     if !root.is_finite() {
-        return Err(
-            LayerFidelityError::EplgUndefined
-        );
+        return Err(LayerFidelityError::EplgUndefined);
     }
 
-    let eplg =
-        (1.0 - root).clamp(0.0, 1.0);
+    let eplg = (1.0 - root).clamp(0.0, 1.0);
 
     Ok(Some(eplg))
 }
 
 /// Validates a unit-interval value.
-fn validate_unit_interval(
-    value: f64,
-    field: &'static str,
-) -> Result<(), LayerFidelityError> {
-    if !value.is_finite()
-        || value < -UNIT_INTERVAL_EPSILON
-        || value > 1.0 + UNIT_INTERVAL_EPSILON
-    {
-        return Err(
-            LayerFidelityError::InvalidProbability {
-                field,
-                value,
-            },
-        );
+fn validate_unit_interval(value: f64, field: &'static str) -> Result<(), LayerFidelityError> {
+    if !value.is_finite() || value < -UNIT_INTERVAL_EPSILON || value > 1.0 + UNIT_INTERVAL_EPSILON {
+        return Err(LayerFidelityError::InvalidProbability { field, value });
     }
 
     Ok(())
@@ -1962,21 +1651,16 @@ fn validate_unit_interval(
 fn validate_subsystem_observations(
     observations: &[LayerRbObservation],
 ) -> Result<(), LayerFidelityError> {
-    if observations.len()
-        < MIN_OBSERVATIONS_PER_SUBSYSTEM
-    {
-        return Err(
-            LayerFidelityError::InsufficientObservations {
-                subsystem: "unknown".to_owned(),
-                observations: observations.len(),
-                minimum: MIN_OBSERVATIONS_PER_SUBSYSTEM,
-            },
-        );
+    if observations.len() < MIN_OBSERVATIONS_PER_SUBSYSTEM {
+        return Err(LayerFidelityError::InsufficientObservations {
+            subsystem: "unknown".to_owned(),
+            observations: observations.len(),
+            minimum: MIN_OBSERVATIONS_PER_SUBSYSTEM,
+        });
     }
 
     for observation in observations {
-        let _ =
-            observation.survival_probability()?;
+        let _ = observation.survival_probability()?;
     }
 
     Ok(())
@@ -1988,33 +1672,21 @@ fn validate_layer_subsystems(
     layer_index: usize,
 ) -> Result<(), LayerFidelityError> {
     if subsystems.is_empty() {
-        return Err(
-            LayerFidelityError::EmptyLayer {
-                index: layer_index,
-            },
-        );
+        return Err(LayerFidelityError::EmptyLayer { index: layer_index });
     }
 
     for first_index in 0..subsystems.len() {
-        for second_index in
-            (first_index + 1)..subsystems.len()
-        {
-            let first =
-                &subsystems[first_index];
+        for second_index in (first_index + 1)..subsystems.len() {
+            let first = &subsystems[first_index];
 
-            let second =
-                &subsystems[second_index];
+            let second = &subsystems[second_index];
 
-            if first.qubits.overlaps(
-                &second.qubits,
-            ) {
-                return Err(
-                    LayerFidelityError::OverlappingSubsystems {
-                        layer: layer_index,
-                        first: first.id.as_str().to_owned(),
-                        second: second.id.as_str().to_owned(),
-                    },
-                );
+            if first.qubits.overlaps(&second.qubits) {
+                return Err(LayerFidelityError::OverlappingSubsystems {
+                    layer: layer_index,
+                    first: first.id.as_str().to_owned(),
+                    second: second.id.as_str().to_owned(),
+                });
             }
         }
     }
@@ -2029,16 +1701,11 @@ fn find_experiment<'a>(
 ) -> Result<&'a LayerSubsystemExperiment, LayerFidelityError> {
     experiments
         .iter()
-        .find(|experiment| {
-            &experiment.subsystem.id == id
-        })
-        .ok_or(
-            LayerFidelityError::InvalidConfiguration {
-                reason:
-                    "layer subsystem has no corresponding \
+        .find(|experiment| &experiment.subsystem.id == id)
+        .ok_or(LayerFidelityError::InvalidConfiguration {
+            reason: "layer subsystem has no corresponding \
                      direct-RB experiment",
-            },
-        )
+        })
 }
 
 // ============================================================================
@@ -2050,8 +1717,7 @@ pub fn analyze_layer_fidelity(
     layers: &[LayerSpec],
     experiments: &[LayerSubsystemExperiment],
 ) -> Result<LayerFidelityResult, LayerFidelityError> {
-    LayerFidelityAnalyzer::production()?
-        .analyze(layers, experiments)
+    LayerFidelityAnalyzer::production()?.analyze(layers, experiments)
 }
 
 // ============================================================================
@@ -2062,159 +1728,75 @@ pub fn analyze_layer_fidelity(
 mod tests {
     use super::*;
 
-    fn subsystem(
-        id: &str,
-        kind: LayerSubsystemKind,
-        qubits: Vec<usize>,
-    ) -> LayerSubsystem {
-        LayerSubsystem::new(
-            LayerSubsystemId::new(id).unwrap(),
-            kind,
-            qubits,
-        )
-        .unwrap()
+    fn subsystem(id: &str, kind: LayerSubsystemKind, qubits: Vec<usize>) -> LayerSubsystem {
+        LayerSubsystem::new(LayerSubsystemId::new(id).unwrap(), kind, qubits).unwrap()
     }
 
-    fn synthetic_observations(
-        alpha: f64,
-    ) -> Vec<LayerRbObservation> {
+    fn synthetic_observations(alpha: f64) -> Vec<LayerRbObservation> {
         let amplitude = 0.45;
         let offset = 0.50;
 
         [1_u64, 2, 4, 8, 16, 32]
             .iter()
             .map(|length| {
-                let probability =
-                    amplitude
-                        * alpha.powf(*length as f64)
-                        + offset;
+                let probability = amplitude * alpha.powf(*length as f64) + offset;
 
                 let shots = 100_000_u64;
 
-                let successes =
-                    (probability * shots as f64)
-                        .round() as u64;
+                let successes = (probability * shots as f64).round() as u64;
 
-                LayerRbObservation::new(
-                    *length,
-                    successes,
-                    shots,
-                )
-                .unwrap()
+                LayerRbObservation::new(*length, successes, shots).unwrap()
             })
             .collect()
     }
 
     #[test]
     fn two_qubit_dimension_is_four() {
-        assert_eq!(
-            LayerSubsystemKind::TwoQubit.dimension(),
-            4
-        );
+        assert_eq!(LayerSubsystemKind::TwoQubit.dimension(), 4);
     }
 
     #[test]
     fn one_qubit_dimension_is_two() {
-        assert_eq!(
-            LayerSubsystemKind::OneQubit.dimension(),
-            2
-        );
+        assert_eq!(LayerSubsystemKind::OneQubit.dimension(), 2);
     }
 
     #[test]
     fn simultaneous_subsystems_must_be_disjoint() {
-        let first =
-            subsystem(
-                "q0_q1",
-                LayerSubsystemKind::TwoQubit,
-                vec![0, 1],
-            );
+        let first = subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1]);
 
-        let second =
-            subsystem(
-                "q1_q2",
-                LayerSubsystemKind::TwoQubit,
-                vec![1, 2],
-            );
+        let second = subsystem("q1_q2", LayerSubsystemKind::TwoQubit, vec![1, 2]);
 
-        let result =
-            LayerSpec::new(
-                0,
-                vec![first, second],
-            );
+        let result = LayerSpec::new(0, vec![first, second]);
 
         assert!(matches!(
             result,
-            Err(
-                LayerFidelityError::OverlappingSubsystems {
-                    ..
-                }
-            )
+            Err(LayerFidelityError::OverlappingSubsystems { .. })
         ));
     }
 
     #[test]
     fn simultaneous_subsystems_can_be_disjoint() {
-        let first =
-            subsystem(
-                "q0_q1",
-                LayerSubsystemKind::TwoQubit,
-                vec![0, 1],
-            );
+        let first = subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1]);
 
-        let second =
-            subsystem(
-                "q2_q3",
-                LayerSubsystemKind::TwoQubit,
-                vec![2, 3],
-            );
+        let second = subsystem("q2_q3", LayerSubsystemKind::TwoQubit, vec![2, 3]);
 
-        let layer =
-            LayerSpec::new(
-                0,
-                vec![first, second],
-            )
-            .unwrap();
+        let layer = LayerSpec::new(0, vec![first, second]).unwrap();
 
-        assert_eq!(
-            layer.two_qubit_count(),
-            2
-        );
+        assert_eq!(layer.two_qubit_count(), 2);
     }
 
     #[test]
     fn survival_probability_is_correct() {
-        let observation =
-            LayerRbObservation::new(
-                10,
-                750,
-                1_000,
-            )
-            .unwrap();
+        let observation = LayerRbObservation::new(10, 750, 1_000).unwrap();
 
-        assert!(
-            (observation
-                .survival_probability()
-                .unwrap()
-                - 0.75)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((observation.survival_probability().unwrap() - 0.75).abs() < 1.0e-12);
     }
 
     #[test]
     fn successes_cannot_exceed_shots() {
         assert!(matches!(
-            LayerRbObservation::new(
-                10,
-                1_001,
-                1_000
-            ),
-            Err(
-                LayerFidelityError::SuccessesExceedShots {
-                    ..
-                }
-            )
+            LayerRbObservation::new(10, 1_001, 1_000),
+            Err(LayerFidelityError::SuccessesExceedShots { .. })
         ));
     }
 
@@ -2224,108 +1806,57 @@ mod tests {
         let dimension = 4.0;
 
         let fidelity =
-            1.0
-                - ((dimension * dimension - 1.0)
-                    / (dimension * dimension))
-                    * (1.0 - alpha);
+            1.0 - ((dimension * dimension - 1.0) / (dimension * dimension)) * (1.0 - alpha);
 
-        let expected =
-            (1.0 + 15.0 * alpha) / 16.0;
+        let expected = (1.0 + 15.0 * alpha) / 16.0;
 
-        assert!(
-            (fidelity - expected).abs()
-                < 1.0e-12
-        );
+        assert!((fidelity - expected).abs() < 1.0e-12);
     }
 
     #[test]
     fn analyzer_recovers_synthetic_two_qubit_fidelity() {
-        let subsystem =
-            subsystem(
-                "q0_q1",
-                LayerSubsystemKind::TwoQubit,
-                vec![0, 1],
-            );
+        let subsystem = subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1]);
 
         let experiment =
-            LayerSubsystemExperiment::new(
-                subsystem.clone(),
-                synthetic_observations(0.98),
-            )
-            .unwrap();
+            LayerSubsystemExperiment::new(subsystem.clone(), synthetic_observations(0.98)).unwrap();
 
-        let layer =
-            LayerSpec::new(
-                0,
-                vec![subsystem],
-            )
-            .unwrap();
+        let layer = LayerSpec::new(0, vec![subsystem]).unwrap();
 
-        let analyzer =
-            LayerFidelityAnalyzer::new(
-                LayerFidelityConfig {
-                    allow_boundary_fits: true,
-                    allow_non_converged_fits: true,
-                    ..LayerFidelityConfig::default()
-                },
-            )
-            .unwrap();
+        let analyzer = LayerFidelityAnalyzer::new(LayerFidelityConfig {
+            allow_boundary_fits: true,
+            allow_non_converged_fits: true,
+            ..LayerFidelityConfig::default()
+        })
+        .unwrap();
 
-        let result =
-            analyzer
-                .analyze(
-                    &[layer],
-                    &[experiment],
-                )
-                .unwrap();
+        let result = analyzer.analyze(&[layer], &[experiment]).unwrap();
 
-        let expected =
-            (1.0 + 15.0 * 0.98) / 16.0;
+        let expected = (1.0 + 15.0 * 0.98) / 16.0;
 
         assert!(
-            (result.layer_fidelity - expected).abs()
-                < 0.01,
+            (result.layer_fidelity - expected).abs() < 0.01,
             "LF={} expected={}",
             result.layer_fidelity,
             expected
         );
 
-        assert_eq!(
-            result.two_qubit_gate_count,
-            1
-        );
+        assert_eq!(result.two_qubit_gate_count, 1);
 
-        assert!(
-            result.eplg_process.is_some()
-        );
+        assert!(result.eplg_process.is_some());
 
-        assert!(
-            result.eplg_average_gate.is_some()
-        );
+        assert!(result.eplg_average_gate.is_some());
     }
 
     #[test]
     fn eplg_is_zero_for_perfect_fidelity() {
-        let eplg =
-            calculate_eplg(
-                1.0,
-                99,
-            )
-            .unwrap()
-            .unwrap();
+        let eplg = calculate_eplg(1.0, 99).unwrap().unwrap();
 
         assert_eq!(eplg, 0.0);
     }
 
     #[test]
     fn eplg_is_one_for_zero_fidelity() {
-        let eplg =
-            calculate_eplg(
-                0.0,
-                99,
-            )
-            .unwrap()
-            .unwrap();
+        let eplg = calculate_eplg(0.0, 99).unwrap().unwrap();
 
         assert_eq!(eplg, 1.0);
     }
@@ -2335,185 +1866,92 @@ mod tests {
         let lf = 0.81;
         let n = 9;
 
-        let expected =
-            1.0
-                - lf.powf(1.0 / n as f64);
+        let expected = 1.0 - lf.powf(1.0 / n as f64);
 
-        let actual =
-            calculate_eplg(lf, n)
-                .unwrap()
-                .unwrap();
+        let actual = calculate_eplg(lf, n).unwrap().unwrap();
 
-        assert!(
-            (actual - expected).abs()
-                < 1.0e-12
-        );
+        assert!((actual - expected).abs() < 1.0e-12);
     }
 
     #[test]
     fn no_eplg_without_two_qubit_gates() {
-        assert_eq!(
-            calculate_eplg(0.99, 0)
-                .unwrap(),
-            None
-        );
+        assert_eq!(calculate_eplg(0.99, 0).unwrap(), None);
     }
 
     #[test]
     fn repeated_analysis_is_deterministic() {
-        let subsystem =
-            subsystem(
-                "q0_q1",
-                LayerSubsystemKind::TwoQubit,
-                vec![0, 1],
-            );
+        let subsystem = subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1]);
 
         let experiment =
-            LayerSubsystemExperiment::new(
-                subsystem.clone(),
-                synthetic_observations(0.99),
-            )
+            LayerSubsystemExperiment::new(subsystem.clone(), synthetic_observations(0.99)).unwrap();
+
+        let layer = LayerSpec::new(0, vec![subsystem]).unwrap();
+
+        let analyzer = LayerFidelityAnalyzer::new(LayerFidelityConfig {
+            allow_boundary_fits: true,
+            allow_non_converged_fits: true,
+            ..LayerFidelityConfig::default()
+        })
+        .unwrap();
+
+        let first = analyzer
+            .analyze(&[layer.clone()], &[experiment.clone()])
             .unwrap();
 
-        let layer =
-            LayerSpec::new(
-                0,
-                vec![subsystem],
-            )
-            .unwrap();
+        let second = analyzer.analyze(&[layer], &[experiment]).unwrap();
 
-        let analyzer =
-            LayerFidelityAnalyzer::new(
-                LayerFidelityConfig {
-                    allow_boundary_fits: true,
-                    allow_non_converged_fits: true,
-                    ..LayerFidelityConfig::default()
-                },
-            )
-            .unwrap();
+        assert_eq!(first.layer_fidelity, second.layer_fidelity);
 
-        let first =
-            analyzer
-                .analyze(
-                    &[layer.clone()],
-                    &[experiment.clone()],
-                )
-                .unwrap();
-
-        let second =
-            analyzer
-                .analyze(
-                    &[layer],
-                    &[experiment],
-                )
-                .unwrap();
-
-        assert_eq!(
-            first.layer_fidelity,
-            second.layer_fidelity
-        );
-
-        assert_eq!(
-            first.eplg_process,
-            second.eplg_process
-        );
+        assert_eq!(first.eplg_process, second.eplg_process);
     }
 
     #[test]
     fn missing_subsystem_experiment_is_rejected() {
-        let layer =
-            LayerSpec::new(
-                0,
-                vec![
-                    subsystem(
-                        "q0_q1",
-                        LayerSubsystemKind::TwoQubit,
-                        vec![0, 1],
-                    ),
-                ],
-            )
-            .unwrap();
+        let layer = LayerSpec::new(
+            0,
+            vec![subsystem("q0_q1", LayerSubsystemKind::TwoQubit, vec![0, 1])],
+        )
+        .unwrap();
 
-        let analyzer =
-            LayerFidelityAnalyzer::production()
-                .unwrap();
+        let analyzer = LayerFidelityAnalyzer::production().unwrap();
 
-        let result =
-            analyzer.analyze(
-                &[layer],
-                &[],
-            );
+        let result = analyzer.analyze(&[layer], &[]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn one_qubit_eplg_is_not_falsely_reported_as_two_qubit_eplg() {
-        let subsystem =
-            subsystem(
-                "q0",
-                LayerSubsystemKind::OneQubit,
-                vec![0],
-            );
+        let subsystem = subsystem("q0", LayerSubsystemKind::OneQubit, vec![0]);
 
         let experiment =
-            LayerSubsystemExperiment::new(
-                subsystem.clone(),
-                synthetic_observations(0.99),
-            )
-            .unwrap();
+            LayerSubsystemExperiment::new(subsystem.clone(), synthetic_observations(0.99)).unwrap();
 
-        let layer =
-            LayerSpec::new(
-                0,
-                vec![subsystem],
-            )
-            .unwrap();
+        let layer = LayerSpec::new(0, vec![subsystem]).unwrap();
 
-        let analyzer =
-            LayerFidelityAnalyzer::new(
-                LayerFidelityConfig {
-                    allow_boundary_fits: true,
-                    allow_non_converged_fits: true,
-                    ..LayerFidelityConfig::default()
-                },
-            )
-            .unwrap();
+        let analyzer = LayerFidelityAnalyzer::new(LayerFidelityConfig {
+            allow_boundary_fits: true,
+            allow_non_converged_fits: true,
+            ..LayerFidelityConfig::default()
+        })
+        .unwrap();
 
-        let result =
-            analyzer
-                .analyze(
-                    &[layer],
-                    &[experiment],
-                )
-                .unwrap();
+        let result = analyzer.analyze(&[layer], &[experiment]).unwrap();
 
-        assert_eq!(
-            result.two_qubit_gate_count,
-            0
-        );
+        assert_eq!(result.two_qubit_gate_count, 0);
 
-        assert_eq!(
-            result.eplg_process,
-            None
-        );
+        assert_eq!(result.eplg_process, None);
 
-        assert_eq!(
-            result.eplg_average_gate,
-            None
-        );
+        assert_eq!(result.eplg_average_gate, None);
     }
 
     #[test]
     fn subsystem_id_validation_rejects_invalid_characters() {
-        let result =
-            LayerSubsystemId::new("q0 q1");
+        let result = LayerSubsystemId::new("q0 q1");
 
         assert!(matches!(
             result,
-            Err(
-                LayerFidelityError::InvalidSubsystemId
-            )
+            Err(LayerFidelityError::InvalidSubsystemId)
         ));
     }
 }

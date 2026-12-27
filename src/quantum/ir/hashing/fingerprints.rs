@@ -304,31 +304,12 @@
 use std::fmt;
 
 use super::super::hash::{
-    hash_bytes,
-    hash_ir,
-    hash_operation_id,
-    hash_physical_qubit_id,
-    hash_program_id,
-    hash_qubit_id,
-    HashDomain,
-    HashError,
-    IrHash,
-    HASH_ALGORITHM,
-    HASH_SCHEMA_VERSION,
+    hash_bytes, hash_ir, hash_operation_id, hash_physical_qubit_id, hash_program_id, hash_qubit_id,
+    HashDomain, HashError, IrHash, HASH_ALGORITHM, HASH_SCHEMA_VERSION,
 };
-use super::super::identity::{
-    OperationId,
-    ProgramId,
-};
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
-use super::super::serialization::{
-    serialize,
-    IrEncode,
-    SerializationError,
-};
+use super::super::identity::{OperationId, ProgramId};
+use super::super::qubit::{PhysicalQubitId, QubitId};
+use super::super::serialization::{serialize, IrEncode, SerializationError};
 
 // =============================================================================
 // Fingerprint schema
@@ -474,10 +455,7 @@ impl FingerprintDomain {
 }
 
 impl fmt::Display for FingerprintDomain {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.name())
     }
 }
@@ -521,10 +499,7 @@ pub enum FingerprintError {
 }
 
 impl fmt::Display for FingerprintError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialization(error) => {
                 write!(
@@ -541,9 +516,7 @@ impl fmt::Display for FingerprintError {
             }
 
             Self::InvalidFormat => {
-                formatter.write_str(
-                    "invalid Zamani Quantum IR fingerprint format",
-                )
+                formatter.write_str("invalid Zamani Quantum IR fingerprint format")
             }
 
             Self::UnsupportedSchema { found } => {
@@ -646,10 +619,7 @@ impl Fingerprint {
     /// This constructor is useful when integrating with another IR hashing
     /// operation that already uses the canonical `quantum::ir::hash` module.
     #[must_use]
-    pub const fn new(
-        domain: FingerprintDomain,
-        hash: IrHash,
-    ) -> Self {
+    pub const fn new(domain: FingerprintDomain, hash: IrHash) -> Self {
         Self { domain, hash }
     }
 
@@ -746,9 +716,7 @@ impl Fingerprint {
             .ok_or(FingerprintError::InvalidFormat)?;
 
         if schema != FINGERPRINT_SCHEMA_VERSION {
-            return Err(FingerprintError::UnsupportedSchema {
-                found: schema,
-            });
+            return Err(FingerprintError::UnsupportedSchema { found: schema });
         }
 
         let algorithm = algorithm
@@ -756,9 +724,7 @@ impl Fingerprint {
             .ok_or(FingerprintError::InvalidFormat)?;
 
         if algorithm != HASH_ALGORITHM.id() {
-            return Err(FingerprintError::UnsupportedAlgorithm {
-                found: algorithm,
-            });
+            return Err(FingerprintError::UnsupportedAlgorithm { found: algorithm });
         }
 
         let domain = domain
@@ -775,10 +741,7 @@ impl Fingerprint {
 }
 
 impl fmt::Debug for Fingerprint {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Fingerprint")
             .field("domain", &self.domain)
@@ -788,10 +751,7 @@ impl fmt::Debug for Fingerprint {
 }
 
 impl fmt::Display for Fingerprint {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.to_string())
     }
 }
@@ -816,9 +776,7 @@ impl fmt::Display for Fingerprint {
 /// # Errors
 ///
 /// Serialization errors are returned without modification.
-pub fn fingerprint<T>(
-    value: &T,
-) -> Result<Fingerprint, FingerprintError>
+pub fn fingerprint<T>(value: &T) -> Result<Fingerprint, FingerprintError>
 where
     T: IrEncode,
 {
@@ -844,10 +802,7 @@ where
 {
     let serialized = serialize(value)?;
 
-    let hash = hash_bytes(
-        domain.hash_domain(),
-        serialized.as_bytes(),
-    );
+    let hash = hash_bytes(domain.hash_domain(), serialized.as_bytes());
 
     Ok(Fingerprint::new(domain, hash))
 }
@@ -866,10 +821,7 @@ pub fn fingerprint_canonical_bytes(
     domain: FingerprintDomain,
     canonical_bytes: &[u8],
 ) -> Fingerprint {
-    Fingerprint::new(
-        domain,
-        hash_bytes(domain.hash_domain(), canonical_bytes),
-    )
+    Fingerprint::new(domain, hash_bytes(domain.hash_domain(), canonical_bytes))
 }
 
 // =============================================================================
@@ -884,13 +836,8 @@ pub fn fingerprint_canonical_bytes(
 /// The result is an identity fingerprint, NOT a content fingerprint of a
 /// serialized qubit object.
 #[must_use]
-pub fn fingerprint_qubit(
-    qubit: QubitId,
-) -> Fingerprint {
-    Fingerprint::new(
-        FingerprintDomain::LogicalQubit,
-        hash_qubit_id(qubit),
-    )
+pub fn fingerprint_qubit(qubit: QubitId) -> Fingerprint {
+    Fingerprint::new(FingerprintDomain::LogicalQubit, hash_qubit_id(qubit))
 }
 
 /// Returns the stable fingerprint of a canonical physical qubit identity.
@@ -898,9 +845,7 @@ pub fn fingerprint_qubit(
 /// Physical and logical qubits intentionally occupy different semantic
 /// fingerprint domains.
 #[must_use]
-pub fn fingerprint_physical_qubit(
-    qubit: PhysicalQubitId,
-) -> Fingerprint {
+pub fn fingerprint_physical_qubit(qubit: PhysicalQubitId) -> Fingerprint {
     Fingerprint::new(
         FingerprintDomain::PhysicalQubit,
         hash_physical_qubit_id(qubit),
@@ -914,13 +859,8 @@ pub fn fingerprint_physical_qubit(
 /// To fingerprint program semantics, use [`fingerprint_with_domain`] with
 /// [`FingerprintDomain::Program`].
 #[must_use]
-pub fn fingerprint_program_id(
-    id: ProgramId,
-) -> Fingerprint {
-    Fingerprint::new(
-        FingerprintDomain::Program,
-        hash_program_id(id),
-    )
+pub fn fingerprint_program_id(id: ProgramId) -> Fingerprint {
+    Fingerprint::new(FingerprintDomain::Program, hash_program_id(id))
 }
 
 /// Returns the stable fingerprint of a canonical `OperationId`.
@@ -931,13 +871,8 @@ pub fn fingerprint_program_id(
 /// To fingerprint operation semantics, use [`fingerprint_with_domain`] with
 /// [`FingerprintDomain::Operation`].
 #[must_use]
-pub fn fingerprint_operation_id(
-    id: OperationId,
-) -> Fingerprint {
-    Fingerprint::new(
-        FingerprintDomain::Operation,
-        hash_operation_id(id),
-    )
+pub fn fingerprint_operation_id(id: OperationId) -> Fingerprint {
+    Fingerprint::new(FingerprintDomain::Operation, hash_operation_id(id))
 }
 
 // =============================================================================
@@ -945,9 +880,7 @@ pub fn fingerprint_operation_id(
 // =============================================================================
 
 /// Converts a canonical hash domain identifier into a fingerprint domain.
-fn fingerprint_domain_from_id(
-    id: u16,
-) -> Result<FingerprintDomain, FingerprintError> {
+fn fingerprint_domain_from_id(id: u16) -> Result<FingerprintDomain, FingerprintError> {
     match id {
         1 => Ok(FingerprintDomain::Ir),
         2 => Ok(FingerprintDomain::Program),
@@ -968,9 +901,7 @@ fn fingerprint_domain_from_id(
         17 => Ok(FingerprintDomain::Provenance),
         18 => Ok(FingerprintDomain::Extension),
         19 => Ok(FingerprintDomain::Raw),
-        other => Err(FingerprintError::UnknownDomain {
-            found: other,
-        }),
+        other => Err(FingerprintError::UnknownDomain { found: other }),
     }
 }
 
@@ -981,13 +912,9 @@ fn fingerprint_domain_from_id(
 /// Parses exactly one SHA-256 digest from hexadecimal.
 ///
 /// This implementation deliberately does not allocate a temporary byte vector.
-fn parse_digest(
-    value: &str,
-) -> Result<IrHash, FingerprintError> {
+fn parse_digest(value: &str) -> Result<IrHash, FingerprintError> {
     if value.len() != FINGERPRINT_HEX_BYTES {
-        return Err(FingerprintError::InvalidDigest(
-            value.to_owned(),
-        ));
+        return Err(FingerprintError::InvalidDigest(value.to_owned()));
     }
 
     let bytes = value.as_bytes();
@@ -1002,18 +929,14 @@ fn parse_digest(
         let high = match high {
             Some(value) => value,
             None => {
-                return Err(FingerprintError::InvalidDigest(
-                    value.to_owned(),
-                ));
+                return Err(FingerprintError::InvalidDigest(value.to_owned()));
             }
         };
 
         let low = match low {
             Some(value) => value,
             None => {
-                return Err(FingerprintError::InvalidDigest(
-                    value.to_owned(),
-                ));
+                return Err(FingerprintError::InvalidDigest(value.to_owned()));
             }
         };
 
@@ -1044,10 +967,7 @@ mod tests {
 
     #[test]
     fn domain_mapping_is_stable() {
-        assert_eq!(
-            FingerprintDomain::Ir.id(),
-            HashDomain::Ir.id()
-        );
+        assert_eq!(FingerprintDomain::Ir.id(), HashDomain::Ir.id());
 
         assert_eq!(
             FingerprintDomain::LogicalQubit.id(),
@@ -1062,28 +982,17 @@ mod tests {
 
     #[test]
     fn domain_names_are_stable() {
-        assert_eq!(
-            FingerprintDomain::LogicalQubit.name(),
-            "logical-qubit"
-        );
+        assert_eq!(FingerprintDomain::LogicalQubit.name(), "logical-qubit");
 
-        assert_eq!(
-            FingerprintDomain::PhysicalQubit.name(),
-            "physical-qubit"
-        );
+        assert_eq!(FingerprintDomain::PhysicalQubit.name(), "physical-qubit");
     }
 
     #[test]
     fn logical_and_physical_qubits_are_different_domains() {
         let logical = fingerprint_qubit(QubitId::new(0));
-        let physical = fingerprint_physical_qubit(
-            PhysicalQubitId::new(0),
-        );
+        let physical = fingerprint_physical_qubit(PhysicalQubitId::new(0));
 
-        assert_ne!(
-            logical.domain(),
-            physical.domain()
-        );
+        assert_ne!(logical.domain(), physical.domain());
     }
 
     #[test]
@@ -1092,10 +1001,7 @@ mod tests {
         let second = fingerprint_qubit(QubitId::new(17));
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.to_bytes(),
-            second.to_bytes()
-        );
+        assert_eq!(first.to_bytes(), second.to_bytes());
     }
 
     #[test]
@@ -1108,13 +1014,10 @@ mod tests {
 
     #[test]
     fn textual_round_trip_is_lossless() {
-        let original =
-            fingerprint_qubit(QubitId::new(123));
+        let original = fingerprint_qubit(QubitId::new(123));
 
         let encoded = original.to_string();
-        let decoded =
-            Fingerprint::parse(&encoded)
-                .expect("fingerprint must parse");
+        let decoded = Fingerprint::parse(&encoded).expect("fingerprint must parse");
 
         assert_eq!(original, decoded);
         assert_eq!(encoded, decoded.to_string());
@@ -1122,31 +1025,20 @@ mod tests {
 
     #[test]
     fn textual_output_has_canonical_lowercase_hex() {
-        let fingerprint =
-            fingerprint_qubit(QubitId::new(0));
+        let fingerprint = fingerprint_qubit(QubitId::new(0));
 
         let text = fingerprint.to_string();
 
         assert!(text.starts_with("zqfp:1:1:5:"));
         assert_eq!(
             text.len(),
-            FINGERPRINT_TEXT_PREFIX.len()
-                + 1
-                + 1
-                + 1
-                + 1
-                + 1
-                + 1
-                + 2
-                + 1
-                + FINGERPRINT_HEX_BYTES
+            FINGERPRINT_TEXT_PREFIX.len() + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + FINGERPRINT_HEX_BYTES
         );
     }
 
     #[test]
     fn parser_accepts_uppercase_hex() {
-        let original =
-            fingerprint_qubit(QubitId::new(7));
+        let original = fingerprint_qubit(QubitId::new(7));
 
         let canonical = original.to_string();
 
@@ -1156,147 +1048,87 @@ mod tests {
         // only where the parser itself permits them. Because the canonical
         // prefix is lower-case and is part of the exact transport grammar,
         // rebuild only the digest in uppercase.
-        let digest_start = uppercase
-            .rfind(':')
-            .expect("fingerprint has digest");
+        let digest_start = uppercase.rfind(':').expect("fingerprint has digest");
 
         let mut mixed = canonical[..=digest_start].to_owned();
-        mixed.push_str(
-            &canonical[digest_start + 1..]
-                .to_ascii_uppercase(),
-        );
+        mixed.push_str(&canonical[digest_start + 1..].to_ascii_uppercase());
 
-        let decoded =
-            Fingerprint::parse(&mixed)
-                .expect("uppercase digest should parse");
+        let decoded = Fingerprint::parse(&mixed).expect("uppercase digest should parse");
 
         assert_eq!(decoded, original);
     }
 
     #[test]
     fn parser_rejects_wrong_schema() {
-        let fingerprint =
-            fingerprint_qubit(QubitId::new(0));
+        let fingerprint = fingerprint_qubit(QubitId::new(0));
 
-        let value = fingerprint
-            .to_string()
-            .replacen(
-                "zqfp:1:",
-                "zqfp:2:",
-                1,
-            );
+        let value = fingerprint.to_string().replacen("zqfp:1:", "zqfp:2:", 1);
 
-        let result =
-            Fingerprint::parse(&value);
+        let result = Fingerprint::parse(&value);
 
         assert!(matches!(
             result,
-            Err(FingerprintError::UnsupportedSchema {
-                found: 2
-            })
+            Err(FingerprintError::UnsupportedSchema { found: 2 })
         ));
     }
 
     #[test]
     fn parser_rejects_unknown_domain() {
-        let fingerprint =
-            fingerprint_qubit(QubitId::new(0));
+        let fingerprint = fingerprint_qubit(QubitId::new(0));
 
-        let value = fingerprint
-            .to_string()
-            .replacen(
-                ":5:",
-                ":65535:",
-                1,
-            );
+        let value = fingerprint.to_string().replacen(":5:", ":65535:", 1);
 
-        let result =
-            Fingerprint::parse(&value);
+        let result = Fingerprint::parse(&value);
 
         assert!(matches!(
             result,
-            Err(FingerprintError::UnknownDomain {
-                found: 65535
-            })
+            Err(FingerprintError::UnknownDomain { found: 65535 })
         ));
     }
 
     #[test]
     fn parser_rejects_truncated_digest() {
-        let fingerprint =
-            fingerprint_qubit(QubitId::new(0));
+        let fingerprint = fingerprint_qubit(QubitId::new(0));
 
-        let mut value =
-            fingerprint.to_string();
+        let mut value = fingerprint.to_string();
 
         value.pop();
 
-        let result =
-            Fingerprint::parse(&value);
+        let result = Fingerprint::parse(&value);
 
-        assert!(matches!(
-            result,
-            Err(FingerprintError::InvalidDigest(_))
-        ));
+        assert!(matches!(result, Err(FingerprintError::InvalidDigest(_))));
     }
 
     #[test]
     fn canonical_bytes_are_domain_separated() {
         let bytes = b"same canonical bytes";
 
-        let logical =
-            fingerprint_canonical_bytes(
-                FingerprintDomain::LogicalQubit,
-                bytes,
-            );
+        let logical = fingerprint_canonical_bytes(FingerprintDomain::LogicalQubit, bytes);
 
-        let physical =
-            fingerprint_canonical_bytes(
-                FingerprintDomain::PhysicalQubit,
-                bytes,
-            );
+        let physical = fingerprint_canonical_bytes(FingerprintDomain::PhysicalQubit, bytes);
 
         assert_ne!(logical, physical);
-        assert_ne!(
-            logical.to_bytes(),
-            physical.to_bytes()
-        );
+        assert_ne!(logical.to_bytes(), physical.to_bytes());
     }
 
     #[test]
     fn identity_and_content_domains_are_explicit() {
-        let program_id =
-            fingerprint_program_id(
-                ProgramId::new(1),
-            );
+        let program_id = fingerprint_program_id(ProgramId::new(1));
 
-        assert_eq!(
-            program_id.domain(),
-            FingerprintDomain::Program
-        );
+        assert_eq!(program_id.domain(), FingerprintDomain::Program);
     }
 
     #[test]
     fn operation_identity_is_explicit() {
-        let operation =
-            fingerprint_operation_id(
-                OperationId::new(1),
-            );
+        let operation = fingerprint_operation_id(OperationId::new(1));
 
-        assert_eq!(
-            operation.domain(),
-            FingerprintDomain::Operation
-        );
+        assert_eq!(operation.domain(), FingerprintDomain::Operation);
     }
 
     #[test]
     fn fingerprint_has_fixed_digest_size() {
-        let fingerprint =
-            fingerprint_qubit(QubitId::new(0));
+        let fingerprint = fingerprint_qubit(QubitId::new(0));
 
-        assert_eq!(
-            fingerprint.as_bytes().len(),
-            FINGERPRINT_BYTES
-        );
+        assert_eq!(fingerprint.as_bytes().len(), FINGERPRINT_BYTES);
     }
 }

@@ -395,17 +395,11 @@ use std::fmt;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::limits::BenchmarkLimits;
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
-    WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError, WorkloadId,
 };
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 use crate::quantum::ir::{
@@ -503,10 +497,7 @@ pub struct GroverProblem {
 
 impl GroverProblem {
     /// Creates and validates a Grover problem.
-    pub fn new(
-        search_qubits: usize,
-        marked_states: Vec<u64>,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(search_qubits: usize, marked_states: Vec<u64>) -> BenchmarkResult<Self> {
         if search_qubits == 0 {
             return Err(invalid_configuration(
                 "problem_size",
@@ -599,10 +590,7 @@ impl GroverProblem {
     }
 
     /// Exact ideal success probability after `iterations`.
-    pub fn ideal_success_probability(
-        &self,
-        iterations: u64,
-    ) -> BenchmarkResult<f64> {
+    pub fn ideal_success_probability(&self, iterations: u64) -> BenchmarkResult<f64> {
         let theta = self.theta()?;
 
         let multiplier = iterations
@@ -613,10 +601,7 @@ impl GroverProblem {
         let angle = (multiplier as f64) * theta;
         let probability = angle.sin().powi(2);
 
-        validate_probability(
-            "ideal_success_probability",
-            probability,
-        )
+        validate_probability("ideal_success_probability", probability)
     }
 
     /// Selects the integer that maximizes the exact ideal success probability.
@@ -627,8 +612,7 @@ impl GroverProblem {
 
         let theta = self.theta()?;
 
-        let estimate =
-            (std::f64::consts::PI / (4.0 * theta)) - 0.5;
+        let estimate = (std::f64::consts::PI / (4.0 * theta)) - 0.5;
 
         if !estimate.is_finite() || estimate < 0.0 {
             return Err(BenchmarkError::NumericalInstability {
@@ -661,12 +645,10 @@ impl GroverProblem {
                 continue;
             }
 
-            let probability =
-                self.ideal_success_probability(candidate)?;
+            let probability = self.ideal_success_probability(candidate)?;
 
             if probability > best_probability
-                || (probability == best_probability
-                    && candidate < best_iteration)
+                || (probability == best_probability && candidate < best_iteration)
             {
                 best_probability = probability;
                 best_iteration = candidate;
@@ -689,10 +671,7 @@ impl GroverProblem {
         let n = self.search_space_size()? as f64;
         let m = self.solution_count() as f64;
 
-        validate_probability(
-            "classical_baseline",
-            m / n,
-        )
+        validate_probability("classical_baseline", m / n)
     }
 }
 
@@ -740,10 +719,7 @@ impl GroverResources {
     }
 
     /// Calculates resource requirements before circuit construction.
-    pub fn estimate(
-        problem: &GroverProblem,
-        iterations: u64,
-    ) -> BenchmarkResult<Self> {
+    pub fn estimate(problem: &GroverProblem, iterations: u64) -> BenchmarkResult<Self> {
         let n = problem.search_qubits;
         let marked = problem.solution_count();
 
@@ -778,35 +754,25 @@ impl GroverResources {
 
         // A marked state with zero bits requires one X before and one X after
         // the MCZ for every zero bit.
-        let zero_bits_per_marked_state =
-            marked_state_zero_bits_upper_bound(n);
+        let zero_bits_per_marked_state = marked_state_zero_bits_upper_bound(n);
 
         let oracle_gates_per_marked_state = mcz_gates
             .checked_add(
                 zero_bits_per_marked_state
                     .checked_mul(2)
-                    .ok_or_else(|| numerical_overflow(
-                        "Grover oracle X-gate count",
-                    ))?,
+                    .ok_or_else(|| numerical_overflow("Grover oracle X-gate count"))?,
             )
-            .ok_or_else(|| numerical_overflow(
-                "Grover oracle gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover oracle gate count"))?;
 
-        let oracle_two_qubit_per_marked_state =
-            mcz_two_qubit;
+        let oracle_two_qubit_per_marked_state = mcz_two_qubit;
 
         let oracle_gates = marked
             .checked_mul(oracle_gates_per_marked_state)
-            .ok_or_else(|| numerical_overflow(
-                "Grover oracle gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover oracle gate count"))?;
 
         let oracle_two_qubit = marked
             .checked_mul(oracle_two_qubit_per_marked_state)
-            .ok_or_else(|| numerical_overflow(
-                "Grover oracle two-qubit gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover oracle two-qubit gate count"))?;
 
         // Diffusion:
         //
@@ -816,56 +782,36 @@ impl GroverResources {
         let diffusion_gates = n
             .checked_mul(4)
             .and_then(|value| value.checked_add(mcz_gates))
-            .ok_or_else(|| numerical_overflow(
-                "Grover diffusion gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover diffusion gate count"))?;
 
-        let diffusion_two_qubit =
-            mcz_two_qubit;
+        let diffusion_two_qubit = mcz_two_qubit;
 
         let iteration_gates = oracle_gates
             .checked_add(diffusion_gates)
-            .ok_or_else(|| numerical_overflow(
-                "Grover iteration gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover iteration gate count"))?;
 
-        let iteration_two_qubit =
-            oracle_two_qubit
-                .checked_add(diffusion_two_qubit)
-                .ok_or_else(|| numerical_overflow(
-                    "Grover iteration two-qubit gate count",
-                ))?;
+        let iteration_two_qubit = oracle_two_qubit
+            .checked_add(diffusion_two_qubit)
+            .ok_or_else(|| numerical_overflow("Grover iteration two-qubit gate count"))?;
 
         let iterative_gate_count = iteration_gates
             .checked_mul(
-                usize::try_from(iterations).map_err(|_| {
-                    numerical_overflow(
-                        "Grover iteration count conversion",
-                    )
-                })?,
+                usize::try_from(iterations)
+                    .map_err(|_| numerical_overflow("Grover iteration count conversion"))?,
             )
-            .ok_or_else(|| numerical_overflow(
-                "Grover total gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover total gate count"))?;
 
         let iterative_two_qubit = iteration_two_qubit
             .checked_mul(
-                usize::try_from(iterations).map_err(|_| {
-                    numerical_overflow(
-                        "Grover iteration count conversion",
-                    )
-                })?,
+                usize::try_from(iterations)
+                    .map_err(|_| numerical_overflow("Grover iteration count conversion"))?,
             )
-            .ok_or_else(|| numerical_overflow(
-                "Grover total two-qubit gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover total two-qubit gate count"))?;
 
         let logical_gate_count = iterative_gate_count
             .checked_add(n)
             .and_then(|value| value.checked_add(n))
-            .ok_or_else(|| numerical_overflow(
-                "Grover total gate count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Grover total gate count"))?;
 
         // The first +n term is initial H preparation.
         // The second +n term is final measurement count represented as
@@ -875,8 +821,7 @@ impl GroverResources {
         // `measurement_count` field as well.
         let measurement_count = n;
 
-        let logical_two_qubit_gate_count =
-            iterative_two_qubit;
+        let logical_two_qubit_gate_count = iterative_two_qubit;
 
         let oracle_calls = iterations;
 
@@ -926,9 +871,7 @@ impl GroverWorkloadDescription {
         iteration_policy: GroverIterationPolicy,
     ) -> BenchmarkResult<Self> {
         let iterations = match iteration_policy {
-            GroverIterationPolicy::Optimal => {
-                problem.optimal_iterations()?
-            }
+            GroverIterationPolicy::Optimal => problem.optimal_iterations()?,
 
             GroverIterationPolicy::Explicit(value) => {
                 if value > MAX_GROVER_ITERATIONS {
@@ -943,14 +886,11 @@ impl GroverWorkloadDescription {
             }
         };
 
-        let ideal_success_probability =
-            problem.ideal_success_probability(iterations)?;
+        let ideal_success_probability = problem.ideal_success_probability(iterations)?;
 
-        let classical_baseline =
-            problem.classical_baseline()?;
+        let classical_baseline = problem.classical_baseline()?;
 
-        let resources =
-            GroverResources::estimate(&problem, iterations)?;
+        let resources = GroverResources::estimate(&problem, iterations)?;
 
         validate_resource_limits(&resources)?;
 
@@ -1056,8 +996,7 @@ impl GroverBenchmarkResult {
         if self.benchmark_id != GROVER_BENCHMARK_ID {
             return Err(BenchmarkError::InvalidWorkload {
                 workload: GROVER_APPLICATION_ID.to_owned(),
-                reason: "Grover result has an invalid benchmark identifier"
-                    .to_owned(),
+                reason: "Grover result has an invalid benchmark identifier".to_owned(),
             });
         }
 
@@ -1069,32 +1008,24 @@ impl GroverBenchmarkResult {
             });
         }
 
-        if self.search_qubits == 0
-            || self.search_qubits > MAX_GROVER_SEARCH_QUBITS
-        {
+        if self.search_qubits == 0 || self.search_qubits > MAX_GROVER_SEARCH_QUBITS {
             return Err(invalid_configuration(
                 "search_qubits",
                 "Grover result contains an invalid search-qubit count",
             ));
         }
 
-        if self.marked_states.is_empty()
-            || self.solution_count != self.marked_states.len()
-        {
+        if self.marked_states.is_empty() || self.solution_count != self.marked_states.len() {
             return Err(BenchmarkError::InvalidWorkload {
                 workload: GROVER_APPLICATION_ID.to_owned(),
-                reason:
-                    "Grover result contains inconsistent marked-state metadata"
-                        .to_owned(),
+                reason: "Grover result contains inconsistent marked-state metadata".to_owned(),
             });
         }
 
         if self.marked_state_shots > self.shots {
             return Err(BenchmarkError::InvalidWorkload {
                 workload: GROVER_APPLICATION_ID.to_owned(),
-                reason:
-                    "marked-state shots cannot exceed total shots"
-                        .to_owned(),
+                reason: "marked-state shots cannot exceed total shots".to_owned(),
             });
         }
 
@@ -1103,24 +1034,16 @@ impl GroverBenchmarkResult {
             self.observed_success_probability,
         )?;
 
-        validate_probability(
-            "ideal_success_probability",
-            self.ideal_success_probability,
-        )?;
+        validate_probability("ideal_success_probability", self.ideal_success_probability)?;
 
-        validate_probability(
-            "classical_baseline",
-            self.classical_baseline,
-        )?;
+        validate_probability("classical_baseline", self.classical_baseline)?;
 
         if !self.absolute_success_probability_error.is_finite()
             || self.absolute_success_probability_error < 0.0
         {
             return Err(BenchmarkError::NumericalInstability {
                 operation: "grover_result_validation".to_owned(),
-                message:
-                    "absolute success-probability error is invalid"
-                        .to_owned(),
+                message: "absolute success-probability error is invalid".to_owned(),
             });
         }
 
@@ -1129,29 +1052,21 @@ impl GroverBenchmarkResult {
         {
             return Err(BenchmarkError::NumericalInstability {
                 operation: "grover_result_validation".to_owned(),
-                message:
-                    "relative success-probability error is invalid"
-                        .to_owned(),
+                message: "relative success-probability error is invalid".to_owned(),
             });
         }
 
-        if !self.observed_to_ideal_ratio.is_finite()
-            || self.observed_to_ideal_ratio < 0.0
-        {
+        if !self.observed_to_ideal_ratio.is_finite() || self.observed_to_ideal_ratio < 0.0 {
             return Err(BenchmarkError::NumericalInstability {
                 operation: "grover_result_validation".to_owned(),
-                message:
-                    "observed-to-ideal ratio is invalid".to_owned(),
+                message: "observed-to-ideal ratio is invalid".to_owned(),
             });
         }
 
-        if !self.observed_to_classical_ratio.is_finite()
-            || self.observed_to_classical_ratio < 0.0
-        {
+        if !self.observed_to_classical_ratio.is_finite() || self.observed_to_classical_ratio < 0.0 {
             return Err(BenchmarkError::NumericalInstability {
                 operation: "grover_result_validation".to_owned(),
-                message:
-                    "observed-to-classical ratio is invalid".to_owned(),
+                message: "observed-to-classical ratio is invalid".to_owned(),
             });
         }
 
@@ -1232,13 +1147,12 @@ impl GroverBenchmarkGenerator {
             if value == "optimal" {
                 policy = Some(GroverIterationPolicy::Optimal);
             } else {
-                let iterations =
-                    value.parse::<u64>().map_err(|_| {
-                        invalid_configuration(
-                            "iterations",
-                            "iterations must be `optimal` or a non-negative integer",
-                        )
-                    })?;
+                let iterations = value.parse::<u64>().map_err(|_| {
+                    invalid_configuration(
+                        "iterations",
+                        "iterations must be `optimal` or a non-negative integer",
+                    )
+                })?;
 
                 if iterations > MAX_GROVER_ITERATIONS {
                     return Err(BenchmarkError::ResourceLimitExceeded {
@@ -1248,15 +1162,11 @@ impl GroverBenchmarkGenerator {
                     });
                 }
 
-                policy = Some(
-                    GroverIterationPolicy::Explicit(iterations),
-                );
+                policy = Some(GroverIterationPolicy::Explicit(iterations));
             }
         }
 
-        Ok(policy.unwrap_or(
-            GroverIterationPolicy::Optimal,
-        ))
+        Ok(policy.unwrap_or(GroverIterationPolicy::Optimal))
     }
 
     /// Describes a request without allocating Quantum IR.
@@ -1267,16 +1177,11 @@ impl GroverBenchmarkGenerator {
         request.validate()?;
         self.ensure_application(request)?;
 
-        let problem =
-            self.problem_from_request(request)?;
+        let problem = self.problem_from_request(request)?;
 
-        let policy =
-            self.iteration_policy_from_request(request)?;
+        let policy = self.iteration_policy_from_request(request)?;
 
-        GroverWorkloadDescription::new(
-            problem,
-            policy,
-        )
+        GroverWorkloadDescription::new(problem, policy)
     }
 
     /// Generates the canonical logical Quantum IR circuit.
@@ -1284,55 +1189,30 @@ impl GroverBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        let mut circuit =
-            QuantumCircuit::new(
-                description.resources.total_qubits,
-                description.problem.search_qubits,
-            )
-            .map_err(|error| {
-                circuit_error(
-                    "unable to construct Grover Quantum IR circuit",
-                    error,
-                )
-            })?;
+        let mut circuit = QuantumCircuit::new(
+            description.resources.total_qubits,
+            description.problem.search_qubits,
+        )
+        .map_err(|error| circuit_error("unable to construct Grover Quantum IR circuit", error))?;
 
         circuit
-            .set_name(Some(format!(
-                "grover_{}",
-                request.instance_id().as_str()
-            )))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign Grover circuit name",
-                    error,
-                )
-            })?;
+            .set_name(Some(format!("grover_{}", request.instance_id().as_str())))
+            .map_err(|error| circuit_error("unable to assign Grover circuit name", error))?;
 
         circuit
             .set_source(Some(
-                "zamani.quantum.benchmarking.applications.grover"
-                    .to_owned(),
+                "zamani.quantum.benchmarking.applications.grover".to_owned(),
             ))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign Grover circuit source",
-                    error,
-                )
-            })?;
+            .map_err(|error| circuit_error("unable to assign Grover circuit source", error))?;
 
         // ---------------------------------------------------------------------
         // Uniform superposition.
         // ---------------------------------------------------------------------
 
         for qubit in 0..description.problem.search_qubits {
-            push_single(
-                &mut circuit,
-                GateKind::H,
-                qubit,
-            )?;
+            push_single(&mut circuit, GateKind::H, qubit)?;
         }
 
         // ---------------------------------------------------------------------
@@ -1359,21 +1239,12 @@ impl GroverBenchmarkGenerator {
         // ---------------------------------------------------------------------
 
         for qubit in 0..description.problem.search_qubits {
-            push_measurement(
-                &mut circuit,
-                qubit,
-                qubit,
-            )?;
+            push_measurement(&mut circuit, qubit, qubit)?;
         }
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                circuit_error(
-                    "generated Grover circuit failed final IR validation",
-                    error,
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            circuit_error("generated Grover circuit failed final IR validation", error)
+        })?;
 
         Ok(circuit)
     }
@@ -1383,77 +1254,51 @@ impl GroverBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        let circuit =
-            self.generate_circuit(request)?;
+        let circuit = self.generate_circuit(request)?;
 
         let circuit_workload =
-            CircuitWorkload::from_circuit(
-                circuit,
-                request.instance_id().clone(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create Grover circuit workload",
-                    error,
-                )
-            })?;
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone()).map_err(
+                |error| workload_error("unable to create Grover circuit workload", error),
+            )?;
 
-        let mut workload =
-            ApplicationWorkload::new(
-                GROVER_APPLICATION_ID,
-                request.instance_id().clone(),
-                request.problem_size(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create Grover application workload",
-                    error,
-                )
-            })?
-            .with_circuit(circuit_workload);
+        let mut workload = ApplicationWorkload::new(
+            GROVER_APPLICATION_ID,
+            request.instance_id().clone(),
+            request.problem_size(),
+        )
+        .map_err(|error| workload_error("unable to create Grover application workload", error))?
+        .with_circuit(circuit_workload);
 
         add_parameter(
             &mut workload,
             "search_qubits",
-            &description
-                .problem
-                .search_qubits
-                .to_string(),
+            &description.problem.search_qubits.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "search_space_size",
-            &description
-                .search_space_size()?
-                .to_string(),
+            &description.search_space_size()?.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "solution_count",
-            &description
-                .solution_count()
-                .to_string(),
+            &description.solution_count().to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "marked_states",
-            &format_marked_states(
-                &description.problem.marked_states,
-            ),
+            &format_marked_states(&description.problem.marked_states),
         )?;
 
         add_parameter(
             &mut workload,
             "iteration_policy",
-            description
-                .iteration_policy
-                .as_str(),
+            description.iteration_policy.as_str(),
         )?;
 
         add_parameter(
@@ -1465,35 +1310,25 @@ impl GroverBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "ideal_success_probability",
-            &format_probability(
-                description.ideal_success_probability,
-            ),
+            &format_probability(description.ideal_success_probability),
         )?;
 
         add_parameter(
             &mut workload,
             "classical_baseline",
-            &format_probability(
-                description.classical_baseline,
-            ),
+            &format_probability(description.classical_baseline),
         )?;
 
         add_parameter(
             &mut workload,
             "oracle_calls",
-            &description
-                .resources
-                .oracle_calls
-                .to_string(),
+            &description.resources.oracle_calls.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "logical_gate_count",
-            &description
-                .resources
-                .logical_gate_count
-                .to_string(),
+            &description.resources.logical_gate_count.to_string(),
         )?;
 
         add_parameter(
@@ -1508,41 +1343,27 @@ impl GroverBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "search_qubits",
-            &description
-                .resources
-                .search_qubits
-                .to_string(),
+            &description.resources.search_qubits.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "ancilla_qubits",
-            &description
-                .resources
-                .ancilla_qubits
-                .to_string(),
+            &description.resources.ancilla_qubits.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "total_logical_qubits",
-            &description
-                .resources
-                .total_qubits
-                .to_string(),
+            &description.resources.total_qubits.to_string(),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "generator_version",
-            GROVER_GENERATOR_VERSION,
-        )?;
+        add_parameter(&mut workload, "generator_version", GROVER_GENERATOR_VERSION)?;
 
         add_parameter(
             &mut workload,
             "generator_revision",
-            &GROVER_GENERATOR_REVISION
-                .to_string(),
+            &GROVER_GENERATOR_REVISION.to_string(),
         )?;
 
         Ok(workload)
@@ -1554,72 +1375,40 @@ impl GroverBenchmarkGenerator {
         request: &ApplicationGenerationRequest,
         counts: &BTreeMap<String, u64>,
     ) -> BenchmarkResult<GroverBenchmarkResult> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        analyze_counts_for_description(
-            &description,
-            counts,
-        )
+        analyze_counts_for_description(&description, counts)
     }
 
-    fn ensure_application(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
-        if request.application_id()
-            != GROVER_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "request.application_id"
-                            .to_owned(),
-                    second:
-                        "grover.application_id"
-                            .to_owned(),
-                    reason:
-                        "Grover generator requires application_id `grover`"
-                            .to_owned(),
-                },
-            );
+    fn ensure_application(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
+        if request.application_id() != GROVER_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "grover.application_id".to_owned(),
+                reason: "Grover generator requires application_id `grover`".to_owned(),
+            });
         }
 
         Ok(())
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for GroverBenchmarkGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for GroverBenchmarkGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
         self.ensure_application(request)?;
 
-        let problem =
-            parse_problem_parameters(request)?;
+        let problem = parse_problem_parameters(request)?;
 
-        let policy =
-            parse_iteration_policy(request)?;
+        let policy = parse_iteration_policy(request)?;
 
-        let description =
-            GroverWorkloadDescription::new(
-                problem,
-                policy,
-            )?;
+        let description = GroverWorkloadDescription::new(problem, policy)?;
 
-        validate_resource_limits(
-            &description.resources,
-        )?;
+        validate_resource_limits(&description.resources)?;
 
         Ok(())
     }
@@ -1682,8 +1471,7 @@ fn parse_problem_parameters(
                     ));
                 }
 
-                marked_state =
-                    Some(parameter.value());
+                marked_state = Some(parameter.value());
             }
 
             "marked_states" => {
@@ -1701,17 +1489,14 @@ fn parse_problem_parameters(
                     ));
                 }
 
-                if parameter.value().len()
-                    > MAX_MARKED_STATES_PARAMETER_BYTES
-                {
+                if parameter.value().len() > MAX_MARKED_STATES_PARAMETER_BYTES {
                     return Err(invalid_configuration(
                         "marked_states",
                         "marked_states parameter is too large",
                     ));
                 }
 
-                marked_states =
-                    Some(parameter.value());
+                marked_states = Some(parameter.value());
             }
 
             "solution_count" => {
@@ -1722,15 +1507,12 @@ fn parse_problem_parameters(
                     ));
                 }
 
-                let value =
-                    parameter.value()
-                        .parse::<usize>()
-                        .map_err(|_| {
-                            invalid_configuration(
-                                "solution_count",
-                                "solution_count must be a positive integer",
-                            )
-                        })?;
+                let value = parameter.value().parse::<usize>().map_err(|_| {
+                    invalid_configuration(
+                        "solution_count",
+                        "solution_count must be a positive integer",
+                    )
+                })?;
 
                 if value == 0 {
                     return Err(invalid_configuration(
@@ -1740,16 +1522,11 @@ fn parse_problem_parameters(
                 }
 
                 if value > MAX_MARKED_STATES {
-                    return Err(
-                        BenchmarkError::ResourceLimitExceeded {
-                            resource:
-                                "grover_solution_count"
-                                    .to_owned(),
-                            requested: value as u64,
-                            maximum:
-                                MAX_MARKED_STATES as u64,
-                        },
-                    );
+                    return Err(BenchmarkError::ResourceLimitExceeded {
+                        resource: "grover_solution_count".to_owned(),
+                        requested: value as u64,
+                        maximum: MAX_MARKED_STATES as u64,
+                    });
                 }
 
                 solution_count = Some(value);
@@ -1763,131 +1540,84 @@ fn parse_problem_parameters(
                 return Err(invalid_configuration(
                     "application_parameter",
                     match other {
-                        "" => {
-                            "application parameter name must not be empty"
-                        }
-                        _ => {
-                            "unknown Grover application parameter"
-                        }
+                        "" => "application parameter name must not be empty",
+                        _ => "unknown Grover application parameter",
                     },
                 ));
             }
         }
     }
 
-    let search_space =
-        search_space_size(n)?;
+    let search_space = search_space_size(n)?;
 
-    let states =
-        if let Some(value) = marked_states {
-            let parsed =
-                parse_marked_states(
-                    value,
-                    search_space,
-                )?;
+    let states = if let Some(value) = marked_states {
+        let parsed = parse_marked_states(value, search_space)?;
 
-            if let Some(expected) =
-                solution_count
-            {
-                if parsed.len() != expected {
-                    return Err(
-                        BenchmarkError::InconsistentConfiguration {
-                            first:
-                                "solution_count".to_owned(),
-                            second:
-                                "marked_states".to_owned(),
-                            reason:
-                                "solution_count must equal the number of explicitly marked states"
-                                    .to_owned(),
-                        },
-                    );
-                }
+        if let Some(expected) = solution_count {
+            if parsed.len() != expected {
+                return Err(BenchmarkError::InconsistentConfiguration {
+                    first: "solution_count".to_owned(),
+                    second: "marked_states".to_owned(),
+                    reason: "solution_count must equal the number of explicitly marked states"
+                        .to_owned(),
+                });
             }
+        }
 
-            parsed
-        } else if let Some(value) = marked_state {
-            let state =
-                parse_marked_state(
-                    value,
-                    search_space,
-                )?;
+        parsed
+    } else if let Some(value) = marked_state {
+        let state = parse_marked_state(value, search_space)?;
 
-            if let Some(expected) =
-                solution_count
-            {
-                if expected != 1 {
-                    return Err(
-                        BenchmarkError::InconsistentConfiguration {
-                            first:
-                                "solution_count".to_owned(),
-                            second:
-                                "marked_state".to_owned(),
-                            reason:
-                                "a single marked_state requires solution_count=1"
-                                    .to_owned(),
-                        },
-                    );
-                }
+        if let Some(expected) = solution_count {
+            if expected != 1 {
+                return Err(BenchmarkError::InconsistentConfiguration {
+                    first: "solution_count".to_owned(),
+                    second: "marked_state".to_owned(),
+                    reason: "a single marked_state requires solution_count=1".to_owned(),
+                });
             }
+        }
 
-            vec![state]
-        } else {
-            let count =
-                solution_count.unwrap_or(1);
+        vec![state]
+    } else {
+        let count = solution_count.unwrap_or(1);
 
-            let start =
-                deterministic_marked_state(
-                    request,
-                    search_space,
-                );
+        let start = deterministic_marked_state(request, search_space);
 
-            let mut derived =
-                Vec::with_capacity(count);
+        let mut derived = Vec::with_capacity(count);
 
-            for offset in 0..count {
-                let offset_u64 =
-                    offset as u64;
+        for offset in 0..count {
+            let offset_u64 = offset as u64;
 
-                let state =
-                    start
-                        .checked_add(offset_u64)
-                        .ok_or_else(|| {
-                            numerical_overflow(
-                                "deterministic Grover marked-state generation",
-                            )
-                        })?
-                        % search_space;
+            let state = start.checked_add(offset_u64).ok_or_else(|| {
+                numerical_overflow("deterministic Grover marked-state generation")
+            })? % search_space;
 
-                derived.push(state);
-            }
+            derived.push(state);
+        }
 
-            derived.sort_unstable();
-            derived.dedup();
+        derived.sort_unstable();
+        derived.dedup();
 
-            // The requested count can only fail here when wrapping through the
-            // finite search space caused duplicates.
-            if derived.len() != count {
-                return Err(invalid_configuration(
+        // The requested count can only fail here when wrapping through the
+        // finite search space caused duplicates.
+        if derived.len() != count {
+            return Err(invalid_configuration(
                     "solution_count",
                     "cannot derive the requested number of distinct marked states from the search space",
                 ));
-            }
+        }
 
-            derived
-        };
+        derived
+    };
 
-    GroverProblem::new(
-        n,
-        states,
-    )
+    GroverProblem::new(n, states)
 }
 
 fn parse_iteration_policy(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<GroverIterationPolicy> {
-    let mut result: Option<
-        GroverIterationPolicy,
-    > = None;
+    let mut result: Option<GroverIterationPolicy> = None;
 
     for parameter in request.parameters() {
         if parameter.name() != "iterations" {
@@ -1901,66 +1631,42 @@ fn parse_iteration_policy(
             ));
         }
 
-        result = Some(
-            parse_iteration_value(
-                parameter.value(),
-            )?,
-        );
+        result = Some(parse_iteration_value(parameter.value())?);
     }
 
-    Ok(result.unwrap_or(
-        GroverIterationPolicy::Optimal,
-    ))
+    Ok(result.unwrap_or(GroverIterationPolicy::Optimal))
 }
 
-fn parse_iteration_value(
-    value: &str,
-) -> BenchmarkResult<GroverIterationPolicy> {
+fn parse_iteration_value(value: &str) -> BenchmarkResult<GroverIterationPolicy> {
     if value == "optimal" {
-        return Ok(
-            GroverIterationPolicy::Optimal,
-        );
+        return Ok(GroverIterationPolicy::Optimal);
     }
 
-    let iterations =
-        value.parse::<u64>().map_err(|_| {
-            invalid_configuration(
-                "iterations",
-                "iterations must be `optimal` or a non-negative integer",
-            )
-        })?;
+    let iterations = value.parse::<u64>().map_err(|_| {
+        invalid_configuration(
+            "iterations",
+            "iterations must be `optimal` or a non-negative integer",
+        )
+    })?;
 
     if iterations > MAX_GROVER_ITERATIONS {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "grover_iterations"
-                        .to_owned(),
-                requested: iterations,
-                maximum:
-                    MAX_GROVER_ITERATIONS,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "grover_iterations".to_owned(),
+            requested: iterations,
+            maximum: MAX_GROVER_ITERATIONS,
+        });
     }
 
-    Ok(
-        GroverIterationPolicy::Explicit(
-            iterations,
-        ),
-    )
+    Ok(GroverIterationPolicy::Explicit(iterations))
 }
 
-fn parse_marked_state(
-    value: &str,
-    search_space: u64,
-) -> BenchmarkResult<u64> {
-    let state =
-        value.parse::<u64>().map_err(|_| {
-            invalid_configuration(
-                "marked_state",
-                "marked_state must be a non-negative integer",
-            )
-        })?;
+fn parse_marked_state(value: &str, search_space: u64) -> BenchmarkResult<u64> {
+    let state = value.parse::<u64>().map_err(|_| {
+        invalid_configuration(
+            "marked_state",
+            "marked_state must be a non-negative integer",
+        )
+    })?;
 
     if state >= search_space {
         return Err(invalid_configuration(
@@ -1972,10 +1678,7 @@ fn parse_marked_state(
     Ok(state)
 }
 
-fn parse_marked_states(
-    value: &str,
-    search_space: u64,
-) -> BenchmarkResult<Vec<u64>> {
+fn parse_marked_states(value: &str, search_space: u64) -> BenchmarkResult<Vec<u64>> {
     if value.trim().is_empty() {
         return Err(invalid_configuration(
             "marked_states",
@@ -1983,29 +1686,20 @@ fn parse_marked_states(
         ));
     }
 
-    let mut result =
-        Vec::new();
+    let mut result = Vec::new();
 
-    let mut seen =
-        BTreeSet::new();
+    let mut seen = BTreeSet::new();
 
     for token in value.split(',') {
         if result.len() >= MAX_MARKED_STATES {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "grover_marked_states"
-                            .to_owned(),
-                    requested:
-                        result.len() as u64 + 1,
-                    maximum:
-                        MAX_MARKED_STATES as u64,
-                },
-            );
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "grover_marked_states".to_owned(),
+                requested: result.len() as u64 + 1,
+                maximum: MAX_MARKED_STATES as u64,
+            });
         }
 
-        let token =
-            token.trim();
+        let token = token.trim();
 
         if token.is_empty() {
             return Err(invalid_configuration(
@@ -2014,11 +1708,7 @@ fn parse_marked_states(
             ));
         }
 
-        let state =
-            parse_marked_state(
-                token,
-                search_space,
-            )?;
+        let state = parse_marked_state(token, search_space)?;
 
         if !seen.insert(state) {
             return Err(invalid_configuration(
@@ -2052,33 +1742,20 @@ fn apply_phase_oracle(
     marked_states: &[u64],
     ancilla_count: usize,
 ) -> BenchmarkResult<()> {
-    let ancilla_start =
-        search_qubits;
+    let ancilla_start = search_qubits;
 
     for &marked_state in marked_states {
         for qubit in 0..search_qubits {
             if ((marked_state >> qubit) & 1) == 0 {
-                push_single(
-                    circuit,
-                    GateKind::X,
-                    qubit,
-                )?;
+                push_single(circuit, GateKind::X, qubit)?;
             }
         }
 
-        apply_multi_controlled_z(
-            circuit,
-            search_qubits,
-            ancilla_start,
-        )?;
+        apply_multi_controlled_z(circuit, search_qubits, ancilla_start)?;
 
         for qubit in 0..search_qubits {
             if ((marked_state >> qubit) & 1) == 0 {
-                push_single(
-                    circuit,
-                    GateKind::X,
-                    qubit,
-                )?;
+                push_single(circuit, GateKind::X, qubit)?;
             }
         }
     }
@@ -2092,41 +1769,21 @@ fn apply_diffusion(
     ancilla_count: usize,
 ) -> BenchmarkResult<()> {
     for qubit in 0..search_qubits {
-        push_single(
-            circuit,
-            GateKind::H,
-            qubit,
-        )?;
+        push_single(circuit, GateKind::H, qubit)?;
     }
 
     for qubit in 0..search_qubits {
-        push_single(
-            circuit,
-            GateKind::X,
-            qubit,
-        )?;
+        push_single(circuit, GateKind::X, qubit)?;
     }
 
-    apply_multi_controlled_z(
-        circuit,
-        search_qubits,
-        search_qubits,
-    )?;
+    apply_multi_controlled_z(circuit, search_qubits, search_qubits)?;
 
     for qubit in 0..search_qubits {
-        push_single(
-            circuit,
-            GateKind::X,
-            qubit,
-        )?;
+        push_single(circuit, GateKind::X, qubit)?;
     }
 
     for qubit in 0..search_qubits {
-        push_single(
-            circuit,
-            GateKind::H,
-            qubit,
-        )?;
+        push_single(circuit, GateKind::H, qubit)?;
     }
 
     // `ancilla_count` is deliberately accepted as an explicit contract
@@ -2175,75 +1832,35 @@ fn apply_multi_controlled_z(
             "multi-controlled Z requires at least one search qubit",
         )),
 
-        1 => {
-            push_single(
-                circuit,
-                GateKind::Z,
-                0,
-            )
-        }
+        1 => push_single(circuit, GateKind::Z, 0),
 
-        2 => {
-            push_two(
-                circuit,
-                GateKind::CZ,
-                0,
-                1,
-            )
-        }
+        2 => push_two(circuit, GateKind::CZ, 0, 1),
 
         n => {
-            let ancilla_count =
-                GroverResources::ancilla_count(n);
+            let ancilla_count = GroverResources::ancilla_count(n);
 
-            let expected_ancilla_end =
-                ancilla_start
-                    .checked_add(ancilla_count)
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "Grover MCZ ancilla range",
-                        )
-                    })?;
+            let expected_ancilla_end = ancilla_start
+                .checked_add(ancilla_count)
+                .ok_or_else(|| numerical_overflow("Grover MCZ ancilla range"))?;
 
-            let required_end =
-                n.checked_add(
-                    ancilla_count,
-                )
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "Grover MCZ required qubit range",
-                    )
-                })?;
+            let required_end = n
+                .checked_add(ancilla_count)
+                .ok_or_else(|| numerical_overflow("Grover MCZ required qubit range"))?;
 
-            if ancilla_start != n
-                || expected_ancilla_end
-                    != required_end
-            {
-                return Err(
-                    invalid_configuration(
-                        "ancilla_layout",
-                        "Grover MCZ ancilla range is inconsistent with the logical circuit layout",
-                    ),
-                );
+            if ancilla_start != n || expected_ancilla_end != required_end {
+                return Err(invalid_configuration(
+                    "ancilla_layout",
+                    "Grover MCZ ancilla range is inconsistent with the logical circuit layout",
+                ));
             }
 
             // Compute the conjunction of q0..q(n-2).
-            push_three(
-                circuit,
-                GateKind::CCX,
-                0,
-                1,
-                ancilla_start,
-            )?;
+            push_three(circuit, GateKind::CCX, 0, 1, ancilla_start)?;
 
             for control in 2..(n - 1) {
-                let previous_ancilla =
-                    ancilla_start
-                        + (control - 2);
+                let previous_ancilla = ancilla_start + (control - 2);
 
-                let current_ancilla =
-                    ancilla_start
-                        + (control - 1);
+                let current_ancilla = ancilla_start + (control - 1);
 
                 push_three(
                     circuit,
@@ -2254,26 +1871,15 @@ fn apply_multi_controlled_z(
                 )?;
             }
 
-            let final_ancilla =
-                ancilla_start
-                    + (n - 3);
+            let final_ancilla = ancilla_start + (n - 3);
 
-            push_two(
-                circuit,
-                GateKind::CZ,
-                final_ancilla,
-                n - 1,
-            )?;
+            push_two(circuit, GateKind::CZ, final_ancilla, n - 1)?;
 
             // Uncompute the ancilla ladder in reverse.
             for control in (2..(n - 1)).rev() {
-                let previous_ancilla =
-                    ancilla_start
-                        + (control - 2);
+                let previous_ancilla = ancilla_start + (control - 2);
 
-                let current_ancilla =
-                    ancilla_start
-                        + (control - 1);
+                let current_ancilla = ancilla_start + (control - 1);
 
                 push_three(
                     circuit,
@@ -2284,13 +1890,7 @@ fn apply_multi_controlled_z(
                 )?;
             }
 
-            push_three(
-                circuit,
-                GateKind::CCX,
-                0,
-                1,
-                ancilla_start,
-            )
+            push_three(circuit, GateKind::CCX, 0, 1, ancilla_start)
         }
     }
 }
@@ -2299,33 +1899,15 @@ fn apply_multi_controlled_z(
 // Gate helpers
 // =============================================================================
 
-fn push_single(
-    circuit: &mut QuantumCircuit,
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<()> {
-    let gate = Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
-        invalid_workload(
-            "Grover generated an invalid single-qubit gate",
-            error,
-        )
-    })?;
+fn push_single(circuit: &mut QuantumCircuit, kind: GateKind, qubit: usize) -> BenchmarkResult<()> {
+    let gate =
+        Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None).map_err(|error| {
+            invalid_workload("Grover generated an invalid single-qubit gate", error)
+        })?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append Grover single-qubit gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append Grover single-qubit gate", error))
 }
 
 fn push_two(
@@ -2343,29 +1925,16 @@ fn push_two(
 
     let gate = Gate::new(
         kind,
-        vec![
-            QubitId::new(first),
-            QubitId::new(second),
-        ],
+        vec![QubitId::new(first), QubitId::new(second)],
         Vec::new(),
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "Grover generated an invalid two-qubit gate",
-            error,
-        )
-    })?;
+    .map_err(|error| invalid_workload("Grover generated an invalid two-qubit gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append Grover two-qubit gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append Grover two-qubit gate", error))
 }
 
 fn push_three(
@@ -2375,10 +1944,7 @@ fn push_three(
     second: usize,
     third: usize,
 ) -> BenchmarkResult<()> {
-    if first == second
-        || first == third
-        || second == third
-    {
+    if first == second || first == third || second == third {
         return Err(invalid_configuration(
             "gate_operands",
             "Grover three-qubit gate cannot contain duplicate logical qubits",
@@ -2396,21 +1962,11 @@ fn push_three(
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "Grover generated an invalid three-qubit gate",
-            error,
-        )
-    })?;
+    .map_err(|error| invalid_workload("Grover generated an invalid three-qubit gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append Grover three-qubit gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append Grover three-qubit gate", error))
 }
 
 fn push_measurement(
@@ -2428,21 +1984,11 @@ fn push_measurement(
             ClassicalBitId::new(classical_bit),
         )),
     )
-    .map_err(|error| {
-        invalid_workload(
-            "Grover generated an invalid measurement gate",
-            error,
-        )
-    })?;
+    .map_err(|error| invalid_workload("Grover generated an invalid measurement gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append Grover measurement",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append Grover measurement", error))
 }
 
 // =============================================================================
@@ -2461,43 +2007,23 @@ fn analyze_counts_for_description(
         ));
     }
 
-    let n =
-        description.problem.search_qubits;
+    let n = description.problem.search_qubits;
 
-    let mut total_shots =
-        0_u64;
+    let mut total_shots = 0_u64;
 
-    let mut marked_shots =
-        0_u64;
+    let mut marked_shots = 0_u64;
 
     for (bitstring, count) in counts {
-        validate_bitstring(
-            bitstring,
-            n,
-        )?;
+        validate_bitstring(bitstring, n)?;
 
-        total_shots =
-            total_shots
+        total_shots = total_shots
+            .checked_add(*count)
+            .ok_or_else(|| numerical_overflow("Grover total measurement shots"))?;
+
+        if bitstring_is_marked(bitstring, &description.problem.marked_states, n) {
+            marked_shots = marked_shots
                 .checked_add(*count)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "Grover total measurement shots",
-                    )
-                })?;
-
-        if bitstring_is_marked(
-            bitstring,
-            &description.problem.marked_states,
-            n,
-        ) {
-            marked_shots =
-                marked_shots
-                    .checked_add(*count)
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "Grover marked-state measurement shots",
-                        )
-                    })?;
+                .ok_or_else(|| numerical_overflow("Grover marked-state measurement shots"))?;
         }
     }
 
@@ -2508,95 +2034,55 @@ fn analyze_counts_for_description(
         ));
     }
 
-    let observed =
-        marked_shots as f64
-            / total_shots as f64;
+    let observed = marked_shots as f64 / total_shots as f64;
 
-    let ideal =
-        description.ideal_success_probability;
+    let ideal = description.ideal_success_probability;
 
-    let absolute_error =
-        (observed - ideal).abs();
+    let absolute_error = (observed - ideal).abs();
 
-    let relative_error =
-        if ideal > 0.0 {
-            absolute_error / ideal
-        } else {
-            0.0
-        };
+    let relative_error = if ideal > 0.0 {
+        absolute_error / ideal
+    } else {
+        0.0
+    };
 
-    let observed_to_ideal_ratio =
-        if ideal > 0.0 {
-            observed / ideal
-        } else {
-            0.0
-        };
+    let observed_to_ideal_ratio = if ideal > 0.0 { observed / ideal } else { 0.0 };
 
-    let classical =
-        description.classical_baseline;
+    let classical = description.classical_baseline;
 
-    let observed_to_classical_ratio =
-        if classical > 0.0 {
-            observed / classical
-        } else {
-            0.0
-        };
+    let observed_to_classical_ratio = if classical > 0.0 {
+        observed / classical
+    } else {
+        0.0
+    };
 
-    let result =
-        GroverBenchmarkResult {
-            benchmark_id:
-                GROVER_BENCHMARK_ID,
-            schema_version:
-                GROVER_RESULT_SCHEMA_VERSION,
-            search_qubits:
-                n,
-            search_space_size:
-                description
-                    .search_space_size()?,
-            solution_count:
-                description
-                    .solution_count(),
-            marked_states:
-                description
-                    .problem
-                    .marked_states
-                    .clone(),
-            iterations:
-                description
-                    .iterations,
-            oracle_calls:
-                description
-                    .resources
-                    .oracle_calls,
-            shots:
-                total_shots,
-            observed_success_probability:
-                observed,
-            ideal_success_probability:
-                ideal,
-            absolute_success_probability_error:
-                absolute_error,
-            relative_success_probability_error:
-                relative_error,
-            classical_baseline:
-                classical,
-            observed_to_ideal_ratio,
-            observed_to_classical_ratio,
-            marked_state_shots:
-                marked_shots,
-            resources:
-                description.resources,
-        };
+    let result = GroverBenchmarkResult {
+        benchmark_id: GROVER_BENCHMARK_ID,
+        schema_version: GROVER_RESULT_SCHEMA_VERSION,
+        search_qubits: n,
+        search_space_size: description.search_space_size()?,
+        solution_count: description.solution_count(),
+        marked_states: description.problem.marked_states.clone(),
+        iterations: description.iterations,
+        oracle_calls: description.resources.oracle_calls,
+        shots: total_shots,
+        observed_success_probability: observed,
+        ideal_success_probability: ideal,
+        absolute_success_probability_error: absolute_error,
+        relative_success_probability_error: relative_error,
+        classical_baseline: classical,
+        observed_to_ideal_ratio,
+        observed_to_classical_ratio,
+        marked_state_shots: marked_shots,
+        resources: description.resources,
+    };
 
     result.validate()?;
 
     Ok(result)
 }
 
-fn validate_bitstring(
-    bitstring: &str,
-    search_qubits: usize,
-) -> BenchmarkResult<()> {
+fn validate_bitstring(bitstring: &str, search_qubits: usize) -> BenchmarkResult<()> {
     if bitstring.len() != search_qubits {
         return Err(invalid_configuration(
             "counts",
@@ -2604,10 +2090,7 @@ fn validate_bitstring(
         ));
     }
 
-    if !bitstring
-        .bytes()
-        .all(|byte| byte == b'0' || byte == b'1')
-    {
+    if !bitstring.bytes().all(|byte| byte == b'0' || byte == b'1') {
         return Err(invalid_configuration(
             "counts",
             "Grover measurement bitstrings must contain only 0 and 1",
@@ -2617,43 +2100,26 @@ fn validate_bitstring(
     Ok(())
 }
 
-fn bitstring_is_marked(
-    bitstring: &str,
-    marked_states: &[u64],
-    search_qubits: usize,
-) -> bool {
-    let value =
-        bitstring_to_state(
-            bitstring,
-            search_qubits,
-        );
+fn bitstring_is_marked(bitstring: &str, marked_states: &[u64], search_qubits: usize) -> bool {
+    let value = bitstring_to_state(bitstring, search_qubits);
 
     marked_states.binary_search(&value).is_ok()
 }
 
-fn bitstring_to_state(
-    bitstring: &str,
-    search_qubits: usize,
-) -> u64 {
+fn bitstring_to_state(bitstring: &str, search_qubits: usize) -> u64 {
     let mut value = 0_u64;
 
-    for (index, byte) in
-        bitstring.bytes().enumerate()
-    {
+    for (index, byte) in bitstring.bytes().enumerate() {
         if byte == b'1' {
-            let qubit =
-                index;
+            let qubit = index;
 
             // The canonical Zamani representation is q0-first, therefore
             // bitstring position i maps directly to bit i.
-            value |=
-                1_u64 << qubit;
+            value |= 1_u64 << qubit;
         }
     }
 
-    debug_assert!(
-        search_qubits <= MAX_GROVER_SEARCH_QUBITS
-    );
+    debug_assert!(search_qubits <= MAX_GROVER_SEARCH_QUBITS);
 
     value
 }
@@ -2662,52 +2128,25 @@ fn bitstring_to_state(
 // Resource estimation
 // =============================================================================
 
-fn validate_resource_limits(
-    resources: &GroverResources,
-) -> BenchmarkResult<()> {
-    let limits =
-        BenchmarkLimits::production();
+fn validate_resource_limits(resources: &GroverResources) -> BenchmarkResult<()> {
+    let limits = BenchmarkLimits::production();
 
     limits
-        .check_qubits(
-            resources.total_qubits,
-        )
-        .map_err(|error| {
-            resource_limit_error(
-                "qubits",
-                error,
-            )
-        })?;
+        .check_qubits(resources.total_qubits)
+        .map_err(|error| resource_limit_error("qubits", error))?;
 
     limits
-        .check_gate_count(
-            resources.logical_gate_count,
-        )
-        .map_err(|error| {
-            resource_limit_error(
-                "gate_count",
-                error,
-            )
-        })?;
+        .check_gate_count(resources.logical_gate_count)
+        .map_err(|error| resource_limit_error("gate_count", error))?;
 
     limits
-        .check_two_qubit_gates(
-            resources
-                .logical_two_qubit_gate_count,
-        )
-        .map_err(|error| {
-            resource_limit_error(
-                "two_qubit_gates",
-                error,
-            )
-        })?;
+        .check_two_qubit_gates(resources.logical_two_qubit_gate_count)
+        .map_err(|error| resource_limit_error("two_qubit_gates", error))?;
 
     Ok(())
 }
 
-fn mcz_gate_count(
-    search_qubits: usize,
-) -> BenchmarkResult<usize> {
+fn mcz_gate_count(search_qubits: usize) -> BenchmarkResult<usize> {
     match search_qubits {
         0 => Err(invalid_configuration(
             "search_qubits",
@@ -2716,40 +2155,26 @@ fn mcz_gate_count(
 
         1 | 2 => Ok(1),
 
-        n => n.checked_mul(2)
-            .and_then(|value| {
-                value.checked_sub(3)
-            })
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "Grover MCZ gate count",
-                )
-            }),
+        n => n
+            .checked_mul(2)
+            .and_then(|value| value.checked_sub(3))
+            .ok_or_else(|| numerical_overflow("Grover MCZ gate count")),
     }
 }
 
-fn mcz_two_qubit_gate_count(
-    search_qubits: usize,
-) -> BenchmarkResult<usize> {
+fn mcz_two_qubit_gate_count(search_qubits: usize) -> BenchmarkResult<usize> {
     match search_qubits {
         0 | 1 => Ok(0),
         2 => Ok(1),
-        n => n.checked_mul(2)
-            .and_then(|value| {
-                value.checked_sub(4)
-            })
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "Grover MCZ two-qubit gate count",
-                )
-            }),
+        n => n
+            .checked_mul(2)
+            .and_then(|value| value.checked_sub(4))
+            .ok_or_else(|| numerical_overflow("Grover MCZ two-qubit gate count")),
     }
 }
 
 /// Conservative upper bound on zero bits in one marked state.
-fn marked_state_zero_bits_upper_bound(
-    search_qubits: usize,
-) -> usize {
+fn marked_state_zero_bits_upper_bound(search_qubits: usize) -> usize {
     search_qubits
 }
 
@@ -2757,37 +2182,18 @@ fn marked_state_zero_bits_upper_bound(
 // Deterministic state generation
 // =============================================================================
 
-fn deterministic_marked_state(
-    request: &ApplicationGenerationRequest,
-    search_space: u64,
-) -> u64 {
-    let seed =
-        request.metadata().seed();
+fn deterministic_marked_state(request: &ApplicationGenerationRequest, search_space: u64) -> u64 {
+    let seed = request.metadata().seed();
 
-    let sequence =
-        request
-            .metadata()
-            .sequence_index();
+    let sequence = request.metadata().sequence_index();
 
     // SplitMix64-style deterministic mixing. This is used only to select a
     // benchmark instance, not as a cryptographic RNG.
-    let mut z =
-        seed.wrapping_add(
-            0x9E37_79B9_7F4A_7C15_u64
-                .wrapping_mul(
-                    sequence.wrapping_add(1),
-                ),
-        );
+    let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15_u64.wrapping_mul(sequence.wrapping_add(1)));
 
-    z = (z ^ (z >> 30))
-        .wrapping_mul(
-            0xBF58_476D_1CE4_E5B9_u64,
-        );
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9_u64);
 
-    z = (z ^ (z >> 27))
-        .wrapping_mul(
-            0x94D0_49BB_1331_11EB_u64,
-        );
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB_u64);
 
     z ^ (z >> 31) % search_space
 }
@@ -2796,9 +2202,7 @@ fn deterministic_marked_state(
 // Mathematical helpers
 // =============================================================================
 
-fn search_space_size(
-    search_qubits: usize,
-) -> BenchmarkResult<u64> {
+fn search_space_size(search_qubits: usize) -> BenchmarkResult<u64> {
     if search_qubits == 0 {
         return Err(invalid_configuration(
             "problem_size",
@@ -2814,62 +2218,34 @@ fn search_space_size(
     }
 
     1_u64
-        .checked_shl(
-            search_qubits as u32,
-        )
-        .ok_or_else(|| {
-            numerical_overflow(
-                "Grover search-space size",
-            )
-        })
+        .checked_shl(search_qubits as u32)
+        .ok_or_else(|| numerical_overflow("Grover search-space size"))
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<f64> {
-    if !value.is_finite()
-        || value < 0.0
-        || value > 1.0
-    {
-        return Err(
-            BenchmarkError::NumericalInstability {
-                operation:
-                    "grover_probability_validation"
-                        .to_owned(),
-                message:
-                    format!(
-                        "{field} must be finite and in [0,1], got {value}"
-                    ),
-            },
-        );
+fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<f64> {
+    if !value.is_finite() || value < 0.0 || value > 1.0 {
+        return Err(BenchmarkError::NumericalInstability {
+            operation: "grover_probability_validation".to_owned(),
+            message: format!("{field} must be finite and in [0,1], got {value}"),
+        });
     }
 
     Ok(value)
 }
 
-fn format_probability(
-    value: f64,
-) -> String {
+fn format_probability(value: f64) -> String {
     format!("{value:.17}")
 }
 
-fn format_marked_states(
-    states: &[u64],
-) -> String {
-    let mut result =
-        String::new();
+fn format_marked_states(states: &[u64]) -> String {
+    let mut result = String::new();
 
-    for (index, state) in
-        states.iter().enumerate()
-    {
+    for (index, state) in states.iter().enumerate() {
         if index != 0 {
             result.push(',');
         }
 
-        result.push_str(
-            &state.to_string(),
-        );
+        result.push_str(&state.to_string());
     }
 
     result
@@ -2879,73 +2255,46 @@ fn format_marked_states(
 // Benchmark error helpers
 // =============================================================================
 
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
     }
 }
 
-fn invalid_workload(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            GROVER_APPLICATION_ID.to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: GROVER_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn workload_error(
-    reason: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            GROVER_APPLICATION_ID.to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: GROVER_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn circuit_error(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn circuit_error(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            GROVER_APPLICATION_ID.to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: GROVER_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
-        operation:
-            operation.to_owned(),
+        operation: operation.to_owned(),
         value: None,
     }
 }
 
-fn resource_limit_error(
-    resource: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn resource_limit_error(resource: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::ResourceLimitExceeded {
-        resource:
-            resource.to_owned(),
-        requested:
-            0,
-        maximum:
-            0,
+        resource: resource.to_owned(),
+        requested: 0,
+        maximum: 0,
     }
 }
 
@@ -2957,51 +2306,29 @@ fn resource_limit_error(
 mod tests {
     use super::*;
 
-    fn request(
-        problem_size: usize,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             GROVER_APPLICATION_ID,
-            WorkloadId::new(
-                "instance_0",
-            )
-            .expect(
-                "test workload ID must be valid",
-            ),
+            WorkloadId::new("instance_0").expect("test workload ID must be valid"),
             problem_size,
             42,
         )
-        .expect(
-            "test request must be valid",
-        )
-        .with_generator_revision(
-            GROVER_GENERATOR_REVISION,
-        )
+        .expect("test request must be valid")
+        .with_generator_revision(GROVER_GENERATOR_REVISION)
     }
 
     fn request_with_parameters(
         problem_size: usize,
         parameters: &[(&str, &str)],
     ) -> ApplicationGenerationRequest {
-        let mut result =
-            request(problem_size);
+        let mut result = request(problem_size);
 
-        for &(name, value) in
-            parameters
-        {
+        for &(name, value) in parameters {
             result = result
                 .with_parameter(
-                    ApplicationParameter::new(
-                        name,
-                        value,
-                    )
-                    .expect(
-                        "test parameter must be valid",
-                    ),
+                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
                 )
-                .expect(
-                    "test parameter must be accepted",
-                );
+                .expect("test parameter must be accepted");
         }
 
         result
@@ -3010,581 +2337,248 @@ mod tests {
     #[test]
     fn problem_validates_single_marked_state() {
         let problem =
-            GroverProblem::new(
-                2,
-                vec![1],
-            )
-            .expect(
-                "two-qubit Grover problem should be valid",
-            );
+            GroverProblem::new(2, vec![1]).expect("two-qubit Grover problem should be valid");
 
-        assert_eq!(
-            problem.search_space_size()
-                .expect("search-space size"),
-            4
-        );
+        assert_eq!(problem.search_space_size().expect("search-space size"), 4);
 
-        assert_eq!(
-            problem.solution_count(),
-            1
-        );
+        assert_eq!(problem.solution_count(), 1);
     }
 
     #[test]
     fn problem_rejects_zero_qubits() {
-        assert!(
-            GroverProblem::new(
-                0,
-                vec![0],
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(0, vec![0],).is_err());
     }
 
     #[test]
     fn problem_rejects_out_of_range_state() {
-        assert!(
-            GroverProblem::new(
-                3,
-                vec![8],
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(3, vec![8],).is_err());
     }
 
     #[test]
     fn problem_rejects_duplicate_states() {
-        assert!(
-            GroverProblem::new(
-                3,
-                vec![2, 2],
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(3, vec![2, 2],).is_err());
     }
 
     #[test]
     fn all_states_require_zero_iterations() {
-        let problem =
-            GroverProblem::new(
-                2,
-                vec![0, 1, 2, 3],
-            )
-            .expect(
-                "all states should be valid",
-            );
+        let problem = GroverProblem::new(2, vec![0, 1, 2, 3]).expect("all states should be valid");
 
         assert_eq!(
             problem
                 .optimal_iterations()
-                .expect(
-                    "all-state Grover optimum"
-                ),
+                .expect("all-state Grover optimum"),
             0
         );
 
         assert!(
-            (
-                problem
-                    .ideal_success_probability(
-                        0,
-                    )
-                    .expect(
-                        "ideal probability"
-                    )
-                    - 1.0
-            )
-            .abs()
+            (problem
+                .ideal_success_probability(0,)
+                .expect("ideal probability")
+                - 1.0)
+                .abs()
                 < 1.0e-12
         );
     }
 
     #[test]
     fn two_qubit_single_solution_has_one_optimal_iteration() {
-        let problem =
-            GroverProblem::new(
-                2,
-                vec![1],
-            )
-            .expect(
-                "two-qubit Grover problem",
-            );
+        let problem = GroverProblem::new(2, vec![1]).expect("two-qubit Grover problem");
 
-        assert_eq!(
-            problem
-                .optimal_iterations()
-                .expect(
-                    "optimal iterations"
-                ),
-            1
-        );
+        assert_eq!(problem.optimal_iterations().expect("optimal iterations"), 1);
 
         assert!(
-            (
-                problem
-                    .ideal_success_probability(
-                        1,
-                    )
-                    .expect(
-                        "ideal probability"
-                    )
-                    - 1.0
-            )
-            .abs()
+            (problem
+                .ideal_success_probability(1,)
+                .expect("ideal probability")
+                - 1.0)
+                .abs()
                 < 1.0e-12
         );
     }
 
     #[test]
     fn classical_baseline_is_inverse_search_space() {
-        let problem =
-            GroverProblem::new(
-                3,
-                vec![5],
-            )
-            .expect(
-                "three-qubit Grover problem",
-            );
+        let problem = GroverProblem::new(3, vec![5]).expect("three-qubit Grover problem");
 
-        let baseline =
-            problem
-                .classical_baseline()
-                .expect(
-                    "classical baseline"
-                );
+        let baseline = problem.classical_baseline().expect("classical baseline");
 
-        assert!(
-            (
-                baseline
-                    - 0.125
-            )
-            .abs()
-                < 1.0e-12
-        );
+        assert!((baseline - 0.125).abs() < 1.0e-12);
     }
 
     #[test]
     fn explicit_marked_state_is_parsed() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                3,
-                &[("marked_state", "5")],
-            );
+        let request = request_with_parameters(3, &[("marked_state", "5")]);
 
-        let problem =
-            generator
-                .problem_from_request(
-                    &request,
-                )
-                .expect(
-                    "marked state should parse"
-                );
+        let problem = generator
+            .problem_from_request(&request)
+            .expect("marked state should parse");
 
-        assert_eq!(
-            problem.marked_states,
-            vec![5]
-        );
+        assert_eq!(problem.marked_states, vec![5]);
     }
 
     #[test]
     fn marked_state_default_is_deterministic() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let first =
-            generator
-                .problem_from_request(
-                    &request(5),
-                )
-                .expect(
-                    "first problem"
-                );
+        let first = generator
+            .problem_from_request(&request(5))
+            .expect("first problem");
 
-        let second =
-            generator
-                .problem_from_request(
-                    &request(5),
-                )
-                .expect(
-                    "second problem"
-                );
+        let second = generator
+            .problem_from_request(&request(5))
+            .expect("second problem");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn multiple_marked_states_are_supported() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[
-                    ("marked_states", "1,4,9"),
-                ],
-            );
+        let request = request_with_parameters(4, &[("marked_states", "1,4,9")]);
 
-        let problem =
-            generator
-                .problem_from_request(
-                    &request,
-                )
-                .expect(
-                    "marked states"
-                );
+        let problem = generator
+            .problem_from_request(&request)
+            .expect("marked states");
 
-        assert_eq!(
-            problem.marked_states,
-            vec![1, 4, 9]
-        );
+        assert_eq!(problem.marked_states, vec![1, 4, 9]);
     }
 
     #[test]
     fn invalid_parameter_is_rejected() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[("unknown", "1")],
-            );
+        let request = request_with_parameters(4, &[("unknown", "1")]);
 
-        assert!(
-            generator
-                .validate(
-                    &request
-                )
-                .is_err()
-        );
+        assert!(generator.validate(&request).is_err());
     }
 
     #[test]
     fn zero_iterations_is_allowed() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                2,
-                &[("iterations", "0")],
-            );
+        let request = request_with_parameters(2, &[("iterations", "0")]);
 
-        let description =
-            generator
-                .describe(
-                    &request,
-                )
-                .expect(
-                    "explicit zero iterations"
-                );
+        let description = generator
+            .describe(&request)
+            .expect("explicit zero iterations");
 
-        assert_eq!(
-            description
-                .iterations,
-            0
-        );
+        assert_eq!(description.iterations, 0);
     }
 
     #[test]
     fn circuit_generation_produces_valid_ir() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                2,
-                &[("marked_state", "1")],
-            );
+        let request = request_with_parameters(2, &[("marked_state", "1")]);
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request,
-                )
-                .expect(
-                    "Grover circuit should generate"
-                );
+        let circuit = generator
+            .generate_circuit(&request)
+            .expect("Grover circuit should generate");
 
-        circuit
-            .validate()
-            .expect(
-                "generated circuit must validate"
-            );
+        circuit.validate().expect("generated circuit must validate");
     }
 
     #[test]
     fn three_qubit_circuit_uses_reusable_ancilla() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                3,
-                &[("marked_state", "5")],
-            );
+        let request = request_with_parameters(3, &[("marked_state", "5")]);
 
-        let description =
-            generator
-                .describe(
-                    &request,
-                )
-                .expect(
-                    "description"
-                );
+        let description = generator.describe(&request).expect("description");
 
-        assert_eq!(
-            description
-                .resources
-                .ancilla_qubits,
-            1
-        );
+        assert_eq!(description.resources.ancilla_qubits, 1);
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request,
-                )
-                .expect(
-                    "three-qubit circuit"
-                );
+        let circuit = generator
+            .generate_circuit(&request)
+            .expect("three-qubit circuit");
 
         circuit
             .validate()
-            .expect(
-                "three-qubit circuit must validate"
-            );
+            .expect("three-qubit circuit must validate");
     }
 
     #[test]
     fn ideal_probability_matches_counts_analysis() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                2,
-                &[("marked_state", "1")],
-            );
+        let request = request_with_parameters(2, &[("marked_state", "1")]);
 
-        let mut counts =
-            BTreeMap::new();
+        let mut counts = BTreeMap::new();
 
-        counts.insert(
-            "01".to_owned(),
-            100,
-        );
+        counts.insert("01".to_owned(), 100);
 
-        let result =
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .expect(
-                    "counts should analyze"
-                );
+        let result = generator
+            .analyze_counts(&request, &counts)
+            .expect("counts should analyze");
 
-        assert_eq!(
-            result.shots,
-            100
-        );
+        assert_eq!(result.shots, 100);
 
-        assert!(
-            (
-                result
-                    .observed_success_probability
-                    - 1.0
-            )
-            .abs()
-                < 1.0e-12
-        );
+        assert!((result.observed_success_probability - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            (
-                result
-                    .ideal_success_probability
-                    - 1.0
-            )
-            .abs()
-                < 1.0e-12
-        );
+        assert!((result.ideal_success_probability - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn analysis_rejects_invalid_bitstring() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request(3);
+        let request = request(3);
 
-        let mut counts =
-            BTreeMap::new();
+        let mut counts = BTreeMap::new();
 
-        counts.insert(
-            "0101".to_owned(),
-            1,
-        );
+        counts.insert("0101".to_owned(), 1);
 
-        assert!(
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .is_err()
-        );
+        assert!(generator.analyze_counts(&request, &counts,).is_err());
     }
 
     #[test]
     fn analysis_counts_multiple_marked_states() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                2,
-                &[(
-                    "marked_states",
-                    "1,2",
-                )],
-            );
+        let request = request_with_parameters(2, &[("marked_states", "1,2")]);
 
-        let mut counts =
-            BTreeMap::new();
+        let mut counts = BTreeMap::new();
 
-        counts.insert(
-            "01".to_owned(),
-            60,
-        );
+        counts.insert("01".to_owned(), 60);
 
-        counts.insert(
-            "10".to_owned(),
-            30,
-        );
+        counts.insert("10".to_owned(), 30);
 
-        counts.insert(
-            "00".to_owned(),
-            10,
-        );
+        counts.insert("00".to_owned(), 10);
 
-        let result =
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .expect(
-                    "multi-solution analysis"
-                );
+        let result = generator
+            .analyze_counts(&request, &counts)
+            .expect("multi-solution analysis");
 
-        assert!(
-            (
-                result
-                    .observed_success_probability
-                    - 0.9
-            )
-            .abs()
-                < 1.0e-12
-        );
+        assert!((result.observed_success_probability - 0.9).abs() < 1.0e-12);
 
-        assert_eq!(
-            result.marked_state_shots,
-            90
-        );
+        assert_eq!(result.marked_state_shots, 90);
     }
 
     #[test]
     fn generator_is_idempotent_for_same_request() {
-        let generator =
-            GroverBenchmarkGenerator::new()
-                .expect(
-                    "generator should construct"
-                );
+        let generator = GroverBenchmarkGenerator::new().expect("generator should construct");
 
-        let request =
-            request_with_parameters(
-                2,
-                &[("marked_state", "3")],
-            );
+        let request = request_with_parameters(2, &[("marked_state", "3")]);
 
-        let first =
-            generator
-                .generate_application_workload(
-                    &request,
-                )
-                .expect(
-                    "first workload"
-                );
+        let first = generator
+            .generate_application_workload(&request)
+            .expect("first workload");
 
-        let second =
-            generator
-                .generate_application_workload(
-                    &request,
-                )
-                .expect(
-                    "second workload"
-                );
+        let second = generator
+            .generate_application_workload(&request)
+            .expect("second workload");
 
-        assert_eq!(
-            first.application_id(),
-            second.application_id()
-        );
+        assert_eq!(first.application_id(), second.application_id());
 
-        assert_eq!(
-            first.problem_size(),
-            second.problem_size()
-        );
+        assert_eq!(first.problem_size(), second.problem_size());
 
-        assert_eq!(
-            first.parameters(),
-            second.parameters()
-        );
+        assert_eq!(first.parameters(), second.parameters());
 
-        assert!(
-            first.circuit().is_some()
-        );
+        assert!(first.circuit().is_some());
 
-        assert!(
-            second.circuit().is_some()
-        );
+        assert!(second.circuit().is_some());
     }
 }

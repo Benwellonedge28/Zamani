@@ -1605,7 +1605,7 @@ fn zero_limit_configuration_is_rejected() {
 }
 
 #[test]
-fn_total_source_capacity_cannot_be_less_than_single_source_capacity() {
+fn total_source_capacity_cannot_be_less_than_single_source_capacity() {
     let result = FrontendLimits::builder()
         .max_source_bytes(128)
         .max_total_source_bytes(64)

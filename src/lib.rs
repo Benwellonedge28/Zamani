@@ -113,7 +113,6 @@ pub mod zuir;
 pub mod classical;
 
 /// Quantum computation and quantum hardware integration.
-#[cfg(feature = "full")]
 pub mod quantum;
 
 /// Hardware-description and hardware-realization domain.

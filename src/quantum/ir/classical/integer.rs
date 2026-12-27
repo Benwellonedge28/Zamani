@@ -1859,3 +1859,7 @@ mod tests {
         assert_eq!(negative.to_string(), "-12345");
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::ir::classical::value::BigInt;
+pub use crate::quantum::ir::classical::value::BigUint;

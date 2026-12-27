@@ -184,36 +184,42 @@
 #![deny(unused_must_use)]
 
 /// Complete benchmark-report model and report-level orchestration.
+#[cfg(feature = "full")]
 pub mod report;
 
 /// Deterministic presentation-level benchmark summary.
 ///
 /// This is the common source consumed by CSV and presentation-oriented
 /// reporting.
+#[cfg(feature = "full")]
 pub mod summary;
 
 /// Structured table representation used by reporting consumers.
 ///
 /// Table construction remains separate from the complete report model so that
 /// callers can consume benchmark data without selecting a textual format.
+#[cfg(feature = "full")]
 pub mod table;
 
 /// Canonical lossless JSON serialization/deserialization.
 ///
 /// JSON is the machine-readable interchange boundary for complete
 /// `BenchmarkResult` values.
+#[cfg(feature = "full")]
 pub mod json;
 
 /// Deterministic CSV export.
 ///
 /// CSV is a tabular export representation and is not the authoritative
 /// benchmark-result schema.
+#[cfg(feature = "full")]
 pub mod csv;
 
 /// Deterministic Markdown export.
 ///
 /// Markdown is intended for humans, GitHub, documentation, and CI summaries;
 /// it is not the canonical machine interchange representation.
+#[cfg(feature = "full")]
 pub mod markdown;
 
 // =============================================================================
@@ -233,12 +239,14 @@ pub mod markdown;
 /// We intentionally do not manufacture a synthetic cross-format error type
 /// here because doing so would force every serializer to depend on this
 /// module's error model and would create an unnecessary coupling point.
+#[cfg(feature = "full")]
 pub use report::Report;
 
 /// Human/machine presentation summary.
 ///
 /// Re-exported because summaries are the common input to CSV/Markdown/table
 /// reporting and are part of the stable reporting vocabulary.
+#[cfg(feature = "full")]
 pub use summary::BenchmarkSummary;
 
 // =============================================================================
@@ -295,16 +303,13 @@ pub const fn canonical_interchange_format() -> &'static str {
 // Architectural smoke tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
     #[test]
     fn reporting_subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.benchmarking.reporting"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.benchmarking.reporting");
     }
 
     #[test]
@@ -313,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn_json_is_the_canonical_interchange_format() {
+    fn json_is_the_canonical_interchange_format() {
         assert_eq!(canonical_interchange_format(), "json");
     }
 

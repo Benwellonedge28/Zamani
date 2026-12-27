@@ -686,9 +686,7 @@ pub mod transport;
 // This prevents the root namespace from becoming a dumping ground for every
 // implementation type.
 
-pub use operation::{
-    OperationContext, OperationDuration, OperationError, OperationResource, ResourceRole,
-};
+pub use operation::{OperationDuration, OperationError, OperationResource, ResourceRole};
 
 // -----------------------------------------------------------------------------
 // Compile-time API checks

@@ -8,25 +8,29 @@
 //!
 //! Architectural lifecycle:
 //!
-//!     Idle
-//!       |
-//!       v
-//!     Detecting --> Diagnosing --> Planning --> Adapting --> Recovering --> Verifying
-//!       |              |              |            |             |             |
-//!       +------------> Escalated <----+------------+-------------+-------------+
-//!       |              |
-//!       +------------> Failed
+//! ```text
+//! Idle
+//!   |
+//!   v
+//! Detecting --> Diagnosing --> Planning --> Adapting --> Recovering --> Verifying
+//!   |              |              |            |             |             |
+//!   +------------> Escalated <----+------------+-------------+-------------+
+//!   |              |
+//!   +------------> Failed
+//! ```
 //!
 //! Successful execution normally follows:
 //!
-//!     Idle
-//!       -> Detecting
-//!       -> Diagnosing
-//!       -> Planning
-//!       -> Adapting
-//!       -> Recovering
-//!       -> Verifying
-//!       -> Completed
+//! ```text
+//! Idle
+//!   -> Detecting
+//!   -> Diagnosing
+//!   -> Planning
+//!   -> Adapting
+//!   -> Recovering
+//!   -> Verifying
+//!   -> Completed
+//! ```
 //!
 //! The machine also supports deterministic re-planning/recovery loops.
 //!
@@ -141,42 +145,54 @@
 //! detection/*
 //!     Normally requests:
 //!
-//!         Idle -> Detecting
-//!         Detecting -> Diagnosing
+//! ```text
+//!     Idle -> Detecting
+//!     Detecting -> Diagnosing
+//! ```
 //!
 //! diagnosis/*
 //!     Normally requests:
 //!
-//!         Detecting -> Diagnosing
-//!         Diagnosing -> Planning
+//! ```text
+//!     Detecting -> Diagnosing
+//!     Diagnosing -> Planning
+//! ```
 //!
 //! planning/*
 //!     Normally requests:
 //!
-//!         Diagnosing -> Planning
-//!         Planning -> Adapting
-//!         Planning -> Planning       (re-plan)
+//! ```text
+//!     Diagnosing -> Planning
+//!     Planning -> Adapting
+//!     Planning -> Planning       (re-plan)
+//! ```
 //!
 //! adaptation/*
 //!     Normally requests:
 //!
-//!         Adapting -> Recovering
-//!         Adapting -> Planning
-//!         Adapting -> Detecting
+//! ```text
+//!     Adapting -> Recovering
+//!     Adapting -> Planning
+//!     Adapting -> Detecting
+//! ```
 //!
 //! recovery/*
 //!     Performs actual recovery and records:
 //!
-//!         Recovering -> Verifying
+//! ```text
+//!     Recovering -> Verifying
+//! ```
 //!
 //! verification/*
 //!     Determines whether to:
 //!
-//!         Verifying -> Completed
-//!         Verifying -> Planning
-//!         Verifying -> Detecting
-//!         Verifying -> Escalated
-//!         Verifying -> Failed
+//! ```text
+//!     Verifying -> Completed
+//!     Verifying -> Planning
+//!     Verifying -> Detecting
+//!     Verifying -> Escalated
+//!     Verifying -> Failed
+//! ```
 //!
 //! telemetry/*
 //!     May observe transition records.
@@ -629,7 +645,7 @@ impl Default for ResilienceStateMachine {
 impl ResilienceStateMachine {
     /// Creates a new state machine in `Idle` with no local history.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             state: ResilienceState::Idle,
             sequence: 0,
@@ -710,7 +726,7 @@ impl ResilienceStateMachine {
 
     /// Returns retained transitions in chronological sequence order.
     #[must_use]
-    pub fn history(&self) -> &VecDeque<Transition> {
+    pub const fn history(&self) -> &VecDeque<Transition> {
         &self.history
     }
 
@@ -764,58 +780,53 @@ impl ResilienceStateMachine {
             // ----------------------------------------------------------------
             // Start
             // ----------------------------------------------------------------
-            (S::Idle, E::StartDetection) => Some(S::Detecting),
-
             // ----------------------------------------------------------------
             // Detection
             // ----------------------------------------------------------------
             (S::Detecting, E::DetectionComplete) => Some(S::Diagnosing),
-            (S::Detecting, E::Escalate) => Some(S::Escalated),
-            (S::Detecting, E::Fail) => Some(S::Failed),
+            (
+                S::Detecting
+                | S::Diagnosing
+                | S::Planning
+                | S::Adapting
+                | S::Recovering
+                | S::Verifying,
+                E::Escalate,
+            ) => Some(S::Escalated),
+            (
+                S::Detecting
+                | S::Diagnosing
+                | S::Planning
+                | S::Adapting
+                | S::Recovering
+                | S::Verifying,
+                E::Fail,
+            ) => Some(S::Failed),
 
             // ----------------------------------------------------------------
             // Diagnosis
             // ----------------------------------------------------------------
-            (S::Diagnosing, E::DiagnosisComplete) => Some(S::Planning),
-            (S::Diagnosing, E::Escalate) => Some(S::Escalated),
-            (S::Diagnosing, E::Fail) => Some(S::Failed),
-
+            (S::Diagnosing, E::DiagnosisComplete)
+            | (S::Planning | S::Adapting | S::Recovering | S::Verifying, E::Replan)
+            | (S::Verifying, E::VerificationRequiresRecovery) => Some(S::Planning),
             // ----------------------------------------------------------------
             // Planning
             // ----------------------------------------------------------------
             (S::Planning, E::PlanReady) => Some(S::Adapting),
-            (S::Planning, E::Replan) => Some(S::Planning),
-            (S::Planning, E::Escalate) => Some(S::Escalated),
-            (S::Planning, E::Fail) => Some(S::Failed),
-
             // ----------------------------------------------------------------
             // Adaptation
             // ----------------------------------------------------------------
             (S::Adapting, E::AdaptationComplete) => Some(S::Recovering),
-            (S::Adapting, E::Replan) => Some(S::Planning),
-            (S::Adapting, E::Redetect) => Some(S::Detecting),
-            (S::Adapting, E::Escalate) => Some(S::Escalated),
-            (S::Adapting, E::Fail) => Some(S::Failed),
-
             // ----------------------------------------------------------------
             // Recovery
             // ----------------------------------------------------------------
             (S::Recovering, E::RecoveryComplete) => Some(S::Verifying),
-            (S::Recovering, E::Replan) => Some(S::Planning),
-            (S::Recovering, E::Redetect) => Some(S::Detecting),
-            (S::Recovering, E::Escalate) => Some(S::Escalated),
-            (S::Recovering, E::Fail) => Some(S::Failed),
-
             // ----------------------------------------------------------------
             // Verification
             // ----------------------------------------------------------------
             (S::Verifying, E::VerificationAccepted) => Some(S::Completed),
-            (S::Verifying, E::VerificationRequiresRecovery) => Some(S::Planning),
-            (S::Verifying, E::Replan) => Some(S::Planning),
-            (S::Verifying, E::Redetect) => Some(S::Detecting),
-            (S::Verifying, E::Escalate) => Some(S::Escalated),
-            (S::Verifying, E::Fail) => Some(S::Failed),
-
+            (S::Idle, E::StartDetection)
+            | (S::Adapting | S::Recovering | S::Verifying, E::Redetect) => Some(S::Detecting),
             // ----------------------------------------------------------------
             // Terminal states are absorbing.
             //
@@ -823,8 +834,6 @@ impl ResilienceStateMachine {
             // resurrected by an ordinary lifecycle event. A new execution
             // should create a new state-machine instance.
             // ----------------------------------------------------------------
-            (S::Completed | S::Escalated | S::Failed, _) => None,
-
             // All other combinations are structurally invalid.
             _ => None,
         }
@@ -837,6 +846,10 @@ impl ResilienceStateMachine {
     /// - invalid transition => no mutation;
     /// - sequence overflow => no mutation;
     /// - valid transition => state, sequence and optional history advance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StateMachineError`] in these cases: the event is not legal from the current state; the sequence number cannot advance without wrapping; or when `next_state` fails.
     pub fn apply(&mut self, event: ResilienceEvent) -> Result<Transition, StateMachineError> {
         let from = self.state;
 
@@ -863,6 +876,10 @@ impl ResilienceStateMachine {
     ///
     /// The caller owns the input collection, so this method does not introduce
     /// a hidden lifecycle-size limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StateMachineError`] when `apply` fails.
     pub fn apply_all<I>(&mut self, events: I) -> Result<Vec<Transition>, StateMachineError>
     where
         I: IntoIterator<Item = ResilienceEvent>,
@@ -893,6 +910,10 @@ impl ResilienceStateMachine {
     /// - the recorded destination state.
     ///
     /// A failed replay leaves the original machine unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StateMachineError`] in these cases: the sequence number cannot advance without wrapping; a replay record has a non-contiguous sequence number; a replay record does not match the canonical transition graph; or when `apply` fails.
     pub fn replay<I>(&mut self, transitions: I) -> Result<(), StateMachineError>
     where
         I: IntoIterator<Item = Transition>,
@@ -1348,7 +1369,6 @@ mod tests {
             assert_eq!(
                 ResilienceStateMachine::next_state(state, ResilienceEvent::Escalate),
                 match state {
-                    ResilienceState::Idle => None,
                     ResilienceState::Detecting
                     | ResilienceState::Diagnosing
                     | ResilienceState::Planning

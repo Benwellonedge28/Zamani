@@ -245,9 +245,7 @@ impl WaveformSampleRate {
         if samples_per_second == 0 {
             Err(WaveformError::ZeroSampleRate)
         } else {
-            Ok(Self {
-                samples_per_second,
-            })
+            Ok(Self { samples_per_second })
         }
     }
 
@@ -524,11 +522,7 @@ pub struct GaussianWaveform {
 
 impl GaussianWaveform {
     /// Creates a Gaussian waveform.
-    pub fn new(
-        amplitude: Parameter,
-        sigma: Parameter,
-        center: Parameter,
-    ) -> WaveformResult<Self> {
+    pub fn new(amplitude: Parameter, sigma: Parameter, center: Parameter) -> WaveformResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&sigma)?;
         validate_parameter(&center)?;
@@ -659,12 +653,7 @@ impl SinusoidalWaveform {
 
     /// Validates the definition.
     pub fn validate(&self) -> WaveformResult<()> {
-        Self::new(
-            self.amplitude,
-            self.cycles.clone(),
-            self.phase.clone(),
-        )
-        .map(|_| ())
+        Self::new(self.amplitude, self.cycles.clone(), self.phase.clone()).map(|_| ())
     }
 }
 
@@ -705,12 +694,7 @@ impl CosineWaveform {
 
     /// Validates the definition.
     pub fn validate(&self) -> WaveformResult<()> {
-        Self::new(
-            self.amplitude,
-            self.cycles.clone(),
-            self.phase.clone(),
-        )
-        .map(|_| ())
+        Self::new(self.amplitude, self.cycles.clone(), self.phase.clone()).map(|_| ())
     }
 }
 
@@ -759,11 +743,7 @@ impl SampledWaveform {
             converted.push(ComplexSample::real(value)?);
         }
 
-        Self::new(
-            converted,
-            sample_rate,
-            WaveformSampleFormat::Real,
-        )
+        Self::new(converted, sample_rate, WaveformSampleFormat::Real)
     }
 
     /// Creates a complex IQ sampled waveform.
@@ -771,11 +751,7 @@ impl SampledWaveform {
         samples: Vec<ComplexSample>,
         sample_rate: Option<WaveformSampleRate>,
     ) -> WaveformResult<Self> {
-        Self::new(
-            samples,
-            sample_rate,
-            WaveformSampleFormat::ComplexIq,
-        )
+        Self::new(samples, sample_rate, WaveformSampleFormat::ComplexIq)
     }
 
     /// Returns sample count.
@@ -870,9 +846,7 @@ impl SampledWaveform {
         for sample in &self.samples {
             sample.validate()?;
 
-            if matches!(self.format, WaveformSampleFormat::Real)
-                && sample.q() != 0.0
-            {
+            if matches!(self.format, WaveformSampleFormat::Real) && sample.q() != 0.0 {
                 return Err(WaveformError::SampleFormatMismatch);
             }
         }
@@ -903,11 +877,7 @@ pub struct PiecewiseSegment {
 
 impl PiecewiseSegment {
     /// Creates a segment.
-    pub fn new(
-        start: Parameter,
-        end: Parameter,
-        waveform: WaveformKind,
-    ) -> WaveformResult<Self> {
+    pub fn new(start: Parameter, end: Parameter, waveform: WaveformKind) -> WaveformResult<Self> {
         validate_parameter(&start)?;
         validate_parameter(&end)?;
         waveform.validate()?;
@@ -940,9 +910,7 @@ pub struct PiecewiseWaveform {
 
 impl PiecewiseWaveform {
     /// Creates a piecewise waveform.
-    pub fn new(
-        segments: Vec<PiecewiseSegment>,
-    ) -> WaveformResult<Self> {
+    pub fn new(segments: Vec<PiecewiseSegment>) -> WaveformResult<Self> {
         if segments.is_empty() {
             return Err(WaveformError::EmptyPiecewiseWaveform);
         }
@@ -1036,10 +1004,7 @@ impl CompositeWaveform {
             component.validate()?;
         }
 
-        let components = components
-            .into_iter()
-            .map(Box::new)
-            .collect();
+        let components = components.into_iter().map(Box::new).collect();
 
         Ok(Self {
             operation,
@@ -1114,15 +1079,9 @@ impl CustomWaveform {
         let namespace = namespace.into();
         let kind = kind.into();
 
-        validate_extension_name(
-            &namespace,
-            WaveformError::EmptyExtensionNamespace,
-        )?;
+        validate_extension_name(&namespace, WaveformError::EmptyExtensionNamespace)?;
 
-        validate_extension_name(
-            &kind,
-            WaveformError::EmptyExtensionKind,
-        )?;
+        validate_extension_name(&kind, WaveformError::EmptyExtensionKind)?;
 
         let waveform = Self {
             namespace,
@@ -1154,15 +1113,9 @@ impl CustomWaveform {
 
     /// Validates names and parameter structure.
     pub fn validate(&self) -> WaveformResult<()> {
-        validate_extension_name(
-            &self.namespace,
-            WaveformError::EmptyExtensionNamespace,
-        )?;
+        validate_extension_name(&self.namespace, WaveformError::EmptyExtensionNamespace)?;
 
-        validate_extension_name(
-            &self.kind,
-            WaveformError::EmptyExtensionKind,
-        )?;
+        validate_extension_name(&self.kind, WaveformError::EmptyExtensionKind)?;
 
         for (key, _) in &self.parameters {
             if key.trim().is_empty() {
@@ -1260,10 +1213,7 @@ impl WaveformKind {
     pub const fn is_parametric(&self) -> bool {
         matches!(
             self,
-            Self::Gaussian(_)
-                | Self::Drag(_)
-                | Self::Sine(_)
-                | Self::Cosine(_)
+            Self::Gaussian(_) | Self::Drag(_) | Self::Sine(_) | Self::Cosine(_)
         )
     }
 
@@ -1319,11 +1269,7 @@ impl WaveformMetadata {
     ///
     /// Resource limits are deliberately not embedded here. Validation policy
     /// controls resource consumption.
-    pub fn insert<K, V>(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> WaveformResult<Option<String>>
+    pub fn insert<K, V>(&mut self, key: K, value: V) -> WaveformResult<Option<String>>
     where
         K: Into<String>,
         V: Into<String>,
@@ -1361,10 +1307,7 @@ impl WaveformMetadata {
     }
 
     /// Validates metadata under an explicit policy.
-    pub fn validate(
-        &self,
-        policy: WaveformValidationPolicy,
-    ) -> WaveformResult<()> {
+    pub fn validate(&self, policy: WaveformValidationPolicy) -> WaveformResult<()> {
         if self.entries.len() > policy.max_metadata_fields {
             return Err(WaveformError::MetadataFieldLimitExceeded {
                 actual: self.entries.len(),
@@ -1407,10 +1350,7 @@ pub struct Waveform {
 
 impl Waveform {
     /// Creates a waveform with default semantic configuration.
-    pub fn new(
-        id: WaveformId,
-        kind: WaveformKind,
-    ) -> WaveformResult<Self> {
+    pub fn new(id: WaveformId, kind: WaveformKind) -> WaveformResult<Self> {
         Self::with_configuration(
             id,
             kind,
@@ -1543,9 +1483,7 @@ impl Waveform {
                     for segment in piecewise.segments().iter().rev() {
                         stack.push((
                             segment.waveform.as_ref(),
-                            depth
-                                .checked_add(1)
-                                .ok_or(WaveformError::SizeOverflow)?,
+                            depth.checked_add(1).ok_or(WaveformError::SizeOverflow)?,
                         ));
                     }
                 }
@@ -1559,9 +1497,7 @@ impl Waveform {
                     for component in composite.components().iter().rev() {
                         stack.push((
                             component.as_ref(),
-                            depth
-                                .checked_add(1)
-                                .ok_or(WaveformError::SizeOverflow)?,
+                            depth.checked_add(1).ok_or(WaveformError::SizeOverflow)?,
                         ));
                     }
                 }
@@ -1585,10 +1521,7 @@ impl Waveform {
     }
 
     /// Validates using an explicit policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: WaveformValidationPolicy,
-    ) -> WaveformResult<()> {
+    pub fn validate_with_policy(&self, policy: WaveformValidationPolicy) -> WaveformResult<()> {
         policy.validate()?;
 
         self.metadata.validate(policy)?;
@@ -1608,26 +1541,18 @@ impl Waveform {
             });
         }
 
-        if usage.composite_component_count
-            > policy.max_composite_components
-        {
-            return Err(
-                WaveformError::CompositeComponentLimitExceeded {
-                    actual: usage.composite_component_count,
-                    limit: policy.max_composite_components,
-                },
-            );
+        if usage.composite_component_count > policy.max_composite_components {
+            return Err(WaveformError::CompositeComponentLimitExceeded {
+                actual: usage.composite_component_count,
+                limit: policy.max_composite_components,
+            });
         }
 
-        if usage.piecewise_segment_count
-            > policy.max_piecewise_segments
-        {
-            return Err(
-                WaveformError::PiecewiseSegmentLimitExceeded {
-                    actual: usage.piecewise_segment_count,
-                    limit: policy.max_piecewise_segments,
-                },
-            );
+        if usage.piecewise_segment_count > policy.max_piecewise_segments {
+            return Err(WaveformError::PiecewiseSegmentLimitExceeded {
+                actual: usage.piecewise_segment_count,
+                limit: policy.max_piecewise_segments,
+            });
         }
 
         if usage.node_count > policy.max_nodes {
@@ -1711,40 +1636,27 @@ impl Waveform {
 
     /// Changes normalization semantics without changing numerical data.
     #[must_use]
-    pub fn with_normalization(
-        mut self,
-        normalization: WaveformNormalization,
-    ) -> Self {
+    pub fn with_normalization(mut self, normalization: WaveformNormalization) -> Self {
         self.normalization = normalization;
         self
     }
 
     /// Changes domain semantics.
     #[must_use]
-    pub fn with_domain(
-        mut self,
-        domain: WaveformDomain,
-    ) -> Self {
+    pub fn with_domain(mut self, domain: WaveformDomain) -> Self {
         self.domain = domain;
         self
     }
 
     /// Adds a semantic sample-rate declaration.
     #[must_use]
-    pub fn with_sample_rate(
-        mut self,
-        sample_rate: WaveformSampleRate,
-    ) -> Self {
+    pub fn with_sample_rate(mut self, sample_rate: WaveformSampleRate) -> Self {
         self.sample_rate = Some(sample_rate);
         self
     }
 
     /// Adds deterministic metadata.
-    pub fn with_metadata<K, V>(
-        mut self,
-        key: K,
-        value: V,
-    ) -> WaveformResult<Self>
+    pub fn with_metadata<K, V>(mut self, key: K, value: V) -> WaveformResult<Self>
     where
         K: Into<String>,
         V: Into<String>,
@@ -2131,61 +2043,35 @@ impl fmt::Display for WaveformError {
                 write!(formatter, "invalid waveform parameter: {message}")
             }
 
-            Self::InvalidParameter(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidParameter(message) => formatter.write_str(message),
 
             Self::NumericalOverflow => {
-                formatter.write_str(
-                    "waveform numerical operation produced a non-finite result",
-                )
+                formatter.write_str("waveform numerical operation produced a non-finite result")
             }
 
-            Self::SizeOverflow => {
-                formatter.write_str(
-                    "waveform resource accounting overflowed",
-                )
-            }
+            Self::SizeOverflow => formatter.write_str("waveform resource accounting overflowed"),
 
-            Self::EmptySampledWaveform => {
-                formatter.write_str(
-                    "sampled waveform cannot be empty",
-                )
-            }
+            Self::EmptySampledWaveform => formatter.write_str("sampled waveform cannot be empty"),
 
             Self::EmptyPiecewiseWaveform => {
-                formatter.write_str(
-                    "piecewise waveform cannot be empty",
-                )
+                formatter.write_str("piecewise waveform cannot be empty")
             }
 
             Self::EmptyCompositeWaveform => {
-                formatter.write_str(
-                    "composite waveform cannot be empty",
-                )
+                formatter.write_str("composite waveform cannot be empty")
             }
 
             Self::InvalidSegmentBounds => {
-                formatter.write_str(
-                    "piecewise segment has invalid concrete bounds",
-                )
+                formatter.write_str("piecewise segment has invalid concrete bounds")
             }
 
-            Self::ZeroSampleRate => {
-                formatter.write_str(
-                    "waveform sample rate cannot be zero",
-                )
-            }
+            Self::ZeroSampleRate => formatter.write_str("waveform sample rate cannot be zero"),
 
             Self::SampleFormatMismatch => {
-                formatter.write_str(
-                    "real waveform samples must have zero quadrature",
-                )
+                formatter.write_str("real waveform samples must have zero quadrature")
             }
 
-            Self::InvalidValidationPolicy(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidValidationPolicy(message) => formatter.write_str(message),
 
             Self::SampleLimitExceeded { actual, limit } => {
                 write!(
@@ -2229,11 +2115,7 @@ impl fmt::Display for WaveformError {
                 )
             }
 
-            Self::EmptyMetadataKey => {
-                formatter.write_str(
-                    "waveform metadata key cannot be empty",
-                )
-            }
+            Self::EmptyMetadataKey => formatter.write_str("waveform metadata key cannot be empty"),
 
             Self::MetadataKeyTooLong { actual, limit } => {
                 write!(
@@ -2250,21 +2132,15 @@ impl fmt::Display for WaveformError {
             }
 
             Self::EmptyExtensionNamespace => {
-                formatter.write_str(
-                    "custom waveform extension namespace cannot be empty",
-                )
+                formatter.write_str("custom waveform extension namespace cannot be empty")
             }
 
             Self::EmptyExtensionKind => {
-                formatter.write_str(
-                    "custom waveform extension kind cannot be empty",
-                )
+                formatter.write_str("custom waveform extension kind cannot be empty")
             }
 
             Self::EmptyExtensionParameterKey => {
-                formatter.write_str(
-                    "custom waveform extension parameter key cannot be empty",
-                )
+                formatter.write_str("custom waveform extension parameter key cannot be empty")
             }
         }
     }
@@ -2276,10 +2152,7 @@ impl std::error::Error for WaveformError {}
 // Internal validation helpers
 // =============================================================================
 
-fn ensure_finite(
-    value: f64,
-    field: &'static str,
-) -> WaveformResult<()> {
+fn ensure_finite(value: f64, field: &'static str) -> WaveformResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -2287,21 +2160,14 @@ fn ensure_finite(
     }
 }
 
-fn validate_parameter(
-    parameter: &Parameter,
-) -> WaveformResult<()> {
+fn validate_parameter(parameter: &Parameter) -> WaveformResult<()> {
     parameter
         .validate()
         .map_err(|error| WaveformError::Parameter(error.to_string()))
 }
 
-fn validate_segment_bounds(
-    start: &Parameter,
-    end: &Parameter,
-) -> WaveformResult<()> {
-    if let (Some(start), Some(end)) =
-        (start.as_constant(), end.as_constant())
-    {
+fn validate_segment_bounds(start: &Parameter, end: &Parameter) -> WaveformResult<()> {
+    if let (Some(start), Some(end)) = (start.as_constant(), end.as_constant()) {
         ensure_finite(start, "segment start")?;
         ensure_finite(end, "segment end")?;
 
@@ -2313,9 +2179,7 @@ fn validate_segment_bounds(
     Ok(())
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> WaveformResult<()> {
+fn validate_metadata_key(key: &str) -> WaveformResult<()> {
     if key.trim().is_empty() {
         Err(WaveformError::EmptyMetadataKey)
     } else {
@@ -2357,10 +2221,7 @@ fn validate_metadata_value_with_policy(
     Ok(())
 }
 
-fn validate_extension_name(
-    value: &str,
-    empty_error: WaveformError,
-) -> WaveformResult<()> {
+fn validate_extension_name(value: &str, empty_error: WaveformError) -> WaveformResult<()> {
     if value.trim().is_empty() {
         Err(empty_error)
     } else {
@@ -2379,8 +2240,7 @@ mod tests {
     use crate::quantum::ir::identity::WaveformId;
 
     fn constant_parameter(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("test parameter must be finite")
+        Parameter::constant(value).expect("test parameter must be finite")
     }
 
     #[test]
@@ -2405,13 +2265,9 @@ mod tests {
 
     #[test]
     fn very_large_sample_rate_is_supported() {
-        let rate = WaveformSampleRate::new(u64::MAX)
-            .expect("non-zero rate must be valid");
+        let rate = WaveformSampleRate::new(u64::MAX).expect("non-zero rate must be valid");
 
-        assert_eq!(
-            rate.samples_per_second(),
-            u64::MAX
-        );
+        assert_eq!(rate.samples_per_second(), u64::MAX);
     }
 
     #[test]
@@ -2432,8 +2288,7 @@ mod tests {
 
     #[test]
     fn finite_iq_is_accepted() {
-        let sample = ComplexSample::new(0.25, -0.75)
-            .expect("finite IQ must be valid");
+        let sample = ComplexSample::new(0.25, -0.75).expect("finite IQ must be valid");
 
         assert_eq!(sample.i(), 0.25);
         assert_eq!(sample.q(), -0.75);
@@ -2442,8 +2297,7 @@ mod tests {
 
     #[test]
     fn real_sample_has_zero_q() {
-        let sample = ComplexSample::real(0.5)
-            .expect("finite real value must be valid");
+        let sample = ComplexSample::real(0.5).expect("finite real value must be valid");
 
         assert_eq!(sample.i(), 0.5);
         assert_eq!(sample.q(), 0.0);
@@ -2451,83 +2305,51 @@ mod tests {
 
     #[test]
     fn magnitude_is_checked_without_checked_float_operations() {
-        let sample = ComplexSample::new(3.0, 4.0)
-            .expect("finite sample");
+        let sample = ComplexSample::new(3.0, 4.0).expect("finite sample");
 
-        assert_eq!(
-            sample.magnitude()
-                .expect("magnitude must be finite"),
-            5.0
-        );
+        assert_eq!(sample.magnitude().expect("magnitude must be finite"), 5.0);
     }
 
     #[test]
     fn real_sampled_waveform_is_valid() {
-        let waveform = SampledWaveform::from_real(
-            vec![0.0, 0.5, 1.0, 0.5, 0.0],
-            None,
-        )
-        .expect("valid waveform");
+        let waveform = SampledWaveform::from_real(vec![0.0, 0.5, 1.0, 0.5, 0.0], None)
+            .expect("valid waveform");
 
         assert_eq!(waveform.len(), 5);
-        assert_eq!(
-            waveform.format(),
-            WaveformSampleFormat::Real
-        );
+        assert_eq!(waveform.format(), WaveformSampleFormat::Real);
     }
 
     #[test]
     fn iq_sampled_waveform_is_valid() {
         let waveform = SampledWaveform::from_iq(
             vec![
-                ComplexSample::new(1.0, 0.0)
-                    .expect("finite"),
-                ComplexSample::new(0.0, 1.0)
-                    .expect("finite"),
+                ComplexSample::new(1.0, 0.0).expect("finite"),
+                ComplexSample::new(0.0, 1.0).expect("finite"),
             ],
-            Some(
-                WaveformSampleRate::new(1_000_000_000)
-                    .expect("non-zero"),
-            ),
+            Some(WaveformSampleRate::new(1_000_000_000).expect("non-zero")),
         )
         .expect("valid IQ waveform");
 
         assert_eq!(waveform.len(), 2);
-        assert_eq!(
-            waveform.format(),
-            WaveformSampleFormat::ComplexIq
-        );
+        assert_eq!(waveform.format(), WaveformSampleFormat::ComplexIq);
     }
 
     #[test]
     fn real_format_rejects_nonzero_q() {
         let result = SampledWaveform::new(
-            vec![
-                ComplexSample::new(1.0, 0.25)
-                    .expect("finite")
-            ],
+            vec![ComplexSample::new(1.0, 0.25).expect("finite")],
             None,
             WaveformSampleFormat::Real,
         );
 
-        assert!(matches!(
-            result,
-            Err(WaveformError::SampleFormatMismatch)
-        ));
+        assert!(matches!(result, Err(WaveformError::SampleFormatMismatch)));
     }
 
     #[test]
     fn empty_sampled_waveform_is_rejected() {
-        let result = SampledWaveform::new(
-            Vec::new(),
-            None,
-            WaveformSampleFormat::Real,
-        );
+        let result = SampledWaveform::new(Vec::new(), None, WaveformSampleFormat::Real);
 
-        assert!(matches!(
-            result,
-            Err(WaveformError::EmptySampledWaveform)
-        ));
+        assert!(matches!(result, Err(WaveformError::EmptySampledWaveform)));
     }
 
     #[test]
@@ -2538,23 +2360,16 @@ mod tests {
             constant_parameter(0.5),
         );
 
-        assert!(matches!(
-            result,
-            Err(WaveformError::InvalidParameter(_))
-        ));
+        assert!(matches!(result, Err(WaveformError::InvalidParameter(_))));
     }
 
     #[test]
     fn symbolic_gaussian_remains_symbolic() {
-        let sigma = Parameter::symbol("sigma")
-            .expect("valid symbol");
+        let sigma = Parameter::symbol("sigma").expect("valid symbol");
 
-        let waveform = GaussianWaveform::new(
-            constant_parameter(1.0),
-            sigma,
-            constant_parameter(0.5),
-        )
-        .expect("valid Gaussian");
+        let waveform =
+            GaussianWaveform::new(constant_parameter(1.0), sigma, constant_parameter(0.5))
+                .expect("valid Gaussian");
 
         assert!(waveform.sigma.is_symbolic());
     }
@@ -2569,25 +2384,21 @@ mod tests {
         )
         .expect("valid DRAG");
 
-        waveform.validate()
-            .expect("DRAG must remain valid");
+        waveform.validate().expect("DRAG must remain valid");
     }
 
     #[test]
     fn sine_supports_symbolic_cycles() {
-        let cycles = Parameter::symbol("cycles")
-            .expect("valid symbol");
+        let cycles = Parameter::symbol("cycles").expect("valid symbol");
 
         let waveform = SinusoidalWaveform::new(
-            ComplexSample::real(1.0)
-                .expect("finite"),
+            ComplexSample::real(1.0).expect("finite"),
             cycles,
             constant_parameter(0.0),
         )
         .expect("valid sine");
 
-        waveform.validate()
-            .expect("sine must validate");
+        waveform.validate().expect("sine must validate");
     }
 
     #[test]
@@ -2595,16 +2406,10 @@ mod tests {
         let result = PiecewiseSegment::new(
             constant_parameter(0.75),
             constant_parameter(0.25),
-            WaveformKind::Square(
-                SquareWaveform::real(1.0)
-                    .expect("valid"),
-            ),
+            WaveformKind::Square(SquareWaveform::real(1.0).expect("valid")),
         );
 
-        assert!(matches!(
-            result,
-            Err(WaveformError::InvalidSegmentBounds)
-        ));
+        assert!(matches!(result, Err(WaveformError::InvalidSegmentBounds)));
     }
 
     #[test]
@@ -2612,72 +2417,39 @@ mod tests {
         let segment = PiecewiseSegment::new(
             constant_parameter(0.0),
             constant_parameter(0.5),
-            WaveformKind::Square(
-                SquareWaveform::real(1.0)
-                    .expect("valid"),
-            ),
+            WaveformKind::Square(SquareWaveform::real(1.0).expect("valid")),
         )
         .expect("valid segment");
 
-        let waveform = PiecewiseWaveform::new(
-            vec![segment],
-        )
-        .expect("valid piecewise");
+        let waveform = PiecewiseWaveform::new(vec![segment]).expect("valid piecewise");
 
-        waveform.validate()
-            .expect("piecewise must validate");
+        waveform.validate().expect("piecewise must validate");
     }
 
     #[test]
     fn composite_order_is_preserved() {
-        let first = WaveformKind::Square(
-            SquareWaveform::real(1.0)
-                .expect("valid"),
-        );
+        let first = WaveformKind::Square(SquareWaveform::real(1.0).expect("valid"));
 
-        let second = WaveformKind::Constant(
-            ConstantWaveform::real(0.5)
-                .expect("valid"),
-        );
+        let second = WaveformKind::Constant(ConstantWaveform::real(0.5).expect("valid"));
 
-        let composite = CompositeWaveform::new(
-            WaveformComposition::Add,
-            vec![first, second],
-        )
-        .expect("valid composite");
+        let composite = CompositeWaveform::new(WaveformComposition::Add, vec![first, second])
+            .expect("valid composite");
 
         assert_eq!(composite.len(), 2);
-        assert_eq!(
-            composite.operation(),
-            WaveformComposition::Add
-        );
+        assert_eq!(composite.operation(), WaveformComposition::Add);
     }
 
     #[test]
     fn metadata_is_deterministic() {
         let mut metadata = WaveformMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("metadata insertion");
+        metadata.insert("z", "last").expect("metadata insertion");
 
-        metadata
-            .insert("a", "first")
-            .expect("metadata insertion");
+        metadata.insert("a", "first").expect("metadata insertion");
 
-        let keys = metadata
-            .entries()
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
+        let keys = metadata.entries().keys().cloned().collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec![
-                String::from("a"),
-                String::from("z"),
-            ]
-        );
+        assert_eq!(keys, vec![String::from("a"), String::from("z"),]);
     }
 
     #[test]
@@ -2686,72 +2458,47 @@ mod tests {
 
         let result = metadata.insert("", "value");
 
-        assert!(matches!(
-            result,
-            Err(WaveformError::EmptyMetadataKey)
-        ));
+        assert!(matches!(result, Err(WaveformError::EmptyMetadataKey)));
     }
 
     #[test]
     fn custom_waveform_is_namespaced() {
-        let custom = CustomWaveform::new(
-            "zamani.example",
-            "custom_envelope",
-            BTreeMap::new(),
-        )
-        .expect("custom waveform");
+        let custom = CustomWaveform::new("zamani.example", "custom_envelope", BTreeMap::new())
+            .expect("custom waveform");
 
-        assert_eq!(
-            custom.namespace(),
-            "zamani.example"
-        );
+        assert_eq!(custom.namespace(), "zamani.example");
 
-        assert_eq!(
-            custom.kind(),
-            "custom_envelope"
-        );
+        assert_eq!(custom.kind(), "custom_envelope");
     }
 
     #[test]
     fn waveform_does_not_require_qubit_identity() {
         let waveform = Waveform::new(
             WaveformId::new(1),
-            WaveformKind::Square(
-                SquareWaveform::real(0.3)
-                    .expect("valid"),
-            ),
+            WaveformKind::Square(SquareWaveform::real(0.3).expect("valid")),
         )
         .expect("valid waveform");
 
-        assert_eq!(
-            waveform.id(),
-            WaveformId::new(1)
-        );
+        assert_eq!(waveform.id(), WaveformId::new(1));
     }
 
     #[test]
     fn waveform_supports_large_identity_values() {
         let waveform = Waveform::new(
             WaveformId::new(u64::MAX),
-            WaveformKind::Square(
-                SquareWaveform::real(0.3)
-                    .expect("valid"),
-            ),
+            WaveformKind::Square(SquareWaveform::real(0.3).expect("valid")),
         )
         .expect("large identity must be valid");
 
-        assert_eq!(
-            waveform.id().value(),
-            u64::MAX
-        );
+        assert_eq!(waveform.id().value(), u64::MAX);
     }
 
     #[test]
     fn large_finite_amplitude_is_not_clipped() {
-        let waveform = SquareWaveform::real(1_000_000.0)
-            .expect("finite amplitude");
+        let waveform = SquareWaveform::real(1_000_000.0).expect("finite amplitude");
 
-        waveform.validate()
+        waveform
+            .validate()
             .expect("target-independent IR must not clip");
     }
 
@@ -2759,20 +2506,12 @@ mod tests {
     fn normalization_is_declarative() {
         let waveform = Waveform::new(
             WaveformId::new(1),
-            WaveformKind::Square(
-                SquareWaveform::real(0.5)
-                    .expect("valid"),
-            ),
+            WaveformKind::Square(SquareWaveform::real(0.5).expect("valid")),
         )
         .expect("valid")
-        .with_normalization(
-            WaveformNormalization::UnitPeak,
-        );
+        .with_normalization(WaveformNormalization::UnitPeak);
 
-        assert_eq!(
-            waveform.normalization(),
-            WaveformNormalization::UnitPeak
-        );
+        assert_eq!(waveform.normalization(), WaveformNormalization::UnitPeak);
 
         match waveform.kind() {
             WaveformKind::Square(square) => {
@@ -2786,30 +2525,16 @@ mod tests {
     #[test]
     fn resource_usage_counts_nested_samples() {
         let inner = WaveformKind::Sampled(
-            SampledWaveform::from_real(
-                vec![0.0, 1.0, 0.0],
-                None,
-            )
-            .expect("valid"),
+            SampledWaveform::from_real(vec![0.0, 1.0, 0.0], None).expect("valid"),
         );
 
         let composite = WaveformKind::Composite(
-            CompositeWaveform::new(
-                WaveformComposition::Concatenate,
-                vec![inner],
-            )
-            .expect("valid"),
+            CompositeWaveform::new(WaveformComposition::Concatenate, vec![inner]).expect("valid"),
         );
 
-        let waveform = Waveform::new(
-            WaveformId::new(10),
-            composite,
-        )
-        .expect("valid");
+        let waveform = Waveform::new(WaveformId::new(10), composite).expect("valid");
 
-        let usage = waveform
-            .resource_usage()
-            .expect("resource accounting");
+        let usage = waveform.resource_usage().expect("resource accounting");
 
         assert_eq!(usage.sample_count, 3);
         assert_eq!(usage.composite_component_count, 1);
@@ -2818,24 +2543,14 @@ mod tests {
 
     #[test]
     fn validation_policy_can_be_explicitly_large() {
-        let policy =
-            WaveformValidationPolicy::unlimited_for_explicit_resources();
+        let policy = WaveformValidationPolicy::unlimited_for_explicit_resources();
 
         assert!(policy.validate().is_ok());
     }
 
     #[test]
     fn validation_policy_rejects_zero_limits() {
-        let policy = WaveformValidationPolicy::new(
-            0,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-        );
+        let policy = WaveformValidationPolicy::new(0, 1, 1, 1, 1, 1, 1, 1);
 
         assert!(matches!(
             policy.validate(),
@@ -2845,39 +2560,17 @@ mod tests {
 
     #[test]
     fn sampled_energy_is_correct() {
-        let waveform =
-            SampledWaveform::from_real(
-                vec![1.0, 2.0, 3.0],
-                None,
-            )
-            .expect("valid");
+        let waveform = SampledWaveform::from_real(vec![1.0, 2.0, 3.0], None).expect("valid");
 
-        assert_eq!(
-            waveform.energy()
-                .expect("finite energy"),
-            14.0
-        );
+        assert_eq!(waveform.energy().expect("finite energy"), 14.0);
     }
 
     #[test]
     fn sampled_peak_is_correct() {
         let waveform =
-            SampledWaveform::from_real(
-                vec![
-                    -0.5,
-                    0.25,
-                    0.75,
-                    0.1,
-                ],
-                None,
-            )
-            .expect("valid");
+            SampledWaveform::from_real(vec![-0.5, 0.25, 0.75, 0.1], None).expect("valid");
 
-        assert_eq!(
-            waveform.peak_magnitude()
-                .expect("finite peak"),
-            0.75
-        );
+        assert_eq!(waveform.peak_magnitude().expect("finite peak"), 0.75);
     }
 
     #[test]
@@ -2897,15 +2590,9 @@ mod tests {
 
         let summary = waveform.summary();
 
-        assert_eq!(
-            summary.id,
-            WaveformId::new(42)
-        );
+        assert_eq!(summary.id, WaveformId::new(42));
 
-        assert_eq!(
-            summary.kind,
-            "gaussian"
-        );
+        assert_eq!(summary.kind, "gaussian");
 
         assert!(summary.parametric);
         assert!(!summary.sampled);

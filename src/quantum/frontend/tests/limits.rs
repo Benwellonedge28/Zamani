@@ -417,7 +417,7 @@ fn every_allow_predicate_accepts_exact_boundary() {
     assert!(limits.allows_diagnostic_snippet_length(14));
 
     assert!(limits.allows_include_depth(15));
-    assert!(limits.allows_include_edges(16);
+    assert!(limits.allows_include_edges(16));
 
     assert!(limits.allows_gate_definitions(17));
     assert!(limits.allows_gate_operations(18));

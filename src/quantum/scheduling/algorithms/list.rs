@@ -15,7 +15,9 @@
 //!
 //! The actual scheduling mechanics are owned by:
 //!
-//!     crate::quantum::scheduling::planners::list
+//! ```text
+//! crate::quantum::scheduling::planners::list
+//! ```
 //!
 //! This file therefore MUST NOT implement a second list scheduler.
 //!
@@ -104,8 +106,10 @@
 //! Whenever an adapter or planner requires qubit identity, the authoritative
 //! types are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No scheduler-local qubit identity is defined here.
 //!
@@ -217,11 +221,15 @@
 //!
 //! Therefore this facade introduces no memory structure proportional to:
 //!
-//!     qubits × time
+//! ```text
+//! qubits × time
+//! ```
 //!
 //! or:
 //!
-//!     resources × maximum_time
+//! ```text
+//! resources × maximum_time
+//! ```
 //!
 //! Dependency processing in the canonical planner targets O(V + E), excluding
 //! priority and resource-model costs.
@@ -253,7 +261,9 @@
 //!
 //! Planner-level execution errors must eventually be translated through:
 //!
-//!     crate::quantum::scheduling::errors
+//! ```text
+//! crate::quantum::scheduling::errors
+//! ```
 //!
 //! The canonical list planner currently exposes its own algorithm-local error
 //! type. The context/planner adapter is responsible for translating those

@@ -9,122 +9,134 @@
 //!
 //! Architectural ownership:
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint identity;
-//!             - checkpoint metadata;
-//!             - checkpoint semantic boundary;
-//!             - checkpoint state classification;
-//!             - payload descriptors;
-//!             - resource/qubit scope;
-//!             - provenance descriptors;
-//!             - checkpoint lifecycle metadata;
-//!             - creation/validation contracts.
+//! ```text
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint identity;
+//!         - checkpoint metadata;
+//!         - checkpoint semantic boundary;
+//!         - checkpoint state classification;
+//!         - payload descriptors;
+//!         - resource/qubit scope;
+//!         - provenance descriptors;
+//!         - checkpoint lifecycle metadata;
+//!         - creation/validation contracts.
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - complete checkpoint manifests;
-//!             - manifests spanning multiple checkpoint artifacts;
-//!             - artifact enumeration.
+//! manifest.rs
+//!     Owns:
+//!         - complete checkpoint manifests;
+//!         - manifests spanning multiple checkpoint artifacts;
+//!         - artifact enumeration.
 //!
-//!     snapshot.rs
-//!         Owns:
-//!             - snapshot-specific state descriptors;
-//!             - provider/runtime snapshot metadata.
+//! snapshot.rs
+//!     Owns:
+//!         - snapshot-specific state descriptors;
+//!         - provider/runtime snapshot metadata.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical storage;
-//!             - read/write/delete/list operations;
-//!             - storage-provider adaptation.
+//! storage.rs
+//!     Owns:
+//!         - physical storage;
+//!         - read/write/delete/list operations;
+//!         - storage-provider adaptation.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - cryptographic digest calculation;
-//!             - signature verification;
-//!             - authenticity/integrity policies.
+//! integrity.rs
+//!     Owns:
+//!         - cryptographic digest calculation;
+//!         - signature verification;
+//!         - authenticity/integrity policies.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - compatibility negotiation;
-//!             - schema compatibility;
-//!             - target capability compatibility.
+//! compatibility.rs
+//!     Owns:
+//!         - compatibility negotiation;
+//!         - schema compatibility;
+//!         - target capability compatibility.
 //!
-//!     recovery::checkpoint
-//!         Owns:
-//!             - recovery orchestration;
-//!             - validation ordering;
-//!             - restore execution.
+//! recovery::checkpoint
+//!     Owns:
+//!         - recovery orchestration;
+//!         - validation ordering;
+//!         - restore execution.
 //!
-//!     recovery::resume
-//!         Owns:
-//!             - continuation after restoration.
+//! recovery::resume
+//!     Owns:
+//!         - continuation after restoration.
 //!
-//!     recovery::rollback
-//!         Owns:
-//!             - rollback orchestration.
+//! recovery::rollback
+//!     Owns:
+//!         - rollback orchestration.
 //!
-//!     verification::*
-//!         Owns:
-//!             - semantic verification;
-//!             - result acceptance;
-//!             - post-restore verification.
+//! verification::*
+//!     Owns:
+//!         - semantic verification;
+//!         - result acceptance;
+//!         - post-restore verification.
 //!
-//!     quantum::ir
-//!         Owns:
-//!             - canonical quantum program representation.
+//! quantum::ir
+//!     Owns:
+//!         - canonical quantum program representation.
 //!
-//!     quantum::ir::qubit
-//!         Owns:
-//!             - canonical QubitId.
+//! quantum::ir::qubit
+//!     Owns:
+//!         - canonical QubitId.
+//! ```
 //!
 //! Important:
 //!
-//!     This module MUST NOT attempt to serialize an arbitrary unknown quantum
-//!     state. A storage system being capable of storing bytes does not make an
-//!     unknown quantum state reconstructible.
+//! ```text
+//! This module MUST NOT attempt to serialize an arbitrary unknown quantum
+//! state. A storage system being capable of storing bytes does not make an
+//! unknown quantum state reconstructible.
+//! ```
 //!
 //! Supported checkpoint semantics include:
 //!
-//!     - program-start reconstruction;
-//!     - classical execution state;
-//!     - measurement boundaries;
-//!     - logical/QEC boundaries;
-//!     - explicitly supported provider/runtime snapshots;
-//!     - reconstructible runtime state;
-//!     - compiled/replayable execution state.
+//! ```text
+//! - program-start reconstruction;
+//! - classical execution state;
+//! - measurement boundaries;
+//! - logical/QEC boundaries;
+//! - explicitly supported provider/runtime snapshots;
+//! - reconstructible runtime state;
+//! - compiled/replayable execution state.
+//! ```
 //!
 //! Scalability:
 //!
-//!     No maximum number of:
+//! ```text
+//! No maximum number of:
 //!
-//!         qubits
-//!         logical qubits
-//!         physical qubits
-//!         checkpoints
-//!         devices
-//!         artifacts
-//!         payload bytes
+//!     qubits
+//!     logical qubits
+//!     physical qubits
+//!     checkpoints
+//!     devices
+//!     artifacts
+//!     payload bytes
 //!
-//!     is imposed here.
+//! is imposed here.
 //!
-//!     Actual limits are supplied by storage, memory, runtime, hardware,
-//!     provider, policy and resource-management layers.
+//! Actual limits are supplied by storage, memory, runtime, hardware,
+//! provider, policy and resource-management layers.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 //!
 //! Integration rule:
 //!
-//!     This module exposes contracts. Concrete implementations are injected
-//!     through traits so later modules do not require this file to be rewritten
-//!     merely because a storage backend, hardware backend, serializer,
-//!     integrity algorithm, or runtime changes.
+//! ```text
+//! This module exposes contracts. Concrete implementations are injected
+//! through traits so later modules do not require this file to be rewritten
+//! merely because a storage backend, hardware backend, serializer,
+//! integrity algorithm, or runtime changes.
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]

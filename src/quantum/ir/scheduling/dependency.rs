@@ -10,7 +10,9 @@
 //!
 //! It consumes semantic dependencies from:
 //!
-//!     quantum::ir::timing::dependency
+//! ```text
+//! quantum::ir::timing::dependency
+//! ```
 //!
 //! and indexes them for scheduling, validation, analysis, and downstream
 //! transformations.
@@ -50,11 +52,15 @@
 //!
 //! `timing::dependency::TemporalDependency` answers:
 //!
-//!     "What semantic dependency exists?"
+//! ```text
+//! "What semantic dependency exists?"
+//! ```
 //!
 //! This module answers:
 //!
-//!     "How are those dependencies indexed and traversed by a scheduler?"
+//! ```text
+//! "How are those dependencies indexed and traversed by a scheduler?"
+//! ```
 //!
 //! Therefore there must be exactly one semantic dependency representation.
 //!
@@ -108,8 +114,10 @@
 //!
 //! Qubit resources are represented using the canonical types from:
 //!
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module does not redefine qubit identity.
 //!
@@ -220,10 +228,7 @@ use std::fmt;
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::ir::timing::dependency::{
-    DependencyEndpoint,
-    DependencyEndpointKind,
-    DependencyKind,
-    DependencyStrength,
+    DependencyEndpoint, DependencyEndpointKind, DependencyKind, DependencyStrength,
     TemporalDependency,
 };
 
@@ -552,10 +557,7 @@ pub struct DependencyGraph {
     /// intentionally rejected. If several semantic reasons exist, callers
     /// should create a single canonical dependency or introduce distinct
     /// semantic nodes where appropriate.
-    dependencies: BTreeMap<
-        (DependencyEndpoint, DependencyEndpoint),
-        TemporalDependency,
-    >,
+    dependencies: BTreeMap<(DependencyEndpoint, DependencyEndpoint), TemporalDependency>,
 }
 
 impl Default for DependencyGraph {
@@ -616,10 +618,7 @@ impl DependencyGraph {
     ///
     /// Registration is idempotent only when the node already exists with the
     /// same identity. A node identity is globally unique within this graph.
-    pub fn add_node(
-        &mut self,
-        endpoint: DependencyEndpoint,
-    ) -> DependencyGraphResult<bool> {
+    pub fn add_node(&mut self, endpoint: DependencyEndpoint) -> DependencyGraphResult<bool> {
         if self.nodes.contains(&endpoint) {
             return Ok(false);
         }
@@ -635,10 +634,7 @@ impl DependencyGraph {
     ///
     /// Nodes are processed in deterministic endpoint order, independent of
     /// caller iteration order.
-    pub fn add_nodes<I>(
-        &mut self,
-        endpoints: I,
-    ) -> DependencyGraphResult<usize>
+    pub fn add_nodes<I>(&mut self, endpoints: I) -> DependencyGraphResult<usize>
     where
         I: IntoIterator<Item = DependencyEndpoint>,
     {
@@ -659,10 +655,7 @@ impl DependencyGraph {
     ///
     /// A node with dependencies cannot be removed because doing so would
     /// silently destroy scheduling semantics.
-    pub fn remove_node(
-        &mut self,
-        endpoint: DependencyEndpoint,
-    ) -> DependencyGraphResult<bool> {
+    pub fn remove_node(&mut self, endpoint: DependencyEndpoint) -> DependencyGraphResult<bool> {
         if !self.nodes.contains(&endpoint) {
             return Ok(false);
         }
@@ -708,40 +701,27 @@ impl DependencyGraph {
 
         if source == target {
             return Err(DependencyGraphError::InvalidDependency {
-                message: "a scheduling dependency cannot connect an endpoint to itself"
-                    .to_owned(),
+                message: "a scheduling dependency cannot connect an endpoint to itself".to_owned(),
             });
         }
 
         if !self.nodes.contains(&source) {
-            return Err(DependencyGraphError::UnknownEndpoint {
-                endpoint: source,
-            });
+            return Err(DependencyGraphError::UnknownEndpoint { endpoint: source });
         }
 
         if !self.nodes.contains(&target) {
-            return Err(DependencyGraphError::UnknownEndpoint {
-                endpoint: target,
-            });
+            return Err(DependencyGraphError::UnknownEndpoint { endpoint: target });
         }
 
         let key = (source, target);
 
         if self.dependencies.contains_key(&key) {
-            return Err(DependencyGraphError::DuplicateDependency {
-                dependency,
-            });
+            return Err(DependencyGraphError::DuplicateDependency { dependency });
         }
 
         self.dependencies.insert(key, dependency);
-        self.outgoing
-            .entry(source)
-            .or_default()
-            .insert(target);
-        self.incoming
-            .entry(target)
-            .or_default()
-            .insert(source);
+        self.outgoing.entry(source).or_default().insert(target);
+        self.incoming.entry(target).or_default().insert(source);
 
         Ok(true)
     }
@@ -750,10 +730,7 @@ impl DependencyGraph {
     ///
     /// The operation is transactional: if any dependency fails validation,
     /// the graph is restored to its state before the call.
-    pub fn add_dependencies<I>(
-        &mut self,
-        dependencies: I,
-    ) -> DependencyGraphResult<usize>
+    pub fn add_dependencies<I>(&mut self, dependencies: I) -> DependencyGraphResult<usize>
     where
         I: IntoIterator<Item = TemporalDependency>,
     {
@@ -832,9 +809,7 @@ impl DependencyGraph {
     ///
     /// Ordering is by source endpoint and then target endpoint.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> impl Iterator<Item = &TemporalDependency> + '_ {
+    pub fn dependencies(&self) -> impl Iterator<Item = &TemporalDependency> + '_ {
         self.dependencies.values()
     }
 
@@ -866,24 +841,14 @@ impl DependencyGraph {
 
     /// Returns the number of incoming dependencies.
     #[must_use]
-    pub fn predecessor_count(
-        &self,
-        endpoint: DependencyEndpoint,
-    ) -> usize {
-        self.incoming
-            .get(&endpoint)
-            .map_or(0, BTreeSet::len)
+    pub fn predecessor_count(&self, endpoint: DependencyEndpoint) -> usize {
+        self.incoming.get(&endpoint).map_or(0, BTreeSet::len)
     }
 
     /// Returns the number of outgoing dependencies.
     #[must_use]
-    pub fn successor_count(
-        &self,
-        endpoint: DependencyEndpoint,
-    ) -> usize {
-        self.outgoing
-            .get(&endpoint)
-            .map_or(0, BTreeSet::len)
+    pub fn successor_count(&self, endpoint: DependencyEndpoint) -> usize {
+        self.outgoing.get(&endpoint).map_or(0, BTreeSet::len)
     }
 
     /// Returns all currently-ready nodes.
@@ -894,12 +859,10 @@ impl DependencyGraph {
     /// a scheduler.
     #[must_use]
     pub fn roots(&self) -> impl Iterator<Item = DependencyEndpoint> + '_ {
-        self.nodes.iter().filter(|endpoint| {
-            self.incoming
-                .get(endpoint)
-                .map_or(true, BTreeSet::is_empty)
-        })
-        .copied()
+        self.nodes
+            .iter()
+            .filter(|endpoint| self.incoming.get(endpoint).map_or(true, BTreeSet::is_empty))
+            .copied()
     }
 
     /// Returns all terminal nodes.
@@ -907,12 +870,10 @@ impl DependencyGraph {
     /// A terminal node has no outgoing dependencies.
     #[must_use]
     pub fn leaves(&self) -> impl Iterator<Item = DependencyEndpoint> + '_ {
-        self.nodes.iter().filter(|endpoint| {
-            self.outgoing
-                .get(endpoint)
-                .map_or(true, BTreeSet::is_empty)
-        })
-        .copied()
+        self.nodes
+            .iter()
+            .filter(|endpoint| self.outgoing.get(endpoint).map_or(true, BTreeSet::is_empty))
+            .copied()
     }
 
     /// Returns dependencies of a specific semantic kind.
@@ -928,12 +889,10 @@ impl DependencyGraph {
 
     /// Returns required dependencies.
     #[must_use]
-    pub fn required_dependencies(
-        &self,
-    ) -> impl Iterator<Item = &TemporalDependency> + '_ {
-        self.dependencies.values().filter(|dependency| {
-            dependency.strength() == DependencyStrength::Required
-        })
+    pub fn required_dependencies(&self) -> impl Iterator<Item = &TemporalDependency> + '_ {
+        self.dependencies
+            .values()
+            .filter(|dependency| dependency.strength() == DependencyStrength::Required)
     }
 
     /// Returns whether an edge is a mandatory ordering edge.
@@ -960,11 +919,8 @@ impl DependencyGraph {
     /// not a conventional `HappensBefore` edge.
     ///
     /// For graphs containing cycles, an explicit error is returned.
-    pub fn topological_order(
-        &self,
-    ) -> DependencyGraphResult<Vec<DependencyEndpoint>> {
-        let mut indegree: BTreeMap<DependencyEndpoint, usize> =
-            BTreeMap::new();
+    pub fn topological_order(&self) -> DependencyGraphResult<Vec<DependencyEndpoint>> {
+        let mut indegree: BTreeMap<DependencyEndpoint, usize> = BTreeMap::new();
 
         for node in &self.nodes {
             indegree.insert(*node, self.predecessor_count(*node));
@@ -984,21 +940,15 @@ impl DependencyGraph {
             result.push(node);
 
             for successor in self.successors(node) {
-                let degree = indegree
-                    .get_mut(&successor)
-                    .ok_or_else(|| {
-                        DependencyGraphError::InvariantViolation {
-                            message: format!(
-                                "successor `{successor}` is missing from indegree index"
-                            ),
-                        }
-                    })?;
+                let degree = indegree.get_mut(&successor).ok_or_else(|| {
+                    DependencyGraphError::InvariantViolation {
+                        message: format!("successor `{successor}` is missing from indegree index"),
+                    }
+                })?;
 
                 *degree = degree.checked_sub(1).ok_or_else(|| {
                     DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "indegree underflow for endpoint `{successor}`"
-                        ),
+                        message: format!("indegree underflow for endpoint `{successor}`"),
                     }
                 })?;
 
@@ -1020,9 +970,7 @@ impl DependencyGraph {
     /// Finds one deterministic dependency cycle.
     ///
     /// The returned path contains the repeated endpoint at the end.
-    pub fn find_cycle(
-        &self,
-    ) -> Option<Vec<DependencyEndpoint>> {
+    pub fn find_cycle(&self) -> Option<Vec<DependencyEndpoint>> {
         #[derive(Clone, Copy)]
         enum Mark {
             Visiting,
@@ -1041,9 +989,7 @@ impl DependencyGraph {
             for successor in graph.successors(node) {
                 match marks.get(&successor).copied() {
                     None => {
-                        if let Some(cycle) =
-                            visit(graph, successor, marks, stack)
-                        {
+                        if let Some(cycle) = visit(graph, successor, marks, stack) {
                             return Some(cycle);
                         }
                     }
@@ -1054,8 +1000,7 @@ impl DependencyGraph {
                             .position(|endpoint| *endpoint == successor)
                             .unwrap_or(0);
 
-                        let mut cycle =
-                            stack[position..].to_vec();
+                        let mut cycle = stack[position..].to_vec();
 
                         cycle.push(successor);
 
@@ -1077,9 +1022,7 @@ impl DependencyGraph {
 
         for node in self.nodes.iter().copied() {
             if !marks.contains_key(&node) {
-                if let Some(cycle) =
-                    visit(self, node, &mut marks, &mut stack)
-                {
+                if let Some(cycle) = visit(self, node, &mut marks, &mut stack) {
                     return Some(cycle);
                 }
             }
@@ -1089,9 +1032,7 @@ impl DependencyGraph {
     }
 
     /// Validates that the dependency graph is acyclic.
-    pub fn validate_acyclic_ordering(
-        &self,
-    ) -> DependencyGraphResult<()> {
+    pub fn validate_acyclic_ordering(&self) -> DependencyGraphResult<()> {
         if let Some(cycle) = self.find_cycle() {
             return Err(DependencyGraphError::OrderingCycle { cycle });
         }
@@ -1105,10 +1046,7 @@ impl DependencyGraph {
     ///
     /// The result is deterministic.
     #[must_use]
-    pub fn transitive_successors(
-        &self,
-        start: DependencyEndpoint,
-    ) -> BTreeSet<DependencyEndpoint> {
+    pub fn transitive_successors(&self, start: DependencyEndpoint) -> BTreeSet<DependencyEndpoint> {
         if !self.nodes.contains(&start) {
             return BTreeSet::new();
         }
@@ -1185,11 +1123,9 @@ impl DependencyGraph {
             let out_degree = self.successor_count(*node);
             let in_degree = self.predecessor_count(*node);
 
-            maximum_out_degree =
-                maximum_out_degree.max(out_degree);
+            maximum_out_degree = maximum_out_degree.max(out_degree);
 
-            maximum_in_degree =
-                maximum_in_degree.max(in_degree);
+            maximum_in_degree = maximum_in_degree.max(in_degree);
 
             if out_degree == 0 && in_degree == 0 {
                 isolated_nodes += 1;
@@ -1235,108 +1171,69 @@ impl DependencyGraph {
     pub fn validate(&self) -> DependencyGraphResult<()> {
         for node in &self.nodes {
             if !self.outgoing.contains_key(node) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "node `{node}` has no outgoing index entry"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!("node `{node}` has no outgoing index entry"),
+                });
             }
 
             if !self.incoming.contains_key(node) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "node `{node}` has no incoming index entry"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!("node `{node}` has no incoming index entry"),
+                });
             }
         }
 
         for ((source, target), dependency) in &self.dependencies {
             if !self.nodes.contains(source) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "dependency source `{source}` is not registered"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!("dependency source `{source}` is not registered"),
+                });
             }
 
             if !self.nodes.contains(target) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "dependency target `{target}` is not registered"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!("dependency target `{target}` is not registered"),
+                });
             }
 
             if source == target {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message:
-                            "self-dependency exists in graph".to_owned(),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: "self-dependency exists in graph".to_owned(),
+                });
             }
 
-            if dependency.source() != *source
-                || dependency.target() != *target
-            {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message:
-                            "dependency index key does not match dependency endpoints"
-                                .to_owned(),
-                    },
-                );
+            if dependency.source() != *source || dependency.target() != *target {
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: "dependency index key does not match dependency endpoints".to_owned(),
+                });
             }
 
-            let outgoing = self
-                .outgoing
-                .get(source)
-                .ok_or_else(|| {
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "missing outgoing index for `{source}`"
-                        ),
-                    }
-                })?;
+            let outgoing = self.outgoing.get(source).ok_or_else(|| {
+                DependencyGraphError::InvariantViolation {
+                    message: format!("missing outgoing index for `{source}`"),
+                }
+            })?;
 
             if !outgoing.contains(target) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "dependency `{source} -> {target}` is missing from outgoing index"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!(
+                        "dependency `{source} -> {target}` is missing from outgoing index"
+                    ),
+                });
             }
 
-            let incoming = self
-                .incoming
-                .get(target)
-                .ok_or_else(|| {
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "missing incoming index for `{target}`"
-                        ),
-                    }
-                })?;
+            let incoming = self.incoming.get(target).ok_or_else(|| {
+                DependencyGraphError::InvariantViolation {
+                    message: format!("missing incoming index for `{target}`"),
+                }
+            })?;
 
             if !incoming.contains(source) {
-                return Err(
-                    DependencyGraphError::InvariantViolation {
-                        message: format!(
-                            "dependency `{source} -> {target}` is missing from incoming index"
-                        ),
-                    },
-                );
+                return Err(DependencyGraphError::InvariantViolation {
+                    message: format!(
+                        "dependency `{source} -> {target}` is missing from incoming index"
+                    ),
+                });
             }
         }
 
@@ -1441,11 +1338,7 @@ pub fn happens_before(
     source: OperationId,
     target: OperationId,
 ) -> DependencyGraphResult<TemporalDependency> {
-    operation_dependency(
-        source,
-        target,
-        DependencyKind::HappensBefore,
-    )
+    operation_dependency(source, target, DependencyKind::HappensBefore)
 }
 
 /// Creates a program-order dependency between operations.
@@ -1453,11 +1346,7 @@ pub fn program_order(
     source: OperationId,
     target: OperationId,
 ) -> DependencyGraphResult<TemporalDependency> {
-    operation_dependency(
-        source,
-        target,
-        DependencyKind::ProgramOrder,
-    )
+    operation_dependency(source, target, DependencyKind::ProgramOrder)
 }
 
 /// Creates a measurement-feedback dependency between two operations.
@@ -1468,11 +1357,7 @@ pub fn measurement_feedback(
     source: OperationId,
     target: OperationId,
 ) -> DependencyGraphResult<TemporalDependency> {
-    operation_dependency(
-        source,
-        target,
-        DependencyKind::Measurement,
-    )
+    operation_dependency(source, target, DependencyKind::Measurement)
 }
 
 // =============================================================================
@@ -1516,15 +1401,9 @@ mod tests {
         let target = operation(2);
 
         let dependency =
-            TemporalDependency::new(
-                source,
-                target,
-                DependencyKind::HappensBefore,
-            )
-            .unwrap();
+            TemporalDependency::new(source, target, DependencyKind::HappensBefore).unwrap();
 
-        let error =
-            graph.add_dependency(dependency).unwrap_err();
+        let error = graph.add_dependency(dependency).unwrap_err();
 
         assert!(matches!(
             error,
@@ -1543,24 +1422,13 @@ mod tests {
         graph.add_node(target).unwrap();
 
         let dependency =
-            TemporalDependency::new(
-                source,
-                target,
-                DependencyKind::HappensBefore,
-            )
-            .unwrap();
+            TemporalDependency::new(source, target, DependencyKind::HappensBefore).unwrap();
 
         graph.add_dependency(dependency).unwrap();
 
-        assert_eq!(
-            graph.successors(source).collect::<Vec<_>>(),
-            vec![target]
-        );
+        assert_eq!(graph.successors(source).collect::<Vec<_>>(), vec![target]);
 
-        assert_eq!(
-            graph.predecessors(target).collect::<Vec<_>>(),
-            vec![source]
-        );
+        assert_eq!(graph.predecessors(target).collect::<Vec<_>>(), vec![source]);
 
         assert!(graph.contains_dependency(source, target));
     }
@@ -1576,31 +1444,14 @@ mod tests {
         graph.add_nodes([c, a, b]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    b,
-                    c,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(b, c, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
-        assert_eq!(
-            graph.topological_order().unwrap(),
-            vec![a, b, c]
-        );
+        assert_eq!(graph.topological_order().unwrap(), vec![a, b, c]);
     }
 
     #[test]
@@ -1613,25 +1464,11 @@ mod tests {
         graph.add_nodes([a, b]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    b,
-                    a,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(b, a, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         let cycle = graph.find_cycle();
@@ -1655,29 +1492,14 @@ mod tests {
         graph.add_nodes([a, b, c]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    b,
-                    c,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(b, c, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
-        let successors =
-            graph.transitive_successors(a);
+        let successors = graph.transitive_successors(a);
 
         assert!(successors.contains(&b));
         assert!(successors.contains(&c));
@@ -1695,29 +1517,14 @@ mod tests {
         graph.add_nodes([a, b, c]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    b,
-                    c,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(b, c, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
-        let predecessors =
-            graph.transitive_predecessors(c);
+        let predecessors = graph.transitive_predecessors(c);
 
         assert!(predecessors.contains(&a));
         assert!(predecessors.contains(&b));
@@ -1747,14 +1554,7 @@ mod tests {
         graph.add_nodes([a, b]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         assert!(graph.validate().is_ok());
@@ -1770,14 +1570,7 @@ mod tests {
         graph.add_nodes([a, b]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         assert!(graph.remove_dependency(a, b).unwrap());
@@ -1788,24 +1581,13 @@ mod tests {
 
     #[test]
     fn operation_helpers_use_canonical_dependency_types() {
-        let dependency =
-            happens_before(OperationId::new(1), OperationId::new(2))
-                .unwrap();
+        let dependency = happens_before(OperationId::new(1), OperationId::new(2)).unwrap();
 
-        assert_eq!(
-            dependency.source(),
-            operation(1)
-        );
+        assert_eq!(dependency.source(), operation(1));
 
-        assert_eq!(
-            dependency.target(),
-            operation(2)
-        );
+        assert_eq!(dependency.target(), operation(2));
 
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::HappensBefore
-        );
+        assert_eq!(dependency.kind(), DependencyKind::HappensBefore);
     }
 
     #[test]
@@ -1817,20 +1599,11 @@ mod tests {
 
         graph.add_nodes([a, b]).unwrap();
 
-        let dependency =
-            TemporalDependency::new(
-                a,
-                b,
-                DependencyKind::HappensBefore,
-            )
-            .unwrap();
+        let dependency = TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap();
 
-        graph
-            .add_dependency(dependency.clone())
-            .unwrap();
+        graph.add_dependency(dependency.clone()).unwrap();
 
-        let error =
-            graph.add_dependency(dependency).unwrap_err();
+        let error = graph.add_dependency(dependency).unwrap_err();
 
         assert!(matches!(
             error,
@@ -1848,24 +1621,11 @@ mod tests {
 
         graph.add_nodes([a, b]).unwrap();
 
-        let first =
-            TemporalDependency::new(
-                a,
-                b,
-                DependencyKind::HappensBefore,
-            )
-            .unwrap();
+        let first = TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap();
 
-        let invalid =
-            TemporalDependency::new(
-                b,
-                c,
-                DependencyKind::HappensBefore,
-            )
-            .unwrap();
+        let invalid = TemporalDependency::new(b, c, DependencyKind::HappensBefore).unwrap();
 
-        let result =
-            graph.add_dependencies([first, invalid]);
+        let result = graph.add_dependencies([first, invalid]);
 
         assert!(result.is_err());
         assert_eq!(graph.dependency_count(), 0);
@@ -1882,35 +1642,15 @@ mod tests {
         graph.add_nodes([c, b, a]).unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    a,
-                    b,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(a, b, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
         graph
-            .add_dependency(
-                TemporalDependency::new(
-                    b,
-                    c,
-                    DependencyKind::HappensBefore,
-                )
-                .unwrap(),
-            )
+            .add_dependency(TemporalDependency::new(b, c, DependencyKind::HappensBefore).unwrap())
             .unwrap();
 
-        assert_eq!(
-            graph.roots().collect::<Vec<_>>(),
-            vec![a]
-        );
+        assert_eq!(graph.roots().collect::<Vec<_>>(), vec![a]);
 
-        assert_eq!(
-            graph.leaves().collect::<Vec<_>>(),
-            vec![c]
-        );
+        assert_eq!(graph.leaves().collect::<Vec<_>>(), vec![c]);
     }
 }

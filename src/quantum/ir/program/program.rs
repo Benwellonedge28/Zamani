@@ -327,7 +327,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use super::identity::{
+use super::super::identity::{
     CapabilityId, IrVersion, OperationId, ParameterId, ProgramId, RegionId, ResourceId,
 };
 use super::limits::{LimitsError, QuantumIrLimits};
@@ -1835,7 +1835,7 @@ impl QuantumProgram {
 //
 // without creating duplicate identity definitions.
 
-pub use super::identity::{BlockId, CircuitId, ModuleId, NamespaceId, ValueId};
+pub use super::super::identity::{BlockId, CircuitId, ModuleId, NamespaceId, ValueId};
 
 // =============================================================================
 // Tests

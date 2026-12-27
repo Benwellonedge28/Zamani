@@ -78,17 +78,19 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     hardware/*
-//!     routing/*
-//!     scheduling/*
-//!     optimization/*
-//!     qec/*
-//!     mitigation/*
-//!     policy/*
-//!     diagnosis/*
-//!     planning/ranking.rs
-//!     recovery/*
-//!     verification/*
+//! ```text
+//! hardware/*
+//! routing/*
+//! scheduling/*
+//! optimization/*
+//! qec/*
+//! mitigation/*
+//! policy/*
+//! diagnosis/*
+//! planning/ranking.rs
+//! recovery/*
+//! verification/*
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Fundamental safety invariant
@@ -98,23 +100,29 @@
 //!
 //! A feasible action means:
 //!
-//!     "The supplied evidence and contracts do not currently establish that
-//!      this action is impossible."
+//! ```text
+//! "The supplied evidence and contracts do not currently establish that
+//!  this action is impossible."
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     "This action is authorized."
-//!     "This action will succeed."
-//!     "This action preserves semantics."
-//!     "This action is optimal."
+//! ```text
+//! "This action is authorized."
+//! "This action will succeed."
+//! "This action preserves semantics."
+//! "This action is optimal."
+//! ```
 //!
 //! Final execution must still pass:
 //!
-//!     policy
-//!     + security authorization
-//!     + semantic validation
-//!     + execution-time preconditions
-//!     + verification
+//! ```text
+//! policy
+//! + security authorization
+//! + semantic validation
+//! + execution-time preconditions
+//! + verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Fail-closed principle
@@ -124,17 +132,21 @@
 //!
 //! In particular:
 //!
-//!     Unknown capability
-//!     Unknown resource availability
-//!     Unknown authorization
-//!     Unknown verification support
+//! ```text
+//! Unknown capability
+//! Unknown resource availability
+//! Unknown authorization
+//! Unknown verification support
+//! ```
 //!
 //! must not be converted into:
 //!
-//!     Available
-//!     Authorized
-//!     Safe
-//!     Verified
+//! ```text
+//! Available
+//! Authorized
+//! Safe
+//! Verified
+//! ```
 //!
 //! For actions requiring such information, feasibility returns an explicit
 //! `Unknown` state or an error according to the selected evaluation mode.
@@ -150,12 +162,14 @@
 //!
 //! It contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_RESOURCES
-//!     MAX_ACTIONS
-//!     MAX_RETRIES
-//!     MAX_PLAN_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_BACKENDS
+//! MAX_RESOURCES
+//! MAX_ACTIONS
+//! MAX_RETRIES
+//! MAX_PLAN_DEPTH
+//! ```
 //!
 //! Resource counts are supplied dynamically.
 //!
@@ -165,17 +179,21 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial source-level machine-size ceiling.
+//! ```text
+//! no artificial source-level machine-size ceiling.
+//! ```
 //!
 //! Actual execution remains bounded by:
 //!
-//!     available memory
-//!     available hardware
-//!     execution resources
-//!     policy
-//!     provider capability
-//!     operating-system limits
-//!     caller budgets
+//! ```text
+//! available memory
+//! available hardware
+//! execution resources
+//! policy
+//! provider capability
+//! operating-system limits
+//! caller budgets
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Canonical quantum identity
@@ -186,11 +204,15 @@
 //! When a feasibility context needs explicit quantum-resource identity, it
 //! should use the canonical Zamani IR identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where the repository contract requires physical identity:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file does not require a qubit ID for every feasibility evaluation.
 //! Generic resilience resources may be represented by the resource contract

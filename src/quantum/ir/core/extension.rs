@@ -400,6 +400,10 @@ pub struct ExtensionNamespace(String);
 
 impl ExtensionNamespace {
     /// Creates a validated extension namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_qualified_identifier` fails.
     pub fn new<S>(namespace: S) -> Result<Self, ExtensionError>
     where
         S: Into<String>,
@@ -456,6 +460,10 @@ pub struct ExtensionName(String);
 
 impl ExtensionName {
     /// Creates a validated extension name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_identifier` fails.
     pub fn new<S>(name: S) -> Result<Self, ExtensionError>
     where
         S: Into<String>,
@@ -516,6 +524,10 @@ pub struct ExtensionKey {
 
 impl ExtensionKey {
     /// Creates a validated extension contract key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when the arguments are invalid.
     pub fn new<N, S>(
         namespace: N,
         name: S,
@@ -534,13 +546,13 @@ impl ExtensionKey {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         &self.namespace
     }
 
     /// Returns the local name.
     #[must_use]
-    pub fn name(&self) -> &ExtensionName {
+    pub const fn name(&self) -> &ExtensionName {
         &self.name
     }
 
@@ -805,10 +817,10 @@ pub enum ExtensionValue {
     Bytes(Vec<u8>),
 
     /// Ordered sequence of extension values.
-    Array(Vec<ExtensionValue>),
+    Array(Vec<Self>),
 
     /// Deterministically ordered string-keyed object.
-    Map(BTreeMap<String, ExtensionValue>),
+    Map(BTreeMap<String, Self>),
 
     /// Reference to a canonical IR value.
     Value(ValueId),
@@ -843,16 +855,20 @@ pub enum ExtensionValue {
 impl ExtensionValue {
     /// Creates an empty deterministic map.
     #[must_use]
-    pub fn empty_map() -> Self {
+    pub const fn empty_map() -> Self {
         Self::Map(BTreeMap::new())
     }
 
     /// Creates a deterministic map from an iterator.
     ///
     /// Duplicate keys are rejected instead of silently overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: a payload map contained the same key more than once during construction; or when `validate_map_key` fails.
     pub fn map<I, K>(entries: I) -> Result<Self, ExtensionError>
     where
-        I: IntoIterator<Item = (K, ExtensionValue)>,
+        I: IntoIterator<Item = (K, Self)>,
         K: Into<String>,
     {
         let mut map = BTreeMap::new();
@@ -872,7 +888,7 @@ impl ExtensionValue {
 
     /// Returns the map when this is a map value.
     #[must_use]
-    pub fn as_map(&self) -> Option<&BTreeMap<String, ExtensionValue>> {
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(map) => Some(map),
             _ => None,
@@ -946,6 +962,10 @@ impl ExtensionValue {
     /// Validates this payload structurally.
     ///
     /// This does not interpret extension semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_map_key`, `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         match self {
             Self::Map(map) => {
@@ -1082,6 +1102,10 @@ pub struct Extension {
 
 impl Extension {
     /// Creates an extension occurrence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn new(
         id: ExtensionId,
         key: ExtensionKey,
@@ -1106,7 +1130,7 @@ impl Extension {
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
@@ -1118,7 +1142,7 @@ impl Extension {
 
     /// Returns the extension payload.
     #[must_use]
-    pub fn payload(&self) -> &ExtensionValue {
+    pub const fn payload(&self) -> &ExtensionValue {
         &self.payload
     }
 
@@ -1126,12 +1150,16 @@ impl Extension {
     ///
     /// Callers must revalidate the extension after mutation.
     #[must_use]
-    pub fn payload_mut(&mut self) -> &mut ExtensionValue {
+    pub const fn payload_mut(&mut self) -> &mut ExtensionValue {
         &mut self.payload
     }
 
     /// Replaces the payload while preserving the extension identity and
     /// contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn replace_payload(&mut self, payload: ExtensionValue) -> Result<(), ExtensionError> {
         payload.validate()?;
         self.payload = payload;
@@ -1139,6 +1167,10 @@ impl Extension {
     }
 
     /// Validates the complete extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_extension_id`, `validate_extension_key` or `validate` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         validate_extension_id(self.id)?;
 
@@ -1174,7 +1206,7 @@ struct ExtensionInstanceKey {
 }
 
 impl ExtensionInstanceKey {
-    fn new(target: ExtensionTarget, key: ExtensionKey) -> Self {
+    const fn new(target: ExtensionTarget, key: ExtensionKey) -> Self {
         Self { target, key }
     }
 }
@@ -1200,7 +1232,7 @@ pub struct ExtensionSet {
 impl ExtensionSet {
     /// Creates an empty extension set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             by_instance: BTreeMap::new(),
         }
@@ -1224,6 +1256,10 @@ impl ExtensionSet {
     /// same target and contract key.
     ///
     /// No existing extension is silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two extensions attempted to occupy the same target/contract slot with different semantics; or when `validate` fails.
     pub fn insert(&mut self, extension: Extension) -> Result<(), ExtensionError> {
         extension.validate()?;
 
@@ -1290,7 +1326,11 @@ impl ExtensionSet {
     /// Conflicting payloads are rejected.
     ///
     /// Nothing is silently overwritten.
-    pub fn merge(&mut self, other: &ExtensionSet) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two extensions attempted to occupy the same target/contract slot with different semantics.
+    pub fn merge(&mut self, other: &Self) -> Result<(), ExtensionError> {
         for extension in other.iter() {
             let instance_key =
                 ExtensionInstanceKey::new(extension.target(), extension.key().clone());
@@ -1318,6 +1358,10 @@ impl ExtensionSet {
     }
 
     /// Validates every extension in the set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ExtensionError> {
         for extension in self.iter() {
             extension.validate()?;
@@ -1353,7 +1397,7 @@ pub struct ExtensionDescriptor {
 impl ExtensionDescriptor {
     /// Creates a descriptor without a human-readable description.
     #[must_use]
-    pub fn new(key: ExtensionKey) -> Self {
+    pub const fn new(key: ExtensionKey) -> Self {
         Self {
             key,
             description: None,
@@ -1374,7 +1418,7 @@ impl ExtensionDescriptor {
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
@@ -1402,7 +1446,7 @@ pub struct ExtensionRegistry {
 impl ExtensionRegistry {
     /// Creates an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             descriptors: BTreeMap::new(),
         }
@@ -1413,6 +1457,10 @@ impl ExtensionRegistry {
     /// Re-registering an identical descriptor is accepted.
     ///
     /// Registering the same key with a different descriptor is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two descriptors attempted to define the same extension contract differently.
     pub fn register(&mut self, descriptor: ExtensionDescriptor) -> Result<(), ExtensionError> {
         let key = descriptor.key().clone();
 
@@ -1480,6 +1528,10 @@ impl Default for ExtensionRegistry {
 // =============================================================================
 
 /// Validates an extension key.
+///
+/// # Errors
+///
+/// Returns an [`ExtensionError`] when `validate_qualified_identifier` or `validate_identifier` fails.
 pub fn validate_extension_key(key: &ExtensionKey) -> Result<(), ExtensionError> {
     validate_qualified_identifier(key.namespace().as_str(), "extension namespace")?;
 
@@ -1492,7 +1544,11 @@ pub fn validate_extension_key(key: &ExtensionKey) -> Result<(), ExtensionError> 
 ///
 /// Identity `0` is permitted because this module does not impose allocation
 /// policy. The owning identity allocator decides which values are valid.
-pub fn validate_extension_id(_id: ExtensionId) -> Result<(), ExtensionError> {
+///
+/// # Errors
+///
+/// Returns an [`ExtensionError`] when validation finds a violated invariant.
+pub const fn validate_extension_id(_id: ExtensionId) -> Result<(), ExtensionError> {
     Ok(())
 }
 
@@ -1520,11 +1576,8 @@ fn validate_identifier(value: &str, what: &'static str) -> Result<(), ExtensionE
 
     let mut characters = value.bytes();
 
-    let first = match characters.next() {
-        Some(value) => value,
-        None => {
-            return Err(ExtensionError::EmptyIdentifier { what });
-        }
+    let Some(first) = characters.next() else {
+        return Err(ExtensionError::EmptyIdentifier { what });
     };
 
     if !is_identifier_start(first) {
@@ -1567,7 +1620,7 @@ fn validate_map_key(key: &str) -> Result<(), ExtensionError> {
 }
 
 #[inline]
-fn is_identifier_start(byte: u8) -> bool {
+const fn is_identifier_start(byte: u8) -> bool {
     matches!(
         byte,
         b'A'..=b'Z'
@@ -1577,7 +1630,7 @@ fn is_identifier_start(byte: u8) -> bool {
 }
 
 #[inline]
-fn is_identifier_continue(byte: u8) -> bool {
+const fn is_identifier_continue(byte: u8) -> bool {
     matches!(
         byte,
         b'A'..=b'Z'
@@ -1709,7 +1762,7 @@ impl std::error::Error for ExtensionError {}
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

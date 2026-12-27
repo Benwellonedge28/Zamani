@@ -519,10 +519,10 @@ pub enum RegistryError {
     },
 
     /// Factory construction failed at the registry boundary.
-///
-/// The factory type itself is infallible, but the constructed benchmark can
-/// still violate the descriptor invariant. This error is therefore used when
-/// validation detects that condition.
+    ///
+    /// The factory type itself is infallible, but the constructed benchmark can
+    /// still violate the descriptor invariant. This error is therefore used when
+    /// validation detects that condition.
     FactoryContractViolation {
         /// Benchmark ID.
         benchmark_id: String,
@@ -542,7 +542,10 @@ impl fmt::Display for RegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CapacityExceeded { maximum } => {
-                write!(f, "benchmark registry capacity exceeded (maximum {maximum})")
+                write!(
+                    f,
+                    "benchmark registry capacity exceeded (maximum {maximum})"
+                )
             }
 
             Self::InvalidBenchmarkId { value, reason } => {
@@ -1141,12 +1144,12 @@ impl BenchmarkRegistry {
     pub fn unregister(&mut self, id_or_alias: &str) -> Result<BenchmarkDescriptor, RegistryError> {
         let canonical_id = self.resolve(id_or_alias)?;
 
-        let entry = self
-            .entries
-            .remove(canonical_id)
-            .ok_or_else(|| RegistryError::BenchmarkNotFound {
-                id: canonical_id.to_owned(),
-            })?;
+        let entry =
+            self.entries
+                .remove(canonical_id)
+                .ok_or_else(|| RegistryError::BenchmarkNotFound {
+                    id: canonical_id.to_owned(),
+                })?;
 
         let aliases_to_remove = entry.descriptor.aliases().to_vec();
 
@@ -1176,13 +1179,9 @@ impl BenchmarkRegistry {
         }
 
         if self.aliases.contains_key(&normalized) {
-            Err(RegistryError::AliasNotFound {
-                alias: normalized,
-            })
+            Err(RegistryError::AliasNotFound { alias: normalized })
         } else {
-            Err(RegistryError::BenchmarkNotFound {
-                id: normalized,
-            })
+            Err(RegistryError::BenchmarkNotFound { id: normalized })
         }
     }
 
@@ -1194,9 +1193,7 @@ impl BenchmarkRegistry {
             .get(canonical)
             .map(|entry| entry.descriptor.as_ref())
             .ok_or_else(|| RegistryError::InvariantViolation {
-                reason: format!(
-                    "resolved benchmark `{canonical}` does not have a registry entry"
-                ),
+                reason: format!("resolved benchmark `{canonical}` does not have a registry entry"),
             })
     }
 
@@ -1243,31 +1240,18 @@ impl BenchmarkRegistry {
     }
 
     /// Finds all benchmarks in a category.
-    pub fn by_category(
-        &self,
-        category: BenchmarkCategory,
-    ) -> Vec<&BenchmarkDescriptor> {
+    pub fn by_category(&self, category: BenchmarkCategory) -> Vec<&BenchmarkDescriptor> {
         self.query(&BenchmarkRegistryQuery::new().category(category))
     }
 
     /// Finds all benchmarks requiring a capability.
-    pub fn requiring(
-        &self,
-        capability: BenchmarkCapability,
-    ) -> Vec<&BenchmarkDescriptor> {
-        self.query(
-            &BenchmarkRegistryQuery::new().require_capability(capability),
-        )
+    pub fn requiring(&self, capability: BenchmarkCapability) -> Vec<&BenchmarkDescriptor> {
+        self.query(&BenchmarkRegistryQuery::new().require_capability(capability))
     }
 
     /// Finds all benchmarks supporting an execution target.
-    pub fn supporting_target(
-        &self,
-        target: BenchmarkExecutionTarget,
-    ) -> Vec<&BenchmarkDescriptor> {
-        self.query(
-            &BenchmarkRegistryQuery::new().execution_target(target),
-        )
+    pub fn supporting_target(&self, target: BenchmarkExecutionTarget) -> Vec<&BenchmarkDescriptor> {
+        self.query(&BenchmarkRegistryQuery::new().execution_target(target))
     }
 
     /// Validates every registry invariant.
@@ -1324,25 +1308,19 @@ impl BenchmarkRegistry {
         for (alias, canonical) in &self.aliases {
             if alias == canonical {
                 return Err(RegistryError::InvariantViolation {
-                    reason: format!(
-                        "alias `{alias}` resolves to itself as a canonical benchmark"
-                    ),
+                    reason: format!("alias `{alias}` resolves to itself as a canonical benchmark"),
                 });
             }
 
             if !self.entries.contains_key(canonical) {
                 return Err(RegistryError::InvariantViolation {
-                    reason: format!(
-                        "alias `{alias}` points to missing benchmark `{canonical}`"
-                    ),
+                    reason: format!("alias `{alias}` points to missing benchmark `{canonical}`"),
                 });
             }
 
             if self.entries.contains_key(alias) {
                 return Err(RegistryError::InvariantViolation {
-                    reason: format!(
-                        "alias `{alias}` conflicts with a canonical benchmark ID"
-                    ),
+                    reason: format!("alias `{alias}` conflicts with a canonical benchmark ID"),
                 });
             }
         }
@@ -1469,10 +1447,7 @@ fn validate_factory_identity(
     if metadata.id.as_str() != registered_id {
         return Err(RegistryError::FactoryContractViolation {
             benchmark_id: registered_id.to_owned(),
-            reason: format!(
-                "factory returned benchmark `{}`",
-                metadata.id.as_str()
-            ),
+            reason: format!("factory returned benchmark `{}`", metadata.id.as_str()),
         });
     }
 
@@ -1539,8 +1514,7 @@ fn validate_identifier(value: &str, kind: &str) -> Result<(), RegistryError> {
     let bytes = value.as_bytes();
 
     if !is_identifier_start(bytes[0]) {
-        let reason =
-            "first character must be ASCII alphanumeric".to_owned();
+        let reason = "first character must be ASCII alphanumeric".to_owned();
 
         return Err(if kind == "benchmark alias" {
             RegistryError::InvalidAlias {
@@ -1606,17 +1580,11 @@ pub fn descriptor(
     description: impl Into<String>,
     factory: BenchmarkFactory,
 ) -> Result<BenchmarkDescriptor, RegistryError> {
-    let metadata = BenchmarkMetadata::new(
-        id.clone(),
-        version,
-        category,
-        name,
-        description,
-    )
-    .map_err(|error| RegistryError::InvalidMetadata {
-        field: "metadata".to_owned(),
-        reason: error.to_string(),
-    })?;
+    let metadata = BenchmarkMetadata::new(id.clone(), version, category, name, description)
+        .map_err(|error| RegistryError::InvalidMetadata {
+            field: "metadata".to_owned(),
+            reason: error.to_string(),
+        })?;
 
     BenchmarkDescriptor::new(id.as_str(), metadata, factory)
 }
@@ -1636,8 +1604,7 @@ mod tests {
 
     impl TestBenchmark {
         fn new() -> Self {
-            let id = BenchmarkId::new("test_benchmark")
-                .expect("test benchmark ID must be valid");
+            let id = BenchmarkId::new("test_benchmark").expect("test benchmark ID must be valid");
 
             let metadata = BenchmarkMetadata::new(
                 id,
@@ -1670,8 +1637,7 @@ mod tests {
     }
 
     fn test_descriptor() -> BenchmarkDescriptor {
-        let id = BenchmarkId::new("test_benchmark")
-            .expect("test benchmark ID must be valid");
+        let id = BenchmarkId::new("test_benchmark").expect("test benchmark ID must be valid");
 
         let metadata = BenchmarkMetadata::new(
             id,
@@ -1682,22 +1648,18 @@ mod tests {
         )
         .expect("test metadata must be valid");
 
-        BenchmarkDescriptor::new(
-            "test_benchmark",
-            metadata,
-            test_factory,
-        )
-        .expect("descriptor must be valid")
-        .with_alias("test")
-        .expect("alias must be valid")
-        .with_capabilities([
-            BenchmarkCapability::DeterministicWorkload,
-            BenchmarkCapability::OfflineAnalysis,
-        ])
-        .with_execution_targets([
-            BenchmarkExecutionTarget::CpuSimulator,
-            BenchmarkExecutionTarget::External,
-        ])
+        BenchmarkDescriptor::new("test_benchmark", metadata, test_factory)
+            .expect("descriptor must be valid")
+            .with_alias("test")
+            .expect("alias must be valid")
+            .with_capabilities([
+                BenchmarkCapability::DeterministicWorkload,
+                BenchmarkCapability::OfflineAnalysis,
+            ])
+            .with_execution_targets([
+                BenchmarkExecutionTarget::CpuSimulator,
+                BenchmarkExecutionTarget::External,
+            ])
     }
 
     #[test]
@@ -1735,9 +1697,7 @@ mod tests {
         );
 
         assert_eq!(
-            registry
-                .resolve("test")
-                .expect("alias must resolve"),
+            registry.resolve("test").expect("alias must resolve"),
             "test_benchmark"
         );
     }
@@ -1756,10 +1716,7 @@ mod tests {
             .register(duplicate)
             .expect_err("duplicate registration must fail");
 
-        assert!(matches!(
-            error,
-            RegistryError::DuplicateBenchmarkId { .. }
-        ));
+        assert!(matches!(error, RegistryError::DuplicateBenchmarkId { .. }));
     }
 
     #[test]
@@ -1770,8 +1727,7 @@ mod tests {
             .register(test_descriptor())
             .expect("first registration must succeed");
 
-        let id = BenchmarkId::new("other_benchmark")
-            .expect("ID must be valid");
+        let id = BenchmarkId::new("other_benchmark").expect("ID must be valid");
 
         let metadata = BenchmarkMetadata::new(
             id,
@@ -1782,23 +1738,16 @@ mod tests {
         )
         .expect("metadata must be valid");
 
-        let descriptor = BenchmarkDescriptor::new(
-            "other_benchmark",
-            metadata,
-            test_factory,
-        )
-        .expect("descriptor must be valid")
-        .with_alias("test")
-        .expect("descriptor-local alias must be valid");
+        let descriptor = BenchmarkDescriptor::new("other_benchmark", metadata, test_factory)
+            .expect("descriptor must be valid")
+            .with_alias("test")
+            .expect("descriptor-local alias must be valid");
 
         let error = registry
             .register(descriptor)
             .expect_err("alias collision must fail");
 
-        assert!(matches!(
-            error,
-            RegistryError::DuplicateAlias { .. }
-        ));
+        assert!(matches!(error, RegistryError::DuplicateAlias { .. }));
     }
 
     #[test]
@@ -1807,8 +1756,7 @@ mod tests {
 
         let first = test_descriptor();
 
-        let second_id = BenchmarkId::new("another_benchmark")
-            .expect("ID must be valid");
+        let second_id = BenchmarkId::new("another_benchmark").expect("ID must be valid");
 
         let second_metadata = BenchmarkMetadata::new(
             second_id,
@@ -1819,13 +1767,9 @@ mod tests {
         )
         .expect("metadata must be valid");
 
-        let second = BenchmarkDescriptor::new(
-            "another_benchmark",
-            second_metadata,
-            test_factory,
-        )
-        .expect("descriptor must be valid")
-        .with_capability(BenchmarkCapability::Sampling);
+        let second = BenchmarkDescriptor::new("another_benchmark", second_metadata, test_factory)
+            .expect("descriptor must be valid")
+            .with_capability(BenchmarkCapability::Sampling);
 
         registry
             .register(second)
@@ -1835,10 +1779,7 @@ mod tests {
             .register(first)
             .expect("first registration must succeed");
 
-        assert_eq!(
-            registry.ids(),
-            vec!["another_benchmark", "test_benchmark"]
-        );
+        assert_eq!(registry.ids(), vec!["another_benchmark", "test_benchmark"]);
 
         let custom = registry.by_category(BenchmarkCategory::Custom);
 
@@ -1854,9 +1795,7 @@ mod tests {
             .register(test_descriptor())
             .expect("registration must succeed");
 
-        let matches = registry.requiring(
-            BenchmarkCapability::DeterministicWorkload,
-        );
+        let matches = registry.requiring(BenchmarkCapability::DeterministicWorkload);
 
         assert_eq!(matches.len(), 1);
         assert_eq!(matches[0].id(), "test_benchmark");
@@ -1870,9 +1809,7 @@ mod tests {
             .register(test_descriptor())
             .expect("registration must succeed");
 
-        let matches = registry.supporting_target(
-            BenchmarkExecutionTarget::CpuSimulator,
-        );
+        let matches = registry.supporting_target(BenchmarkExecutionTarget::CpuSimulator);
 
         assert_eq!(matches.len(), 1);
         assert_eq!(matches[0].id(), "test_benchmark");
@@ -1889,8 +1826,7 @@ mod tests {
         let invalid = BenchmarkDescriptor::new(
             "test_benchmark",
             BenchmarkMetadata::new(
-                BenchmarkId::new("test_benchmark")
-                    .expect("ID must be valid"),
+                BenchmarkId::new("test_benchmark").expect("ID must be valid"),
                 BenchmarkVersion::new(1, 0, 0),
                 BenchmarkCategory::Custom,
                 "Duplicate",
@@ -1905,10 +1841,7 @@ mod tests {
             .register_all([invalid])
             .expect_err("transaction should fail");
 
-        assert!(matches!(
-            error,
-            RegistryError::DuplicateBenchmarkId { .. }
-        ));
+        assert!(matches!(error, RegistryError::DuplicateBenchmarkId { .. }));
 
         assert_eq!(registry.len(), 1);
     }
@@ -1921,15 +1854,12 @@ mod tests {
             .register(test_descriptor())
             .expect("registration must succeed");
 
-        registry
-            .validate()
-            .expect("registry invariants must hold");
+        registry.validate().expect("registry invariants must hold");
     }
 
     #[test]
     fn aliases_are_sorted() {
-        let id = BenchmarkId::new("sorted_benchmark")
-            .expect("ID must be valid");
+        let id = BenchmarkId::new("sorted_benchmark").expect("ID must be valid");
 
         let metadata = BenchmarkMetadata::new(
             id,
@@ -1940,14 +1870,10 @@ mod tests {
         )
         .expect("metadata must be valid");
 
-        let descriptor = BenchmarkDescriptor::new(
-            "sorted_benchmark",
-            metadata,
-            test_factory,
-        )
-        .expect("descriptor must be valid")
-        .with_aliases(["z_alias", "a_alias", "m_alias"])
-        .expect("aliases must be valid");
+        let descriptor = BenchmarkDescriptor::new("sorted_benchmark", metadata, test_factory)
+            .expect("descriptor must be valid")
+            .with_aliases(["z_alias", "a_alias", "m_alias"])
+            .expect("aliases must be valid");
 
         assert_eq!(
             descriptor.aliases(),

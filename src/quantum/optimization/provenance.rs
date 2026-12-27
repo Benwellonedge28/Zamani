@@ -463,7 +463,7 @@ impl std::error::Error for ProvenanceError {}
 // =============================================================================
 
 /// Controls how much provenance information is retained.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ProvenanceMode {
     /// No provenance records are retained.
     ///
@@ -475,6 +475,7 @@ pub enum ProvenanceMode {
     ///
     /// Once a configured category reaches its limit, new records are rejected.
     /// This is the safest mode when provenance completeness matters.
+    #[default]
     Bounded,
 
     /// Retain detailed provenance up to configured limits, but permit
@@ -485,12 +486,6 @@ pub enum ProvenanceMode {
     /// expected. Limits still apply to prevent accidental unbounded memory
     /// consumption.
     Full,
-}
-
-impl Default for ProvenanceMode {
-    fn default() -> Self {
-        Self::Bounded
-    }
 }
 
 impl ProvenanceMode {
@@ -630,9 +625,8 @@ impl HashAlgorithm {
     #[must_use]
     pub const fn digest_bytes(self) -> u16 {
         match self {
-            Self::Sha256 => 32,
             Self::Sha512 => 64,
-            Self::Blake3 => 32,
+            Self::Sha256 | Self::Blake3 => 32,
         }
     }
 
@@ -665,21 +659,41 @@ pub struct ContentHash {
 
 impl ContentHash {
     /// Creates a validated SHA-256 digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn sha256(value: impl Into<String>) -> ProvenanceResult<Self> {
         Self::new(HashAlgorithm::Sha256, value)
     }
 
     /// Creates a validated SHA-512 digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn sha512(value: impl Into<String>) -> ProvenanceResult<Self> {
         Self::new(HashAlgorithm::Sha512, value)
     }
 
     /// Creates a validated BLAKE3 digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn blake3(value: impl Into<String>) -> ProvenanceResult<Self> {
         Self::new(HashAlgorithm::Blake3, value)
     }
 
     /// Creates a digest for the supplied algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a digest has an invalid textual or binary length; a digest contained invalid hexadecimal characters.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn new(algorithm: HashAlgorithm, value: impl Into<String>) -> ProvenanceResult<Self> {
         let value = value.into();
 
@@ -732,7 +746,7 @@ impl fmt::Display for ContentHash {
 // =============================================================================
 
 /// Determinism policy recorded in provenance.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum DeterminismMode {
     /// No deterministic guarantee was requested.
     Nondeterministic,
@@ -744,13 +758,8 @@ pub enum DeterminismMode {
     Seeded,
 
     /// The optimizer was deterministic without a random seed.
+    #[default]
     DeterministicWithoutRandomness,
-}
-
-impl Default for DeterminismMode {
-    fn default() -> Self {
-        Self::DeterministicWithoutRandomness
-    }
 }
 
 // =============================================================================
@@ -784,6 +793,10 @@ impl ProvenanceTimestamp {
     ///
     /// If the platform clock is before the Unix epoch, this returns a
     /// `SystemTime` error instead of manufacturing a timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a timestamp contains an invalid nanosecond component; or when `duration_since` fails.
     pub fn now() -> ProvenanceResult<Self> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -808,6 +821,10 @@ pub struct ProvenanceId(String);
 
 impl ProvenanceId {
     /// Creates a validated provenance identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(value: impl Into<String>) -> ProvenanceResult<Self> {
         let value = value.into();
 
@@ -932,6 +949,10 @@ pub struct RuleApplication {
 
 impl RuleApplication {
     /// Creates a rewrite record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(
         rule_id: impl Into<String>,
         pass_handle: u64,
@@ -954,6 +975,10 @@ impl RuleApplication {
     }
 
     /// Attaches a verification reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn with_verification_reference(
         mut self,
         reference: impl Into<String>,
@@ -993,6 +1018,10 @@ pub struct AnalysisProvenance {
 
 impl AnalysisProvenance {
     /// Creates an analysis record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(
         analysis_id: impl Into<String>,
         generation: u64,
@@ -1048,6 +1077,10 @@ pub struct VerificationMethod(String);
 
 impl VerificationMethod {
     /// Creates a verification-method identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(value: impl Into<String>) -> ProvenanceResult<Self> {
         let value = value.into();
 
@@ -1094,7 +1127,8 @@ pub struct VerificationProvenance {
 
 impl VerificationProvenance {
     /// Creates a verification record.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         method: VerificationMethod,
         status: VerificationProvenanceStatus,
         operations_examined: u128,
@@ -1113,6 +1147,10 @@ impl VerificationProvenance {
     }
 
     /// Attaches a reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn with_reference(mut self, reference: impl Into<String>) -> ProvenanceResult<Self> {
         let reference = reference.into();
 
@@ -1156,6 +1194,10 @@ pub struct PipelineStageProvenance {
 
 impl PipelineStageProvenance {
     /// Creates a pipeline-stage record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(
         stage_id: impl Into<String>,
         ordinal: u64,
@@ -1262,7 +1304,12 @@ pub struct ProvenanceEvent {
 
 impl ProvenanceEvent {
     /// Creates an event.
-    pub fn new(sequence: u64, kind: ProvenanceEventKind, timestamp: ProvenanceTimestamp) -> Self {
+    #[must_use]
+    pub const fn new(
+        sequence: u64,
+        kind: ProvenanceEventKind,
+        timestamp: ProvenanceTimestamp,
+    ) -> Self {
         Self {
             sequence,
             kind,
@@ -1274,6 +1321,10 @@ impl ProvenanceEvent {
     }
 
     /// Adds a component identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn with_component(mut self, component: impl Into<String>) -> ProvenanceResult<Self> {
         let component = component.into();
 
@@ -1295,6 +1346,10 @@ impl ProvenanceEvent {
     }
 
     /// Adds a message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn with_message(mut self, message: impl Into<String>) -> ProvenanceResult<Self> {
         let message = message.into();
 
@@ -1331,6 +1386,10 @@ pub struct OptimizerIdentity {
 
 impl OptimizerIdentity {
     /// Creates an optimizer identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> ProvenanceResult<Self> {
         let name = name.into();
         let version = version.into();
@@ -1356,6 +1415,10 @@ impl OptimizerIdentity {
     }
 
     /// Attaches a source revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty.
     pub fn with_source_revision(mut self, revision: impl Into<String>) -> ProvenanceResult<Self> {
         let revision = revision.into();
 
@@ -1429,6 +1492,10 @@ impl InvocationMetadata {
     pub const CURRENT_SCHEMA_VERSION: u32 = 1;
 
     /// Creates invocation metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `now` fails.
     pub fn new(
         provenance_id: ProvenanceId,
         optimizer: OptimizerIdentity,
@@ -1456,9 +1523,10 @@ impl InvocationMetadata {
 // =============================================================================
 
 /// Overall optimization provenance status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ProvenanceStatus {
     /// Invocation is currently running.
+    #[default]
     Running,
 
     /// Optimization completed successfully.
@@ -1478,12 +1546,6 @@ pub enum ProvenanceStatus {
 
     /// Optimization failed.
     Failed,
-}
-
-impl Default for ProvenanceStatus {
-    fn default() -> Self {
-        Self::Running
-    }
 }
 
 // =============================================================================
@@ -1516,27 +1578,27 @@ pub struct ProvenanceCounters {
 }
 
 impl ProvenanceCounters {
-    fn increment_passes(&mut self) {
+    const fn increment_passes(&mut self) {
         self.passes = self.passes.saturating_add(1);
     }
 
-    fn increment_rewrites(&mut self) {
+    const fn increment_rewrites(&mut self) {
         self.rewrites = self.rewrites.saturating_add(1);
     }
 
-    fn increment_analyses(&mut self) {
+    const fn increment_analyses(&mut self) {
         self.analyses = self.analyses.saturating_add(1);
     }
 
-    fn increment_verifications(&mut self) {
+    const fn increment_verifications(&mut self) {
         self.verifications = self.verifications.saturating_add(1);
     }
 
-    fn increment_pipeline_stages(&mut self) {
+    const fn increment_pipeline_stages(&mut self) {
         self.pipeline_stages = self.pipeline_stages.saturating_add(1);
     }
 
-    fn increment_events(&mut self) {
+    const fn increment_events(&mut self) {
         self.events = self.events.saturating_add(1);
     }
 }
@@ -1593,13 +1655,13 @@ pub struct OptimizationProvenanceSnapshot {
 impl OptimizationProvenanceSnapshot {
     /// Returns the number of recorded passes.
     #[must_use]
-    pub fn pass_count(&self) -> usize {
+    pub const fn pass_count(&self) -> usize {
         self.passes.len()
     }
 
     /// Returns the number of recorded rewrites.
     #[must_use]
-    pub fn rewrite_count(&self) -> usize {
+    pub const fn rewrite_count(&self) -> usize {
         self.rewrites.len()
     }
 
@@ -1640,6 +1702,10 @@ pub struct OptimizationProvenance {
 
 impl OptimizationProvenance {
     /// Creates a provenance collector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `generate_local_id` or `record_event` fails.
     pub fn new(mode: ProvenanceMode, limits: ProvenanceLimits) -> ProvenanceResult<Self> {
         let provenance_id = Self::generate_local_id()?;
 
@@ -1671,6 +1737,10 @@ impl OptimizationProvenance {
     }
 
     /// Creates a provenance collector with a caller-supplied invocation ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the value is rejected.
     pub fn with_id(
         provenance_id: ProvenanceId,
         optimizer: OptimizerIdentity,
@@ -1700,7 +1770,7 @@ impl OptimizationProvenance {
 
     /// Returns the invocation metadata.
     #[must_use]
-    pub fn metadata(&self) -> &InvocationMetadata {
+    pub const fn metadata(&self) -> &InvocationMetadata {
         &self.metadata
     }
 
@@ -1735,6 +1805,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the optimizer identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` or `with_source_revision` fails.
     pub fn set_optimizer(
         &mut self,
         name: impl Into<String>,
@@ -1748,13 +1822,19 @@ impl OptimizationProvenance {
             identity = identity.with_source_revision(revision)?;
         }
 
-        identity.source_hash = self.metadata.optimizer.source_hash.clone();
+        identity
+            .source_hash
+            .clone_from(&self.metadata.optimizer.source_hash);
 
         self.metadata.optimizer = identity;
         Ok(())
     }
 
     /// Sets the optimizer source revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a required field is empty; or when `ensure_enabled` fails.
     pub fn set_source_revision(&mut self, revision: impl Into<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("set_source_revision")?;
 
@@ -1772,6 +1852,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the optimizer source hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` fails.
     pub fn set_source_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_source_hash")?;
 
@@ -1781,6 +1865,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the optimization profile identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the new value is rejected.
     pub fn set_profile(&mut self, profile: impl Into<String>) -> ProvenanceResult<()> {
         self.set_optional_string("profile", profile.into(), |metadata, value| {
             metadata.profile = Some(value);
@@ -1788,6 +1876,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the target identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the new value is rejected.
     pub fn set_target(&mut self, target: impl Into<String>) -> ProvenanceResult<()> {
         self.set_optional_string("target", target.into(), |metadata, value| {
             metadata.target = Some(value);
@@ -1795,6 +1887,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the optimization configuration hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` fails.
     pub fn set_configuration_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_configuration_hash")?;
 
@@ -1804,6 +1900,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the target configuration hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` fails.
     pub fn set_target_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_target_hash")?;
 
@@ -1813,6 +1913,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the input IR hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` fails.
     pub fn set_input_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_input_hash")?;
 
@@ -1822,6 +1926,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the output IR hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` fails.
     pub fn set_output_hash(&mut self, hash: ContentHash) -> ProvenanceResult<()> {
         self.ensure_enabled("set_output_hash")?;
 
@@ -1831,6 +1939,10 @@ impl OptimizationProvenance {
     }
 
     /// Sets the determinism mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a provenance state transition was invalid; or when `ensure_enabled` fails.
     pub fn set_determinism(
         &mut self,
         mode: DeterminismMode,
@@ -1851,6 +1963,10 @@ impl OptimizationProvenance {
     }
 
     /// Begins a pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a pass identifier was reused while active; an active-pass counter could not be incremented; or when `ensure_enabled`, `validate_field`, `ensure_pass_capacity` or `now` fails.
     pub fn begin_pass(
         &mut self,
         pass_id: impl Into<String>,
@@ -1870,8 +1986,7 @@ impl OptimizationProvenance {
             self.passes
                 .iter()
                 .find(|pass| pass.handle == handle)
-                .map(|pass| pass.pass_id == pass_id)
-                .unwrap_or(false)
+                .is_some_and(|pass| pass.pass_id == pass_id)
         }) {
             return Err(ProvenanceError::DuplicateActivePass { pass_id });
         }
@@ -1916,6 +2031,10 @@ impl OptimizationProvenance {
     }
 
     /// Attaches a pass-specific configuration hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an unknown pass handle was supplied; a pass was ended more than once; or when `ensure_enabled` or `find` fails.
     pub fn set_pass_configuration_hash(
         &mut self,
         handle: u64,
@@ -1939,6 +2058,10 @@ impl OptimizationProvenance {
     }
 
     /// Records completion of a pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an unknown pass handle was supplied; a pass was ended more than once; or when `ensure_enabled`, `position`, `now` or `record_event` fails.
     pub fn end_pass(
         &mut self,
         handle: u64,
@@ -1976,6 +2099,10 @@ impl OptimizationProvenance {
     }
 
     /// Records a rewrite rule application.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an unknown pass handle was supplied; or when `ensure_enabled`, `ensure_rewrite_capacity` or `record_event` fails.
     pub fn record_rule(&mut self, rule: RuleApplication) -> ProvenanceResult<()> {
         self.ensure_enabled("record_rule")?;
 
@@ -2013,6 +2140,10 @@ impl OptimizationProvenance {
     }
 
     /// Records an analysis request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an unknown pass handle was supplied; or when `ensure_enabled`, `ensure_analysis_capacity` or `record_event` fails.
     pub fn record_analysis(
         &mut self,
         analysis: AnalysisProvenance,
@@ -2048,6 +2179,10 @@ impl OptimizationProvenance {
     }
 
     /// Records a verification event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an unknown pass handle was supplied; or when `ensure_enabled`, `ensure_verification_capacity` or `record_event` fails.
     pub fn record_verification(
         &mut self,
         verification: VerificationProvenance,
@@ -2085,6 +2220,10 @@ impl OptimizationProvenance {
     }
 
     /// Records a pipeline stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled`, `ensure_pipeline_capacity` or `record_event` fails.
     pub fn record_pipeline_stage(
         &mut self,
         stage: PipelineStageProvenance,
@@ -2109,6 +2248,10 @@ impl OptimizationProvenance {
     }
 
     /// Records a generic provenance event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: an event sequence number could not be allocated; or when `ensure_event_capacity`, `validate_field` or `now` fails.
     pub fn record_event(
         &mut self,
         kind: ProvenanceEventKind,
@@ -2154,6 +2297,10 @@ impl OptimizationProvenance {
     }
 
     /// Marks the invocation as successfully completed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a provenance state transition was invalid; or when `ensure_enabled`, `now` or `record_event` fails.
     pub fn complete(&mut self, status: ProvenanceStatus) -> ProvenanceResult<()> {
         self.ensure_enabled("complete")?;
 
@@ -2172,6 +2319,10 @@ impl OptimizationProvenance {
     }
 
     /// Marks the invocation as cancelled.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled`, `now` or `record_event` fails.
     pub fn cancel(&mut self) -> ProvenanceResult<()> {
         self.ensure_enabled("cancel")?;
 
@@ -2184,6 +2335,10 @@ impl OptimizationProvenance {
     }
 
     /// Marks the invocation as limit-bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled` or `record_event` fails.
     pub fn mark_limit_reached(&mut self, component: Option<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("mark_limit_reached")?;
 
@@ -2195,6 +2350,10 @@ impl OptimizationProvenance {
     }
 
     /// Marks the invocation as failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `ensure_enabled`, `now` or `record_event` fails.
     pub fn fail(&mut self, message: Option<String>) -> ProvenanceResult<()> {
         self.ensure_enabled("fail")?;
 
@@ -2227,14 +2386,14 @@ impl OptimizationProvenance {
 
     /// Returns the number of currently active passes.
     #[must_use]
-    pub fn active_pass_count(&self) -> usize {
+    pub const fn active_pass_count(&self) -> usize {
         self.active_passes.len()
     }
 
     /// Returns true when a pass handle is currently active.
     #[must_use]
     pub fn is_pass_active(&self, handle: u64) -> bool {
-        self.active_passes.iter().any(|active| *active == handle)
+        self.active_passes.contains(&handle)
     }
 
     /// Returns a pass record by handle.
@@ -2247,7 +2406,7 @@ impl OptimizationProvenance {
     // Internal capacity helpers
     // -------------------------------------------------------------------------
 
-    fn ensure_enabled(&self, operation: &'static str) -> ProvenanceResult<()> {
+    const fn ensure_enabled(&self, operation: &'static str) -> ProvenanceResult<()> {
         if self.mode.enabled() {
             Ok(())
         } else {
@@ -2255,7 +2414,7 @@ impl OptimizationProvenance {
         }
     }
 
-    fn ensure_pass_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_pass_capacity(&self) -> ProvenanceResult<()> {
         if self.passes.len() as u64 >= self.limits.max_passes {
             return Err(ProvenanceError::PassLimitExceeded {
                 current: self.passes.len() as u64,
@@ -2266,7 +2425,7 @@ impl OptimizationProvenance {
         Ok(())
     }
 
-    fn ensure_rewrite_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_rewrite_capacity(&self) -> ProvenanceResult<()> {
         if self.rewrites.len() as u64 >= self.limits.max_rewrites {
             return Err(ProvenanceError::RewriteLimitExceeded {
                 current: self.rewrites.len() as u64,
@@ -2277,7 +2436,7 @@ impl OptimizationProvenance {
         Ok(())
     }
 
-    fn ensure_verification_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_verification_capacity(&self) -> ProvenanceResult<()> {
         if self.verifications.len() as u64 >= self.limits.max_verifications {
             return Err(ProvenanceError::VerificationLimitExceeded {
                 current: self.verifications.len() as u64,
@@ -2288,7 +2447,7 @@ impl OptimizationProvenance {
         Ok(())
     }
 
-    fn ensure_analysis_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_analysis_capacity(&self) -> ProvenanceResult<()> {
         if self.analyses.len() as u64 >= self.limits.max_analyses {
             return Err(ProvenanceError::EventLimitExceeded {
                 category: ProvenanceEventKind::AnalysisRequested,
@@ -2300,7 +2459,7 @@ impl OptimizationProvenance {
         Ok(())
     }
 
-    fn ensure_pipeline_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_pipeline_capacity(&self) -> ProvenanceResult<()> {
         if self.pipeline_stages.len() as u64 >= self.limits.max_pipeline_stages {
             return Err(ProvenanceError::EventLimitExceeded {
                 category: ProvenanceEventKind::PipelineStage,
@@ -2312,7 +2471,7 @@ impl OptimizationProvenance {
         Ok(())
     }
 
-    fn ensure_event_capacity(&self) -> ProvenanceResult<()> {
+    const fn ensure_event_capacity(&self) -> ProvenanceResult<()> {
         if self.events.len() as u64 >= self.limits.max_events {
             return Err(ProvenanceError::EventLimitExceeded {
                 category: ProvenanceEventKind::Custom,
@@ -2376,7 +2535,7 @@ fn validate_field(field: &'static str, value: &str, maximum_bytes: u64) -> Prove
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -196,6 +196,7 @@ impl FrontendErrorCode {
     ///
     /// This is the extension point for independently removable formats.
     /// Format modules should normally expose their codes as constants.
+    #[must_use]
     pub const fn new(code: &'static str) -> Self {
         Self(code)
     }
@@ -467,7 +468,7 @@ impl FrontendError {
 
     /// Returns structured limit information when this is a limit error.
     #[must_use]
-    pub fn limit_violation(&self) -> Option<&FrontendLimitViolation> {
+    pub const fn limit_violation(&self) -> Option<&FrontendLimitViolation> {
         self.limit.as_ref()
     }
 
@@ -568,7 +569,7 @@ mod tests {
             error.to_string(),
             "invalid_input [FE-001]: invalid source; \
              format=OpenQASM; version=3.1"
-                .replace("\n", "")
+                .replace('\n', "")
                 .replace("             ", " ")
         );
     }
@@ -607,7 +608,7 @@ mod tests {
             error.to_string(),
             "limit_exceeded [FE-003]: frontend resource limit \
              `tokens` exceeded: 11 > 10"
-                .replace("\n", "")
+                .replace('\n', "")
                 .replace("             ", " ")
         );
     }

@@ -2,7 +2,9 @@
 //!
 //! Production integration tests for:
 //!
-//!     src/quantum/benchmarking/analysis/regression.rs
+//! ```text
+//! src/quantum/benchmarking/analysis/regression.rs
+//! ```
 //!
 //! # Purpose
 //!
@@ -30,7 +32,9 @@
 //!
 //! A regression is NOT defined merely as:
 //!
-//!     candidate != baseline
+//! ```text
+//! candidate != baseline
+//! ```
 //!
 //! Instead:
 //!

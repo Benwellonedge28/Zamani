@@ -228,40 +228,25 @@ pub const MAX_CUSTOM_FIELDS: usize = 16_384;
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObservationError {
     /// An observation identifier was empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier contains invalid characters.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A numeric value was not finite.
-    NonFiniteValue {
-        field: &'static str,
-    },
+    NonFiniteValue { field: &'static str },
 
     /// A probability was outside `[0, 1]`.
-    InvalidProbability {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidProbability { field: &'static str, value: f64 },
 
     /// An expectation value was outside its declared range.
-    InvalidExpectation {
-        value: f64,
-    },
+    InvalidExpectation { value: f64 },
 
     /// A count was inconsistent with another count.
-    InvalidCount {
-        field: &'static str,
-    },
+    InvalidCount { field: &'static str },
 
     /// A probability distribution was invalid.
-    InvalidDistribution {
-        reason: &'static str,
-    },
+    InvalidDistribution { reason: &'static str },
 
     /// A matrix did not have a valid shape.
     InvalidMatrixShape {
@@ -271,15 +256,10 @@ pub enum ObservationError {
     },
 
     /// A state-vector length is not a valid power of two.
-    InvalidStateDimension {
-        length: usize,
-    },
+    InvalidStateDimension { length: usize },
 
     /// A density-matrix shape is invalid.
-    InvalidDensityMatrix {
-        rows: usize,
-        columns: usize,
-    },
+    InvalidDensityMatrix { rows: usize, columns: usize },
 
     /// A requested observation payload exceeds a configured resource limit.
     LimitExceeded {
@@ -289,42 +269,28 @@ pub enum ObservationError {
     },
 
     /// A resource calculation overflowed.
-    ArithmeticOverflow {
-        resource: &'static str,
-    },
+    ArithmeticOverflow { resource: &'static str },
 
     /// A bitstring is too large for the observation representation.
-    BitstringTooLarge {
-        bits: usize,
-    },
+    BitstringTooLarge { bits: usize },
 
     /// An observation was internally inconsistent.
-    Inconsistent {
-        reason: &'static str,
-    },
+    Inconsistent { reason: &'static str },
 
     /// A required field was absent.
-    MissingField {
-        field: &'static str,
-    },
+    MissingField { field: &'static str },
 
     /// An observation kind does not permit a supplied payload.
-    InvalidPayload {
-        kind: &'static str,
-    },
+    InvalidPayload { kind: &'static str },
 
     /// A timing value is invalid.
-    InvalidDuration {
-        field: &'static str,
-    },
+    InvalidDuration { field: &'static str },
 
     /// A syndrome record contains an invalid bit.
     InvalidSyndromeBit,
 
     /// A calibration value is invalid.
-    InvalidCalibrationValue {
-        field: String,
-    },
+    InvalidCalibrationValue { field: String },
 }
 
 impl fmt::Display for ObservationError {
@@ -335,10 +301,7 @@ impl fmt::Display for ObservationError {
             }
 
             Self::InvalidIdentifier { field } => {
-                write!(
-                    f,
-                    "{field} contains unsupported identifier characters"
-                )
+                write!(f, "{field} contains unsupported identifier characters")
             }
 
             Self::NonFiniteValue { field } => {
@@ -346,17 +309,11 @@ impl fmt::Display for ObservationError {
             }
 
             Self::InvalidProbability { field, value } => {
-                write!(
-                    f,
-                    "{field} must be within [0, 1], got {value}"
-                )
+                write!(f, "{field} must be within [0, 1], got {value}")
             }
 
             Self::InvalidExpectation { value } => {
-                write!(
-                    f,
-                    "expectation value must be within [-1, 1], got {value}"
-                )
+                write!(f, "expectation value must be within [-1, 1], got {value}")
             }
 
             Self::InvalidCount { field } => {
@@ -387,10 +344,7 @@ impl fmt::Display for ObservationError {
             }
 
             Self::InvalidDensityMatrix { rows, columns } => {
-                write!(
-                    f,
-                    "invalid density-matrix shape: {rows}x{columns}"
-                )
+                write!(f, "invalid density-matrix shape: {rows}x{columns}")
             }
 
             Self::LimitExceeded {
@@ -406,10 +360,7 @@ impl fmt::Display for ObservationError {
             }
 
             Self::ArithmeticOverflow { resource } => {
-                write!(
-                    f,
-                    "observation arithmetic overflowed for '{resource}'"
-                )
+                write!(f, "observation arithmetic overflowed for '{resource}'")
             }
 
             Self::BitstringTooLarge { bits } => {
@@ -429,10 +380,7 @@ impl fmt::Display for ObservationError {
             }
 
             Self::InvalidPayload { kind } => {
-                write!(
-                    f,
-                    "payload is invalid for observation kind '{kind}'"
-                )
+                write!(f, "payload is invalid for observation kind '{kind}'")
             }
 
             Self::InvalidDuration { field } => {
@@ -444,10 +392,7 @@ impl fmt::Display for ObservationError {
             }
 
             Self::InvalidCalibrationValue { field } => {
-                write!(
-                    f,
-                    "calibration field '{field}' contains an invalid value"
-                )
+                write!(f, "calibration field '{field}' contains an invalid value")
             }
         }
     }
@@ -458,13 +403,11 @@ impl std::error::Error for ObservationError {}
 impl From<LimitError> for ObservationError {
     fn from(error: LimitError) -> Self {
         match error {
-            LimitError::ZeroValue { resource } => {
-                Self::LimitExceeded {
-                    resource,
-                    requested: 0,
-                    maximum: 0,
-                }
-            }
+            LimitError::ZeroValue { resource } => Self::LimitExceeded {
+                resource,
+                requested: 0,
+                maximum: 0,
+            },
 
             LimitError::Exceeded {
                 resource,
@@ -476,17 +419,13 @@ impl From<LimitError> for ObservationError {
                 maximum,
             },
 
-            LimitError::ArithmeticOverflow { resource } => {
-                Self::ArithmeticOverflow { resource }
-            }
+            LimitError::ArithmeticOverflow { resource } => Self::ArithmeticOverflow { resource },
 
-            LimitError::InvalidTimeout { milliseconds } => {
-                Self::LimitExceeded {
-                    resource: "timeout_ms",
-                    requested: milliseconds,
-                    maximum: super::limits::MAX_DURATION_MS,
-                }
-            }
+            LimitError::InvalidTimeout { milliseconds } => Self::LimitExceeded {
+                resource: "timeout_ms",
+                requested: milliseconds,
+                maximum: super::limits::MAX_DURATION_MS,
+            },
         }
     }
 }
@@ -608,10 +547,7 @@ impl ObservationKind {
     /// Returns whether the observation normally represents a state object.
     #[must_use]
     pub const fn is_state_based(&self) -> bool {
-        matches!(
-            self,
-            Self::StateVector | Self::DensityMatrix
-        )
+        matches!(self, Self::StateVector | Self::DensityMatrix)
     }
 }
 
@@ -679,9 +615,7 @@ impl BitString {
     /// Creates a bitstring from validated binary values.
     pub fn new(bits: Vec<u8>) -> Result<Self, ObservationError> {
         if bits.len() > MAX_BITSTRING_BITS {
-            return Err(ObservationError::BitstringTooLarge {
-                bits: bits.len(),
-            });
+            return Err(ObservationError::BitstringTooLarge { bits: bits.len() });
         }
 
         if bits.iter().any(|bit| *bit > 1) {
@@ -692,20 +626,14 @@ impl BitString {
     }
 
     /// Creates a bitstring from a binary string such as `"0101"`.
-    pub fn from_binary_string(
-        value: &str,
-    ) -> Result<Self, ObservationError> {
+    pub fn from_binary_string(value: &str) -> Result<Self, ObservationError> {
         let mut bits = Vec::with_capacity(value.len());
 
         for byte in value.bytes() {
             match byte {
                 b'0' => bits.push(0),
                 b'1' => bits.push(1),
-                _ => {
-                    return Err(
-                        ObservationError::InvalidSyndromeBit
-                    )
-                }
+                _ => return Err(ObservationError::InvalidSyndromeBit),
             }
         }
 
@@ -772,10 +700,7 @@ pub struct OutcomeCount {
 
 impl OutcomeCount {
     /// Creates an outcome-count record.
-    pub fn new(
-        outcome: BitString,
-        count: u64,
-    ) -> Self {
+    pub fn new(outcome: BitString, count: u64) -> Self {
         Self { outcome, count }
     }
 }
@@ -805,15 +730,8 @@ impl CountsObservation {
     /// - outcomes contain only binary values;
     /// - total counts do not overflow;
     /// - total counts equal `shots`.
-    pub fn new(
-        shots: u64,
-        outcomes: Vec<OutcomeCount>,
-    ) -> Result<Self, ObservationError> {
-        Self::with_limits(
-            shots,
-            outcomes,
-            &BenchmarkLimits::default(),
-        )
+    pub fn new(shots: u64, outcomes: Vec<OutcomeCount>) -> Result<Self, ObservationError> {
+        Self::with_limits(shots, outcomes, &BenchmarkLimits::default())
     }
 
     /// Creates counts under an explicit resource policy.
@@ -847,40 +765,37 @@ impl CountsObservation {
                 bit_width = Some(width);
             }
 
-            total = total.checked_add(entry.count).ok_or(
-                ObservationError::ArithmeticOverflow {
+            total = total
+                .checked_add(entry.count)
+                .ok_or(ObservationError::ArithmeticOverflow {
                     resource: "count_total",
-                },
-            )?;
+                })?;
 
             let key = entry.outcome.to_binary_string();
 
             let existing = counts.get(&key).copied().unwrap_or(0);
 
-            let merged = existing.checked_add(entry.count).ok_or(
-                ObservationError::ArithmeticOverflow {
-                    resource: "outcome_count",
-                },
-            )?;
+            let merged =
+                existing
+                    .checked_add(entry.count)
+                    .ok_or(ObservationError::ArithmeticOverflow {
+                        resource: "outcome_count",
+                    })?;
 
             counts.insert(key, merged);
         }
 
         if total != shots {
-            return Err(ObservationError::InvalidCount {
-                field: "shots",
-            });
+            return Err(ObservationError::InvalidCount { field: "shots" });
         }
 
         let bit_width = bit_width.unwrap_or(0);
 
-        limits.check_observations(
-            u64::try_from(counts.len()).map_err(|_| {
-                ObservationError::ArithmeticOverflow {
-                    resource: "outcome_count",
-                }
-            })?,
-        )?;
+        limits.check_observations(u64::try_from(counts.len()).map_err(|_| {
+            ObservationError::ArithmeticOverflow {
+                resource: "outcome_count",
+            }
+        })?)?;
 
         Ok(Self {
             shots,
@@ -933,28 +848,18 @@ impl CountsObservation {
     /// Converts counts to normalized probabilities.
     ///
     /// This performs no metric interpretation.
-    pub fn probabilities(
-        &self,
-    ) -> Result<ProbabilityDistribution, ObservationError> {
+    pub fn probabilities(&self) -> Result<ProbabilityDistribution, ObservationError> {
         if self.shots == 0 {
-            return Err(ObservationError::InvalidCount {
-                field: "shots",
-            });
+            return Err(ObservationError::InvalidCount { field: "shots" });
         }
 
         let mut probabilities = BTreeMap::new();
 
         for (outcome, count) in &self.counts {
-            probabilities.insert(
-                outcome.clone(),
-                *count as f64 / self.shots as f64,
-            );
+            probabilities.insert(outcome.clone(), *count as f64 / self.shots as f64);
         }
 
-        ProbabilityDistribution::new(
-            probabilities,
-            self.shots,
-        )
+        ProbabilityDistribution::new(probabilities, self.shots)
     }
 }
 
@@ -979,10 +884,7 @@ impl ProbabilityDistribution {
         probabilities: BTreeMap<String, f64>,
         sample_count: u64,
     ) -> Result<Self, ObservationError> {
-        Self::new_optional_samples(
-            probabilities,
-            Some(sample_count),
-        )
+        Self::new_optional_samples(probabilities, Some(sample_count))
     }
 
     /// Creates a distribution with an optional sample count.
@@ -994,10 +896,7 @@ impl ProbabilityDistribution {
         let mut width = None;
 
         for (outcome, probability) in &probabilities {
-            validate_probability(
-                "probability",
-                *probability,
-            )?;
+            validate_probability("probability", *probability)?;
 
             let parsed = BitString::from_binary_string(outcome)?;
 
@@ -1059,10 +958,7 @@ impl ProbabilityDistribution {
 
     /// Returns a probability for an outcome.
     #[must_use]
-    pub fn probability_for(
-        &self,
-        outcome: &str,
-    ) -> Option<f64> {
+    pub fn probability_for(&self, outcome: &str) -> Option<f64> {
         self.probabilities.get(outcome).copied()
     }
 
@@ -1095,16 +991,8 @@ pub struct ExpectationValue {
 
 impl ExpectationValue {
     /// Creates an expectation value.
-    pub fn new<S: Into<String>>(
-        observable: S,
-        value: f64,
-    ) -> Result<Self, ObservationError> {
-        Self::with_statistics(
-            observable,
-            value,
-            None,
-            None,
-        )
+    pub fn new<S: Into<String>>(observable: S, value: f64) -> Result<Self, ObservationError> {
+        Self::with_statistics(observable, value, None, None)
     }
 
     /// Creates an expectation value with optional uncertainty/sample count.
@@ -1116,10 +1004,7 @@ impl ExpectationValue {
     ) -> Result<Self, ObservationError> {
         let observable = observable.into();
 
-        validate_identifier(
-            "observable",
-            &observable,
-        )?;
+        validate_identifier("observable", &observable)?;
 
         if !value.is_finite() {
             return Err(ObservationError::NonFiniteValue {
@@ -1128,9 +1013,7 @@ impl ExpectationValue {
         }
 
         if !(-1.0..=1.0).contains(&value) {
-            return Err(ObservationError::InvalidExpectation {
-                value,
-            });
+            return Err(ObservationError::InvalidExpectation { value });
         }
 
         if let Some(error) = standard_error {
@@ -1166,9 +1049,7 @@ pub struct ExpectationValuesObservation {
 
 impl ExpectationValuesObservation {
     /// Creates expectation values.
-    pub fn new(
-        values: Vec<ExpectationValue>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(values: Vec<ExpectationValue>) -> Result<Self, ObservationError> {
         if values.is_empty() {
             return Err(ObservationError::InvalidCount {
                 field: "expectation_values",
@@ -1208,15 +1089,8 @@ impl StateVectorObservation {
     /// Creates a state-vector observation.
     ///
     /// The vector length must equal `2^qubits`.
-    pub fn new(
-        qubits: usize,
-        amplitudes: Vec<Complex64>,
-    ) -> Result<Self, ObservationError> {
-        Self::with_limits(
-            qubits,
-            amplitudes,
-            &BenchmarkLimits::default(),
-        )
+    pub fn new(qubits: usize, amplitudes: Vec<Complex64>) -> Result<Self, ObservationError> {
+        Self::with_limits(qubits, amplitudes, &BenchmarkLimits::default())
     }
 
     /// Creates a state vector under explicit resource limits.
@@ -1227,10 +1101,7 @@ impl StateVectorObservation {
     ) -> Result<Self, ObservationError> {
         limits.check_qubits(qubits)?;
 
-        let expected = checked_power_of_two(
-            qubits,
-            "state_vector_dimension",
-        )?;
+        let expected = checked_power_of_two(qubits, "state_vector_dimension")?;
 
         if amplitudes.len() != expected {
             return Err(ObservationError::InvalidStateDimension {
@@ -1238,18 +1109,14 @@ impl StateVectorObservation {
             });
         }
 
-        let elements = u64::try_from(amplitudes.len()).map_err(
-            |_| ObservationError::ArithmeticOverflow {
+        let elements =
+            u64::try_from(amplitudes.len()).map_err(|_| ObservationError::ArithmeticOverflow {
                 resource: "state_vector_elements",
-            },
-        )?;
+            })?;
 
         limits.check_observations(elements)?;
 
-        Ok(Self {
-            amplitudes,
-            qubits,
-        })
+        Ok(Self { amplitudes, qubits })
     }
 
     /// Returns the number of logical qubits.
@@ -1293,15 +1160,8 @@ impl DensityMatrixObservation {
     /// Creates a density matrix.
     ///
     /// The matrix must be square with dimension `2^qubits`.
-    pub fn new(
-        qubits: usize,
-        entries: Vec<Complex64>,
-    ) -> Result<Self, ObservationError> {
-        Self::with_limits(
-            qubits,
-            entries,
-            &BenchmarkLimits::default(),
-        )
+    pub fn new(qubits: usize, entries: Vec<Complex64>) -> Result<Self, ObservationError> {
+        Self::with_limits(qubits, entries, &BenchmarkLimits::default())
     }
 
     /// Creates a density matrix under explicit limits.
@@ -1312,16 +1172,9 @@ impl DensityMatrixObservation {
     ) -> Result<Self, ObservationError> {
         limits.check_qubits(qubits)?;
 
-        let dimension = checked_power_of_two(
-            qubits,
-            "density_matrix_dimension",
-        )?;
+        let dimension = checked_power_of_two(qubits, "density_matrix_dimension")?;
 
-        let elements = checked_mul_usize(
-            dimension,
-            dimension,
-            "density_matrix_elements",
-        )?;
+        let elements = checked_mul_usize(dimension, dimension, "density_matrix_elements")?;
 
         if entries.len() != elements {
             return Err(ObservationError::InvalidDensityMatrix {
@@ -1334,11 +1187,10 @@ impl DensityMatrixObservation {
             });
         }
 
-        let elements_u64 = u64::try_from(elements).map_err(
-            |_| ObservationError::ArithmeticOverflow {
+        let elements_u64 =
+            u64::try_from(elements).map_err(|_| ObservationError::ArithmeticOverflow {
                 resource: "density_matrix_elements",
-            },
-        )?;
+            })?;
 
         if elements_u64 > MAX_MATRIX_ELEMENTS {
             return Err(ObservationError::LimitExceeded {
@@ -1377,18 +1229,12 @@ impl DensityMatrixObservation {
 
     /// Returns the matrix element `(row, column)`.
     #[must_use]
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Option<Complex64> {
+    pub fn get(&self, row: usize, column: usize) -> Option<Complex64> {
         if row >= self.dimension || column >= self.dimension {
             return None;
         }
 
-        self.entries
-            .get(row * self.dimension + column)
-            .copied()
+        self.entries.get(row * self.dimension + column).copied()
     }
 }
 
@@ -1408,9 +1254,7 @@ pub struct AnalogSample {
 
 impl AnalogSample {
     /// Creates an analog sample.
-    pub fn new(
-        channels: Vec<f64>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(channels: Vec<f64>) -> Result<Self, ObservationError> {
         Self::with_timestamp(channels, None)
     }
 
@@ -1447,9 +1291,7 @@ pub struct AnalogObservation {
 
 impl AnalogObservation {
     /// Creates an analog observation.
-    pub fn new(
-        samples: Vec<AnalogSample>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(samples: Vec<AnalogSample>) -> Result<Self, ObservationError> {
         Self::with_sample_rate(samples, None)
     }
 
@@ -1518,11 +1360,7 @@ pub struct AnnealingSample {
 
 impl AnnealingSample {
     /// Creates an annealing sample.
-    pub fn new(
-        state: Vec<i8>,
-        energy: f64,
-        occurrences: u64,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(state: Vec<i8>, energy: f64, occurrences: u64) -> Result<Self, ObservationError> {
         if state.is_empty() {
             return Err(ObservationError::InvalidCount {
                 field: "annealing.state",
@@ -1541,7 +1379,9 @@ impl AnnealingSample {
             });
         }
 
-        if state.iter().any(|value| *value != -1 && *value != 0 && *value != 1)
+        if state
+            .iter()
+            .any(|value| *value != -1 && *value != 0 && *value != 1)
         {
             return Err(ObservationError::Inconsistent {
                 reason: "annealing states must use -1/0/1 values",
@@ -1565,10 +1405,7 @@ pub struct AnnealingSamplesObservation {
 
 impl AnnealingSamplesObservation {
     /// Creates annealing observations.
-    pub fn new(
-        samples: Vec<AnnealingSample>,
-        reads: u64,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(samples: Vec<AnnealingSample>, reads: u64) -> Result<Self, ObservationError> {
         if reads == 0 {
             return Err(ObservationError::InvalidCount {
                 field: "annealing.reads",
@@ -1592,13 +1429,11 @@ impl AnnealingSamplesObservation {
         let mut total_occurrences = 0_u64;
 
         for sample in &samples {
-            total_occurrences = total_occurrences
-                .checked_add(sample.occurrences)
-                .ok_or(
-                    ObservationError::ArithmeticOverflow {
-                        resource: "annealing_occurrences",
-                    },
-                )?;
+            total_occurrences = total_occurrences.checked_add(sample.occurrences).ok_or(
+                ObservationError::ArithmeticOverflow {
+                    resource: "annealing_occurrences",
+                },
+            )?;
         }
 
         if total_occurrences != reads {
@@ -1607,10 +1442,7 @@ impl AnnealingSamplesObservation {
             });
         }
 
-        Ok(Self {
-            samples,
-            reads,
-        })
+        Ok(Self { samples, reads })
     }
 
     /// Returns samples.
@@ -1645,9 +1477,7 @@ pub struct SyndromeRecord {
 
 impl SyndromeRecord {
     /// Creates a syndrome record.
-    pub fn new(
-        bits: Vec<u8>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(bits: Vec<u8>) -> Result<Self, ObservationError> {
         Self::with_metadata(bits, None, None)
     }
 
@@ -1664,9 +1494,7 @@ impl SyndromeRecord {
         }
 
         if bits.len() > MAX_BITSTRING_BITS {
-            return Err(ObservationError::BitstringTooLarge {
-                bits: bits.len(),
-            });
+            return Err(ObservationError::BitstringTooLarge { bits: bits.len() });
         }
 
         if bits.iter().any(|bit| *bit > 1) {
@@ -1690,10 +1518,7 @@ pub struct SyndromeObservation {
 
 impl SyndromeObservation {
     /// Creates syndrome observations.
-    pub fn new(
-        records: Vec<SyndromeRecord>,
-        rounds: u64,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(records: Vec<SyndromeRecord>, rounds: u64) -> Result<Self, ObservationError> {
         if rounds == 0 {
             return Err(ObservationError::InvalidCount {
                 field: "syndrome.rounds",
@@ -1714,10 +1539,7 @@ impl SyndromeObservation {
             });
         }
 
-        Ok(Self {
-            records,
-            rounds,
-        })
+        Ok(Self { records, rounds })
     }
 
     /// Returns syndrome records.
@@ -1749,10 +1571,7 @@ pub struct TimingComponent {
 
 impl TimingComponent {
     /// Creates a timing component.
-    pub fn new(
-        name: TimingKind,
-        duration: Duration,
-    ) -> Self {
+    pub fn new(name: TimingKind, duration: Duration) -> Self {
         Self { name, duration }
     }
 }
@@ -1811,9 +1630,7 @@ pub struct TimingObservation {
 
 impl TimingObservation {
     /// Creates a timing observation.
-    pub fn new(
-        components: Vec<TimingComponent>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(components: Vec<TimingComponent>) -> Result<Self, ObservationError> {
         if components.is_empty() {
             return Err(ObservationError::InvalidCount {
                 field: "timing.components",
@@ -1841,10 +1658,7 @@ impl TimingObservation {
 
     /// Returns the first component of a requested kind.
     #[must_use]
-    pub fn get(
-        &self,
-        kind: TimingKind,
-    ) -> Option<Duration> {
+    pub fn get(&self, kind: TimingKind) -> Option<Duration> {
         self.components
             .iter()
             .find(|component| component.name == kind)
@@ -1855,13 +1669,12 @@ impl TimingObservation {
     ///
     /// This is descriptive only. It must not be interpreted as an end-to-end
     /// time unless the caller knows the components are non-overlapping.
-    pub fn total_component_duration(
-        &self,
-    ) -> Option<Duration> {
-        self.components.iter().try_fold(
-            Duration::ZERO,
-            |total, component| total.checked_add(component.duration),
-        )
+    pub fn total_component_duration(&self) -> Option<Duration> {
+        self.components
+            .iter()
+            .try_fold(Duration::ZERO, |total, component| {
+                total.checked_add(component.duration)
+            })
     }
 }
 
@@ -1887,28 +1700,21 @@ pub enum CalibrationValue {
 
 impl CalibrationValue {
     /// Validates a calibration value.
-    pub fn validate(
-        &self,
-        field: &str,
-    ) -> Result<(), ObservationError> {
+    pub fn validate(&self, field: &str) -> Result<(), ObservationError> {
         match self {
             Self::Scalar(value) => {
                 if !value.is_finite() {
-                    return Err(
-                        ObservationError::InvalidCalibrationValue {
-                            field: field.to_owned(),
-                        },
-                    );
+                    return Err(ObservationError::InvalidCalibrationValue {
+                        field: field.to_owned(),
+                    });
                 }
             }
 
             Self::Vector(values) => {
                 if values.iter().any(|value| !value.is_finite()) {
-                    return Err(
-                        ObservationError::InvalidCalibrationValue {
-                            field: field.to_owned(),
-                        },
-                    );
+                    return Err(ObservationError::InvalidCalibrationValue {
+                        field: field.to_owned(),
+                    });
                 }
             }
 
@@ -1927,9 +1733,7 @@ pub struct CalibrationObservation {
 
 impl CalibrationObservation {
     /// Creates a calibration snapshot.
-    pub fn new(
-        fields: BTreeMap<String, CalibrationValue>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(fields: BTreeMap<String, CalibrationValue>) -> Result<Self, ObservationError> {
         if fields.len() > MAX_CALIBRATION_FIELDS {
             return Err(ObservationError::LimitExceeded {
                 resource: "calibration_fields",
@@ -1939,10 +1743,7 @@ impl CalibrationObservation {
         }
 
         for (field, value) in &fields {
-            validate_identifier(
-                "calibration_field",
-                field,
-            )?;
+            validate_identifier("calibration_field", field)?;
 
             value.validate(field)?;
         }
@@ -1952,18 +1753,13 @@ impl CalibrationObservation {
 
     /// Returns calibration fields.
     #[must_use]
-    pub fn fields(
-        &self,
-    ) -> &BTreeMap<String, CalibrationValue> {
+    pub fn fields(&self) -> &BTreeMap<String, CalibrationValue> {
         &self.fields
     }
 
     /// Returns one calibration field.
     #[must_use]
-    pub fn get(
-        &self,
-        field: &str,
-    ) -> Option<&CalibrationValue> {
+    pub fn get(&self, field: &str) -> Option<&CalibrationValue> {
         self.fields.get(field)
     }
 }
@@ -1993,19 +1789,12 @@ pub enum MetadataValue {
 
 impl MetadataValue {
     /// Validates a metadata value.
-    pub fn validate(
-        &self,
-        field: &str,
-    ) -> Result<(), ObservationError> {
+    pub fn validate(&self, field: &str) -> Result<(), ObservationError> {
         if let Self::Float(value) = self {
             if !value.is_finite() {
-                return Err(
-                    ObservationError::NonFiniteValue {
-                        field: Box::leak(
-                            field.to_owned().into_boxed_str(),
-                        ),
-                    },
-                );
+                return Err(ObservationError::NonFiniteValue {
+                    field: Box::leak(field.to_owned().into_boxed_str()),
+                });
             }
         }
 
@@ -2021,9 +1810,7 @@ pub struct BackendMetadataObservation {
 
 impl BackendMetadataObservation {
     /// Creates backend metadata.
-    pub fn new(
-        fields: BTreeMap<String, MetadataValue>,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(fields: BTreeMap<String, MetadataValue>) -> Result<Self, ObservationError> {
         if fields.len() > MAX_METADATA_FIELDS {
             return Err(ObservationError::LimitExceeded {
                 resource: "backend_metadata_fields",
@@ -2033,10 +1820,7 @@ impl BackendMetadataObservation {
         }
 
         for (field, value) in &fields {
-            validate_identifier(
-                "backend_metadata_field",
-                field,
-            )?;
+            validate_identifier("backend_metadata_field", field)?;
 
             value.validate(field)?;
         }
@@ -2046,18 +1830,13 @@ impl BackendMetadataObservation {
 
     /// Returns metadata.
     #[must_use]
-    pub fn fields(
-        &self,
-    ) -> &BTreeMap<String, MetadataValue> {
+    pub fn fields(&self) -> &BTreeMap<String, MetadataValue> {
         &self.fields
     }
 
     /// Returns a metadata field.
     #[must_use]
-    pub fn get(
-        &self,
-        field: &str,
-    ) -> Option<&MetadataValue> {
+    pub fn get(&self, field: &str) -> Option<&MetadataValue> {
         self.fields.get(field)
     }
 }
@@ -2098,18 +1877,13 @@ impl CustomValue {
     /// Validates this custom value recursively.
     pub fn validate(&self) -> Result<(), ObservationError> {
         match self {
-            Self::Null
-            | Self::Boolean(_)
-            | Self::Integer(_)
-            | Self::String(_) => Ok(()),
+            Self::Null | Self::Boolean(_) | Self::Integer(_) | Self::String(_) => Ok(()),
 
             Self::Float(value) => {
                 if !value.is_finite() {
-                    return Err(
-                        ObservationError::NonFiniteValue {
-                            field: "custom.float",
-                        },
-                    );
+                    return Err(ObservationError::NonFiniteValue {
+                        field: "custom.float",
+                    });
                 }
 
                 Ok(())
@@ -2117,13 +1891,11 @@ impl CustomValue {
 
             Self::Array(values) => {
                 if values.len() > MAX_CUSTOM_FIELDS {
-                    return Err(
-                        ObservationError::LimitExceeded {
-                            resource: "custom_array",
-                            requested: values.len() as u64,
-                            maximum: MAX_CUSTOM_FIELDS as u64,
-                        },
-                    );
+                    return Err(ObservationError::LimitExceeded {
+                        resource: "custom_array",
+                        requested: values.len() as u64,
+                        maximum: MAX_CUSTOM_FIELDS as u64,
+                    });
                 }
 
                 for value in values {
@@ -2135,20 +1907,15 @@ impl CustomValue {
 
             Self::Object(fields) => {
                 if fields.len() > MAX_CUSTOM_FIELDS {
-                    return Err(
-                        ObservationError::LimitExceeded {
-                            resource: "custom_object",
-                            requested: fields.len() as u64,
-                            maximum: MAX_CUSTOM_FIELDS as u64,
-                        },
-                    );
+                    return Err(ObservationError::LimitExceeded {
+                        resource: "custom_object",
+                        requested: fields.len() as u64,
+                        maximum: MAX_CUSTOM_FIELDS as u64,
+                    });
                 }
 
                 for (field, value) in fields {
-                    validate_identifier(
-                        "custom_field",
-                        field,
-                    )?;
+                    validate_identifier("custom_field", field)?;
 
                     value.validate()?;
                 }
@@ -2181,10 +1948,7 @@ impl CustomObservation {
     ) -> Result<Self, ObservationError> {
         let type_id = type_id.into();
 
-        validate_identifier(
-            "custom.type_id",
-            &type_id,
-        )?;
+        validate_identifier("custom.type_id", &type_id)?;
 
         payload.validate()?;
 
@@ -2247,26 +2011,16 @@ impl ObservationPayload {
         match self {
             Self::Counts(_) => ObservationKind::Counts,
             Self::Probabilities(_) => ObservationKind::Probabilities,
-            Self::ExpectationValues(_) => {
-                ObservationKind::ExpectationValues
-            }
+            Self::ExpectationValues(_) => ObservationKind::ExpectationValues,
             Self::StateVector(_) => ObservationKind::StateVector,
-            Self::DensityMatrix(_) => {
-                ObservationKind::DensityMatrix
-            }
+            Self::DensityMatrix(_) => ObservationKind::DensityMatrix,
             Self::Analog(_) => ObservationKind::Analog,
-            Self::AnnealingSamples(_) => {
-                ObservationKind::AnnealingSamples
-            }
+            Self::AnnealingSamples(_) => ObservationKind::AnnealingSamples,
             Self::Syndrome(_) => ObservationKind::Syndrome,
             Self::Timing(_) => ObservationKind::Timing,
             Self::Calibration(_) => ObservationKind::Calibration,
-            Self::BackendMetadata(_) => {
-                ObservationKind::BackendMetadata
-            }
-            Self::Custom(custom) => {
-                ObservationKind::Custom(custom.type_id.clone())
-            }
+            Self::BackendMetadata(_) => ObservationKind::BackendMetadata,
+            Self::Custom(custom) => ObservationKind::Custom(custom.type_id.clone()),
         }
     }
 
@@ -2275,18 +2029,12 @@ impl ObservationPayload {
     pub fn is_empty(&self) -> bool {
         match self {
             Self::Counts(value) => value.shots() == 0,
-            Self::Probabilities(value) => {
-                value.probabilities().is_empty()
-            }
-            Self::ExpectationValues(value) => {
-                value.values().is_empty()
-            }
+            Self::Probabilities(value) => value.probabilities().is_empty(),
+            Self::ExpectationValues(value) => value.values().is_empty(),
             Self::StateVector(value) => value.is_empty(),
             Self::DensityMatrix(value) => value.entries().is_empty(),
             Self::Analog(value) => value.samples().is_empty(),
-            Self::AnnealingSamples(value) => {
-                value.samples().is_empty()
-            }
+            Self::AnnealingSamples(value) => value.samples().is_empty(),
             Self::Syndrome(value) => value.records().is_empty(),
             Self::Timing(value) => value.components().is_empty(),
             Self::Calibration(value) => value.fields().is_empty(),
@@ -2335,12 +2083,7 @@ impl ObservationStatus {
     /// Returns whether this status represents an execution failure.
     #[must_use]
     pub const fn is_failure(self) -> bool {
-        matches!(
-            self,
-            Self::Cancelled
-                | Self::TimedOut
-                | Self::Failed
-        )
+        matches!(self, Self::Cancelled | Self::TimedOut | Self::Failed)
     }
 }
 
@@ -2390,10 +2133,7 @@ impl ObservationDiagnostic {
     {
         let code = code.into();
 
-        validate_identifier(
-            "diagnostic.code",
-            &code,
-        )?;
+        validate_identifier("diagnostic.code", &code)?;
 
         let message = message.into();
 
@@ -2451,10 +2191,7 @@ pub struct Observation {
 
 impl Observation {
     /// Creates a complete observation.
-    pub fn new(
-        id: ObservationId,
-        payload: ObservationPayload,
-    ) -> Result<Self, ObservationError> {
+    pub fn new(id: ObservationId, payload: ObservationPayload) -> Result<Self, ObservationError> {
         Self::with_metadata(
             id,
             payload,
@@ -2476,20 +2213,15 @@ impl Observation {
     ) -> Result<Self, ObservationError> {
         if let Some(samples) = samples {
             if samples == 0 && status == ObservationStatus::Complete {
-                return Err(ObservationError::InvalidCount {
-                    field: "samples",
-                });
+                return Err(ObservationError::InvalidCount { field: "samples" });
             }
         }
 
-        if diagnostics.len()
-            > BenchmarkLimits::default().max_diagnostics
-        {
+        if diagnostics.len() > BenchmarkLimits::default().max_diagnostics {
             return Err(ObservationError::LimitExceeded {
                 resource: "diagnostics",
                 requested: diagnostics.len() as u64,
-                maximum: BenchmarkLimits::default()
-                    .max_diagnostics as u64,
+                maximum: BenchmarkLimits::default().max_diagnostics as u64,
             });
         }
 
@@ -2586,10 +2318,7 @@ impl Observation {
             });
         }
 
-        validate_identifier(
-            "observation_id",
-            self.id.as_str(),
-        )?;
+        validate_identifier("observation_id", self.id.as_str())?;
 
         if self.kind != self.payload.kind() {
             return Err(ObservationError::Inconsistent {
@@ -2598,23 +2327,16 @@ impl Observation {
         }
 
         if let Some(samples) = self.samples {
-            if samples == 0
-                && self.status == ObservationStatus::Complete
-            {
-                return Err(ObservationError::InvalidCount {
-                    field: "samples",
-                });
+            if samples == 0 && self.status == ObservationStatus::Complete {
+                return Err(ObservationError::InvalidCount { field: "samples" });
             }
         }
 
-        if self.diagnostics.len()
-            > BenchmarkLimits::default().max_diagnostics
-        {
+        if self.diagnostics.len() > BenchmarkLimits::default().max_diagnostics {
             return Err(ObservationError::LimitExceeded {
                 resource: "diagnostics",
                 requested: self.diagnostics.len() as u64,
-                maximum: BenchmarkLimits::default()
-                    .max_diagnostics as u64,
+                maximum: BenchmarkLimits::default().max_diagnostics as u64,
             });
         }
 
@@ -2635,9 +2357,7 @@ impl Observation {
 
     /// Returns the probability distribution, if available.
     #[must_use]
-    pub fn probabilities(
-        &self,
-    ) -> Option<&ProbabilityDistribution> {
+    pub fn probabilities(&self) -> Option<&ProbabilityDistribution> {
         match &self.payload {
             ObservationPayload::Probabilities(value) => Some(value),
             _ => None,
@@ -2646,22 +2366,16 @@ impl Observation {
 
     /// Returns expectation values, if available.
     #[must_use]
-    pub fn expectation_values(
-        &self,
-    ) -> Option<&ExpectationValuesObservation> {
+    pub fn expectation_values(&self) -> Option<&ExpectationValuesObservation> {
         match &self.payload {
-            ObservationPayload::ExpectationValues(value) => {
-                Some(value)
-            }
+            ObservationPayload::ExpectationValues(value) => Some(value),
             _ => None,
         }
     }
 
     /// Returns state-vector data, if available.
     #[must_use]
-    pub fn state_vector(
-        &self,
-    ) -> Option<&StateVectorObservation> {
+    pub fn state_vector(&self) -> Option<&StateVectorObservation> {
         match &self.payload {
             ObservationPayload::StateVector(value) => Some(value),
             _ => None,
@@ -2670,9 +2384,7 @@ impl Observation {
 
     /// Returns density-matrix data, if available.
     #[must_use]
-    pub fn density_matrix(
-        &self,
-    ) -> Option<&DensityMatrixObservation> {
+    pub fn density_matrix(&self) -> Option<&DensityMatrixObservation> {
         match &self.payload {
             ObservationPayload::DensityMatrix(value) => Some(value),
             _ => None,
@@ -2681,9 +2393,7 @@ impl Observation {
 
     /// Returns timing data, if available.
     #[must_use]
-    pub fn timing(
-        &self,
-    ) -> Option<&TimingObservation> {
+    pub fn timing(&self) -> Option<&TimingObservation> {
         match &self.payload {
             ObservationPayload::Timing(value) => Some(value),
             _ => None,
@@ -2703,12 +2413,9 @@ impl Observation {
     ///
     /// Callers handling untrusted benchmark result data should use this
     /// instead of `serde_json::from_str::<Observation>`.
-    pub fn from_json(
-        value: &str,
-    ) -> Result<Self, ObservationJsonError> {
+    pub fn from_json(value: &str) -> Result<Self, ObservationJsonError> {
         let observation: Self =
-            serde_json::from_str(value)
-                .map_err(ObservationJsonError::Deserialize)?;
+            serde_json::from_str(value).map_err(ObservationJsonError::Deserialize)?;
 
         observation
             .validate()
@@ -2732,17 +2439,11 @@ impl fmt::Display for ObservationJsonError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Deserialize(error) => {
-                write!(
-                    f,
-                    "invalid serialized observation: {error}"
-                )
+                write!(f, "invalid serialized observation: {error}")
             }
 
             Self::Invalid(error) => {
-                write!(
-                    f,
-                    "invalid observation semantics: {error}"
-                )
+                write!(f, "invalid observation semantics: {error}")
             }
         }
     }
@@ -2782,15 +2483,8 @@ impl ObservationSet {
     }
 
     /// Creates a set from observations.
-    pub fn new(
-        observations: Vec<Observation>,
-        complete: bool,
-    ) -> Result<Self, ObservationError> {
-        Self::with_limits(
-            observations,
-            complete,
-            &BenchmarkLimits::default(),
-        )
+    pub fn new(observations: Vec<Observation>, complete: bool) -> Result<Self, ObservationError> {
+        Self::with_limits(observations, complete, &BenchmarkLimits::default())
     }
 
     /// Creates an observation set under an explicit resource policy.
@@ -2799,13 +2493,11 @@ impl ObservationSet {
         complete: bool,
         limits: &BenchmarkLimits,
     ) -> Result<Self, ObservationError> {
-        limits.check_observations(
-            u64::try_from(observations.len()).map_err(
-                |_| ObservationError::ArithmeticOverflow {
-                    resource: "observations",
-                },
-            )?,
-        )?;
+        limits.check_observations(u64::try_from(observations.len()).map_err(|_| {
+            ObservationError::ArithmeticOverflow {
+                resource: "observations",
+            }
+        })?)?;
 
         for observation in &observations {
             observation.validate()?;
@@ -2856,23 +2548,19 @@ impl ObservationSet {
     ) -> Result<(), ObservationError> {
         observation.validate()?;
 
-        let next = self
-            .observations
-            .len()
-            .checked_add(1)
-            .ok_or(
-                ObservationError::ArithmeticOverflow {
+        let next =
+            self.observations
+                .len()
+                .checked_add(1)
+                .ok_or(ObservationError::ArithmeticOverflow {
                     resource: "observation_count",
-                },
-            )?;
+                })?;
 
-        limits.check_observations(
-            u64::try_from(next).map_err(|_| {
-                ObservationError::ArithmeticOverflow {
-                    resource: "observation_count",
-                }
-            })?,
-        )?;
+        limits.check_observations(u64::try_from(next).map_err(|_| {
+            ObservationError::ArithmeticOverflow {
+                resource: "observation_count",
+            }
+        })?)?;
 
         self.observations.push(observation);
 
@@ -2886,10 +2574,7 @@ impl ObservationSet {
 
     /// Returns all observations of a particular kind.
     #[must_use]
-    pub fn by_kind(
-        &self,
-        kind: &ObservationKind,
-    ) -> Vec<&Observation> {
+    pub fn by_kind(&self, kind: &ObservationKind) -> Vec<&Observation> {
         self.observations
             .iter()
             .filter(|observation| observation.kind() == kind)
@@ -2901,9 +2586,7 @@ impl ObservationSet {
 // Validation helpers
 // =============================================================================
 
-fn validate_payload(
-    payload: &ObservationPayload,
-) -> Result<(), ObservationError> {
+fn validate_payload(payload: &ObservationPayload) -> Result<(), ObservationError> {
     match payload {
         ObservationPayload::Counts(value) => {
             if value.shots() == 0 {
@@ -2915,14 +2598,10 @@ fn validate_payload(
             let total = value
                 .counts()
                 .values()
-                .try_fold(0_u64, |total, count| {
-                    total.checked_add(*count)
-                })
-                .ok_or(
-                    ObservationError::ArithmeticOverflow {
-                        resource: "count_total",
-                    },
-                )?;
+                .try_fold(0_u64, |total, count| total.checked_add(*count))
+                .ok_or(ObservationError::ArithmeticOverflow {
+                    resource: "count_total",
+                })?;
 
             if total != value.shots() {
                 return Err(ObservationError::InvalidCount {
@@ -2933,13 +2612,11 @@ fn validate_payload(
             Ok(())
         }
 
-        ObservationPayload::Probabilities(value) => {
-            ProbabilityDistribution::new_optional_samples(
-                value.probabilities.clone(),
-                value.sample_count,
-            )
-            .map(|_| ())
-        }
+        ObservationPayload::Probabilities(value) => ProbabilityDistribution::new_optional_samples(
+            value.probabilities.clone(),
+            value.sample_count,
+        )
+        .map(|_| ()),
 
         ObservationPayload::ExpectationValues(value) => {
             for expectation in &value.values {
@@ -2955,50 +2632,32 @@ fn validate_payload(
         }
 
         ObservationPayload::StateVector(value) => {
-            let expected = checked_power_of_two(
-                value.qubits,
-                "state_vector_dimension",
-            )?;
+            let expected = checked_power_of_two(value.qubits, "state_vector_dimension")?;
 
             if value.amplitudes.len() != expected {
-                return Err(
-                    ObservationError::InvalidStateDimension {
-                        length: value.amplitudes.len(),
-                    },
-                );
+                return Err(ObservationError::InvalidStateDimension {
+                    length: value.amplitudes.len(),
+                });
             }
 
             for amplitude in &value.amplitudes {
-                Complex64::new(
-                    amplitude.re,
-                    amplitude.im,
-                )?;
+                Complex64::new(amplitude.re, amplitude.im)?;
             }
 
             Ok(())
         }
 
         ObservationPayload::DensityMatrix(value) => {
-            let expected = checked_power_of_two(
-                value.qubits,
-                "density_matrix_dimension",
-            )?;
+            let expected = checked_power_of_two(value.qubits, "density_matrix_dimension")?;
 
-            let expected_elements = checked_mul_usize(
-                expected,
-                expected,
-                "density_matrix_elements",
-            )?;
+            let expected_elements =
+                checked_mul_usize(expected, expected, "density_matrix_elements")?;
 
-            if value.dimension != expected
-                || value.entries.len() != expected_elements
-            {
-                return Err(
-                    ObservationError::InvalidDensityMatrix {
-                        rows: value.dimension,
-                        columns: value.dimension,
-                    },
-                );
+            if value.dimension != expected || value.entries.len() != expected_elements {
+                return Err(ObservationError::InvalidDensityMatrix {
+                    rows: value.dimension,
+                    columns: value.dimension,
+                });
             }
 
             for entry in &value.entries {
@@ -3030,16 +2689,10 @@ fn validate_payload(
                     });
                 }
 
-                if sample
-                    .channels
-                    .iter()
-                    .any(|channel| !channel.is_finite())
-                {
-                    return Err(
-                        ObservationError::NonFiniteValue {
-                            field: "analog.channel",
-                        },
-                    );
+                if sample.channels.iter().any(|channel| !channel.is_finite()) {
+                    return Err(ObservationError::NonFiniteValue {
+                        field: "analog.channel",
+                    });
                 }
             }
 
@@ -3047,19 +2700,11 @@ fn validate_payload(
         }
 
         ObservationPayload::AnnealingSamples(value) => {
-            AnnealingSamplesObservation::new(
-                value.samples.clone(),
-                value.reads,
-            )
-            .map(|_| ())
+            AnnealingSamplesObservation::new(value.samples.clone(), value.reads).map(|_| ())
         }
 
         ObservationPayload::Syndrome(value) => {
-            SyndromeObservation::new(
-                value.records.clone(),
-                value.rounds,
-            )
-            .map(|_| ())
+            SyndromeObservation::new(value.records.clone(), value.rounds).map(|_| ())
         }
 
         ObservationPayload::Timing(value) => {
@@ -3073,85 +2718,50 @@ fn validate_payload(
         }
 
         ObservationPayload::Calibration(value) => {
-            CalibrationObservation::new(
-                value.fields.clone(),
-            )
-            .map(|_| ())
+            CalibrationObservation::new(value.fields.clone()).map(|_| ())
         }
 
         ObservationPayload::BackendMetadata(value) => {
-            BackendMetadataObservation::new(
-                value.fields.clone(),
-            )
-            .map(|_| ())
+            BackendMetadataObservation::new(value.fields.clone()).map(|_| ())
         }
 
         ObservationPayload::Custom(value) => {
-            CustomObservation::new(
-                value.type_id.clone(),
-                value.version,
-                value.payload.clone(),
-            )
-            .map(|_| ())
+            CustomObservation::new(value.type_id.clone(), value.version, value.payload.clone())
+                .map(|_| ())
         }
     }
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> Result<(), ObservationError> {
+fn validate_probability(field: &'static str, value: f64) -> Result<(), ObservationError> {
     if !value.is_finite() {
-        return Err(ObservationError::NonFiniteValue {
-            field,
-        });
+        return Err(ObservationError::NonFiniteValue { field });
     }
 
     if !(0.0..=1.0).contains(&value) {
-        return Err(ObservationError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(ObservationError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ObservationError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), ObservationError> {
     if value.is_empty() {
-        return Err(ObservationError::EmptyIdentifier {
-            field,
-        });
+        return Err(ObservationError::EmptyIdentifier { field });
     }
 
     // Benchmark identifiers are intentionally conservative because these
     // values become registry keys, report fields, filenames, and language
     // integration identifiers.
     if value.len() > 256 {
-        return Err(ObservationError::InvalidIdentifier {
-            field,
-        });
+        return Err(ObservationError::InvalidIdentifier { field });
     }
 
     let valid = value.bytes().all(|byte| {
-        byte.is_ascii_alphanumeric()
-            || matches!(
-                byte,
-                b'_'
-                    | b'-'
-                    | b'.'
-                    | b':'
-                    | b'/'
-            )
+        byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':' | b'/')
     });
 
     if !valid {
-        return Err(ObservationError::InvalidIdentifier {
-            field,
-        });
+        return Err(ObservationError::InvalidIdentifier { field });
     }
 
     Ok(())
@@ -3162,16 +2772,12 @@ fn checked_power_of_two(
     resource: &'static str,
 ) -> Result<usize, ObservationError> {
     if exponent >= usize::BITS as usize {
-        return Err(ObservationError::ArithmeticOverflow {
-            resource,
-        });
+        return Err(ObservationError::ArithmeticOverflow { resource });
     }
 
     1usize
         .checked_shl(exponent as u32)
-        .ok_or(ObservationError::ArithmeticOverflow {
-            resource,
-        })
+        .ok_or(ObservationError::ArithmeticOverflow { resource })
 }
 
 fn checked_mul_usize(
@@ -3179,11 +2785,8 @@ fn checked_mul_usize(
     right: usize,
     resource: &'static str,
 ) -> Result<usize, ObservationError> {
-    left.checked_mul(right).ok_or(
-        ObservationError::ArithmeticOverflow {
-            resource,
-        },
-    )
+    left.checked_mul(right)
+        .ok_or(ObservationError::ArithmeticOverflow { resource })
 }
 
 // =============================================================================
@@ -3200,9 +2803,7 @@ mod tests {
 
     #[test]
     fn bitstring_rejects_non_binary_values() {
-        assert!(
-            BitString::from_binary_string("0102").is_err()
-        );
+        assert!(BitString::from_binary_string("0102").is_err());
     }
 
     #[test]
@@ -3215,13 +2816,7 @@ mod tests {
 
     #[test]
     fn counts_require_total_to_equal_shots() {
-        let result = CountsObservation::new(
-            10,
-            vec![OutcomeCount::new(
-                bitstring("0"),
-                9,
-            )],
-        );
+        let result = CountsObservation::new(10, vec![OutcomeCount::new(bitstring("0"), 9)]);
 
         assert!(result.is_err());
     }
@@ -3237,16 +2832,9 @@ mod tests {
         )
         .unwrap();
 
-        let keys = value
-            .counts()
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
+        let keys = value.counts().keys().cloned().collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec!["0".to_owned(), "1".to_owned()]
-        );
+        assert_eq!(keys, vec!["0".to_owned(), "1".to_owned()]);
     }
 
     #[test]
@@ -3262,15 +2850,9 @@ mod tests {
 
         let probabilities = value.probabilities().unwrap();
 
-        assert_eq!(
-            probabilities.probability_for("0"),
-            Some(0.7)
-        );
+        assert_eq!(probabilities.probability_for("0"), Some(0.7));
 
-        assert_eq!(
-            probabilities.probability_for("1"),
-            Some(0.3)
-        );
+        assert_eq!(probabilities.probability_for("1"), Some(0.3));
     }
 
     #[test]
@@ -3280,32 +2862,14 @@ mod tests {
         probabilities.insert("0".to_owned(), 0.6);
         probabilities.insert("1".to_owned(), 0.6);
 
-        assert!(
-            ProbabilityDistribution::new(
-                probabilities,
-                10,
-            )
-            .is_err()
-        );
+        assert!(ProbabilityDistribution::new(probabilities, 10,).is_err());
     }
 
     #[test]
     fn expectation_values_are_bounded() {
-        assert!(
-            ExpectationValue::new(
-                "Z",
-                1.5,
-            )
-            .is_err()
-        );
+        assert!(ExpectationValue::new("Z", 1.5,).is_err());
 
-        assert!(
-            ExpectationValue::new(
-                "Z",
-                0.5,
-            )
-            .is_ok()
-        );
+        assert!(ExpectationValue::new("Z", 0.5,).is_ok());
     }
 
     #[test]
@@ -3360,18 +2924,9 @@ mod tests {
 
     #[test]
     fn annealing_samples_must_match_reads() {
-        let sample = AnnealingSample::new(
-            vec![1, -1, 1],
-            -2.0,
-            4,
-        )
-        .unwrap();
+        let sample = AnnealingSample::new(vec![1, -1, 1], -2.0, 4).unwrap();
 
-        let result =
-            AnnealingSamplesObservation::new(
-                vec![sample],
-                3,
-            );
+        let result = AnnealingSamplesObservation::new(vec![sample], 3);
 
         assert!(result.is_err());
     }
@@ -3379,14 +2934,8 @@ mod tests {
     #[test]
     fn timing_components_are_kept_separate() {
         let value = TimingObservation::new(vec![
-            TimingComponent::new(
-                TimingKind::Compilation,
-                Duration::from_millis(10),
-            ),
-            TimingComponent::new(
-                TimingKind::Execution,
-                Duration::from_millis(20),
-            ),
+            TimingComponent::new(TimingKind::Compilation, Duration::from_millis(10)),
+            TimingComponent::new(TimingKind::Execution, Duration::from_millis(20)),
         ])
         .unwrap();
 
@@ -3414,16 +2963,9 @@ mod tests {
         )
         .unwrap();
 
-        let observation = Observation::new(
-            id,
-            ObservationPayload::Counts(counts),
-        )
-        .unwrap();
+        let observation = Observation::new(id, ObservationPayload::Counts(counts)).unwrap();
 
-        assert_eq!(
-            observation.kind(),
-            &ObservationKind::Counts
-        );
+        assert_eq!(observation.kind(), &ObservationKind::Counts);
 
         assert!(observation.validate().is_ok());
     }
@@ -3441,35 +2983,26 @@ mod tests {
         )
         .unwrap();
 
-        let mut observation = Observation::new(
-            id,
-            ObservationPayload::Counts(counts),
-        )
-        .unwrap();
+        let mut observation = Observation::new(id, ObservationPayload::Counts(counts)).unwrap();
 
-        observation.kind =
-            ObservationKind::Probabilities;
+        observation.kind = ObservationKind::Probabilities;
 
         assert!(observation.validate().is_err());
     }
 
     #[test]
     fn observation_set_preserves_execution_order() {
-        let first_id =
-            ObservationId::new("first").unwrap();
+        let first_id = ObservationId::new("first").unwrap();
 
-        let second_id =
-            ObservationId::new("second").unwrap();
+        let second_id = ObservationId::new("second").unwrap();
 
         let first = Observation::new(
             first_id,
             ObservationPayload::Timing(
-                TimingObservation::new(vec![
-                    TimingComponent::new(
-                        TimingKind::Execution,
-                        Duration::from_millis(1),
-                    ),
-                ])
+                TimingObservation::new(vec![TimingComponent::new(
+                    TimingKind::Execution,
+                    Duration::from_millis(1),
+                )])
                 .unwrap(),
             ),
         )
@@ -3478,39 +3011,25 @@ mod tests {
         let second = Observation::new(
             second_id,
             ObservationPayload::Timing(
-                TimingObservation::new(vec![
-                    TimingComponent::new(
-                        TimingKind::Execution,
-                        Duration::from_millis(2),
-                    ),
-                ])
+                TimingObservation::new(vec![TimingComponent::new(
+                    TimingKind::Execution,
+                    Duration::from_millis(2),
+                )])
                 .unwrap(),
             ),
         )
         .unwrap();
 
-        let set =
-            ObservationSet::new(
-                vec![first, second],
-                true,
-            )
-            .unwrap();
+        let set = ObservationSet::new(vec![first, second], true).unwrap();
 
-        assert_eq!(
-            set.observations()[0].id().as_str(),
-            "first"
-        );
+        assert_eq!(set.observations()[0].id().as_str(), "first");
 
-        assert_eq!(
-            set.observations()[1].id().as_str(),
-            "second"
-        );
+        assert_eq!(set.observations()[1].id().as_str(), "second");
     }
 
     #[test]
     fn json_round_trip_preserves_observation() {
-        let id =
-            ObservationId::new("round-trip").unwrap();
+        let id = ObservationId::new("round-trip").unwrap();
 
         let counts = CountsObservation::new(
             4,
@@ -3521,16 +3040,11 @@ mod tests {
         )
         .unwrap();
 
-        let original = Observation::new(
-            id,
-            ObservationPayload::Counts(counts),
-        )
-        .unwrap();
+        let original = Observation::new(id, ObservationPayload::Counts(counts)).unwrap();
 
         let json = original.to_json().unwrap();
 
-        let decoded =
-            Observation::from_json(&json).unwrap();
+        let decoded = Observation::from_json(&json).unwrap();
 
         assert_eq!(original, decoded);
     }
@@ -3544,15 +3058,9 @@ mod tests {
 
     #[test]
     fn invalid_identifier_is_rejected() {
-        assert!(
-            ObservationId::new("invalid identifier")
-                .is_err()
-        );
+        assert!(ObservationId::new("invalid identifier").is_err());
 
-        assert!(
-            ObservationId::new("valid.identifier-v1")
-                .is_ok()
-        );
+        assert!(ObservationId::new("valid.identifier-v1").is_ok());
     }
 
     #[test]

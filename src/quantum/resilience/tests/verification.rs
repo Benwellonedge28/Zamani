@@ -39,8 +39,10 @@
 //!
 //! Quantum identity is owned by the canonical IR.
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file deliberately defines no resilience-local qubit identifier.
 //!

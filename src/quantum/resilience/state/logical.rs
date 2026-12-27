@@ -12,7 +12,9 @@
 //!
 //! The canonical logical-qubit identity is owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This module therefore uses that type directly and MUST NOT introduce
 //! another logical-qubit identifier type.
@@ -81,17 +83,23 @@
 //!
 //! A logical qubit is deliberately represented by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical placement is intentionally absent from this file.
 //!
 //! For example, this module may know that:
 //!
-//!     QubitId(17) -> Recovering
+//! ```text
+//! QubitId(17) -> Recovering
+//! ```
 //!
 //! but it must NOT know that:
 //!
-//!     QubitId(17) -> PhysicalQubitId(42)
+//! ```text
+//! QubitId(17) -> PhysicalQubitId(42)
+//! ```
 //!
 //! That mapping belongs to routing/placement and may change during recovery.
 //!
@@ -183,7 +191,9 @@
 //!
 //! Canonical wire encoding belongs to:
 //!
-//!     crate::quantum::resilience::serialization
+//! ```text
+//! crate::quantum::resilience::serialization
+//! ```
 //!
 //! A serialized representation MUST preserve:
 //!
@@ -291,10 +301,11 @@ use crate::quantum::ir::qubit::QubitId;
 ///
 /// `Quarantined` is intentionally not automatically returned to `Active`;
 /// an explicit recovery/verification decision is required.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LogicalResourceState {
     /// The logical qubit is known to the state store but has not yet been
     /// admitted into active execution.
+    #[default]
     Uninitialized,
 
     /// The logical qubit is available for execution.
@@ -423,12 +434,6 @@ impl LogicalResourceState {
     }
 }
 
-impl Default for LogicalResourceState {
-    fn default() -> Self {
-        Self::Uninitialized
-    }
-}
-
 impl fmt::Display for LogicalResourceState {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -451,6 +456,10 @@ pub struct LogicalStateTransition {
 
 impl LogicalStateTransition {
     /// Creates and validates a state transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal.
     pub const fn new(
         from: LogicalResourceState,
         to: LogicalResourceState,
@@ -507,6 +516,7 @@ impl LogicalResourceEntry {
     ///
     /// This is primarily intended for checkpoint restoration and deterministic
     /// deserialization.
+    #[must_use]
     pub const fn from_parts(id: QubitId, state: LogicalResourceState, generation: u64) -> Self {
         Self {
             id,
@@ -579,7 +589,7 @@ pub struct LogicalStateSnapshot {
 impl LogicalStateSnapshot {
     /// Creates a snapshot from an ordered map.
     #[must_use]
-    pub fn from_entries(entries: BTreeMap<QubitId, LogicalResourceEntry>) -> Self {
+    pub const fn from_entries(entries: BTreeMap<QubitId, LogicalResourceEntry>) -> Self {
         Self { entries }
     }
 
@@ -610,7 +620,7 @@ impl LogicalStateSnapshot {
     ///
     /// The returned reference cannot mutate the snapshot.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
+    pub const fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
         &self.entries
     }
 
@@ -647,7 +657,7 @@ pub struct LogicalStateStore {
 impl LogicalStateStore {
     /// Creates an empty logical state store.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -657,6 +667,10 @@ impl LogicalStateStore {
     ///
     /// The input must not contain an entry whose key differs from its embedded
     /// logical identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a map key and embedded logical identity differ.
     pub fn from_entries(
         entries: BTreeMap<QubitId, LogicalResourceEntry>,
     ) -> Result<Self, LogicalStateError> {
@@ -711,7 +725,7 @@ impl LogicalStateStore {
     ///
     /// This is useful to checkpoint/serialization layers.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
+    pub const fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
         &self.entries
     }
 
@@ -734,6 +748,10 @@ impl LogicalStateStore {
     /// Initial state must be `Uninitialized`, `Ready`, or `Verified`.
     /// Creating a resource directly in a recovery/isolation state would bypass
     /// the resilience lifecycle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the supplied initial state would bypass the lifecycle.
     pub fn insert(
         &mut self,
         id: QubitId,
@@ -762,6 +780,10 @@ impl LogicalStateStore {
     /// Removal is a state-store operation, not a physical-resource
     /// deallocation. Higher-level lifecycle code must decide whether removal is
     /// semantically permitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn remove(&mut self, id: QubitId) -> Result<LogicalResourceEntry, LogicalStateError> {
         self.entries
             .remove(&id)
@@ -777,6 +799,10 @@ impl LogicalStateStore {
     }
 
     /// Returns the current state of one logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn state(&self, id: QubitId) -> Result<LogicalResourceState, LogicalStateError> {
         self.entries
             .get(&id)
@@ -785,6 +811,10 @@ impl LogicalStateStore {
     }
 
     /// Returns the current generation of one logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn generation(&self, id: QubitId) -> Result<u64, LogicalStateError> {
         self.entries
             .get(&id)
@@ -794,6 +824,10 @@ impl LogicalStateStore {
 
     /// Determines whether a transition is currently legal without mutating
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn can_transition(
         &self,
         id: QubitId,
@@ -808,6 +842,10 @@ impl LogicalStateStore {
     }
 
     /// Computes the next state without mutating this store.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal; or when `state` fails.
     pub fn next_state(
         &self,
         id: QubitId,
@@ -825,6 +863,10 @@ impl LogicalStateStore {
     /// Transitions one logical qubit.
     ///
     /// The generation is incremented exactly once on success.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; a requested lifecycle transition is not legal; a generation counter cannot be incremented further; or when `get_mut` fails.
     pub fn transition(
         &mut self,
         id: QubitId,
@@ -856,6 +898,10 @@ impl LogicalStateStore {
     ///
     /// This allows higher layers to detect stale decisions without requiring
     /// locks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; an optimistic transition used stale state; a requested lifecycle transition is not legal; a generation counter cannot be incremented further; or when `get_mut` fails.
     pub fn transition_if_generation(
         &mut self,
         id: QubitId,
@@ -908,6 +954,10 @@ impl LogicalStateStore {
     /// ```
     ///
     /// within one transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; a requested lifecycle transition is not legal; a generation counter cannot be incremented further.
     pub fn transition_many<I>(
         &mut self,
         transitions: I,
@@ -919,12 +969,9 @@ impl LogicalStateStore {
         let mut result: Vec<LogicalStateTransition> = Vec::new();
 
         for (id, to) in transitions {
-            let current = match self.entries.get(&id).copied() {
-                Some(entry) => entry,
-                None => {
-                    rollback_entries(&mut self.entries, &journal);
-                    return Err(LogicalStateError::UnknownLogicalQubit { id });
-                }
+            let Some(current) = self.entries.get(&id).copied() else {
+                rollback_entries(&mut self.entries, &journal);
+                return Err(LogicalStateError::UnknownLogicalQubit { id });
             };
 
             if !is_valid_transition(current.state(), to) {
@@ -935,12 +982,9 @@ impl LogicalStateStore {
                 });
             }
 
-            let next_generation = match current.generation().checked_add(1) {
-                Some(generation) => generation,
-                None => {
-                    rollback_entries(&mut self.entries, &journal);
-                    return Err(LogicalStateError::GenerationOverflow { id });
-                }
+            let Some(next_generation) = current.generation().checked_add(1) else {
+                rollback_entries(&mut self.entries, &journal);
+                return Err(LogicalStateError::GenerationOverflow { id });
             };
 
             journal.push((id, current));
@@ -964,6 +1008,10 @@ impl LogicalStateStore {
     /// logical resource represented by this state context.
     ///
     /// It remains transactional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal; or when `transition_many` fails.
     pub fn transition_all(
         &mut self,
         from: LogicalResourceState,
@@ -1009,6 +1057,10 @@ impl LogicalStateStore {
     /// Replaces the current state with a previously validated snapshot.
     ///
     /// The snapshot must contain self-consistent key/identity pairs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a map key and embedded logical identity differ.
     pub fn restore(&mut self, snapshot: LogicalStateSnapshot) -> Result<(), LogicalStateError> {
         for (key, entry) in snapshot.entries() {
             if *key != entry.id() {

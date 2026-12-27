@@ -147,6 +147,68 @@ use crate::quantum::routing::types::{
 use std::fmt;
 use std::time::Duration;
 
+use crate::quantum::routing::config::RoutingConfig;
+use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::topology::Topology;
+use crate::quantum::routing::types::QuantumOperation;
+
+// =============================================================================
+// Routing input
+// =============================================================================
+
+/// Everything one routing run reads: the operations to route, the device
+/// topology, the starting logical-to-physical mapping and the configuration.
+///
+/// The input borrows its parts and never changes them.
+#[derive(Debug, Clone, Copy)]
+pub struct RoutingInput<'a> {
+    /// Operations to route, in program order.
+    pub operations: &'a [QuantumOperation],
+    /// Physical qubits and the couplings between them.
+    pub topology: &'a Topology,
+    /// Starting logical-to-physical mapping; may be empty when the
+    /// configured layout strategy chooses one.
+    pub initial_mapping: &'a QubitMapping,
+    /// Routing configuration for this run.
+    pub config: &'a RoutingConfig,
+}
+
+impl<'a> RoutingInput<'a> {
+    /// Builds a routing input and checks that its parts fit together.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the topology has no qubits, an
+    /// operation has no operands, or the starting mapping is invalid.
+    pub fn new(
+        operations: &'a [QuantumOperation],
+        topology: &'a Topology,
+        initial_mapping: &'a QubitMapping,
+        config: &'a RoutingConfig,
+    ) -> Result<Self, RoutingError> {
+        if topology.qubit_count() == 0 {
+            return Err(RoutingError::invalid_input(
+                "routing topology has no qubits",
+            ));
+        }
+
+        if let Some(index) = operations.iter().position(QuantumOperation::is_zero_qubit) {
+            return Err(RoutingError::invalid_input(format!(
+                "operation {index} acts on no qubits"
+            )));
+        }
+
+        initial_mapping.validate()?;
+
+        Ok(Self {
+            operations,
+            topology,
+            initial_mapping,
+            config,
+        })
+    }
+}
+
 // =============================================================================
 // Result status
 // =============================================================================

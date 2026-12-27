@@ -76,34 +76,20 @@ use std::fmt;
 
 /// Backend abstraction owned by `quantum::hardware`.
 pub use crate::quantum::hardware::backend::{
-    BackendCapabilities,
-    BackendError,
-    BackendKind,
-    BackendLimits,
-    BackendMetadata,
-    BackendStatus,
-    CircuitRequirements,
-    ExecutionRequest,
-    ExecutionResult,
-    QuantumBackend,
+    BackendCapabilities, BackendError, BackendKind, BackendLimits, BackendMetadata, BackendStatus,
+    CircuitRequirements, ExecutionRequest, ExecutionResult, QuantumBackend,
 };
 
 /// Calibration primitives owned by `quantum::hardware`.
+#[cfg(feature = "full")]
 pub use crate::quantum::hardware::calibration::{
-    CalibrationSnapshot,
-    CalibrationTimestamp,
-    GateCalibration,
-    QubitCalibration,
+    CalibrationSnapshot, CalibrationTimestamp, GateCalibration, QubitCalibration,
     ReadoutCalibration,
 };
 
 /// Topology primitives owned by `quantum::hardware`.
 pub use crate::quantum::hardware::topology::{
-    Connectivity,
-    Coupling,
-    HardwareTopology,
-    QubitId,
-    TopologyError,
+    Connectivity, Coupling, HardwareTopology, QubitId, TopologyError,
 };
 
 // =============================================================================
@@ -265,9 +251,7 @@ impl HardwareCapability {
             Self::ClassicalControl => "classical_control",
             Self::DynamicCircuits => "dynamic_circuits",
             Self::ParameterizedGates => "parameterized_gates",
-            Self::ArbitrarySingleQubitRotations => {
-                "arbitrary_single_qubit_rotations"
-            }
+            Self::ArbitrarySingleQubitRotations => "arbitrary_single_qubit_rotations",
             Self::TwoQubitGates => "two_qubit_gates",
             Self::ParallelOperations => "parallel_operations",
             Self::ConditionalOperations => "conditional_operations",
@@ -417,93 +401,62 @@ impl HardwareRequirements {
     }
 
     /// Requires an execution model.
-    pub fn with_execution_model(
-        mut self,
-        model: QuantumExecutionModel,
-    ) -> Self {
+    pub fn with_execution_model(mut self, model: QuantumExecutionModel) -> Self {
         self.execution_model = Some(model);
         self
     }
 
     /// Requires a technology.
-    pub fn with_technology(
-        mut self,
-        technology: QuantumTechnology,
-    ) -> Self {
+    pub fn with_technology(mut self, technology: QuantumTechnology) -> Self {
         self.technology = Some(technology);
         self
     }
 
     /// Requires one capability.
-    pub fn require_capability(
-        mut self,
-        capability: HardwareCapability,
-    ) -> Self {
+    pub fn require_capability(mut self, capability: HardwareCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Requires minimum physical capacity.
-    pub fn with_min_physical_qubits(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_min_physical_qubits(mut self, value: usize) -> Self {
         self.min_physical_qubits = Some(value);
         self
     }
 
     /// Requires minimum logical capacity.
-    pub fn with_min_logical_qubits(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_min_logical_qubits(mut self, value: usize) -> Self {
         self.min_logical_qubits = Some(value);
         self
     }
 
     /// Declares the maximum circuit depth needed by the workload.
-    pub fn with_max_circuit_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_circuit_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = Some(value);
         self
     }
 
     /// Declares the maximum operation count needed.
-    pub fn with_max_operations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = Some(value);
         self
     }
 
     /// Declares the maximum shots needed per request.
-    pub fn with_max_shots(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = Some(value);
         self
     }
 
     /// Requires a native gate.
-    pub fn require_gate(
-        mut self,
-        gate: impl Into<String>,
-    ) -> Self {
+    pub fn require_gate(mut self, gate: impl Into<String>) -> Self {
         self.required_gates
             .insert(normalize_gate_name(&gate.into()));
         self
     }
 
     /// Requires a connection.
-    pub fn require_connection(
-        mut self,
-        source: usize,
-        target: usize,
-    ) -> Self {
+    pub fn require_connection(mut self, source: usize, target: usize) -> Self {
         self.required_connections
             .insert(canonical_edge(source, target));
         self
@@ -518,9 +471,7 @@ impl HardwareRequirements {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityGap {
     /// Backend is not currently usable.
-    BackendUnavailable {
-        status: BackendStatus,
-    },
+    BackendUnavailable { status: BackendStatus },
 
     /// Execution model mismatch.
     ExecutionModel {
@@ -538,45 +489,25 @@ pub enum CapabilityGap {
     Capability(HardwareCapability),
 
     /// Insufficient physical qubits.
-    PhysicalQubitCount {
-        required: usize,
-        available: usize,
-    },
+    PhysicalQubitCount { required: usize, available: usize },
 
     /// Insufficient logical qubits.
-    LogicalQubitCount {
-        required: usize,
-        available: usize,
-    },
+    LogicalQubitCount { required: usize, available: usize },
 
     /// Insufficient circuit depth capacity.
-    CircuitDepth {
-        required: usize,
-        supported: usize,
-    },
+    CircuitDepth { required: usize, supported: usize },
 
     /// Insufficient operation capacity.
-    Operations {
-        required: usize,
-        supported: usize,
-    },
+    Operations { required: usize, supported: usize },
 
     /// Insufficient shot capacity.
-    Shots {
-        required: usize,
-        supported: usize,
-    },
+    Shots { required: usize, supported: usize },
 
     /// Missing native gate.
-    Gate {
-        gate: String,
-    },
+    Gate { gate: String },
 
     /// Missing physical connection.
-    Connection {
-        source: usize,
-        target: usize,
-    },
+    Connection { source: usize, target: usize },
 }
 
 impl fmt::Display for CapabilityGap {
@@ -603,11 +534,7 @@ impl fmt::Display for CapabilityGap {
             }
 
             Self::Capability(capability) => {
-                write!(
-                    f,
-                    "missing capability `{}`",
-                    capability.as_str()
-                )
+                write!(f, "missing capability `{}`", capability.as_str())
             }
 
             Self::PhysicalQubitCount {
@@ -666,10 +593,7 @@ impl fmt::Display for CapabilityGap {
             }
 
             Self::Gate { gate } => {
-                write!(
-                    f,
-                    "required native gate `{gate}` is unavailable"
-                )
+                write!(f, "required native gate `{gate}` is unavailable")
             }
 
             Self::Connection { source, target } => {
@@ -891,24 +815,19 @@ impl BenchmarkHardwareProfile {
         profile.status = backend.metadata.status;
 
         if backend.limits.max_circuit_depth != 0 {
-            profile.max_circuit_depth =
-                Some(backend.limits.max_circuit_depth);
+            profile.max_circuit_depth = Some(backend.limits.max_circuit_depth);
         }
 
         if backend.limits.max_operations != 0 {
-            profile.max_operations =
-                Some(backend.limits.max_operations);
+            profile.max_operations = Some(backend.limits.max_operations);
         }
 
         if backend.limits.max_shots != 0 {
-            profile.max_shots =
-                Some(backend.limits.max_shots);
+            profile.max_shots = Some(backend.limits.max_shots);
         }
 
         for gate in backend.native_gates() {
-            profile
-                .native_gates
-                .insert(normalize_gate_name(&gate));
+            profile.native_gates.insert(normalize_gate_name(&gate));
         }
 
         if !profile.native_gates.is_empty() {
@@ -918,15 +837,11 @@ impl BenchmarkHardwareProfile {
         }
 
         if backend.capabilities.measurement {
-            profile
-                .capabilities
-                .insert(HardwareCapability::Measurement);
+            profile.capabilities.insert(HardwareCapability::Measurement);
         }
 
         if backend.capabilities.reset {
-            profile
-                .capabilities
-                .insert(HardwareCapability::Reset);
+            profile.capabilities.insert(HardwareCapability::Reset);
         }
 
         if backend.capabilities.mid_circuit_measurement {
@@ -956,9 +871,7 @@ impl BenchmarkHardwareProfile {
         if backend.capabilities.arbitrary_single_qubit_rotations {
             profile
                 .capabilities
-                .insert(
-                    HardwareCapability::ArbitrarySingleQubitRotations,
-                );
+                .insert(HardwareCapability::ArbitrarySingleQubitRotations);
         }
 
         profile
@@ -966,9 +879,7 @@ impl BenchmarkHardwareProfile {
             .insert(HardwareCapability::TopologyMetadata);
 
         for (key, value) in &backend.metadata.properties {
-            profile
-                .properties
-                .push((key.clone(), value.clone()));
+            profile.properties.push((key.clone(), value.clone()));
         }
 
         profile.properties.sort();
@@ -977,93 +888,65 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Adds one capability.
-    pub fn with_capability(
-        mut self,
-        capability: HardwareCapability,
-    ) -> Self {
+    pub fn with_capability(mut self, capability: HardwareCapability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds one native gate.
-    pub fn with_native_gate(
-        mut self,
-        gate: impl Into<String>,
-    ) -> Self {
-        self.native_gates
-            .insert(normalize_gate_name(&gate.into()));
+    pub fn with_native_gate(mut self, gate: impl Into<String>) -> Self {
+        self.native_gates.insert(normalize_gate_name(&gate.into()));
         self
     }
 
     /// Adds multiple native gates.
-    pub fn with_native_gates<I, S>(
-        mut self,
-        gates: I,
-    ) -> Self
+    pub fn with_native_gates<I, S>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
         for gate in gates {
-            self.native_gates
-                .insert(normalize_gate_name(&gate.into()));
+            self.native_gates.insert(normalize_gate_name(&gate.into()));
         }
 
         if !self.native_gates.is_empty() {
-            self.capabilities
-                .insert(HardwareCapability::GateExecution);
+            self.capabilities.insert(HardwareCapability::GateExecution);
         }
 
         self
     }
 
     /// Sets logical qubit capacity.
-    pub fn with_logical_qubits(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_logical_qubits(mut self, value: usize) -> Self {
         self.logical_qubits = value;
 
         if value > 0 {
-            self.capabilities
-                .insert(HardwareCapability::LogicalQubits);
+            self.capabilities.insert(HardwareCapability::LogicalQubits);
         }
 
         self
     }
 
     /// Sets maximum circuit depth.
-    pub fn with_max_circuit_depth(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_circuit_depth(mut self, value: usize) -> Self {
         self.max_circuit_depth = Some(value);
         self
     }
 
     /// Sets maximum operation capacity.
-    pub fn with_max_operations(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_operations(mut self, value: usize) -> Self {
         self.max_operations = Some(value);
         self
     }
 
     /// Sets maximum shots per request.
-    pub fn with_max_shots(
-        mut self,
-        value: usize,
-    ) -> Self {
+    pub fn with_max_shots(mut self, value: usize) -> Self {
         self.max_shots = Some(value);
         self
     }
 
     /// Sets topology fingerprint.
-    pub fn with_topology_fingerprint(
-        mut self,
-        fingerprint: impl Into<String>,
-    ) -> Self {
+    pub fn with_topology_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.topology_fingerprint = Some(fingerprint.into());
         self
     }
@@ -1084,20 +967,13 @@ impl BenchmarkHardwareProfile {
     }
 
     /// Sets backend status.
-    pub fn with_status(
-        mut self,
-        status: BackendStatus,
-    ) -> Self {
+    pub fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds immutable metadata.
-    pub fn with_property(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_property(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.properties.push((key.into(), value.into()));
         self.properties.sort();
         self
@@ -1107,10 +983,7 @@ impl BenchmarkHardwareProfile {
     ///
     /// Topology edge validation is intentionally separate because
     /// `HardwareTopology` remains the single source of truth.
-    pub fn check(
-        &self,
-        requirements: &HardwareRequirements,
-    ) -> HardwareValidation {
+    pub fn check(&self, requirements: &HardwareRequirements) -> HardwareValidation {
         let mut gaps = Vec::new();
 
         if !self.status.is_usable() {
@@ -1143,72 +1016,48 @@ impl BenchmarkHardwareProfile {
             }
         }
 
-        if let Some(required) =
-            requirements.min_physical_qubits
-        {
+        if let Some(required) = requirements.min_physical_qubits {
             if self.physical_qubits < required {
-                gaps.push(
-                    CapabilityGap::PhysicalQubitCount {
-                        required,
-                        available: self.physical_qubits,
-                    },
-                );
+                gaps.push(CapabilityGap::PhysicalQubitCount {
+                    required,
+                    available: self.physical_qubits,
+                });
             }
         }
 
-        if let Some(required) =
-            requirements.min_logical_qubits
-        {
+        if let Some(required) = requirements.min_logical_qubits {
             if self.logical_qubits < required {
-                gaps.push(
-                    CapabilityGap::LogicalQubitCount {
+                gaps.push(CapabilityGap::LogicalQubitCount {
+                    required,
+                    available: self.logical_qubits,
+                });
+            }
+        }
+
+        if let Some(required) = requirements.max_circuit_depth {
+            if let Some(supported) = self.max_circuit_depth {
+                if required > supported {
+                    gaps.push(CapabilityGap::CircuitDepth {
                         required,
-                        available: self.logical_qubits,
-                    },
-                );
-            }
-        }
-
-        if let Some(required) =
-            requirements.max_circuit_depth
-        {
-            if let Some(supported) =
-                self.max_circuit_depth
-            {
-                if required > supported {
-                    gaps.push(
-                        CapabilityGap::CircuitDepth {
-                            required,
-                            supported,
-                        },
-                    );
+                        supported,
+                    });
                 }
             }
         }
 
-        if let Some(required) =
-            requirements.max_operations
-        {
-            if let Some(supported) =
-                self.max_operations
-            {
+        if let Some(required) = requirements.max_operations {
+            if let Some(supported) = self.max_operations {
                 if required > supported {
-                    gaps.push(
-                        CapabilityGap::Operations {
-                            required,
-                            supported,
-                        },
-                    );
+                    gaps.push(CapabilityGap::Operations {
+                        required,
+                        supported,
+                    });
                 }
             }
         }
 
-        if let Some(required) =
-            requirements.max_shots
-        {
-            if let Some(supported) =
-                self.max_shots
-            {
+        if let Some(required) = requirements.max_shots {
+            if let Some(supported) = self.max_shots {
                 if required > supported {
                     gaps.push(CapabilityGap::Shots {
                         required,
@@ -1220,9 +1069,7 @@ impl BenchmarkHardwareProfile {
 
         for gate in &requirements.required_gates {
             if !self.native_gates.contains(gate) {
-                gaps.push(CapabilityGap::Gate {
-                    gate: gate.clone(),
-                });
+                gaps.push(CapabilityGap::Gate { gate: gate.clone() });
             }
         }
 
@@ -1269,10 +1116,7 @@ impl fmt::Display for HardwareProfileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidBackendId => {
-                write!(
-                    f,
-                    "benchmark hardware backend ID cannot be empty"
-                )
+                write!(f, "benchmark hardware backend ID cannot be empty")
             }
 
             Self::ZeroPhysicalQubits => {
@@ -1307,10 +1151,7 @@ pub fn validate_required_connections(
             Ok(true) => {}
 
             Ok(false) | Err(_) => {
-                gaps.push(CapabilityGap::Connection {
-                    source,
-                    target,
-                });
+                gaps.push(CapabilityGap::Connection { source, target });
             }
         }
     }
@@ -1328,13 +1169,7 @@ pub fn validate_hardware_requirements(
 ) -> HardwareValidation {
     let mut gaps = profile.check(requirements).gaps;
 
-    gaps.extend(
-        validate_required_connections(
-            topology,
-            requirements,
-        )
-        .gaps,
-    );
+    gaps.extend(validate_required_connections(topology, requirements).gaps);
 
     sort_capability_gaps(&mut gaps);
 
@@ -1347,12 +1182,7 @@ pub fn require_hardware_requirements(
     topology: &HardwareTopology,
     requirements: &HardwareRequirements,
 ) -> Result<(), HardwareCompatibilityError> {
-    let validation =
-        validate_hardware_requirements(
-            profile,
-            topology,
-            requirements,
-        );
+    let validation = validate_hardware_requirements(profile, topology, requirements);
 
     if validation.is_supported() {
         return Ok(());
@@ -1375,11 +1205,9 @@ pub fn attach_calibration_provenance(
     fingerprint: impl Into<String>,
     timestamp: CalibrationTimestamp,
 ) {
-    profile.calibration_fingerprint =
-        Some(fingerprint.into());
+    profile.calibration_fingerprint = Some(fingerprint.into());
 
-    profile.calibration_timestamp =
-        Some(timestamp);
+    profile.calibration_timestamp = Some(timestamp);
 
     profile
         .capabilities
@@ -1394,10 +1222,7 @@ fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_uppercase()
 }
 
-fn canonical_edge(
-    source: usize,
-    target: usize,
-) -> (usize, usize) {
+fn canonical_edge(source: usize, target: usize) -> (usize, usize) {
     if source <= target {
         (source, target)
     } else {
@@ -1405,34 +1230,21 @@ fn canonical_edge(
     }
 }
 
-fn sort_capability_gaps(
-    gaps: &mut Vec<CapabilityGap>,
-) {
-    gaps.sort_by(|a, b| {
-        capability_gap_key(a)
-            .cmp(&capability_gap_key(b))
-    });
+fn sort_capability_gaps(gaps: &mut Vec<CapabilityGap>) {
+    gaps.sort_by(|a, b| capability_gap_key(a).cmp(&capability_gap_key(b)));
 }
 
-fn capability_gap_key(
-    gap: &CapabilityGap,
-) -> String {
+fn capability_gap_key(gap: &CapabilityGap) -> String {
     match gap {
         CapabilityGap::BackendUnavailable { status } => {
             format!("00:{status:?}")
         }
 
-        CapabilityGap::ExecutionModel {
-            required,
-            actual,
-        } => {
+        CapabilityGap::ExecutionModel { required, actual } => {
             format!("01:{required:?}:{actual:?}")
         }
 
-        CapabilityGap::Technology {
-            required,
-            actual,
-        } => {
+        CapabilityGap::Technology { required, actual } => {
             format!("02:{required:?}:{actual:?}")
         }
 
@@ -1479,10 +1291,7 @@ fn capability_gap_key(
             format!("09:{gate}")
         }
 
-        CapabilityGap::Connection {
-            source,
-            target,
-        } => {
+        CapabilityGap::Connection { source, target } => {
             format!("10:{source}:{target}")
         }
     }
@@ -1491,6 +1300,23 @@ fn capability_gap_key(
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// Production-grade, backend-independent representation of calibration data.
+pub mod calibration;
+
+/// Backend-independent capability negotiation for the quantum benchmarking subsystem.
+pub mod capabilities;
+
+/// Production-grade, backend-independent metadata captured for a quantum.
+pub mod metadata;
+
+/// Backend timing representation and normalization for the quantum benchmarking subsystem.
+#[cfg(feature = "full")]
+pub mod timing;
+
+/// Backend-independent topology representation and topology analysis for the quantum
+/// benchmarking subsystem.
+pub mod topology;
 
 #[cfg(test)]
 mod tests {
@@ -1506,28 +1332,12 @@ mod tests {
         );
 
         let capabilities =
-            BackendCapabilities::new()
-                .with_gates([
-                    "H",
-                    "X",
-                    "Y",
-                    "Z",
-                    "CX",
-                    "CZ",
-                    "SWAP",
-                ]);
+            BackendCapabilities::new().with_gates(["H", "X", "Y", "Z", "CX", "CZ", "SWAP"]);
 
-        let topology =
-            HardwareTopology::linear(4)
-                .expect("linear topology");
+        let topology = HardwareTopology::linear(4).expect("linear topology");
 
-        QuantumBackend::new(
-            metadata,
-            capabilities,
-            BackendLimits::unlimited(),
-            topology,
-        )
-        .expect("backend should be valid")
+        QuantumBackend::new(metadata, capabilities, BackendLimits::unlimited(), topology)
+            .expect("backend should be valid")
     }
 
     #[test]
@@ -1539,302 +1349,201 @@ mod tests {
 
         assert_eq!(set.len(), 3);
 
-        assert!(
-            set.contains(
-                HardwareCapability::Measurement
-            )
-        );
+        assert!(set.contains(HardwareCapability::Measurement));
 
         assert_eq!(set.to_vec().len(), 3);
     }
 
     #[test]
     fn requirements_normalize_gate_names() {
-        let requirements =
-            HardwareRequirements::new()
-                .require_gate(" cx ")
-                .require_gate("H");
+        let requirements = HardwareRequirements::new()
+            .require_gate(" cx ")
+            .require_gate("H");
 
-        assert!(
-            requirements
-                .required_gates
-                .contains("CX")
-        );
+        assert!(requirements.required_gates.contains("CX"));
 
-        assert!(
-            requirements
-                .required_gates
-                .contains("H")
-        );
+        assert!(requirements.required_gates.contains("H"));
     }
 
     #[test]
     fn profile_can_be_built_from_backend() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .expect("profile should be valid");
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .expect("profile should be valid");
 
-        assert_eq!(
-            profile.backend_id,
-            "test-simulator"
-        );
+        assert_eq!(profile.backend_id, "test-simulator");
 
-        assert_eq!(
-            profile.physical_qubits,
-            4
-        );
+        assert_eq!(profile.physical_qubits, 4);
 
-        assert!(
-            profile.native_gates.contains("CX")
-        );
+        assert!(profile.native_gates.contains("CX"));
 
-        assert!(
-            profile.capabilities.contains(
-                HardwareCapability::Measurement
-            )
-        );
+        assert!(profile
+            .capabilities
+            .contains(HardwareCapability::Measurement));
     }
 
     #[test]
     fn compatible_profile_passes_requirements() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .unwrap()
-            .with_capability(
-                HardwareCapability::DeterministicSeeding,
-            );
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .unwrap()
+        .with_capability(HardwareCapability::DeterministicSeeding);
 
-        let requirements =
-            HardwareRequirements::new()
-                .with_execution_model(
-                    QuantumExecutionModel::GateModel,
-                )
-                .with_technology(
-                    QuantumTechnology::Simulator,
-                )
-                .with_min_physical_qubits(4)
-                .require_capability(
-                    HardwareCapability::Measurement,
-                )
-                .require_gate("cx");
+        let requirements = HardwareRequirements::new()
+            .with_execution_model(QuantumExecutionModel::GateModel)
+            .with_technology(QuantumTechnology::Simulator)
+            .with_min_physical_qubits(4)
+            .require_capability(HardwareCapability::Measurement)
+            .require_gate("cx");
 
-        assert!(
-            profile
-                .require(&requirements)
-                .is_ok()
-        );
+        assert!(profile.require(&requirements).is_ok());
     }
 
     #[test]
     fn unavailable_backend_is_rejected() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .unwrap()
-            .with_status(
-                BackendStatus::Offline,
-            );
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .unwrap()
+        .with_status(BackendStatus::Offline);
 
-        let requirements =
-            HardwareRequirements::new();
+        let requirements = HardwareRequirements::new();
 
-        let validation =
-            profile.check(&requirements);
+        let validation = profile.check(&requirements);
 
         assert!(!validation.is_supported());
 
-        assert!(validation.gaps.iter().any(
-            |gap| matches!(
-                gap,
-                CapabilityGap::BackendUnavailable {
-                    status: BackendStatus::Offline
-                }
-            )
-        ));
+        assert!(validation.gaps.iter().any(|gap| matches!(
+            gap,
+            CapabilityGap::BackendUnavailable {
+                status: BackendStatus::Offline
+            }
+        )));
     }
 
     #[test]
     fn missing_capability_is_reported() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .unwrap();
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .unwrap();
 
         let requirements =
-            HardwareRequirements::new()
-                .require_capability(
-                    HardwareCapability::PulseControl,
-                );
+            HardwareRequirements::new().require_capability(HardwareCapability::PulseControl);
 
-        let validation =
-            profile.check(&requirements);
+        let validation = profile.check(&requirements);
 
-        assert!(
-            !validation.is_supported()
-        );
+        assert!(!validation.is_supported());
 
-        assert!(validation.gaps.iter().any(
-            |gap| matches!(
-                gap,
-                CapabilityGap::Capability(
-                    HardwareCapability::PulseControl
-                )
-            )
-        ));
+        assert!(validation.gaps.iter().any(|gap| matches!(
+            gap,
+            CapabilityGap::Capability(HardwareCapability::PulseControl)
+        )));
     }
 
     #[test]
     fn topology_is_validated_by_authoritative_topology() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .unwrap();
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .unwrap();
 
-        let requirements =
-            HardwareRequirements::new()
-                .require_connection(0, 1)
-                .require_connection(0, 3);
+        let requirements = HardwareRequirements::new()
+            .require_connection(0, 1)
+            .require_connection(0, 3);
 
-        let validation =
-            validate_hardware_requirements(
-                &profile,
-                &backend.topology,
-                &requirements,
-            );
+        let validation = validate_hardware_requirements(&profile, &backend.topology, &requirements);
 
-        assert!(
-            !validation.is_supported()
-        );
+        assert!(!validation.is_supported());
 
-        assert!(
-            validation.gaps.iter().any(
-                |gap| matches!(
-                    gap,
-                    CapabilityGap::Connection {
-                        source: 0,
-                        target: 3
-                    }
-                )
-            )
-        );
+        assert!(validation.gaps.iter().any(|gap| matches!(
+            gap,
+            CapabilityGap::Connection {
+                source: 0,
+                target: 3
+            }
+        )));
     }
 
     #[test]
     fn calibration_provenance_is_explicit() {
-        let mut profile =
-            BenchmarkHardwareProfile::new(
-                "backend",
-                "Backend",
-                "Provider",
-                "1",
-                BackendKind::Qpu,
-                QuantumTechnology::Superconducting,
-                QuantumExecutionModel::GateModel,
-                5,
-            )
-            .unwrap();
+        let mut profile = BenchmarkHardwareProfile::new(
+            "backend",
+            "Backend",
+            "Provider",
+            "1",
+            BackendKind::Qpu,
+            QuantumTechnology::Superconducting,
+            QuantumExecutionModel::GateModel,
+            5,
+        )
+        .unwrap();
 
-        let timestamp =
-            CalibrationTimestamp::from_unix_nanos(42);
+        let timestamp = CalibrationTimestamp::from_unix_nanos(42);
 
-        attach_calibration_provenance(
-            &mut profile,
-            "sha256:abc",
-            timestamp,
-        );
+        attach_calibration_provenance(&mut profile, "sha256:abc", timestamp);
 
         assert_eq!(
-            profile.calibration_fingerprint
-                .as_deref(),
+            profile.calibration_fingerprint.as_deref(),
             Some("sha256:abc")
         );
 
-        assert_eq!(
-            profile.calibration_timestamp,
-            Some(timestamp)
-        );
+        assert_eq!(profile.calibration_timestamp, Some(timestamp));
 
-        assert!(
-            profile.capabilities.contains(
-                HardwareCapability::CalibrationMetadata
-            )
-        );
+        assert!(profile
+            .capabilities
+            .contains(HardwareCapability::CalibrationMetadata));
     }
 
     #[test]
     fn technology_model_helpers_are_stable() {
-        assert!(
-            QuantumTechnology::Superconducting
-                .is_gate_model()
-        );
+        assert!(QuantumTechnology::Superconducting.is_gate_model());
 
-        assert!(
-            QuantumTechnology::Superconducting
-                .is_physical()
-        );
+        assert!(QuantumTechnology::Superconducting.is_physical());
 
-        assert!(
-            QuantumTechnology::Simulator
-                .is_gate_model()
-        );
+        assert!(QuantumTechnology::Simulator.is_gate_model());
 
-        assert!(
-            !QuantumTechnology::Simulator
-                .is_physical()
-        );
+        assert!(!QuantumTechnology::Simulator.is_physical());
 
-        assert!(
-            !QuantumExecutionModel::Analog
-                .requires_circuit()
-        );
+        assert!(!QuantumExecutionModel::Analog.requires_circuit());
 
-        assert!(
-            QuantumExecutionModel::GateModel
-                .requires_circuit()
-        );
+        assert!(QuantumExecutionModel::GateModel.requires_circuit());
     }
 
     #[test]
     fn native_gate_list_is_deterministic() {
         let backend = simulator_backend();
 
-        let profile =
-            BenchmarkHardwareProfile::from_backend(
-                &backend,
-                QuantumTechnology::Simulator,
-                QuantumExecutionModel::GateModel,
-            )
-            .unwrap();
+        let profile = BenchmarkHardwareProfile::from_backend(
+            &backend,
+            QuantumTechnology::Simulator,
+            QuantumExecutionModel::GateModel,
+        )
+        .unwrap();
 
-        let gates =
-            profile.native_gate_list();
+        let gates = profile.native_gate_list();
 
         let mut sorted = gates.clone();
         sorted.sort();

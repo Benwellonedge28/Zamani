@@ -13,27 +13,33 @@
 //!
 //! Degradation answers:
 //!
-//!     "What capability or resource has become less available or less capable
-//!      than its declared/reference state, and by how much?"
+//! ```text
+//! "What capability or resource has become less available or less capable
+//!  than its declared/reference state, and by how much?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Is the resource healthy?"
-//!     "How severe is the incident?"
-//!     "What caused the degradation?"
-//!     "Should the system recover?"
-//!     "Which recovery action should be selected?"
+//! ```text
+//! "Is the resource healthy?"
+//! "How severe is the incident?"
+//! "What caused the degradation?"
+//! "Should the system recover?"
+//! "Which recovery action should be selected?"
+//! ```
 //!
 //! Those concerns belong to:
 //!
-//!     model/health.rs
-//!     model/severity.rs
-//!     model/fault.rs
-//!     model/incident.rs
-//!     diagnosis/
-//!     policy/
-//!     planning/
-//!     recovery/
+//! ```text
+//! model/health.rs
+//! model/severity.rs
+//! model/fault.rs
+//! model/incident.rs
+//! diagnosis/
+//! policy/
+//! planning/
+//! recovery/
+//! ```
 //!
 //! ============================================================================
 //! CORE SEPARATION
@@ -41,36 +47,46 @@
 //!
 //! The resilience architecture distinguishes:
 //!
-//!     Fault
-//!         = something went wrong or was observed.
+//! ```text
+//! Fault
+//!     = something went wrong or was observed.
 //!
-//!     Health
-//!         = current operational condition.
+//! Health
+//!     = current operational condition.
 //!
-//!     Severity
-//!         = operational consequence.
+//! Severity
+//!     = operational consequence.
 //!
-//!     Degradation
-//!         = reduction/restriction of available capability.
+//! Degradation
+//!     = reduction/restriction of available capability.
 //!
-//!     Recovery
-//!         = action taken to restore or preserve execution.
+//! Recovery
+//!     = action taken to restore or preserve execution.
+//! ```
 //!
 //! Therefore:
 //!
-//!     fault != health != severity != degradation != recovery
+//! ```text
+//! fault != health != severity != degradation != recovery
+//! ```
 //!
 //! A resource can be:
 //!
-//!     Healthy + degraded relative to its nominal/reference capability
+//! ```text
+//! Healthy + degraded relative to its nominal/reference capability
+//! ```
 //!
 //! or:
 //!
-//!     Degraded health + no measured capacity loss
+//! ```text
+//! Degraded health + no measured capacity loss
+//! ```
 //!
 //! or:
 //!
-//!     Unavailable health + complete capability degradation.
+//! ```text
+//! Unavailable health + complete capability degradation.
+//! ```
 //!
 //! These dimensions MUST remain independently representable.
 //!
@@ -80,30 +96,34 @@
 //!
 //! This module deliberately contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     MAX_CAPACITY
-//!     MAX_DEGRADATION
-//!     MAX_OPERATIONS
-//!     provider-specific thresholds
-//!     fixed percentages
-//!     fixed machine sizes
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! MAX_CAPACITY
+//! MAX_DEGRADATION
+//! MAX_OPERATIONS
+//! provider-specific thresholds
+//! fixed percentages
+//! fixed machine sizes
+//! ```
 //!
 //! No resource identifier is assumed to be numeric, contiguous, or bounded by
 //! this module.
 //!
 //! A degradation may therefore describe:
 //!
-//!     one qubit
-//!     one logical qubit
-//!     a logical register
-//!     a coupling
-//!     a gate family
-//!     a control channel
-//!     a QPU
-//!     a backend
-//!     a distributed quantum resource
+//! ```text
+//! one qubit
+//! one logical qubit
+//! a logical register
+//! a coupling
+//! a gate family
+//! a control channel
+//! a QPU
+//! a backend
+//! a distributed quantum resource
+//! ```
 //!
 //! The size of the resource collection belongs to the resource/capability
 //! layers, not this type.
@@ -118,8 +138,10 @@
 //!
 //! This file intentionally does not import:
 //!
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! That is deliberate.
 //!
@@ -129,7 +151,9 @@
 //! `model/resource.rs` layer owns that association and MUST use the canonical
 //! identities from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! No resilience-local qubit identity is permitted.
 //!
@@ -139,29 +163,31 @@
 //!
 //! The intended dependency direction is:
 //!
-//!     quantum::hardware
-//!            │
-//!            ├── discovered capabilities
-//!            ├── observed capacity
-//!            └── operational state
-//!                    │
-//!                    ▼
-//!     quantum::zqn
-//!            │
-//!            └── fault/noise evidence
-//!                    │
-//!                    ▼
-//!     quantum::resilience::model::degradation
-//!                    │
-//!          ┌─────────┼─────────┐
-//!          ▼         ▼         ▼
-//!      diagnosis   policy    planning
-//!                              │
-//!                              ▼
-//!                          adaptation
-//!                              │
-//!                              ▼
-//!                           recovery
+//! ```text
+//! quantum::hardware
+//!        │
+//!        ├── discovered capabilities
+//!        ├── observed capacity
+//!        └── operational state
+//!                │
+//!                ▼
+//! quantum::zqn
+//!        │
+//!        └── fault/noise evidence
+//!                │
+//!                ▼
+//! quantum::resilience::model::degradation
+//!                │
+//!      ┌─────────┼─────────┐
+//!      ▼         ▼         ▼
+//!  diagnosis   policy    planning
+//!                          │
+//!                          ▼
+//!                      adaptation
+//!                          │
+//!                          ▼
+//!                       recovery
+//! ```
 //!
 //! `Degradation` is data.
 //!
@@ -194,33 +220,45 @@
 //!
 //! For a measurable capacity:
 //!
-//!     reference = capability available before degradation
-//!     available = capability available after degradation
+//! ```text
+//! reference = capability available before degradation
+//! available = capability available after degradation
+//! ```
 //!
 //! The model records both values rather than storing a hard-coded percentage.
 //!
 //! This permits callers to derive:
 //!
-//!     lost = reference - available
+//! ```text
+//! lost = reference - available
+//! ```
 //!
 //! and, where meaningful:
 //!
-//!     remaining ratio = available / reference
+//! ```text
+//! remaining ratio = available / reference
+//! ```
 //!
 //! without this module imposing a policy threshold.
 //!
 //! Example:
 //!
-//!     reference = 1000 physical qubits
-//!     available = 940 physical qubits
+//! ```text
+//! reference = 1000 physical qubits
+//! available = 940 physical qubits
+//! ```
 //!
 //! means:
 //!
-//!     60 units of capacity were lost.
+//! ```text
+//! 60 units of capacity were lost.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     "execution must stop"
+//! ```text
+//! "execution must stop"
+//! ```
 //!
 //! because that is a policy question.
 //!
@@ -230,11 +268,13 @@
 //!
 //! These states are deliberately different:
 //!
-//!     known zero
-//!         = the caller explicitly knows that available capacity is zero.
+//! ```text
+//! known zero
+//!     = the caller explicitly knows that available capacity is zero.
 //!
-//!     unknown
-//!         = the caller cannot establish a quantitative capacity.
+//! unknown
+//!     = the caller cannot establish a quantitative capacity.
+//! ```
 //!
 //! An unknown capacity MUST NOT be silently interpreted as zero.
 //!
@@ -246,24 +286,30 @@
 //!
 //! Larger systems may hold many such observations:
 //!
-//!     qubit capability
-//!     gate capability
-//!     connectivity
-//!     timing
-//!     readout
-//!     logical capacity
-//!     execution throughput
+//! ```text
+//! qubit capability
+//! gate capability
+//! connectivity
+//! timing
+//! readout
+//! logical capacity
+//! execution throughput
+//! ```
 //!
 //! Aggregation belongs to higher-level resource/capability models because the
 //! meaning of combining independent dimensions is domain-specific.
 //!
 //! This prevents invalid arithmetic such as treating:
 //!
-//!     20 lost qubits
+//! ```text
+//! 20 lost qubits
+//! ```
 //!
 //! as directly equivalent to:
 //!
-//!     20% slower execution.
+//! ```text
+//! 20% slower execution.
+//! ```
 //!
 //! ============================================================================
 //! DETERMINISM
@@ -273,13 +319,15 @@
 //!
 //! This module does not:
 //!
-//!     read the system clock;
-//!     generate randomness;
-//!     inspect environment variables;
-//!     access hardware;
-//!     perform network calls;
-//!     inspect memory addresses;
-//!     mutate global state.
+//! ```text
+//! read the system clock;
+//! generate randomness;
+//! inspect environment variables;
+//! access hardware;
+//! perform network calls;
+//! inspect memory addresses;
+//! mutate global state.
+//! ```
 //!
 //! Equal inputs produce equal values.
 //!
@@ -291,13 +339,15 @@
 //!
 //! Possessing a degradation value MUST NOT grant:
 //!
-//!     hardware access
-//!     backend credentials
-//!     migration authority
-//!     recovery authority
-//!     QEC authority
-//!     filesystem access
-//!     network access
+//! ```text
+//! hardware access
+//! backend credentials
+//! migration authority
+//! recovery authority
+//! QEC authority
+//! filesystem access
+//! network access
+//! ```
 //!
 //! An external component may report a false degradation. Trust, provenance,
 //! authentication and authorization therefore remain outside this module.
@@ -310,7 +360,9 @@
 //!
 //! The future:
 //!
-//!     resilience::serialization
+//! ```text
+//! resilience::serialization
+//! ```
 //!
 //! subsystem owns encoding, decoding, schema versions and migrations.
 //!
@@ -323,12 +375,14 @@
 //!
 //! Target:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021 edition
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021 edition
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! ============================================================================
 
@@ -352,15 +406,17 @@ use core::str::FromStr;
 ///
 /// Examples of caller-defined dimensions include:
 ///
-///     physical_qubit_capacity
-///     logical_qubit_capacity
-///     connectivity
-///     gate_availability
-///     measurement_capacity
-///     readout_capacity
-///     execution_throughput
-///     timing_capacity
-///     control_channel_capacity
+/// ```text
+/// physical_qubit_capacity
+/// logical_qubit_capacity
+/// connectivity
+/// gate_availability
+/// measurement_capacity
+/// readout_capacity
+/// execution_throughput
+/// timing_capacity
+/// control_channel_capacity
+/// ```
 ///
 /// These examples are documentation only; they are not an enum and therefore
 /// do not constrain future quantum architectures.
@@ -443,9 +499,11 @@ impl std::error::Error for InvalidDegradationDimension {}
 ///
 /// For example:
 ///
-///     dimension = "physical_qubit_capacity"
-///     reference = 1000
-///     available = 940
+/// ```text
+/// dimension = "physical_qubit_capacity"
+/// reference = 1000
+/// available = 940
+/// ```
 ///
 /// The same representation can be used for any caller-defined countable
 /// capability.
@@ -587,7 +645,9 @@ impl Capacity {
     ///
     /// For example:
     ///
-    ///     50 / 100 -> 1 / 2
+    /// ```text
+    /// 50 / 100 -> 1 / 2
+    /// ```
     ///
     /// Returns `None` for a zero reference.
     #[must_use]
@@ -764,13 +824,15 @@ impl std::error::Error for InvalidDegradationStatus {}
 ///
 /// Examples:
 ///
-///     physical qubit capacity
-///     logical qubit capacity
-///     connectivity capacity
-///     measurement capacity
-///     gate availability
-///     execution throughput
-///     control-channel capacity
+/// ```text
+/// physical qubit capacity
+/// logical qubit capacity
+/// connectivity capacity
+/// measurement capacity
+/// gate availability
+/// execution throughput
+/// control-channel capacity
+/// ```
 ///
 /// The object is intentionally descriptive only.
 ///

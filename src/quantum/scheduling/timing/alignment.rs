@@ -1051,9 +1051,7 @@ impl std::error::Error for AlignmentError {}
 impl From<super::resolution::ResolutionError> for AlignmentError {
     fn from(error: super::resolution::ResolutionError) -> Self {
         match error {
-            super::resolution::ResolutionError::ArithmeticOverflow => {
-                Self::ArithmeticOverflow
-            }
+            super::resolution::ResolutionError::ArithmeticOverflow => Self::ArithmeticOverflow,
 
             other => Self::InvalidResolution {
                 reason: other.to_string(),
@@ -1067,8 +1065,7 @@ mod tests {
     use super::*;
 
     fn resolution(value: u128) -> TimingResolution {
-        TimingResolution::from_attoseconds(value)
-            .expect("test resolution must be valid")
+        TimingResolution::from_attoseconds(value).expect("test resolution must be valid")
     }
 
     #[test]
@@ -1117,10 +1114,7 @@ mod tests {
             AlignmentMode::Ceil,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(17).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(17).expect("valid"), 20);
     }
 
     #[test]
@@ -1132,10 +1126,7 @@ mod tests {
             AlignmentMode::Floor,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(17).expect("valid"),
-            10
-        );
+        assert_eq!(rule.align_attoseconds(17).expect("valid"), 10);
     }
 
     #[test]
@@ -1147,21 +1138,12 @@ mod tests {
             AlignmentMode::Nearest,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(14).expect("valid"),
-            10
-        );
+        assert_eq!(rule.align_attoseconds(14).expect("valid"), 10);
 
         // Tie resolves upward.
-        assert_eq!(
-            rule.align_attoseconds(15).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(15).expect("valid"), 20);
 
-        assert_eq!(
-            rule.align_attoseconds(16).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(16).expect("valid"), 20);
     }
 
     #[test]
@@ -1173,10 +1155,7 @@ mod tests {
             AlignmentMode::Ceil,
         );
 
-        assert_eq!(
-            rule.ceil_shift_attoseconds(65).expect("valid"),
-            63
-        );
+        assert_eq!(rule.ceil_shift_attoseconds(65).expect("valid"), 63);
     }
 
     #[test]
@@ -1218,8 +1197,7 @@ mod tests {
             AlignmentMode::Ceil,
         ));
 
-        let result = align_interval(&requirement, 17, 27)
-            .expect("alignment should succeed");
+        let result = align_interval(&requirement, 17, 27).expect("alignment should succeed");
 
         assert_eq!(result.original_start_attoseconds(), 17);
         assert_eq!(result.original_end_attoseconds(), 27);

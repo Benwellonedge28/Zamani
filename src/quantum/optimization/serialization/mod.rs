@@ -333,9 +333,11 @@
 // =============================================================================
 
 /// Serialization of `OptimizationConfig`.
+#[cfg(feature = "full")]
 pub mod config;
 
 /// Serialization of `OptimizationResult` as an optimization report.
+#[cfg(feature = "full")]
 pub mod report;
 
 /// Serialization of `OptimizationProvenanceSnapshot`.
@@ -352,6 +354,7 @@ pub mod provenance;
 /// operations such as `serialize_json` while still giving callers a concise,
 /// stable entry point.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{config, provenance, report};
 }
 
@@ -359,7 +362,7 @@ pub mod prelude {
 // Architectural smoke tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -783,42 +783,49 @@
 ///
 /// This pass establishes the representation expected by subsequent
 /// optimization stages before more aggressive transformations are attempted.
+#[cfg(feature = "full")]
 pub mod normalize;
 
 /// General-purpose logical circuit simplification.
 ///
 /// This is the conservative composite simplification stage that coordinates
 /// reusable local transformations.
+#[cfg(feature = "full")]
 pub mod simplify;
 
 /// Logical circuit-depth optimization.
 ///
 /// This pass optimizes logical depth and deliberately does not own physical
 /// hardware scheduling or wall-clock timing.
+#[cfg(feature = "full")]
 pub mod optimize_depth;
 
 /// Logical circuit-width/resource optimization.
 ///
 /// This pass targets logical qubit/ancilla pressure and relies on canonical
 /// liveness/width analyses.
+#[cfg(feature = "full")]
 pub mod optimize_width;
 
 /// Total logical gate/operation-count optimization.
 ///
 /// This pass optimizes overall operation cost according to the configured
 /// logical cost policy.
+#[cfg(feature = "full")]
 pub mod optimize_gate_count;
 
 /// Two-qubit-operation optimization.
 ///
 /// This pass is specialized for reducing expensive entangling operations and
 /// related logical two-qubit cost.
+#[cfg(feature = "full")]
 pub mod optimize_two_qubit;
 
 /// Fault-tolerant resource optimization.
 ///
 /// This pass coordinates Clifford/T/phase-polynomial and logical-resource
 /// optimization without owning QEC semantics.
+#[cfg(feature = "full")]
 pub mod optimize_fault_tolerance;
 
 // =============================================================================

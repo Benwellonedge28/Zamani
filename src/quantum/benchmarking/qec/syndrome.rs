@@ -261,11 +261,7 @@
 
 use core::fmt;
 
-use crate::quantum::error_correction::syndrome::{
-    DetectionEvent,
-    MeasurementConfidence,
-    Syndrome,
-};
+use crate::quantum::error_correction::syndrome::{DetectionEvent, MeasurementConfidence, Syndrome};
 
 // ============================================================================
 // Public identifiers and schema
@@ -281,8 +277,7 @@ pub const QEC_SYNDROME_BENCHMARK_ID: &str = "qec.syndrome";
 pub const QEC_SYNDROME_BENCHMARK_SCHEMA_VERSION: u32 = 1;
 
 /// Human-readable benchmark name.
-pub const QEC_SYNDROME_BENCHMARK_NAME: &str =
-    "Quantum Error Correction Syndrome Benchmark";
+pub const QEC_SYNDROME_BENCHMARK_NAME: &str = "Quantum Error Correction Syndrome Benchmark";
 
 /// Exact unit for confidence values.
 pub const CONFIDENCE_UNIT_BASIS_POINTS: &str = "basis_points";
@@ -307,22 +302,13 @@ pub enum SyndromeBenchmarkError {
     EmptyBenchmark,
 
     /// A configured limit is invalid.
-    InvalidLimit {
-        name: &'static str,
-        value: usize,
-    },
+    InvalidLimit { name: &'static str, value: usize },
 
     /// The supplied stream contains more rounds than permitted.
-    TooManyRounds {
-        actual: usize,
-        maximum: usize,
-    },
+    TooManyRounds { actual: usize, maximum: usize },
 
     /// The supplied stream contains more total measurements than permitted.
-    TooManyMeasurements {
-        actual: usize,
-        maximum: usize,
-    },
+    TooManyMeasurements { actual: usize, maximum: usize },
 
     /// A single syndrome exceeds the benchmark measurement limit.
     TooManyMeasurementsInRound {
@@ -332,10 +318,7 @@ pub enum SyndromeBenchmarkError {
     },
 
     /// The derived detection-event count exceeds the benchmark limit.
-    TooManyDetectionEvents {
-        actual: usize,
-        maximum: usize,
-    },
+    TooManyDetectionEvents { actual: usize, maximum: usize },
 
     /// Estimated benchmark memory exceeds the benchmark policy.
     MemoryLimitExceeded {
@@ -344,33 +327,23 @@ pub enum SyndromeBenchmarkError {
     },
 
     /// Checked integer arithmetic overflowed.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// A floating-point metric could not be represented as a finite value.
-    NonFiniteMetric {
-        metric: &'static str,
-    },
+    NonFiniteMetric { metric: &'static str },
 
     /// A density could not be computed because the denominator was zero.
-    UndefinedDensity {
-        metric: &'static str,
-    },
+    UndefinedDensity { metric: &'static str },
 
     /// A canonical QEC operation rejected the supplied stream.
-    InvalidSyndromeStream {
-        message: String,
-    },
+    InvalidSyndromeStream { message: String },
 }
 
 impl fmt::Display for SyndromeBenchmarkError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyBenchmark => {
-                formatter.write_str(
-                    "syndrome benchmark requires at least one round",
-                )
+                formatter.write_str("syndrome benchmark requires at least one round")
             }
 
             Self::InvalidLimit { name, value } => {
@@ -429,10 +402,7 @@ impl fmt::Display for SyndromeBenchmarkError {
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    formatter,
-                    "arithmetic overflow during {operation}"
-                )
+                write!(formatter, "arithmetic overflow during {operation}")
             }
 
             Self::NonFiniteMetric { metric } => {
@@ -450,10 +420,7 @@ impl fmt::Display for SyndromeBenchmarkError {
             }
 
             Self::InvalidSyndromeStream { message } => {
-                write!(
-                    formatter,
-                    "invalid syndrome stream: {message}"
-                )
+                write!(formatter, "invalid syndrome stream: {message}")
             }
         }
     }
@@ -462,8 +429,7 @@ impl fmt::Display for SyndromeBenchmarkError {
 impl std::error::Error for SyndromeBenchmarkError {}
 
 /// Result alias for this benchmark.
-pub type SyndromeBenchmarkResult<T> =
-    Result<T, SyndromeBenchmarkError>;
+pub type SyndromeBenchmarkResult<T> = Result<T, SyndromeBenchmarkError>;
 
 // ============================================================================
 // Configuration
@@ -598,9 +564,7 @@ impl SyndromeBenchmarkConfig {
     }
 
     /// Creates a configuration with explicit benchmark limits.
-    pub fn with_limits(
-        limits: SyndromeBenchmarkLimits,
-    ) -> SyndromeBenchmarkResult<Self> {
+    pub fn with_limits(limits: SyndromeBenchmarkLimits) -> SyndromeBenchmarkResult<Self> {
         Self {
             limits,
             minimum_confidence_basis_points: 0,
@@ -657,13 +621,9 @@ impl SyndromeBenchmarkWarning {
         match self {
             Self::LowMeasurementConfidence => "low_measurement_confidence",
             Self::TrivialSyndromeRound => "trivial_syndrome_round",
-            Self::SingleRoundNoDetectionEvents => {
-                "single_round_no_detection_events"
-            }
+            Self::SingleRoundNoDetectionEvents => "single_round_no_detection_events",
             Self::NoDetectionEvents => "no_detection_events",
-            Self::DetectionDensityIsTemporal => {
-                "detection_density_is_temporal"
-            }
+            Self::DetectionDensityIsTemporal => "detection_density_is_temporal",
             Self::MemoryIsEstimated => "memory_is_estimated",
         }
     }
@@ -738,29 +698,24 @@ impl SyndromeRoundObservation {
         let measurement_count = syndrome.len();
 
         if measurement_count > limits.max_measurements_per_round {
-            return Err(
-                SyndromeBenchmarkError::TooManyMeasurementsInRound {
-                    round: syndrome.round().value(),
-                    actual: measurement_count,
-                    maximum: limits.max_measurements_per_round,
-                },
-            );
+            return Err(SyndromeBenchmarkError::TooManyMeasurementsInRound {
+                round: syndrome.round().value(),
+                actual: measurement_count,
+                maximum: limits.max_measurements_per_round,
+            });
         }
 
-        let estimated_memory_bytes =
-            syndrome.estimated_memory_bytes().map_err(|error| {
-                SyndromeBenchmarkError::InvalidSyndromeStream {
-                    message: error.to_string(),
-                }
-            })?;
+        let estimated_memory_bytes = syndrome.estimated_memory_bytes().map_err(|error| {
+            SyndromeBenchmarkError::InvalidSyndromeStream {
+                message: error.to_string(),
+            }
+        })?;
 
         if estimated_memory_bytes > limits.max_estimated_memory_bytes {
-            return Err(
-                SyndromeBenchmarkError::MemoryLimitExceeded {
-                    estimated_bytes: estimated_memory_bytes,
-                    maximum_bytes: limits.max_estimated_memory_bytes,
-                },
-            );
+            return Err(SyndromeBenchmarkError::MemoryLimitExceeded {
+                estimated_bytes: estimated_memory_bytes,
+                maximum_bytes: limits.max_estimated_memory_bytes,
+            });
         }
 
         if measurement_count == 0 {
@@ -788,63 +743,50 @@ impl SyndromeRoundObservation {
 
             let basis_points = confidence.basis_points();
 
-            minimum_confidence =
-                minimum_confidence.min(basis_points);
+            minimum_confidence = minimum_confidence.min(basis_points);
 
-            confidence_sum = confidence_sum
-                .checked_add(u64::from(basis_points))
-                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+            confidence_sum = confidence_sum.checked_add(u64::from(basis_points)).ok_or(
+                SyndromeBenchmarkError::ArithmeticOverflow {
                     operation: "confidence_sum",
-                })?;
+                },
+            )?;
 
             if measurement.value() {
-                active_measurement_count = active_measurement_count
-                    .checked_add(1)
-                    .ok_or(
-                        SyndromeBenchmarkError::ArithmeticOverflow {
-                            operation: "active_measurement_count",
-                        },
-                    )?;
+                active_measurement_count = active_measurement_count.checked_add(1).ok_or(
+                    SyndromeBenchmarkError::ArithmeticOverflow {
+                        operation: "active_measurement_count",
+                    },
+                )?;
 
                 active_confidence_sum = active_confidence_sum
                     .checked_add(u64::from(basis_points))
-                    .ok_or(
-                        SyndromeBenchmarkError::ArithmeticOverflow {
-                            operation: "active_confidence_sum",
-                        },
-                    )?;
+                    .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                        operation: "active_confidence_sum",
+                    })?;
             }
         }
 
-        let measurement_count_u64 =
-            u64::try_from(measurement_count).map_err(|_| {
-                SyndromeBenchmarkError::ArithmeticOverflow {
-                    operation: "measurement_count conversion",
-                }
-            })?;
+        let measurement_count_u64 = u64::try_from(measurement_count).map_err(|_| {
+            SyndromeBenchmarkError::ArithmeticOverflow {
+                operation: "measurement_count conversion",
+            }
+        })?;
 
-        let active_count_u64 =
-            u64::try_from(active_measurement_count).map_err(|_| {
-                SyndromeBenchmarkError::ArithmeticOverflow {
-                    operation: "active_measurement_count conversion",
-                }
-            })?;
+        let active_count_u64 = u64::try_from(active_measurement_count).map_err(|_| {
+            SyndromeBenchmarkError::ArithmeticOverflow {
+                operation: "active_measurement_count conversion",
+            }
+        })?;
 
-        let active_density =
-            active_measurement_count as f64 / measurement_count as f64;
+        let active_density = active_measurement_count as f64 / measurement_count as f64;
 
-        let mean_confidence =
-            confidence_sum as f64 / measurement_count_u64 as f64;
+        let mean_confidence = confidence_sum as f64 / measurement_count_u64 as f64;
 
-        let mean_active_confidence =
-            if active_measurement_count == 0 {
-                None
-            } else {
-                Some(
-                    active_confidence_sum as f64
-                        / active_count_u64 as f64,
-                )
-            };
+        let mean_active_confidence = if active_measurement_count == 0 {
+            None
+        } else {
+            Some(active_confidence_sum as f64 / active_count_u64 as f64)
+        };
 
         if !active_density.is_finite() {
             return Err(SyndromeBenchmarkError::NonFiniteMetric {
@@ -926,12 +868,10 @@ impl DetectionEventObservation {
         let compared_measurements = current.len();
 
         if events.len() > limits.max_detection_events {
-            return Err(
-                SyndromeBenchmarkError::TooManyDetectionEvents {
-                    actual: events.len(),
-                    maximum: limits.max_detection_events,
-                },
-            );
+            return Err(SyndromeBenchmarkError::TooManyDetectionEvents {
+                actual: events.len(),
+                maximum: limits.max_detection_events,
+            });
         }
 
         if compared_measurements == 0 {
@@ -944,21 +884,18 @@ impl DetectionEventObservation {
         let mut minimum_confidence = u16::MAX;
 
         for event in events {
-            let basis_points =
-                event.confidence().basis_points();
+            let basis_points = event.confidence().basis_points();
 
-            confidence_sum = confidence_sum
-                .checked_add(u64::from(basis_points))
-                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+            confidence_sum = confidence_sum.checked_add(u64::from(basis_points)).ok_or(
+                SyndromeBenchmarkError::ArithmeticOverflow {
                     operation: "detection_confidence_sum",
-                })?;
+                },
+            )?;
 
-            minimum_confidence =
-                minimum_confidence.min(basis_points);
+            minimum_confidence = minimum_confidence.min(basis_points);
         }
 
-        let density =
-            events.len() as f64 / compared_measurements as f64;
+        let density = events.len() as f64 / compared_measurements as f64;
 
         if !density.is_finite() {
             return Err(SyndromeBenchmarkError::NonFiniteMetric {
@@ -969,10 +906,7 @@ impl DetectionEventObservation {
         let mean_confidence = if events.is_empty() {
             None
         } else {
-            Some(
-                confidence_sum as f64
-                    / events.len() as f64,
-            )
+            Some(confidence_sum as f64 / events.len() as f64)
         };
 
         if let Some(value) = mean_confidence {
@@ -990,12 +924,11 @@ impl DetectionEventObservation {
             detection_event_count: events.len(),
             detection_event_density: density,
             mean_detection_confidence_basis_points: mean_confidence,
-            minimum_detection_confidence_basis_points:
-                if events.is_empty() {
-                    None
-                } else {
-                    Some(minimum_confidence)
-                },
+            minimum_detection_confidence_basis_points: if events.is_empty() {
+                None
+            } else {
+                Some(minimum_confidence)
+            },
         })
     }
 }
@@ -1110,9 +1043,7 @@ impl SyndromeBenchmarkAnalyzer {
     }
 
     /// Creates an analyzer using explicit configuration.
-    pub fn with_config(
-        config: SyndromeBenchmarkConfig,
-    ) -> SyndromeBenchmarkResult<Self> {
+    pub fn with_config(config: SyndromeBenchmarkConfig) -> SyndromeBenchmarkResult<Self> {
         Ok(Self {
             config: config.validate()?,
         })
@@ -1148,18 +1079,14 @@ impl SyndromeBenchmarkAnalyzer {
 
         for syndrome in syndromes {
             let observation =
-                SyndromeRoundObservation::from_syndrome(
-                    syndrome,
-                    self.config.limits,
-                )?;
+                SyndromeRoundObservation::from_syndrome(syndrome, self.config.limits)?;
 
             if observation.is_trivial {
-                trivial_round_count =
-                    trivial_round_count.checked_add(1).ok_or(
-                        SyndromeBenchmarkError::ArithmeticOverflow {
-                            operation: "trivial_round_count",
-                        },
-                    )?;
+                trivial_round_count = trivial_round_count.checked_add(1).ok_or(
+                    SyndromeBenchmarkError::ArithmeticOverflow {
+                        operation: "trivial_round_count",
+                    },
+                )?;
 
                 push_warning_unique(
                     &mut warnings,
@@ -1171,15 +1098,13 @@ impl SyndromeBenchmarkAnalyzer {
                 < self.config.minimum_confidence_basis_points
             {
                 if self.config.reject_below_minimum_confidence {
-                    return Err(
-                        SyndromeBenchmarkError::InvalidSyndromeStream {
-                            message: format!(
-                                "round {} contains a measurement below \
+                    return Err(SyndromeBenchmarkError::InvalidSyndromeStream {
+                        message: format!(
+                            "round {} contains a measurement below \
                                  the configured confidence floor",
-                                observation.round
-                            ),
-                        },
-                    );
+                            observation.round
+                        ),
+                    });
                 }
 
                 push_warning_unique(
@@ -1188,39 +1113,24 @@ impl SyndromeBenchmarkAnalyzer {
                 );
             }
 
-            total_measurements =
-                total_measurements.checked_add(
-                    observation.measurement_count,
-                )
-                .ok_or(
-                    SyndromeBenchmarkError::ArithmeticOverflow {
-                        operation: "total_measurements",
-                    },
-                )?;
+            total_measurements = total_measurements
+                .checked_add(observation.measurement_count)
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "total_measurements",
+                })?;
 
-            if total_measurements
-                > self.config.limits.max_total_measurements
-            {
-                return Err(
-                    SyndromeBenchmarkError::TooManyMeasurements {
-                        actual: total_measurements,
-                        maximum: self
-                            .config
-                            .limits
-                            .max_total_measurements,
-                    },
-                );
+            if total_measurements > self.config.limits.max_total_measurements {
+                return Err(SyndromeBenchmarkError::TooManyMeasurements {
+                    actual: total_measurements,
+                    maximum: self.config.limits.max_total_measurements,
+                });
             }
 
-            total_active_measurements =
-                total_active_measurements.checked_add(
-                    observation.active_measurement_count,
-                )
-                .ok_or(
-                    SyndromeBenchmarkError::ArithmeticOverflow {
-                        operation: "total_active_measurements",
-                    },
-                )?;
+            total_active_measurements = total_active_measurements
+                .checked_add(observation.active_measurement_count)
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "total_active_measurements",
+                })?;
 
             total_confidence = total_confidence
                 .checked_add(
@@ -1228,11 +1138,9 @@ impl SyndromeBenchmarkAnalyzer {
                         .checked_mul(0)
                         .unwrap_or(0),
                 )
-                .ok_or(
-                    SyndromeBenchmarkError::ArithmeticOverflow {
-                        operation: "confidence_placeholder",
-                    },
-                )?;
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "confidence_placeholder",
+                })?;
 
             // Recompute the exact confidence sum from the canonical
             // measurements. The per-round observation deliberately exposes
@@ -1242,45 +1150,26 @@ impl SyndromeBenchmarkAnalyzer {
             // floating-point reconstruction.
             for measurement in syndrome.measurements() {
                 total_confidence = total_confidence
-                    .checked_add(
-                        u64::from(
-                            measurement.confidence().basis_points(),
-                        ),
-                    )
-                    .ok_or(
-                        SyndromeBenchmarkError::ArithmeticOverflow {
-                            operation: "total_confidence",
-                        },
-                    )?;
+                    .checked_add(u64::from(measurement.confidence().basis_points()))
+                    .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                        operation: "total_confidence",
+                    })?;
 
-                minimum_confidence = minimum_confidence.min(
-                    measurement.confidence().basis_points(),
-                );
+                minimum_confidence =
+                    minimum_confidence.min(measurement.confidence().basis_points());
             }
 
-            estimated_memory_bytes =
-                estimated_memory_bytes
-                    .checked_add(
-                        observation.estimated_memory_bytes,
-                    )
-                    .ok_or(
-                        SyndromeBenchmarkError::ArithmeticOverflow {
-                            operation: "estimated_memory_bytes",
-                        },
-                    )?;
+            estimated_memory_bytes = estimated_memory_bytes
+                .checked_add(observation.estimated_memory_bytes)
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "estimated_memory_bytes",
+                })?;
 
-            if estimated_memory_bytes
-                > self.config.limits.max_estimated_memory_bytes
-            {
-                return Err(
-                    SyndromeBenchmarkError::MemoryLimitExceeded {
-                        estimated_bytes: estimated_memory_bytes,
-                        maximum_bytes: self
-                            .config
-                            .limits
-                            .max_estimated_memory_bytes,
-                    },
-                );
+            if estimated_memory_bytes > self.config.limits.max_estimated_memory_bytes {
+                return Err(SyndromeBenchmarkError::MemoryLimitExceeded {
+                    estimated_bytes: estimated_memory_bytes,
+                    maximum_bytes: self.config.limits.max_estimated_memory_bytes,
+                });
             }
 
             rounds.push(observation);
@@ -1291,9 +1180,7 @@ impl SyndromeBenchmarkAnalyzer {
             minimum_confidence = 0;
         }
 
-        let active_density =
-            total_active_measurements as f64
-                / total_measurements as f64;
+        let active_density = total_active_measurements as f64 / total_measurements as f64;
 
         if !active_density.is_finite() {
             return Err(SyndromeBenchmarkError::NonFiniteMetric {
@@ -1305,9 +1192,7 @@ impl SyndromeBenchmarkAnalyzer {
         // of measurements, not on the mean of per-round means.
         //
         // `total_confidence` contains the exact basis-point sum.
-        let mean_confidence =
-            total_confidence as f64
-                / total_measurements as f64;
+        let mean_confidence = total_confidence as f64 / total_measurements as f64;
 
         if !mean_confidence.is_finite() {
             return Err(SyndromeBenchmarkError::NonFiniteMetric {
@@ -1335,132 +1220,87 @@ impl SyndromeBenchmarkAnalyzer {
 
             let events = current
                 .detection_events_against(previous)
-                .map_err(|error| {
-                    SyndromeBenchmarkError::InvalidSyndromeStream {
-                        message: error.to_string(),
-                    }
+                .map_err(|error| SyndromeBenchmarkError::InvalidSyndromeStream {
+                    message: error.to_string(),
                 })?;
 
-            let transition =
-                DetectionEventObservation::from_events(
-                    previous,
-                    current,
-                    &events,
-                    self.config.limits,
-                )?;
+            let transition = DetectionEventObservation::from_events(
+                previous,
+                current,
+                &events,
+                self.config.limits,
+            )?;
 
-            total_detection_events =
-                total_detection_events.checked_add(
-                    transition.detection_event_count,
-                )
-                .ok_or(
-                    SyndromeBenchmarkError::ArithmeticOverflow {
-                        operation: "total_detection_events",
-                    },
-                )?;
+            total_detection_events = total_detection_events
+                .checked_add(transition.detection_event_count)
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "total_detection_events",
+                })?;
 
-            if total_detection_events
-                > self.config.limits.max_detection_events
-            {
-                return Err(
-                    SyndromeBenchmarkError::TooManyDetectionEvents {
-                        actual: total_detection_events,
-                        maximum: self
-                            .config
-                            .limits
-                            .max_detection_events,
-                    },
-                );
+            if total_detection_events > self.config.limits.max_detection_events {
+                return Err(SyndromeBenchmarkError::TooManyDetectionEvents {
+                    actual: total_detection_events,
+                    maximum: self.config.limits.max_detection_events,
+                });
             }
 
-            total_compared_measurements =
-                total_compared_measurements.checked_add(
-                    transition.compared_measurements,
-                )
-                .ok_or(
-                    SyndromeBenchmarkError::ArithmeticOverflow {
-                        operation: "total_compared_measurements",
-                    },
-                )?;
+            total_compared_measurements = total_compared_measurements
+                .checked_add(transition.compared_measurements)
+                .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                    operation: "total_compared_measurements",
+                })?;
 
             for event in &events {
-                total_detection_confidence =
-                    total_detection_confidence
-                        .checked_add(u64::from(
-                            event.confidence().basis_points(),
-                        ))
-                        .ok_or(
-                            SyndromeBenchmarkError::ArithmeticOverflow {
-                                operation:
-                                    "total_detection_confidence",
-                            },
-                        )?;
+                total_detection_confidence = total_detection_confidence
+                    .checked_add(u64::from(event.confidence().basis_points()))
+                    .ok_or(SyndromeBenchmarkError::ArithmeticOverflow {
+                        operation: "total_detection_confidence",
+                    })?;
 
-                let confidence =
-                    event.confidence().basis_points();
+                let confidence = event.confidence().basis_points();
 
-                minimum_detection_confidence =
-                    Some(match minimum_detection_confidence {
-                        Some(current_min) => {
-                            current_min.min(confidence)
-                        }
-                        None => confidence,
-                    });
+                minimum_detection_confidence = Some(match minimum_detection_confidence {
+                    Some(current_min) => current_min.min(confidence),
+                    None => confidence,
+                });
             }
 
             transitions.push(transition);
         }
 
-        let detection_event_density =
-            if syndromes.len() < 2 {
-                None
-            } else if total_compared_measurements == 0 {
-                return Err(
-                    SyndromeBenchmarkError::UndefinedDensity {
-                        metric: "aggregate_detection_event_density",
-                    },
-                );
-            } else {
-                let value =
-                    total_detection_events as f64
-                        / total_compared_measurements as f64;
+        let detection_event_density = if syndromes.len() < 2 {
+            None
+        } else if total_compared_measurements == 0 {
+            return Err(SyndromeBenchmarkError::UndefinedDensity {
+                metric: "aggregate_detection_event_density",
+            });
+        } else {
+            let value = total_detection_events as f64 / total_compared_measurements as f64;
 
-                if !value.is_finite() {
-                    return Err(
-                        SyndromeBenchmarkError::NonFiniteMetric {
-                            metric:
-                                "aggregate_detection_event_density",
-                        },
-                    );
-                }
+            if !value.is_finite() {
+                return Err(SyndromeBenchmarkError::NonFiniteMetric {
+                    metric: "aggregate_detection_event_density",
+                });
+            }
 
-                Some(value)
-            };
+            Some(value)
+        };
 
-        let mean_detection_confidence =
-            if total_detection_events == 0 {
-                push_warning_unique(
-                    &mut warnings,
-                    SyndromeBenchmarkWarning::NoDetectionEvents,
-                );
+        let mean_detection_confidence = if total_detection_events == 0 {
+            push_warning_unique(&mut warnings, SyndromeBenchmarkWarning::NoDetectionEvents);
 
-                None
-            } else {
-                let value =
-                    total_detection_confidence as f64
-                        / total_detection_events as f64;
+            None
+        } else {
+            let value = total_detection_confidence as f64 / total_detection_events as f64;
 
-                if !value.is_finite() {
-                    return Err(
-                        SyndromeBenchmarkError::NonFiniteMetric {
-                            metric:
-                                "aggregate_mean_detection_confidence",
-                        },
-                    );
-                }
+            if !value.is_finite() {
+                return Err(SyndromeBenchmarkError::NonFiniteMetric {
+                    metric: "aggregate_mean_detection_confidence",
+                });
+            }
 
-                Some(value)
-            };
+            Some(value)
+        };
 
         if detection_event_density.is_some() {
             push_warning_unique(
@@ -1469,10 +1309,7 @@ impl SyndromeBenchmarkAnalyzer {
             );
         }
 
-        push_warning_unique(
-            &mut warnings,
-            SyndromeBenchmarkWarning::MemoryIsEstimated,
-        );
+        push_warning_unique(&mut warnings, SyndromeBenchmarkWarning::MemoryIsEstimated);
 
         let validity = if warnings.is_empty() {
             SyndromeBenchmarkValidity::Valid
@@ -1493,10 +1330,8 @@ impl SyndromeBenchmarkAnalyzer {
             transition_count: transitions.len(),
             total_detection_events,
             detection_event_density,
-            mean_detection_confidence_basis_points:
-                mean_detection_confidence,
-            minimum_detection_confidence_basis_points:
-                minimum_detection_confidence,
+            mean_detection_confidence_basis_points: mean_detection_confidence,
+            minimum_detection_confidence_basis_points: minimum_detection_confidence,
             estimated_syndrome_memory_bytes: estimated_memory_bytes,
             validity,
             warnings,
@@ -1505,10 +1340,7 @@ impl SyndromeBenchmarkAnalyzer {
         })
     }
 
-    fn validate_stream_admission(
-        &self,
-        syndromes: &[Syndrome],
-    ) -> SyndromeBenchmarkResult<()> {
+    fn validate_stream_admission(&self, syndromes: &[Syndrome]) -> SyndromeBenchmarkResult<()> {
         if syndromes.is_empty() {
             return Err(SyndromeBenchmarkError::EmptyBenchmark);
         }
@@ -1547,170 +1379,83 @@ mod tests {
     use super::*;
 
     use crate::quantum::error_correction::syndrome::{
-        MeasurementConfidence,
-        MeasurementRound,
-        MeasurementTimestamp,
-        StabilizerId,
-        SyndromeMeasurement,
-        SyndromeOptions,
+        MeasurementConfidence, MeasurementRound, MeasurementTimestamp, StabilizerId,
+        SyndromeMeasurement, SyndromeOptions,
     };
 
     fn confidence(value: u16) -> MeasurementConfidence {
-        MeasurementConfidence::from_basis_points(value)
-            .expect("test confidence must be valid")
+        MeasurementConfidence::from_basis_points(value).expect("test confidence must be valid")
     }
 
-    fn syndrome(
-        round: u64,
-        timestamp: u64,
-        values: &[(usize, bool)],
-    ) -> Syndrome {
-        let round =
-            MeasurementRound::new(round)
-                .expect("test round must be valid");
+    fn syndrome(round: u64, timestamp: u64, values: &[(usize, bool)]) -> Syndrome {
+        let round = MeasurementRound::new(round).expect("test round must be valid");
 
-        let timestamp =
-            MeasurementTimestamp::new(timestamp)
-                .expect("test timestamp must be valid");
+        let timestamp = MeasurementTimestamp::new(timestamp).expect("test timestamp must be valid");
 
         let measurements = values.iter().map(|(id, value)| {
-            SyndromeMeasurement::new(
-                StabilizerId::new(*id),
-                *value,
-                confidence(10_000),
-            )
+            SyndromeMeasurement::new(StabilizerId::new(*id), *value, confidence(10_000))
         });
 
-        Syndrome::from_measurements(
-            round,
-            timestamp,
-            measurements,
-            SyndromeOptions::default(),
-        )
-        .expect("test syndrome must be valid")
+        Syndrome::from_measurements(round, timestamp, measurements, SyndromeOptions::default())
+            .expect("test syndrome must be valid")
     }
 
     #[test]
     fn default_configuration_is_valid() {
-        let config =
-            SyndromeBenchmarkConfig::new()
-                .expect("default config must be valid");
+        let config = SyndromeBenchmarkConfig::new().expect("default config must be valid");
 
-        assert_eq!(
-            config.minimum_confidence_basis_points,
-            0
-        );
+        assert_eq!(config.minimum_confidence_basis_points, 0);
     }
 
     #[test]
     fn single_round_produces_round_metrics() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let input = [
-            syndrome(
-                0,
-                100,
-                &[
-                    (0, false),
-                    (1, true),
-                    (2, false),
-                    (3, true),
-                ],
-            ),
-        ];
+        let input = [syndrome(
+            0,
+            100,
+            &[(0, false), (1, true), (2, false), (3, true)],
+        )];
 
-        let result = analyzer
-            .analyze(&input)
-            .expect("benchmark must succeed");
+        let result = analyzer.analyze(&input).expect("benchmark must succeed");
 
         assert_eq!(result.round_count, 1);
         assert_eq!(result.total_measurements, 4);
         assert_eq!(result.total_active_measurements, 2);
         assert_eq!(result.trivial_round_count, 0);
 
-        assert!(
-            (result.active_density - 0.5).abs() < 1e-12
-        );
+        assert!((result.active_density - 0.5).abs() < 1e-12);
 
-        assert_eq!(
-            result.minimum_confidence_basis_points,
-            10_000
-        );
+        assert_eq!(result.minimum_confidence_basis_points, 10_000);
 
-        assert!(
-            result.detection_event_density.is_none()
-        );
+        assert!(result.detection_event_density.is_none());
     }
 
     #[test]
     fn consecutive_rounds_generate_detection_metrics() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let first = syndrome(
-            0,
-            100,
-            &[
-                (0, false),
-                (1, false),
-                (2, false),
-                (3, false),
-            ],
-        );
+        let first = syndrome(0, 100, &[(0, false), (1, false), (2, false), (3, false)]);
 
-        let second = syndrome(
-            1,
-            200,
-            &[
-                (0, true),
-                (1, false),
-                (2, true),
-                (3, false),
-            ],
-        );
+        let second = syndrome(1, 200, &[(0, true), (1, false), (2, true), (3, false)]);
 
         let input = [first, second];
 
-        let result = analyzer
-            .analyze(&input)
-            .expect("benchmark must succeed");
+        let result = analyzer.analyze(&input).expect("benchmark must succeed");
 
         assert_eq!(result.transition_count, 1);
         assert_eq!(result.total_detection_events, 2);
 
-        assert!(
-            (result.detection_event_density.unwrap() - 0.5)
-                .abs()
-                < 1e-12
-        );
+        assert!((result.detection_event_density.unwrap() - 0.5).abs() < 1e-12);
     }
 
     #[test]
     fn identical_rounds_have_zero_detection_events() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let first = syndrome(
-            0,
-            100,
-            &[
-                (0, true),
-                (1, false),
-            ],
-        );
+        let first = syndrome(0, 100, &[(0, true), (1, false)]);
 
-        let second = syndrome(
-            1,
-            200,
-            &[
-                (0, true),
-                (1, false),
-            ],
-        );
+        let second = syndrome(1, 200, &[(0, true), (1, false)]);
 
         let result = analyzer
             .analyze(&[first, second])
@@ -1718,50 +1463,26 @@ mod tests {
 
         assert_eq!(result.total_detection_events, 0);
 
-        assert_eq!(
-            result.detection_event_density,
-            Some(0.0)
-        );
+        assert_eq!(result.detection_event_density, Some(0.0));
 
-        assert!(
-            result
-                .warnings
-                .contains(
-                    &SyndromeBenchmarkWarning::NoDetectionEvents
-                )
-        );
+        assert!(result
+            .warnings
+            .contains(&SyndromeBenchmarkWarning::NoDetectionEvents));
     }
 
     #[test]
     fn trivial_round_is_reported_as_warning() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let input = [
-            syndrome(
-                0,
-                100,
-                &[
-                    (0, false),
-                    (1, false),
-                ],
-            ),
-        ];
+        let input = [syndrome(0, 100, &[(0, false), (1, false)])];
 
-        let result = analyzer
-            .analyze(&input)
-            .expect("benchmark must succeed");
+        let result = analyzer.analyze(&input).expect("benchmark must succeed");
 
         assert_eq!(result.trivial_round_count, 1);
 
-        assert!(
-            result
-                .warnings
-                .contains(
-                    &SyndromeBenchmarkWarning::TrivialSyndromeRound
-                )
-        );
+        assert!(result
+            .warnings
+            .contains(&SyndromeBenchmarkWarning::TrivialSyndromeRound));
     }
 
     #[test]
@@ -1773,33 +1494,21 @@ mod tests {
         };
 
         let analyzer =
-            SyndromeBenchmarkAnalyzer::with_config(config)
-                .expect("config must be valid");
+            SyndromeBenchmarkAnalyzer::with_config(config).expect("config must be valid");
 
-        let round =
-            MeasurementRound::new(0)
-                .expect("test round must be valid");
+        let round = MeasurementRound::new(0).expect("test round must be valid");
 
-        let timestamp =
-            MeasurementTimestamp::new(100)
-                .expect("test timestamp must be valid");
+        let timestamp = MeasurementTimestamp::new(100).expect("test timestamp must be valid");
 
-        let measurements = [
-            SyndromeMeasurement::new(
-                StabilizerId::new(0),
-                true,
-                confidence(8_000),
-            ),
-        ];
+        let measurements = [SyndromeMeasurement::new(
+            StabilizerId::new(0),
+            true,
+            confidence(8_000),
+        )];
 
         let syndrome =
-            Syndrome::from_measurements(
-                round,
-                timestamp,
-                measurements,
-                SyndromeOptions::default(),
-            )
-            .expect("test syndrome must be valid");
+            Syndrome::from_measurements(round, timestamp, measurements, SyndromeOptions::default())
+                .expect("test syndrome must be valid");
 
         let result = analyzer.analyze(&[syndrome]);
 
@@ -1815,33 +1524,21 @@ mod tests {
         };
 
         let analyzer =
-            SyndromeBenchmarkAnalyzer::with_config(config)
-                .expect("config must be valid");
+            SyndromeBenchmarkAnalyzer::with_config(config).expect("config must be valid");
 
-        let round =
-            MeasurementRound::new(0)
-                .expect("test round must be valid");
+        let round = MeasurementRound::new(0).expect("test round must be valid");
 
-        let timestamp =
-            MeasurementTimestamp::new(100)
-                .expect("test timestamp must be valid");
+        let timestamp = MeasurementTimestamp::new(100).expect("test timestamp must be valid");
 
-        let measurements = [
-            SyndromeMeasurement::new(
-                StabilizerId::new(0),
-                true,
-                confidence(8_000),
-            ),
-        ];
+        let measurements = [SyndromeMeasurement::new(
+            StabilizerId::new(0),
+            true,
+            confidence(8_000),
+        )];
 
         let syndrome =
-            Syndrome::from_measurements(
-                round,
-                timestamp,
-                measurements,
-                SyndromeOptions::default(),
-            )
-            .expect("test syndrome must be valid");
+            Syndrome::from_measurements(round, timestamp, measurements, SyndromeOptions::default())
+                .expect("test syndrome must be valid");
 
         let result = analyzer
             .analyze(&[syndrome])
@@ -1849,76 +1546,36 @@ mod tests {
 
         assert_eq!(result.total_measurements, 1);
 
-        assert!(
-            result
-                .warnings
-                .contains(
-                    &SyndromeBenchmarkWarning::LowMeasurementConfidence
-                )
-        );
+        assert!(result
+            .warnings
+            .contains(&SyndromeBenchmarkWarning::LowMeasurementConfidence));
     }
 
     #[test]
     fn non_consecutive_rounds_are_rejected_by_canonical_qec_logic() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let first = syndrome(
-            0,
-            100,
-            &[
-                (0, false),
-                (1, false),
-            ],
-        );
+        let first = syndrome(0, 100, &[(0, false), (1, false)]);
 
-        let third = syndrome(
-            2,
-            300,
-            &[
-                (0, true),
-                (1, false),
-            ],
-        );
+        let third = syndrome(2, 300, &[(0, true), (1, false)]);
 
         let result = analyzer.analyze(&[first, third]);
 
         assert!(result.is_err());
 
         match result {
-            Err(SyndromeBenchmarkError::InvalidSyndromeStream {
-                ..
-            }) => {}
-            other => panic!(
-                "expected invalid syndrome stream, got {other:?}"
-            ),
+            Err(SyndromeBenchmarkError::InvalidSyndromeStream { .. }) => {}
+            other => panic!("expected invalid syndrome stream, got {other:?}"),
         }
     }
 
     #[test]
     fn timestamp_regression_is_rejected_by_canonical_qec_logic() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let first = syndrome(
-            0,
-            200,
-            &[
-                (0, false),
-                (1, false),
-            ],
-        );
+        let first = syndrome(0, 200, &[(0, false), (1, false)]);
 
-        let second = syndrome(
-            1,
-            100,
-            &[
-                (0, true),
-                (1, false),
-            ],
-        );
+        let second = syndrome(1, 100, &[(0, true), (1, false)]);
 
         let result = analyzer.analyze(&[first, second]);
 
@@ -1927,27 +1584,11 @@ mod tests {
 
     #[test]
     fn stabilizer_domain_changes_are_rejected() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
-        let first = syndrome(
-            0,
-            100,
-            &[
-                (0, false),
-                (1, false),
-            ],
-        );
+        let first = syndrome(0, 100, &[(0, false), (1, false)]);
 
-        let second = syndrome(
-            1,
-            200,
-            &[
-                (0, true),
-                (2, false),
-            ],
-        );
+        let second = syndrome(1, 200, &[(0, true), (2, false)]);
 
         let result = analyzer.analyze(&[first, second]);
 
@@ -1956,43 +1597,20 @@ mod tests {
 
     #[test]
     fn empty_input_is_rejected() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
         let result = analyzer.analyze(&[]);
 
-        assert_eq!(
-            result,
-            Err(SyndromeBenchmarkError::EmptyBenchmark)
-        );
+        assert_eq!(result, Err(SyndromeBenchmarkError::EmptyBenchmark));
     }
 
     #[test]
     fn deterministic_repeated_analysis_produces_equal_results() {
-        let analyzer =
-            SyndromeBenchmarkAnalyzer::new()
-                .expect("analyzer must be constructible");
+        let analyzer = SyndromeBenchmarkAnalyzer::new().expect("analyzer must be constructible");
 
         let input = [
-            syndrome(
-                0,
-                100,
-                &[
-                    (0, false),
-                    (1, true),
-                    (2, false),
-                ],
-            ),
-            syndrome(
-                1,
-                200,
-                &[
-                    (0, true),
-                    (1, true),
-                    (2, false),
-                ],
-            ),
+            syndrome(0, 100, &[(0, false), (1, true), (2, false)]),
+            syndrome(1, 200, &[(0, true), (1, true), (2, false)]),
         ];
 
         let first = analyzer
@@ -2008,14 +1626,8 @@ mod tests {
 
     #[test]
     fn benchmark_id_and_schema_are_stable() {
-        assert_eq!(
-            QEC_SYNDROME_BENCHMARK_ID,
-            "qec.syndrome"
-        );
+        assert_eq!(QEC_SYNDROME_BENCHMARK_ID, "qec.syndrome");
 
-        assert_eq!(
-            QEC_SYNDROME_BENCHMARK_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(QEC_SYNDROME_BENCHMARK_SCHEMA_VERSION, 1);
     }
 }

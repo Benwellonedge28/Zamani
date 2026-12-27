@@ -161,27 +161,35 @@
 /// Provider-independent adaptation adapter contract, transactional lifecycle,
 /// request/result types, adapter identity/version/capabilities and common
 /// validation helpers.
+#[cfg(feature = "full")]
 pub mod adapter;
 
 /// Logical-to-physical remapping adaptation.
+#[cfg(feature = "full")]
 pub mod remapping;
 
 /// Topology-aware rerouting adaptation.
+#[cfg(feature = "full")]
 pub mod rerouting;
 
 /// Schedule reconstruction adaptation.
+#[cfg(feature = "full")]
 pub mod rescheduling;
 
 /// Recompilation adaptation for changed execution targets/capabilities.
+#[cfg(feature = "full")]
 pub mod recompilation;
 
 /// Reoptimization adaptation for changed execution conditions.
+#[cfg(feature = "full")]
 pub mod reoptimization;
 
 /// QEC configuration adaptation.
+#[cfg(feature = "full")]
 pub mod qec_adaptation;
 
 /// Backend/device migration and target-selection adaptation.
+#[cfg(feature = "full")]
 pub mod backend_selection;
 
 // ============================================================================
@@ -194,6 +202,7 @@ pub mod backend_selection;
 //
 // Do not glob-re-export concrete modules: their domain-local types intentionally
 // remain namespaced and may legitimately share conceptual names.
+#[cfg(feature = "full")]
 pub use adapter::{
     adaptation_failed, semantic_incompatibility, stale_request, unsupported_operation,
     AdaptationAdapter, AdaptationAdapterHandle, AdaptationAdapterSet, AdaptationCandidate,
@@ -285,7 +294,7 @@ pub const fn schema_identity() -> (&'static str, u16) {
 //
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

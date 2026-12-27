@@ -189,9 +189,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::super::core::Result::{
-    BenchmarkResult,
-    BENCHMARK_RESULT_SCHEMA_ID,
-    BENCHMARK_RESULT_SCHEMA_VERSION,
+    BenchmarkResult, BENCHMARK_RESULT_SCHEMA_ID, BENCHMARK_RESULT_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -199,8 +197,7 @@ use super::super::core::Result::{
 // =============================================================================
 
 /// Stable identifier for the canonical benchmark-report schema.
-pub const BENCHMARK_REPORT_SCHEMA_ID: &str =
-    "zamani.quantum.benchmark.report";
+pub const BENCHMARK_REPORT_SCHEMA_ID: &str = "zamani.quantum.benchmark.report";
 
 /// Current canonical benchmark-report schema version.
 ///
@@ -261,18 +258,7 @@ pub const MAX_RENDERED_REPORT_SIZE: usize = 8 * 1024 * 1024;
 // =============================================================================
 
 /// Severity of a report finding.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReportSeverity {
     /// Informational observation.
@@ -305,18 +291,7 @@ impl ReportSeverity {
 /// Specialized renderer modules may support additional formats later, but
 /// these formats are deliberately represented here because they are universal
 /// report contracts rather than protocol-specific concepts.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ReportFormat {
     /// Canonical structured JSON.
@@ -383,17 +358,10 @@ impl ReportFinding {
     }
 
     /// Associates the finding with a report section.
-    pub fn with_section(
-        mut self,
-        section_id: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn with_section(mut self, section_id: impl Into<String>) -> Result<Self, ReportError> {
         let section_id = section_id.into();
 
-        validate_identifier(
-            "finding.section_id",
-            &section_id,
-            MAX_SECTION_ID_LENGTH,
-        )?;
+        validate_identifier("finding.section_id", &section_id, MAX_SECTION_ID_LENGTH)?;
 
         self.section_id = Some(section_id);
         self.validate()?;
@@ -403,24 +371,12 @@ impl ReportFinding {
 
     /// Validates the finding.
     pub fn validate(&self) -> Result<(), ReportError> {
-        validate_identifier(
-            "finding.code",
-            &self.code,
-            MAX_FINDING_CODE_LENGTH,
-        )?;
+        validate_identifier("finding.code", &self.code, MAX_FINDING_CODE_LENGTH)?;
 
-        validate_non_empty_bounded(
-            "finding.message",
-            &self.message,
-            MAX_FINDING_MESSAGE_LENGTH,
-        )?;
+        validate_non_empty_bounded("finding.message", &self.message, MAX_FINDING_MESSAGE_LENGTH)?;
 
         if let Some(section_id) = &self.section_id {
-            validate_identifier(
-                "finding.section_id",
-                section_id,
-                MAX_SECTION_ID_LENGTH,
-            )?;
+            validate_identifier("finding.section_id", section_id, MAX_SECTION_ID_LENGTH)?;
         }
 
         Ok(())
@@ -457,10 +413,7 @@ pub struct ReportSection {
 
 impl ReportSection {
     /// Creates an empty validated section.
-    pub fn new(
-        id: impl Into<String>,
-        title: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Result<Self, ReportError> {
         let section = Self {
             id: id.into(),
             title: title.into(),
@@ -473,10 +426,7 @@ impl ReportSection {
     }
 
     /// Adds a textual body.
-    pub fn with_body(
-        mut self,
-        body: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn with_body(mut self, body: impl Into<String>) -> Result<Self, ReportError> {
         let body = body.into();
 
         if body.len() > MAX_SECTION_BODY_LENGTH {
@@ -493,22 +443,12 @@ impl ReportSection {
     }
 
     /// Inserts one structured data field.
-    pub fn insert(
-        &mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Result<(), ReportError> {
+    pub fn insert(&mut self, key: impl Into<String>, value: Value) -> Result<(), ReportError> {
         let key = key.into();
 
-        validate_identifier(
-            "section.data.key",
-            &key,
-            MAX_REPORT_METADATA_KEY_LENGTH,
-        )?;
+        validate_identifier("section.data.key", &key, MAX_REPORT_METADATA_KEY_LENGTH)?;
 
-        if self.data.len() >= MAX_REPORT_METADATA_FIELDS
-            && !self.data.contains_key(&key)
-        {
+        if self.data.len() >= MAX_REPORT_METADATA_FIELDS && !self.data.contains_key(&key) {
             return Err(ReportError::CollectionLimitExceeded {
                 field: "section.data",
                 maximum: MAX_REPORT_METADATA_FIELDS,
@@ -527,17 +467,9 @@ impl ReportSection {
 
     /// Validates the section.
     pub fn validate(&self) -> Result<(), ReportError> {
-        validate_identifier(
-            "section.id",
-            &self.id,
-            MAX_SECTION_ID_LENGTH,
-        )?;
+        validate_identifier("section.id", &self.id, MAX_SECTION_ID_LENGTH)?;
 
-        validate_non_empty_bounded(
-            "section.title",
-            &self.title,
-            MAX_SECTION_TITLE_LENGTH,
-        )?;
+        validate_non_empty_bounded("section.title", &self.title, MAX_SECTION_TITLE_LENGTH)?;
 
         if let Some(body) = &self.body {
             if body.len() > MAX_SECTION_BODY_LENGTH {
@@ -557,11 +489,7 @@ impl ReportSection {
         }
 
         for (key, value) in &self.data {
-            validate_identifier(
-                "section.data.key",
-                key,
-                MAX_REPORT_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("section.data.key", key, MAX_REPORT_METADATA_KEY_LENGTH)?;
 
             validate_json_value_size(
                 "section.data.value",
@@ -582,9 +510,7 @@ impl ReportSection {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReportError {
     /// A required string was empty.
-    EmptyField {
-        field: &'static str,
-    },
+    EmptyField { field: &'static str },
 
     /// A bounded field exceeded its permitted size.
     LengthExceeded {
@@ -594,10 +520,7 @@ pub enum ReportError {
     },
 
     /// A collection exceeded its production safety bound.
-    CollectionLimitExceeded {
-        field: &'static str,
-        maximum: usize,
-    },
+    CollectionLimitExceeded { field: &'static str, maximum: usize },
 
     /// An identifier contained invalid characters.
     InvalidIdentifier {
@@ -606,29 +529,19 @@ pub enum ReportError {
     },
 
     /// A JSON value was too large.
-    JsonValueTooLarge {
-        field: &'static str,
-        maximum: usize,
-    },
+    JsonValueTooLarge { field: &'static str, maximum: usize },
 
     /// The supplied benchmark result serialized incorrectly.
-    ResultSerialization {
-        message: String,
-    },
+    ResultSerialization { message: String },
 
     /// The serialized benchmark result was not an object.
     ResultNotObject,
 
     /// The rendered report would exceed the maximum permitted output size.
-    RenderedReportTooLarge {
-        maximum: usize,
-        actual: usize,
-    },
+    RenderedReportTooLarge { maximum: usize, actual: usize },
 
     /// A report invariant was violated.
-    InvalidReport {
-        reason: &'static str,
-    },
+    InvalidReport { reason: &'static str },
 }
 
 impl fmt::Display for ReportError {
@@ -791,14 +704,11 @@ impl BenchmarkReport {
     ///
     /// The source result is serialized into a bounded JSON representation.
     /// No scientific values are recalculated here.
-    pub fn from_result(
-        result: &BenchmarkResult,
-    ) -> Result<Self, ReportError> {
-        let source_result = serde_json::to_value(result).map_err(|error| {
-            ReportError::ResultSerialization {
+    pub fn from_result(result: &BenchmarkResult) -> Result<Self, ReportError> {
+        let source_result =
+            serde_json::to_value(result).map_err(|error| ReportError::ResultSerialization {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         Self::from_serialized_result(source_result)
     }
@@ -815,28 +725,15 @@ impl BenchmarkReport {
     ///
     /// The caller is expected to have validated the result using the canonical
     /// result validator before treating the result as scientifically trusted.
-    pub fn from_serialized_result(
-        source_result: Value,
-    ) -> Result<Self, ReportError> {
-        validate_json_value_size(
-            "source_result",
-            &source_result,
-            MAX_SECTION_BODY_LENGTH * 8,
-        )?;
+    pub fn from_serialized_result(source_result: Value) -> Result<Self, ReportError> {
+        validate_json_value_size("source_result", &source_result, MAX_SECTION_BODY_LENGTH * 8)?;
 
         let object = source_result
             .as_object()
             .ok_or(ReportError::ResultNotObject)?;
 
-        let result_id = required_string(
-            object,
-            &[
-                "result_id",
-                "id",
-                "result_identity",
-            ],
-            "result_id",
-        )?;
+        let result_id =
+            required_string(object, &["result_id", "id", "result_identity"], "result_id")?;
 
         let benchmark_id = extract_nested_string(
             object,
@@ -858,10 +755,7 @@ impl BenchmarkReport {
             "benchmark_version",
         )?;
 
-        let title = build_default_title(
-            &benchmark_id,
-            &benchmark_version,
-        );
+        let title = build_default_title(&benchmark_id, &benchmark_version);
 
         let mut report = Self {
             schema_id: BENCHMARK_REPORT_SCHEMA_ID.to_owned(),
@@ -893,36 +787,24 @@ impl BenchmarkReport {
     /// This method is useful when callers want to customize title,
     /// description, sections or findings without reconstructing the source
     /// result.
-    pub fn builder(
-        result: &BenchmarkResult,
-    ) -> Result<BenchmarkReportBuilder, ReportError> {
+    pub fn builder(result: &BenchmarkResult) -> Result<BenchmarkReportBuilder, ReportError> {
         Ok(BenchmarkReportBuilder {
             report: Self::from_result(result)?,
         })
     }
 
     /// Sets the report title.
-    pub fn set_title(
-        &mut self,
-        title: impl Into<String>,
-    ) -> Result<(), ReportError> {
+    pub fn set_title(&mut self, title: impl Into<String>) -> Result<(), ReportError> {
         let title = title.into();
 
-        validate_non_empty_bounded(
-            "report.title",
-            &title,
-            MAX_REPORT_TITLE_LENGTH,
-        )?;
+        validate_non_empty_bounded("report.title", &title, MAX_REPORT_TITLE_LENGTH)?;
 
         self.title = title;
         Ok(())
     }
 
     /// Sets the report description.
-    pub fn set_description(
-        &mut self,
-        description: impl Into<String>,
-    ) -> Result<(), ReportError> {
+    pub fn set_description(&mut self, description: impl Into<String>) -> Result<(), ReportError> {
         let description = description.into();
 
         if description.len() > MAX_REPORT_DESCRIPTION_LENGTH {
@@ -947,15 +829,9 @@ impl BenchmarkReport {
     ) -> Result<(), ReportError> {
         let key = key.into();
 
-        validate_identifier(
-            "report.metadata.key",
-            &key,
-            MAX_REPORT_METADATA_KEY_LENGTH,
-        )?;
+        validate_identifier("report.metadata.key", &key, MAX_REPORT_METADATA_KEY_LENGTH)?;
 
-        if self.metadata.len() >= MAX_REPORT_METADATA_FIELDS
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= MAX_REPORT_METADATA_FIELDS && !self.metadata.contains_key(&key) {
             return Err(ReportError::CollectionLimitExceeded {
                 field: "report.metadata",
                 maximum: MAX_REPORT_METADATA_FIELDS,
@@ -973,10 +849,7 @@ impl BenchmarkReport {
     }
 
     /// Adds a section while preserving explicit caller ordering.
-    pub fn add_section(
-        &mut self,
-        section: ReportSection,
-    ) -> Result<(), ReportError> {
+    pub fn add_section(&mut self, section: ReportSection) -> Result<(), ReportError> {
         section.validate()?;
 
         if self.sections.len() >= MAX_REPORT_SECTIONS {
@@ -986,7 +859,11 @@ impl BenchmarkReport {
             });
         }
 
-        if self.sections.iter().any(|existing| existing.id == section.id) {
+        if self
+            .sections
+            .iter()
+            .any(|existing| existing.id == section.id)
+        {
             return Err(ReportError::InvalidReport {
                 reason: "duplicate section identifier",
             });
@@ -997,10 +874,7 @@ impl BenchmarkReport {
     }
 
     /// Adds a structured finding.
-    pub fn add_finding(
-        &mut self,
-        finding: ReportFinding,
-    ) -> Result<(), ReportError> {
+    pub fn add_finding(&mut self, finding: ReportFinding) -> Result<(), ReportError> {
         finding.validate()?;
 
         if self.findings.len() >= MAX_REPORT_FINDINGS {
@@ -1015,17 +889,10 @@ impl BenchmarkReport {
     }
 
     /// Adds a warning.
-    pub fn add_warning(
-        &mut self,
-        warning: impl Into<String>,
-    ) -> Result<(), ReportError> {
+    pub fn add_warning(&mut self, warning: impl Into<String>) -> Result<(), ReportError> {
         let warning = warning.into();
 
-        validate_non_empty_bounded(
-            "report.warning",
-            &warning,
-            MAX_REPORT_MESSAGE_LENGTH,
-        )?;
+        validate_non_empty_bounded("report.warning", &warning, MAX_REPORT_MESSAGE_LENGTH)?;
 
         if self.warnings.len() >= MAX_REPORT_WARNINGS {
             return Err(ReportError::CollectionLimitExceeded {
@@ -1039,17 +906,10 @@ impl BenchmarkReport {
     }
 
     /// Adds an error.
-    pub fn add_error(
-        &mut self,
-        error: impl Into<String>,
-    ) -> Result<(), ReportError> {
+    pub fn add_error(&mut self, error: impl Into<String>) -> Result<(), ReportError> {
         let error = error.into();
 
-        validate_non_empty_bounded(
-            "report.error",
-            &error,
-            MAX_REPORT_MESSAGE_LENGTH,
-        )?;
+        validate_non_empty_bounded("report.error", &error, MAX_REPORT_MESSAGE_LENGTH)?;
 
         if self.errors.len() >= MAX_REPORT_ERRORS {
             return Err(ReportError::CollectionLimitExceeded {
@@ -1114,19 +974,13 @@ impl BenchmarkReport {
             });
         }
 
-        if self.source_result_schema_version
-            != BENCHMARK_RESULT_SCHEMA_VERSION
-        {
+        if self.source_result_schema_version != BENCHMARK_RESULT_SCHEMA_VERSION {
             return Err(ReportError::InvalidReport {
                 reason: "unsupported source result schema version",
             });
         }
 
-        validate_non_empty_bounded(
-            "report.result_id",
-            &self.result_id,
-            MAX_REPORT_TITLE_LENGTH,
-        )?;
+        validate_non_empty_bounded("report.result_id", &self.result_id, MAX_REPORT_TITLE_LENGTH)?;
 
         validate_identifier(
             "report.benchmark_id",
@@ -1140,11 +994,7 @@ impl BenchmarkReport {
             MAX_BENCHMARK_VERSION_LENGTH,
         )?;
 
-        validate_non_empty_bounded(
-            "report.title",
-            &self.title,
-            MAX_REPORT_TITLE_LENGTH,
-        )?;
+        validate_non_empty_bounded("report.title", &self.title, MAX_REPORT_TITLE_LENGTH)?;
 
         if let Some(description) = &self.description {
             if description.len() > MAX_REPORT_DESCRIPTION_LENGTH {
@@ -1164,11 +1014,7 @@ impl BenchmarkReport {
         }
 
         for (key, value) in &self.metadata {
-            validate_identifier(
-                "report.metadata.key",
-                key,
-                MAX_REPORT_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("report.metadata.key", key, MAX_REPORT_METADATA_KEY_LENGTH)?;
 
             validate_json_value_size(
                 "report.metadata.value",
@@ -1215,11 +1061,7 @@ impl BenchmarkReport {
         }
 
         for warning in &self.warnings {
-            validate_non_empty_bounded(
-                "report.warning",
-                warning,
-                MAX_REPORT_MESSAGE_LENGTH,
-            )?;
+            validate_non_empty_bounded("report.warning", warning, MAX_REPORT_MESSAGE_LENGTH)?;
         }
 
         if self.errors.len() > MAX_REPORT_ERRORS {
@@ -1230,11 +1072,7 @@ impl BenchmarkReport {
         }
 
         for error in &self.errors {
-            validate_non_empty_bounded(
-                "report.error",
-                error,
-                MAX_REPORT_MESSAGE_LENGTH,
-            )?;
+            validate_non_empty_bounded("report.error", error, MAX_REPORT_MESSAGE_LENGTH)?;
         }
 
         validate_json_value_size(
@@ -1254,11 +1092,10 @@ impl BenchmarkReport {
     pub fn to_json(&self) -> Result<String, ReportError> {
         self.validate()?;
 
-        let value = serde_json::to_value(self).map_err(|error| {
-            ReportError::ResultSerialization {
+        let value =
+            serde_json::to_value(self).map_err(|error| ReportError::ResultSerialization {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         render_json_value(&value)
     }
@@ -1267,12 +1104,11 @@ impl BenchmarkReport {
     pub fn to_json_pretty(&self) -> Result<String, ReportError> {
         self.validate()?;
 
-        let output =
-            serde_json::to_string_pretty(self).map_err(|error| {
-                ReportError::ResultSerialization {
-                    message: error.to_string(),
-                }
-            })?;
+        let output = serde_json::to_string_pretty(self).map_err(|error| {
+            ReportError::ResultSerialization {
+                message: error.to_string(),
+            }
+        })?;
 
         validate_rendered_size(&output)?;
         Ok(output)
@@ -1291,16 +1127,8 @@ impl BenchmarkReport {
         }
 
         write_findings_text(&mut output, &self.findings)?;
-        write_messages_text(
-            &mut output,
-            "Warnings",
-            &self.warnings,
-        )?;
-        write_messages_text(
-            &mut output,
-            "Errors",
-            &self.errors,
-        )?;
+        write_messages_text(&mut output, "Warnings", &self.warnings)?;
+        write_messages_text(&mut output, "Errors", &self.errors)?;
 
         validate_rendered_size(&output)?;
         Ok(output)
@@ -1341,29 +1169,17 @@ impl BenchmarkReport {
         .expect("writing to String cannot fail");
 
         if let Some(description) = &self.description {
-            writeln!(
-                &mut output,
-                "\n{}",
-                markdown_escape(description)
-            )
-            .expect("writing to String cannot fail");
+            writeln!(&mut output, "\n{}", markdown_escape(description))
+                .expect("writing to String cannot fail");
         }
 
         for section in &self.sections {
-            writeln!(
-                &mut output,
-                "\n## {}",
-                markdown_escape(&section.title)
-            )
-            .expect("writing to String cannot fail");
+            writeln!(&mut output, "\n## {}", markdown_escape(&section.title))
+                .expect("writing to String cannot fail");
 
             if let Some(body) = &section.body {
-                writeln!(
-                    &mut output,
-                    "\n{}",
-                    markdown_escape(body)
-                )
-                .expect("writing to String cannot fail");
+                writeln!(&mut output, "\n{}", markdown_escape(body))
+                    .expect("writing to String cannot fail");
             }
 
             if !section.data.is_empty() {
@@ -1375,9 +1191,7 @@ impl BenchmarkReport {
                         &mut output,
                         "| `{}` | `{}` |",
                         markdown_escape(key),
-                        markdown_escape(
-                            &compact_json_value(value)
-                        )
+                        markdown_escape(&compact_json_value(value))
                     )
                     .expect("writing to String cannot fail");
                 }
@@ -1403,12 +1217,8 @@ impl BenchmarkReport {
             output.push_str("\n## Warnings\n");
 
             for warning in &self.warnings {
-                writeln!(
-                    &mut output,
-                    "- {}",
-                    markdown_escape(warning)
-                )
-                .expect("writing to String cannot fail");
+                writeln!(&mut output, "- {}", markdown_escape(warning))
+                    .expect("writing to String cannot fail");
             }
         }
 
@@ -1416,12 +1226,8 @@ impl BenchmarkReport {
             output.push_str("\n## Errors\n");
 
             for error in &self.errors {
-                writeln!(
-                    &mut output,
-                    "- {}",
-                    markdown_escape(error)
-                )
-                .expect("writing to String cannot fail");
+                writeln!(&mut output, "- {}", markdown_escape(error))
+                    .expect("writing to String cannot fail");
             }
         }
 
@@ -1430,10 +1236,7 @@ impl BenchmarkReport {
     }
 
     /// Returns a format-selected representation.
-    pub fn render(
-        &self,
-        format: ReportFormat,
-    ) -> Result<String, ReportError> {
+    pub fn render(&self, format: ReportFormat) -> Result<String, ReportError> {
         match format {
             ReportFormat::Json => self.to_json_pretty(),
             ReportFormat::Text => self.to_text(),
@@ -1469,22 +1272,12 @@ impl BenchmarkReport {
         Ok(())
     }
 
-    fn add_identity_section(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        let mut section =
-            ReportSection::new("identity", "Benchmark Identity")?;
+    fn add_identity_section(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        let mut section = ReportSection::new("identity", "Benchmark Identity")?;
 
-        section.insert(
-            "result_id",
-            Value::String(self.result_id.clone()),
-        )?;
+        section.insert("result_id", Value::String(self.result_id.clone()))?;
 
-        section.insert(
-            "benchmark_id",
-            Value::String(self.benchmark_id.clone()),
-        )?;
+        section.insert("benchmark_id", Value::String(self.benchmark_id.clone()))?;
 
         section.insert(
             "benchmark_version",
@@ -1492,21 +1285,14 @@ impl BenchmarkReport {
         )?;
 
         if let Some(value) = source.get("schema_version") {
-            section.insert(
-                "result_schema_version",
-                value.clone(),
-            )?;
+            section.insert("result_schema_version", value.clone())?;
         }
 
         self.add_section(section)
     }
 
-    fn add_execution_section(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        let mut section =
-            ReportSection::new("execution", "Execution")?;
+    fn add_execution_section(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        let mut section = ReportSection::new("execution", "Execution")?;
 
         copy_if_present(
             source,
@@ -1527,56 +1313,32 @@ impl BenchmarkReport {
         self.add_section(section)
     }
 
-    fn add_metrics_section(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        let mut section =
-            ReportSection::new("metrics", "Metrics")?;
+    fn add_metrics_section(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        let mut section = ReportSection::new("metrics", "Metrics")?;
 
         if let Some(metrics) = source.get("metrics") {
             section.insert("metrics", metrics.clone())?;
         }
 
         if let Some(statistics) = source.get("statistics") {
-            section.insert(
-                "statistics",
-                statistics.clone(),
-            )?;
+            section.insert("statistics", statistics.clone())?;
         }
 
         self.add_section(section)
     }
 
-    fn add_observations_section(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        let mut section =
-            ReportSection::new(
-                "observations",
-                "Observations",
-            )?;
+    fn add_observations_section(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        let mut section = ReportSection::new("observations", "Observations")?;
 
         if let Some(observations) = source.get("observations") {
-            section.insert(
-                "observations",
-                observations.clone(),
-            )?;
+            section.insert("observations", observations.clone())?;
         }
 
         self.add_section(section)
     }
 
-    fn add_provenance_section(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        let mut section =
-            ReportSection::new(
-                "provenance",
-                "Provenance",
-            )?;
+    fn add_provenance_section(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        let mut section = ReportSection::new("provenance", "Provenance")?;
 
         for key in [
             "provenance",
@@ -1594,56 +1356,38 @@ impl BenchmarkReport {
         self.add_section(section)
     }
 
-    fn populate_status_findings(
-        &mut self,
-        source: &Map<String, Value>,
-    ) -> Result<(), ReportError> {
-        if let Some(status) = source
-            .get("execution_status")
-            .and_then(Value::as_str)
-        {
+    fn populate_status_findings(&mut self, source: &Map<String, Value>) -> Result<(), ReportError> {
+        if let Some(status) = source.get("execution_status").and_then(Value::as_str) {
             match status {
                 "failed" | "cancelled" => {
-                    self.add_finding(
-                        ReportFinding::new(
-                            ReportSeverity::Error,
-                            "execution_not_successful",
-                            format!(
-                                "Benchmark execution status is `{}`.",
-                                status
-                            ),
-                        )?,
-                    )?;
+                    self.add_finding(ReportFinding::new(
+                        ReportSeverity::Error,
+                        "execution_not_successful",
+                        format!("Benchmark execution status is `{}`.", status),
+                    )?)?;
                 }
 
                 "partially_completed" => {
-                    self.add_finding(
-                        ReportFinding::new(
-                            ReportSeverity::Warning,
-                            "execution_partial",
-                            "Benchmark execution completed only partially.",
-                        )?,
-                    )?;
+                    self.add_finding(ReportFinding::new(
+                        ReportSeverity::Warning,
+                        "execution_partial",
+                        "Benchmark execution completed only partially.",
+                    )?)?;
                 }
 
                 "running" => {
-                    self.add_finding(
-                        ReportFinding::new(
-                            ReportSeverity::Warning,
-                            "execution_incomplete",
-                            "Benchmark execution is represented as running or intermediate.",
-                        )?,
-                    )?;
+                    self.add_finding(ReportFinding::new(
+                        ReportSeverity::Warning,
+                        "execution_incomplete",
+                        "Benchmark execution is represented as running or intermediate.",
+                    )?)?;
                 }
 
                 _ => {}
             }
         }
 
-        if let Some(status) = source
-            .get("benchmark_status")
-            .and_then(Value::as_str)
-        {
+        if let Some(status) = source.get("benchmark_status").and_then(Value::as_str) {
             match status {
                 "failed" => {
                     self.add_finding(
@@ -1656,23 +1400,19 @@ impl BenchmarkReport {
                 }
 
                 "inconclusive" => {
-                    self.add_finding(
-                        ReportFinding::new(
-                            ReportSeverity::Warning,
-                            "benchmark_inconclusive",
-                            "The benchmark does not contain a decisive scientific conclusion.",
-                        )?,
-                    )?;
+                    self.add_finding(ReportFinding::new(
+                        ReportSeverity::Warning,
+                        "benchmark_inconclusive",
+                        "The benchmark does not contain a decisive scientific conclusion.",
+                    )?)?;
                 }
 
                 "not_applicable" => {
-                    self.add_finding(
-                        ReportFinding::new(
-                            ReportSeverity::Info,
-                            "benchmark_not_applicable",
-                            "The benchmark is explicitly marked not applicable.",
-                        )?,
-                    )?;
+                    self.add_finding(ReportFinding::new(
+                        ReportSeverity::Info,
+                        "benchmark_not_applicable",
+                        "The benchmark is explicitly marked not applicable.",
+                    )?)?;
                 }
 
                 _ => {}
@@ -1698,65 +1438,43 @@ pub struct BenchmarkReportBuilder {
 
 impl BenchmarkReportBuilder {
     /// Sets the title.
-    pub fn title(
-        mut self,
-        title: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn title(mut self, title: impl Into<String>) -> Result<Self, ReportError> {
         self.report.set_title(title)?;
         Ok(self)
     }
 
     /// Sets the description.
-    pub fn description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn description(mut self, description: impl Into<String>) -> Result<Self, ReportError> {
         self.report.set_description(description)?;
         Ok(self)
     }
 
     /// Adds metadata.
-    pub fn metadata(
-        mut self,
-        key: impl Into<String>,
-        value: Value,
-    ) -> Result<Self, ReportError> {
+    pub fn metadata(mut self, key: impl Into<String>, value: Value) -> Result<Self, ReportError> {
         self.report.insert_metadata(key, value)?;
         Ok(self)
     }
 
     /// Adds a section.
-    pub fn section(
-        mut self,
-        section: ReportSection,
-    ) -> Result<Self, ReportError> {
+    pub fn section(mut self, section: ReportSection) -> Result<Self, ReportError> {
         self.report.add_section(section)?;
         Ok(self)
     }
 
     /// Adds a finding.
-    pub fn finding(
-        mut self,
-        finding: ReportFinding,
-    ) -> Result<Self, ReportError> {
+    pub fn finding(mut self, finding: ReportFinding) -> Result<Self, ReportError> {
         self.report.add_finding(finding)?;
         Ok(self)
     }
 
     /// Adds a warning.
-    pub fn warning(
-        mut self,
-        warning: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn warning(mut self, warning: impl Into<String>) -> Result<Self, ReportError> {
         self.report.add_warning(warning)?;
         Ok(self)
     }
 
     /// Adds an error.
-    pub fn error(
-        mut self,
-        error: impl Into<String>,
-    ) -> Result<Self, ReportError> {
+    pub fn error(mut self, error: impl Into<String>) -> Result<Self, ReportError> {
         self.report.add_error(error)?;
         Ok(self)
     }
@@ -1799,9 +1517,7 @@ fn validate_identifier(
 ) -> Result<(), ReportError> {
     validate_non_empty_bounded(field, value, maximum)?;
 
-    if value.chars().any(|character| {
-        character.is_control()
-    }) {
+    if value.chars().any(|character| character.is_control()) {
         return Err(ReportError::InvalidIdentifier {
             field,
             reason: "control characters are not allowed",
@@ -1816,25 +1532,19 @@ fn validate_json_value_size(
     value: &Value,
     maximum: usize,
 ) -> Result<(), ReportError> {
-    let serialized = serde_json::to_vec(value).map_err(|error| {
-        ReportError::ResultSerialization {
+    let serialized =
+        serde_json::to_vec(value).map_err(|error| ReportError::ResultSerialization {
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     if serialized.len() > maximum {
-        return Err(ReportError::JsonValueTooLarge {
-            field,
-            maximum,
-        });
+        return Err(ReportError::JsonValueTooLarge { field, maximum });
     }
 
     Ok(())
 }
 
-fn validate_rendered_size(
-    output: &str,
-) -> Result<(), ReportError> {
+fn validate_rendered_size(output: &str) -> Result<(), ReportError> {
     if output.len() > MAX_RENDERED_REPORT_SIZE {
         return Err(ReportError::RenderedReportTooLarge {
             maximum: MAX_RENDERED_REPORT_SIZE,
@@ -1881,10 +1591,7 @@ fn extract_nested_string(
     Err(ReportError::EmptyField { field })
 }
 
-fn lookup_path<'a>(
-    object: &'a Map<String, Value>,
-    path: &[&str],
-) -> Option<&'a Value> {
+fn lookup_path<'a>(object: &'a Map<String, Value>, path: &[&str]) -> Option<&'a Value> {
     if path.is_empty() {
         return None;
     }
@@ -1898,14 +1605,10 @@ fn lookup_path<'a>(
     Some(current)
 }
 
-fn build_default_title(
-    benchmark_id: &str,
-    benchmark_version: &str,
-) -> String {
+fn build_default_title(benchmark_id: &str, benchmark_version: &str) -> String {
     format!(
         "Zamani Quantum Benchmark — {} v{}",
-        benchmark_id,
-        benchmark_version
+        benchmark_id, benchmark_version
     )
 }
 
@@ -1923,14 +1626,10 @@ fn copy_if_present(
     Ok(())
 }
 
-fn render_json_value(
-    value: &Value,
-) -> Result<String, ReportError> {
+fn render_json_value(value: &Value) -> Result<String, ReportError> {
     let output =
-        serde_json::to_string(value).map_err(|error| {
-            ReportError::ResultSerialization {
-                message: error.to_string(),
-            }
+        serde_json::to_string(value).map_err(|error| ReportError::ResultSerialization {
+            message: error.to_string(),
         })?;
 
     validate_rendered_size(&output)?;
@@ -1938,105 +1637,55 @@ fn render_json_value(
 }
 
 fn compact_json_value(value: &Value) -> String {
-    serde_json::to_string(value)
-        .unwrap_or_else(|_| "<invalid-json>".to_owned())
+    serde_json::to_string(value).unwrap_or_else(|_| "<invalid-json>".to_owned())
 }
 
-fn write_report_header(
-    output: &mut String,
-    report: &BenchmarkReport,
-) -> Result<(), ReportError> {
-    writeln!(
-        output,
-        "{}",
-        report.title
-    )
-    .expect("writing to String cannot fail");
+fn write_report_header(output: &mut String, report: &BenchmarkReport) -> Result<(), ReportError> {
+    writeln!(output, "{}", report.title).expect("writing to String cannot fail");
 
-    writeln!(
-        output,
-        "{}",
-        "=".repeat(report.title.chars().count())
-    )
-    .expect("writing to String cannot fail");
+    writeln!(output, "{}", "=".repeat(report.title.chars().count()))
+        .expect("writing to String cannot fail");
 
-    writeln!(
-        output,
-        "Benchmark: {}",
-        report.benchmark_id
-    )
-    .expect("writing to String cannot fail");
+    writeln!(output, "Benchmark: {}", report.benchmark_id).expect("writing to String cannot fail");
 
-    writeln!(
-        output,
-        "Benchmark version: {}",
-        report.benchmark_version
-    )
-    .expect("writing to String cannot fail");
+    writeln!(output, "Benchmark version: {}", report.benchmark_version)
+        .expect("writing to String cannot fail");
 
-    writeln!(
-        output,
-        "Result ID: {}",
-        report.result_id
-    )
-    .expect("writing to String cannot fail");
+    writeln!(output, "Result ID: {}", report.result_id).expect("writing to String cannot fail");
 
     writeln!(
         output,
         "Report schema: {} v{}",
-        report.schema_id,
-        report.schema_version
+        report.schema_id, report.schema_version
     )
     .expect("writing to String cannot fail");
 
     if let Some(description) = &report.description {
-        writeln!(output, "\n{}", description)
-            .expect("writing to String cannot fail");
+        writeln!(output, "\n{}", description).expect("writing to String cannot fail");
     }
 
     Ok(())
 }
 
-fn write_section_text(
-    output: &mut String,
-    section: &ReportSection,
-) -> Result<(), ReportError> {
-    writeln!(
-        output,
-        "\n{}",
-        section.title
-    )
-    .expect("writing to String cannot fail");
+fn write_section_text(output: &mut String, section: &ReportSection) -> Result<(), ReportError> {
+    writeln!(output, "\n{}", section.title).expect("writing to String cannot fail");
 
-    writeln!(
-        output,
-        "{}",
-        "-".repeat(section.title.chars().count())
-    )
-    .expect("writing to String cannot fail");
+    writeln!(output, "{}", "-".repeat(section.title.chars().count()))
+        .expect("writing to String cannot fail");
 
     if let Some(body) = &section.body {
-        writeln!(output, "{}", body)
-            .expect("writing to String cannot fail");
+        writeln!(output, "{}", body).expect("writing to String cannot fail");
     }
 
     for (key, value) in &section.data {
-        writeln!(
-            output,
-            "{}: {}",
-            key,
-            compact_json_value(value)
-        )
-        .expect("writing to String cannot fail");
+        writeln!(output, "{}: {}", key, compact_json_value(value))
+            .expect("writing to String cannot fail");
     }
 
     Ok(())
 }
 
-fn write_findings_text(
-    output: &mut String,
-    findings: &[ReportFinding],
-) -> Result<(), ReportError> {
+fn write_findings_text(output: &mut String, findings: &[ReportFinding]) -> Result<(), ReportError> {
     if findings.is_empty() {
         return Ok(());
     }
@@ -2070,8 +1719,7 @@ fn write_messages_text(
         .expect("writing to String cannot fail");
 
     for message in messages {
-        writeln!(output, "- {}", message)
-            .expect("writing to String cannot fail");
+        writeln!(output, "- {}", message).expect("writing to String cannot fail");
     }
 
     Ok(())
@@ -2123,10 +1771,7 @@ mod tests {
 
     #[test]
     fn report_schema_is_stable() {
-        assert_eq!(
-            BenchmarkReport::schema_id(),
-            BENCHMARK_REPORT_SCHEMA_ID
-        );
+        assert_eq!(BenchmarkReport::schema_id(), BENCHMARK_REPORT_SCHEMA_ID);
 
         assert_eq!(
             BenchmarkReport::schema_version(),
@@ -2150,16 +1795,10 @@ mod tests {
 
     #[test]
     fn report_from_serialized_result_is_deterministic() {
-        let first =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let first = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let second =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let second = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
         assert_eq!(first, second);
@@ -2167,98 +1806,67 @@ mod tests {
 
     #[test]
     fn report_contains_standard_sections() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
         assert_eq!(report.section_count(), 5);
 
-        assert!(
-            report
-                .sections
-                .iter()
-                .any(|section| section.id == "identity")
-        );
+        assert!(report
+            .sections
+            .iter()
+            .any(|section| section.id == "identity"));
 
-        assert!(
-            report
-                .sections
-                .iter()
-                .any(|section| section.id == "execution")
-        );
+        assert!(report
+            .sections
+            .iter()
+            .any(|section| section.id == "execution"));
 
-        assert!(
-            report
-                .sections
-                .iter()
-                .any(|section| section.id == "metrics")
-        );
+        assert!(report
+            .sections
+            .iter()
+            .any(|section| section.id == "metrics"));
 
-        assert!(
-            report
-                .sections
-                .iter()
-                .any(|section| section.id == "observations")
-        );
+        assert!(report
+            .sections
+            .iter()
+            .any(|section| section.id == "observations"));
 
-        assert!(
-            report
-                .sections
-                .iter()
-                .any(|section| section.id == "provenance")
-        );
+        assert!(report
+            .sections
+            .iter()
+            .any(|section| section.id == "provenance"));
     }
 
     #[test]
     fn json_output_is_valid_json() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let json = report
-            .to_json()
-            .expect("report should serialize");
+        let json = report.to_json().expect("report should serialize");
 
-        let parsed: Value =
-            serde_json::from_str(&json)
-                .expect("report JSON must be valid");
+        let parsed: Value = serde_json::from_str(&json).expect("report JSON must be valid");
 
         assert!(parsed.is_object());
     }
 
     #[test]
     fn pretty_json_output_is_valid_json() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let json = report
-            .to_json_pretty()
-            .expect("report should serialize");
+        let json = report.to_json_pretty().expect("report should serialize");
 
-        let parsed: Value =
-            serde_json::from_str(&json)
-                .expect("report JSON must be valid");
+        let parsed: Value = serde_json::from_str(&json).expect("report JSON must be valid");
 
         assert!(parsed.is_object());
     }
 
     #[test]
     fn text_output_contains_identity() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let text =
-            report.to_text().expect("text rendering must succeed");
+        let text = report.to_text().expect("text rendering must succeed");
 
         assert!(text.contains("quantum_volume"));
         assert!(text.contains("test-result-001"));
@@ -2266,10 +1874,7 @@ mod tests {
 
     #[test]
     fn markdown_output_contains_identity() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
         let markdown = report
@@ -2284,21 +1889,17 @@ mod tests {
     fn failed_benchmark_is_reported_without_being_execution_failure() {
         let mut value = synthetic_result_json();
 
-        value["benchmark_status"] =
-            Value::String("failed".to_owned());
+        value["benchmark_status"] = Value::String("failed".to_owned());
 
-        value["execution_status"] =
-            Value::String("completed".to_owned());
+        value["execution_status"] = Value::String("completed".to_owned());
 
-        let report =
-            BenchmarkReport::from_serialized_result(value)
-                .expect("failed benchmark remains reportable");
+        let report = BenchmarkReport::from_serialized_result(value)
+            .expect("failed benchmark remains reportable");
 
-        assert!(
-            report.findings.iter().any(|finding| {
-                finding.code == "benchmark_acceptance_failed"
-            })
-        );
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| { finding.code == "benchmark_acceptance_failed" }));
 
         assert!(!report.has_errors());
     }
@@ -2307,18 +1908,15 @@ mod tests {
     fn partial_execution_is_reported_as_warning() {
         let mut value = synthetic_result_json();
 
-        value["execution_status"] =
-            Value::String("partially_completed".to_owned());
+        value["execution_status"] = Value::String("partially_completed".to_owned());
 
-        let report =
-            BenchmarkReport::from_serialized_result(value)
-                .expect("partial result remains reportable");
+        let report = BenchmarkReport::from_serialized_result(value)
+            .expect("partial result remains reportable");
 
-        assert!(
-            report.findings.iter().any(|finding| {
-                finding.code == "execution_partial"
-            })
-        );
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| { finding.code == "execution_partial" }));
 
         assert!(report.has_warnings());
     }
@@ -2332,62 +1930,38 @@ mod tests {
 
     #[test]
     fn duplicate_sections_are_rejected() {
-        let mut report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let mut report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let section =
-            ReportSection::new("identity", "Duplicate")
-                .expect("section itself is valid");
+        let section = ReportSection::new("identity", "Duplicate").expect("section itself is valid");
 
         assert!(report.add_section(section).is_err());
     }
 
     #[test]
     fn oversized_metadata_is_rejected() {
-        let mut report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let mut report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let huge =
-            "x".repeat(MAX_REPORT_METADATA_VALUE_LENGTH + 1);
+        let huge = "x".repeat(MAX_REPORT_METADATA_VALUE_LENGTH + 1);
 
-        assert!(
-            report
-                .insert_metadata(
-                    "huge",
-                    Value::String(huge)
-                )
-                .is_err()
-        );
+        assert!(report.insert_metadata("huge", Value::String(huge)).is_err());
     }
 
     #[test]
     fn builder_produces_valid_report() {
-        let report =
-            BenchmarkReport::from_serialized_result(
-                synthetic_result_json(),
-            )
+        let report = BenchmarkReport::from_serialized_result(synthetic_result_json())
             .expect("synthetic result should produce report");
 
-        let report = BenchmarkReportBuilder {
-            report,
-        }
-        .title("Custom Quantum Report")
-        .expect("title should work")
-        .description("Production benchmark report")
-        .expect("description should work")
-        .metadata(
-            "environment",
-            Value::String("test".to_owned()),
-        )
-        .expect("metadata should work")
-        .build()
-        .expect("builder should produce valid report");
+        let report = BenchmarkReportBuilder { report }
+            .title("Custom Quantum Report")
+            .expect("title should work")
+            .description("Production benchmark report")
+            .expect("description should work")
+            .metadata("environment", Value::String("test".to_owned()))
+            .expect("metadata should work")
+            .build()
+            .expect("builder should produce valid report");
 
         assert_eq!(report.title, "Custom Quantum Report");
         assert_eq!(

@@ -444,7 +444,11 @@ impl CanonicalLimits {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> Result<(), CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: the caller supplied an invalid resource policy.
+    pub const fn validate(self) -> Result<(), CanonicalError> {
         if self.max_nodes == 0 {
             return Err(CanonicalError::InvalidLimits { field: "max_nodes" });
         }
@@ -645,6 +649,10 @@ pub fn canonicalize_value(value: Value) -> Value {
 }
 
 /// Canonicalizes a JSON value while enforcing explicit resource limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `validate` fails.
 pub fn canonicalize_value_with_limits(
     value: Value,
     limits: CanonicalLimits,
@@ -756,7 +764,7 @@ struct TraversalState {
 }
 
 impl TraversalState {
-    fn new(limits: CanonicalLimits) -> Self {
+    const fn new(limits: CanonicalLimits) -> Self {
         Self { limits, nodes: 0 }
     }
 
@@ -784,6 +792,10 @@ impl TraversalState {
 /// Converts any Serde-serializable value into a canonical JSON value.
 ///
 /// This is the main generic entry point for semantic ZQN objects.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: serde could not convert a value into JSON; or when `to_value` fails.
 pub fn to_canonical_value<T>(value: &T) -> Result<Value, CanonicalError>
 where
     T: Serialize,
@@ -796,6 +808,10 @@ where
 }
 
 /// Converts a Serde value into a canonical JSON value under explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: serde could not convert a value into JSON; or when `to_value` fails.
 pub fn to_canonical_value_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -814,6 +830,10 @@ where
 ///
 /// The resulting bytes are the canonical semantic payload used by
 /// `serialization.rs`.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; or when `to_canonical_value` fails.
 pub fn serialize_canonical<T>(value: &T) -> Result<Vec<u8>, CanonicalError>
 where
     T: Serialize,
@@ -826,6 +846,10 @@ where
 }
 
 /// Returns canonical compact JSON bytes under explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; or when `to_canonical_value_with_limits` fails.
 pub fn serialize_canonical_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -856,6 +880,10 @@ pub fn digest_bytes(bytes: &[u8]) -> [u8; DIGEST_LEN] {
 }
 
 /// Computes the SHA-256 digest of a canonical JSON value.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical` fails.
 pub fn canonical_digest<T>(value: &T) -> Result<[u8; DIGEST_LEN], CanonicalError>
 where
     T: Serialize,
@@ -865,6 +893,10 @@ where
 }
 
 /// Computes the digest of a value using explicit canonicalization limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical_with_limits` fails.
 pub fn canonical_digest_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -889,11 +921,19 @@ where
 /// 1. it is valid JSON;
 /// 2. its semantic value can be canonicalized;
 /// 3. re-encoding the canonical value produces exactly the supplied bytes.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when validation finds a violated invariant.
 pub fn validate_canonical_bytes(bytes: &[u8]) -> Result<(), CanonicalError> {
     validate_canonical_bytes_with_limits(bytes, CanonicalLimits::unbounded())
 }
 
 /// Validates canonical JSON bytes under explicit resource limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; supplied bytes are valid JSON but are not canonical ZQN JSON; or when `validate`, `from_slice`, `canonicalize_value_with_limits` or `to_vec` fails.
 pub fn validate_canonical_bytes_with_limits(
     bytes: &[u8],
     limits: CanonicalLimits,
@@ -936,6 +976,10 @@ pub fn is_canonical_bytes(bytes: &[u8]) -> bool {
 ///
 /// This does not claim mathematical equivalence of arbitrary quantum objects.
 /// It only establishes equality of their canonical serialized representation.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical` fails.
 pub fn canonical_eq<T, U>(left: &T, right: &U) -> Result<bool, CanonicalError>
 where
     T: Serialize,
@@ -952,6 +996,10 @@ where
 /// This is useful for artifact identity but should not be used as a substitute
 /// for byte comparison when cryptographic collision resistance is not an
 /// acceptable assumption for the caller.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `canonical_digest` fails.
 pub fn canonical_digest_eq<T, U>(left: &T, right: &U) -> Result<bool, CanonicalError>
 where
     T: Serialize,
@@ -1019,7 +1067,7 @@ mod tests {
             "a": [3, 2, 1]
         });
 
-        let first = canonicalize_value(value.clone());
+        let first = canonicalize_value(value);
 
         let second = canonicalize_value(first.clone());
 

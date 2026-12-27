@@ -9,24 +9,26 @@
 //!
 //! These tests verify that execution migration:
 //!
-//!     - remains provider-independent;
-//!     - does not invent quantum-resource identities;
-//!     - never transfers an arbitrary unknown quantum state;
-//!     - validates policy before execution;
-//!     - validates checkpoints before execution;
-//!     - validates destination capabilities before execution;
-//!     - respects authorization;
-//!     - respects cancellation;
-//!     - delegates execution to an injected executor;
-//!     - delegates normalization to an injected adapter;
-//!     - requires verification before acceptance;
-//!     - distinguishes accepted, degraded, rejected, failed and escalated
-//!       outcomes;
-//!     - preserves provenance;
-//!     - remains deterministic when deterministic dependencies are supplied;
-//!     - introduces no machine-size ceiling;
-//!     - contains no hidden retry loop;
-//!     - contains no provider-specific assumptions.
+//! ```text
+//! - remains provider-independent;
+//! - does not invent quantum-resource identities;
+//! - never transfers an arbitrary unknown quantum state;
+//! - validates policy before execution;
+//! - validates checkpoints before execution;
+//! - validates destination capabilities before execution;
+//! - respects authorization;
+//! - respects cancellation;
+//! - delegates execution to an injected executor;
+//! - delegates normalization to an injected adapter;
+//! - requires verification before acceptance;
+//! - distinguishes accepted, degraded, rejected, failed and escalated
+//!   outcomes;
+//! - preserves provenance;
+//! - remains deterministic when deterministic dependencies are supplied;
+//! - introduces no machine-size ceiling;
+//! - contains no hidden retry loop;
+//! - contains no provider-specific assumptions.
+//! ```
 //!
 //! The tests intentionally use deterministic in-memory implementations.
 //! No real QPU, simulator, provider SDK, network connection, credential,
@@ -41,15 +43,17 @@
 //!
 //! The migration subsystem must not introduce:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_LOGICAL_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     MAX_PROVIDERS
-//!     MAX_RETRIES
-//!     MAX_MIGRATIONS
-//!     MAX_OPERATIONS
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_LOGICAL_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! MAX_PROVIDERS
+//! MAX_RETRIES
+//! MAX_MIGRATIONS
+//! MAX_OPERATIONS
+//! ```
 //!
 //! Any finite value in this file is deterministic test data only.
 //!
@@ -67,7 +71,9 @@
 //! If future migration tests need explicit quantum-resource identity, they must
 //! use the canonical types owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! No migration-local quantum identity is permitted.
 //!
@@ -75,10 +81,12 @@
 //! RUST CONTRACT
 //! -----------------------------------------------------------------------------
 //!
-//!     Rust 1.97 / 1.97.1
-//!     Rust 2021
-//!     stable Rust
-//!     no unsafe code
+//! ```text
+//! Rust 1.97 / 1.97.1
+//! Rust 2021
+//! stable Rust
+//! no unsafe code
+//! ```
 //!
 //! ============================================================================
 

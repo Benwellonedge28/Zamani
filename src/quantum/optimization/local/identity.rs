@@ -816,7 +816,7 @@ mod tests {
 
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;

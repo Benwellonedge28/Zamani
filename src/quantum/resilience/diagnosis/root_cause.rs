@@ -26,27 +26,29 @@
 //!
 //! The responsibility boundary is:
 //!
-//!     detection
-//!         |
-//!         v
-//!     root_cause
-//!         |
-//!         +----> causal hypotheses
-//!         |
-//!         v
-//!     localization / correlation / confidence
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         v
-//!     adaptation / recovery
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! detection
+//!     |
+//!     v
+//! root_cause
+//!     |
+//!     +----> causal hypotheses
+//!     |
+//!     v
+//! localization / correlation / confidence
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     v
+//! adaptation / recovery
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! =============================================================================
 //! Integration contract
@@ -54,45 +56,51 @@
 //!
 //! This module consumes:
 //!
-//!     crate::quantum::resilience::detection::detector
-//!     crate::quantum::resilience::diagnosis::diagnostician
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::detection::detector
+//! crate::quantum::resilience::diagnosis::diagnostician
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! It integrates into the existing diagnostician through:
 //!
-//!     DiagnosisContributor
+//! ```text
+//! DiagnosisContributor
+//! ```
 //!
 //! Therefore `Diagnostician` does not need to know the concrete root-cause
 //! implementation.
 //!
 //! Existing responsibilities remain elsewhere:
 //!
-//!     quantum::zqn
-//!         canonical quantum fault/noise semantics
+//! ```text
+//! quantum::zqn
+//!     canonical quantum fault/noise semantics
 //!
-//!     quantum::ir::qubit
-//!         canonical QubitId / PhysicalQubitId
+//! quantum::ir::qubit
+//!     canonical QubitId / PhysicalQubitId
 //!
-//!     diagnosis/localization.rs
-//!         resource localization
+//! diagnosis/localization.rs
+//!     resource localization
 //!
-//!     diagnosis/correlation.rs
-//!         generalized evidence correlation
+//! diagnosis/correlation.rs
+//!     generalized evidence correlation
 //!
-//!     diagnosis/confidence.rs
-//!         higher-level confidence interpretation
+//! diagnosis/confidence.rs
+//!     higher-level confidence interpretation
 //!
-//!     policy/
-//!         permitted actions and thresholds
+//! policy/
+//!     permitted actions and thresholds
 //!
-//!     planning/
-//!         recovery/adaptation plan generation
+//! planning/
+//!     recovery/adaptation plan generation
 //!
-//!     recovery/
-//!         recovery execution
+//! recovery/
+//!     recovery execution
 //!
-//!     verification/
-//!         post-recovery correctness verification
+//! verification/
+//!     post-recovery correctness verification
+//! ```
 //!
 //! =============================================================================
 //! Canonical quantum identity
@@ -105,14 +113,18 @@
 //!
 //! When localization information becomes available, localization.rs MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! directly.
 //!
 //! This separation is necessary because:
 //!
-//!     logical identity != physical identity != fault identity
+//! ```text
+//! logical identity != physical identity != fault identity
+//! ```
 //!
 //! =============================================================================
 //! ZQN ownership
@@ -122,13 +134,15 @@
 //!
 //! This file does not define:
 //!
-//!     Leakage
-//!     Erasure
-//!     Loss
-//!     CorrelatedFault
-//!     PauliFault
-//!     NoiseChannel
-//!     FaultLocation
+//! ```text
+//! Leakage
+//! Erasure
+//! Loss
+//! CorrelatedFault
+//! PauliFault
+//! NoiseChannel
+//! FaultLocation
+//! ```
 //!
 //! as replacement resilience types.
 //!
@@ -143,13 +157,15 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_FAULTS
-//!     MAX_SIGNALS
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_DETECTORS
-//!     RETRY_COUNT
+//! ```text
+//! MAX_QUBITS
+//! MAX_FAULTS
+//! MAX_SIGNALS
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_DETECTORS
+//! RETRY_COUNT
+//! ```
 //!
 //! Root-cause processing is based on dynamically sized collections supplied by
 //! the caller.
@@ -157,7 +173,9 @@
 //! The implementation does not perform an all-pairs comparison of signals.
 //! Classification grouping is:
 //!
-//!     O(S log S)
+//! ```text
+//! O(S log S)
+//! ```
 //!
 //! where S is the number of unique actionable detection signals supplied to
 //! this contributor.
@@ -197,11 +215,15 @@
 //!
 //! Therefore the built-in rules deliberately emit:
 //!
-//!     CausalRelation::Correlated
+//! ```text
+//! CausalRelation::Correlated
+//! ```
 //!
 //! rather than:
 //!
-//!     CausalRelation::Direct
+//! ```text
+//! CausalRelation::Direct
+//! ```
 //!
 //! unless a future explicitly registered causal rule proves a stronger
 //! relationship.

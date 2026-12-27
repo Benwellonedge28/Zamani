@@ -2,23 +2,27 @@
 //!
 //! This file is the dedicated lexical conformance/security suite for:
 //!
-//!     src/quantum/frontend/formats/openqasm/lexer.rs
+//! ```text
+//! src/quantum/frontend/formats/openqasm/lexer.rs
+//! ```
 //!
 //! Architectural position:
 //!
-//!     untrusted source
-//!          │
-//!          ▼
-//!     OpenQasmLexer
-//!          │
-//!          ▼
-//!     Token stream
-//!          │
-//!          ▼
-//!     parser.rs
-//!          │
-//!          ▼
-//!     OpenQASM AST
+//! ```text
+//! untrusted source
+//!      │
+//!      ▼
+//! OpenQasmLexer
+//!      │
+//!      ▼
+//! Token stream
+//!      │
+//!      ▼
+//! parser.rs
+//!      │
+//!      ▼
+//! OpenQASM AST
+//! ```
 //!
 //! These tests intentionally test the lexer as a public production boundary.
 //! They do not test parser behavior, semantic validation, lowering, Quantum
@@ -1315,7 +1319,7 @@ fn compound_assignment_classification_is_complete() {
 // =============================================================================
 
 #[test]
-fn_keyword_table_is_case_sensitive_and_does_not_reserve_pi_or_euler() {
+fn keyword_table_is_case_sensitive_and_does_not_reserve_pi_or_euler() {
     assert_eq!(
         TokenKind::keyword("OPENQASM"),
         Some(TokenKind::KwOpenQasm)

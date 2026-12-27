@@ -669,19 +669,13 @@ impl TimePoint {
     /// checked arithmetic callers.
     #[must_use]
     pub const fn saturating_add_duration(self, duration: Duration) -> Self {
-        Self::from_attoseconds(
-            self.attoseconds
-                .saturating_add(duration.attoseconds()),
-        )
+        Self::from_attoseconds(self.attoseconds.saturating_add(duration.attoseconds()))
     }
 
     /// Subtracts a duration and saturates at the semantic origin.
     #[must_use]
     pub const fn saturating_sub_duration(self, duration: Duration) -> Self {
-        Self::from_attoseconds(
-            self.attoseconds
-                .saturating_sub(duration.attoseconds()),
-        )
+        Self::from_attoseconds(self.attoseconds.saturating_sub(duration.attoseconds()))
     }
 
     /// Returns a canonical `(numerator, denominator)` representation in
@@ -694,21 +688,13 @@ impl TimePoint {
     /// ```
     #[must_use]
     pub const fn seconds_ratio(self) -> (u128, u128) {
-        (
-            self.attoseconds,
-            super::ATTOSECONDS_PER_SECOND,
-        )
+        (self.attoseconds, super::ATTOSECONDS_PER_SECOND)
     }
 }
 
 impl fmt::Display for TimePoint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write_attosecond_decimal(
-            f,
-            self.attoseconds,
-            false,
-            super::ATTOSECONDS_PER_SECOND,
-        )
+        write_attosecond_decimal(f, self.attoseconds, false, super::ATTOSECONDS_PER_SECOND)
     }
 }
 
@@ -915,18 +901,11 @@ impl TimeOffset {
             }
 
             (TimeOffsetSign::Positive, TimeOffsetSign::Negative) => {
-                Ok(Self::subtract_magnitudes(
-                    self.magnitude,
-                    rhs.magnitude,
-                ))
+                Ok(Self::subtract_magnitudes(self.magnitude, rhs.magnitude))
             }
 
             (TimeOffsetSign::Negative, TimeOffsetSign::Positive) => {
-                Ok(Self::subtract_magnitudes(
-                    rhs.magnitude,
-                    self.magnitude,
-                )
-                .negated())
+                Ok(Self::subtract_magnitudes(rhs.magnitude, self.magnitude).negated())
             }
         }
     }
@@ -1023,17 +1002,11 @@ impl Ord for TimeOffset {
 
             (TimeOffsetSign::Negative, _) => std::cmp::Ordering::Less,
 
-            (TimeOffsetSign::Zero, TimeOffsetSign::Negative) => {
-                std::cmp::Ordering::Greater
-            }
+            (TimeOffsetSign::Zero, TimeOffsetSign::Negative) => std::cmp::Ordering::Greater,
 
-            (TimeOffsetSign::Zero, TimeOffsetSign::Zero) => {
-                std::cmp::Ordering::Equal
-            }
+            (TimeOffsetSign::Zero, TimeOffsetSign::Zero) => std::cmp::Ordering::Equal,
 
-            (TimeOffsetSign::Zero, TimeOffsetSign::Positive) => {
-                std::cmp::Ordering::Less
-            }
+            (TimeOffsetSign::Zero, TimeOffsetSign::Positive) => std::cmp::Ordering::Less,
 
             (TimeOffsetSign::Positive, TimeOffsetSign::Positive) => {
                 self.magnitude.cmp(&other.magnitude)
@@ -1055,21 +1028,11 @@ impl fmt::Display for TimeOffset {
         match self.sign {
             TimeOffsetSign::Negative => {
                 f.write_str("-")?;
-                write_attosecond_decimal(
-                    f,
-                    self.magnitude,
-                    true,
-                    super::ATTOSECONDS_PER_SECOND,
-                )
+                write_attosecond_decimal(f, self.magnitude, true, super::ATTOSECONDS_PER_SECOND)
             }
 
             TimeOffsetSign::Zero | TimeOffsetSign::Positive => {
-                write_attosecond_decimal(
-                    f,
-                    self.magnitude,
-                    false,
-                    super::ATTOSECONDS_PER_SECOND,
-                )
+                write_attosecond_decimal(f, self.magnitude, false, super::ATTOSECONDS_PER_SECOND)
             }
         }
     }
@@ -1245,9 +1208,10 @@ fn split_number_and_unit(text: &str) -> TimingResult<(&str, &str)> {
         });
     }
 
-    if unit.chars().any(|character| {
-        !character.is_alphabetic() && character != 'µ' && character != 'μ'
-    }) {
+    if unit
+        .chars()
+        .any(|character| !character.is_alphabetic() && character != 'µ' && character != 'μ')
+    {
         return Err(TimingError::InvalidLiteral {
             literal: text.to_owned(),
         });
@@ -1380,18 +1344,15 @@ mod tests {
     #[test]
     fn creates_exact_fractional_point() {
         let point =
-            TimePoint::from_decimal("20.5", TimeUnit::Nanosecond)
-                .expect("20.5ns should be exact");
+            TimePoint::from_decimal("20.5", TimeUnit::Nanosecond).expect("20.5ns should be exact");
 
         assert_eq!(point.attoseconds(), 20_500_000_000);
     }
 
     #[test]
     fn duration_between_points_is_exact() {
-        let start =
-            TimePoint::nanoseconds(20).expect("valid start");
-        let end =
-            TimePoint::nanoseconds(45).expect("valid end");
+        let start = TimePoint::nanoseconds(20).expect("valid start");
+        let end = TimePoint::nanoseconds(45).expect("valid end");
 
         let duration = end
             .duration_since(start)
@@ -1402,10 +1363,8 @@ mod tests {
 
     #[test]
     fn reversed_duration_is_rejected() {
-        let start =
-            TimePoint::nanoseconds(45).expect("valid start");
-        let end =
-            TimePoint::nanoseconds(20).expect("valid end");
+        let start = TimePoint::nanoseconds(45).expect("valid start");
+        let end = TimePoint::nanoseconds(20).expect("valid end");
 
         assert_eq!(
             end.duration_since(start),
@@ -1415,10 +1374,8 @@ mod tests {
 
     #[test]
     fn offset_preserves_direction() {
-        let start =
-            TimePoint::nanoseconds(45).expect("valid start");
-        let end =
-            TimePoint::nanoseconds(20).expect("valid end");
+        let start = TimePoint::nanoseconds(45).expect("valid start");
+        let end = TimePoint::nanoseconds(20).expect("valid end");
 
         let offset = end
             .offset_from(start)
@@ -1430,10 +1387,8 @@ mod tests {
 
     #[test]
     fn positive_offset_is_correct() {
-        let start =
-            TimePoint::nanoseconds(20).expect("valid start");
-        let end =
-            TimePoint::nanoseconds(45).expect("valid end");
+        let start = TimePoint::nanoseconds(20).expect("valid start");
+        let end = TimePoint::nanoseconds(45).expect("valid end");
 
         let offset = end
             .offset_from(start)
@@ -1445,10 +1400,8 @@ mod tests {
 
     #[test]
     fn adding_duration_is_checked() {
-        let point =
-            TimePoint::nanoseconds(20).expect("valid point");
-        let duration =
-            Duration::nanoseconds(5).expect("valid duration");
+        let point = TimePoint::nanoseconds(20).expect("valid point");
+        let duration = Duration::nanoseconds(5).expect("valid duration");
 
         let result = point
             .checked_add_duration(duration)
@@ -1459,10 +1412,8 @@ mod tests {
 
     #[test]
     fn subtracting_duration_cannot_go_negative() {
-        let point =
-            TimePoint::nanoseconds(20).expect("valid point");
-        let duration =
-            Duration::nanoseconds(25).expect("valid duration");
+        let point = TimePoint::nanoseconds(20).expect("valid point");
+        let duration = Duration::nanoseconds(25).expect("valid duration");
 
         assert_eq!(
             point.checked_sub_duration(duration),
@@ -1472,8 +1423,7 @@ mod tests {
 
     #[test]
     fn signed_offset_can_move_backwards() {
-        let point =
-            TimePoint::nanoseconds(50).expect("valid point");
+        let point = TimePoint::nanoseconds(50).expect("valid point");
 
         let offset = TimeOffset::negative(20_000_000_000);
 
@@ -1486,8 +1436,7 @@ mod tests {
 
     #[test]
     fn negative_offset_cannot_cross_origin() {
-        let point =
-            TimePoint::nanoseconds(10).expect("valid point");
+        let point = TimePoint::nanoseconds(10).expect("valid point");
 
         let offset = TimeOffset::negative(20_000_000_000);
 
@@ -1511,35 +1460,25 @@ mod tests {
 
     #[test]
     fn offset_ordering_is_mathematical() {
-        assert!(
-            TimeOffset::negative(10) < TimeOffset::ZERO
-        );
+        assert!(TimeOffset::negative(10) < TimeOffset::ZERO);
 
-        assert!(
-            TimeOffset::ZERO < TimeOffset::positive(10)
-        );
+        assert!(TimeOffset::ZERO < TimeOffset::positive(10));
 
-        assert!(
-            TimeOffset::negative(20) < TimeOffset::negative(10)
-        );
+        assert!(TimeOffset::negative(20) < TimeOffset::negative(10));
 
-        assert!(
-            TimeOffset::positive(10) < TimeOffset::positive(20)
-        );
+        assert!(TimeOffset::positive(10) < TimeOffset::positive(20));
     }
 
     #[test]
     fn parses_time_point() {
-        let point: TimePoint =
-            "20ns".parse().expect("20ns should parse");
+        let point: TimePoint = "20ns".parse().expect("20ns should parse");
 
         assert_eq!(point.attoseconds(), 20_000_000_000);
     }
 
     #[test]
     fn parses_fractional_time_point() {
-        let point: TimePoint =
-            "0.5s".parse().expect("0.5s should parse");
+        let point: TimePoint = "0.5s".parse().expect("0.5s should parse");
 
         assert_eq!(
             point.attoseconds(),
@@ -1549,8 +1488,7 @@ mod tests {
 
     #[test]
     fn parses_negative_offset() {
-        let offset: TimeOffset =
-            "-20ns".parse().expect("-20ns should parse");
+        let offset: TimeOffset = "-20ns".parse().expect("-20ns should parse");
 
         assert!(offset.is_negative());
         assert_eq!(offset.magnitude(), 20_000_000_000);
@@ -1574,17 +1512,12 @@ mod tests {
     fn rejects_unknown_unit() {
         let result: TimingResult<TimePoint> = "20cycles".parse();
 
-        assert!(matches!(
-            result,
-            Err(TimingError::UnknownUnit { .. })
-        ));
+        assert!(matches!(result, Err(TimingError::UnknownUnit { .. })));
     }
 
     #[test]
     fn display_is_deterministic() {
-        let point =
-            TimePoint::from_decimal("0.5", TimeUnit::Second)
-                .expect("0.5s should be valid");
+        let point = TimePoint::from_decimal("0.5", TimeUnit::Second).expect("0.5s should be valid");
 
         assert_eq!(point.to_string(), "0.5s");
     }
@@ -1622,8 +1555,7 @@ mod tests {
 
     #[test]
     fn subtracting_equal_points_produces_zero_offset() {
-        let point =
-            TimePoint::nanoseconds(20).expect("valid point");
+        let point = TimePoint::nanoseconds(20).expect("valid point");
 
         let offset = point
             .offset_from(point)
@@ -1634,8 +1566,7 @@ mod tests {
 
     #[test]
     fn positive_offset_can_be_applied() {
-        let point =
-            TimePoint::nanoseconds(20).expect("valid point");
+        let point = TimePoint::nanoseconds(20).expect("valid point");
 
         let offset = TimeOffset::positive(5_000_000_000);
 
@@ -1648,8 +1579,7 @@ mod tests {
 
     #[test]
     fn negative_offset_can_be_subtracted() {
-        let point =
-            TimePoint::nanoseconds(20).expect("valid point");
+        let point = TimePoint::nanoseconds(20).expect("valid point");
 
         let offset = TimeOffset::positive(5_000_000_000);
 
@@ -1662,10 +1592,8 @@ mod tests {
 
     #[test]
     fn time_point_ordering_is_absolute() {
-        let a =
-            TimePoint::nanoseconds(10).expect("valid point");
-        let b =
-            TimePoint::nanoseconds(20).expect("valid point");
+        let a = TimePoint::nanoseconds(10).expect("valid point");
+        let b = TimePoint::nanoseconds(20).expect("valid point");
 
         assert!(a < b);
         assert!(b > a);
@@ -1673,26 +1601,19 @@ mod tests {
 
     #[test]
     fn seconds_ratio_is_exact() {
-        let point =
-            TimePoint::seconds(2).expect("valid point");
+        let point = TimePoint::seconds(2).expect("valid point");
 
         let (numerator, denominator) = point.seconds_ratio();
 
         assert_eq!(numerator, 2 * super::super::ATTOSECONDS_PER_SECOND);
-        assert_eq!(
-            denominator,
-            super::super::ATTOSECONDS_PER_SECOND
-        );
+        assert_eq!(denominator, super::super::ATTOSECONDS_PER_SECOND);
     }
 
     #[test]
     fn offset_to_duration_rejects_negative() {
         let offset = TimeOffset::negative(10);
 
-        assert_eq!(
-            offset.to_duration(),
-            Err(TimingError::NegativeDuration)
-        );
+        assert_eq!(offset.to_duration(), Err(TimingError::NegativeDuration));
     }
 
     #[test]

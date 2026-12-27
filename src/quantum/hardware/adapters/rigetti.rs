@@ -5,7 +5,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/hardware/adapters/rigetti.rs
+//! ```text
+//! src/quantum/hardware/adapters/rigetti.rs
+//! ```
 //!
 //! # Responsibility
 //!

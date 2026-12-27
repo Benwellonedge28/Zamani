@@ -31,11 +31,13 @@
 //!     quantum::resilience::limits::limits
 //!         -> limit semantics
 //!
-//!     quantum::resilience::limits::resource
-//!         -> resource semantics
+//! ```text
+//! quantum::resilience::limits::resource
+//!     -> resource semantics
 //!
-//!     quantum::resilience::limits::validation
-//!         -> validation semantics
+//! quantum::resilience::limits::validation
+//!     -> validation semantics
+//! ```
 //!
 //! The parent module is:
 //
@@ -65,11 +67,15 @@
 //!
 //! "Unlimited" means:
 //!
-//!     this resilience layer imposes no finite limit.
+//! ```text
+//! this resilience layer imposes no finite limit.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     physically infinite resources.
+//! ```text
+//! physically infinite resources.
+//! ```
 //!
 //! The effective executable workload is determined by the intersection of:
 //
@@ -165,14 +171,16 @@
 //!     QubitId
 //!         = semantic logical identity
 //!
-//!     PhysicalQubitId
-//!         = physical-target identity
+//! ```text
+//! PhysicalQubitId
+//!     = physical-target identity
 //!
-//!     resource quantity
-//!         = amount of capacity/demand
+//! resource quantity
+//!     = amount of capacity/demand
 //!
-//!     hardware capability
-//!         = what a particular target actually provides
+//! hardware capability
+//!     = what a particular target actually provides
+//! ```
 //!
 //! No `ResilienceQubitId`, `LogicalQubitId`, or `PhysicalQubit` replacement
 //! may be introduced here.
@@ -185,8 +193,10 @@
 //!
 //! Supported compiler baseline:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! ```
 //!
 //! The complete resilience subsystem is required to remain safe Rust.
 //!
@@ -233,11 +243,13 @@
 //!     limits
 //!         foundational constraint semantics
 //!
-//!     resource
-//!         demand/availability semantics built around constraints
+//! ```text
+//! resource
+//!     demand/availability semantics built around constraints
 //!
-//!     validation
-//!         validation built around both
+//! validation
+//!     validation built around both
+//! ```
 //!
 //! The declarations are intentionally explicit rather than using generated
 //! module discovery or macro-based registration.
@@ -423,6 +435,7 @@
 ///
 /// It does not know anything about a particular QPU, provider or recovery
 /// algorithm.
+#[cfg(feature = "full")]
 pub mod limits;
 
 /// Provider-independent resource demand and availability semantics.
@@ -437,6 +450,7 @@ pub mod limits;
 ///
 /// It consumes canonical quantum identities from `quantum::ir::qubit` when a
 /// quantum resource must be identified.
+#[cfg(feature = "full")]
 pub mod resource;
 
 /// Deterministic resource validation.
@@ -449,6 +463,7 @@ pub mod resource;
 ///
 /// It does not perform hardware discovery, routing, scheduling, optimization,
 /// QEC, recovery or I/O.
+#[cfg(feature = "full")]
 pub mod validation;
 
 // ============================================================================
@@ -463,6 +478,7 @@ pub mod validation;
 // Avoiding `pub use limits::*` is deliberate: future additions to child
 // modules must not accidentally become part of the root resilience-limits API.
 
+#[cfg(feature = "full")]
 pub use limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 
 // ============================================================================
@@ -474,15 +490,16 @@ pub use limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 // It is useful for consumers such as:
 //
 //     planning::feasibility
-///     policy::budgets
-///     recovery::*
-///     telemetry::*
-///
-/// Specialized resource/validation types should continue to be imported from
-/// their owning modules rather than flattened here.
+//     policy::budgets
+//     recovery::*
+//     telemetry::*
+//
+// Specialized resource/validation types should continue to be imported from
+// their owning modules rather than flattened here.
 
 /// Minimal stable import surface for common resilience-limit operations.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{Limit, LimitSet, LimitViolation, ResourceKind};
 }
 

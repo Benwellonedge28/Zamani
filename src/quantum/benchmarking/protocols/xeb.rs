@@ -123,7 +123,7 @@
 #![deny(unsafe_code)]
 
 use rand::rngs::StdRng;
-use rand::{Rng, SeedableRng};
+use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -295,13 +295,14 @@ pub enum XebError {
 }
 
 impl fmt::Display for XebError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubitCount { value } => {
-                write!(
-                    f,
-                    "XEB qubit count must be greater than zero, got {value}"
-                )
+                write!(f, "XEB qubit count must be greater than zero, got {value}")
             }
 
             Self::InvalidCircuitCount { value } => {
@@ -329,44 +330,23 @@ impl fmt::Display for XebError {
                 write!(f, "XEB seed configuration is invalid")
             }
 
-            Self::CircuitLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    f,
-                    "XEB circuit count {requested} exceeds maximum {maximum}"
-                )
+            Self::CircuitLimitExceeded { requested, maximum } => {
+                write!(f, "XEB circuit count {requested} exceeds maximum {maximum}")
             }
 
-            Self::ShotsPerCircuitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ShotsPerCircuitLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "XEB shots per circuit {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::TotalShotsLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    f,
-                    "XEB total shots {requested} exceeds maximum {maximum}"
-                )
+            Self::TotalShotsLimitExceeded { requested, maximum } => {
+                write!(f, "XEB total shots {requested} exceeds maximum {maximum}")
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    f,
-                    "XEB qubit count {requested} exceeds maximum {maximum}"
-                )
+            Self::QubitLimitExceeded { requested, maximum } => {
+                write!(f, "XEB qubit count {requested} exceeds maximum {maximum}")
             }
 
             Self::ArithmeticOverflow { operation } => {
@@ -409,10 +389,7 @@ impl fmt::Display for XebError {
                 write!(f, "XEB requires at least one observed sample")
             }
 
-            Self::InvalidObservedShotCount {
-                bitstring,
-                shots,
-            } => {
+            Self::InvalidObservedShotCount { bitstring, shots } => {
                 write!(
                     f,
                     "observed output '{bitstring}' has invalid shot count {shots}"
@@ -454,17 +431,11 @@ impl fmt::Display for XebError {
             }
 
             Self::NonFiniteStatistic { statistic, value } => {
-                write!(
-                    f,
-                    "XEB statistic '{statistic}' is non-finite: {value}"
-                )
+                write!(f, "XEB statistic '{statistic}' is non-finite: {value}")
             }
 
             Self::InvalidInterval { lower, upper } => {
-                write!(
-                    f,
-                    "invalid XEB confidence interval [{lower}, {upper}]"
-                )
+                write!(f, "invalid XEB confidence interval [{lower}, {upper}]")
             }
 
             Self::UnsupportedIdealModel { reason } => {
@@ -562,10 +533,7 @@ pub struct XebIdealModel {
 
 impl XebIdealModel {
     /// Creates metadata for a complete exact ideal distribution.
-    pub fn exact(
-        source: impl Into<String>,
-        algorithm_version: impl Into<String>,
-    ) -> Self {
+    pub fn exact(source: impl Into<String>, algorithm_version: impl Into<String>) -> Self {
         Self {
             kind: IdealModelKind::Exact,
             source: source.into(),
@@ -576,6 +544,10 @@ impl XebIdealModel {
     }
 
     /// Creates metadata for an approximate reference distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate_unit_probability` fails.
     pub fn approximate(
         source: impl Into<String>,
         algorithm_version: impl Into<String>,
@@ -593,6 +565,10 @@ impl XebIdealModel {
     }
 
     /// Creates metadata for a partial reference distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate_unit_probability` fails.
     pub fn partial(
         source: impl Into<String>,
         algorithm_version: impl Into<String>,
@@ -610,6 +586,10 @@ impl XebIdealModel {
     }
 
     /// Validates model metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate_unit_probability` fails.
     pub fn validate(&self) -> Result<(), XebError> {
         if self.source.trim().is_empty() {
             return Err(XebError::UnsupportedIdealModel {
@@ -623,20 +603,13 @@ impl XebIdealModel {
             });
         }
 
-        validate_unit_probability(
-            self.covered_probability,
-            "ideal coverage",
-        )?;
+        validate_unit_probability(self.covered_probability, "ideal coverage")?;
 
         if self.kind.is_exact()
-            && (!self.complete
-                || (self.covered_probability - 1.0).abs()
-                    > DISTRIBUTION_TOLERANCE)
+            && (!self.complete || (self.covered_probability - 1.0).abs() > DISTRIBUTION_TOLERANCE)
         {
             return Err(XebError::UnsupportedIdealModel {
-                reason:
-                    "an exact ideal model must be complete and cover probability 1"
-                        .into(),
+                reason: "an exact ideal model must be complete and cover probability 1".into(),
             });
         }
 
@@ -701,6 +674,10 @@ impl Default for XebConfig {
 
 impl XebConfig {
     /// Creates a validated XEB configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate` fails.
     pub fn new(
         num_qubits: usize,
         circuits: usize,
@@ -721,6 +698,10 @@ impl XebConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), XebError> {
         if self.num_qubits == 0 {
             return Err(XebError::InvalidQubitCount {
@@ -740,9 +721,9 @@ impl XebConfig {
             });
         }
 
-        if !self.confidence_level.is_finite()
-            || !(0.0 < self.confidence_level
-                && self.confidence_level < 1.0)
+        if !(self.confidence_level.is_finite()
+            && 0.0 < self.confidence_level
+            && self.confidence_level < 1.0)
         {
             return Err(XebError::InvalidConfidenceLevel {
                 value: self.confidence_level,
@@ -788,9 +769,8 @@ impl XebConfig {
 
     /// Returns the configured total shot count.
     #[must_use]
-    pub fn total_shots(&self) -> u64 {
-        (self.circuits as u64)
-            .saturating_mul(self.shots_per_circuit)
+    pub const fn total_shots(&self) -> u64 {
+        (self.circuits as u64).saturating_mul(self.shots_per_circuit)
     }
 }
 
@@ -813,14 +793,12 @@ pub struct XebCircuitMetadata {
 }
 
 impl XebCircuitMetadata {
-    pub fn validate(
-        &self,
-        expected_qubits: usize,
-    ) -> Result<(), XebError> {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when validation finds a violated invariant.
+    pub fn validate(&self, expected_qubits: usize) -> Result<(), XebError> {
         if self.circuit_id.trim().is_empty() {
-            return Err(XebError::Generation(
-                "circuit_id must not be empty".into(),
-            ));
+            return Err(XebError::Generation("circuit_id must not be empty".into()));
         }
 
         if self.num_qubits != expected_qubits {
@@ -842,20 +820,17 @@ pub struct XebObservedSample {
 }
 
 impl XebObservedSample {
-    pub fn new(
-        bitstring: impl Into<String>,
-        shots: u64,
-    ) -> Self {
+    pub fn new(bitstring: impl Into<String>, shots: u64) -> Self {
         Self {
             bitstring: bitstring.into(),
             shots,
         }
     }
 
-    pub fn validate(
-        &self,
-        num_qubits: usize,
-    ) -> Result<(), XebError> {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate_bitstring` fails.
+    pub fn validate(&self, num_qubits: usize) -> Result<(), XebError> {
         validate_bitstring(&self.bitstring, num_qubits)?;
 
         if self.shots == 0 {
@@ -870,7 +845,7 @@ impl XebObservedSample {
 }
 
 /// Normalized observations from one executed circuit.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XebCircuitExecution {
     pub circuit: XebCircuitMetadata,
     pub samples: Vec<XebObservedSample>,
@@ -878,6 +853,9 @@ pub struct XebCircuitExecution {
 }
 
 impl XebCircuitExecution {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `checked_sample_total` fails.
     pub fn new(
         circuit: XebCircuitMetadata,
         samples: Vec<XebObservedSample>,
@@ -891,6 +869,9 @@ impl XebCircuitExecution {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate` or `checked_sample_total` fails.
     pub fn validate(
         &self,
         expected_qubits: usize,
@@ -917,10 +898,7 @@ impl XebCircuitExecution {
 
         if let Some(expected) = expected_shots {
             if actual != expected {
-                return Err(XebError::ObservedShotsMismatch {
-                    expected,
-                    actual,
-                });
+                return Err(XebError::ObservedShotsMismatch { expected, actual });
             }
         }
 
@@ -929,16 +907,16 @@ impl XebCircuitExecution {
 }
 
 /// Complete normalized execution set for an XEB experiment.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XebExecution {
     pub circuits: Vec<XebCircuitExecution>,
 }
 
 impl XebExecution {
-    pub fn validate(
-        &self,
-        config: &XebConfig,
-    ) -> Result<(), XebError> {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate` or `total_shots` fails.
+    pub fn validate(&self, config: &XebConfig) -> Result<(), XebError> {
         if self.circuits.len() != config.circuits {
             return Err(XebError::CircuitCountMismatch {
                 expected: config.circuits,
@@ -947,10 +925,7 @@ impl XebExecution {
         }
 
         for circuit in &self.circuits {
-            circuit.validate(
-                config.num_qubits,
-                Some(config.shots_per_circuit),
-            )?;
+            circuit.validate(config.num_qubits, Some(config.shots_per_circuit))?;
         }
 
         let total = self.total_shots()?;
@@ -965,17 +940,16 @@ impl XebExecution {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when the input violates this function's preconditions.
     pub fn total_shots(&self) -> Result<u64, XebError> {
-        self.circuits.iter().try_fold(
-            0_u64,
-            |acc, circuit| {
-                acc.checked_add(circuit.total_shots).ok_or(
-                    XebError::ArithmeticOverflow {
-                        operation: "execution total shots",
-                    },
-                )
-            },
-        )
+        self.circuits.iter().try_fold(0_u64, |acc, circuit| {
+            acc.checked_add(circuit.total_shots)
+                .ok_or(XebError::ArithmeticOverflow {
+                    operation: "execution total shots",
+                })
+        })
     }
 }
 
@@ -990,6 +964,9 @@ impl XebExecution {
 pub trait XebCircuitGenerator {
     type Circuit;
 
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when the input violates this function's preconditions.
     fn generate(
         &mut self,
         config: &XebConfig,
@@ -1000,11 +977,10 @@ pub trait XebCircuitGenerator {
 
 /// Executes one generated circuit and returns normalized sampled outputs.
 pub trait XebExecutor<C> {
-    fn execute(
-        &mut self,
-        circuit: &C,
-        shots: u64,
-    ) -> Result<Vec<XebObservedSample>, XebError>;
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when the input violates this function's preconditions.
+    fn execute(&mut self, circuit: &C, shots: u64) -> Result<Vec<XebObservedSample>, XebError>;
 }
 
 // =============================================================================
@@ -1036,15 +1012,7 @@ pub struct XebCircuitResult {
 }
 
 /// Confidence interval method used for the aggregate XEB score.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum XebIntervalMethod {
     /// Normal approximation over per-circuit XEB estimates.
@@ -1064,16 +1032,15 @@ pub struct XebInterval {
 }
 
 impl XebInterval {
-    pub fn validate(
-        &self,
-        expected_confidence: f64,
-    ) -> Result<(), XebError> {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when validation finds a violated invariant.
+    pub fn validate(&self, expected_confidence: f64) -> Result<(), XebError> {
         if !self.lower.is_finite()
             || !self.upper.is_finite()
             || self.lower > self.upper
             || !self.confidence_level.is_finite()
-            || (self.confidence_level - expected_confidence).abs()
-                > 1.0e-15
+            || (self.confidence_level - expected_confidence).abs() > 1.0e-15
         {
             return Err(XebError::InvalidInterval {
                 lower: self.lower,
@@ -1127,6 +1094,9 @@ pub struct XebResult {
 }
 
 impl XebResult {
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), XebError> {
         if self.schema_version != XEB_RESULT_SCHEMA_VERSION {
             return Err(XebError::UnsupportedIdealModel {
@@ -1139,10 +1109,7 @@ impl XebResult {
 
         if self.benchmark_id != XEB_BENCHMARK_ID {
             return Err(XebError::UnsupportedIdealModel {
-                reason: format!(
-                    "unexpected benchmark identifier '{}'",
-                    self.benchmark_id
-                ),
+                reason: format!("unexpected benchmark identifier '{}'", self.benchmark_id),
             });
         }
 
@@ -1221,6 +1188,7 @@ impl XebResult {
 pub struct XebProtocol;
 
 impl XebProtocol {
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -1231,6 +1199,10 @@ impl XebProtocol {
     /// probability model is supplied by the caller because calculating it may
     /// require a state-vector simulator, tensor-network simulator, stabilizer
     /// approximation, patch simulation, or another reference implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate`, `validate_ideal_distribution`, `generate` or `execute` fails.
     pub fn run<G, E>(
         &self,
         config: &XebConfig,
@@ -1252,30 +1224,20 @@ impl XebProtocol {
             config.require_exact_ideal_model,
         )?;
 
-        let mut executions =
-            Vec::with_capacity(config.circuits);
+        let mut executions = Vec::with_capacity(config.circuits);
 
         for circuit_index in 0..config.circuits {
-            let seed = derive_circuit_seed(
-                config.seed,
-                circuit_index as u64,
-            );
+            let seed = derive_circuit_seed(config.seed, circuit_index as u64);
 
-            let (circuit, metadata) =
-                generator.generate(config, circuit_index, seed)?;
+            let (circuit, metadata) = generator.generate(config, circuit_index, seed)?;
 
             metadata.validate(config.num_qubits)?;
 
-            let samples =
-                executor.execute(&circuit, config.shots_per_circuit)?;
+            let samples = executor.execute(&circuit, config.shots_per_circuit)?;
 
-            let execution =
-                XebCircuitExecution::new(metadata, samples)?;
+            let execution = XebCircuitExecution::new(metadata, samples)?;
 
-            execution.validate(
-                config.num_qubits,
-                Some(config.shots_per_circuit),
-            )?;
+            execution.validate(config.num_qubits, Some(config.shots_per_circuit))?;
 
             executions.push(execution);
         }
@@ -1293,6 +1255,10 @@ impl XebProtocol {
     /// Analyzes already-normalized observations.
     ///
     /// This is the most important unit-test and re-analysis boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`XebError`] when `validate`, `validate_ideal_distribution`, `analyze_circuit` or `mean` fails.
     pub fn analyze(
         &self,
         config: &XebConfig,
@@ -1313,8 +1279,7 @@ impl XebProtocol {
 
         execution.validate(config)?;
 
-        let mut circuit_results =
-            Vec::with_capacity(execution.circuits.len());
+        let mut circuit_results = Vec::with_capacity(execution.circuits.len());
 
         for circuit in &execution.circuits {
             circuit_results.push(analyze_circuit(
@@ -1337,11 +1302,9 @@ impl XebProtocol {
         let mean_value = mean(&values)?;
         let standard_error = standard_error(&values)?;
 
-        let quantile_probability =
-            0.5 + config.confidence_level / 2.0;
+        let quantile_probability = 0.5 + config.confidence_level / 2.0;
 
-        let z =
-            inverse_standard_normal_cdf(quantile_probability)?;
+        let z = inverse_standard_normal_cdf(quantile_probability)?;
 
         let margin = z * standard_error;
 
@@ -1357,25 +1320,14 @@ impl XebProtocol {
         let total_shots = execution.total_shots()?;
 
         let aggregate_cross_entropy =
-            weighted_optional_mean(
-                &circuit_results,
-                |result| result.cross_entropy,
-            )?;
+            weighted_optional_mean(&circuit_results, |result| result.cross_entropy)?;
 
         let aggregate_ideal_entropy =
-            weighted_optional_mean(
-                &circuit_results,
-                |result| result.ideal_entropy,
-            )?;
+            weighted_optional_mean(&circuit_results, |result| result.ideal_entropy)?;
 
         let aggregate_cross_entropy_difference =
-            match (
-                aggregate_ideal_entropy,
-                aggregate_cross_entropy,
-            ) {
-                (Some(ideal), Some(cross)) => {
-                    Some(ideal - cross)
-                }
+            match (aggregate_ideal_entropy, aggregate_cross_entropy) {
+                (Some(ideal), Some(cross)) => Some(ideal - cross),
                 _ => None,
             };
 
@@ -1391,14 +1343,8 @@ impl XebProtocol {
             ideal_model,
             circuit_results,
             linear_xeb_mean: mean_value,
-            linear_xeb_min: values
-                .iter()
-                .copied()
-                .fold(f64::INFINITY, f64::min),
-            linear_xeb_max: values
-                .iter()
-                .copied()
-                .fold(f64::NEG_INFINITY, f64::max),
+            linear_xeb_min: values.iter().copied().fold(f64::INFINITY, f64::min),
+            linear_xeb_max: values.iter().copied().fold(f64::NEG_INFINITY, f64::max),
             linear_xeb_standard_error: standard_error,
             linear_xeb_confidence_interval: interval,
             aggregate_cross_entropy,
@@ -1417,6 +1363,10 @@ impl XebProtocol {
 // Circuit analysis
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn analyze_circuit(
     execution: &XebCircuitExecution,
     ideal: &BTreeMap<String, f64>,
@@ -1427,21 +1377,17 @@ fn analyze_circuit(
     let mut weighted_log_probability_sum = 0.0_f64;
 
     for sample in &execution.samples {
-        let probability = *ideal
-            .get(&sample.bitstring)
-            .ok_or_else(|| {
-                XebError::MissingIdealProbability {
+        let probability =
+            *ideal
+                .get(&sample.bitstring)
+                .ok_or_else(|| XebError::MissingIdealProbability {
                     bitstring: sample.bitstring.clone(),
-                }
-            })?;
+                })?;
 
-        validate_probability(
-            &sample.bitstring,
-            probability,
-        )?;
+        validate_probability(&sample.bitstring, probability)?;
 
-        weighted_probability_sum +=
-            sample.shots as f64 * probability;
+        weighted_probability_sum =
+            (sample.shots as f64).mul_add(probability, weighted_probability_sum);
 
         if probability <= 0.0 {
             return Err(XebError::ZeroIdealProbability {
@@ -1449,8 +1395,8 @@ fn analyze_circuit(
             });
         }
 
-        weighted_log_probability_sum +=
-            sample.shots as f64 * probability.ln();
+        weighted_log_probability_sum =
+            (sample.shots as f64).mul_add(probability.ln(), weighted_log_probability_sum);
     }
 
     let shots = execution.total_shots as f64;
@@ -1459,16 +1405,13 @@ fn analyze_circuit(
         return Err(XebError::EmptyObservedSamples);
     }
 
-    let mean_probability =
-        weighted_probability_sum / shots;
+    let mean_probability = weighted_probability_sum / shots;
 
     let dimension = exp2_checked(num_qubits)?;
 
-    let linear_xeb =
-        dimension * mean_probability - 1.0;
+    let linear_xeb = dimension.mul_add(mean_probability, -1.0);
 
-    let cross_entropy =
-        Some(-weighted_log_probability_sum / shots);
+    let cross_entropy = Some(-weighted_log_probability_sum / shots);
 
     let ideal_entropy = if model.complete {
         Some(shannon_entropy_natural(ideal)?)
@@ -1476,23 +1419,14 @@ fn analyze_circuit(
         None
     };
 
-    let cross_entropy_difference =
-        match (ideal_entropy, cross_entropy) {
-            (Some(ideal), Some(cross)) => {
-                Some(ideal - cross)
-            }
-            _ => None,
-        };
+    let cross_entropy_difference = match (ideal_entropy, cross_entropy) {
+        (Some(ideal), Some(cross)) => Some(ideal - cross),
+        _ => None,
+    };
 
-    ensure_finite(
-        "mean ideal probability",
-        mean_probability,
-    )?;
+    ensure_finite("mean ideal probability", mean_probability)?;
 
-    ensure_finite(
-        "linear XEB",
-        linear_xeb,
-    )?;
+    ensure_finite("linear XEB", linear_xeb)?;
 
     if let Some(value) = cross_entropy {
         ensure_finite("cross entropy", value)?;
@@ -1519,6 +1453,14 @@ fn analyze_circuit(
 ///
 /// This is useful for re-analysis of existing experimental data without
 /// executing the benchmark again.
+///
+/// # Errors
+///
+/// Returns a [`XebError`] when `validate`, `validate_ideal_distribution_shape`, `checked_sample_total` or `validate_probability` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn linear_xeb_from_counts(
     num_qubits: usize,
     samples: &[XebObservedSample],
@@ -1532,38 +1474,26 @@ pub fn linear_xeb_from_counts(
         sample.validate(num_qubits)?;
     }
 
-    validate_ideal_distribution_shape(
-        ideal_probabilities,
-        num_qubits,
-    )?;
+    validate_ideal_distribution_shape(ideal_probabilities, num_qubits)?;
 
-    let total =
-        checked_sample_total(samples)? as f64;
+    let total = checked_sample_total(samples)? as f64;
 
     let mut weighted_probability_sum = 0.0_f64;
 
     for sample in samples {
-        let probability = *ideal_probabilities
-            .get(&sample.bitstring)
-            .ok_or_else(|| {
-                XebError::MissingIdealProbability {
-                    bitstring: sample.bitstring.clone(),
-                }
-            })?;
+        let probability = *ideal_probabilities.get(&sample.bitstring).ok_or_else(|| {
+            XebError::MissingIdealProbability {
+                bitstring: sample.bitstring.clone(),
+            }
+        })?;
 
-        validate_probability(
-            &sample.bitstring,
-            probability,
-        )?;
+        validate_probability(&sample.bitstring, probability)?;
 
-        weighted_probability_sum +=
-            sample.shots as f64 * probability;
+        weighted_probability_sum =
+            (sample.shots as f64).mul_add(probability, weighted_probability_sum);
     }
 
-    let score =
-        exp2_checked(num_qubits)?
-            * (weighted_probability_sum / total)
-            - 1.0;
+    let score = exp2_checked(num_qubits)?.mul_add(weighted_probability_sum / total, -1.0);
 
     ensure_finite("linear XEB", score)?;
 
@@ -1571,6 +1501,14 @@ pub fn linear_xeb_from_counts(
 }
 
 /// Returns the average ideal probability assigned to observed samples.
+///
+/// # Errors
+///
+/// Returns a [`XebError`] when `checked_sample_total`, `validate_probability` or `ensure_finite` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn mean_ideal_probability(
     samples: &[XebObservedSample],
     ideal_probabilities: &BTreeMap<String, f64>,
@@ -1579,40 +1517,38 @@ pub fn mean_ideal_probability(
         return Err(XebError::EmptyObservedSamples);
     }
 
-    let total =
-        checked_sample_total(samples)? as f64;
+    let total = checked_sample_total(samples)? as f64;
 
     let mut weighted_sum = 0.0_f64;
 
     for sample in samples {
-        let probability = *ideal_probabilities
-            .get(&sample.bitstring)
-            .ok_or_else(|| {
-                XebError::MissingIdealProbability {
-                    bitstring: sample.bitstring.clone(),
-                }
-            })?;
+        let probability = *ideal_probabilities.get(&sample.bitstring).ok_or_else(|| {
+            XebError::MissingIdealProbability {
+                bitstring: sample.bitstring.clone(),
+            }
+        })?;
 
-        validate_probability(
-            &sample.bitstring,
-            probability,
-        )?;
+        validate_probability(&sample.bitstring, probability)?;
 
-        weighted_sum +=
-            sample.shots as f64 * probability;
+        weighted_sum = (sample.shots as f64).mul_add(probability, weighted_sum);
     }
 
     let result = weighted_sum / total;
 
-    ensure_finite(
-        "mean ideal probability",
-        result,
-    )?;
+    ensure_finite("mean ideal probability", result)?;
 
     Ok(result)
 }
 
 /// Calculates observed-to-ideal cross entropy using natural logarithms.
+///
+/// # Errors
+///
+/// Returns a [`XebError`] when `checked_sample_total`, `validate_probability` or `ensure_finite` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn cross_entropy(
     samples: &[XebObservedSample],
     ideal_probabilities: &BTreeMap<String, f64>,
@@ -1621,24 +1557,18 @@ pub fn cross_entropy(
         return Err(XebError::EmptyObservedSamples);
     }
 
-    let total =
-        checked_sample_total(samples)? as f64;
+    let total = checked_sample_total(samples)? as f64;
 
     let mut log_sum = 0.0_f64;
 
     for sample in samples {
-        let probability = *ideal_probabilities
-            .get(&sample.bitstring)
-            .ok_or_else(|| {
-                XebError::MissingIdealProbability {
-                    bitstring: sample.bitstring.clone(),
-                }
-            })?;
+        let probability = *ideal_probabilities.get(&sample.bitstring).ok_or_else(|| {
+            XebError::MissingIdealProbability {
+                bitstring: sample.bitstring.clone(),
+            }
+        })?;
 
-        validate_probability(
-            &sample.bitstring,
-            probability,
-        )?;
+        validate_probability(&sample.bitstring, probability)?;
 
         if probability <= 0.0 {
             return Err(XebError::ZeroIdealProbability {
@@ -1646,8 +1576,7 @@ pub fn cross_entropy(
             });
         }
 
-        log_sum +=
-            sample.shots as f64 * probability.ln();
+        log_sum = (sample.shots as f64).mul_add(probability.ln(), log_sum);
     }
 
     let result = -log_sum / total;
@@ -1660,52 +1589,38 @@ pub fn cross_entropy(
 /// Calculates the ideal Shannon entropy.
 ///
 /// The supplied distribution must be complete and normalized.
-pub fn ideal_entropy(
-    ideal_probabilities: &BTreeMap<String, f64>,
-) -> Result<f64, XebError> {
-    let sum =
-        validate_ideal_distribution_shape(
-            ideal_probabilities,
-            0,
-        )?;
+///
+/// # Errors
+///
+/// Returns a [`XebError`] when `validate_ideal_distribution_shape` fails.
+pub fn ideal_entropy(ideal_probabilities: &BTreeMap<String, f64>) -> Result<f64, XebError> {
+    let sum = validate_ideal_distribution_shape(ideal_probabilities, 0)?;
 
-    if (sum - 1.0).abs()
-        > DISTRIBUTION_TOLERANCE
-    {
-        return Err(
-            XebError::InvalidIdealDistributionSum {
-                sum,
-            },
-        );
+    if (sum - 1.0).abs() > DISTRIBUTION_TOLERANCE {
+        return Err(XebError::InvalidIdealDistributionSum { sum });
     }
 
-    shannon_entropy_natural(
-        ideal_probabilities,
-    )
+    shannon_entropy_natural(ideal_probabilities)
 }
 
 /// Calculates cross-entropy difference.
 ///
 /// `DeltaH = H(ideal) - H(observed, ideal)`.
+///
+/// # Errors
+///
+/// Returns a [`XebError`] when `ideal_entropy`, `cross_entropy` or `ensure_finite` fails.
 pub fn cross_entropy_difference(
     samples: &[XebObservedSample],
     ideal_probabilities: &BTreeMap<String, f64>,
 ) -> Result<f64, XebError> {
-    let ideal =
-        ideal_entropy(ideal_probabilities)?;
+    let ideal = ideal_entropy(ideal_probabilities)?;
 
-    let cross =
-        cross_entropy(
-            samples,
-            ideal_probabilities,
-        )?;
+    let cross = cross_entropy(samples, ideal_probabilities)?;
 
     let result = ideal - cross;
 
-    ensure_finite(
-        "cross entropy difference",
-        result,
-    )?;
+    ensure_finite("cross entropy difference", result)?;
 
     Ok(result)
 }
@@ -1726,52 +1641,26 @@ fn validate_ideal_distribution(
         return Err(XebError::EmptyIdealDistribution);
     }
 
-    let sum =
-        validate_ideal_distribution_shape(
-            distribution,
-            num_qubits,
-        )?;
+    let sum = validate_ideal_distribution_shape(distribution, num_qubits)?;
 
     if require_exact && !model.complete {
-        return Err(
-            XebError::UnsupportedIdealModel {
-                reason:
-                    "configuration requires a complete exact ideal model"
-                        .into(),
-            },
-        );
+        return Err(XebError::UnsupportedIdealModel {
+            reason: "configuration requires a complete exact ideal model".into(),
+        });
     }
 
-    if model.complete
-        && (sum - 1.0).abs()
-            > DISTRIBUTION_TOLERANCE
-    {
-        return Err(
-            XebError::InvalidIdealDistributionSum {
-                sum,
-            },
-        );
+    if model.complete && (sum - 1.0).abs() > DISTRIBUTION_TOLERANCE {
+        return Err(XebError::InvalidIdealDistributionSum { sum });
     }
 
-    if !model.complete
-        && sum > 1.0 + DISTRIBUTION_TOLERANCE
-    {
-        return Err(
-            XebError::InvalidIdealDistributionSum {
-                sum,
-            },
-        );
+    if !model.complete && sum > 1.0 + DISTRIBUTION_TOLERANCE {
+        return Err(XebError::InvalidIdealDistributionSum { sum });
     }
 
-    if !model.complete
-        && (model.covered_probability - sum).abs()
-            > DISTRIBUTION_TOLERANCE
-    {
-        return Err(
-            XebError::IncompleteIdealDistribution {
-                covered_probability: sum,
-            },
-        );
+    if !model.complete && (model.covered_probability - sum).abs() > DISTRIBUTION_TOLERANCE {
+        return Err(XebError::IncompleteIdealDistribution {
+            covered_probability: sum,
+        });
     }
 
     Ok(())
@@ -1789,116 +1678,81 @@ fn validate_ideal_distribution_shape(
 
     for (bitstring, probability) in distribution {
         if num_qubits > 0 {
-            validate_bitstring(
-                bitstring,
-                num_qubits,
-            )?;
+            validate_bitstring(bitstring, num_qubits)?;
         }
 
-        validate_probability(
-            bitstring,
-            *probability,
-        )?;
+        validate_probability(bitstring, *probability)?;
 
         sum += *probability;
 
         if !sum.is_finite() {
-            return Err(
-                XebError::ArithmeticOverflow {
-                    operation:
-                        "ideal probability sum",
-                },
-            );
+            return Err(XebError::ArithmeticOverflow {
+                operation: "ideal probability sum",
+            });
         }
     }
 
     Ok(sum)
 }
 
-fn validate_probability(
-    bitstring: &str,
-    probability: f64,
-) -> Result<(), XebError> {
+fn validate_probability(bitstring: &str, probability: f64) -> Result<(), XebError> {
     if !probability.is_finite() {
-        return Err(
-            XebError::NonFiniteProbability {
-                bitstring: bitstring.to_string(),
-                probability,
-            },
-        );
+        return Err(XebError::NonFiniteProbability {
+            bitstring: bitstring.to_string(),
+            probability,
+        });
     }
 
     if !(0.0..=1.0).contains(&probability) {
-        return Err(
-            XebError::InvalidProbability {
-                bitstring: bitstring.to_string(),
-                probability,
-            },
-        );
+        return Err(XebError::InvalidProbability {
+            bitstring: bitstring.to_string(),
+            probability,
+        });
     }
 
     Ok(())
 }
 
-fn validate_unit_probability(
-    value: f64,
-    field: &str,
-) -> Result<(), XebError> {
-    if !value.is_finite()
-        || !(0.0..=1.0).contains(&value)
+fn validate_unit_probability(value: f64, field: &str) -> Result<(), XebError> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return Err(XebError::InvalidProbability {
+            bitstring: field.to_string(),
+            probability: value,
+        });
+    }
+
+    Ok(())
+}
+
+fn validate_bitstring(bitstring: &str, num_qubits: usize) -> Result<(), XebError> {
+    if bitstring.len() != num_qubits || !bitstring.bytes().all(|byte| byte == b'0' || byte == b'1')
     {
-        return Err(
-            XebError::InvalidProbability {
-                bitstring: field.to_string(),
-                probability: value,
-            },
-        );
+        return Err(XebError::InvalidBitstring {
+            bitstring: bitstring.to_string(),
+            expected_bits: num_qubits,
+        });
     }
 
     Ok(())
 }
 
-fn validate_bitstring(
-    bitstring: &str,
-    num_qubits: usize,
-) -> Result<(), XebError> {
-    if bitstring.len() != num_qubits
-        || !bitstring
-            .bytes()
-            .all(|byte| byte == b'0' || byte == b'1')
-    {
-        return Err(
-            XebError::InvalidBitstring {
-                bitstring: bitstring.to_string(),
-                expected_bits: num_qubits,
-            },
-        );
-    }
-
-    Ok(())
-}
-
-fn checked_sample_total(
-    samples: &[XebObservedSample],
-) -> Result<u64, XebError> {
-    samples.iter().try_fold(
-        0_u64,
-        |acc, sample| {
-            acc.checked_add(sample.shots)
-                .ok_or(
-                    XebError::ArithmeticOverflow {
-                        operation:
-                            "sample shot total",
-                    },
-                )
-        },
-    )
+fn checked_sample_total(samples: &[XebObservedSample]) -> Result<u64, XebError> {
+    samples.iter().try_fold(0_u64, |acc, sample| {
+        acc.checked_add(sample.shots)
+            .ok_or(XebError::ArithmeticOverflow {
+                operation: "sample shot total",
+            })
+    })
 }
 
 // =============================================================================
 // Statistical helpers
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn mean(values: &[f64]) -> Result<f64, XebError> {
     if values.is_empty() {
         return Err(XebError::EmptyObservedSamples);
@@ -1908,36 +1762,33 @@ fn mean(values: &[f64]) -> Result<f64, XebError> {
 
     for value in values {
         if !value.is_finite() {
-            return Err(
-                XebError::NonFiniteStatistic {
-                    statistic: "sample",
-                    value: *value,
-                },
-            );
+            return Err(XebError::NonFiniteStatistic {
+                statistic: "sample",
+                value: *value,
+            });
         }
 
         sum += *value;
 
         if !sum.is_finite() {
-            return Err(
-                XebError::ArithmeticOverflow {
-                    operation: "sample mean",
-                },
-            );
+            return Err(XebError::ArithmeticOverflow {
+                operation: "sample mean",
+            });
         }
     }
 
-    let result =
-        sum / values.len() as f64;
+    let result = sum / values.len() as f64;
 
     ensure_finite("mean", result)?;
 
     Ok(result)
 }
 
-fn standard_error(
-    values: &[f64],
-) -> Result<f64, XebError> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn standard_error(values: &[f64]) -> Result<f64, XebError> {
     if values.len() < 2 {
         return Ok(0.0);
     }
@@ -1948,33 +1799,28 @@ fn standard_error(
 
     for value in values {
         let difference = *value - average;
-        sum_squared += difference * difference;
+        sum_squared = difference.mul_add(difference, sum_squared);
 
         if !sum_squared.is_finite() {
-            return Err(
-                XebError::ArithmeticOverflow {
-                    operation:
-                        "XEB variance",
-                },
-            );
+            return Err(XebError::ArithmeticOverflow {
+                operation: "XEB variance",
+            });
         }
     }
 
-    let variance =
-        sum_squared
-            / (values.len() - 1) as f64;
+    let variance = sum_squared / (values.len() - 1) as f64;
 
-    let result =
-        (variance / values.len() as f64).sqrt();
+    let result = (variance / values.len() as f64).sqrt();
 
-    ensure_finite(
-        "standard error",
-        result,
-    )?;
+    ensure_finite("standard error", result)?;
 
     Ok(result)
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn weighted_optional_mean<F>(
     results: &[XebCircuitResult],
     accessor: F,
@@ -1988,23 +1834,16 @@ where
 
     for result in results {
         if let Some(value) = accessor(result) {
-            ensure_finite(
-                "weighted statistic",
-                value,
-            )?;
+            ensure_finite("weighted statistic", value)?;
 
             total_weight =
                 total_weight
                     .checked_add(result.shots)
-                    .ok_or(
-                        XebError::ArithmeticOverflow {
-                            operation:
-                                "weighted statistic shots",
-                        },
-                    )?;
+                    .ok_or(XebError::ArithmeticOverflow {
+                        operation: "weighted statistic shots",
+                    })?;
 
-            weighted_sum +=
-                value * result.shots as f64;
+            weighted_sum = value.mul_add(result.shots as f64, weighted_sum);
 
             present = true;
         }
@@ -2014,53 +1853,34 @@ where
         return Ok(None);
     }
 
-    let result =
-        weighted_sum / total_weight as f64;
+    let result = weighted_sum / total_weight as f64;
 
-    ensure_finite(
-        "weighted statistic mean",
-        result,
-    )?;
+    ensure_finite("weighted statistic mean", result)?;
 
     Ok(Some(result))
 }
 
-fn shannon_entropy_natural(
-    distribution: &BTreeMap<String, f64>,
-) -> Result<f64, XebError> {
+fn shannon_entropy_natural(distribution: &BTreeMap<String, f64>) -> Result<f64, XebError> {
     let mut entropy = 0.0_f64;
 
     for (bitstring, probability) in distribution {
-        validate_probability(
-            bitstring,
-            *probability,
-        )?;
+        validate_probability(bitstring, *probability)?;
 
         if *probability > 0.0 {
-            entropy -=
-                probability * probability.ln();
+            entropy -= probability * probability.ln();
         }
     }
 
-    ensure_finite(
-        "ideal entropy",
-        entropy,
-    )?;
+    ensure_finite("ideal entropy", entropy)?;
 
     Ok(entropy)
 }
 
-fn ensure_finite(
-    statistic: &'static str,
-    value: f64,
-) -> Result<(), XebError> {
+const fn ensure_finite(statistic: &'static str, value: f64) -> Result<(), XebError> {
     if value.is_finite() {
         Ok(())
     } else {
-        Err(XebError::NonFiniteStatistic {
-            statistic,
-            value,
-        })
+        Err(XebError::NonFiniteStatistic { statistic, value })
     }
 }
 
@@ -2072,45 +1892,21 @@ fn ensure_finite(
 ///
 /// This is stream separation, not cryptographic randomness.
 #[must_use]
-pub fn derive_circuit_seed(
-    experiment_seed: u64,
-    circuit_index: u64,
-) -> u64 {
-    let mut value =
-        experiment_seed.wrapping_add(
-            0x9E37_79B9_7F4A_7C15u64
-                .wrapping_mul(
-                    circuit_index.wrapping_add(1),
-                ),
-        );
+pub const fn derive_circuit_seed(experiment_seed: u64, circuit_index: u64) -> u64 {
+    let mut value = experiment_seed
+        .wrapping_add(0x9E37_79B9_7F4A_7C15u64.wrapping_mul(circuit_index.wrapping_add(1)));
 
-    value =
-        (value ^ (value >> 30))
-            .wrapping_mul(
-                0xBF58_476D_1CE4_E5B9,
-            );
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    value =
-        (value ^ (value >> 27))
-            .wrapping_mul(
-                0x94D0_49BB_1331_11EB,
-            );
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     value ^ (value >> 31)
 }
 
 /// Returns a deterministic RNG for one XEB circuit.
 #[must_use]
-pub fn rng_for_circuit(
-    experiment_seed: u64,
-    circuit_index: u64,
-) -> StdRng {
-    StdRng::seed_from_u64(
-        derive_circuit_seed(
-            experiment_seed,
-            circuit_index,
-        ),
-    )
+pub fn rng_for_circuit(experiment_seed: u64, circuit_index: u64) -> StdRng {
+    StdRng::seed_from_u64(derive_circuit_seed(experiment_seed, circuit_index))
 }
 
 // =============================================================================
@@ -2118,25 +1914,25 @@ pub fn rng_for_circuit(
 // =============================================================================
 
 /// Calculates `2^n` safely for XEB.
-fn exp2_checked(
-    num_qubits: usize,
-) -> Result<f64, XebError> {
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn exp2_checked(num_qubits: usize) -> Result<f64, XebError> {
     // 2^1024 overflows f64.
     if num_qubits >= 1024 {
-        return Err(
-            XebError::ArithmeticOverflow {
-                operation: "2^num_qubits in f64",
-            },
-        );
+        return Err(XebError::ArithmeticOverflow {
+            operation: "2^num_qubits in f64",
+        });
     }
 
-    let result =
-        2_f64.powi(num_qubits as i32);
+    let result = 2_f64.powi(num_qubits as i32);
 
-    ensure_finite(
-        "2^num_qubits",
-        result,
-    )?;
+    ensure_finite("2^num_qubits", result)?;
 
     Ok(result)
 }
@@ -2145,18 +1941,13 @@ fn exp2_checked(
 ///
 /// Acklam's rational approximation is used so the protocol does not require
 /// an additional numerical dependency merely for confidence intervals.
-fn inverse_standard_normal_cdf(
-    probability: f64,
-) -> Result<f64, XebError> {
-    if !probability.is_finite()
-        || !(0.0 < probability
-            && probability < 1.0)
-    {
-        return Err(
-            XebError::InvalidConfidenceLevel {
-                value: probability,
-            },
-        );
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+fn inverse_standard_normal_cdf(probability: f64) -> Result<f64, XebError> {
+    if !(probability.is_finite() && 0.0 < probability && probability < 1.0) {
+        return Err(XebError::InvalidConfidenceLevel { value: probability });
     }
 
     const A: [f64; 6] = [
@@ -2195,66 +1986,47 @@ fn inverse_standard_normal_cdf(
     const LOW: f64 = 0.024_25;
     const HIGH: f64 = 1.0 - LOW;
 
-    let result = if probability < LOW {
-        let q =
-            (-2.0 * probability.ln()).sqrt();
-
-        (((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0))
-    } else if probability <= HIGH {
-        let q =
-            probability - 0.5;
-
-        let r = q * q;
-
-        (((((A[0] * r + A[1]) * r + A[2])
-            * r
-            + A[3])
-            * r
-            + A[4])
-            * r
-            + A[5])
-            * q)
-            / (((((B[0] * r + B[1]) * r + B[2])
-                * r
-                + B[3])
-                * r
-                + B[4])
-                * r
-                + 1.0))
-    } else {
-        let q =
-            (-2.0 * (1.0 - probability).ln())
-                .sqrt();
-
-        -(((((C[0] * q + C[1]) * q + C[2])
-            * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2])
-                * q
-                + D[3])
-                * q
-                + 1.0))
+    // Acklam's rational approximation: tails below LOW and above HIGH,
+    // central region in between.
+    let tail = |q: f64| {
+        let numerator = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5]);
+        let denominator = D[0]
+            .mul_add(q, D[1])
+            .mul_add(q, D[2])
+            .mul_add(q, D[3])
+            .mul_add(q, 1.0);
+        numerator / denominator
     };
 
-    ensure_finite(
-        "normal quantile",
-        result,
-    )?;
+    let result = if probability < LOW {
+        tail((-2.0 * probability.ln()).sqrt())
+    } else if probability <= HIGH {
+        let q = probability - 0.5;
+        let r = q * q;
+        let numerator = A[0]
+            .mul_add(r, A[1])
+            .mul_add(r, A[2])
+            .mul_add(r, A[3])
+            .mul_add(r, A[4])
+            .mul_add(r, A[5])
+            * q;
+        let denominator = B[0]
+            .mul_add(r, B[1])
+            .mul_add(r, B[2])
+            .mul_add(r, B[3])
+            .mul_add(r, B[4])
+            .mul_add(r, 1.0);
+        numerator / denominator
+    } else {
+        -tail((-2.0 * (1.0 - probability).ln()).sqrt())
+    };
+
+    ensure_finite("normal quantile", result)?;
 
     Ok(result)
 }
@@ -2266,6 +2038,7 @@ fn inverse_standard_normal_cdf(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rand::Rng;
 
     fn ideal_two_qubit() -> BTreeMap<String, f64> {
         BTreeMap::from([
@@ -2287,47 +2060,25 @@ mod tests {
         };
 
         XebExecution {
-            circuits: vec![
-                XebCircuitExecution::new(
-                    circuit,
-                    vec![
-                        XebObservedSample::new(
-                            "00",
-                            shots,
-                        ),
-                    ],
-                )
-                .unwrap(),
-            ],
+            circuits: vec![XebCircuitExecution::new(
+                circuit,
+                vec![XebObservedSample::new("00", shots)],
+            )
+            .unwrap()],
         }
     }
 
     #[test]
     fn uniform_two_qubit_distribution_has_zero_xeb() {
-        let config =
-            XebConfig::new(2, 1, 100, 42)
-                .unwrap();
+        let config = XebConfig::new(2, 1, 100, 42).unwrap();
 
-        let model =
-            XebIdealModel::exact(
-                "fixture",
-                "1",
-            );
+        let model = XebIdealModel::exact("fixture", "1");
 
-        let result =
-            XebProtocol::new()
-                .analyze(
-                    &config,
-                    model,
-                    &ideal_two_qubit(),
-                    &uniform_execution(100),
-                )
-                .unwrap();
+        let result = XebProtocol::new()
+            .analyze(&config, model, &ideal_two_qubit(), &uniform_execution(100))
+            .unwrap();
 
-        assert!(
-            result.linear_xeb_mean.abs()
-                < 1.0e-12
-        );
+        assert!(result.linear_xeb_mean.abs() < 1.0e-12);
     }
 
     #[test]
@@ -2339,261 +2090,154 @@ mod tests {
             ("11".to_string(), 0.0),
         ]);
 
-        let config =
-            XebConfig::new(2, 1, 100, 42)
-                .unwrap();
+        let config = XebConfig::new(2, 1, 100, 42).unwrap();
 
-        let model =
-            XebIdealModel::exact(
-                "fixture",
-                "1",
-            );
+        let model = XebIdealModel::exact("fixture", "1");
 
-        let result =
-            XebProtocol::new()
-                .analyze(
-                    &config,
-                    model,
-                    &ideal,
-                    &uniform_execution(100),
-                )
-                .unwrap();
+        let result = XebProtocol::new()
+            .analyze(&config, model, &ideal, &uniform_execution(100))
+            .unwrap();
 
         // For a deterministic 2-qubit ideal distribution:
         // 2^2 * 1 - 1 = 3.
         //
         // This is intentional and demonstrates why XEB must not blindly
         // impose a [0,1] bound.
-        assert!(
-            (result.linear_xeb_mean - 3.0).abs()
-                < 1.0e-12
-        );
+        assert!((result.linear_xeb_mean - 3.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn missing_ideal_probability_is_rejected() {
-        let ideal =
-            BTreeMap::from([
-                ("00".to_string(), 1.0),
-            ]);
+        let ideal = BTreeMap::from([("00".to_string(), 1.0)]);
 
-        let config =
-            XebConfig::new(2, 1, 100, 42)
-                .unwrap();
+        let config = XebConfig::new(2, 1, 100, 42).unwrap();
 
-        let model =
-            XebIdealModel::partial(
-                "fixture",
-                "1",
-                1.0,
-            )
-            .unwrap();
+        let model = XebIdealModel::partial("fixture", "1", 1.0).unwrap();
 
-        let error =
-            XebProtocol::new()
-                .analyze(
-                    &config,
-                    model,
-                    &ideal,
-                    &uniform_execution(100),
-                )
-                .unwrap_err();
+        let error = XebProtocol::new()
+            .analyze(&config, model, &ideal, &uniform_execution(100))
+            .unwrap_err();
 
-        assert!(matches!(
-            error,
-            XebError::UnsupportedIdealModel { .. }
-        ));
+        assert!(matches!(error, XebError::UnsupportedIdealModel { .. }));
     }
 
     #[test]
     fn invalid_bitstring_is_rejected() {
-        let sample =
-            XebObservedSample::new(
-                "0x",
-                1,
-            );
+        let sample = XebObservedSample::new("0x", 1);
 
         assert!(matches!(
             sample.validate(2),
-            Err(
-                XebError::InvalidBitstring { .. }
-            )
+            Err(XebError::InvalidBitstring { .. })
         ));
     }
 
     #[test]
     fn zero_shots_are_rejected() {
-        let sample =
-            XebObservedSample::new(
-                "00",
-                0,
-            );
+        let sample = XebObservedSample::new("00", 0);
 
         assert!(matches!(
             sample.validate(2),
-            Err(
-                XebError::InvalidObservedShotCount { .. }
-            )
+            Err(XebError::InvalidObservedShotCount { .. })
         ));
     }
 
     #[test]
     fn seed_derivation_is_deterministic() {
-        let first =
-            derive_circuit_seed(42, 0);
+        let first = derive_circuit_seed(42, 0);
 
-        let second =
-            derive_circuit_seed(42, 0);
+        let second = derive_circuit_seed(42, 0);
 
-        let different =
-            derive_circuit_seed(42, 1);
+        let different = derive_circuit_seed(42, 1);
 
         assert_eq!(first, second);
         assert_ne!(first, different);
 
-        let mut rng1 =
-            rng_for_circuit(42, 0);
+        let mut rng1 = rng_for_circuit(42, 0);
 
-        let mut rng2 =
-            rng_for_circuit(42, 0);
+        let mut rng2 = rng_for_circuit(42, 0);
 
-        assert_eq!(
-            rng1.gen::<u64>(),
-            rng2.gen::<u64>()
-        );
+        assert_eq!(rng1.gen::<u64>(), rng2.gen::<u64>());
     }
 
     #[test]
     fn two_sigma_quantile_is_two() {
-        let probability =
-            0.977_249_868_051_820_8;
+        let probability = 0.977_249_868_051_820_8;
 
-        let z =
-            inverse_standard_normal_cdf(
-                probability,
-            )
-            .unwrap();
+        let z = inverse_standard_normal_cdf(probability).unwrap();
 
-        assert!(
-            (z - 2.0).abs()
-                < 1.0e-6
-        );
+        assert!((z - 2.0).abs() < 1.0e-6);
     }
 
     #[test]
     fn uniform_distribution_has_zero_cross_entropy_difference() {
-        let ideal =
-            ideal_two_qubit();
+        let ideal = ideal_two_qubit();
 
-        let samples = vec![
-            XebObservedSample::new(
-                "00",
-                100,
-            ),
-        ];
+        let samples = vec![XebObservedSample::new("00", 100)];
 
-        let difference =
-            cross_entropy_difference(
-                &samples,
-                &ideal,
-            )
-            .unwrap();
+        let difference = cross_entropy_difference(&samples, &ideal).unwrap();
 
-        assert!(
-            difference.abs()
-                < 1.0e-12
-        );
+        assert!(difference.abs() < 1.0e-12);
     }
 
     #[test]
     fn sample_count_overflow_is_rejected() {
         let samples = vec![
-            XebObservedSample::new(
-                "00",
-                u64::MAX,
-            ),
-            XebObservedSample::new(
-                "01",
-                1,
-            ),
+            XebObservedSample::new("00", u64::MAX),
+            XebObservedSample::new("01", 1),
         ];
 
         assert!(matches!(
             checked_sample_total(&samples),
-            Err(
-                XebError::ArithmeticOverflow { .. }
-            )
+            Err(XebError::ArithmeticOverflow { .. })
         ));
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn configuration_limits_are_enforced() {
-        let mut config =
-            XebConfig::default();
+        let mut config = XebConfig::default();
 
         config.num_qubits = 100;
         config.max_qubits = 10;
 
         assert!(matches!(
             config.validate(),
-            Err(
-                XebError::QubitLimitExceeded { .. }
-            )
+            Err(XebError::QubitLimitExceeded { .. })
         ));
     }
 
     #[test]
     fn exact_model_requires_complete_distribution() {
-        let model =
-            XebIdealModel {
-                kind: IdealModelKind::Exact,
-                source: "fixture".into(),
-                algorithm_version: "1".into(),
-                complete: false,
-                covered_probability: 0.5,
-            };
+        let model = XebIdealModel {
+            kind: IdealModelKind::Exact,
+            source: "fixture".into(),
+            algorithm_version: "1".into(),
+            complete: false,
+            covered_probability: 0.5,
+        };
 
         assert!(matches!(
             model.validate(),
-            Err(
-                XebError::UnsupportedIdealModel { .. }
-            )
+            Err(XebError::UnsupportedIdealModel { .. })
         ));
     }
 
     #[test]
     fn result_exposes_circuit_values_for_bootstrap() {
-        let config =
-            XebConfig::new(
-                2,
-                1,
-                100,
-                42,
-            )
+        let config = XebConfig::new(2, 1, 100, 42).unwrap();
+
+        let model = XebIdealModel::exact("fixture", "1");
+
+        let result = XebProtocol::new()
+            .analyze(&config, model, &ideal_two_qubit(), &uniform_execution(100))
             .unwrap();
 
-        let model =
-            XebIdealModel::exact(
-                "fixture",
-                "1",
-            );
-
-        let result =
-            XebProtocol::new()
-                .analyze(
-                    &config,
-                    model,
-                    &ideal_two_qubit(),
-                    &uniform_execution(100),
-                )
-                .unwrap();
-
-        let values =
-            result.circuit_xeb_values();
+        let values = result.circuit_xeb_values();
 
         assert_eq!(values.len(), 1);
-        assert!(
-            values[0].is_finite()
-        );
+        assert!(values[0].is_finite());
     }
 }

@@ -262,9 +262,7 @@ impl TargetId {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(MigrationError::InvalidIdentifier {
-                field: "target_id",
-            });
+            return Err(MigrationError::InvalidIdentifier { field: "target_id" });
         }
 
         Ok(Self(value))
@@ -637,9 +635,7 @@ impl MigrationRequest {
             return Err(MigrationError::MigrationNotAllowed);
         }
 
-        if self.quantum_state_transfer
-            == QuantumStateTransfer::ArbitraryUnknownState
-        {
+        if self.quantum_state_transfer == QuantumStateTransfer::ArbitraryUnknownState {
             return Err(MigrationError::ArbitraryQuantumStateTransfer);
         }
 
@@ -689,8 +685,7 @@ impl MigrationRequest {
                     return Err(MigrationError::CheckpointRequired);
                 }
             }
-            QuantumStateTransfer::NotRequired
-            | QuantumStateTransfer::ArbitraryUnknownState => {}
+            QuantumStateTransfer::NotRequired | QuantumStateTransfer::ArbitraryUnknownState => {}
         }
 
         Ok(())
@@ -757,8 +752,7 @@ impl PreparedMigration {
             return Err(MigrationError::CrossTargetMigrationNotAllowed);
         }
 
-        if request.quantum_state_transfer
-            == QuantumStateTransfer::ProviderManaged
+        if request.quantum_state_transfer == QuantumStateTransfer::ProviderManaged
             && !destination_capabilities.provider_state_migration
         {
             return Err(MigrationError::CapabilityUnavailable {
@@ -766,8 +760,7 @@ impl PreparedMigration {
             });
         }
 
-        if request.quantum_state_transfer
-            == QuantumStateTransfer::LogicalState
+        if request.quantum_state_transfer == QuantumStateTransfer::LogicalState
             && !destination_capabilities.logical_state_migration
         {
             return Err(MigrationError::CapabilityUnavailable {
@@ -1087,8 +1080,7 @@ impl MigrationProvenance {
 }
 
 /// Stable implementation identity.
-pub const MIGRATION_IMPLEMENTATION_ID: &str =
-    "zamani.quantum.resilience.recovery.migration";
+pub const MIGRATION_IMPLEMENTATION_ID: &str = "zamani.quantum.resilience.recovery.migration";
 
 /// Current contract version.
 pub const MIGRATION_CONTRACT_VERSION: u16 = 1;
@@ -1106,10 +1098,7 @@ pub trait MigrationCapabilityProvider: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Returns capabilities for a target.
-    fn capabilities(
-        &self,
-        target: &TargetId,
-    ) -> Result<MigrationCapabilities, Self::Error>;
+    fn capabilities(&self, target: &TargetId) -> Result<MigrationCapabilities, Self::Error>;
 }
 
 /// Validates the source checkpoint/state.
@@ -1120,10 +1109,7 @@ pub trait MigrationCheckpointProvider: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Validates that a checkpoint can be used for this migration.
-    fn validate(
-        &self,
-        request: &MigrationRequest,
-    ) -> Result<CheckpointValidation, Self::Error>;
+    fn validate(&self, request: &MigrationRequest) -> Result<CheckpointValidation, Self::Error>;
 }
 
 /// Result of checkpoint validation.
@@ -1168,10 +1154,7 @@ pub trait MigrationExecutor: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Executes the prepared migration.
-    fn migrate(
-        &self,
-        request: &MigrationExecutionRequest,
-    ) -> Result<Self::Execution, Self::Error>;
+    fn migrate(&self, request: &MigrationExecutionRequest) -> Result<Self::Execution, Self::Error>;
 }
 
 /// Converts a runtime-specific execution result into the normalized migration
@@ -1223,25 +1206,16 @@ pub trait MigrationAuthorizer: Send + Sync {
     type Error: Error + Send + Sync + 'static;
 
     /// Authorizes the requested migration.
-    fn authorize(
-        &self,
-        request: &MigrationRequest,
-    ) -> Result<(), Self::Error>;
+    fn authorize(&self, request: &MigrationRequest) -> Result<(), Self::Error>;
 }
 
 /// Optional provenance/audit observer.
 pub trait MigrationObserver: Send + Sync {
     /// Called when migration begins.
-    fn started(
-        &self,
-        request: &MigrationRequest,
-    );
+    fn started(&self, request: &MigrationRequest);
 
     /// Called after migration reaches a terminal state.
-    fn completed(
-        &self,
-        outcome: &MigrationOutcome,
-    );
+    fn completed(&self, outcome: &MigrationOutcome);
 }
 
 /// Clock abstraction.
@@ -1322,9 +1296,7 @@ where
     #[must_use]
     pub fn with_authorizer(
         mut self,
-        authorizer: Arc<
-            dyn MigrationAuthorizer<Error = MigrationAuthorizationError>,
-        >,
+        authorizer: Arc<dyn MigrationAuthorizer<Error = MigrationAuthorizationError>>,
     ) -> Self {
         self.authorizer = Some(authorizer);
         self
@@ -1332,30 +1304,21 @@ where
 
     /// Adds a cancellation provider.
     #[must_use]
-    pub fn with_cancellation(
-        mut self,
-        cancellation: Arc<dyn MigrationCancellation>,
-    ) -> Self {
+    pub fn with_cancellation(mut self, cancellation: Arc<dyn MigrationCancellation>) -> Self {
         self.cancellation = Some(cancellation);
         self
     }
 
     /// Adds an observer.
     #[must_use]
-    pub fn with_observer(
-        mut self,
-        observer: Arc<dyn MigrationObserver>,
-    ) -> Self {
+    pub fn with_observer(mut self, observer: Arc<dyn MigrationObserver>) -> Self {
         self.observer = Some(observer);
         self
     }
 
     /// Replaces the clock.
     #[must_use]
-    pub fn with_clock(
-        mut self,
-        clock: Arc<dyn MigrationClock>,
-    ) -> Self {
+    pub fn with_clock(mut self, clock: Arc<dyn MigrationClock>) -> Self {
         self.clock = clock;
         self
     }
@@ -1364,10 +1327,7 @@ where
     ///
     /// No internal fixed retry loop exists. Retry/replan/escalation belongs to
     /// `recovery/recoverer.rs` and `planning/*`.
-    pub fn migrate(
-        &self,
-        request: MigrationRequest,
-    ) -> MigrationOutcome {
+    pub fn migrate(&self, request: MigrationRequest) -> MigrationOutcome {
         let started = self.clock.now();
 
         if let Some(observer) = &self.observer {
@@ -1383,11 +1343,7 @@ where
         outcome
     }
 
-    fn migrate_inner(
-        &self,
-        request: &MigrationRequest,
-        started: SystemTime,
-    ) -> MigrationOutcome {
+    fn migrate_inner(&self, request: &MigrationRequest, started: SystemTime) -> MigrationOutcome {
         if let Err(error) = request.validate() {
             return self.failure_outcome(
                 request,
@@ -1451,10 +1407,7 @@ where
             );
         }
 
-        let capabilities = match self
-            .capabilities
-            .capabilities(&request.destination_target)
-        {
+        let capabilities = match self.capabilities.capabilities(&request.destination_target) {
             Ok(value) => value,
             Err(error) => {
                 return self.failure_outcome(
@@ -1468,20 +1421,19 @@ where
             }
         };
 
-        let prepared =
-            match PreparedMigration::prepare(request, capabilities) {
-                Ok(value) => value,
-                Err(error) => {
-                    return self.failure_outcome(
-                        request,
-                        MigrationStatus::Rejected,
-                        None,
-                        None,
-                        error.to_string(),
-                        started,
-                    );
-                }
-            };
+        let prepared = match PreparedMigration::prepare(request, capabilities) {
+            Ok(value) => value,
+            Err(error) => {
+                return self.failure_outcome(
+                    request,
+                    MigrationStatus::Rejected,
+                    None,
+                    None,
+                    error.to_string(),
+                    started,
+                );
+            }
+        };
 
         if self.is_cancelled() {
             return self.failure_outcome(
@@ -1499,20 +1451,19 @@ where
             metadata: request.metadata.clone(),
         };
 
-        let migrated_execution =
-            match self.executor.migrate(&execution_request) {
-                Ok(value) => value,
-                Err(error) => {
-                    return self.failure_outcome(
-                        request,
-                        MigrationStatus::Failed,
-                        Some(prepared),
-                        None,
-                        format!("migration execution failed: {error}"),
-                        started,
-                    );
-                }
-            };
+        let migrated_execution = match self.executor.migrate(&execution_request) {
+            Ok(value) => value,
+            Err(error) => {
+                return self.failure_outcome(
+                    request,
+                    MigrationStatus::Failed,
+                    Some(prepared),
+                    None,
+                    format!("migration execution failed: {error}"),
+                    started,
+                );
+            }
+        };
 
         if self.is_cancelled() {
             // A destination execution may already exist. We therefore do not
@@ -1528,28 +1479,24 @@ where
             );
         }
 
-        let normalized =
-            match self.adapter.normalize(&prepared, &migrated_execution) {
-                Ok(value) => value,
-                Err(error) => {
-                    return self.failure_outcome(
-                        request,
-                        MigrationStatus::Failed,
-                        Some(prepared),
-                        None,
-                        format!(
-                            "destination execution normalization failed: {error}"
-                        ),
-                        started,
-                    );
-                }
-            };
+        let normalized = match self.adapter.normalize(&prepared, &migrated_execution) {
+            Ok(value) => value,
+            Err(error) => {
+                return self.failure_outcome(
+                    request,
+                    MigrationStatus::Failed,
+                    Some(prepared),
+                    None,
+                    format!("destination execution normalization failed: {error}"),
+                    started,
+                );
+            }
+        };
 
-        let verification = match self.verifier.verify(
-            request,
-            &prepared,
-            &migrated_execution,
-        ) {
+        let verification = match self
+            .verifier
+            .verify(request, &prepared, &migrated_execution)
+        {
             Ok(value) => value,
             Err(error) => {
                 return self.failure_outcome(
@@ -1575,9 +1522,7 @@ where
         }
 
         if !verification.accepted() {
-            if verification.degraded
-                && request.policy.allow_degraded_execution
-            {
+            if verification.degraded && request.policy.allow_degraded_execution {
                 return self.success_outcome(
                     request,
                     MigrationStatus::Degraded,
@@ -1632,8 +1577,7 @@ where
             request.metadata.clone(),
         );
 
-        provenance.destination_execution =
-            Some(execution.execution_id.clone());
+        provenance.destination_execution = Some(execution.execution_id.clone());
 
         MigrationOutcome {
             migration_id: request.migration_id.clone(),
@@ -1671,9 +1615,7 @@ where
                 source_target: request.source_target.clone(),
                 destination_target: request.destination_target.clone(),
                 source_execution: request.execution_id.clone(),
-                destination_execution: execution
-                    .as_ref()
-                    .map(|value| value.execution_id.clone()),
+                destination_execution: execution.as_ref().map(|value| value.execution_id.clone()),
                 program: request.program.clone(),
                 checkpoint: request.checkpoint.clone(),
                 state_kind: request.state_kind,
@@ -1685,9 +1627,7 @@ where
             migration_id: request.migration_id.clone(),
             status,
             source_execution: request.execution_id.clone(),
-            destination_execution: execution
-                .as_ref()
-                .map(|value| value.execution_id.clone()),
+            destination_execution: execution.as_ref().map(|value| value.execution_id.clone()),
             source_target: request.source_target.clone(),
             destination_target: request.destination_target.clone(),
             checkpoint: request.checkpoint.clone(),
@@ -1789,56 +1729,34 @@ impl fmt::Display for MigrationError {
                 write!(formatter, "invalid migration policy: {reason}")
             }
             Self::SameSourceAndDestination => {
-                formatter.write_str(
-                    "source and destination targets must differ",
-                )
+                formatter.write_str("source and destination targets must differ")
             }
-            Self::MigrationNotAllowed => {
-                formatter.write_str("migration is not allowed by policy")
-            }
+            Self::MigrationNotAllowed => formatter.write_str("migration is not allowed by policy"),
             Self::CrossTargetMigrationNotAllowed => {
-                formatter.write_str(
-                    "cross-target migration is not allowed by policy",
-                )
+                formatter.write_str("cross-target migration is not allowed by policy")
             }
             Self::CrossProviderMigrationNotAllowed => {
-                formatter.write_str(
-                    "cross-provider migration is not allowed by policy",
-                )
+                formatter.write_str("cross-provider migration is not allowed by policy")
             }
             Self::ArbitraryQuantumStateTransfer => {
-                formatter.write_str(
-                    "arbitrary unknown quantum-state transfer is forbidden",
-                )
+                formatter.write_str("arbitrary unknown quantum-state transfer is forbidden")
             }
             Self::StateNotMigratable { state } => {
                 write!(formatter, "state kind {state:?} is not migratable")
             }
-            Self::ReplaySafetyUnknown => {
-                formatter.write_str("replay safety is unknown")
-            }
-            Self::ReplayUnsafe => {
-                formatter.write_str("replay is not semantically safe")
-            }
+            Self::ReplaySafetyUnknown => formatter.write_str("replay safety is unknown"),
+            Self::ReplayUnsafe => formatter.write_str("replay is not semantically safe"),
             Self::ConditionalReplayNotAllowed => {
-                formatter.write_str(
-                    "conditional replay requires explicit policy permission",
-                )
+                formatter.write_str("conditional replay requires explicit policy permission")
             }
             Self::NonReplayableSideEffects => {
-                formatter.write_str(
-                    "execution contains non-replayable external side effects",
-                )
+                formatter.write_str("execution contains non-replayable external side effects")
             }
             Self::SideEffectSemanticsUnknown => {
-                formatter.write_str(
-                    "external side-effect semantics are unknown",
-                )
+                formatter.write_str("external side-effect semantics are unknown")
             }
             Self::CheckpointRequired => {
-                formatter.write_str(
-                    "a valid checkpoint is required for this migration mode",
-                )
+                formatter.write_str("a valid checkpoint is required for this migration mode")
             }
             Self::CapabilityUnavailable { capability } => {
                 write!(
@@ -1847,15 +1765,10 @@ impl fmt::Display for MigrationError {
                 )
             }
             Self::RecompilationNotAllowed => {
-                formatter.write_str(
-                    "destination requires recompilation but policy forbids it",
-                )
+                formatter.write_str("destination requires recompilation but policy forbids it")
             }
-            Self::InvalidConfidence => {
-                formatter.write_str(
-                    "verification confidence must be finite and between zero and one",
-                )
-            }
+            Self::InvalidConfidence => formatter
+                .write_str("verification confidence must be finite and between zero and one"),
             Self::AuthorizationFailed(reason) => {
                 write!(formatter, "migration authorization failed: {reason}")
             }
@@ -1892,10 +1805,7 @@ impl Error for MigrationAuthorizationError {}
 // Utility functions
 // =============================================================================
 
-fn elapsed_since(
-    start: SystemTime,
-    end: SystemTime,
-) -> Option<Duration> {
+fn elapsed_since(start: SystemTime, end: SystemTime) -> Option<Duration> {
     end.duration_since(start).ok()
 }
 
@@ -1955,8 +1865,7 @@ mod tests {
     fn arbitrary_quantum_state_transfer_is_rejected() {
         let mut value = request();
 
-        value.quantum_state_transfer =
-            QuantumStateTransfer::ArbitraryUnknownState;
+        value.quantum_state_transfer = QuantumStateTransfer::ArbitraryUnknownState;
 
         assert!(matches!(
             value.validate(),
@@ -1980,10 +1889,8 @@ mod tests {
     fn unknown_replay_safety_is_rejected_for_reconstruction() {
         let mut value = request();
 
-        value.state_kind =
-            MigratableStateKind::ReconstructibleProgram;
-        value.quantum_state_transfer =
-            QuantumStateTransfer::NotRequired;
+        value.state_kind = MigratableStateKind::ReconstructibleProgram;
+        value.quantum_state_transfer = QuantumStateTransfer::NotRequired;
         value.checkpoint = None;
         value.replay_safety = ReplaySafety::Unknown;
 
@@ -1997,10 +1904,8 @@ mod tests {
     fn non_replayable_side_effects_are_rejected() {
         let mut value = request();
 
-        value.state_kind =
-            MigratableStateKind::ReconstructibleProgram;
-        value.quantum_state_transfer =
-            QuantumStateTransfer::NotRequired;
+        value.state_kind = MigratableStateKind::ReconstructibleProgram;
+        value.quantum_state_transfer = QuantumStateTransfer::NotRequired;
         value.checkpoint = None;
         value.side_effects = SideEffectMode::NonReplayable;
 
@@ -2046,9 +1951,7 @@ mod tests {
             provenance_complete: true,
             degraded: false,
             confidence: Some(1.0),
-            diagnostics: vec![
-                "semantic equivalence failed".to_owned()
-            ],
+            diagnostics: vec!["semantic equivalence failed".to_owned()],
         };
 
         assert!(!verification.accepted());
@@ -2074,45 +1977,35 @@ mod tests {
 
     #[test]
     fn lifecycle_transitions_are_explicit() {
-        assert!(
-            MigrationTransition {
-                from: MigrationStatus::Requested,
-                to: MigrationStatus::Prepared,
-            }
-            .is_valid()
-        );
+        assert!(MigrationTransition {
+            from: MigrationStatus::Requested,
+            to: MigrationStatus::Prepared,
+        }
+        .is_valid());
 
-        assert!(
-            MigrationTransition {
-                from: MigrationStatus::Prepared,
-                to: MigrationStatus::Migrating,
-            }
-            .is_valid()
-        );
+        assert!(MigrationTransition {
+            from: MigrationStatus::Prepared,
+            to: MigrationStatus::Migrating,
+        }
+        .is_valid());
 
-        assert!(
-            MigrationTransition {
-                from: MigrationStatus::Migrating,
-                to: MigrationStatus::Verifying,
-            }
-            .is_valid()
-        );
+        assert!(MigrationTransition {
+            from: MigrationStatus::Migrating,
+            to: MigrationStatus::Verifying,
+        }
+        .is_valid());
 
-        assert!(
-            MigrationTransition {
-                from: MigrationStatus::Verifying,
-                to: MigrationStatus::Accepted,
-            }
-            .is_valid()
-        );
+        assert!(MigrationTransition {
+            from: MigrationStatus::Verifying,
+            to: MigrationStatus::Accepted,
+        }
+        .is_valid());
 
-        assert!(
-            !MigrationTransition {
-                from: MigrationStatus::Accepted,
-                to: MigrationStatus::Migrating,
-            }
-            .is_valid()
-        );
+        assert!(!MigrationTransition {
+            from: MigrationStatus::Accepted,
+            to: MigrationStatus::Migrating,
+        }
+        .is_valid());
     }
 
     #[test]
@@ -2148,8 +2041,6 @@ mod tests {
 
     #[test]
     fn timestamp_helper_is_observability_only() {
-        assert!(
-            unix_timestamp_millis(UNIX_EPOCH).is_some()
-        );
+        assert!(unix_timestamp_millis(UNIX_EPOCH).is_some());
     }
 }

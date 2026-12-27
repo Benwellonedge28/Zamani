@@ -142,10 +142,12 @@
 //!
 //! A verifier must not assume that:
 //!
-//!     same gate count == same circuit
-//!     same depth == same circuit
-//!     same hash == same circuit
-//!     same measurement count == same circuit
+//! ```text
+//! same gate count == same circuit
+//! same depth == same circuit
+//! same hash == same circuit
+//! same measurement count == same circuit
+//! ```
 //!
 //! These are fingerprints/heuristics, not semantic proofs.
 //!
@@ -179,13 +181,15 @@
 //!
 //! The public model intentionally permits future verification engines:
 //!
-//!     ExactDense
-//!     Stabilizer
-//!     TensorNetwork
-//!     DecisionDiagram
-//!     Randomized
-//!     Symbolic
-//!     Certificate
+//! ```text
+//! ExactDense
+//! Stabilizer
+//! TensorNetwork
+//! DecisionDiagram
+//! Randomized
+//! Symbolic
+//! Certificate
+//! ```
 //!
 //! without changing `EquivalenceVerdict`.
 //!
@@ -199,7 +203,7 @@ use sha2::{Digest, Sha256};
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 // ============================================================================

@@ -24,7 +24,9 @@
 //!
 //! A threshold benchmark is meaningful only when:
 //!
-//!     logical_error_rate(p, d)
+//! ```text
+//! logical_error_rate(p, d)
+//! ```
 //!
 //! is measured for multiple physical error probabilities `p` and code
 //! distances `d` under a defined noise model and decoding policy.
@@ -82,7 +84,9 @@ pub struct ThresholdConfig {
     ///
     /// Every value must satisfy:
     ///
-    ///     0.0 <= p <= 1.0
+    /// ```text
+    /// 0.0 <= p <= 1.0
+    /// ```
     pub error_rates: Vec<f64>,
 
     /// Number of Monte-Carlo trials per `(distance, error_rate)` point.

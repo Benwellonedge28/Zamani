@@ -322,8 +322,7 @@ impl TimeoutPolicy {
     pub fn from_duration(duration: Duration) -> Result<Self, RequestError> {
         let millis = duration.as_millis();
 
-        let timeout_ms =
-            u64::try_from(millis).map_err(|_| RequestError::TimeoutOverflow)?;
+        let timeout_ms = u64::try_from(millis).map_err(|_| RequestError::TimeoutOverflow)?;
 
         if timeout_ms == 0 {
             return Err(RequestError::InvalidTimeout);
@@ -385,10 +384,7 @@ impl RequestLimits {
     }
 
     /// Creates explicit limits.
-    pub const fn new(
-        max_shots: usize,
-        max_metadata_bytes: usize,
-    ) -> Self {
+    pub const fn new(max_shots: usize, max_metadata_bytes: usize) -> Self {
         Self {
             max_shots,
             max_metadata_bytes,
@@ -415,18 +411,14 @@ impl RequestLimits {
             });
         }
 
-        if self.max_metadata_bytes != 0
-            && metadata_bytes > self.max_metadata_bytes
-        {
+        if self.max_metadata_bytes != 0 && metadata_bytes > self.max_metadata_bytes {
             return Err(RequestError::MetadataLimitExceeded {
                 requested: metadata_bytes,
                 maximum: self.max_metadata_bytes,
             });
         }
 
-        if global.max_metadata_bytes != 0
-            && metadata_bytes > global.max_metadata_bytes
-        {
+        if global.max_metadata_bytes != 0 && metadata_bytes > global.max_metadata_bytes {
             return Err(RequestError::GlobalMetadataLimitExceeded {
                 requested: metadata_bytes,
                 maximum: global.max_metadata_bytes,
@@ -446,9 +438,7 @@ impl RequestLimits {
 pub enum RequestError {
     EmptyRequestId,
 
-    InvalidRequestId {
-        reason: &'static str,
-    },
+    InvalidRequestId { reason: &'static str },
 
     InvalidExperimentId,
 
@@ -458,25 +448,13 @@ pub enum RequestError {
 
     ZeroShots,
 
-    ShotLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ShotLimitExceeded { requested: usize, maximum: usize },
 
-    GlobalShotLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    GlobalShotLimitExceeded { requested: usize, maximum: usize },
 
-    MetadataLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    MetadataLimitExceeded { requested: usize, maximum: usize },
 
-    GlobalMetadataLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    GlobalMetadataLimitExceeded { requested: usize, maximum: usize },
 
     MetadataKeyEmpty,
 
@@ -494,9 +472,7 @@ pub enum RequestError {
 
     TimeoutOverflow,
 
-    InvalidRetryPolicy {
-        message: &'static str,
-    },
+    InvalidRetryPolicy { message: &'static str },
 
     InvalidIdempotencyKey,
 
@@ -512,137 +488,89 @@ pub enum RequestError {
 
     RequestAlreadyCancelled,
 
-    InvalidRequest {
-        message: &'static str,
-    },
+    InvalidRequest { message: &'static str },
 }
 
 impl fmt::Display for RequestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRequestId => {
-                f.write_str("execution request ID cannot be empty")
-            }
+            Self::EmptyRequestId => f.write_str("execution request ID cannot be empty"),
 
             Self::InvalidRequestId { reason } => {
                 write!(f, "invalid execution request ID: {reason}")
             }
 
-            Self::InvalidExperimentId => {
-                f.write_str("experiment ID is invalid")
-            }
+            Self::InvalidExperimentId => f.write_str("experiment ID is invalid"),
 
-            Self::InvalidCircuitId => {
-                f.write_str("circuit ID is invalid")
-            }
+            Self::InvalidCircuitId => f.write_str("circuit ID is invalid"),
 
-            Self::InvalidBackendId => {
-                f.write_str("backend ID is invalid")
-            }
+            Self::InvalidBackendId => f.write_str("backend ID is invalid"),
 
-            Self::ZeroShots => {
-                f.write_str("execution request must contain at least one shot")
-            }
+            Self::ZeroShots => f.write_str("execution request must contain at least one shot"),
 
-            Self::ShotLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ShotLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "request requires {requested} shots but the request limit is {maximum}"
                 )
             }
 
-            Self::GlobalShotLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::GlobalShotLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "request requires {requested} shots but the global benchmark limit is {maximum}"
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "request metadata requires {requested} bytes but the request limit is {maximum}"
                 )
             }
 
-            Self::GlobalMetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::GlobalMetadataLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "request metadata requires {requested} bytes but the global benchmark limit is {maximum}"
                 )
             }
 
-            Self::MetadataKeyEmpty => {
-                f.write_str("metadata keys cannot be empty")
-            }
+            Self::MetadataKeyEmpty => f.write_str("metadata keys cannot be empty"),
 
-            Self::MetadataValueEmpty => {
-                f.write_str("metadata values cannot be empty")
-            }
+            Self::MetadataValueEmpty => f.write_str("metadata values cannot be empty"),
 
-            Self::MetadataKeyTooLong => {
-                f.write_str("metadata key exceeds the permitted length")
-            }
+            Self::MetadataKeyTooLong => f.write_str("metadata key exceeds the permitted length"),
 
             Self::MetadataValueTooLong => {
                 f.write_str("metadata value exceeds the permitted length")
             }
 
-            Self::MetadataSizeOverflow => {
-                f.write_str("metadata size calculation overflowed")
-            }
+            Self::MetadataSizeOverflow => f.write_str("metadata size calculation overflowed"),
 
             Self::TooManyMetadataEntries => {
                 f.write_str("request contains too many metadata entries")
             }
 
-            Self::InvalidTimeout => {
-                f.write_str("execution timeout must be greater than zero")
-            }
+            Self::InvalidTimeout => f.write_str("execution timeout must be greater than zero"),
 
-            Self::TimeoutOverflow => {
-                f.write_str("execution timeout cannot be represented")
-            }
+            Self::TimeoutOverflow => f.write_str("execution timeout cannot be represented"),
 
             Self::InvalidRetryPolicy { message } => {
                 write!(f, "invalid retry policy: {message}")
             }
 
-            Self::InvalidIdempotencyKey => {
-                f.write_str("idempotency key is invalid")
-            }
+            Self::InvalidIdempotencyKey => f.write_str("idempotency key is invalid"),
 
-            Self::IdempotencyKeyTooLong => {
-                f.write_str("idempotency key is too long")
-            }
+            Self::IdempotencyKeyTooLong => f.write_str("idempotency key is too long"),
 
-            Self::EmptyTag => {
-                f.write_str("request tags cannot be empty")
-            }
+            Self::EmptyTag => f.write_str("request tags cannot be empty"),
 
-            Self::TagTooLong => {
-                f.write_str("request tag is too long")
-            }
+            Self::TagTooLong => f.write_str("request tag is too long"),
 
-            Self::TooManyTags => {
-                f.write_str("execution request contains too many tags")
-            }
+            Self::TooManyTags => f.write_str("execution request contains too many tags"),
 
-            Self::InvalidLimits => {
-                f.write_str("execution request contains invalid limits")
-            }
+            Self::InvalidLimits => f.write_str("execution request contains invalid limits"),
 
             Self::RequestAlreadyCancelled => {
                 f.write_str("execution request has already been cancelled")
@@ -767,19 +695,13 @@ impl BenchmarkExecutionRequest {
     // -------------------------------------------------------------------------
 
     /// Sets the execution mode.
-    pub fn with_execution_mode(
-        mut self,
-        mode: ExecutionMode,
-    ) -> Self {
+    pub fn with_execution_mode(mut self, mode: ExecutionMode) -> Self {
         self.execution_mode = mode;
         self
     }
 
     /// Sets the backend selection policy.
-    pub fn with_backend(
-        mut self,
-        backend: BackendSelection,
-    ) -> Result<Self, RequestError> {
+    pub fn with_backend(mut self, backend: BackendSelection) -> Result<Self, RequestError> {
         if let BackendSelection::Id(ref id) = backend {
             validate_identifier("backend ID", id)?;
         }
@@ -789,10 +711,7 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Sets an execution timeout.
-    pub fn with_timeout(
-        mut self,
-        timeout: TimeoutPolicy,
-    ) -> Result<Self, RequestError> {
+    pub fn with_timeout(mut self, timeout: TimeoutPolicy) -> Result<Self, RequestError> {
         if timeout.timeout_ms == 0 {
             return Err(RequestError::InvalidTimeout);
         }
@@ -802,10 +721,7 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Sets retry behavior.
-    pub fn with_retry_policy(
-        mut self,
-        retry_policy: RetryPolicy,
-    ) -> Result<Self, RequestError> {
+    pub fn with_retry_policy(mut self, retry_policy: RetryPolicy) -> Result<Self, RequestError> {
         retry_policy.validate()?;
 
         self.retry_policy = retry_policy;
@@ -813,19 +729,13 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Sets execution priority.
-    pub fn with_priority(
-        mut self,
-        priority: ExecutionPriority,
-    ) -> Self {
+    pub fn with_priority(mut self, priority: ExecutionPriority) -> Self {
         self.priority = priority;
         self
     }
 
     /// Sets an idempotency key.
-    pub fn with_idempotency_key(
-        mut self,
-        key: impl Into<String>,
-    ) -> Result<Self, RequestError> {
+    pub fn with_idempotency_key(mut self, key: impl Into<String>) -> Result<Self, RequestError> {
         let key = key.into();
 
         validate_idempotency_key(&key)?;
@@ -835,10 +745,7 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Adds a deterministic tag.
-    pub fn with_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Result<Self, RequestError> {
+    pub fn with_tag(mut self, tag: impl Into<String>) -> Result<Self, RequestError> {
         let tag = tag.into();
 
         validate_tag(&tag)?;
@@ -866,9 +773,7 @@ impl BenchmarkExecutionRequest {
 
         validate_metadata_entry(&key, &value)?;
 
-        if !self.metadata.contains_key(&key)
-            && self.metadata.len() >= MAX_METADATA_ENTRIES
-        {
+        if !self.metadata.contains_key(&key) && self.metadata.len() >= MAX_METADATA_ENTRIES {
             return Err(RequestError::TooManyMetadataEntries);
         }
 
@@ -878,13 +783,8 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Sets request-local resource limits.
-    pub fn with_limits(
-        mut self,
-        limits: RequestLimits,
-    ) -> Result<Self, RequestError> {
-        if limits.max_shots == 0
-            && limits.max_metadata_bytes == 0
-        {
+    pub fn with_limits(mut self, limits: RequestLimits) -> Result<Self, RequestError> {
+        if limits.max_shots == 0 && limits.max_metadata_bytes == 0 {
             self.limits = limits;
             return Ok(self);
         }
@@ -974,10 +874,7 @@ impl BenchmarkExecutionRequest {
     /// This does not validate whether a backend supports the circuit. Backend
     /// capability validation belongs to the execution/backend layer.
     pub fn validate_basic(&self) -> Result<(), RequestError> {
-        validate_identifier(
-            "execution request ID",
-            self.request_id.as_str(),
-        )?;
+        validate_identifier("execution request ID", self.request_id.as_str())?;
 
         if self.shots == 0 {
             return Err(RequestError::ZeroShots);
@@ -1017,18 +914,14 @@ impl BenchmarkExecutionRequest {
 
         let metadata_bytes = self.metadata_byte_size()?;
 
-        if self.limits.max_shots != 0
-            && self.shots > self.limits.max_shots
-        {
+        if self.limits.max_shots != 0 && self.shots > self.limits.max_shots {
             return Err(RequestError::ShotLimitExceeded {
                 requested: self.shots,
                 maximum: self.limits.max_shots,
             });
         }
 
-        if self.limits.max_metadata_bytes != 0
-            && metadata_bytes > self.limits.max_metadata_bytes
-        {
+        if self.limits.max_metadata_bytes != 0 && metadata_bytes > self.limits.max_metadata_bytes {
             return Err(RequestError::MetadataLimitExceeded {
                 requested: metadata_bytes,
                 maximum: self.limits.max_metadata_bytes,
@@ -1039,19 +932,13 @@ impl BenchmarkExecutionRequest {
     }
 
     /// Validates the request against the global benchmark limits.
-    pub fn validate_against(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), RequestError> {
+    pub fn validate_against(&self, limits: &BenchmarkLimits) -> Result<(), RequestError> {
         self.validate_basic()?;
 
         let metadata_bytes = self.metadata_byte_size()?;
 
-        self.limits.validate_against(
-            self.shots,
-            metadata_bytes,
-            limits,
-        )?;
+        self.limits
+            .validate_against(self.shots, metadata_bytes, limits)?;
 
         Ok(())
     }
@@ -1067,11 +954,7 @@ impl BenchmarkExecutionRequest {
     pub fn canonical_form(&self) -> String {
         let mut output = String::new();
 
-        append_field(
-            &mut output,
-            "request_id",
-            self.request_id.as_str(),
-        );
+        append_field(&mut output, "request_id", self.request_id.as_str());
 
         append_field(
             &mut output,
@@ -1079,17 +962,9 @@ impl BenchmarkExecutionRequest {
             &self.experiment_id.to_string(),
         );
 
-        append_field(
-            &mut output,
-            "circuit_id",
-            &self.circuit_id.to_string(),
-        );
+        append_field(&mut output, "circuit_id", &self.circuit_id.to_string());
 
-        append_field(
-            &mut output,
-            "shots",
-            &self.shots.to_string(),
-        );
+        append_field(&mut output, "shots", &self.shots.to_string());
 
         append_field(
             &mut output,
@@ -1097,11 +972,7 @@ impl BenchmarkExecutionRequest {
             execution_mode_name(self.execution_mode),
         );
 
-        append_field(
-            &mut output,
-            "backend",
-            &self.backend.canonical_value(),
-        );
+        append_field(&mut output, "backend", &self.backend.canonical_value());
 
         append_field(
             &mut output,
@@ -1130,25 +1001,15 @@ impl BenchmarkExecutionRequest {
             &self.retry_policy.max_backoff_ms.to_string(),
         );
 
-        append_field(
-            &mut output,
-            "priority",
-            priority_name(self.priority),
-        );
+        append_field(&mut output, "priority", priority_name(self.priority));
 
         append_field(
             &mut output,
             "idempotency_key",
-            self.idempotency_key
-                .as_deref()
-                .unwrap_or("none"),
+            self.idempotency_key.as_deref().unwrap_or("none"),
         );
 
-        append_field(
-            &mut output,
-            "max_shots",
-            &self.limits.max_shots.to_string(),
-        );
+        append_field(&mut output, "max_shots", &self.limits.max_shots.to_string());
 
         append_field(
             &mut output,
@@ -1161,11 +1022,7 @@ impl BenchmarkExecutionRequest {
         }
 
         for (key, value) in &self.metadata {
-            append_field(
-                &mut output,
-                &format!("metadata:{key}"),
-                value,
-            );
+            append_field(&mut output, &format!("metadata:{key}"), value);
         }
 
         output
@@ -1237,15 +1094,10 @@ const MAX_TAGS: usize = 64;
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    name: &'static str,
-    value: &str,
-) -> Result<(), RequestError> {
+fn validate_identifier(name: &'static str, value: &str) -> Result<(), RequestError> {
     if value.is_empty() {
         return match name {
-            "execution request ID" => {
-                Err(RequestError::EmptyRequestId)
-            }
+            "execution request ID" => Err(RequestError::EmptyRequestId),
 
             "backend ID" => Err(RequestError::InvalidBackendId),
 
@@ -1276,9 +1128,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_idempotency_key(
-    value: &str,
-) -> Result<(), RequestError> {
+fn validate_idempotency_key(value: &str) -> Result<(), RequestError> {
     if value.is_empty() {
         return Err(RequestError::InvalidIdempotencyKey);
     }
@@ -1312,10 +1162,7 @@ fn validate_tag(value: &str) -> Result<(), RequestError> {
     Ok(())
 }
 
-fn validate_metadata_entry(
-    key: &str,
-    value: &str,
-) -> Result<(), RequestError> {
+fn validate_metadata_entry(key: &str, value: &str) -> Result<(), RequestError> {
     if key.is_empty() {
         return Err(RequestError::MetadataKeyEmpty);
     }
@@ -1365,11 +1212,7 @@ fn priority_name(priority: ExecutionPriority) -> &'static str {
     }
 }
 
-fn append_field(
-    output: &mut String,
-    key: &str,
-    value: &str,
-) {
+fn append_field(output: &mut String, key: &str, value: &str) {
     output.push_str(key.len().to_string().as_str());
     output.push(':');
     output.push_str(key);
@@ -1383,9 +1226,7 @@ fn append_field(
     output.push('\n');
 }
 
-fn metadata_byte_size(
-    metadata: &BTreeMap<String, String>,
-) -> Result<usize, RequestError> {
+fn metadata_byte_size(metadata: &BTreeMap<String, String>) -> Result<usize, RequestError> {
     let mut total = 0usize;
 
     for (key, value) in metadata {
@@ -1418,22 +1259,13 @@ mod tests {
     use super::*;
 
     fn request() -> BenchmarkExecutionRequest {
-        let request_id =
-            ExecutionRequestId::new("request-001").unwrap();
+        let request_id = ExecutionRequestId::new("request-001").unwrap();
 
-        let experiment_id =
-            ExperimentId::new("experiment-001").unwrap();
+        let experiment_id = ExperimentId::new("experiment-001").unwrap();
 
-        let circuit_id =
-            CircuitId::new("circuit-001").unwrap();
+        let circuit_id = CircuitId::new("circuit-001").unwrap();
 
-        BenchmarkExecutionRequest::new(
-            request_id,
-            experiment_id,
-            circuit_id,
-            1_000,
-        )
-        .unwrap()
+        BenchmarkExecutionRequest::new(request_id, experiment_id, circuit_id, 1_000).unwrap()
     }
 
     #[test]
@@ -1441,82 +1273,49 @@ mod tests {
         let request = request();
 
         assert_eq!(request.shots(), 1_000);
-        assert_eq!(
-            request.execution_mode(),
-            ExecutionMode::Auto
-        );
-        assert_eq!(
-            request.priority(),
-            ExecutionPriority::Normal
-        );
+        assert_eq!(request.execution_mode(), ExecutionMode::Auto);
+        assert_eq!(request.priority(), ExecutionPriority::Normal);
     }
 
     #[test]
     fn zero_shots_are_rejected() {
-        let request_id =
-            ExecutionRequestId::new("request-001").unwrap();
+        let request_id = ExecutionRequestId::new("request-001").unwrap();
 
-        let experiment_id =
-            ExperimentId::new("experiment-001").unwrap();
+        let experiment_id = ExperimentId::new("experiment-001").unwrap();
 
-        let circuit_id =
-            CircuitId::new("circuit-001").unwrap();
+        let circuit_id = CircuitId::new("circuit-001").unwrap();
 
-        let result = BenchmarkExecutionRequest::new(
-            request_id,
-            experiment_id,
-            circuit_id,
-            0,
-        );
+        let result = BenchmarkExecutionRequest::new(request_id, experiment_id, circuit_id, 0);
 
-        assert_eq!(
-            result,
-            Err(RequestError::ZeroShots)
-        );
+        assert_eq!(result, Err(RequestError::ZeroShots));
     }
 
     #[test]
     fn backend_id_is_validated() {
-        assert!(
-            BackendSelection::id("").is_err()
-        );
+        assert!(BackendSelection::id("").is_err());
 
-        assert!(
-            BackendSelection::id("local-simulator").is_ok()
-        );
+        assert!(BackendSelection::id("local-simulator").is_ok());
     }
 
     #[test]
     fn timeout_must_be_positive() {
-        assert!(
-            TimeoutPolicy::from_millis(0).is_err()
-        );
+        assert!(TimeoutPolicy::from_millis(0).is_err());
 
-        assert!(
-            TimeoutPolicy::from_millis(1_000).is_ok()
-        );
+        assert!(TimeoutPolicy::from_millis(1_000).is_ok());
     }
 
     #[test]
     fn retry_policy_rejects_invalid_backoff() {
-        let result =
-            RetryPolicy::new(3, 2_000, 1_000);
+        let result = RetryPolicy::new(3, 2_000, 1_000);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn tags_are_deterministically_ordered() {
-        let request = request()
-            .with_tag("z")
-            .unwrap()
-            .with_tag("a")
-            .unwrap();
+        let request = request().with_tag("z").unwrap().with_tag("a").unwrap();
 
-        assert_eq!(
-            request.tags(),
-            &["a".to_owned(), "z".to_owned()]
-        );
+        assert_eq!(request.tags(), &["a".to_owned(), "z".to_owned()]);
     }
 
     #[test]
@@ -1527,10 +1326,7 @@ mod tests {
             .with_tag("benchmark")
             .unwrap();
 
-        assert_eq!(
-            request.tags(),
-            &["benchmark".to_owned()]
-        );
+        assert_eq!(request.tags(), &["benchmark".to_owned()]);
     }
 
     #[test]
@@ -1547,51 +1343,32 @@ mod tests {
             .with_metadata("b", "2")
             .unwrap();
 
-        assert_eq!(
-            first.canonical_form(),
-            second.canonical_form()
-        );
+        assert_eq!(first.canonical_form(), second.canonical_form());
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn changing_a_semantic_field_changes_fingerprint() {
         let first = request();
 
-        let second = first
-            .clone()
-            .with_execution_mode(
-                ExecutionMode::Simulator
-            );
+        let second = first.clone().with_execution_mode(ExecutionMode::Simulator);
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn request_fingerprint_is_sha256_length() {
         let request = request();
 
-        assert_eq!(
-            request.fingerprint().len(),
-            64
-        );
+        assert_eq!(request.fingerprint().len(), 64);
     }
 
     #[test]
     fn short_fingerprint_is_stable_length() {
         let request = request();
 
-        assert_eq!(
-            request.short_fingerprint().len(),
-            16
-        );
+        assert_eq!(request.short_fingerprint().len(), 16);
     }
 
     #[test]
@@ -1613,9 +1390,7 @@ mod tests {
 
     #[test]
     fn metadata_limit_is_enforced() {
-        let request = request()
-            .with_limits(RequestLimits::new(0, 2))
-            .unwrap();
+        let request = request().with_limits(RequestLimits::new(0, 2)).unwrap();
 
         let result = request
             .clone()
@@ -1634,25 +1409,20 @@ mod tests {
 
     #[test]
     fn idempotency_key_is_preserved() {
-        let request = request()
-            .with_idempotency_key("idem-001")
-            .unwrap();
+        let request = request().with_idempotency_key("idem-001").unwrap();
 
-        assert_eq!(
-            request.idempotency_key(),
-            Some("idem-001")
-        );
+        assert_eq!(request.idempotency_key(), Some("idem-001"));
     }
 
     #[test]
     fn request_can_be_validated_against_global_limits() {
         let request = request();
 
-        let limits = BenchmarkLimits::new()
-            .with_max_shots(2_000);
+        let limits = BenchmarkLimits::new().with_max_shots(2_000);
 
-        assert!(
-            request.validate_against(&limits).is_ok()
-        );
+        assert!(request.validate_against(&limits).is_ok());
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::benchmarking::core::execution::ExecutionBackendId;

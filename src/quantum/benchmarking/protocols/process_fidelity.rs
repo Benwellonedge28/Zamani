@@ -178,31 +178,17 @@
 use serde::{Deserialize, Serialize};
 
 use crate::quantum::benchmarking::core::metric::{
-    ConfidenceMethod,
-    FiniteF64,
-    Metric,
-    MetricConfidence,
-    MetricDirection,
-    MetricError,
-    MetricKind,
-    MetricMetadata,
-    MetricQuality,
-    MetricResult,
-    MetricUnit,
-    ProvenanceRef,
+    ConfidenceMethod, FiniteF64, Metric, MetricConfidence, MetricDirection, MetricError,
+    MetricKind, MetricMetadata, MetricQuality, MetricResult, MetricUnit, ProvenanceRef,
 };
 
 use crate::quantum::benchmarking::metrics::fidelity::{
-    process_fidelity as calculate_process_fidelity,
-    Complex64,
-    ComplexMatrix,
-    FidelityError,
+    process_fidelity as calculate_process_fidelity, Complex64, ComplexMatrix, FidelityError,
     FidelityTolerance,
 };
 
 use crate::quantum::benchmarking::metrics::gate_error::{
-    average_gate_fidelity_from_entanglement_fidelity,
-    process_infidelity_from_process_fidelity,
+    average_gate_fidelity_from_entanglement_fidelity, process_infidelity_from_process_fidelity,
 };
 
 // =============================================================================
@@ -350,10 +336,7 @@ impl From<MetricError> for ProcessFidelityError {
 }
 
 impl std::fmt::Display for ProcessFidelityError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
                 write!(
@@ -419,10 +402,7 @@ impl std::fmt::Display for ProcessFidelityError {
             }
 
             Self::FidelityOutOfRange { value } => {
-                write!(
-                    formatter,
-                    "process fidelity must be in [0, 1], got {value}"
-                )
+                write!(formatter, "process fidelity must be in [0, 1], got {value}")
             }
 
             Self::InvalidUncertainty { value } => {
@@ -511,29 +491,17 @@ impl ProcessFidelitySource {
     /// Returns the stable identifier.
     pub fn id(&self) -> String {
         match self {
-            Self::ExactUnitaryComparison => {
-                "exact_unitary_comparison".to_string()
-            }
+            Self::ExactUnitaryComparison => "exact_unitary_comparison".to_string(),
 
-            Self::NormalizedChoiComparison => {
-                "normalized_choi_comparison".to_string()
-            }
+            Self::NormalizedChoiComparison => "normalized_choi_comparison".to_string(),
 
-            Self::ProcessTomography => {
-                "process_tomography".to_string()
-            }
+            Self::ProcessTomography => "process_tomography".to_string(),
 
-            Self::GateSetTomography => {
-                "gate_set_tomography".to_string()
-            }
+            Self::GateSetTomography => "gate_set_tomography".to_string(),
 
-            Self::CycleBenchmarking => {
-                "cycle_benchmarking".to_string()
-            }
+            Self::CycleBenchmarking => "cycle_benchmarking".to_string(),
 
-            Self::ExternalCharacterization => {
-                "external_characterization".to_string()
-            }
+            Self::ExternalCharacterization => "external_characterization".to_string(),
 
             Self::Custom(value) => value.clone(),
         }
@@ -710,10 +678,7 @@ pub fn analyze_normalized_choi_with_options(
 ) -> Result<ProcessFidelityResult, ProcessFidelityError> {
     options.validate()?;
 
-    let fidelity = calculate_process_fidelity(
-        ideal_choi,
-        actual_choi,
-    )?;
+    let fidelity = calculate_process_fidelity(ideal_choi, actual_choi)?;
 
     let process_metric = build_process_metric(
         fidelity.value,
@@ -721,11 +686,7 @@ pub fn analyze_normalized_choi_with_options(
         &options,
     )?;
 
-    build_result(
-        process_metric,
-        hilbert_dimension,
-        &options,
-    )
+    build_result(process_metric, hilbert_dimension, &options)
 }
 
 /// Calculates process fidelity specifically for a process-tomography result.
@@ -741,10 +702,7 @@ pub fn analyze_process_tomography(
     options.validate()?;
     validate_hilbert_dimension(hilbert_dimension)?;
 
-    let fidelity = calculate_process_fidelity(
-        ideal_process,
-        reconstructed_process,
-    )?;
+    let fidelity = calculate_process_fidelity(ideal_process, reconstructed_process)?;
 
     let process_metric = build_process_metric(
         fidelity.value,
@@ -752,11 +710,7 @@ pub fn analyze_process_tomography(
         &options,
     )?;
 
-    build_result(
-        process_metric,
-        Some(hilbert_dimension),
-        &options,
-    )
+    build_result(process_metric, Some(hilbert_dimension), &options)
 }
 
 // =============================================================================
@@ -777,11 +731,7 @@ pub fn analyze_unitary_channels(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
 ) -> Result<ProcessFidelityResult, ProcessFidelityError> {
-    analyze_unitary_channels_with_options(
-        ideal,
-        actual,
-        ProcessFidelityOptions::default(),
-    )
+    analyze_unitary_channels_with_options(ideal, actual, ProcessFidelityOptions::default())
 }
 
 /// Calculates exact unitary-channel process fidelity with metadata.
@@ -822,11 +772,7 @@ pub fn analyze_unitary_channels_with_options(
         &options,
     )?;
 
-    build_result(
-        process_metric,
-        Some(dimension),
-        &options,
-    )
+    build_result(process_metric, Some(dimension), &options)
 }
 
 // =============================================================================
@@ -853,17 +799,9 @@ pub fn analyze_scalar_process_fidelity(
         validate_hilbert_dimension(dimension)?;
     }
 
-    let process_metric = build_process_metric(
-        process_fidelity,
-        source,
-        &options,
-    )?;
+    let process_metric = build_process_metric(process_fidelity, source, &options)?;
 
-    build_result(
-        process_metric,
-        hilbert_dimension,
-        &options,
-    )
+    build_result(process_metric, hilbert_dimension, &options)
 }
 
 /// Converts process fidelity to average gate fidelity.
@@ -878,16 +816,14 @@ pub fn average_gate_fidelity_from_process(
     validate_fidelity(process_fidelity)?;
     validate_hilbert_dimension(hilbert_dimension)?;
 
-    Ok(
-        average_gate_fidelity_from_entanglement_fidelity(
-            process_fidelity,
-            checked_dimension_as_u64(hilbert_dimension)?,
-        )?
-        .with_metadata(MetricMetadata::new(
-            "source_protocol",
-            PROCESS_FIDELITY_BENCHMARK_ID,
-        )?),
-    )
+    Ok(average_gate_fidelity_from_entanglement_fidelity(
+        process_fidelity,
+        checked_dimension_as_u64(hilbert_dimension)?,
+    )?
+    .with_metadata(MetricMetadata::new(
+        "source_protocol",
+        PROCESS_FIDELITY_BENCHMARK_ID,
+    )?))
 }
 
 /// Converts process fidelity to process infidelity.
@@ -895,19 +831,13 @@ pub fn average_gate_fidelity_from_process(
 /// ```text
 /// r_process = 1 - F_process
 /// ```
-pub fn process_infidelity(
-    process_fidelity: f64,
-) -> Result<Metric, ProcessFidelityError> {
+pub fn process_infidelity(process_fidelity: f64) -> Result<Metric, ProcessFidelityError> {
     validate_fidelity(process_fidelity)?;
 
     Ok(
-        process_infidelity_from_process_fidelity(
-            process_fidelity,
-        )?
-        .with_metadata(MetricMetadata::new(
-            "source_protocol",
-            PROCESS_FIDELITY_BENCHMARK_ID,
-        )?),
+        process_infidelity_from_process_fidelity(process_fidelity)?.with_metadata(
+            MetricMetadata::new("source_protocol", PROCESS_FIDELITY_BENCHMARK_ID)?,
+        ),
     )
 }
 
@@ -929,42 +859,37 @@ pub fn process_from_average_gate_fidelity(
 
     let d = checked_dimension_as_f64(hilbert_dimension)?;
 
-    let value =
-        ((d + 1.0) * average_gate_fidelity - 1.0) / d;
+    let value = ((d + 1.0) * average_gate_fidelity - 1.0) / d;
 
     validate_fidelity(value)?;
 
-    let metric = Metric::new(
-        MetricKind::ProcessFidelity,
-        MetricUnit::Probability,
-        value,
-    )?
-    .with_quality(MetricQuality::Derived)
-    .with_direction(MetricDirection::HigherIsBetter)
-    .with_description(
-        "Process fidelity derived from average gate fidelity \
+    let metric = Metric::new(MetricKind::ProcessFidelity, MetricUnit::Probability, value)?
+        .with_quality(MetricQuality::Derived)
+        .with_direction(MetricDirection::HigherIsBetter)
+        .with_description(
+            "Process fidelity derived from average gate fidelity \
          using the standard d-dimensional channel relation.",
-    )?
-    .with_metadata(MetricMetadata::new(
-        "source_protocol",
-        PROCESS_FIDELITY_BENCHMARK_ID,
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "derived_from",
-        "average_gate_fidelity",
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "hilbert_dimension",
-        hilbert_dimension.to_string(),
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "conversion_model",
-        "F_process=((d+1)*F_avg-1)/d",
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "protocol_version",
-        PROCESS_FIDELITY_PROTOCOL_VERSION,
-    )?) ;
+        )?
+        .with_metadata(MetricMetadata::new(
+            "source_protocol",
+            PROCESS_FIDELITY_BENCHMARK_ID,
+        )?)
+        .with_metadata(MetricMetadata::new(
+            "derived_from",
+            "average_gate_fidelity",
+        )?)
+        .with_metadata(MetricMetadata::new(
+            "hilbert_dimension",
+            hilbert_dimension.to_string(),
+        )?)
+        .with_metadata(MetricMetadata::new(
+            "conversion_model",
+            "F_process=((d+1)*F_avg-1)/d",
+        )?)
+        .with_metadata(MetricMetadata::new(
+            "protocol_version",
+            PROCESS_FIDELITY_PROTOCOL_VERSION,
+        )?);
 
     Ok(metric)
 }
@@ -976,22 +901,14 @@ pub fn process_from_average_gate_fidelity(
 /// ```
 ///
 /// The calculation is checked for integer overflow.
-pub fn qubit_count_to_hilbert_dimension(
-    qubits: usize,
-) -> Result<usize, ProcessFidelityError> {
+pub fn qubit_count_to_hilbert_dimension(qubits: usize) -> Result<usize, ProcessFidelityError> {
     if qubits >= usize::BITS as usize {
-        return Err(ProcessFidelityError::DimensionNotRepresentable {
-            dimension: qubits,
-        });
+        return Err(ProcessFidelityError::DimensionNotRepresentable { dimension: qubits });
     }
 
     let dimension = 1usize
         .checked_shl(qubits as u32)
-        .ok_or(
-            ProcessFidelityError::DimensionNotRepresentable {
-                dimension: qubits,
-            },
-        )?;
+        .ok_or(ProcessFidelityError::DimensionNotRepresentable { dimension: qubits })?;
 
     validate_hilbert_dimension(dimension)?;
 
@@ -1019,61 +936,40 @@ pub fn build_process_metric(
     options.validate()?;
     validate_fidelity(value)?;
 
-    let mut metric = Metric::new(
-        MetricKind::ProcessFidelity,
-        MetricUnit::Probability,
-        value,
-    )?
-    .with_quality(match source {
-        ProcessFidelitySource::ExactUnitaryComparison => {
-            MetricQuality::Derived
-        }
+    let mut metric = Metric::new(MetricKind::ProcessFidelity, MetricUnit::Probability, value)?
+        .with_quality(match source {
+            ProcessFidelitySource::ExactUnitaryComparison => MetricQuality::Derived,
 
-        ProcessFidelitySource::NormalizedChoiComparison => {
-            MetricQuality::Derived
-        }
+            ProcessFidelitySource::NormalizedChoiComparison => MetricQuality::Derived,
 
-        ProcessFidelitySource::ProcessTomography => {
-            MetricQuality::Observed
-        }
+            ProcessFidelitySource::ProcessTomography => MetricQuality::Observed,
 
-        ProcessFidelitySource::GateSetTomography => {
-            MetricQuality::Estimated
-        }
+            ProcessFidelitySource::GateSetTomography => MetricQuality::Estimated,
 
-        ProcessFidelitySource::CycleBenchmarking => {
-            MetricQuality::Estimated
-        }
+            ProcessFidelitySource::CycleBenchmarking => MetricQuality::Estimated,
 
-        ProcessFidelitySource::ExternalCharacterization => {
-            MetricQuality::Estimated
-        }
+            ProcessFidelitySource::ExternalCharacterization => MetricQuality::Estimated,
 
-        ProcessFidelitySource::Custom(_) => {
-            MetricQuality::Estimated
-        }
-    })
-    .with_direction(MetricDirection::HigherIsBetter)
-    .with_description(
-        "Normalized quantum-process fidelity. The exact scientific \
+            ProcessFidelitySource::Custom(_) => MetricQuality::Estimated,
+        })
+        .with_direction(MetricDirection::HigherIsBetter)
+        .with_description(
+            "Normalized quantum-process fidelity. The exact scientific \
          interpretation is recorded in the source and metadata fields.",
-    )?
-    .with_metadata(MetricMetadata::new(
-        "benchmark_id",
-        PROCESS_FIDELITY_BENCHMARK_ID,
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "protocol_version",
-        PROCESS_FIDELITY_PROTOCOL_VERSION,
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "source",
-        source.id(),
-    )?)
-    .with_metadata(MetricMetadata::new(
-        "fidelity_definition",
-        "uhlmann_squared_normalized_process",
-    )?);
+        )?
+        .with_metadata(MetricMetadata::new(
+            "benchmark_id",
+            PROCESS_FIDELITY_BENCHMARK_ID,
+        )?)
+        .with_metadata(MetricMetadata::new(
+            "protocol_version",
+            PROCESS_FIDELITY_PROTOCOL_VERSION,
+        )?)
+        .with_metadata(MetricMetadata::new("source", source.id())?)
+        .with_metadata(MetricMetadata::new(
+            "fidelity_definition",
+            "uhlmann_squared_normalized_process",
+        )?);
 
     if let Some(value) = options.uncertainty {
         metric = metric.with_uncertainty(value)?;
@@ -1113,10 +1009,7 @@ fn build_result(
 ) -> Result<ProcessFidelityResult, ProcessFidelityError> {
     let process_value = process_metric.value.get();
 
-    let mut process_infidelity =
-        process_infidelity_from_process_fidelity(
-            process_value,
-        )?
+    let mut process_infidelity = process_infidelity_from_process_fidelity(process_value)?
         .with_metadata(MetricMetadata::new(
             "benchmark_id",
             PROCESS_FIDELITY_BENCHMARK_ID,
@@ -1125,100 +1018,78 @@ fn build_result(
             "protocol_version",
             PROCESS_FIDELITY_PROTOCOL_VERSION,
         )?)
-        .with_metadata(MetricMetadata::new(
-            "derived_from",
-            "process_fidelity",
-        )?);
+        .with_metadata(MetricMetadata::new("derived_from", "process_fidelity")?);
 
-    process_infidelity =
-        process_infidelity.with_description(
-            "Process infidelity derived as 1 - process fidelity.",
-        )?;
+    process_infidelity = process_infidelity
+        .with_description("Process infidelity derived as 1 - process fidelity.")?;
 
     if let Some(count) = options.observation_count {
-        process_infidelity =
-            process_infidelity.with_sample_count(count)?;
+        process_infidelity = process_infidelity.with_sample_count(count)?;
     }
 
     if let Some(count) = options.shot_count {
-        process_infidelity =
-            process_infidelity.with_shot_count(count)?;
+        process_infidelity = process_infidelity.with_shot_count(count)?;
     }
 
     if let Some(count) = options.circuit_count {
-        process_infidelity =
-            process_infidelity.with_circuit_count(count)?;
+        process_infidelity = process_infidelity.with_circuit_count(count)?;
     }
 
     if let Some(provenance) = options.provenance.clone() {
-        process_infidelity =
-            process_infidelity.with_provenance(provenance);
+        process_infidelity = process_infidelity.with_provenance(provenance);
     }
 
-    let average_gate_fidelity =
-        if let Some(dimension) = hilbert_dimension {
-            let mut metric =
-                average_gate_fidelity_from_entanglement_fidelity(
-                    process_value,
-                    checked_dimension_as_u64(dimension)?,
-                )?;
+    let average_gate_fidelity = if let Some(dimension) = hilbert_dimension {
+        let mut metric = average_gate_fidelity_from_entanglement_fidelity(
+            process_value,
+            checked_dimension_as_u64(dimension)?,
+        )?;
 
-            metric = metric
-                .with_metadata(MetricMetadata::new(
-                    "benchmark_id",
-                    PROCESS_FIDELITY_BENCHMARK_ID,
-                )?)
-                .with_metadata(MetricMetadata::new(
-                    "protocol_version",
-                    PROCESS_FIDELITY_PROTOCOL_VERSION,
-                )?)
-                .with_metadata(MetricMetadata::new(
-                    "derived_from",
-                    "process_fidelity",
-                )?)
-                .with_metadata(MetricMetadata::new(
-                    "hilbert_dimension",
-                    dimension.to_string(),
-                )?)
-                .with_description(
-                    "Average gate fidelity derived from normalized \
+        metric = metric
+            .with_metadata(MetricMetadata::new(
+                "benchmark_id",
+                PROCESS_FIDELITY_BENCHMARK_ID,
+            )?)
+            .with_metadata(MetricMetadata::new(
+                "protocol_version",
+                PROCESS_FIDELITY_PROTOCOL_VERSION,
+            )?)
+            .with_metadata(MetricMetadata::new("derived_from", "process_fidelity")?)
+            .with_metadata(MetricMetadata::new(
+                "hilbert_dimension",
+                dimension.to_string(),
+            )?)
+            .with_description(
+                "Average gate fidelity derived from normalized \
                      process fidelity using the standard d-dimensional \
                      channel relation.",
-                )?;
+            )?;
 
-            if let Some(count) = options.observation_count {
-                metric = metric.with_sample_count(count)?;
-            }
+        if let Some(count) = options.observation_count {
+            metric = metric.with_sample_count(count)?;
+        }
 
-            if let Some(count) = options.shot_count {
-                metric = metric.with_shot_count(count)?;
-            }
+        if let Some(count) = options.shot_count {
+            metric = metric.with_shot_count(count)?;
+        }
 
-            if let Some(count) = options.circuit_count {
-                metric = metric.with_circuit_count(count)?;
-            }
+        if let Some(count) = options.circuit_count {
+            metric = metric.with_circuit_count(count)?;
+        }
 
-            if let Some(provenance) = options.provenance.clone() {
-                metric = metric.with_provenance(provenance);
-            }
+        if let Some(provenance) = options.provenance.clone() {
+            metric = metric.with_provenance(provenance);
+        }
 
-            Some(metric)
-        } else {
-            None
-        };
+        Some(metric)
+    } else {
+        None
+    };
 
-    let average_gate_infidelity =
-        if let Some(ref average_gate_fidelity) =
-            average_gate_fidelity
-        {
-            let value =
-                1.0 - average_gate_fidelity.value.get();
+    let average_gate_infidelity = if let Some(ref average_gate_fidelity) = average_gate_fidelity {
+        let value = 1.0 - average_gate_fidelity.value.get();
 
-            let mut metric = Metric::new(
-                MetricKind::GateInfidelity,
-                MetricUnit::Probability,
-                value,
-            )?
+        let mut metric = Metric::new(MetricKind::GateInfidelity, MetricUnit::Probability, value)?
             .with_quality(MetricQuality::Derived)
             .with_direction(MetricDirection::LowerIsBetter)
             .with_description(
@@ -1238,26 +1109,26 @@ fn build_result(
                 "average_gate_fidelity",
             )?);
 
-            if let Some(count) = options.observation_count {
-                metric = metric.with_sample_count(count)?;
-            }
+        if let Some(count) = options.observation_count {
+            metric = metric.with_sample_count(count)?;
+        }
 
-            if let Some(count) = options.shot_count {
-                metric = metric.with_shot_count(count)?;
-            }
+        if let Some(count) = options.shot_count {
+            metric = metric.with_shot_count(count)?;
+        }
 
-            if let Some(count) = options.circuit_count {
-                metric = metric.with_circuit_count(count)?;
-            }
+        if let Some(count) = options.circuit_count {
+            metric = metric.with_circuit_count(count)?;
+        }
 
-            if let Some(provenance) = options.provenance.clone() {
-                metric = metric.with_provenance(provenance);
-            }
+        if let Some(provenance) = options.provenance.clone() {
+            metric = metric.with_provenance(provenance);
+        }
 
-            Some(metric)
-        } else {
-            None
-        };
+        Some(metric)
+    } else {
+        None
+    };
 
     Ok(ProcessFidelityResult {
         process_fidelity: process_metric,
@@ -1271,29 +1142,19 @@ fn build_result(
 // Validation
 // =============================================================================
 
-fn validate_hilbert_dimension(
-    dimension: usize,
-) -> Result<(), ProcessFidelityError> {
+fn validate_hilbert_dimension(dimension: usize) -> Result<(), ProcessFidelityError> {
     if dimension == 0 {
-        return Err(ProcessFidelityError::InvalidDimension {
-            dimension,
-        });
+        return Err(ProcessFidelityError::InvalidDimension { dimension });
     }
 
     if dimension > MAX_EXACT_F64_INTEGER {
-        return Err(
-            ProcessFidelityError::DimensionNotRepresentable {
-                dimension,
-            },
-        );
+        return Err(ProcessFidelityError::DimensionNotRepresentable { dimension });
     }
 
     Ok(())
 }
 
-fn checked_dimension_as_f64(
-    dimension: usize,
-) -> Result<f64, ProcessFidelityError> {
+fn checked_dimension_as_f64(dimension: usize) -> Result<f64, ProcessFidelityError> {
     validate_hilbert_dimension(dimension)?;
 
     let value = dimension as f64;
@@ -1307,21 +1168,14 @@ fn checked_dimension_as_f64(
     Ok(value)
 }
 
-fn checked_dimension_as_u64(
-    dimension: usize,
-) -> Result<u64, ProcessFidelityError> {
+fn checked_dimension_as_u64(dimension: usize) -> Result<u64, ProcessFidelityError> {
     validate_hilbert_dimension(dimension)?;
 
-    u64::try_from(dimension).map_err(
-        |_| ProcessFidelityError::DimensionNotRepresentable {
-            dimension,
-        },
-    )
+    u64::try_from(dimension)
+        .map_err(|_| ProcessFidelityError::DimensionNotRepresentable { dimension })
 }
 
-fn validate_fidelity(
-    value: f64,
-) -> Result<(), ProcessFidelityError> {
+fn validate_fidelity(value: f64) -> Result<(), ProcessFidelityError> {
     if !value.is_finite() {
         return Err(ProcessFidelityError::NonFiniteValue {
             context: "process fidelity",
@@ -1329,69 +1183,45 @@ fn validate_fidelity(
     }
 
     if value < 0.0 || value > 1.0 {
-        return Err(ProcessFidelityError::FidelityOutOfRange {
-            value,
-        });
+        return Err(ProcessFidelityError::FidelityOutOfRange { value });
     }
 
     Ok(())
 }
 
-fn validate_uncertainty(
-    value: f64,
-) -> Result<(), ProcessFidelityError> {
+fn validate_uncertainty(value: f64) -> Result<(), ProcessFidelityError> {
     if !value.is_finite() || value < 0.0 {
-        return Err(ProcessFidelityError::InvalidUncertainty {
-            value,
-        });
+        return Err(ProcessFidelityError::InvalidUncertainty { value });
     }
 
     Ok(())
 }
 
-fn validate_confidence(
-    confidence: &MetricConfidence,
-) -> Result<(), ProcessFidelityError> {
+fn validate_confidence(confidence: &MetricConfidence) -> Result<(), ProcessFidelityError> {
     let level = confidence.level.get();
     let lower = confidence.lower.get();
     let upper = confidence.upper.get();
 
     if !level.is_finite() {
-        return Err(ProcessFidelityError::InvalidConfidenceLevel {
-            level,
-        });
+        return Err(ProcessFidelityError::InvalidConfidenceLevel { level });
     }
 
     if !(0.0 < level && level < 1.0) {
-        return Err(ProcessFidelityError::InvalidConfidenceLevel {
-            level,
-        });
+        return Err(ProcessFidelityError::InvalidConfidenceLevel { level });
     }
 
     if !lower.is_finite() || !upper.is_finite() {
-        return Err(
-            ProcessFidelityError::NonFiniteValue {
-                context: "process-fidelity confidence interval",
-            },
-        );
+        return Err(ProcessFidelityError::NonFiniteValue {
+            context: "process-fidelity confidence interval",
+        });
     }
 
     if lower > upper {
-        return Err(
-            ProcessFidelityError::InvalidConfidenceInterval {
-                lower,
-                upper,
-            },
-        );
+        return Err(ProcessFidelityError::InvalidConfidenceInterval { lower, upper });
     }
 
     if lower < 0.0 || upper > 1.0 {
-        return Err(
-            ProcessFidelityError::InvalidConfidenceInterval {
-                lower,
-                upper,
-            },
-        );
+        return Err(ProcessFidelityError::InvalidConfidenceInterval { lower, upper });
     }
 
     Ok(())
@@ -1403,9 +1233,7 @@ fn validate_matching_unitaries(
     tolerance: f64,
 ) -> Result<usize, ProcessFidelityError> {
     if !tolerance.is_finite() || tolerance < 0.0 {
-        return Err(ProcessFidelityError::InvalidTolerance {
-            value: tolerance,
-        });
+        return Err(ProcessFidelityError::InvalidTolerance { value: tolerance });
     }
 
     if ideal.rows() != ideal.columns() {
@@ -1423,9 +1251,7 @@ fn validate_matching_unitaries(
     }
 
     if ideal.rows() == 0 {
-        return Err(ProcessFidelityError::InvalidDimension {
-            dimension: 0,
-        });
+        return Err(ProcessFidelityError::InvalidDimension { dimension: 0 });
     }
 
     if ideal.shape() != actual.shape() {
@@ -1437,21 +1263,13 @@ fn validate_matching_unitaries(
 
     for (index, value) in ideal.data().iter().enumerate() {
         if !value.is_finite() {
-            return Err(
-                ProcessFidelityError::MatrixContainsNonFinite {
-                    index,
-                },
-            );
+            return Err(ProcessFidelityError::MatrixContainsNonFinite { index });
         }
     }
 
     for (index, value) in actual.data().iter().enumerate() {
         if !value.is_finite() {
-            return Err(
-                ProcessFidelityError::MatrixContainsNonFinite {
-                    index,
-                },
-            );
+            return Err(ProcessFidelityError::MatrixContainsNonFinite { index });
         }
     }
 
@@ -1463,10 +1281,7 @@ fn validate_matching_unitaries(
     Ok(ideal.rows())
 }
 
-fn validate_unitary(
-    matrix: &ComplexMatrix,
-    tolerance: f64,
-) -> Result<(), ProcessFidelityError> {
+fn validate_unitary(matrix: &ComplexMatrix, tolerance: f64) -> Result<(), ProcessFidelityError> {
     if matrix.rows() != matrix.columns() {
         return Err(ProcessFidelityError::MatrixNotSquare {
             rows: matrix.rows(),
@@ -1481,13 +1296,11 @@ fn validate_unitary(
         .map_err(ProcessFidelityError::Fidelity)?;
 
     let identity =
-        ComplexMatrix::identity(matrix.rows())
-            .map_err(ProcessFidelityError::Fidelity)?;
+        ComplexMatrix::identity(matrix.rows()).map_err(ProcessFidelityError::Fidelity)?;
 
-    let deviation =
-        product
-            .max_difference(&identity)
-            .map_err(ProcessFidelityError::Fidelity)?;
+    let deviation = product
+        .max_difference(&identity)
+        .map_err(ProcessFidelityError::Fidelity)?;
 
     if !deviation.is_finite() {
         return Err(ProcessFidelityError::NonFiniteValue {
@@ -1514,60 +1327,35 @@ mod tests {
     use super::*;
 
     fn complex_identity(size: usize) -> ComplexMatrix {
-        ComplexMatrix::identity(size)
-            .expect("test identity matrix must be constructible")
+        ComplexMatrix::identity(size).expect("test identity matrix must be constructible")
     }
 
     #[test]
     fn identical_unitaries_have_unit_process_fidelity() {
         let identity = complex_identity(2);
 
-        let result =
-            analyze_unitary_channels(
-                &identity,
-                &identity,
-            )
+        let result = analyze_unitary_channels(&identity, &identity)
             .expect("identical unitary channels must succeed");
 
-        assert!(
-            (result.process_fidelity.value.get() - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.process_fidelity.value.get() - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            (result.process_infidelity.value.get())
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.process_infidelity.value.get()).abs() < 1.0e-12);
 
-        let average =
-            result
-                .average_gate_fidelity
-                .expect("Hilbert dimension is known");
+        let average = result
+            .average_gate_fidelity
+            .expect("Hilbert dimension is known");
 
-        assert!(
-            (average.value.get() - 1.0).abs()
-                < 1.0e-12
-        );
+        assert!((average.value.get() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn identical_two_qubit_unitaries_have_unit_fidelity() {
         let identity = complex_identity(4);
 
-        let result =
-            analyze_unitary_channels(
-                &identity,
-                &identity,
-            )
+        let result = analyze_unitary_channels(&identity, &identity)
             .expect("identical unitary channels must succeed");
 
-        assert!(
-            (result.process_fidelity.value.get() - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.process_fidelity.value.get() - 1.0).abs() < 1.0e-12);
 
         assert!(
             (result
@@ -1584,74 +1372,54 @@ mod tests {
     #[test]
     fn qubit_dimension_conversion_is_checked() {
         assert_eq!(
-            qubit_count_to_hilbert_dimension(0)
-                .expect("zero qubits has dimension one"),
+            qubit_count_to_hilbert_dimension(0).expect("zero qubits has dimension one"),
             1
         );
 
         assert_eq!(
-            qubit_count_to_hilbert_dimension(1)
-                .expect("one qubit has dimension two"),
+            qubit_count_to_hilbert_dimension(1).expect("one qubit has dimension two"),
             2
         );
 
         assert_eq!(
-            qubit_count_to_hilbert_dimension(2)
-                .expect("two qubits have dimension four"),
+            qubit_count_to_hilbert_dimension(2).expect("two qubits have dimension four"),
             4
         );
 
         assert_eq!(
-            qubit_count_to_hilbert_dimension(3)
-                .expect("three qubits have dimension eight"),
+            qubit_count_to_hilbert_dimension(3).expect("three qubits have dimension eight"),
             8
         );
     }
 
     #[test]
     fn invalid_fidelity_is_rejected() {
-        let error =
-            process_infidelity(1.1)
-                .expect_err("fidelity above one must fail");
+        let error = process_infidelity(1.1).expect_err("fidelity above one must fail");
 
         assert!(matches!(
             error,
-            ProcessFidelityError::FidelityOutOfRange {
-                value: 1.1
-            }
+            ProcessFidelityError::FidelityOutOfRange { value: 1.1 }
         ));
     }
 
     #[test]
     fn negative_fidelity_is_rejected() {
-        let error =
-            process_infidelity(-0.1)
-                .expect_err("negative fidelity must fail");
+        let error = process_infidelity(-0.1).expect_err("negative fidelity must fail");
 
         assert!(matches!(
             error,
-            ProcessFidelityError::FidelityOutOfRange {
-                value: -0.1
-            }
+            ProcessFidelityError::FidelityOutOfRange { value: -0.1 }
         ));
     }
 
     #[test]
     fn zero_dimension_is_rejected() {
-        let error =
-            average_gate_fidelity_from_process(
-                0.9,
-                0,
-            )
-            .expect_err(
-                "zero Hilbert dimension must fail",
-            );
+        let error = average_gate_fidelity_from_process(0.9, 0)
+            .expect_err("zero Hilbert dimension must fail");
 
         assert!(matches!(
             error,
-            ProcessFidelityError::InvalidDimension {
-                dimension: 0
-            }
+            ProcessFidelityError::InvalidDimension { dimension: 0 }
         ));
     }
 
@@ -1661,180 +1429,111 @@ mod tests {
         let two = complex_identity(4);
 
         let error =
-            analyze_unitary_channels(&one, &two)
-                .expect_err(
-                    "different dimensions must fail",
-                );
+            analyze_unitary_channels(&one, &two).expect_err("different dimensions must fail");
 
         assert!(matches!(
             error,
-            ProcessFidelityError::DimensionMismatch {
-                left: 2,
-                right: 4
-            }
+            ProcessFidelityError::DimensionMismatch { left: 2, right: 4 }
         ));
     }
 
     #[test]
     fn non_unitary_matrix_is_rejected() {
-        let matrix =
-            ComplexMatrix::new(
-                2,
-                2,
-                vec![
-                    Complex64::new(1.0, 0.0),
-                    Complex64::new(0.0, 0.0),
-                    Complex64::new(0.0, 0.0),
-                    Complex64::new(0.5, 0.0),
-                ],
-            )
-            .expect("test matrix construction must succeed");
+        let matrix = ComplexMatrix::new(
+            2,
+            2,
+            vec![
+                Complex64::new(1.0, 0.0),
+                Complex64::new(0.0, 0.0),
+                Complex64::new(0.0, 0.0),
+                Complex64::new(0.5, 0.0),
+            ],
+        )
+        .expect("test matrix construction must succeed");
 
         let error =
-            analyze_unitary_channels(
-                &matrix,
-                &matrix,
-            )
-            .expect_err(
-                "non-unitary matrix must fail",
-            );
+            analyze_unitary_channels(&matrix, &matrix).expect_err("non-unitary matrix must fail");
 
         assert!(matches!(
             error,
-            ProcessFidelityError::MatrixNotUnitary {
-                ..
-            }
+            ProcessFidelityError::MatrixNotUnitary { .. }
         ));
     }
 
     #[test]
     fn scalar_process_result_preserves_source() {
-        let result =
-            analyze_scalar_process_fidelity(
-                0.99,
-                ProcessFidelityOptions::default(),
-                Some(2),
-                ProcessFidelitySource::ProcessTomography,
-            )
-            .expect(
-                "valid scalar process fidelity must succeed",
-            );
+        let result = analyze_scalar_process_fidelity(
+            0.99,
+            ProcessFidelityOptions::default(),
+            Some(2),
+            ProcessFidelitySource::ProcessTomography,
+        )
+        .expect("valid scalar process fidelity must succeed");
 
-        assert!(
-            result
-                .process_fidelity
-                .metadata
-                .iter()
-                .any(|metadata| {
-                    metadata.key == "source"
-                        && metadata.value
-                            == "process_tomography"
-                })
-        );
+        assert!(result.process_fidelity.metadata.iter().any(|metadata| {
+            metadata.key == "source" && metadata.value == "process_tomography"
+        }));
     }
 
     #[test]
     fn average_gate_conversion_is_dimension_sensitive() {
         let process = 0.9;
 
-        let one_qubit =
-            average_gate_fidelity_from_process(
-                process,
-                2,
-            )
+        let one_qubit = average_gate_fidelity_from_process(process, 2)
             .expect("one-qubit conversion must succeed");
 
-        let two_qubit =
-            average_gate_fidelity_from_process(
-                process,
-                4,
-            )
+        let two_qubit = average_gate_fidelity_from_process(process, 4)
             .expect("two-qubit conversion must succeed");
 
-        assert!(
-            two_qubit.value.get()
-                > one_qubit.value.get()
-        );
+        assert!(two_qubit.value.get() > one_qubit.value.get());
     }
 
     #[test]
     fn process_metric_rejects_zero_shots() {
-        let mut options =
-            ProcessFidelityOptions::default();
+        let mut options = ProcessFidelityOptions::default();
 
         options.shot_count = Some(0);
 
-        let error =
-            build_process_metric(
-                0.99,
-                ProcessFidelitySource::ExternalCharacterization,
-                &options,
-            )
-            .expect_err(
-                "zero shots must be rejected",
-            );
+        let error = build_process_metric(
+            0.99,
+            ProcessFidelitySource::ExternalCharacterization,
+            &options,
+        )
+        .expect_err("zero shots must be rejected");
 
-        assert!(matches!(
-            error,
-            ProcessFidelityError::ZeroShotCount
-        ));
+        assert!(matches!(error, ProcessFidelityError::ZeroShotCount));
     }
 
     #[test]
     fn confidence_interval_is_preserved() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                0.90,
-                0.99,
-                ConfidenceMethod::Wilson,
-            )
-            .expect(
-                "valid confidence interval must construct",
-            );
+        let confidence = MetricConfidence::new(0.95, 0.90, 0.99, ConfidenceMethod::Wilson)
+            .expect("valid confidence interval must construct");
 
-        let mut options =
-            ProcessFidelityOptions::default();
+        let mut options = ProcessFidelityOptions::default();
 
         options.confidence = Some(confidence);
 
-        let metric =
-            build_process_metric(
-                0.95,
-                ProcessFidelitySource::ProcessTomography,
-                &options,
-            )
-            .expect(
-                "metric with confidence must succeed",
-            );
+        let metric = build_process_metric(0.95, ProcessFidelitySource::ProcessTomography, &options)
+            .expect("metric with confidence must succeed");
 
-        assert!(
-            metric.confidence.is_some()
-        );
+        assert!(metric.confidence.is_some());
     }
 
     #[test]
     fn provenance_is_preserved() {
         let provenance =
-            ProvenanceRef::new("process-test")
-                .expect(
-                    "provenance identifier must be valid",
-                );
+            ProvenanceRef::new("process-test").expect("provenance identifier must be valid");
 
-        let mut options =
-            ProcessFidelityOptions::default();
+        let mut options = ProcessFidelityOptions::default();
 
         options.provenance = Some(provenance);
 
-        let metric =
-            build_process_metric(
-                0.98,
-                ProcessFidelitySource::ExternalCharacterization,
-                &options,
-            )
-            .expect(
-                "metric with provenance must succeed",
-            );
+        let metric = build_process_metric(
+            0.98,
+            ProcessFidelitySource::ExternalCharacterization,
+            &options,
+        )
+        .expect("metric with provenance must succeed");
 
         assert_eq!(
             metric

@@ -2,11 +2,15 @@
 //!
 //! This module is the narrow integration boundary between:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! and:
 //!
-//!     crate::quantum::zqn
+//! ```text
+//! crate::quantum::zqn
+//! ```
 //!
 //! # Mission
 //!
@@ -171,11 +175,15 @@
 //!
 //! The canonical IR answers:
 //!
-//!     WHAT does the quantum program mean?
+//! ```text
+//! WHAT does the quantum program mean?
+//! ```
 //!
 //! ZQN answers:
 //!
-//!     WHAT physical uncertainty/noise/fault semantics affect it?
+//! ```text
+//! WHAT physical uncertainty/noise/fault semantics affect it?
+//! ```
 //!
 //! Therefore the integration must not mutate or replace canonical IR
 //! operations merely to attach noise.

@@ -481,6 +481,7 @@
 /// This module defines the `SchedulingPlanner` trait and its associated
 /// metadata/identifier contract. Concrete algorithms must implement that
 /// contract rather than changing it.
+#[cfg(feature = "full")]
 pub mod planner;
 
 /// List/ready-set scheduling planners.
@@ -494,6 +495,7 @@ pub mod list;
 /// This module contains critical-path scheduling implementations. It does not
 /// own the canonical critical-path analysis type; it consumes the appropriate
 /// scheduling analysis contracts.
+#[cfg(feature = "full")]
 pub mod critical_path;
 
 /// Resource-constrained scheduling planners.
@@ -526,24 +528,28 @@ pub mod event;
 /// Stable planner contract.
 ///
 /// This is the primary trait implemented by every concrete scheduling planner.
+#[cfg(feature = "full")]
 pub use planner::SchedulingPlanner;
 
 /// Stable planner identifier.
 ///
 /// Planner IDs identify planner implementations without encoding machine size,
 // topology, timing units, or vendor assumptions.
+#[cfg(feature = "full")]
 pub use planner::PlannerId;
 
 /// Immutable planner metadata.
 ///
 /// Metadata describes a planner without coupling callers to its implementation
 /// state.
+#[cfg(feature = "full")]
 pub use planner::PlannerMetadata;
 
 /// Planner contract version.
 ///
 /// This is the semantic version of the planner API, not the Zamani package
 /// version.
+#[cfg(feature = "full")]
 pub use planner::PLANNER_CONTRACT_VERSION;
 
 // =============================================================================
@@ -592,6 +598,7 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 ///
 /// This does not flatten algorithm-specific types into the parent namespace.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{PlannerId, PlannerMetadata, SchedulingPlanner, PLANNER_CONTRACT_VERSION};
 }
 

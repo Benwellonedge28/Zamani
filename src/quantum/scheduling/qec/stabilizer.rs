@@ -225,14 +225,8 @@ use crate::quantum::error_correction::syndrome::StabilizerId;
 use crate::quantum::ir::qubit::QubitId;
 
 use super::syndrome::{
-    AncillaPreparation,
-    ClassicalDependency,
-    FeedbackRequirement,
-    SyndromeBasis,
-    SyndromeCheckId,
-    SyndromeMeasurementMode,
-    SyndromeQubit,
-    SyndromeQubitRole,
+    AncillaPreparation, ClassicalDependency, FeedbackRequirement, SyndromeBasis, SyndromeCheckId,
+    SyndromeMeasurementMode, SyndromeQubit, SyndromeQubitRole,
 };
 
 // ============================================================================
@@ -246,14 +240,10 @@ pub type StabilizerResult<T> = Result<T, StabilizerSchedulingError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StabilizerSchedulingError {
     /// A stabilizer specification has no data qubits.
-    EmptyDataQubits {
-        stabilizer: StabilizerId,
-    },
+    EmptyDataQubits { stabilizer: StabilizerId },
 
     /// A stabilizer requiring an ancilla does not provide one.
-    MissingAncilla {
-        stabilizer: StabilizerId,
-    },
+    MissingAncilla { stabilizer: StabilizerId },
 
     /// A qubit occurs more than once in the same stabilizer role set.
     DuplicateQubit {
@@ -268,9 +258,7 @@ pub enum StabilizerSchedulingError {
     },
 
     /// A stabilizer depends on itself.
-    SelfDependency {
-        stabilizer: StabilizerId,
-    },
+    SelfDependency { stabilizer: StabilizerId },
 
     /// A dependency references a stabilizer absent from the plan.
     UnknownDependency {
@@ -288,28 +276,19 @@ pub enum StabilizerSchedulingError {
     },
 
     /// A stabilizer is declared twice in a plan.
-    DuplicateStabilizer {
-        stabilizer: StabilizerId,
-    },
+    DuplicateStabilizer { stabilizer: StabilizerId },
 
     /// A required classical source was not declared.
-    MissingFeedbackSource {
-        stabilizer: StabilizerId,
-    },
+    MissingFeedbackSource { stabilizer: StabilizerId },
 
     /// A measurement configuration is inconsistent.
-    InvalidMeasurementConfiguration {
-        stabilizer: StabilizerId,
-    },
+    InvalidMeasurementConfiguration { stabilizer: StabilizerId },
 
     /// A numeric operation overflowed.
     NumericOverflow,
 
     /// A caller exceeded an explicitly configured capacity.
-    CapacityExceeded {
-        requested: u64,
-        capacity: u64,
-    },
+    CapacityExceeded { requested: u64, capacity: u64 },
 }
 
 impl fmt::Display for StabilizerSchedulingError {
@@ -323,10 +302,7 @@ impl fmt::Display for StabilizerSchedulingError {
             }
 
             Self::MissingAncilla { stabilizer } => {
-                write!(
-                    formatter,
-                    "stabilizer {stabilizer} requires an ancilla"
-                )
+                write!(formatter, "stabilizer {stabilizer} requires an ancilla")
             }
 
             Self::DuplicateQubit { stabilizer, qubit } => {
@@ -344,10 +320,7 @@ impl fmt::Display for StabilizerSchedulingError {
             }
 
             Self::SelfDependency { stabilizer } => {
-                write!(
-                    formatter,
-                    "stabilizer {stabilizer} depends on itself"
-                )
+                write!(formatter, "stabilizer {stabilizer} depends on itself")
             }
 
             Self::UnknownDependency {
@@ -361,10 +334,7 @@ impl fmt::Display for StabilizerSchedulingError {
             }
 
             Self::DependencyCycle => {
-                write!(
-                    formatter,
-                    "stabilizer dependency graph contains a cycle"
-                )
+                write!(formatter, "stabilizer dependency graph contains a cycle")
             }
 
             Self::InvalidRoundDependency {
@@ -378,10 +348,7 @@ impl fmt::Display for StabilizerSchedulingError {
             }
 
             Self::DuplicateStabilizer { stabilizer } => {
-                write!(
-                    formatter,
-                    "stabilizer {stabilizer} occurs more than once"
-                )
+                write!(formatter, "stabilizer {stabilizer} occurs more than once")
             }
 
             Self::MissingFeedbackSource { stabilizer } => {
@@ -520,14 +487,8 @@ pub struct StabilizerDependency {
 impl StabilizerDependency {
     /// Creates a dependency.
     #[must_use]
-    pub const fn new(
-        predecessor: StabilizerId,
-        kind: StabilizerDependencyKind,
-    ) -> Self {
-        Self {
-            predecessor,
-            kind,
-        }
+    pub const fn new(predecessor: StabilizerId, kind: StabilizerDependencyKind) -> Self {
+        Self { predecessor, kind }
     }
 
     /// Returns the predecessor stabilizer.
@@ -595,18 +556,9 @@ impl StabilizerFeedback {
     }
 
     /// Validates the feedback declaration.
-    pub fn validate(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> StabilizerResult<()> {
-        if !matches!(self.requirement, FeedbackRequirement::None)
-            && self.sources.is_empty()
-        {
-            return Err(
-                StabilizerSchedulingError::MissingFeedbackSource {
-                    stabilizer,
-                },
-            );
+    pub fn validate(&self, stabilizer: StabilizerId) -> StabilizerResult<()> {
+        if !matches!(self.requirement, FeedbackRequirement::None) && self.sources.is_empty() {
+            return Err(StabilizerSchedulingError::MissingFeedbackSource { stabilizer });
         }
 
         Ok(())
@@ -661,11 +613,7 @@ pub struct StabilizerSpec {
 impl StabilizerSpec {
     /// Creates a stabilizer specification.
     #[must_use]
-    pub fn new(
-        id: StabilizerId,
-        kind: StabilizerKind,
-        basis: SyndromeBasis,
-    ) -> Self {
+    pub fn new(id: StabilizerId, kind: StabilizerKind, basis: SyndromeBasis) -> Self {
         Self {
             id,
             kind,
@@ -742,10 +690,7 @@ impl StabilizerSpec {
     }
 
     /// Sets the ancilla preparation requirement.
-    pub fn set_ancilla_preparation(
-        &mut self,
-        preparation: AncillaPreparation,
-    ) {
+    pub fn set_ancilla_preparation(&mut self, preparation: AncillaPreparation) {
         self.ancilla_preparation = preparation;
     }
 
@@ -756,10 +701,7 @@ impl StabilizerSpec {
     }
 
     /// Sets the measurement mode.
-    pub fn set_measurement_mode(
-        &mut self,
-        mode: SyndromeMeasurementMode,
-    ) {
+    pub fn set_measurement_mode(&mut self, mode: SyndromeMeasurementMode) {
         self.measurement_mode = mode;
     }
 
@@ -770,10 +712,7 @@ impl StabilizerSpec {
     }
 
     /// Adds a stabilizer dependency.
-    pub fn add_dependency(
-        &mut self,
-        dependency: StabilizerDependency,
-    ) {
+    pub fn add_dependency(&mut self, dependency: StabilizerDependency) {
         self.dependencies.push(dependency);
     }
 
@@ -818,11 +757,7 @@ impl StabilizerSpec {
     }
 
     /// Adds deterministic metadata.
-    pub fn insert_metadata(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn insert_metadata(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.metadata.insert(key.into(), value.into());
     }
 
@@ -841,11 +776,9 @@ impl StabilizerSpec {
             .count();
 
         if data_count == 0 {
-            return Err(
-                StabilizerSchedulingError::EmptyDataQubits {
-                    stabilizer: self.id,
-                },
-            );
+            return Err(StabilizerSchedulingError::EmptyDataQubits {
+                stabilizer: self.id,
+            });
         }
 
         let mut data = BTreeSet::new();
@@ -857,23 +790,19 @@ impl StabilizerSpec {
             match operand.role() {
                 SyndromeQubitRole::Data => {
                     if !data.insert(qubit) {
-                        return Err(
-                            StabilizerSchedulingError::DuplicateQubit {
-                                stabilizer: self.id,
-                                qubit,
-                            },
-                        );
+                        return Err(StabilizerSchedulingError::DuplicateQubit {
+                            stabilizer: self.id,
+                            qubit,
+                        });
                     }
                 }
 
                 SyndromeQubitRole::Ancilla => {
                     if !ancilla.insert(qubit) {
-                        return Err(
-                            StabilizerSchedulingError::DuplicateQubit {
-                                stabilizer: self.id,
-                                qubit,
-                            },
-                        );
+                        return Err(StabilizerSchedulingError::DuplicateQubit {
+                            stabilizer: self.id,
+                            qubit,
+                        });
                     }
                 }
             }
@@ -881,25 +810,17 @@ impl StabilizerSpec {
 
         for qubit in &data {
             if ancilla.contains(qubit) {
-                return Err(
-                    StabilizerSchedulingError::DataAncillaAlias {
-                        stabilizer: self.id,
-                        qubit: *qubit,
-                    },
-                );
+                return Err(StabilizerSchedulingError::DataAncillaAlias {
+                    stabilizer: self.id,
+                    qubit: *qubit,
+                });
             }
         }
 
-        if !matches!(
-            self.ancilla_preparation,
-            AncillaPreparation::None
-        ) && ancilla.is_empty()
-        {
-            return Err(
-                StabilizerSchedulingError::MissingAncilla {
-                    stabilizer: self.id,
-                },
-            );
+        if !matches!(self.ancilla_preparation, AncillaPreparation::None) && ancilla.is_empty() {
+            return Err(StabilizerSchedulingError::MissingAncilla {
+                stabilizer: self.id,
+            });
         }
 
         self.feedback.validate(self.id)?;
@@ -907,10 +828,7 @@ impl StabilizerSpec {
         if matches!(
             self.measurement_mode,
             SyndromeMeasurementMode::NonDestructive
-        ) && matches!(
-            self.kind,
-            StabilizerKind::Logical
-        )
+        ) && matches!(self.kind, StabilizerKind::Logical)
         {
             // A non-destructive logical measurement is legal on some
             // architectures, so this is deliberately not rejected.
@@ -921,11 +839,9 @@ impl StabilizerSpec {
 
         for dependency in &self.dependencies {
             if dependency.predecessor() == self.id {
-                return Err(
-                    StabilizerSchedulingError::SelfDependency {
-                        stabilizer: self.id,
-                    },
-                );
+                return Err(StabilizerSchedulingError::SelfDependency {
+                    stabilizer: self.id,
+                });
             }
         }
 
@@ -968,18 +884,13 @@ impl StabilizerPlan {
     }
 
     /// Inserts a stabilizer.
-    pub fn insert(
-        &mut self,
-        stabilizer: StabilizerSpec,
-    ) -> StabilizerResult<()> {
+    pub fn insert(&mut self, stabilizer: StabilizerSpec) -> StabilizerResult<()> {
         stabilizer.validate()?;
 
         if self.stabilizers.contains_key(&stabilizer.id()) {
-            return Err(
-                StabilizerSchedulingError::DuplicateStabilizer {
-                    stabilizer: stabilizer.id(),
-                },
-            );
+            return Err(StabilizerSchedulingError::DuplicateStabilizer {
+                stabilizer: stabilizer.id(),
+            });
         }
 
         self.stabilizers.insert(stabilizer.id(), stabilizer);
@@ -992,34 +903,23 @@ impl StabilizerPlan {
     /// Dependencies pointing to the removed stabilizer are not silently
     /// deleted. Callers should normally validate the resulting plan before
     /// scheduling it.
-    pub fn remove(
-        &mut self,
-        stabilizer: StabilizerId,
-    ) -> Option<StabilizerSpec> {
+    pub fn remove(&mut self, stabilizer: StabilizerId) -> Option<StabilizerSpec> {
         self.stabilizers.remove(&stabilizer)
     }
 
     /// Returns a stabilizer.
     #[must_use]
-    pub fn get(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> Option<&StabilizerSpec> {
+    pub fn get(&self, stabilizer: StabilizerId) -> Option<&StabilizerSpec> {
         self.stabilizers.get(&stabilizer)
     }
 
     /// Returns a mutable stabilizer.
-    pub fn get_mut(
-        &mut self,
-        stabilizer: StabilizerId,
-    ) -> Option<&mut StabilizerSpec> {
+    pub fn get_mut(&mut self, stabilizer: StabilizerId) -> Option<&mut StabilizerSpec> {
         self.stabilizers.get_mut(&stabilizer)
     }
 
     /// Returns stabilizers in deterministic identity order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&StabilizerId, &StabilizerSpec)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&StabilizerId, &StabilizerSpec)> {
         self.stabilizers.iter()
     }
 
@@ -1030,25 +930,20 @@ impl StabilizerPlan {
         successor: SyndromeRound,
     ) -> StabilizerResult<()> {
         if predecessor >= successor {
-            return Err(
-                StabilizerSchedulingError::InvalidRoundDependency {
-                    predecessor,
-                    successor,
-                },
-            );
+            return Err(StabilizerSchedulingError::InvalidRoundDependency {
+                predecessor,
+                successor,
+            });
         }
 
-        self.round_dependencies
-            .insert((predecessor, successor));
+        self.round_dependencies.insert((predecessor, successor));
 
         Ok(())
     }
 
     /// Returns declared round dependencies.
     #[must_use]
-    pub fn round_dependencies(
-        &self,
-    ) -> impl Iterator<Item = (SyndromeRound, SyndromeRound)> + '_ {
+    pub fn round_dependencies(&self) -> impl Iterator<Item = (SyndromeRound, SyndromeRound)> + '_ {
         self.round_dependencies.iter().copied()
     }
 
@@ -1060,16 +955,11 @@ impl StabilizerPlan {
 
         for stabilizer in self.stabilizers.values() {
             for dependency in stabilizer.dependencies() {
-                if !self
-                    .stabilizers
-                    .contains_key(&dependency.predecessor())
-                {
-                    return Err(
-                        StabilizerSchedulingError::UnknownDependency {
-                            stabilizer: stabilizer.id(),
-                            dependency: dependency.predecessor(),
-                        },
-                    );
+                if !self.stabilizers.contains_key(&dependency.predecessor()) {
+                    return Err(StabilizerSchedulingError::UnknownDependency {
+                        stabilizer: stabilizer.id(),
+                        dependency: dependency.predecessor(),
+                    });
                 }
             }
         }
@@ -1083,22 +973,13 @@ impl StabilizerPlan {
     ///
     /// This implementation is iterative and therefore does not depend on
     /// call-stack depth for very large QEC plans.
-    pub fn topological_order(
-        &self,
-    ) -> StabilizerResult<Vec<StabilizerId>> {
+    pub fn topological_order(&self) -> StabilizerResult<Vec<StabilizerId>> {
         self.validate()?;
 
         let mut indegree: BTreeMap<StabilizerId, usize> =
-            self.stabilizers
-                .keys()
-                .copied()
-                .map(|id| (id, 0))
-                .collect();
+            self.stabilizers.keys().copied().map(|id| (id, 0)).collect();
 
-        let mut successors: BTreeMap<
-            StabilizerId,
-            BTreeSet<StabilizerId>,
-        > = BTreeMap::new();
+        let mut successors: BTreeMap<StabilizerId, BTreeSet<StabilizerId>> = BTreeMap::new();
 
         for stabilizer in self.stabilizers.values() {
             for dependency in stabilizer.dependencies() {
@@ -1109,20 +990,16 @@ impl StabilizerPlan {
                     .or_default()
                     .insert(stabilizer.id());
 
-                let entry = indegree
-                    .get_mut(&stabilizer.id())
-                    .ok_or(
-                        StabilizerSchedulingError::UnknownDependency {
-                            stabilizer: stabilizer.id(),
-                            dependency: predecessor,
-                        },
-                    )?;
+                let entry = indegree.get_mut(&stabilizer.id()).ok_or(
+                    StabilizerSchedulingError::UnknownDependency {
+                        stabilizer: stabilizer.id(),
+                        dependency: predecessor,
+                    },
+                )?;
 
                 *entry = entry
                     .checked_add(1)
-                    .ok_or(
-                        StabilizerSchedulingError::NumericOverflow,
-                    )?;
+                    .ok_or(StabilizerSchedulingError::NumericOverflow)?;
             }
         }
 
@@ -1141,18 +1018,16 @@ impl StabilizerPlan {
 
             if let Some(children) = successors.get(&id) {
                 for successor in children {
-                    let degree = indegree
-                        .get_mut(successor)
-                        .ok_or(
-                            StabilizerSchedulingError::UnknownDependency {
-                                stabilizer: *successor,
-                                dependency: id,
-                            },
-                        )?;
-
-                    *degree = degree.checked_sub(1).ok_or(
-                        StabilizerSchedulingError::NumericOverflow,
+                    let degree = indegree.get_mut(successor).ok_or(
+                        StabilizerSchedulingError::UnknownDependency {
+                            stabilizer: *successor,
+                            dependency: id,
+                        },
                     )?;
+
+                    *degree = degree
+                        .checked_sub(1)
+                        .ok_or(StabilizerSchedulingError::NumericOverflow)?;
 
                     if *degree == 0 {
                         ready.insert(*successor);
@@ -1170,10 +1045,7 @@ impl StabilizerPlan {
 
     /// Returns the direct predecessors of a stabilizer.
     #[must_use]
-    pub fn predecessors(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> Option<Vec<StabilizerId>> {
+    pub fn predecessors(&self, stabilizer: StabilizerId) -> Option<Vec<StabilizerId>> {
         self.stabilizers.get(&stabilizer).map(|spec| {
             spec.dependencies()
                 .iter()
@@ -1184,10 +1056,7 @@ impl StabilizerPlan {
 
     /// Returns the direct successors of a stabilizer.
     #[must_use]
-    pub fn successors(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> Vec<StabilizerId> {
+    pub fn successors(&self, stabilizer: StabilizerId) -> Vec<StabilizerId> {
         let mut result = Vec::new();
 
         for spec in self.stabilizers.values() {
@@ -1215,36 +1084,25 @@ impl StabilizerPlan {
     /// Validates that the stabilizer dependency graph is acyclic.
     fn validate_dependency_graph(&self) -> StabilizerResult<()> {
         let mut indegree: BTreeMap<StabilizerId, usize> =
-            self.stabilizers
-                .keys()
-                .copied()
-                .map(|id| (id, 0))
-                .collect();
+            self.stabilizers.keys().copied().map(|id| (id, 0)).collect();
 
-        let mut successors: BTreeMap<
-            StabilizerId,
-            BTreeSet<StabilizerId>,
-        > = BTreeMap::new();
+        let mut successors: BTreeMap<StabilizerId, BTreeSet<StabilizerId>> = BTreeMap::new();
 
         for stabilizer in self.stabilizers.values() {
             for dependency in stabilizer.dependencies() {
                 let predecessor = dependency.predecessor();
 
                 if predecessor == stabilizer.id() {
-                    return Err(
-                        StabilizerSchedulingError::SelfDependency {
-                            stabilizer: stabilizer.id(),
-                        },
-                    );
+                    return Err(StabilizerSchedulingError::SelfDependency {
+                        stabilizer: stabilizer.id(),
+                    });
                 }
 
                 if !self.stabilizers.contains_key(&predecessor) {
-                    return Err(
-                        StabilizerSchedulingError::UnknownDependency {
-                            stabilizer: stabilizer.id(),
-                            dependency: predecessor,
-                        },
-                    );
+                    return Err(StabilizerSchedulingError::UnknownDependency {
+                        stabilizer: stabilizer.id(),
+                        dependency: predecessor,
+                    });
                 }
 
                 successors
@@ -1252,20 +1110,16 @@ impl StabilizerPlan {
                     .or_default()
                     .insert(stabilizer.id());
 
-                let value = indegree
-                    .get_mut(&stabilizer.id())
-                    .ok_or(
-                        StabilizerSchedulingError::UnknownDependency {
-                            stabilizer: stabilizer.id(),
-                            dependency: predecessor,
-                        },
-                    )?;
+                let value = indegree.get_mut(&stabilizer.id()).ok_or(
+                    StabilizerSchedulingError::UnknownDependency {
+                        stabilizer: stabilizer.id(),
+                        dependency: predecessor,
+                    },
+                )?;
 
                 *value = value
                     .checked_add(1)
-                    .ok_or(
-                        StabilizerSchedulingError::NumericOverflow,
-                    )?;
+                    .ok_or(StabilizerSchedulingError::NumericOverflow)?;
             }
         }
 
@@ -1282,24 +1136,20 @@ impl StabilizerPlan {
         while let Some(id) = queue.pop_front() {
             visited = visited
                 .checked_add(1)
-                .ok_or(
-                    StabilizerSchedulingError::NumericOverflow,
-                )?;
+                .ok_or(StabilizerSchedulingError::NumericOverflow)?;
 
             if let Some(children) = successors.get(&id) {
                 for child in children {
-                    let degree = indegree
-                        .get_mut(child)
-                        .ok_or(
-                            StabilizerSchedulingError::UnknownDependency {
-                                stabilizer: *child,
-                                dependency: id,
-                            },
-                        )?;
-
-                    *degree = degree.checked_sub(1).ok_or(
-                        StabilizerSchedulingError::NumericOverflow,
+                    let degree = indegree.get_mut(child).ok_or(
+                        StabilizerSchedulingError::UnknownDependency {
+                            stabilizer: *child,
+                            dependency: id,
+                        },
                     )?;
+
+                    *degree = degree
+                        .checked_sub(1)
+                        .ok_or(StabilizerSchedulingError::NumericOverflow)?;
 
                     if *degree == 0 {
                         queue.push_back(*child);
@@ -1362,9 +1212,7 @@ impl StabilizerSpec {
     /// Converts the semantic stabilizer specification into a scheduler-facing
     /// projection.
     #[must_use]
-    pub fn scheduling_projection(
-        &self,
-    ) -> StabilizerSchedulingProjection {
+    pub fn scheduling_projection(&self) -> StabilizerSchedulingProjection {
         StabilizerSchedulingProjection {
             stabilizer: self.id,
             syndrome_check: SyndromeCheckId::new(self.id),
@@ -1394,11 +1242,8 @@ impl StabilizerSpec {
 /// This is intentional: absence of a round means that the scheduler is free
 /// to derive placement from dependencies and policy.
 #[must_use]
-pub fn group_by_round(
-    plan: &StabilizerPlan,
-) -> BTreeMap<SyndromeRound, Vec<StabilizerId>> {
-    let mut result: BTreeMap<SyndromeRound, Vec<StabilizerId>> =
-        BTreeMap::new();
+pub fn group_by_round(plan: &StabilizerPlan) -> BTreeMap<SyndromeRound, Vec<StabilizerId>> {
+    let mut result: BTreeMap<SyndromeRound, Vec<StabilizerId>> = BTreeMap::new();
 
     for spec in plan.stabilizers.values() {
         if let Some(round) = spec.round() {
@@ -1416,10 +1261,7 @@ pub fn group_by_round(
 /// stabilizers can be semantically independent but still conflict on a
 /// physical resource during scheduling.
 #[must_use]
-pub fn semantically_independent(
-    first: &StabilizerSpec,
-    second: &StabilizerSpec,
-) -> bool {
+pub fn semantically_independent(first: &StabilizerSpec, second: &StabilizerSpec) -> bool {
     if first.id() == second.id() {
         return false;
     }
@@ -1445,9 +1287,7 @@ pub fn semantically_independent(
         .sources()
         .iter()
         .any(|source| match source {
-            ClassicalDependency::Measurement(check) => {
-                check.stabilizer() == second.id()
-            }
+            ClassicalDependency::Measurement(check) => check.stabilizer() == second.id(),
             ClassicalDependency::Round(_) => false,
         })
     {
@@ -1459,9 +1299,7 @@ pub fn semantically_independent(
         .sources()
         .iter()
         .any(|source| match source {
-            ClassicalDependency::Measurement(check) => {
-                check.stabilizer() == first.id()
-            }
+            ClassicalDependency::Measurement(check) => check.stabilizer() == first.id(),
             ClassicalDependency::Round(_) => false,
         })
     {
@@ -1493,9 +1331,7 @@ pub struct StabilizerResourceRequirements {
 impl StabilizerSpec {
     /// Produces resource requirements without querying hardware.
     #[must_use]
-    pub fn resource_requirements(
-        &self,
-    ) -> StabilizerResourceRequirements {
+    pub fn resource_requirements(&self) -> StabilizerResourceRequirements {
         StabilizerResourceRequirements {
             data_qubits: self.data_qubits().collect(),
             ancillas: self.ancilla_qubits().collect(),
@@ -1598,9 +1434,7 @@ mod tests {
 
         assert!(matches!(
             stabilizer.validate(),
-            Err(
-                StabilizerSchedulingError::EmptyDataQubits { .. }
-            )
+            Err(StabilizerSchedulingError::EmptyDataQubits { .. })
         ));
     }
 
@@ -1617,9 +1451,7 @@ mod tests {
 
         assert!(matches!(
             stabilizer.validate(),
-            Err(
-                StabilizerSchedulingError::DuplicateQubit { .. }
-            )
+            Err(StabilizerSchedulingError::DuplicateQubit { .. })
         ));
     }
 
@@ -1633,15 +1465,11 @@ mod tests {
 
         stabilizer.add_data_qubit(qubit_id(0));
         stabilizer.add_ancilla(qubit_id(0));
-        stabilizer.set_ancilla_preparation(
-            AncillaPreparation::Reset,
-        );
+        stabilizer.set_ancilla_preparation(AncillaPreparation::Reset);
 
         assert!(matches!(
             stabilizer.validate(),
-            Err(
-                StabilizerSchedulingError::DataAncillaAlias { .. }
-            )
+            Err(StabilizerSchedulingError::DataAncillaAlias { .. })
         ));
     }
 
@@ -1654,15 +1482,11 @@ mod tests {
         );
 
         stabilizer.add_data_qubit(qubit_id(0));
-        stabilizer.set_ancilla_preparation(
-            AncillaPreparation::Reset,
-        );
+        stabilizer.set_ancilla_preparation(AncillaPreparation::Reset);
 
         assert!(matches!(
             stabilizer.validate(),
-            Err(
-                StabilizerSchedulingError::MissingAncilla { .. }
-            )
+            Err(StabilizerSchedulingError::MissingAncilla { .. })
         ));
     }
 
@@ -1677,9 +1501,7 @@ mod tests {
         stabilizer.add_data_qubit(qubit_id(0));
         stabilizer.add_data_qubit(qubit_id(1));
         stabilizer.add_ancilla(qubit_id(2));
-        stabilizer.set_ancilla_preparation(
-            AncillaPreparation::Reset,
-        );
+        stabilizer.set_ancilla_preparation(AncillaPreparation::Reset);
 
         assert!(stabilizer.validate().is_ok());
     }
@@ -1693,18 +1515,14 @@ mod tests {
         );
 
         stabilizer.add_data_qubit(qubit_id(0));
-        stabilizer.add_dependency(
-            StabilizerDependency::new(
-                stabilizer_id(0),
-                StabilizerDependencyKind::Ordering,
-            ),
-        );
+        stabilizer.add_dependency(StabilizerDependency::new(
+            stabilizer_id(0),
+            StabilizerDependencyKind::Ordering,
+        ));
 
         assert!(matches!(
             stabilizer.validate(),
-            Err(
-                StabilizerSchedulingError::SelfDependency { .. }
-            )
+            Err(StabilizerSchedulingError::SelfDependency { .. })
         ));
     }
 
@@ -1723,12 +1541,10 @@ mod tests {
             SyndromeBasis::X,
         );
         second.add_data_qubit(qubit_id(1));
-        second.add_dependency(
-            StabilizerDependency::new(
-                stabilizer_id(0),
-                StabilizerDependencyKind::Ordering,
-            ),
-        );
+        second.add_dependency(StabilizerDependency::new(
+            stabilizer_id(0),
+            StabilizerDependencyKind::Ordering,
+        ));
 
         let mut plan = StabilizerPlan::new();
 
@@ -1737,10 +1553,7 @@ mod tests {
 
         let order = plan.topological_order().unwrap();
 
-        assert_eq!(
-            order,
-            vec![stabilizer_id(0), stabilizer_id(1)]
-        );
+        assert_eq!(order, vec![stabilizer_id(0), stabilizer_id(1)]);
     }
 
     #[test]
@@ -1751,12 +1564,10 @@ mod tests {
             SyndromeBasis::Z,
         );
         first.add_data_qubit(qubit_id(0));
-        first.add_dependency(
-            StabilizerDependency::new(
-                stabilizer_id(1),
-                StabilizerDependencyKind::Ordering,
-            ),
-        );
+        first.add_dependency(StabilizerDependency::new(
+            stabilizer_id(1),
+            StabilizerDependencyKind::Ordering,
+        ));
 
         let mut second = StabilizerSpec::new(
             stabilizer_id(1),
@@ -1764,12 +1575,10 @@ mod tests {
             SyndromeBasis::X,
         );
         second.add_data_qubit(qubit_id(1));
-        second.add_dependency(
-            StabilizerDependency::new(
-                stabilizer_id(0),
-                StabilizerDependencyKind::Ordering,
-            ),
-        );
+        second.add_dependency(StabilizerDependency::new(
+            stabilizer_id(0),
+            StabilizerDependencyKind::Ordering,
+        ));
 
         let mut plan = StabilizerPlan::new();
 
@@ -1787,15 +1596,8 @@ mod tests {
         let mut plan = StabilizerPlan::new();
 
         assert!(matches!(
-            plan.add_round_dependency(
-                SyndromeRound::new(2),
-                SyndromeRound::new(1),
-            ),
-            Err(
-                StabilizerSchedulingError::InvalidRoundDependency {
-                    ..
-                }
-            )
+            plan.add_round_dependency(SyndromeRound::new(2), SyndromeRound::new(1),),
+            Err(StabilizerSchedulingError::InvalidRoundDependency { .. })
         ));
     }
 

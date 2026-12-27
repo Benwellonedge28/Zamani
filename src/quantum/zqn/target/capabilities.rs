@@ -85,7 +85,9 @@
 //!
 //! The direction is intentionally one-way:
 //!
-//!     requirement -> capability profile -> compatibility decision
+//! ```text
+//! requirement -> capability profile -> compatibility decision
+//! ```
 //!
 //! This module never discovers capabilities by itself and never calls a
 //! provider API.
@@ -98,8 +100,10 @@
 //!
 //! Canonical identities remain:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The repository explicitly establishes `quantum::ir::qubit` as the
 //! authoritative identity boundary.
@@ -124,9 +128,11 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_CAPABILITIES
-//!     MAX_RESOURCES
+//! ```text
+//! MAX_QUBITS
+//! MAX_CAPABILITIES
+//! MAX_RESOURCES
+//! ```
 //!
 //! or equivalent semantic constant.
 //!
@@ -145,27 +151,33 @@
 //!
 //! This module preserves the distinction between:
 //!
-//!     Native
-//!     Emulated
-//!     Approximate
-//!     Unsupported
+//! ```text
+//! Native
+//! Emulated
+//! Approximate
+//! Unsupported
+//! ```
 //!
 //! Requirements can independently request:
 //!
-//!     Native
-//!     Exact
-//!     Approximate
-//!     Any
+//! ```text
+//! Native
+//! Exact
+//! Approximate
+//! Any
+//! ```
 //!
 //! Consequently:
 //!
-//!     Exact requirement + Approximate capability = NOT compatible
+//! ```text
+//! Exact requirement + Approximate capability = NOT compatible
 //!
-//!     Approximate requirement + Approximate capability = compatible
+//! Approximate requirement + Approximate capability = compatible
 //!
-//!     Exact requirement + Emulated capability = compatible
+//! Exact requirement + Emulated capability = compatible
 //!
-//!     Native requirement + Emulated capability = NOT compatible
+//! Native requirement + Emulated capability = NOT compatible
+//! ```
 //!
 //! =============================================================================
 //! DETERMINISM
@@ -219,7 +231,9 @@
 //!
 //! Canonical ZQN serialization belongs to:
 //!
-//!     zqn::io
+//! ```text
+//! zqn::io
+//! ```
 //!
 //! The public value objects in this file can therefore be serialized by a
 //! future schema layer without coupling the target abstraction to a particular
@@ -1003,8 +1017,10 @@ impl TargetCapabilities {
     ///
     /// A profile such as:
     ///
-    ///     zqn.noise.readout @ global -> Native
-    ///     zqn.noise.readout @ global -> Unsupported
+    /// ```text
+    /// zqn.noise.readout @ global -> Native
+    /// zqn.noise.readout @ global -> Unsupported
+    /// ```
     ///
     /// is contradictory and therefore rejected.
     pub fn validate(&self) -> Result<(), TargetCapabilityError> {

@@ -9,7 +9,9 @@
 //!
 //! This file answers:
 //!
-//!     "What kind of quantum/hybrid instruction does the program mean?"
+//! ```text
+//! "What kind of quantum/hybrid instruction does the program mean?"
+//! ```
 //!
 //! It does NOT answer:
 //!
@@ -34,12 +36,14 @@
 //! DEPENDENCY DIRECTION
 //! ============================================================================
 //!
-//!     Zamani source
-//!          │
-//!          ▼
-//!       frontend
-//!          │
-//!          ▼
+//! ```text
+//! Zamani source
+//!      │
+//!      ▼
+//!   frontend
+//!      │
+//!      ▼
+//! ```
 //!   canonical Quantum IR
 //!          │
 //!          ├── optimization
@@ -97,7 +101,9 @@
 //!
 //! A standard gate is represented by:
 //!
-//!     Instruction::Gate(Gate)
+//! ```text
+//! Instruction::Gate(Gate)
+//! ```
 //!
 //! Future/vendor/custom instructions are represented by the extensible
 //! instruction variants and/or extension references.
@@ -111,7 +117,9 @@
 //!
 //! Logical quantum operands MUST use:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical qubits are not ordinary semantic instruction operands.
 //!
@@ -123,9 +131,11 @@
 //!
 //! A Zamani program such as:
 //!
-//!     fn x_gate(q) {
-//!         pulse(amp=0.3, dur=20ns)
-//!     }
+//! ```text
+//! fn x_gate(q) {
+//!     pulse(amp=0.3, dur=20ns)
+//! }
+//! ```
 //!
 //! is represented at this layer by a pulse instruction referring to semantic
 //! pulse resources.
@@ -151,11 +161,13 @@
 //!
 //! Example:
 //!
-//!     measure(q0) -> c0
+//! ```text
+//! measure(q0) -> c0
 //!
-//!     if c0 == 1 {
-//!         x(q1)
-//!     }
+//! if c0 == 1 {
+//!     x(q1)
+//! }
+//! ```
 //!
 //! This module stores references and semantic relationships. It does not
 //! execute the classical condition.
@@ -309,14 +321,7 @@ use std::fmt;
 use crate::quantum::ir::classical::ClassicalBitId;
 use crate::quantum::ir::gate::Gate;
 use crate::quantum::ir::identity::{
-    CapabilityId,
-    ChannelId,
-    ExtensionId,
-    FrameId,
-    OperationId,
-    PulseId,
-    ResourceId,
-    ScheduleId,
+    CapabilityId, ChannelId, ExtensionId, FrameId, OperationId, PulseId, ResourceId, ScheduleId,
     WaveformId,
 };
 use crate::quantum::ir::measurement::Measurement;
@@ -412,10 +417,7 @@ pub enum InstructionError {
 }
 
 impl fmt::Display for InstructionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidOperationId => {
                 write!(formatter, "invalid operation identity")
@@ -426,15 +428,24 @@ impl fmt::Display for InstructionError {
             }
 
             Self::MissingMeasurement => {
-                write!(formatter, "measurement instruction requires measurement semantics")
+                write!(
+                    formatter,
+                    "measurement instruction requires measurement semantics"
+                )
             }
 
             Self::EmptyReset => {
-                write!(formatter, "reset instruction requires at least one logical qubit")
+                write!(
+                    formatter,
+                    "reset instruction requires at least one logical qubit"
+                )
             }
 
             Self::EmptyBarrier => {
-                write!(formatter, "barrier instruction requires at least one logical qubit")
+                write!(
+                    formatter,
+                    "barrier instruction requires at least one logical qubit"
+                )
             }
 
             Self::DuplicateQubit { qubit } => {
@@ -487,10 +498,7 @@ impl fmt::Display for InstructionError {
             }
 
             Self::InvalidStructure { message } => {
-                write!(
-                    formatter,
-                    "invalid instruction structure: {message}"
-                )
+                write!(formatter, "invalid instruction structure: {message}")
             }
         }
     }
@@ -508,16 +516,7 @@ impl std::error::Error for InstructionError {}
 ///
 /// Consumers that only need coarse classification should use this type instead
 /// of matching every instruction variant.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum InstructionClass {
     /// Standard logical quantum operation.
     Quantum,
@@ -569,10 +568,7 @@ pub enum InstructionClass {
 }
 
 impl fmt::Display for InstructionClass {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Quantum => "quantum",
             Self::Measurement => "measurement",
@@ -608,16 +604,7 @@ impl fmt::Display for InstructionClass {
 ///
 /// Future/vendor instructions use the extensibility variants rather than
 /// continually expanding the standard gate enum.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum InstructionKind {
     /// Standard logical gate.
     Gate,
@@ -721,10 +708,7 @@ impl InstructionKind {
     pub const fn can_measure(self) -> bool {
         matches!(
             self,
-            Self::Measurement
-                | Self::Gate
-                | Self::Logical
-                | Self::Distributed
+            Self::Measurement | Self::Gate | Self::Logical | Self::Distributed
         )
     }
 
@@ -734,10 +718,7 @@ impl InstructionKind {
     pub const fn is_marker(self) -> bool {
         matches!(
             self,
-            Self::Barrier
-                | Self::Delay
-                | Self::Schedule
-                | Self::Resource
+            Self::Barrier | Self::Delay | Self::Schedule | Self::Resource
         )
     }
 }
@@ -842,10 +823,7 @@ impl ConditionalReference {
     ///
     /// `condition_id` is an opaque identity supplied by the classical/control
     /// subsystem. It is not interpreted by this module.
-    pub fn new(
-        condition_id: u64,
-        target: OperationId,
-    ) -> InstructionResult<Self> {
+    pub fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
         if condition_id == 0 {
             return Err(InstructionError::InvalidStructure {
                 message: "conditional condition identity must be non-zero",
@@ -871,16 +849,9 @@ impl ConditionalReference {
     }
 
     /// Validates the reference against the owning operation identity.
-    pub fn validate_against(
-        &self,
-        owner: OperationId,
-    ) -> InstructionResult<()> {
+    pub fn validate_against(&self, owner: OperationId) -> InstructionResult<()> {
         if self.target == owner {
-            return Err(
-                InstructionError::ConditionalSelfReference {
-                    operation: owner,
-                },
-            );
+            return Err(InstructionError::ConditionalSelfReference { operation: owner });
         }
 
         Ok(())
@@ -901,9 +872,7 @@ impl ResetInstruction {
     /// Creates a reset instruction.
     ///
     /// Multiple qubits are supported. There is deliberately no fixed maximum.
-    pub fn new(
-        qubits: Vec<QubitId>,
-    ) -> InstructionResult<Self> {
+    pub fn new(qubits: Vec<QubitId>) -> InstructionResult<Self> {
         if qubits.is_empty() {
             return Err(InstructionError::EmptyReset);
         }
@@ -935,9 +904,7 @@ impl BarrierInstruction {
     ///
     /// A barrier does not choose hardware scheduling. It expresses semantic
     /// synchronization intent.
-    pub fn new(
-        qubits: Vec<QubitId>,
-    ) -> InstructionResult<Self> {
+    pub fn new(qubits: Vec<QubitId>) -> InstructionResult<Self> {
         if qubits.is_empty() {
             return Err(InstructionError::EmptyBarrier);
         }
@@ -965,16 +932,7 @@ impl BarrierInstruction {
 /// timing representation.
 ///
 /// The value is not a hardware clock period.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct InstructionDuration(u64);
 
 impl InstructionDuration {
@@ -988,9 +946,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from picoseconds.
-    pub const fn from_picoseconds(
-        value: u64,
-    ) -> InstructionResult<Self> {
+    pub const fn from_picoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000)
             .map(Self)
@@ -1000,9 +956,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from nanoseconds.
-    pub const fn from_nanoseconds(
-        value: u64,
-    ) -> InstructionResult<Self> {
+    pub const fn from_nanoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000)
             .map(Self)
@@ -1012,9 +966,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from microseconds.
-    pub const fn from_microseconds(
-        value: u64,
-    ) -> InstructionResult<Self> {
+    pub const fn from_microseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000_000)
             .map(Self)
@@ -1037,10 +989,7 @@ impl InstructionDuration {
 }
 
 impl fmt::Display for InstructionDuration {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}fs", self.0)
     }
 }
@@ -1061,16 +1010,10 @@ impl DelayInstruction {
     ///
     /// An empty qubit set is allowed because a semantic delay can represent a
     /// program-level timing region rather than a qubit-local delay.
-    pub fn new(
-        duration: InstructionDuration,
-        qubits: Vec<QubitId>,
-    ) -> InstructionResult<Self> {
+    pub fn new(duration: InstructionDuration, qubits: Vec<QubitId>) -> InstructionResult<Self> {
         validate_unique_qubits(&qubits)?;
 
-        Ok(Self {
-            duration,
-            qubits,
-        })
+        Ok(Self { duration, qubits })
     }
 
     /// Returns the semantic duration.
@@ -1203,10 +1146,7 @@ pub struct ClassicalFeedbackInstruction {
 
 impl ClassicalFeedbackInstruction {
     /// Creates a classical-feedback reference.
-    pub fn new(
-        condition_id: u64,
-        target: OperationId,
-    ) -> InstructionResult<Self> {
+    pub fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
         if condition_id == 0 {
             return Err(InstructionError::InvalidStructure {
                 message: "classical feedback condition identity must be non-zero",
@@ -1232,16 +1172,9 @@ impl ClassicalFeedbackInstruction {
     }
 
     /// Validates against the containing operation.
-    pub fn validate_against(
-        &self,
-        owner: OperationId,
-    ) -> InstructionResult<()> {
+    pub fn validate_against(&self, owner: OperationId) -> InstructionResult<()> {
         if self.target == owner {
-            return Err(
-                InstructionError::ConditionalSelfReference {
-                    operation: owner,
-                },
-            );
+            return Err(InstructionError::ConditionalSelfReference { operation: owner });
         }
 
         Ok(())
@@ -1538,9 +1471,7 @@ impl InstructionBody {
             Self::Waveform(_) => InstructionKind::Waveform,
             Self::Channel(_) => InstructionKind::Channel,
             Self::Frame(_) => InstructionKind::Frame,
-            Self::ClassicalFeedback(_) => {
-                InstructionKind::ClassicalFeedback
-            }
+            Self::ClassicalFeedback(_) => InstructionKind::ClassicalFeedback,
             Self::Conditional(_) => InstructionKind::Conditional,
             Self::Logical(_) => InstructionKind::Logical,
             Self::Analog(_) => InstructionKind::Analog,
@@ -1585,9 +1516,7 @@ impl InstructionBody {
         match self {
             Self::Gate(gate) => gate.qubits().to_vec(),
 
-            Self::Measurement(measurement) => {
-                measurement.qubits().to_vec()
-            }
+            Self::Measurement(measurement) => measurement.qubits().to_vec(),
 
             Self::Reset(reset) => reset.qubits().to_vec(),
 
@@ -1648,10 +1577,7 @@ pub struct Instruction {
 
 impl Instruction {
     /// Creates a new instruction after checking local invariants.
-    pub fn new(
-        id: OperationId,
-        body: InstructionBody,
-    ) -> InstructionResult<Self> {
+    pub fn new(id: OperationId, body: InstructionBody) -> InstructionResult<Self> {
         let instruction = Self {
             id,
             body,
@@ -1723,9 +1649,7 @@ impl Instruction {
             InstructionBody::Waveform(_) => InstructionKind::Waveform,
             InstructionBody::Channel(_) => InstructionKind::Channel,
             InstructionBody::Frame(_) => InstructionKind::Frame,
-            InstructionBody::ClassicalFeedback(_) => {
-                InstructionKind::ClassicalFeedback
-            }
+            InstructionBody::ClassicalFeedback(_) => InstructionKind::ClassicalFeedback,
             InstructionBody::Conditional(_) => InstructionKind::Conditional,
             InstructionBody::Logical(_) => InstructionKind::Logical,
             InstructionBody::Analog(_) => InstructionKind::Analog,
@@ -1813,19 +1737,14 @@ impl Instruction {
     }
 
     /// Replaces resource requirements after validating uniqueness.
-    pub fn set_resources(
-        &mut self,
-        resources: Vec<InstructionResource>,
-    ) -> InstructionResult<()> {
+    pub fn set_resources(&mut self, resources: Vec<InstructionResource>) -> InstructionResult<()> {
         let mut seen = BTreeSet::new();
 
         for resource in &resources {
             if !seen.insert(resource.resource()) {
-                return Err(
-                    InstructionError::DuplicateResource {
-                        resource: resource.resource(),
-                    },
-                );
+                return Err(InstructionError::DuplicateResource {
+                    resource: resource.resource(),
+                });
             }
         }
 
@@ -1842,11 +1761,9 @@ impl Instruction {
 
         for capability in &capabilities {
             if !seen.insert(capability.capability()) {
-                return Err(
-                    InstructionError::DuplicateCapability {
-                        capability: capability.capability(),
-                    },
-                );
+                return Err(InstructionError::DuplicateCapability {
+                    capability: capability.capability(),
+                });
             }
         }
 
@@ -1855,19 +1772,14 @@ impl Instruction {
     }
 
     /// Replaces extension references after validating uniqueness.
-    pub fn set_extensions(
-        &mut self,
-        extensions: Vec<ExtensionId>,
-    ) -> InstructionResult<()> {
+    pub fn set_extensions(&mut self, extensions: Vec<ExtensionId>) -> InstructionResult<()> {
         let mut seen = BTreeSet::new();
 
         for extension in &extensions {
             if !seen.insert(*extension) {
-                return Err(
-                    InstructionError::DuplicateExtension {
-                        extension: *extension,
-                    },
-                );
+                return Err(InstructionError::DuplicateExtension {
+                    extension: *extension,
+                });
             }
         }
 
@@ -1877,10 +1789,7 @@ impl Instruction {
 
     /// Returns whether the instruction references the supplied logical qubit.
     #[must_use]
-    pub fn uses_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn uses_qubit(&self, qubit: QubitId) -> bool {
         self.qubits().iter().any(|candidate| *candidate == qubit)
     }
 
@@ -1889,8 +1798,7 @@ impl Instruction {
     pub const fn is_state_boundary(&self) -> bool {
         matches!(
             self.body,
-            InstructionBody::Measurement(_)
-                | InstructionBody::Reset(_)
+            InstructionBody::Measurement(_) | InstructionBody::Reset(_)
         )
     }
 
@@ -1975,18 +1883,12 @@ impl Instruction {
 
 /// Validates measurement destination uniqueness without imposing a global
 /// classical-register size.
-fn validate_measurement_destinations(
-    measurement: &Measurement,
-) -> InstructionResult<()> {
+fn validate_measurement_destinations(measurement: &Measurement) -> InstructionResult<()> {
     let mut seen = BTreeSet::new();
 
     for bit in measurement.classical_bits() {
         if !seen.insert(*bit) {
-            return Err(
-                InstructionError::DuplicateClassicalBit {
-                    bit: *bit,
-                },
-            );
+            return Err(InstructionError::DuplicateClassicalBit { bit: *bit });
         }
     }
 
@@ -2002,18 +1904,12 @@ fn validate_measurement_destinations(
 /// No maximum number of qubits is imposed.
 ///
 /// The complexity is proportional to the number of operands actually supplied.
-fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> InstructionResult<()> {
+fn validate_unique_qubits(qubits: &[QubitId]) -> InstructionResult<()> {
     let mut seen = BTreeSet::new();
 
     for qubit in qubits {
         if !seen.insert(*qubit) {
-            return Err(
-                InstructionError::DuplicateQubit {
-                    qubit: *qubit,
-                },
-            );
+            return Err(InstructionError::DuplicateQubit { qubit: *qubit });
         }
     }
 
@@ -2024,18 +1920,14 @@ fn validate_unique_qubits(
 // RESOURCE VALIDATION
 // ============================================================================
 
-fn validate_resource_requirements(
-    resources: &[InstructionResource],
-) -> InstructionResult<()> {
+fn validate_resource_requirements(resources: &[InstructionResource]) -> InstructionResult<()> {
     let mut seen = BTreeSet::new();
 
     for resource in resources {
         if !seen.insert(resource.resource()) {
-            return Err(
-                InstructionError::DuplicateResource {
-                    resource: resource.resource(),
-                },
-            );
+            return Err(InstructionError::DuplicateResource {
+                resource: resource.resource(),
+            });
         }
     }
 
@@ -2053,11 +1945,9 @@ fn validate_capability_requirements(
 
     for capability in capabilities {
         if !seen.insert(capability.capability()) {
-            return Err(
-                InstructionError::DuplicateCapability {
-                    capability: capability.capability(),
-                },
-            );
+            return Err(InstructionError::DuplicateCapability {
+                capability: capability.capability(),
+            });
         }
     }
 
@@ -2068,18 +1958,14 @@ fn validate_capability_requirements(
 // EXTENSION VALIDATION
 // ============================================================================
 
-fn validate_extension_references(
-    extensions: &[ExtensionId],
-) -> InstructionResult<()> {
+fn validate_extension_references(extensions: &[ExtensionId]) -> InstructionResult<()> {
     let mut seen = BTreeSet::new();
 
     for extension in extensions {
         if !seen.insert(*extension) {
-            return Err(
-                InstructionError::DuplicateExtension {
-                    extension: *extension,
-                },
-            );
+            return Err(InstructionError::DuplicateExtension {
+                extension: *extension,
+            });
         }
     }
 
@@ -2092,50 +1978,25 @@ fn validate_extension_references(
 
 impl Instruction {
     /// Creates a standard gate instruction.
-    pub fn gate(
-        id: OperationId,
-        gate: Gate,
-    ) -> InstructionResult<Self> {
-        Self::new(
-            id,
-            InstructionBody::Gate(gate),
-        )
+    pub fn gate(id: OperationId, gate: Gate) -> InstructionResult<Self> {
+        Self::new(id, InstructionBody::Gate(gate))
     }
 
     /// Creates a measurement instruction.
-    pub fn measurement(
-        id: OperationId,
-        measurement: Measurement,
-    ) -> InstructionResult<Self> {
-        Self::new(
-            id,
-            InstructionBody::Measurement(measurement),
-        )
+    pub fn measurement(id: OperationId, measurement: Measurement) -> InstructionResult<Self> {
+        Self::new(id, InstructionBody::Measurement(measurement))
     }
 
     /// Creates a reset instruction.
-    pub fn reset(
-        id: OperationId,
-        qubits: Vec<QubitId>,
-    ) -> InstructionResult<Self> {
-        Self::new(
-            id,
-            InstructionBody::Reset(
-                ResetInstruction::new(qubits)?,
-            ),
-        )
+    pub fn reset(id: OperationId, qubits: Vec<QubitId>) -> InstructionResult<Self> {
+        Self::new(id, InstructionBody::Reset(ResetInstruction::new(qubits)?))
     }
 
     /// Creates a barrier instruction.
-    pub fn barrier(
-        id: OperationId,
-        qubits: Vec<QubitId>,
-    ) -> InstructionResult<Self> {
+    pub fn barrier(id: OperationId, qubits: Vec<QubitId>) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Barrier(
-                BarrierInstruction::new(qubits)?,
-            ),
+            InstructionBody::Barrier(BarrierInstruction::new(qubits)?),
         )
     }
 
@@ -2147,65 +2008,34 @@ impl Instruction {
     ) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Delay(
-                DelayInstruction::new(
-                    duration,
-                    qubits,
-                )?,
-            ),
+            InstructionBody::Delay(DelayInstruction::new(duration, qubits)?),
         )
     }
 
     /// Creates a pulse instruction.
-    pub fn pulse(
-        id: OperationId,
-        pulse: PulseId,
-    ) -> InstructionResult<Self> {
-        Self::new(
-            id,
-            InstructionBody::Pulse(
-                PulseInstruction::new(pulse),
-            ),
-        )
+    pub fn pulse(id: OperationId, pulse: PulseId) -> InstructionResult<Self> {
+        Self::new(id, InstructionBody::Pulse(PulseInstruction::new(pulse)))
     }
 
     /// Creates a waveform instruction.
-    pub fn waveform(
-        id: OperationId,
-        waveform: WaveformId,
-    ) -> InstructionResult<Self> {
+    pub fn waveform(id: OperationId, waveform: WaveformId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Waveform(
-                WaveformInstruction::new(waveform),
-            ),
+            InstructionBody::Waveform(WaveformInstruction::new(waveform)),
         )
     }
 
     /// Creates a channel instruction.
-    pub fn channel(
-        id: OperationId,
-        channel: ChannelId,
-    ) -> InstructionResult<Self> {
+    pub fn channel(id: OperationId, channel: ChannelId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Channel(
-                ChannelInstruction::new(channel),
-            ),
+            InstructionBody::Channel(ChannelInstruction::new(channel)),
         )
     }
 
     /// Creates a frame instruction.
-    pub fn frame(
-        id: OperationId,
-        frame: FrameId,
-    ) -> InstructionResult<Self> {
-        Self::new(
-            id,
-            InstructionBody::Frame(
-                FrameInstruction::new(frame),
-            ),
-        )
+    pub fn frame(id: OperationId, frame: FrameId) -> InstructionResult<Self> {
+        Self::new(id, InstructionBody::Frame(FrameInstruction::new(frame)))
     }
 
     /// Creates a classical-feedback instruction.
@@ -2216,12 +2046,10 @@ impl Instruction {
     ) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::ClassicalFeedback(
-                ClassicalFeedbackInstruction::new(
-                    condition_id,
-                    target,
-                )?,
-            ),
+            InstructionBody::ClassicalFeedback(ClassicalFeedbackInstruction::new(
+                condition_id,
+                target,
+            )?),
         )
     }
 
@@ -2233,103 +2061,63 @@ impl Instruction {
     ) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Conditional(
-                ConditionalReference::new(
-                    condition_id,
-                    target,
-                )?,
-            ),
+            InstructionBody::Conditional(ConditionalReference::new(condition_id, target)?),
         )
     }
 
     /// Creates a logical instruction.
-    pub fn logical(
-        id: OperationId,
-        extension: ExtensionId,
-    ) -> InstructionResult<Self> {
+    pub fn logical(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Logical(
-                LogicalInstruction::new(extension),
-            ),
+            InstructionBody::Logical(LogicalInstruction::new(extension)),
         )
     }
 
     /// Creates an analog instruction.
-    pub fn analog(
-        id: OperationId,
-        extension: ExtensionId,
-    ) -> InstructionResult<Self> {
+    pub fn analog(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Analog(
-                AnalogInstruction::new(extension),
-            ),
+            InstructionBody::Analog(AnalogInstruction::new(extension)),
         )
     }
 
     /// Creates an annealing instruction.
-    pub fn annealing(
-        id: OperationId,
-        extension: ExtensionId,
-    ) -> InstructionResult<Self> {
+    pub fn annealing(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Annealing(
-                AnnealingInstruction::new(extension),
-            ),
+            InstructionBody::Annealing(AnnealingInstruction::new(extension)),
         )
     }
 
     /// Creates a distributed instruction.
-    pub fn distributed(
-        id: OperationId,
-        extension: ExtensionId,
-    ) -> InstructionResult<Self> {
+    pub fn distributed(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Distributed(
-                DistributedInstruction::new(extension),
-            ),
+            InstructionBody::Distributed(DistributedInstruction::new(extension)),
         )
     }
 
     /// Creates an extension instruction.
-    pub fn extension(
-        id: OperationId,
-        extension: ExtensionId,
-    ) -> InstructionResult<Self> {
+    pub fn extension(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Extension(
-                ExtensionInstruction::new(extension),
-            ),
+            InstructionBody::Extension(ExtensionInstruction::new(extension)),
         )
     }
 
     /// Creates a resource-reference instruction.
-    pub fn resource(
-        id: OperationId,
-        resource: ResourceId,
-    ) -> InstructionResult<Self> {
+    pub fn resource(id: OperationId, resource: ResourceId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Resource(
-                InstructionResource::new(resource),
-            ),
+            InstructionBody::Resource(InstructionResource::new(resource)),
         )
     }
 
     /// Creates a schedule-reference instruction.
-    pub fn schedule(
-        id: OperationId,
-        schedule: ScheduleId,
-    ) -> InstructionResult<Self> {
+    pub fn schedule(id: OperationId, schedule: ScheduleId) -> InstructionResult<Self> {
         Self::new(
             id,
-            InstructionBody::Schedule(
-                ScheduleInstruction::new(schedule),
-            ),
+            InstructionBody::Schedule(ScheduleInstruction::new(schedule)),
         )
     }
 }
@@ -2339,24 +2127,13 @@ impl Instruction {
 // ============================================================================
 
 impl fmt::Display for Instruction {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{} {}",
-            self.id,
-            self.kind().class()
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} {}", self.id, self.kind().class())
     }
 }
 
 impl fmt::Display for InstructionKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Gate => "gate",
             Self::Measurement => "measurement",
@@ -2389,27 +2166,19 @@ impl fmt::Display for InstructionKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::identity::{
-        OperationId,
-        PulseId,
-    };
+    use crate::quantum::ir::identity::{OperationId, PulseId};
 
     #[test]
     fn duration_is_exact_and_deterministic() {
         let duration =
-            InstructionDuration::from_nanoseconds(20)
-                .expect("20ns must be representable");
+            InstructionDuration::from_nanoseconds(20).expect("20ns must be representable");
 
-        assert_eq!(
-            duration.femtoseconds(),
-            20_000_000
-        );
+        assert_eq!(duration.femtoseconds(), 20_000_000);
     }
 
     #[test]
     fn duration_detects_overflow() {
-        let result =
-            InstructionDuration::from_nanoseconds(u64::MAX);
+        let result = InstructionDuration::from_nanoseconds(u64::MAX);
 
         assert!(result.is_err());
     }
@@ -2418,8 +2187,7 @@ mod tests {
     fn duplicate_qubits_are_rejected() {
         let q = QubitId::new(7);
 
-        let result =
-            ResetInstruction::new(vec![q, q]);
+        let result = ResetInstruction::new(vec![q, q]);
 
         assert!(matches!(
             result,
@@ -2433,24 +2201,16 @@ mod tests {
 
     #[test]
     fn empty_reset_is_rejected() {
-        let result =
-            ResetInstruction::new(Vec::new());
+        let result = ResetInstruction::new(Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(InstructionError::EmptyReset)
-        ));
+        assert!(matches!(result, Err(InstructionError::EmptyReset)));
     }
 
     #[test]
     fn empty_barrier_is_rejected() {
-        let result =
-            BarrierInstruction::new(Vec::new());
+        let result = BarrierInstruction::new(Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(InstructionError::EmptyBarrier)
-        ));
+        assert!(matches!(result, Err(InstructionError::EmptyBarrier)));
     }
 
     #[test]
@@ -2458,14 +2218,9 @@ mod tests {
         let operation = OperationId::new(42);
 
         let condition =
-            ConditionalReference::new(
-                1,
-                operation,
-            )
-            .expect("condition construction must succeed");
+            ConditionalReference::new(1, operation).expect("condition construction must succeed");
 
-        let result =
-            condition.validate_against(operation);
+        let result = condition.validate_against(operation);
 
         assert!(matches!(
             result,
@@ -2479,30 +2234,20 @@ mod tests {
 
     #[test]
     fn pulse_instruction_is_hardware_independent() {
-        let instruction =
-            PulseInstruction::new(
-                PulseId::new(10),
-            );
+        let instruction = PulseInstruction::new(PulseId::new(10));
 
-        assert_eq!(
-            instruction.pulse(),
-            PulseId::new(10)
-        );
+        assert_eq!(instruction.pulse(), PulseId::new(10));
     }
 
     #[test]
     fn resource_duplicates_are_rejected() {
-        let resource =
-            InstructionResource::new(
-                ResourceId::new(5),
-            );
+        let resource = InstructionResource::new(ResourceId::new(5));
 
-        let result =
-            Instruction::with_resources(
-                OperationId::new(1),
-                InstructionBody::Resource(resource),
-                vec![resource, resource],
-            );
+        let result = Instruction::with_resources(
+            OperationId::new(1),
+            InstructionBody::Resource(resource),
+            vec![resource, resource],
+        );
 
         assert!(matches!(
             result,
@@ -2516,21 +2261,13 @@ mod tests {
 
     #[test]
     fn capability_duplicates_are_rejected() {
-        let capability =
-            InstructionCapability::new(
-                CapabilityId::new(5),
-            );
+        let capability = InstructionCapability::new(CapabilityId::new(5));
 
-        let result =
-            Instruction::with_capabilities(
-                OperationId::new(1),
-                InstructionBody::Extension(
-                    ExtensionInstruction::new(
-                        ExtensionId::new(1),
-                    ),
-                ),
-                vec![capability, capability],
-            );
+        let result = Instruction::with_capabilities(
+            OperationId::new(1),
+            InstructionBody::Extension(ExtensionInstruction::new(ExtensionId::new(1))),
+            vec![capability, capability],
+        );
 
         assert!(matches!(
             result,
@@ -2546,16 +2283,11 @@ mod tests {
     fn extension_duplicates_are_rejected() {
         let extension = ExtensionId::new(9);
 
-        let result =
-            Instruction::with_extensions(
-                OperationId::new(1),
-                InstructionBody::Extension(
-                    ExtensionInstruction::new(
-                        extension,
-                    ),
-                ),
-                vec![extension, extension],
-            );
+        let result = Instruction::with_extensions(
+            OperationId::new(1),
+            InstructionBody::Extension(ExtensionInstruction::new(extension)),
+            vec![extension, extension],
+        );
 
         assert!(matches!(
             result,
@@ -2569,104 +2301,59 @@ mod tests {
 
     #[test]
     fn instruction_classification_is_stable() {
-        let instruction =
-            Instruction::pulse(
-                OperationId::new(1),
-                PulseId::new(2),
-            )
+        let instruction = Instruction::pulse(OperationId::new(1), PulseId::new(2))
             .expect("pulse instruction must construct");
 
-        assert_eq!(
-            instruction.kind(),
-            InstructionKind::Pulse
-        );
+        assert_eq!(instruction.kind(), InstructionKind::Pulse);
 
-        assert_eq!(
-            instruction.class(),
-            InstructionClass::Pulse
-        );
+        assert_eq!(instruction.class(), InstructionClass::Pulse);
 
         assert!(instruction.is_pulse());
     }
 
     #[test]
     fn instruction_identity_is_independent_of_position() {
-        let first =
-            OperationId::new(100);
+        let first = OperationId::new(100);
 
-        let second =
-            OperationId::new(200);
+        let second = OperationId::new(200);
 
         assert_ne!(first, second);
 
-        let a =
-            Instruction::pulse(
-                first,
-                PulseId::new(1),
-            )
-            .expect("instruction must construct");
+        let a = Instruction::pulse(first, PulseId::new(1)).expect("instruction must construct");
 
-        let b =
-            Instruction::pulse(
-                second,
-                PulseId::new(1),
-            )
-            .expect("instruction must construct");
+        let b = Instruction::pulse(second, PulseId::new(1)).expect("instruction must construct");
 
         assert_ne!(a.id(), b.id());
     }
 
     #[test]
     fn no_fixed_instruction_operand_limit_exists() {
-        let qubits: Vec<QubitId> =
-            (0usize..10_000usize)
-                .map(QubitId::new)
-                .collect();
+        let qubits: Vec<QubitId> = (0usize..10_000usize).map(QubitId::new).collect();
 
         let barrier =
-            BarrierInstruction::new(qubits)
-                .expect("10,000 logical operands must be representable");
+            BarrierInstruction::new(qubits).expect("10,000 logical operands must be representable");
 
-        assert_eq!(
-            barrier.qubits().len(),
-            10_000
-        );
+        assert_eq!(barrier.qubits().len(), 10_000);
     }
 
     #[test]
     fn delay_can_be_program_level() {
-        let delay =
-            DelayInstruction::new(
-                InstructionDuration::from_nanoseconds(20)
-                    .expect("duration must construct"),
-                Vec::new(),
-            )
-            .expect("program-level delay must be valid");
+        let delay = DelayInstruction::new(
+            InstructionDuration::from_nanoseconds(20).expect("duration must construct"),
+            Vec::new(),
+        )
+        .expect("program-level delay must be valid");
 
         assert!(delay.qubits().is_empty());
-        assert_eq!(
-            delay.duration().femtoseconds(),
-            20_000_000
-        );
+        assert_eq!(delay.duration().femtoseconds(), 20_000_000);
     }
 
     #[test]
     fn instruction_body_reports_kind() {
-        let body =
-            InstructionBody::Pulse(
-                PulseInstruction::new(
-                    PulseId::new(1),
-                ),
-            );
+        let body = InstructionBody::Pulse(PulseInstruction::new(PulseId::new(1)));
 
-        assert_eq!(
-            body.kind(),
-            InstructionKind::Pulse
-        );
+        assert_eq!(body.kind(), InstructionKind::Pulse);
 
-        assert_eq!(
-            body.class(),
-            InstructionClass::Pulse
-        );
+        assert_eq!(body.class(), InstructionClass::Pulse);
     }
 }

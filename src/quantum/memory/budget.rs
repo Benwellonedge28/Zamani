@@ -27,15 +27,21 @@
 //!
 //! `limits.rs` answers:
 //!
-//!     "What is this memory domain allowed to consume?"
+//! ```text
+//! "What is this memory domain allowed to consume?"
+//! ```
 //!
 //! `budget.rs` answers:
 //!
-//!     "How much of that allowance has already been reserved?"
+//! ```text
+//! "How much of that allowance has already been reserved?"
+//! ```
 //!
 //! `allocator.rs` answers:
 //!
-//!     "Can the requested provider actually allocate it?"
+//! ```text
+//! "Can the requested provider actually allocate it?"
+//! ```
 //!
 //! These responsibilities must remain separate.
 //!

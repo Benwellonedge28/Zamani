@@ -57,11 +57,15 @@ const MAX_PROPERTY_RUNTIME: Duration = Duration::from_secs(10);
 ///
 /// This is deliberately not cryptographic. It exists to guarantee that:
 ///
-///     same seed + same test
+/// ```text
+/// same seed + same test
+/// ```
 ///
 /// produces:
 ///
-///     same generated cases
+/// ```text
+/// same generated cases
+/// ```
 ///
 /// across test runs.
 #[derive(Clone, Debug)]

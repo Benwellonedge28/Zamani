@@ -133,6 +133,10 @@ impl PassIdentifier {
     ///
     /// Empty identifiers are rejected because they make diagnostics and
     /// provenance ambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] in these cases: identifier is empty or whitespace-only.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidIdentifierError> {
         let value = value.into();
 
@@ -149,11 +153,16 @@ impl PassIdentifier {
     ///
     /// This constructor is useful for pass implementations whose identifier is
     /// statically known.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] when the input is invalid.
     pub fn from_static(value: &'static str) -> Result<Self, InvalidIdentifierError> {
         Self::new(value)
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -177,6 +186,10 @@ pub struct RuleIdentifier(String);
 
 impl RuleIdentifier {
     /// Creates a rule identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] in these cases: identifier is empty or whitespace-only.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidIdentifierError> {
         let value = value.into();
 
@@ -190,6 +203,7 @@ impl RuleIdentifier {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -213,6 +227,10 @@ pub struct AnalysisIdentifier(String);
 
 impl AnalysisIdentifier {
     /// Creates an analysis identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] in these cases: identifier is empty or whitespace-only.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidIdentifierError> {
         let value = value.into();
 
@@ -226,6 +244,7 @@ impl AnalysisIdentifier {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -342,6 +361,7 @@ pub enum OptimizationErrorCode {
 
 impl OptimizationErrorCode {
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidInput => "QOPT-0001",
@@ -375,6 +395,7 @@ impl OptimizationErrorCode {
     }
 
     /// Returns the broad category represented by the code.
+    #[must_use]
     pub const fn kind(self) -> OptimizationErrorKind {
         match self {
             Self::InvalidInput
@@ -657,6 +678,7 @@ pub struct OptimizationLocation {
 
 impl OptimizationLocation {
     /// Creates an empty location.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             operation_index: None,
@@ -668,36 +690,42 @@ impl OptimizationLocation {
     }
 
     /// Sets the operation index.
+    #[must_use]
     pub const fn operation(mut self, index: usize) -> Self {
         self.operation_index = Some(index);
         self
     }
 
     /// Sets the qubit index.
+    #[must_use]
     pub const fn qubit(mut self, index: usize) -> Self {
         self.qubit_index = Some(index);
         self
     }
 
     /// Sets the classical-bit index.
+    #[must_use]
     pub const fn classical_bit(mut self, index: usize) -> Self {
         self.classical_bit_index = Some(index);
         self
     }
 
     /// Sets the region index.
+    #[must_use]
     pub const fn region(mut self, index: usize) -> Self {
         self.region_index = Some(index);
         self
     }
 
     /// Sets the block index.
+    #[must_use]
     pub const fn block(mut self, index: usize) -> Self {
         self.block_index = Some(index);
         self
     }
 
     /// Returns true when no location information is present.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.operation_index.is_none()
             && self.qubit_index.is_none()
@@ -708,6 +736,10 @@ impl OptimizationLocation {
 }
 
 impl fmt::Display for OptimizationLocation {
+    #[allow(
+        clippy::useless_let_if_seq,
+        reason = "the flag is set across several later statements"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut wrote = false;
 
@@ -988,6 +1020,7 @@ pub struct OptimizationErrorContext {
 
 impl OptimizationErrorContext {
     /// Creates an empty context.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             pass: None,
@@ -1006,79 +1039,92 @@ impl OptimizationErrorContext {
     }
 
     /// Attaches a pass identifier.
+    #[must_use]
     pub fn with_pass(mut self, pass: PassIdentifier) -> Self {
         self.pass = Some(pass);
         self
     }
 
     /// Attaches a rewrite rule identifier.
+    #[must_use]
     pub fn with_rule(mut self, rule: RuleIdentifier) -> Self {
         self.rule = Some(rule);
         self
     }
 
     /// Attaches an analysis identifier.
+    #[must_use]
     pub fn with_analysis(mut self, analysis: AnalysisIdentifier) -> Self {
         self.analysis = Some(analysis);
         self
     }
 
     /// Attaches an operation name.
+    #[must_use]
     pub fn with_operation_name(mut self, name: impl Into<String>) -> Self {
         self.operation_name = Some(name.into());
         self
     }
 
     /// Attaches a gate name.
+    #[must_use]
     pub fn with_gate_name(mut self, name: impl Into<String>) -> Self {
         self.gate_name = Some(name.into());
         self
     }
 
     /// Attaches a circuit name.
+    #[must_use]
     pub fn with_circuit_name(mut self, name: impl Into<String>) -> Self {
         self.circuit_name = Some(name.into());
         self
     }
 
     /// Attaches a target name.
+    #[must_use]
     pub fn with_target_name(mut self, name: impl Into<String>) -> Self {
         self.target_name = Some(name.into());
         self
     }
 
     /// Attaches an optimization profile name.
+    #[must_use]
     pub fn with_profile_name(mut self, name: impl Into<String>) -> Self {
         self.profile_name = Some(name.into());
         self
     }
 
     /// Attaches a circuit location.
-    pub fn with_location(mut self, location: OptimizationLocation) -> Self {
+    #[must_use]
+    pub const fn with_location(mut self, location: OptimizationLocation) -> Self {
         self.location = Some(location);
         self
     }
 
     /// Attaches operation details.
+    #[must_use]
     pub fn with_operation_details(mut self, details: impl Into<String>) -> Self {
         self.operation_details = Some(details.into());
         self
     }
 
     /// Attaches an expected condition.
+    #[must_use]
     pub fn with_expected(mut self, expected: impl Into<String>) -> Self {
         self.expected = Some(expected.into());
         self
     }
 
     /// Attaches an actual condition.
+    #[must_use]
     pub fn with_actual(mut self, actual: impl Into<String>) -> Self {
         self.actual = Some(actual.into());
         self
     }
 
     /// Returns true when the context contains no information.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.pass.is_none()
             && self.rule.is_none()
             && self.analysis.is_none()
@@ -1389,6 +1435,7 @@ impl OptimizationError {
     /// intentionally are not used here because production callers may create
     /// errors dynamically; `code.kind()` remains authoritative for category
     /// classification.
+    #[must_use]
     pub fn new(
         code: OptimizationErrorCode,
         stage: OptimizationStage,
@@ -1648,6 +1695,7 @@ impl OptimizationError {
     }
 
     /// Creates an iteration-limit error.
+    #[must_use]
     pub fn iteration_limit(iterations: u64, maximum_iterations: u64) -> Self {
         Self::new(
             OptimizationErrorCode::IterationLimitExceeded,
@@ -1661,6 +1709,7 @@ impl OptimizationError {
     }
 
     /// Creates a resource-limit error.
+    #[must_use]
     pub fn resource_limit(error: OptimizationLimitError) -> Self {
         Self::new(
             OptimizationErrorCode::ResourceLimitExceeded,
@@ -1744,60 +1793,70 @@ impl OptimizationError {
     }
 
     /// Attaches structured context.
+    #[must_use]
     pub fn with_context(mut self, context: OptimizationErrorContext) -> Self {
         self.context = context;
         self
     }
 
     /// Attaches a pass identifier.
+    #[must_use]
     pub fn with_pass(mut self, pass: PassIdentifier) -> Self {
         self.context.pass = Some(pass);
         self
     }
 
     /// Attaches a rewrite rule identifier.
+    #[must_use]
     pub fn with_rule(mut self, rule: RuleIdentifier) -> Self {
         self.context.rule = Some(rule);
         self
     }
 
     /// Attaches an analysis identifier.
+    #[must_use]
     pub fn with_analysis(mut self, analysis: AnalysisIdentifier) -> Self {
         self.context.analysis = Some(analysis);
         self
     }
 
     /// Attaches a circuit location.
-    pub fn with_location(mut self, location: OptimizationLocation) -> Self {
+    #[must_use]
+    pub const fn with_location(mut self, location: OptimizationLocation) -> Self {
         self.context.location = Some(location);
         self
     }
 
     /// Attaches an operation name.
+    #[must_use]
     pub fn with_operation_name(mut self, operation_name: impl Into<String>) -> Self {
         self.context.operation_name = Some(operation_name.into());
         self
     }
 
     /// Attaches a gate name.
+    #[must_use]
     pub fn with_gate_name(mut self, gate_name: impl Into<String>) -> Self {
         self.context.gate_name = Some(gate_name.into());
         self
     }
 
     /// Attaches a circuit name.
+    #[must_use]
     pub fn with_circuit_name(mut self, circuit_name: impl Into<String>) -> Self {
         self.context.circuit_name = Some(circuit_name.into());
         self
     }
 
     /// Attaches a target name.
+    #[must_use]
     pub fn with_target_name(mut self, target_name: impl Into<String>) -> Self {
         self.context.target_name = Some(target_name.into());
         self
     }
 
     /// Attaches an optimization profile.
+    #[must_use]
     pub fn with_profile_name(mut self, profile_name: impl Into<String>) -> Self {
         self.context.profile_name = Some(profile_name.into());
         self
@@ -1807,6 +1866,7 @@ impl OptimizationError {
     ///
     /// The source must be thread-safe so the canonical error can safely cross
     /// compiler worker boundaries.
+    #[must_use]
     pub fn with_source<E>(mut self, source: E) -> Self
     where
         E: Error + Send + Sync + 'static,
@@ -1816,41 +1876,49 @@ impl OptimizationError {
     }
 
     /// Returns the stable machine-readable code.
+    #[must_use]
     pub const fn code(&self) -> OptimizationErrorCode {
         self.code
     }
 
     /// Returns the high-level category.
+    #[must_use]
     pub const fn kind(&self) -> OptimizationErrorKind {
         self.kind
     }
 
     /// Returns the severity.
+    #[must_use]
     pub const fn severity(&self) -> OptimizationErrorSeverity {
         self.severity
     }
 
     /// Returns the optimization stage.
+    #[must_use]
     pub const fn stage(&self) -> OptimizationStage {
         self.stage
     }
 
     /// Returns structured context.
+    #[must_use]
     pub const fn context(&self) -> &OptimizationErrorContext {
         &self.context
     }
 
     /// Returns the detailed typed payload.
+    #[must_use]
     pub const fn detail(&self) -> &OptimizationErrorDetail {
         &self.detail
     }
 
     /// Returns true when the error is fatal.
+    #[must_use]
     pub const fn is_fatal(&self) -> bool {
         matches!(self.severity, OptimizationErrorSeverity::Fatal)
     }
 
     /// Returns true when the error represents a resource exhaustion condition.
+    #[must_use]
     pub const fn is_resource_exhaustion(&self) -> bool {
         matches!(
             self.code,
@@ -1862,6 +1930,7 @@ impl OptimizationError {
 
     /// Returns true when callers may reasonably retry with different
     /// configuration.
+    #[must_use]
     pub const fn is_configuration_related(&self) -> bool {
         matches!(
             self.code,
@@ -1873,6 +1942,7 @@ impl OptimizationError {
     }
 
     /// Returns true when semantic preservation could not be established.
+    #[must_use]
     pub const fn is_verification_failure(&self) -> bool {
         matches!(
             self.code,
@@ -1884,6 +1954,10 @@ impl OptimizationError {
 }
 
 impl fmt::Display for OptimizationError {
+    #[allow(
+        clippy::useless_let_if_seq,
+        reason = "the flag is set across several later statements"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "[{}] {}: {}", self.code, self.kind, self.detail)?;
 

@@ -363,15 +363,9 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadId,
-};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGenerationRequest,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
 };
 
@@ -480,15 +474,9 @@ impl MonteCarloEstimationMethod {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::CanonicalAmplitudeEstimation => {
-                "canonical_amplitude_estimation"
-            }
-            Self::IterativeAmplitudeEstimation => {
-                "iterative_amplitude_estimation"
-            }
-            Self::MaximumLikelihoodAmplitudeEstimation => {
-                "maximum_likelihood_amplitude_estimation"
-            }
+            Self::CanonicalAmplitudeEstimation => "canonical_amplitude_estimation",
+            Self::IterativeAmplitudeEstimation => "iterative_amplitude_estimation",
+            Self::MaximumLikelihoodAmplitudeEstimation => "maximum_likelihood_amplitude_estimation",
             Self::ClassicalMonteCarlo => "classical_monte_carlo",
         }
     }
@@ -562,11 +550,9 @@ impl MonteCarloDistribution {
     /// Validates a distribution identifier.
     pub fn validate(&self) -> BenchmarkResult<()> {
         match self {
-            Self::Custom(value) => validate_identifier(
-                "distribution_id",
-                value,
-                MAX_MONTE_CARLO_IDENTIFIER_BYTES,
-            ),
+            Self::Custom(value) => {
+                validate_identifier("distribution_id", value, MAX_MONTE_CARLO_IDENTIFIER_BYTES)
+            }
             _ => Ok(()),
         }
     }
@@ -617,11 +603,9 @@ impl MonteCarloPayoff {
     /// Validates the payoff identifier.
     pub fn validate(&self) -> BenchmarkResult<()> {
         match self {
-            Self::Custom(value) => validate_identifier(
-                "payoff_id",
-                value,
-                MAX_MONTE_CARLO_IDENTIFIER_BYTES,
-            ),
+            Self::Custom(value) => {
+                validate_identifier("payoff_id", value, MAX_MONTE_CARLO_IDENTIFIER_BYTES)
+            }
             _ => Ok(()),
         }
     }
@@ -710,9 +694,7 @@ impl MonteCarloSuccessCriterion {
         match self {
             Self::AbsoluteError => "absolute_error",
             Self::RelativeError => "relative_error",
-            Self::AbsoluteAndRelativeError => {
-                "absolute_and_relative_error"
-            }
+            Self::AbsoluteAndRelativeError => "absolute_and_relative_error",
             Self::None => "none",
         }
     }
@@ -811,9 +793,7 @@ impl MonteCarloMetric {
             Self::EvaluationQubits => "evaluation_qubits",
             Self::LogicalQubits => "logical_qubits",
             Self::OracleApplications => "oracle_applications",
-            Self::AmplificationApplications => {
-                "amplification_applications"
-            }
+            Self::AmplificationApplications => "amplification_applications",
             Self::CircuitExecutions => "circuit_executions",
             Self::Shots => "shots",
             Self::CircuitDepth => "circuit_depth",
@@ -904,8 +884,7 @@ impl MonteCarloBenchmarkConfig {
         let configuration = Self {
             distribution,
             payoff,
-            estimation_method:
-                MonteCarloEstimationMethod::CanonicalAmplitudeEstimation,
+            estimation_method: MonteCarloEstimationMethod::CanonicalAmplitudeEstimation,
             problem_size,
             target_precision,
             target_amplitude: None,
@@ -924,30 +903,20 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets the quantum/classical estimation method.
-    pub fn with_estimation_method(
-        mut self,
-        method: MonteCarloEstimationMethod,
-    ) -> Self {
+    pub fn with_estimation_method(mut self, method: MonteCarloEstimationMethod) -> Self {
         self.estimation_method = method;
         self
     }
 
     /// Sets the target amplitude.
-    pub fn with_target_amplitude(
-        mut self,
-        amplitude: f64,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_target_amplitude(mut self, amplitude: f64) -> BenchmarkResult<Self> {
         self.target_amplitude = Some(amplitude);
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the affine amplitude-to-application scaling.
-    pub fn with_scaling(
-        mut self,
-        offset: f64,
-        scale: f64,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_scaling(mut self, offset: f64, scale: f64) -> BenchmarkResult<Self> {
         self.amplitude_offset = offset;
         self.amplitude_scale = scale;
         self.validate()?;
@@ -955,11 +924,7 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets a reference value and its scientific provenance.
-    pub fn with_reference(
-        mut self,
-        value: f64,
-        kind: ReferenceKind,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_reference(mut self, value: f64, kind: ReferenceKind) -> BenchmarkResult<Self> {
         self.reference_value = Some(value);
         self.reference_kind = kind;
         self.validate()?;
@@ -974,19 +939,13 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Sets the success criterion.
-    pub fn with_success_criterion(
-        mut self,
-        criterion: MonteCarloSuccessCriterion,
-    ) -> Self {
+    pub fn with_success_criterion(mut self, criterion: MonteCarloSuccessCriterion) -> Self {
         self.success_criterion = criterion;
         self
     }
 
     /// Sets the classical baseline sample count.
-    pub fn with_classical_samples(
-        mut self,
-        samples: usize,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_classical_samples(mut self, samples: usize) -> BenchmarkResult<Self> {
         if samples == 0 {
             return Err(BenchmarkError::InvalidRange {
                 field: "classical_samples".to_owned(),
@@ -1002,10 +961,7 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Replaces the requested metric list.
-    pub fn with_metrics(
-        mut self,
-        metrics: Vec<MonteCarloMetric>,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_metrics(mut self, metrics: Vec<MonteCarloMetric>) -> BenchmarkResult<Self> {
         validate_metric_count(metrics.len())?;
         self.metrics = deduplicate_metrics(metrics);
         Ok(self)
@@ -1067,10 +1023,7 @@ impl MonteCarloBenchmarkConfig {
             validate_probability("target_amplitude", amplitude)?;
         }
 
-        match (
-            self.reference_kind.requires_value(),
-            self.reference_value,
-        ) {
+        match (self.reference_kind.requires_value(), self.reference_value) {
             (true, None) => {
                 return Err(BenchmarkError::InconsistentConfiguration {
                     first: "reference_kind".to_owned(),
@@ -1162,37 +1115,25 @@ impl MonteCarloBenchmarkConfig {
             MonteCarloEstimationMethod::ClassicalMonteCarlo => Ok(0),
 
             MonteCarloEstimationMethod::CanonicalAmplitudeEstimation => {
-                let evaluation_qubits =
-                    self.estimated_evaluation_qubits()?;
+                let evaluation_qubits = self.estimated_evaluation_qubits()?;
 
-                let exponent =
-                    u32::try_from(evaluation_qubits).map_err(|_| {
-                        BenchmarkError::NumericalOverflow {
-                            operation:
-                                "Monte Carlo oracle exponent conversion"
-                                    .to_owned(),
-                            value: Some(evaluation_qubits.to_string()),
-                        }
-                    })?;
+                let exponent = u32::try_from(evaluation_qubits).map_err(|_| {
+                    BenchmarkError::NumericalOverflow {
+                        operation: "Monte Carlo oracle exponent conversion".to_owned(),
+                        value: Some(evaluation_qubits.to_string()),
+                    }
+                })?;
 
                 let applications = 1u128
                     .checked_shl(exponent)
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "Monte Carlo oracle-application estimate",
-                        )
-                    })?;
+                    .ok_or_else(|| numerical_overflow("Monte Carlo oracle-application estimate"))?;
 
                 if applications > MAX_ESTIMATED_ORACLE_APPLICATIONS {
                     return Err(BenchmarkError::ResourceLimitExceeded {
-                        resource:
-                            "monte_carlo_oracle_applications".to_owned(),
-                        requested: u64::try_from(applications)
+                        resource: "monte_carlo_oracle_applications".to_owned(),
+                        requested: u64::try_from(applications).unwrap_or(u64::MAX),
+                        maximum: u64::try_from(MAX_ESTIMATED_ORACLE_APPLICATIONS)
                             .unwrap_or(u64::MAX),
-                        maximum: u64::try_from(
-                            MAX_ESTIMATED_ORACLE_APPLICATIONS,
-                        )
-                        .unwrap_or(u64::MAX),
                     });
                 }
 
@@ -1212,10 +1153,7 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Returns the application-space value represented by a known amplitude.
-    pub fn application_value_from_amplitude(
-        &self,
-        amplitude: f64,
-    ) -> BenchmarkResult<f64> {
+    pub fn application_value_from_amplitude(&self, amplitude: f64) -> BenchmarkResult<f64> {
         validate_probability("amplitude", amplitude)?;
 
         let scaled = self
@@ -1224,9 +1162,7 @@ impl MonteCarloBenchmarkConfig {
 
         if !scaled.is_finite() {
             return Err(BenchmarkError::NumericalOverflow {
-                operation:
-                    "Monte Carlo amplitude-to-application conversion"
-                        .to_owned(),
+                operation: "Monte Carlo amplitude-to-application conversion".to_owned(),
                 value: Some(scaled.to_string()),
             });
         }
@@ -1235,10 +1171,7 @@ impl MonteCarloBenchmarkConfig {
     }
 
     /// Returns the amplitude corresponding to a known application-space value.
-    pub fn amplitude_from_application_value(
-        &self,
-        application_value: f64,
-    ) -> BenchmarkResult<f64> {
+    pub fn amplitude_from_application_value(&self, application_value: f64) -> BenchmarkResult<f64> {
         if !application_value.is_finite() {
             return Err(BenchmarkError::InvalidValue {
                 field: "application_value".to_owned(),
@@ -1256,8 +1189,7 @@ impl MonteCarloBenchmarkConfig {
             });
         }
 
-        let amplitude =
-            (application_value - self.amplitude_offset) / self.amplitude_scale;
+        let amplitude = (application_value - self.amplitude_offset) / self.amplitude_scale;
 
         validate_probability("derived_amplitude", amplitude)?;
 
@@ -1311,9 +1243,7 @@ impl MonteCarloWorkloadDescription {
     /// `ApplicationWorkload`.
     ///
     /// No backend-specific state is introduced.
-    pub fn into_application_workload(
-        &self,
-    ) -> BenchmarkResult<ApplicationWorkload> {
+    pub fn into_application_workload(&self) -> BenchmarkResult<ApplicationWorkload> {
         self.configuration.validate()?;
 
         let mut workload = ApplicationWorkload::new(
@@ -1407,11 +1337,7 @@ impl MonteCarloWorkloadDescription {
                 .unwrap_or_else(|| "derived_or_unknown".to_owned()),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "seed",
-            self.seed.to_string(),
-        )?;
+        add_parameter(&mut workload, "seed", self.seed.to_string())?;
 
         add_parameter(
             &mut workload,
@@ -1445,19 +1371,11 @@ impl MonteCarloWorkloadDescription {
         )?;
 
         if let Some(samples) = self.configuration.classical_samples {
-            add_parameter(
-                &mut workload,
-                "classical_samples",
-                samples.to_string(),
-            )?;
+            add_parameter(&mut workload, "classical_samples", samples.to_string())?;
         }
 
         for metric in &self.configuration.metrics {
-            add_parameter(
-                &mut workload,
-                metric_parameter_name(*metric),
-                "enabled",
-            )?;
+            add_parameter(&mut workload, metric_parameter_name(*metric), "enabled")?;
         }
 
         Ok(workload)
@@ -1544,8 +1462,7 @@ impl MonteCarloBenchmarkGenerator {
         let mut distribution = MonteCarloDistribution::Uniform;
         let mut payoff = MonteCarloPayoff::Identity;
 
-        let mut method =
-            MonteCarloEstimationMethod::CanonicalAmplitudeEstimation;
+        let mut method = MonteCarloEstimationMethod::CanonicalAmplitudeEstimation;
 
         let mut target_precision = 0.01_f64;
         let mut target_amplitude = None;
@@ -1555,8 +1472,7 @@ impl MonteCarloBenchmarkGenerator {
         let mut reference_value = None;
         let mut reference_kind = ReferenceKind::Unavailable;
 
-        let mut success_criterion =
-            MonteCarloSuccessCriterion::AbsoluteError;
+        let mut success_criterion = MonteCarloSuccessCriterion::AbsoluteError;
 
         let mut classical_samples = None;
 
@@ -1572,8 +1488,7 @@ impl MonteCarloBenchmarkGenerator {
                 return Err(BenchmarkError::InconsistentConfiguration {
                     first: name.to_owned(),
                     second: name.to_owned(),
-                    reason: "duplicate Monte Carlo application parameter"
-                        .to_owned(),
+                    reason: "duplicate Monte Carlo application parameter".to_owned(),
                 });
             }
 
@@ -1591,33 +1506,21 @@ impl MonteCarloBenchmarkGenerator {
                 }
 
                 "target_precision" => {
-                    target_precision = parse_f64_parameter(
-                        "target_precision",
-                        value,
-                    )?;
+                    target_precision = parse_f64_parameter("target_precision", value)?;
                 }
 
                 "target_amplitude" => {
                     if value != "derived_or_unknown" {
-                        target_amplitude = Some(parse_f64_parameter(
-                            "target_amplitude",
-                            value,
-                        )?);
+                        target_amplitude = Some(parse_f64_parameter("target_amplitude", value)?);
                     }
                 }
 
                 "amplitude_scale" => {
-                    amplitude_scale = parse_f64_parameter(
-                        "amplitude_scale",
-                        value,
-                    )?;
+                    amplitude_scale = parse_f64_parameter("amplitude_scale", value)?;
                 }
 
                 "amplitude_offset" => {
-                    amplitude_offset = parse_f64_parameter(
-                        "amplitude_offset",
-                        value,
-                    )?;
+                    amplitude_offset = parse_f64_parameter("amplitude_offset", value)?;
                 }
 
                 "reference_kind" => {
@@ -1626,23 +1529,16 @@ impl MonteCarloBenchmarkGenerator {
 
                 "reference_value" => {
                     if value != "unavailable" {
-                        reference_value = Some(parse_f64_parameter(
-                            "reference_value",
-                            value,
-                        )?);
+                        reference_value = Some(parse_f64_parameter("reference_value", value)?);
                     }
                 }
 
                 "success_criterion" => {
-                    success_criterion =
-                        parse_success_criterion(value)?;
+                    success_criterion = parse_success_criterion(value)?;
                 }
 
                 "classical_samples" => {
-                    classical_samples = Some(parse_usize_parameter(
-                        "classical_samples",
-                        value,
-                    )?);
+                    classical_samples = Some(parse_usize_parameter("classical_samples", value)?);
                 }
 
                 "metrics" => {
@@ -1664,9 +1560,7 @@ impl MonteCarloBenchmarkGenerator {
                 _ => {
                     return Err(BenchmarkError::InvalidConfiguration {
                         field: name.to_owned(),
-                        reason:
-                            "unknown Monte Carlo application parameter"
-                                .to_owned(),
+                        reason: "unknown Monte Carlo application parameter".to_owned(),
                     });
                 }
             }
@@ -1696,8 +1590,7 @@ impl MonteCarloBenchmarkGenerator {
 
 impl Default for MonteCarloBenchmarkGenerator {
     fn default() -> Self {
-        Self::new()
-            .expect("canonical Monte Carlo benchmark descriptor must be valid")
+        Self::new().expect("canonical Monte Carlo benchmark descriptor must be valid")
     }
 }
 
@@ -1706,14 +1599,10 @@ impl ApplicationBenchmarkGenerator for MonteCarloBenchmarkGenerator {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         ApplicationBenchmarkGenerator::validate(self, request)?;
 
-        let configuration =
-            Self::configuration_from_request(request)?;
+        let configuration = Self::configuration_from_request(request)?;
 
         configuration.validate()?;
 
@@ -1724,8 +1613,7 @@ impl ApplicationBenchmarkGenerator for MonteCarloBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let configuration =
-            Self::configuration_from_request(request)?;
+        let configuration = Self::configuration_from_request(request)?;
 
         let description = MonteCarloWorkloadDescription::new(
             configuration,
@@ -1766,9 +1654,7 @@ fn default_metrics() -> Vec<MonteCarloMetric> {
     ]
 }
 
-fn deduplicate_metrics(
-    metrics: Vec<MonteCarloMetric>,
-) -> Vec<MonteCarloMetric> {
+fn deduplicate_metrics(metrics: Vec<MonteCarloMetric>) -> Vec<MonteCarloMetric> {
     let mut result = Vec::with_capacity(metrics.len());
 
     for metric in metrics {
@@ -1802,27 +1688,15 @@ fn metric_parameter_name(metric: MonteCarloMetric) -> &'static str {
         MonteCarloMetric::TargetPrecision => "metric_target_precision",
         MonteCarloMetric::EvaluationQubits => "metric_evaluation_qubits",
         MonteCarloMetric::LogicalQubits => "metric_logical_qubits",
-        MonteCarloMetric::OracleApplications => {
-            "metric_oracle_applications"
-        }
-        MonteCarloMetric::AmplificationApplications => {
-            "metric_amplification_applications"
-        }
-        MonteCarloMetric::CircuitExecutions => {
-            "metric_circuit_executions"
-        }
+        MonteCarloMetric::OracleApplications => "metric_oracle_applications",
+        MonteCarloMetric::AmplificationApplications => "metric_amplification_applications",
+        MonteCarloMetric::CircuitExecutions => "metric_circuit_executions",
         MonteCarloMetric::Shots => "metric_shots",
         MonteCarloMetric::CircuitDepth => "metric_circuit_depth",
         MonteCarloMetric::GateCount => "metric_gate_count",
-        MonteCarloMetric::TwoQubitGateCount => {
-            "metric_two_qubit_gate_count"
-        }
-        MonteCarloMetric::QuantumExecutionTime => {
-            "metric_quantum_execution_time"
-        }
-        MonteCarloMetric::ClassicalProcessingTime => {
-            "metric_classical_processing_time"
-        }
+        MonteCarloMetric::TwoQubitGateCount => "metric_two_qubit_gate_count",
+        MonteCarloMetric::QuantumExecutionTime => "metric_quantum_execution_time",
+        MonteCarloMetric::ClassicalProcessingTime => "metric_classical_processing_time",
         MonteCarloMetric::TotalTime => "metric_total_time",
         MonteCarloMetric::TimeToSolution => "metric_time_to_solution",
         MonteCarloMetric::ClassicalSamples => "metric_classical_samples",
@@ -1854,9 +1728,7 @@ impl<'a> ParameterSet<'a> {
     }
 }
 
-fn parse_distribution(
-    value: &str,
-) -> BenchmarkResult<MonteCarloDistribution> {
+fn parse_distribution(value: &str) -> BenchmarkResult<MonteCarloDistribution> {
     match value {
         "uniform" => Ok(MonteCarloDistribution::Uniform),
         "bernoulli" => Ok(MonteCarloDistribution::Bernoulli),
@@ -1864,11 +1736,7 @@ fn parse_distribution(
         "log_normal" => Ok(MonteCarloDistribution::LogNormal),
         "exponential" => Ok(MonteCarloDistribution::Exponential),
         _ => {
-            validate_identifier(
-                "distribution_id",
-                value,
-                MAX_MONTE_CARLO_IDENTIFIER_BYTES,
-            )?;
+            validate_identifier("distribution_id", value, MAX_MONTE_CARLO_IDENTIFIER_BYTES)?;
 
             Ok(MonteCarloDistribution::Custom(value.to_owned()))
         }
@@ -1882,36 +1750,28 @@ fn parse_payoff(value: &str) -> BenchmarkResult<MonteCarloPayoff> {
         "square" => Ok(MonteCarloPayoff::Square),
         "absolute" => Ok(MonteCarloPayoff::Absolute),
         _ => {
-            validate_identifier(
-                "payoff_id",
-                value,
-                MAX_MONTE_CARLO_IDENTIFIER_BYTES,
-            )?;
+            validate_identifier("payoff_id", value, MAX_MONTE_CARLO_IDENTIFIER_BYTES)?;
 
             Ok(MonteCarloPayoff::Custom(value.to_owned()))
         }
     }
 }
 
-fn parse_estimation_method(
-    value: &str,
-) -> BenchmarkResult<MonteCarloEstimationMethod> {
+fn parse_estimation_method(value: &str) -> BenchmarkResult<MonteCarloEstimationMethod> {
     match value {
-        "canonical_amplitude_estimation" => Ok(
-            MonteCarloEstimationMethod::CanonicalAmplitudeEstimation,
-        ),
-
-        "iterative_amplitude_estimation" => Ok(
-            MonteCarloEstimationMethod::IterativeAmplitudeEstimation,
-        ),
-
-        "maximum_likelihood_amplitude_estimation" => Ok(
-            MonteCarloEstimationMethod::MaximumLikelihoodAmplitudeEstimation,
-        ),
-
-        "classical_monte_carlo" => {
-            Ok(MonteCarloEstimationMethod::ClassicalMonteCarlo)
+        "canonical_amplitude_estimation" => {
+            Ok(MonteCarloEstimationMethod::CanonicalAmplitudeEstimation)
         }
+
+        "iterative_amplitude_estimation" => {
+            Ok(MonteCarloEstimationMethod::IterativeAmplitudeEstimation)
+        }
+
+        "maximum_likelihood_amplitude_estimation" => {
+            Ok(MonteCarloEstimationMethod::MaximumLikelihoodAmplitudeEstimation)
+        }
+
+        "classical_monte_carlo" => Ok(MonteCarloEstimationMethod::ClassicalMonteCarlo),
 
         _ => Err(BenchmarkError::InvalidConfiguration {
             field: "estimation_method".to_owned(),
@@ -1924,9 +1784,7 @@ fn parse_reference_kind(value: &str) -> BenchmarkResult<ReferenceKind> {
     match value {
         "analytic" => Ok(ReferenceKind::Analytic),
         "exact_classical" => Ok(ReferenceKind::ExactClassical),
-        "high_precision_numerical" => {
-            Ok(ReferenceKind::HighPrecisionNumerical)
-        }
+        "high_precision_numerical" => Ok(ReferenceKind::HighPrecisionNumerical),
         "external_reference" => Ok(ReferenceKind::ExternalReference),
         "unavailable" => Ok(ReferenceKind::Unavailable),
         _ => Err(BenchmarkError::InvalidConfiguration {
@@ -1936,15 +1794,11 @@ fn parse_reference_kind(value: &str) -> BenchmarkResult<ReferenceKind> {
     }
 }
 
-fn parse_success_criterion(
-    value: &str,
-) -> BenchmarkResult<MonteCarloSuccessCriterion> {
+fn parse_success_criterion(value: &str) -> BenchmarkResult<MonteCarloSuccessCriterion> {
     match value {
         "absolute_error" => Ok(MonteCarloSuccessCriterion::AbsoluteError),
         "relative_error" => Ok(MonteCarloSuccessCriterion::RelativeError),
-        "absolute_and_relative_error" => {
-            Ok(MonteCarloSuccessCriterion::AbsoluteAndRelativeError)
-        }
+        "absolute_and_relative_error" => Ok(MonteCarloSuccessCriterion::AbsoluteAndRelativeError),
         "none" => Ok(MonteCarloSuccessCriterion::None),
         _ => Err(BenchmarkError::InvalidConfiguration {
             field: "success_criterion".to_owned(),
@@ -1974,22 +1828,14 @@ fn parse_metrics(value: &str) -> BenchmarkResult<Vec<MonteCarloMetric>> {
             "evaluation_qubits" => MonteCarloMetric::EvaluationQubits,
             "logical_qubits" => MonteCarloMetric::LogicalQubits,
             "oracle_applications" => MonteCarloMetric::OracleApplications,
-            "amplification_applications" => {
-                MonteCarloMetric::AmplificationApplications
-            }
+            "amplification_applications" => MonteCarloMetric::AmplificationApplications,
             "circuit_executions" => MonteCarloMetric::CircuitExecutions,
             "shots" => MonteCarloMetric::Shots,
             "circuit_depth" => MonteCarloMetric::CircuitDepth,
             "gate_count" => MonteCarloMetric::GateCount,
-            "two_qubit_gate_count" => {
-                MonteCarloMetric::TwoQubitGateCount
-            }
-            "quantum_execution_time" => {
-                MonteCarloMetric::QuantumExecutionTime
-            }
-            "classical_processing_time" => {
-                MonteCarloMetric::ClassicalProcessingTime
-            }
+            "two_qubit_gate_count" => MonteCarloMetric::TwoQubitGateCount,
+            "quantum_execution_time" => MonteCarloMetric::QuantumExecutionTime,
+            "classical_processing_time" => MonteCarloMetric::ClassicalProcessingTime,
             "total_time" => MonteCarloMetric::TotalTime,
             "time_to_solution" => MonteCarloMetric::TimeToSolution,
             "classical_samples" => MonteCarloMetric::ClassicalSamples,
@@ -2010,10 +1856,7 @@ fn parse_metrics(value: &str) -> BenchmarkResult<Vec<MonteCarloMetric>> {
     Ok(deduplicate_metrics(metrics))
 }
 
-fn parse_f64_parameter(
-    field: &str,
-    value: &str,
-) -> BenchmarkResult<f64> {
+fn parse_f64_parameter(field: &str, value: &str) -> BenchmarkResult<f64> {
     if value.len() > MAX_MONTE_CARLO_VALUE_BYTES {
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
@@ -2023,19 +1866,15 @@ fn parse_f64_parameter(
         });
     }
 
-    value.parse::<f64>().map_err(|_| {
-        BenchmarkError::InvalidConfiguration {
+    value
+        .parse::<f64>()
+        .map_err(|_| BenchmarkError::InvalidConfiguration {
             field: field.to_owned(),
-            reason: "expected a finite decimal floating-point value"
-                .to_owned(),
-        }
-    })
+            reason: "expected a finite decimal floating-point value".to_owned(),
+        })
 }
 
-fn parse_usize_parameter(
-    field: &str,
-    value: &str,
-) -> BenchmarkResult<usize> {
+fn parse_usize_parameter(field: &str, value: &str) -> BenchmarkResult<usize> {
     if value.len() > MAX_MONTE_CARLO_VALUE_BYTES {
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
@@ -2045,12 +1884,12 @@ fn parse_usize_parameter(
         });
     }
 
-    value.parse::<usize>().map_err(|_| {
-        BenchmarkError::InvalidConfiguration {
+    value
+        .parse::<usize>()
+        .map_err(|_| BenchmarkError::InvalidConfiguration {
             field: field.to_owned(),
             reason: "expected an unsigned integer".to_owned(),
-        }
-    })
+        })
 }
 
 // =============================================================================
@@ -2074,10 +1913,7 @@ fn validate_precision(value: f64) -> BenchmarkResult<()> {
     Ok(())
 }
 
-fn validate_probability(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<()> {
+fn validate_probability(field: &str, value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
@@ -2099,9 +1935,7 @@ fn validate_finite_bounded(
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
             value: value.to_string(),
-            minimum: Some(
-                (-maximum_absolute_value).to_string(),
-            ),
+            minimum: Some((-maximum_absolute_value).to_string()),
             maximum: Some(maximum_absolute_value.to_string()),
         });
     }
@@ -2109,11 +1943,7 @@ fn validate_finite_bounded(
     Ok(())
 }
 
-fn validate_identifier(
-    field: &str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_identifier(field: &str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.is_empty() {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
@@ -2140,11 +1970,7 @@ fn validate_identifier(
     }
 
     for byte in bytes.iter().copied() {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_'
-            || byte == b'-')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-') {
             return Err(BenchmarkError::InvalidIdentifier {
                 field: field.to_owned(),
                 value: value.to_owned(),
@@ -2168,9 +1994,8 @@ fn validate_success_criterion_requirements(
                 return Err(BenchmarkError::InconsistentConfiguration {
                     first: "success_criterion".to_owned(),
                     second: "reference_value".to_owned(),
-                    reason:
-                        "a quantitative success criterion requires a reference value"
-                            .to_owned(),
+                    reason: "a quantitative success criterion requires a reference value"
+                        .to_owned(),
                 });
             }
 
@@ -2184,9 +2009,7 @@ fn add_parameter(
     name: &str,
     value: impl Into<String>,
 ) -> BenchmarkResult<()> {
-    let parameter =
-        ApplicationParameter::new(name, value.into())
-            .map_err(BenchmarkError::from)?;
+    let parameter = ApplicationParameter::new(name, value.into()).map_err(BenchmarkError::from)?;
 
     workload
         .add_parameter(parameter)
@@ -2215,22 +2038,15 @@ mod tests {
     use super::*;
 
     fn default_request() -> ApplicationGenerationRequest {
-        let instance =
-            WorkloadId::new("monte_carlo_test").expect("valid instance id");
+        let instance = WorkloadId::new("monte_carlo_test").expect("valid instance id");
 
-        ApplicationGenerationRequest::new(
-            MONTE_CARLO_APPLICATION_ID,
-            instance,
-            8,
-            42,
-        )
-        .expect("valid generation request")
+        ApplicationGenerationRequest::new(MONTE_CARLO_APPLICATION_ID, instance, 8, 42)
+            .expect("valid generation request")
     }
 
     #[test]
     fn canonical_generator_descriptor_is_valid() {
-        let generator =
-            MonteCarloBenchmarkGenerator::new().expect("valid generator");
+        let generator = MonteCarloBenchmarkGenerator::new().expect("valid generator");
 
         assert_eq!(
             generator.descriptor().generator_id(),
@@ -2242,11 +2058,9 @@ mod tests {
             MONTE_CARLO_APPLICATION_ID
         );
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(ApplicationGeneratorCapability::Deterministic)
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Deterministic));
     }
 
     #[test]
@@ -2268,25 +2082,21 @@ mod tests {
 
     #[test]
     fn invalid_precision_is_rejected() {
-        assert!(
-            MonteCarloBenchmarkConfig::new(
-                MonteCarloDistribution::Uniform,
-                MonteCarloPayoff::Identity,
-                8,
-                0.0,
-            )
-            .is_err()
-        );
+        assert!(MonteCarloBenchmarkConfig::new(
+            MonteCarloDistribution::Uniform,
+            MonteCarloPayoff::Identity,
+            8,
+            0.0,
+        )
+        .is_err());
 
-        assert!(
-            MonteCarloBenchmarkConfig::new(
-                MonteCarloDistribution::Uniform,
-                MonteCarloPayoff::Identity,
-                8,
-                f64::NAN,
-            )
-            .is_err()
-        );
+        assert!(MonteCarloBenchmarkConfig::new(
+            MonteCarloDistribution::Uniform,
+            MonteCarloPayoff::Identity,
+            8,
+            f64::NAN,
+        )
+        .is_err());
     }
 
     #[test]
@@ -2299,18 +2109,9 @@ mod tests {
         )
         .expect("valid configuration");
 
-        assert!(
-            configuration
-                .clone()
-                .with_target_amplitude(1.1)
-                .is_err()
-        );
+        assert!(configuration.clone().with_target_amplitude(1.1).is_err());
 
-        assert!(
-            configuration
-                .with_target_amplitude(f64::NAN)
-                .is_err()
-        );
+        assert!(configuration.with_target_amplitude(f64::NAN).is_err());
     }
 
     #[test]
@@ -2325,17 +2126,15 @@ mod tests {
         .with_scaling(2.0, 4.0)
         .expect("valid scaling");
 
-        let application_value =
-            configuration
-                .application_value_from_amplitude(0.25)
-                .expect("valid application value");
+        let application_value = configuration
+            .application_value_from_amplitude(0.25)
+            .expect("valid application value");
 
         assert!((application_value - 3.0).abs() < 1.0e-12);
 
-        let recovered =
-            configuration
-                .amplitude_from_application_value(application_value)
-                .expect("valid amplitude");
+        let recovered = configuration
+            .amplitude_from_application_value(application_value)
+            .expect("valid amplitude");
 
         assert!((recovered - 0.25).abs() < 1.0e-12);
     }
@@ -2377,63 +2176,36 @@ mod tests {
             0.01,
         )
         .expect("valid configuration")
-        .with_estimation_method(
-            MonteCarloEstimationMethod::ClassicalMonteCarlo,
-        );
+        .with_estimation_method(MonteCarloEstimationMethod::ClassicalMonteCarlo);
 
-        assert!(
-            !configuration
-                .estimation_method
-                .requires_quantum_execution()
-        );
+        assert!(!configuration.estimation_method.requires_quantum_execution());
     }
 
     #[test]
     fn workload_generation_is_deterministic() {
-        let generator =
-            MonteCarloBenchmarkGenerator::new().expect("valid generator");
+        let generator = MonteCarloBenchmarkGenerator::new().expect("valid generator");
 
         let request = default_request()
             .with_parameter(
-                ApplicationParameter::new(
-                    "distribution_id",
-                    "uniform",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("distribution_id", "uniform").expect("valid parameter"),
             )
             .expect("parameter accepted")
             .with_parameter(
-                ApplicationParameter::new(
-                    "payoff_id",
-                    "identity",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("payoff_id", "identity").expect("valid parameter"),
             )
             .expect("parameter accepted")
             .with_parameter(
-                ApplicationParameter::new(
-                    "reference_kind",
-                    "analytic",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("reference_kind", "analytic").expect("valid parameter"),
             )
             .expect("parameter accepted")
             .with_parameter(
-                ApplicationParameter::new(
-                    "reference_value",
-                    "0.5",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("reference_value", "0.5").expect("valid parameter"),
             )
             .expect("parameter accepted");
 
-        let first = generator
-            .generate(&request)
-            .expect("first generation");
+        let first = generator.generate(&request).expect("first generation");
 
-        let second = generator
-            .generate(&request)
-            .expect("second generation");
+        let second = generator.generate(&request).expect("second generation");
 
         assert_eq!(
             first.workload().application_id(),
@@ -2450,24 +2222,17 @@ mod tests {
             second.workload().problem_size()
         );
 
-        assert_eq!(
-            first.metadata(),
-            second.metadata()
-        );
+        assert_eq!(first.metadata(), second.metadata());
     }
 
     #[test]
     fn unknown_parameter_is_rejected() {
-        let generator =
-            MonteCarloBenchmarkGenerator::new().expect("valid generator");
+        let generator = MonteCarloBenchmarkGenerator::new().expect("valid generator");
 
         let request = default_request()
             .with_parameter(
-                ApplicationParameter::new(
-                    "not_a_real_monte_carlo_parameter",
-                    "1",
-                )
-                .expect("valid generic parameter"),
+                ApplicationParameter::new("not_a_real_monte_carlo_parameter", "1")
+                    .expect("valid generic parameter"),
             )
             .expect("parameter accepted");
 
@@ -2476,39 +2241,26 @@ mod tests {
 
     #[test]
     fn generated_workload_contains_core_semantics() {
-        let generator =
-            MonteCarloBenchmarkGenerator::new().expect("valid generator");
+        let generator = MonteCarloBenchmarkGenerator::new().expect("valid generator");
 
         let request = default_request()
             .with_parameter(
-                ApplicationParameter::new(
-                    "reference_kind",
-                    "analytic",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("reference_kind", "analytic").expect("valid parameter"),
             )
             .expect("parameter accepted")
             .with_parameter(
-                ApplicationParameter::new(
-                    "reference_value",
-                    "0.5",
-                )
-                .expect("valid parameter"),
+                ApplicationParameter::new("reference_value", "0.5").expect("valid parameter"),
             )
             .expect("parameter accepted");
 
-        let generation =
-            generator.generate(&request).expect("generation succeeds");
+        let generation = generator.generate(&request).expect("generation succeeds");
 
         assert_eq!(
             generation.workload().application_id(),
             MONTE_CARLO_APPLICATION_ID
         );
 
-        assert_eq!(
-            generation.workload().problem_size(),
-            request.problem_size()
-        );
+        assert_eq!(generation.workload().problem_size(), request.problem_size());
     }
 
     #[test]

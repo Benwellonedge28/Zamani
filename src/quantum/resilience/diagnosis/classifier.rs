@@ -12,7 +12,9 @@
 //!
 //! It answers:
 //!
-//!     "What semantic class does this detection signal belong to?"
+//! ```text
+//! "What semantic class does this detection signal belong to?"
+//! ```
 //!
 //! It does NOT answer:
 //!
@@ -28,40 +30,44 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     diagnosis/root_cause.rs
-//!     diagnosis/localization.rs
-//!     diagnosis/confidence.rs
-//!     policy/
-//!     planning/
-//!     adaptation/
-//!     recovery/
-//!     verification/
-//!     quantum::zqn
-//!     quantum::hardware
-//!     quantum::routing
-//!     quantum::scheduling
-//!     quantum::qec
+//! ```text
+//! diagnosis/root_cause.rs
+//! diagnosis/localization.rs
+//! diagnosis/confidence.rs
+//! policy/
+//! planning/
+//! adaptation/
+//! recovery/
+//! verification/
+//! quantum::zqn
+//! quantum::hardware
+//! quantum::routing
+//! quantum::scheduling
+//! quantum::qec
+//! ```
 //!
 //! =============================================================================
 //! Architectural position
 //! =============================================================================
 //!
-//!     DetectionOutput
-//!           |
-//!           v
-//!     DetectionSignal
-//!           |
-//!           v
-//!     +---------------------+
-//!     | DiagnosisClassifier |
-//!     +---------------------+
-//!           |
-//!           v
-//!     DiagnosisFinding
-//!           |
-//!     +-----+------+----------------+
-//!     |            |                |
-//!     v            v                v
+//! ```text
+//! DetectionOutput
+//!       |
+//!       v
+//! DetectionSignal
+//!       |
+//!       v
+//! +---------------------+
+//! | DiagnosisClassifier |
+//! +---------------------+
+//!       |
+//!       v
+//! DiagnosisFinding
+//!       |
+//! +-----+------+----------------+
+//! |            |                |
+//! v            v                v
+//! ```
 //! correlation   localization    root-cause
 //!     |            |                |
 //!     +------------+----------------+
@@ -107,11 +113,15 @@
 //!
 //! There is no:
 //!
-//!     confidence > 0.95
+//! ```text
+//! confidence > 0.95
+//! ```
 //!
 //! or:
 //!
-//!     confidence < 0.50
+//! ```text
+//! confidence < 0.50
+//! ```
 //!
 //! or any equivalent machine-specific threshold.
 //!
@@ -139,13 +149,17 @@
 //!
 //! This module does not define or manipulate:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! If future classification logic needs resource identity, the canonical
 //! types MUST come from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Resource localization belongs primarily to `localization.rs`.
 //!
@@ -160,11 +174,15 @@
 //!
 //! A classifier may say:
 //!
-//!     "timeout"
+//! ```text
+//! "timeout"
+//! ```
 //!
 //! but it must never say:
 //!
-//!     "retry now"
+//! ```text
+//! "retry now"
+//! ```
 //!
 //! That decision belongs to policy/planning.
 //!
@@ -179,39 +197,45 @@
 //!
 //! This file depends only on stable contracts from:
 //!
-//!     diagnosis/diagnostician.rs
-//!     detection/detector.rs
-//!     errors/
+//! ```text
+//! diagnosis/diagnostician.rs
+//! detection/detector.rs
+//! errors/
+//! ```
 //!
 //! It does not depend on:
 //!
-//!     correlation.rs
-//!     localization.rs
-//!     root_cause.rs
-//!     confidence.rs
-//!     policy/
-//!     planning/
-//!     recovery/
+//! ```text
+//! correlation.rs
+//! localization.rs
+//! root_cause.rs
+//! confidence.rs
+//! policy/
+//! planning/
+//! recovery/
+//! ```
 //!
 //! Those modules consume the findings produced here.
 //!
 //! Dependency direction:
 //!
-//!     detection::detector
-//!             |
-//!             v
-//!     diagnosis/classifier
-//!             |
-//!             v
-//!     diagnosis/diagnostician
-//!             |
-//!             +----------+-----------+
-//!             |          |           |
-//!             v          v           v
-//!        correlation localization root_cause
-//!             |
-//!             v
-//!           policy
+//! ```text
+//! detection::detector
+//!         |
+//!         v
+//! diagnosis/classifier
+//!         |
+//!         v
+//! diagnosis/diagnostician
+//!         |
+//!         +----------+-----------+
+//!         |          |           |
+//!         v          v           v
+//!    correlation localization root_cause
+//!         |
+//!         v
+//!       policy
+//! ```
 //!
 //! =============================================================================
 //! Production requirements

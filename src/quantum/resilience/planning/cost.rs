@@ -45,13 +45,15 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     policy/*
-//!     planning/feasibility.rs
-//!     planning/ranking.rs
-//!     planning/plan.rs
-//!     recovery/*
-//!     adaptation/*
-//!     verification/*
+//! ```text
+//! policy/*
+//! planning/feasibility.rs
+//! planning/ranking.rs
+//! planning/plan.rs
+//! recovery/*
+//! adaptation/*
+//! verification/*
+//! ```
 //!
 //! # Core architectural rule
 //!
@@ -81,10 +83,12 @@
 //!
 //! It must never contain assumptions such as:
 //!
-//!     MAX_QUBITS = 127
-//!     MAX_SHOTS = 1_000_000
-//!     MAX_BACKENDS = 10
-//!     RETRY_COST = 3
+//! ```text
+//! MAX_QUBITS = 127
+//! MAX_SHOTS = 1_000_000
+//! MAX_BACKENDS = 10
+//! RETRY_COST = 3
+//! ```
 //!
 //! Quantum-resource quantities are represented using caller-supplied values.
 //!
@@ -119,14 +123,16 @@
 //!
 //! Estimated cost is NOT the same as measured outcome.
 //!
-//!     CostEstimate
-//!         = prediction / planning information
+//! ```text
+//! CostEstimate
+//!     = prediction / planning information
 //!
-//!     Execution telemetry
-//!         = observed information
+//! Execution telemetry
+//!     = observed information
 //!
-//!     Verification
-//!         = acceptance information
+//! Verification
+//!     = acceptance information
+//! ```
 //!
 //! A planner must never treat an estimate as proof that an execution will
 //! succeed.
@@ -135,30 +141,34 @@
 //!
 //! Upstream:
 //!
-//!     planning/action.rs
-//!     planning/feasibility.rs
-//!     policy/objectives.rs
-//!     policy/budgets.rs
-//!     model/capability.rs
-//!     model/resource.rs
-//!     diagnosis/*
-//!     hardware HAL
-//!     routing
-//!     scheduling
-//!     optimization
-//!     QEC
-//!     benchmarking
+//! ```text
+//! planning/action.rs
+//! planning/feasibility.rs
+//! policy/objectives.rs
+//! policy/budgets.rs
+//! model/capability.rs
+//! model/resource.rs
+//! diagnosis/*
+//! hardware HAL
+//! routing
+//! scheduling
+//! optimization
+//! QEC
+//! benchmarking
+//! ```
 //!
 //! Downstream:
 //!
-//!     planning/ranking.rs
-//!     planning/plan.rs
-//!     planning/planner_state.rs
-//!     planning/planner.rs
-//!     adaptation/*
-//!     recovery/*
-//!     mitigation/*
-//!     verification/*
+//! ```text
+//! planning/ranking.rs
+//! planning/plan.rs
+//! planning/planner_state.rs
+//! planning/planner.rs
+//! adaptation/*
+//! recovery/*
+//! mitigation/*
+//! verification/*
+//! ```
 //!
 //! # Canonical quantum identity
 //!
@@ -167,11 +177,15 @@
 //! If an integration requires explicit quantum-resource identity, callers
 //! must use the canonical repository types, including:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where available in the repository contract:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Cost itself remains resource-identity-neutral because a cost estimate
 //! should not require a particular hardware representation.
@@ -239,7 +253,9 @@ const DECIMAL_FACTOR: i128 = 1_000_000;
 ///
 /// The value is represented as:
 ///
-///     units / 1_000_000
+/// ```text
+/// units / 1_000_000
+/// ```
 ///
 /// This avoids NaN, infinity, and platform-dependent floating-point ordering.
 ///
@@ -312,7 +328,9 @@ impl DecimalValue {
     ///
     /// The calculation is:
     ///
-    ///     (a * b) / DECIMAL_FACTOR
+    /// ```text
+    /// (a * b) / DECIMAL_FACTOR
+    /// ```
     ///
     /// with checked intermediate arithmetic.
     pub const fn checked_mul(self, other: Self) -> Option<Self> {
@@ -589,12 +607,14 @@ impl CostValue {
 ///
 /// It deliberately avoids:
 ///
-///     f64
-///     NaN
-///     infinity
-///     provider-specific currencies
-///     provider-specific resource identifiers
-///     fixed machine dimensions
+/// ```text
+/// f64
+/// NaN
+/// infinity
+/// provider-specific currencies
+/// provider-specific resource identifiers
+/// fixed machine dimensions
+/// ```
 ///
 /// The representation contains one optional value per semantic dimension.
 /// Missing dimensions mean that the estimator has no value for that
@@ -604,11 +624,15 @@ impl CostValue {
 ///
 /// `None` means:
 ///
-///     unknown / not estimated
+/// ```text
+/// unknown / not estimated
+/// ```
 ///
 /// `Some(0)` means:
 ///
-///     explicitly estimated to have no additional cost
+/// ```text
+/// explicitly estimated to have no additional cost
+/// ```
 ///
 /// A ranking policy must decide how unknown dimensions are treated.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -1454,13 +1478,15 @@ pub enum BudgetResult {
 ///
 /// Integrations can construct it from:
 ///
-///     quantum::hardware
-///     quantum::routing
-///     quantum::scheduling
-///     quantum::optimization
-///     quantum::qec
-///     quantum::benchmarking
-///     resilience::state
+/// ```text
+/// quantum::hardware
+/// quantum::routing
+/// quantum::scheduling
+/// quantum::optimization
+/// quantum::qec
+/// quantum::benchmarking
+/// resilience::state
+/// ```
 ///
 /// The actual resource quantities remain caller supplied.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

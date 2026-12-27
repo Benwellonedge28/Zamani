@@ -48,7 +48,9 @@
 //!
 //! A duration is stored as an exact unsigned number of attoseconds:
 //!
-//!     1 second = 10^18 attoseconds
+//! ```text
+//! 1 second = 10^18 attoseconds
+//! ```
 //!
 //! `u128` is intentionally used because the IR must not impose a small,
 //! machine-specific timing range.
@@ -71,13 +73,15 @@
 //!
 //! Examples:
 //!
-//!     1s
-//!     20ms
-//!     500us
-//!     20ns
-//!     5.25ns
-//!     1fs
-//!     1as
+//! ```text
+//! 1s
+//! 20ms
+//! 500us
+//! 20ns
+//! 5.25ns
+//! 1fs
+//! 1as
+//! ```
 //!
 //! A decimal value containing more than 18 fractional digits is rejected
 //! rather than silently rounded.
@@ -104,11 +108,13 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_DURATION
-//!     MAX_CIRCUIT_DEPTH
-//!     MAX_MACHINE_SIZE
-//!     MAX_SCHEDULE_LENGTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_DURATION
+//! MAX_CIRCUIT_DEPTH
+//! MAX_MACHINE_SIZE
+//! MAX_SCHEDULE_LENGTH
+//! ```
 //!
 //! in this module.
 //!
@@ -121,15 +127,19 @@
 //!
 //! A backend may have a clock such as:
 //!
-//!     dt = 0.222 ns
+//! ```text
+//! dt = 0.222 ns
+//! ```
 //!
 //! The canonical IR must not replace the semantic duration with that backend
 //! unit. Instead, the hardware layer converts:
 //!
-//!     Duration
-//!         |
-//!         v
-//!     backend timing representation
+//! ```text
+//! Duration
+//!     |
+//!     v
+//! backend timing representation
+//! ```
 //!
 //! The conversion must be explicit and checked.
 //!
@@ -159,8 +169,10 @@
 //!
 //! `src/quantum/ir/timing.rs` must expose this module with:
 //!
-//!     pub mod duration;
-//!     pub use duration::Duration;
+//! ```text
+//! pub mod duration;
+//! pub use duration::Duration;
+//! ```
 //!
 //! The parent timing module remains the owner of:
 //!
@@ -220,7 +232,9 @@
 //!
 //! The semantic hash input is:
 //!
-//!     duration.attoseconds()
+//! ```text
+//! duration.attoseconds()
+//! ```
 //!
 //! No display formatting is part of the semantic identity.
 //!
@@ -334,9 +348,11 @@ impl Duration {
     ///
     /// Examples:
     ///
-    ///     Duration::from_decimal("20.5", TimeUnit::Nanosecond)
-    ///     Duration::from_decimal("0.25", TimeUnit::Second)
-    ///     Duration::from_decimal("1", TimeUnit::Attosecond)
+    /// ```text
+    /// Duration::from_decimal("20.5", TimeUnit::Nanosecond)
+    /// Duration::from_decimal("0.25", TimeUnit::Second)
+    /// Duration::from_decimal("1", TimeUnit::Attosecond)
+    /// ```
     ///
     /// More than 18 fractional decimal digits are rejected.
     pub fn from_decimal(value: &str, unit: TimeUnit) -> TimingResult<Self> {
@@ -393,10 +409,7 @@ impl Duration {
             });
         }
 
-        if !fractional_digits
-            .bytes()
-            .all(|byte| byte.is_ascii_digit())
-        {
+        if !fractional_digits.bytes().all(|byte| byte.is_ascii_digit()) {
             return Err(TimingError::InvalidLiteral {
                 literal: value.to_owned(),
             });
@@ -415,8 +428,7 @@ impl Duration {
             .checked_mul(scale)
             .ok_or(TimingError::ArithmeticOverflow)?;
 
-        let fractional_attoseconds =
-            decimal_fraction_to_attoseconds(fractional_digits, scale)?;
+        let fractional_attoseconds = decimal_fraction_to_attoseconds(fractional_digits, scale)?;
 
         let attoseconds = whole_attoseconds
             .checked_add(fractional_attoseconds)
@@ -516,7 +528,9 @@ impl Duration {
 
     /// Returns the exact duration in seconds as a rational pair:
     ///
-    ///     numerator / denominator
+    /// ```text
+    /// numerator / denominator
+    /// ```
     ///
     /// No floating-point conversion occurs.
     #[must_use]
@@ -631,9 +645,11 @@ impl Duration {
     ///
     /// Examples:
     ///
-    ///     20ns
-    ///     5.25ns
-    ///     1s
+    /// ```text
+    /// 20ns
+    /// 5.25ns
+    /// 1s
+    /// ```
     #[must_use]
     pub fn format_in(self, unit: TimeUnit) -> String {
         let scale = unit.attoseconds();
@@ -689,12 +705,14 @@ impl FromStr for Duration {
 
     /// Parses a duration literal such as:
     ///
-    ///     20ns
-    ///     5.25ns
-    ///     1us
-    ///     2s
-    ///     1fs
-    ///     1as
+    /// ```text
+    /// 20ns
+    /// 5.25ns
+    /// 1us
+    /// 2s
+    /// 1fs
+    /// 1as
+    /// ```
     ///
     /// Whitespace around the complete literal is accepted.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
@@ -751,9 +769,7 @@ impl Add for Duration {
 
 impl AddAssign for Duration {
     fn add_assign(&mut self, rhs: Self) {
-        *self = self
-            .checked_add(rhs)
-            .expect("Duration addition overflow");
+        *self = self.checked_add(rhs).expect("Duration addition overflow");
     }
 }
 
@@ -799,10 +815,7 @@ impl Div<u128> for Duration {
 /// most 18.
 ///
 /// The calculation intentionally uses integer arithmetic only.
-fn decimal_fraction_to_attoseconds(
-    digits: &str,
-    unit_scale: u128,
-) -> TimingResult<u128> {
+fn decimal_fraction_to_attoseconds(digits: &str, unit_scale: u128) -> TimingResult<u128> {
     if digits.is_empty() {
         return Ok(0);
     }
@@ -859,11 +872,15 @@ fn decimal_digits_for_unit(scale: u128) -> usize {
 ///
 /// The result is trimmed on the right so:
 ///
-///     5.250ns
+/// ```text
+/// 5.250ns
+/// ```
 ///
 /// becomes:
 ///
-///     5.25ns
+/// ```text
+/// 5.25ns
+/// ```
 fn remainder_to_decimal(remainder: u128, scale: u128, width: usize) -> String {
     if remainder == 0 {
         return String::new();
@@ -914,18 +931,16 @@ mod tests {
 
     #[test]
     fn fractional_nanoseconds_are_exact() {
-        let duration =
-            Duration::from_decimal("5.25", TimeUnit::Nanosecond)
-                .expect("5.25ns should be exactly representable");
+        let duration = Duration::from_decimal("5.25", TimeUnit::Nanosecond)
+            .expect("5.25ns should be exactly representable");
 
         assert_eq!(duration.attoseconds(), 5_250_000_000);
     }
 
     #[test]
     fn fractional_seconds_are_exact() {
-        let duration =
-            Duration::from_decimal("0.000000001", TimeUnit::Second)
-                .expect("1ns expressed as seconds should be exact");
+        let duration = Duration::from_decimal("0.000000001", TimeUnit::Second)
+            .expect("1ns expressed as seconds should be exact");
 
         assert_eq!(duration, Duration::nanoseconds(1).unwrap());
     }
@@ -933,43 +948,32 @@ mod tests {
     #[test]
     fn attosecond_is_exact() {
         let duration =
-            Duration::from_decimal("1", TimeUnit::Attosecond)
-                .expect("1as should be valid");
+            Duration::from_decimal("1", TimeUnit::Attosecond).expect("1as should be valid");
 
         assert_eq!(duration.attoseconds(), 1);
     }
 
     #[test]
     fn parses_literal() {
-        let duration = "20ns"
-            .parse::<Duration>()
-            .expect("20ns should parse");
+        let duration = "20ns".parse::<Duration>().expect("20ns should parse");
 
         assert_eq!(duration, Duration::nanoseconds(20).unwrap());
     }
 
     #[test]
     fn parses_fractional_literal() {
-        let duration = "5.25ns"
-            .parse::<Duration>()
-            .expect("5.25ns should parse");
+        let duration = "5.25ns".parse::<Duration>().expect("5.25ns should parse");
 
         assert_eq!(duration.attoseconds(), 5_250_000_000);
     }
 
     #[test]
     fn parses_microsecond_aliases() {
-        let ascii = "1us"
-            .parse::<Duration>()
-            .expect("us should parse");
+        let ascii = "1us".parse::<Duration>().expect("us should parse");
 
-        let micro = "1µs"
-            .parse::<Duration>()
-            .expect("micro sign should parse");
+        let micro = "1µs".parse::<Duration>().expect("micro sign should parse");
 
-        let greek = "1μs"
-            .parse::<Duration>()
-            .expect("Greek mu should parse");
+        let greek = "1μs".parse::<Duration>().expect("Greek mu should parse");
 
         assert_eq!(ascii, micro);
         assert_eq!(micro, greek);
@@ -1012,11 +1016,7 @@ mod tests {
 
     #[test]
     fn rejects_excessive_precision() {
-        let result =
-            Duration::from_decimal(
-                "0.1234567890123456789",
-                TimeUnit::Second,
-            );
+        let result = Duration::from_decimal("0.1234567890123456789", TimeUnit::Second);
 
         assert!(matches!(
             result,
@@ -1057,20 +1057,14 @@ mod tests {
 
     #[test]
     fn checked_multiplication_is_exact() {
-        let duration = Duration::nanoseconds(20)
-            .unwrap()
-            .checked_mul(5)
-            .unwrap();
+        let duration = Duration::nanoseconds(20).unwrap().checked_mul(5).unwrap();
 
         assert_eq!(duration, Duration::nanoseconds(100).unwrap());
     }
 
     #[test]
     fn checked_division_is_exact_for_whole_units() {
-        let duration = Duration::nanoseconds(100)
-            .unwrap()
-            .checked_div(4)
-            .unwrap();
+        let duration = Duration::nanoseconds(100).unwrap().checked_div(4).unwrap();
 
         assert_eq!(duration, Duration::nanoseconds(25).unwrap());
     }
@@ -1089,12 +1083,7 @@ mod tests {
     fn exact_conversion_succeeds() {
         let duration = Duration::nanoseconds(20).unwrap();
 
-        assert_eq!(
-            duration
-                .to_units_exact(TimeUnit::Nanosecond)
-                .unwrap(),
-            20
-        );
+        assert_eq!(duration.to_units_exact(TimeUnit::Nanosecond).unwrap(), 20);
     }
 
     #[test]
@@ -1116,10 +1105,7 @@ mod tests {
     fn whole_units_are_explicitly_truncating() {
         let duration = Duration::nanoseconds(1_500).unwrap();
 
-        assert_eq!(
-            duration.whole_units(TimeUnit::Microsecond),
-            1
-        );
+        assert_eq!(duration.whole_units(TimeUnit::Microsecond), 1);
     }
 
     #[test]
@@ -1142,21 +1128,14 @@ mod tests {
 
     #[test]
     fn format_fractional_duration() {
-        let duration =
-            Duration::from_decimal("5.25", TimeUnit::Nanosecond)
-                .unwrap();
+        let duration = Duration::from_decimal("5.25", TimeUnit::Nanosecond).unwrap();
 
-        assert_eq!(
-            duration.format_in(TimeUnit::Nanosecond),
-            "5.25ns"
-        );
+        assert_eq!(duration.format_in(TimeUnit::Nanosecond), "5.25ns");
     }
 
     #[test]
     fn display_is_deterministic() {
-        let duration =
-            Duration::from_decimal("1.5", TimeUnit::Nanosecond)
-                .unwrap();
+        let duration = Duration::from_decimal("1.5", TimeUnit::Nanosecond).unwrap();
 
         assert_eq!(duration.to_string(), "1.5ns");
     }
@@ -1174,8 +1153,7 @@ mod tests {
         use std::collections::HashSet;
 
         let one_second = Duration::seconds(1).unwrap();
-        let one_billion_nanoseconds =
-            Duration::nanoseconds(1_000_000_000).unwrap();
+        let one_billion_nanoseconds = Duration::nanoseconds(1_000_000_000).unwrap();
 
         let mut set = HashSet::new();
         set.insert(one_second);
@@ -1192,20 +1170,14 @@ mod tests {
     fn checked_overflow_is_rejected() {
         let result = Duration::MAX.checked_add(Duration::from_attoseconds(1));
 
-        assert!(matches!(
-            result,
-            Err(TimingError::ArithmeticOverflow)
-        ));
+        assert!(matches!(result, Err(TimingError::ArithmeticOverflow)));
     }
 
     #[test]
     fn checked_multiplication_overflow_is_rejected() {
         let result = Duration::MAX.checked_mul(2);
 
-        assert!(matches!(
-            result,
-            Err(TimingError::ArithmeticOverflow)
-        ));
+        assert!(matches!(result, Err(TimingError::ArithmeticOverflow)));
     }
 
     #[test]
@@ -1247,24 +1219,18 @@ mod tests {
 
     #[test]
     fn decimal_round_trip_is_exact() {
-        let original =
-            Duration::from_decimal("123.456789", TimeUnit::Nanosecond)
-                .unwrap();
+        let original = Duration::from_decimal("123.456789", TimeUnit::Nanosecond).unwrap();
 
         let rendered = original.format_in(TimeUnit::Nanosecond);
 
-        let reparsed = rendered
-            .parse::<Duration>()
-            .unwrap();
+        let reparsed = rendered.parse::<Duration>().unwrap();
 
         assert_eq!(original, reparsed);
     }
 
     #[test]
     fn whitespace_is_accepted_around_literal() {
-        let duration = "  20ns  "
-            .parse::<Duration>()
-            .unwrap();
+        let duration = "  20ns  ".parse::<Duration>().unwrap();
 
         assert_eq!(duration, Duration::nanoseconds(20).unwrap());
     }

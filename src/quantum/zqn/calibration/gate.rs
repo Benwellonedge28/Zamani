@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/gate.rs
+//! ```text
+//! src/quantum/zqn/calibration/gate.rs
+//! ```
 //!
 //! # Purpose
 //!
@@ -63,7 +65,9 @@
 //!
 //! The canonical operation identity remains owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular, this module does not define a new `Gate`, `Operation`,
 //! `QubitId`, or `PhysicalQubitId`.
@@ -72,8 +76,10 @@
 //!
 //! When a calibration is associated with quantum resources, this module uses:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! directly.
 //!
@@ -83,7 +89,9 @@
 //!
 //! Generic calibration parameters are owned by:
 //!
-//!     calibration::parameter
+//! ```text
+//! calibration::parameter
+//! ```
 //!
 //! This module references them through `NoiseParameterId`.
 //!
@@ -158,7 +166,9 @@
 //!
 //! The canonical serialization layer is:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! The serialized representation must preserve all semantic fields, including
 //! parameter binding order and resource-role order.
@@ -242,11 +252,15 @@
 //!
 //! All operational validation failures are reported through the canonical:
 //!
-//!     crate::quantum::zqn::core::errors::ZqnError
+//! ```text
+//! crate::quantum::zqn::core::errors::ZqnError
+//! ```
 //!
 //! via:
 //!
-//!     crate::quantum::zqn::core::errors::ZqnResult
+//! ```text
+//! crate::quantum::zqn::core::errors::ZqnResult
+//! ```
 //!
 //! No competing top-level ZQN error hierarchy is introduced here.
 //!
@@ -764,7 +778,9 @@ impl std::hash::Hash for GateCalibrationMetric {
 ///
 /// The interval is half-open:
 ///
-///     [start, end)
+/// ```text
+/// [start, end)
+/// ```
 ///
 /// `None` means unbounded on that side.
 ///

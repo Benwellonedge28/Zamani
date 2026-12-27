@@ -369,16 +369,10 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadId,
-};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 // =============================================================================
@@ -574,14 +568,9 @@ impl ShorProblem {
     /// The standard order-finding construction uses approximately `2n` phase
     /// bits for an `n`-bit modulus.
     pub fn recommended_phase_precision(self) -> BenchmarkResult<usize> {
-        self.bit_length()
-            .checked_mul(2)
-            .ok_or_else(|| {
-                invalid_configuration(
-                    "phase_precision",
-                    "recommended phase precision overflowed",
-                )
-            })
+        self.bit_length().checked_mul(2).ok_or_else(|| {
+            invalid_configuration("phase_precision", "recommended phase precision overflowed")
+        })
     }
 
     /// Returns whether a proposed base is valid for the quantum order-finding
@@ -645,16 +634,12 @@ pub struct ShorBenchmarkConfig {
 
 impl ShorBenchmarkConfig {
     /// Creates a validated Shor configuration.
-    pub fn new(
-        modulus: u64,
-        base: u64,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(modulus: u64, base: u64) -> BenchmarkResult<Self> {
         let problem = ShorProblem::new(modulus)?;
 
         problem.validate_base(base)?;
 
-        let phase_precision =
-            problem.recommended_phase_precision()?;
+        let phase_precision = problem.recommended_phase_precision()?;
 
         let config = Self {
             modulus,
@@ -671,40 +656,28 @@ impl ShorBenchmarkConfig {
     }
 
     /// Sets phase-estimation precision.
-    pub fn with_phase_precision(
-        mut self,
-        phase_precision: usize,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_phase_precision(mut self, phase_precision: usize) -> BenchmarkResult<Self> {
         self.phase_precision = phase_precision;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the retry limit.
-    pub fn with_max_attempts(
-        mut self,
-        max_attempts: usize,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_max_attempts(mut self, max_attempts: usize) -> BenchmarkResult<Self> {
         self.max_attempts = max_attempts;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the benchmark mode.
-    pub fn with_mode(
-        mut self,
-        mode: ShorBenchmarkMode,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_mode(mut self, mode: ShorBenchmarkMode) -> BenchmarkResult<Self> {
         self.mode = mode;
         self.validate()?;
         Ok(self)
     }
 
     /// Enables or disables the classical reference check.
-    pub fn with_reference_verification(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_reference_verification(mut self, enabled: bool) -> Self {
         self.reference_verification = enabled;
         self
     }
@@ -790,9 +763,7 @@ pub struct ShorResourceEstimate {
 
 impl ShorResourceEstimate {
     /// Creates a resource estimate from a validated configuration.
-    pub fn from_config(
-        config: &ShorBenchmarkConfig,
-    ) -> BenchmarkResult<Self> {
+    pub fn from_config(config: &ShorBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
         let n = bit_length(config.modulus);
@@ -801,17 +772,11 @@ impl ShorResourceEstimate {
 
         let work_qubits = n;
 
-        let algorithmic_qubits = phase_qubits
-            .checked_add(work_qubits)
-            .ok_or_else(|| {
-                invalid_configuration(
-                    "algorithmic_qubits",
-                    "logical qubit count overflowed",
-                )
-            })?;
+        let algorithmic_qubits = phase_qubits.checked_add(work_qubits).ok_or_else(|| {
+            invalid_configuration("algorithmic_qubits", "logical qubit count overflowed")
+        })?;
 
-        let controlled_modular_multiplications =
-            phase_qubits;
+        let controlled_modular_multiplications = phase_qubits;
 
         Ok(Self {
             modulus_bits: n,
@@ -875,11 +840,7 @@ pub struct ShorFactorResult {
 
 impl ShorFactorResult {
     /// Creates a validated factorization result.
-    pub fn new(
-        modulus: u64,
-        factor_a: u64,
-        factor_b: u64,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(modulus: u64, factor_a: u64, factor_b: u64) -> BenchmarkResult<Self> {
         if factor_a <= 1 || factor_b <= 1 {
             return Err(invalid_configuration(
                 "factor",
@@ -894,10 +855,7 @@ impl ShorFactorResult {
             ));
         }
 
-        if factor_a
-            .checked_mul(factor_b)
-            != Some(modulus)
-        {
+        if factor_a.checked_mul(factor_b) != Some(modulus) {
             return Err(invalid_configuration(
                 "factor",
                 "factorization does not multiply back to the modulus",
@@ -949,16 +907,8 @@ pub struct ShorAttemptResult {
 }
 
 impl ShorAttemptResult {
-    fn direct_factor(
-        modulus: u64,
-        base: u64,
-        factor: u64,
-    ) -> BenchmarkResult<Self> {
-        let pair = ShorFactorResult::new(
-            modulus,
-            factor,
-            modulus / factor,
-        )?;
+    fn direct_factor(modulus: u64, base: u64, factor: u64) -> BenchmarkResult<Self> {
+        let pair = ShorFactorResult::new(modulus, factor, modulus / factor)?;
 
         Ok(Self {
             status: ShorAttemptStatus::DirectGcdFactor,
@@ -970,12 +920,7 @@ impl ShorAttemptResult {
         })
     }
 
-    fn retry(
-        status: ShorAttemptStatus,
-        modulus: u64,
-        base: u64,
-        order: Option<u64>,
-    ) -> Self {
+    fn retry(status: ShorAttemptStatus, modulus: u64, base: u64, order: Option<u64>) -> Self {
         Self {
             status,
             modulus,
@@ -993,12 +938,7 @@ impl ShorAttemptResult {
         factor_a: u64,
         factor_b: u64,
     ) -> BenchmarkResult<Self> {
-        let factors =
-            ShorFactorResult::new(
-                modulus,
-                factor_a,
-                factor_b,
-            )?;
+        let factors = ShorFactorResult::new(modulus, factor_a, factor_b)?;
 
         Ok(Self {
             status: ShorAttemptStatus::Factored,
@@ -1015,8 +955,7 @@ impl ShorAttemptResult {
     pub const fn succeeded(self) -> bool {
         matches!(
             self.status,
-            ShorAttemptStatus::DirectGcdFactor
-                | ShorAttemptStatus::Factored
+            ShorAttemptStatus::DirectGcdFactor | ShorAttemptStatus::Factored
         )
     }
 
@@ -1129,18 +1068,12 @@ impl ShorBenchmarkResult {
         }
 
         if let Some((a, b)) = factors {
-            ShorFactorResult::new(
-                modulus,
-                a,
-                b,
-            )?;
+            ShorFactorResult::new(modulus, a, b)?;
         }
 
-        let observed_usable_order_probability =
-            usable_order_samples as f64 / samples as f64;
+        let observed_usable_order_probability = usable_order_samples as f64 / samples as f64;
 
-        let observed_factorization_probability =
-            successful_factorizations as f64 / samples as f64;
+        let observed_factorization_probability = successful_factorizations as f64 / samples as f64;
 
         Ok(Self {
             schema_version: SHOR_RESULT_SCHEMA_VERSION,
@@ -1174,22 +1107,21 @@ pub struct ShorBenchmarkGenerator {
 impl ShorBenchmarkGenerator {
     /// Creates the standard Shor benchmark generator.
     pub fn new() -> BenchmarkResult<Self> {
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                SHOR_BENCHMARK_ID,
-                SHOR_APPLICATION_ID,
-                SHOR_GENERATOR_VERSION,
-                "Production Shor integer-factorization application benchmark",
-            )?
-            .with_capabilities([
-                ApplicationGeneratorCapability::Deterministic,
-                ApplicationGeneratorCapability::Parameterized,
-                ApplicationGeneratorCapability::ScalableProblemSize,
-                ApplicationGeneratorCapability::ExactSmallInstanceReference,
-                ApplicationGeneratorCapability::ClassicallyVerifiable,
-                ApplicationGeneratorCapability::ResourceEstimation,
-                ApplicationGeneratorCapability::HardwareExecutable,
-            ]);
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            SHOR_BENCHMARK_ID,
+            SHOR_APPLICATION_ID,
+            SHOR_GENERATOR_VERSION,
+            "Production Shor integer-factorization application benchmark",
+        )?
+        .with_capabilities([
+            ApplicationGeneratorCapability::Deterministic,
+            ApplicationGeneratorCapability::Parameterized,
+            ApplicationGeneratorCapability::ScalableProblemSize,
+            ApplicationGeneratorCapability::ExactSmallInstanceReference,
+            ApplicationGeneratorCapability::ClassicallyVerifiable,
+            ApplicationGeneratorCapability::ResourceEstimation,
+            ApplicationGeneratorCapability::HardwareExecutable,
+        ]);
 
         Ok(Self { descriptor })
     }
@@ -1197,9 +1129,7 @@ impl ShorBenchmarkGenerator {
     /// Creates a generator with the standard descriptor.
     #[must_use]
     pub fn standard() -> Self {
-        Self::new().expect(
-            "the built-in Shor benchmark descriptor is statically valid",
-        )
+        Self::new().expect("the built-in Shor benchmark descriptor is statically valid")
     }
 
     /// Returns the benchmark descriptor.
@@ -1215,43 +1145,19 @@ impl ShorBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationWorkload> {
         config.validate()?;
 
-        let instance_id =
-            WorkloadId::new(format!(
-                "{}_n{}",
-                SHOR_APPLICATION_ID,
-                config.modulus
-            ))
+        let instance_id = WorkloadId::new(format!("{}_n{}", SHOR_APPLICATION_ID, config.modulus))
             .map_err(BenchmarkError::from)?;
 
         let mut workload =
-            ApplicationWorkload::new(
-                SHOR_APPLICATION_ID,
-                instance_id,
-                config.modulus as usize,
-            )
-            .map_err(BenchmarkError::from)?;
+            ApplicationWorkload::new(SHOR_APPLICATION_ID, instance_id, config.modulus as usize)
+                .map_err(BenchmarkError::from)?;
 
         let parameters = [
-            ApplicationParameter::new(
-                "modulus",
-                config.modulus.to_string(),
-            ),
-            ApplicationParameter::new(
-                "base",
-                config.base.to_string(),
-            ),
-            ApplicationParameter::new(
-                "phase_precision",
-                config.phase_precision.to_string(),
-            ),
-            ApplicationParameter::new(
-                "max_attempts",
-                config.max_attempts.to_string(),
-            ),
-            ApplicationParameter::new(
-                "mode",
-                config.mode.as_str(),
-            ),
+            ApplicationParameter::new("modulus", config.modulus.to_string()),
+            ApplicationParameter::new("base", config.base.to_string()),
+            ApplicationParameter::new("phase_precision", config.phase_precision.to_string()),
+            ApplicationParameter::new("max_attempts", config.max_attempts.to_string()),
+            ApplicationParameter::new("mode", config.mode.as_str()),
             ApplicationParameter::new(
                 "reference_verification",
                 config.reference_verification.to_string(),
@@ -1259,8 +1165,7 @@ impl ShorBenchmarkGenerator {
         ];
 
         for parameter in parameters {
-            let parameter =
-                parameter.map_err(BenchmarkError::from)?;
+            let parameter = parameter.map_err(BenchmarkError::from)?;
 
             workload
                 .add_parameter(parameter)
@@ -1286,41 +1191,28 @@ impl Default for ShorBenchmarkGenerator {
 }
 
 impl ApplicationBenchmarkGenerator for ShorBenchmarkGenerator {
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
-        ApplicationBenchmarkGenerator::validate(
-            self,
-            request,
-        )?;
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
+        ApplicationBenchmarkGenerator::validate(self, request)?;
 
-        if request.application_id()
-            != SHOR_APPLICATION_ID
-        {
+        if request.application_id() != SHOR_APPLICATION_ID {
             return Err(invalid_configuration(
                 "application_id",
                 "application generation request is not for the Shor benchmark",
             ));
         }
 
-        if request.problem_size()
-            > MAX_REFERENCE_MODULUS as usize
-        {
+        if request.problem_size() > MAX_REFERENCE_MODULUS as usize {
             return Err(invalid_configuration(
                 "problem_size",
                 "problem size exceeds the exact reference integer representation",
             ));
         }
 
-        let modulus =
-            request.problem_size() as u64;
+        let modulus = request.problem_size() as u64;
 
         ShorProblem::new(modulus)?;
 
@@ -1333,8 +1225,7 @@ impl ApplicationBenchmarkGenerator for ShorBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationWorkload> {
         self.validate(request)?;
 
-        let modulus =
-            request.problem_size() as u64;
+        let modulus = request.problem_size() as u64;
 
         /*
          * The generic application-generation contract intentionally does not
@@ -1352,14 +1243,9 @@ impl ApplicationBenchmarkGenerator for ShorBenchmarkGenerator {
          * A Zamani-language benchmark can explicitly select another base by
          * constructing a ShorBenchmarkConfig and using workload_from_config().
          */
-        let base =
-            smallest_coprime_base(modulus)?;
+        let base = smallest_coprime_base(modulus)?;
 
-        let config =
-            ShorBenchmarkConfig::new(
-                modulus,
-                base,
-            )?;
+        let config = ShorBenchmarkConfig::new(modulus, base)?;
 
         self.workload_from_config(&config)
     }
@@ -1371,10 +1257,7 @@ impl ApplicationBenchmarkGenerator for ShorBenchmarkGenerator {
 
 /// Computes the greatest common divisor.
 #[must_use]
-pub const fn gcd(
-    mut a: u64,
-    mut b: u64,
-) -> u64 {
+pub const fn gcd(mut a: u64, mut b: u64) -> u64 {
     while b != 0 {
         let remainder = a % b;
         a = b;
@@ -1387,16 +1270,9 @@ pub const fn gcd(
 /// Computes `(base^exponent) mod modulus` using binary exponentiation.
 ///
 /// This function never constructs `base^exponent` directly.
-pub fn modular_pow(
-    mut base: u64,
-    mut exponent: u64,
-    modulus: u64,
-) -> BenchmarkResult<u64> {
+pub fn modular_pow(mut base: u64, mut exponent: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
-        return Err(invalid_configuration(
-            "modulus",
-            "modulus must be non-zero",
-        ));
+        return Err(invalid_configuration("modulus", "modulus must be non-zero"));
     }
 
     if modulus == 1 {
@@ -1409,15 +1285,13 @@ pub fn modular_pow(
 
     while exponent != 0 {
         if exponent & 1 == 1 {
-            result =
-                mul_mod(result, base, modulus)?;
+            result = mul_mod(result, base, modulus)?;
         }
 
         exponent >>= 1;
 
         if exponent != 0 {
-            base =
-                mul_mod(base, base, modulus)?;
+            base = mul_mod(base, base, modulus)?;
         }
     }
 
@@ -1428,16 +1302,9 @@ pub fn modular_pow(
 ///
 /// This uses repeated doubling rather than `a * b`, making it safe for the
 /// full `u64` reference domain without requiring a wider integer dependency.
-pub fn mul_mod(
-    mut a: u64,
-    mut b: u64,
-    modulus: u64,
-) -> BenchmarkResult<u64> {
+pub fn mul_mod(mut a: u64, mut b: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
-        return Err(invalid_configuration(
-            "modulus",
-            "modulus must be non-zero",
-        ));
+        return Err(invalid_configuration("modulus", "modulus must be non-zero"));
     }
 
     a %= modulus;
@@ -1447,21 +1314,13 @@ pub fn mul_mod(
 
     while b != 0 {
         if b & 1 == 1 {
-            result = add_mod(
-                result,
-                a,
-                modulus,
-            )?;
+            result = add_mod(result, a, modulus)?;
         }
 
         b >>= 1;
 
         if b != 0 {
-            a = add_mod(
-                a,
-                a,
-                modulus,
-            )?;
+            a = add_mod(a, a, modulus)?;
         }
     }
 
@@ -1469,16 +1328,9 @@ pub fn mul_mod(
 }
 
 /// Overflow-safe modular addition.
-pub fn add_mod(
-    a: u64,
-    b: u64,
-    modulus: u64,
-) -> BenchmarkResult<u64> {
+pub fn add_mod(a: u64, b: u64, modulus: u64) -> BenchmarkResult<u64> {
     if modulus == 0 {
-        return Err(invalid_configuration(
-            "modulus",
-            "modulus must be non-zero",
-        ));
+        return Err(invalid_configuration("modulus", "modulus must be non-zero"));
     }
 
     let a = a % modulus;
@@ -1496,10 +1348,7 @@ pub fn add_mod(
 /// This is a classical reference implementation only. It is intentionally
 /// bounded and must never be interpreted as the quantum order-finding
 /// implementation.
-pub fn multiplicative_order(
-    base: u64,
-    modulus: u64,
-) -> BenchmarkResult<Option<u64>> {
+pub fn multiplicative_order(base: u64, modulus: u64) -> BenchmarkResult<Option<u64>> {
     if modulus < 2 {
         return Err(invalid_configuration(
             "modulus",
@@ -1523,8 +1372,7 @@ pub fn multiplicative_order(
     let mut order = 1u64;
 
     loop {
-        value =
-            mul_mod(value, base, modulus)?;
+        value = mul_mod(value, base, modulus)?;
 
         if value == 1 {
             return Ok(Some(order));
@@ -1555,73 +1403,50 @@ pub fn extract_factors(
     problem.validate_base(base)?;
 
     if order == 0 {
-        return Ok(
-            ShorAttemptResult::retry(
-                ShorAttemptStatus::InvalidOrder,
-                problem.modulus(),
-                base,
-                Some(order),
-            ),
-        );
+        return Ok(ShorAttemptResult::retry(
+            ShorAttemptStatus::InvalidOrder,
+            problem.modulus(),
+            base,
+            Some(order),
+        ));
     }
 
     if order % 2 != 0 {
-        return Ok(
-            ShorAttemptResult::retry(
-                ShorAttemptStatus::OddOrder,
-                problem.modulus(),
-                base,
-                Some(order),
-            ),
-        );
+        return Ok(ShorAttemptResult::retry(
+            ShorAttemptStatus::OddOrder,
+            problem.modulus(),
+            base,
+            Some(order),
+        ));
     }
 
     let half_order = order / 2;
 
-    let square_root =
-        modular_pow(
-            base,
-            half_order,
-            problem.modulus(),
-        )?;
+    let square_root = modular_pow(base, half_order, problem.modulus())?;
 
-    if square_root == 1
-        || square_root
-            == problem.modulus() - 1
-    {
-        return Ok(
-            ShorAttemptResult::retry(
-                ShorAttemptStatus::TrivialSquareRoot,
-                problem.modulus(),
-                base,
-                Some(order),
-            ),
-        );
+    if square_root == 1 || square_root == problem.modulus() - 1 {
+        return Ok(ShorAttemptResult::retry(
+            ShorAttemptStatus::TrivialSquareRoot,
+            problem.modulus(),
+            base,
+            Some(order),
+        ));
     }
 
-    let minus_one_gcd =
-        gcd(
-            if square_root == 0 {
-                problem.modulus() - 1
-            } else {
-                square_root - 1
-            },
-            problem.modulus(),
-        );
-
-    let plus_one_gcd =
-        gcd(
-            square_root + 1,
-            problem.modulus(),
-        );
-
-    if is_nontrivial_factor(
-        minus_one_gcd,
+    let minus_one_gcd = gcd(
+        if square_root == 0 {
+            problem.modulus() - 1
+        } else {
+            square_root - 1
+        },
         problem.modulus(),
-    ) && is_nontrivial_factor(
-        plus_one_gcd,
-        problem.modulus(),
-    ) {
+    );
+
+    let plus_one_gcd = gcd(square_root + 1, problem.modulus());
+
+    if is_nontrivial_factor(minus_one_gcd, problem.modulus())
+        && is_nontrivial_factor(plus_one_gcd, problem.modulus())
+    {
         return ShorAttemptResult::factored(
             problem.modulus(),
             base,
@@ -1631,14 +1456,12 @@ pub fn extract_factors(
         );
     }
 
-    Ok(
-        ShorAttemptResult::retry(
-            ShorAttemptStatus::RetryRequired,
-            problem.modulus(),
-            base,
-            Some(order),
-        ),
-    )
+    Ok(ShorAttemptResult::retry(
+        ShorAttemptStatus::RetryRequired,
+        problem.modulus(),
+        base,
+        Some(order),
+    ))
 }
 
 // =============================================================================
@@ -1657,10 +1480,7 @@ pub struct Rational {
 
 impl Rational {
     /// Creates a normalized rational number.
-    pub fn new(
-        numerator: u64,
-        denominator: u64,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(numerator: u64, denominator: u64) -> BenchmarkResult<Self> {
         if denominator == 0 {
             return Err(invalid_configuration(
                 "denominator",
@@ -1668,8 +1488,7 @@ impl Rational {
             ));
         }
 
-        let divisor =
-            gcd(numerator, denominator);
+        let divisor = gcd(numerator, denominator);
 
         Ok(Self {
             numerator: numerator / divisor,
@@ -1701,50 +1520,34 @@ pub fn continued_fraction_convergents(
     let mut q_minus_two = 1u64;
     let mut q_minus_one = 0u64;
 
-    let mut result =
-        Vec::new();
+    let mut result = Vec::new();
 
-    while d != 0
-        && result.len()
-            < MAX_ORDER_CANDIDATES
-    {
+    while d != 0 && result.len() < MAX_ORDER_CANDIDATES {
         let quotient = n / d;
         let remainder = n % d;
 
-        let p =
-            quotient
-                .checked_mul(p_minus_one)
-                .and_then(|value| {
-                    value.checked_add(
-                        p_minus_two,
-                    )
-                })
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "continued_fraction",
-                        "continued-fraction numerator overflowed",
-                    )
-                })?;
+        let p = quotient
+            .checked_mul(p_minus_one)
+            .and_then(|value| value.checked_add(p_minus_two))
+            .ok_or_else(|| {
+                invalid_configuration(
+                    "continued_fraction",
+                    "continued-fraction numerator overflowed",
+                )
+            })?;
 
-        let q =
-            quotient
-                .checked_mul(q_minus_one)
-                .and_then(|value| {
-                    value.checked_add(
-                        q_minus_two,
-                    )
-                })
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "continued_fraction",
-                        "continued-fraction denominator overflowed",
-                    )
-                })?;
+        let q = quotient
+            .checked_mul(q_minus_one)
+            .and_then(|value| value.checked_add(q_minus_two))
+            .ok_or_else(|| {
+                invalid_configuration(
+                    "continued_fraction",
+                    "continued-fraction denominator overflowed",
+                )
+            })?;
 
         if q != 0 {
-            result.push(
-                Rational::new(p, q)?,
-            );
+            result.push(Rational::new(p, q)?);
         }
 
         p_minus_two = p_minus_one;
@@ -1775,9 +1578,7 @@ pub fn recover_order_from_measurement(
 ) -> BenchmarkResult<Option<ShorOrderResult>> {
     problem.validate_base(base)?;
 
-    if precision_bits == 0
-        || precision_bits > MAX_PHASE_PRECISION_BITS
-    {
+    if precision_bits == 0 || precision_bits > MAX_PHASE_PRECISION_BITS {
         return Err(invalid_configuration(
             "precision_bits",
             "invalid phase-estimation precision",
@@ -1791,17 +1592,9 @@ pub fn recover_order_from_measurement(
         ));
     }
 
-    let denominator =
-        1u64
-            .checked_shl(
-                precision_bits as u32,
-            )
-            .ok_or_else(|| {
-                invalid_configuration(
-                    "precision_bits",
-                    "phase denominator overflowed",
-                )
-            })?;
+    let denominator = 1u64
+        .checked_shl(precision_bits as u32)
+        .ok_or_else(|| invalid_configuration("precision_bits", "phase denominator overflowed"))?;
 
     if measurement >= denominator {
         return Err(invalid_configuration(
@@ -1810,38 +1603,23 @@ pub fn recover_order_from_measurement(
         ));
     }
 
-    let convergents =
-        continued_fraction_convergents(
-            measurement,
-            denominator,
-        )?;
+    let convergents = continued_fraction_convergents(measurement, denominator)?;
 
     for convergent in convergents {
-        let candidate =
-            convergent.denominator;
+        let candidate = convergent.denominator;
 
-        if candidate == 0
-            || candidate > problem.modulus()
-        {
+        if candidate == 0 || candidate > problem.modulus() {
             continue;
         }
 
-        if modular_pow(
-            base,
-            candidate,
-            problem.modulus(),
-        )? == 1
-        {
-            return Ok(Some(
-                ShorOrderResult {
-                    measurement,
-                    precision_bits,
-                    numerator:
-                        convergent.numerator,
-                    order: candidate,
-                    valid: true,
-                },
-            ));
+        if modular_pow(base, candidate, problem.modulus())? == 1 {
+            return Ok(Some(ShorOrderResult {
+                measurement,
+                precision_bits,
+                numerator: convergent.numerator,
+                order: candidate,
+                valid: true,
+            }));
         }
     }
 
@@ -1882,75 +1660,41 @@ where
     let mut first_factors = None;
 
     for measurement in measurements {
-        samples =
-            samples
-                .checked_add(1)
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "samples",
-                        "measurement count overflowed",
-                    )
-                })?;
+        samples = samples
+            .checked_add(1)
+            .ok_or_else(|| invalid_configuration("samples", "measurement count overflowed"))?;
 
-        let order =
-            recover_order_from_measurement(
-                problem,
-                base,
-                measurement,
-                precision_bits,
-            )?;
+        let order = recover_order_from_measurement(problem, base, measurement, precision_bits)?;
 
         let Some(order) = order else {
             continue;
         };
 
-        valid_orders =
-            valid_orders
-                .checked_add(1)
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "valid_order_samples",
-                        "valid-order count overflowed",
-                    )
-                })?;
+        valid_orders = valid_orders.checked_add(1).ok_or_else(|| {
+            invalid_configuration("valid_order_samples", "valid-order count overflowed")
+        })?;
 
         if !order.usable() {
             continue;
         }
 
-        usable_orders =
-            usable_orders
-                .checked_add(1)
-                .ok_or_else(|| {
+        usable_orders = usable_orders.checked_add(1).ok_or_else(|| {
+            invalid_configuration("usable_order_samples", "usable-order count overflowed")
+        })?;
+
+        let attempt = extract_factors(problem, base, order.order)?;
+
+        if let Some(factors) = attempt.factors() {
+            successful_factorizations =
+                successful_factorizations.checked_add(1).ok_or_else(|| {
                     invalid_configuration(
-                        "usable_order_samples",
-                        "usable-order count overflowed",
+                        "successful_factorizations",
+                        "factorization count overflowed",
                     )
                 })?;
 
-        let attempt =
-            extract_factors(
-                problem,
-                base,
-                order.order,
-            )?;
-
-        if let Some(factors) =
-            attempt.factors()
-        {
-            successful_factorizations =
-                successful_factorizations
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        invalid_configuration(
-                            "successful_factorizations",
-                            "factorization count overflowed",
-                        )
-                    })?;
-
             if first_factors.is_none() {
-                first_factors =
-                    Some(factors);
+                first_factors = Some(factors);
             }
         }
     }
@@ -1981,42 +1725,27 @@ where
 /// - validating the classical post-processing of quantum measurements.
 ///
 /// It must never be interpreted as a measurement of quantum performance.
-pub fn classical_reference(
-    problem: ShorProblem,
-    base: u64,
-) -> BenchmarkResult<ShorAttemptResult> {
+pub fn classical_reference(problem: ShorProblem, base: u64) -> BenchmarkResult<ShorAttemptResult> {
     problem.validate_base(base)?;
 
-    let order =
-        multiplicative_order(
-            base,
-            problem.modulus(),
-        )?;
+    let order = multiplicative_order(base, problem.modulus())?;
 
     let Some(order) = order else {
-        return Ok(
-            ShorAttemptResult::retry(
-                ShorAttemptStatus::InvalidOrder,
-                problem.modulus(),
-                base,
-                None,
-            ),
-        );
+        return Ok(ShorAttemptResult::retry(
+            ShorAttemptStatus::InvalidOrder,
+            problem.modulus(),
+            base,
+            None,
+        ));
     };
 
-    extract_factors(
-        problem,
-        base,
-        order,
-    )
+    extract_factors(problem, base, order)
 }
 
 /// Finds a deterministic valid coprime base.
 ///
 /// This function is intentionally deterministic. It does not use an RNG.
-pub fn smallest_coprime_base(
-    modulus: u64,
-) -> BenchmarkResult<u64> {
+pub fn smallest_coprime_base(modulus: u64) -> BenchmarkResult<u64> {
     validate_modulus(modulus)?;
 
     let mut base = 2u64;
@@ -2039,9 +1768,7 @@ pub fn smallest_coprime_base(
 // Validation helpers
 // =============================================================================
 
-fn validate_modulus(
-    modulus: u64,
-) -> BenchmarkResult<()> {
+fn validate_modulus(modulus: u64) -> BenchmarkResult<()> {
     if modulus < MIN_SHOR_MODULUS {
         return Err(invalid_configuration(
             "modulus",
@@ -2073,21 +1800,15 @@ fn validate_modulus(
     Ok(())
 }
 
-fn is_nontrivial_factor(
-    factor: u64,
-    modulus: u64,
-) -> bool {
-    factor > 1
-        && factor < modulus
-        && modulus % factor == 0
+fn is_nontrivial_factor(factor: u64, modulus: u64) -> bool {
+    factor > 1 && factor < modulus && modulus % factor == 0
 }
 
 fn bit_length(value: u64) -> usize {
     if value == 0 {
         0
     } else {
-        (u64::BITS - value.leading_zeros())
-            as usize
+        (u64::BITS - value.leading_zeros()) as usize
     }
 }
 
@@ -2100,9 +1821,7 @@ fn is_prime(value: u64) -> bool {
         return false;
     }
 
-    const SMALL_PRIMES: [u64; 12] = [
-        2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37,
-    ];
+    const SMALL_PRIMES: [u64; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
 
     for prime in SMALL_PRIMES {
         if value == prime {
@@ -2128,30 +1847,17 @@ fn is_prime(value: u64) -> bool {
      * Reference:
      * Jim Sinclair / deterministic Miller-Rabin bounds for 64-bit integers.
      */
-    const BASES: [u64; 7] = [
-        2,
-        325,
-        9_375,
-        28_178,
-        450_775,
-        9_780_504,
-        1_795_265_022,
-    ];
+    const BASES: [u64; 7] = [2, 325, 9_375, 28_178, 450_775, 9_780_504, 1_795_265_022];
 
     for base in BASES {
         if base % value == 0 {
             continue;
         }
 
-        let mut x =
-            match modular_pow(
-                base % value,
-                d,
-                value,
-            ) {
-                Ok(value) => value,
-                Err(_) => return false,
-            };
+        let mut x = match modular_pow(base % value, d, value) {
+            Ok(value) => value,
+            Err(_) => return false,
+        };
 
         if x == 1 || x == value - 1 {
             continue;
@@ -2160,18 +1866,13 @@ fn is_prime(value: u64) -> bool {
         let mut witness_found = true;
 
         for _ in 1..s {
-            x =
-                match mul_mod(
-                    x,
-                    x,
-                    value,
-                ) {
-                    Ok(value) => value,
-                    Err(_) => {
-                        witness_found = false;
-                        break;
-                    }
-                };
+            x = match mul_mod(x, x, value) {
+                Ok(value) => value,
+                Err(_) => {
+                    witness_found = false;
+                    break;
+                }
+            };
 
             if x == value - 1 {
                 witness_found = false;
@@ -2191,10 +1892,7 @@ fn is_prime(value: u64) -> bool {
 // Error conversion
 // =============================================================================
 
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -2219,165 +1917,81 @@ mod tests {
 
     #[test]
     fn modular_power_is_correct() {
-        assert_eq!(
-            modular_pow(2, 10, 1_000)
-                .unwrap(),
-            24
-        );
+        assert_eq!(modular_pow(2, 10, 1_000).unwrap(), 24);
 
-        assert_eq!(
-            modular_pow(7, 4, 15)
-                .unwrap(),
-            1
-        );
+        assert_eq!(modular_pow(7, 4, 15).unwrap(), 1);
     }
 
     #[test]
     fn modular_multiplication_avoids_overflow() {
         let modulus = u64::MAX - 58;
 
-        let result =
-            mul_mod(
-                modulus - 2,
-                modulus - 3,
-                modulus,
-            )
-            .unwrap();
+        let result = mul_mod(modulus - 2, modulus - 3, modulus).unwrap();
 
-        assert_eq!(
-            result,
-            6
-        );
+        assert_eq!(result, 6);
     }
 
     #[test]
     fn rejects_even_modulus() {
-        assert!(
-            ShorProblem::new(15).is_ok()
-        );
+        assert!(ShorProblem::new(15).is_ok());
 
-        assert!(
-            ShorProblem::new(21).is_ok()
-        );
+        assert!(ShorProblem::new(21).is_ok());
 
-        assert!(
-            ShorProblem::new(15).is_ok()
-        );
+        assert!(ShorProblem::new(15).is_ok());
 
-        assert!(
-            ShorProblem::new(14).is_err()
-        );
+        assert!(ShorProblem::new(14).is_err());
     }
 
     #[test]
     fn rejects_prime_modulus() {
-        assert!(
-            ShorProblem::new(13).is_err()
-        );
+        assert!(ShorProblem::new(13).is_err());
     }
 
     #[test]
     fn validates_base() {
-        let problem =
-            ShorProblem::new(15)
-                .unwrap();
+        let problem = ShorProblem::new(15).unwrap();
 
-        assert!(
-            problem
-                .validate_base(2)
-                .is_ok()
-        );
+        assert!(problem.validate_base(2).is_ok());
 
-        assert!(
-            problem
-                .validate_base(5)
-                .is_err()
-        );
+        assert!(problem.validate_base(5).is_err());
     }
 
     #[test]
     fn finds_order_for_15() {
-        let order =
-            multiplicative_order(
-                2,
-                15,
-            )
-            .unwrap();
+        let order = multiplicative_order(2, 15).unwrap();
 
-        assert_eq!(
-            order,
-            Some(4)
-        );
+        assert_eq!(order, Some(4));
     }
 
     #[test]
     fn extracts_factors_from_order() {
-        let problem =
-            ShorProblem::new(15)
-                .unwrap();
+        let problem = ShorProblem::new(15).unwrap();
 
-        let result =
-            extract_factors(
-                problem,
-                2,
-                4,
-            )
-            .unwrap();
+        let result = extract_factors(problem, 2, 4).unwrap();
 
-        assert!(
-            result.succeeded()
-        );
+        assert!(result.succeeded());
 
-        let factors =
-            result
-                .factors()
-                .unwrap();
+        let factors = result.factors().unwrap();
 
-        assert_eq!(
-            factors.0
-                * factors.1,
-            15
-        );
+        assert_eq!(factors.0 * factors.1, 15);
     }
 
     #[test]
     fn odd_order_requires_retry() {
-        let problem =
-            ShorProblem::new(21)
-                .unwrap();
+        let problem = ShorProblem::new(21).unwrap();
 
-        let result =
-            extract_factors(
-                problem,
-                2,
-                3,
-            )
-            .unwrap();
+        let result = extract_factors(problem, 2, 3).unwrap();
 
-        assert_eq!(
-            result.status,
-            ShorAttemptStatus::OddOrder
-        );
+        assert_eq!(result.status, ShorAttemptStatus::OddOrder);
     }
 
     #[test]
     fn continued_fraction_convergents_are_valid() {
-        let convergents =
-            continued_fraction_convergents(
-                1,
-                4,
-            )
-            .unwrap();
+        let convergents = continued_fraction_convergents(1, 4).unwrap();
 
-        assert!(
-            convergents
-                .iter()
-                .any(|value| {
-                    value.numerator == 1
-                        && value.denominator
-                            == 4
-                })
-        );
+        assert!(convergents
+            .iter()
+            .any(|value| { value.numerator == 1 && value.denominator == 4 }));
     }
 
     #[test]
@@ -2391,306 +2005,143 @@ mod tests {
          *
          * so the denominator 4 is the true order.
          */
-        let problem =
-            ShorProblem::new(15)
-                .unwrap();
+        let problem = ShorProblem::new(15).unwrap();
 
-        let result =
-            recover_order_from_measurement(
-                problem,
-                2,
-                4,
-                4,
-            )
+        let result = recover_order_from_measurement(problem, 2, 4, 4)
             .unwrap()
             .unwrap();
 
-        assert_eq!(
-            result.order,
-            4
-        );
+        assert_eq!(result.order, 4);
 
-        assert!(
-            result.valid
-        );
+        assert!(result.valid);
     }
 
     #[test]
     fn measurement_analysis_finds_factorization() {
-        let problem =
-            ShorProblem::new(15)
-                .unwrap();
+        let problem = ShorProblem::new(15).unwrap();
 
-        let result =
-            analyze_measurements(
-                problem,
-                2,
-                4,
-                [4u64],
-            )
-            .unwrap();
+        let result = analyze_measurements(problem, 2, 4, [4u64]).unwrap();
 
-        assert!(
-            result.success
-        );
+        assert!(result.success);
 
-        assert_eq!(
-            result.factors,
-            Some((3, 5))
-        );
+        assert_eq!(result.factors, Some((3, 5)));
 
-        assert_eq!(
-            result.samples,
-            1
-        );
+        assert_eq!(result.samples, 1);
 
-        assert_eq!(
-            result.usable_order_samples,
-            1
-        );
+        assert_eq!(result.usable_order_samples, 1);
 
-        assert_eq!(
-            result.successful_factorizations,
-            1
-        );
+        assert_eq!(result.successful_factorizations, 1);
     }
 
     #[test]
     fn classical_reference_factors_15() {
-        let problem =
-            ShorProblem::new(15)
-                .unwrap();
+        let problem = ShorProblem::new(15).unwrap();
 
-        let result =
-            classical_reference(
-                problem,
-                2,
-            )
-            .unwrap();
+        let result = classical_reference(problem, 2).unwrap();
 
-        assert!(
-            result.succeeded()
-        );
+        assert!(result.succeeded());
 
-        let factors =
-            result
-                .factors()
-                .unwrap();
+        let factors = result.factors().unwrap();
 
-        assert_eq!(
-            factors.0
-                * factors.1,
-            15
-        );
+        assert_eq!(factors.0 * factors.1, 15);
     }
 
     #[test]
     fn classical_reference_factors_21() {
-        let problem =
-            ShorProblem::new(21)
-                .unwrap();
+        let problem = ShorProblem::new(21).unwrap();
 
-        let result =
-            classical_reference(
-                problem,
-                2,
-            )
-            .unwrap();
+        let result = classical_reference(problem, 2).unwrap();
 
-        assert!(
-            result.succeeded()
-        );
+        assert!(result.succeeded());
 
-        let factors =
-            result
-                .factors()
-                .unwrap();
+        let factors = result.factors().unwrap();
 
-        assert_eq!(
-            factors.0
-                * factors.1,
-            21
-        );
+        assert_eq!(factors.0 * factors.1, 21);
     }
 
     #[test]
     fn factor_result_rejects_invalid_factors() {
-        assert!(
-            ShorFactorResult::new(
-                15,
-                1,
-                15,
-            )
-            .is_err()
-        );
+        assert!(ShorFactorResult::new(15, 1, 15,).is_err());
 
-        assert!(
-            ShorFactorResult::new(
-                15,
-                3,
-                4,
-            )
-            .is_err()
-        );
+        assert!(ShorFactorResult::new(15, 3, 4,).is_err());
     }
 
     #[test]
     fn resource_estimation_is_deterministic() {
-        let config =
-            ShorBenchmarkConfig::new(
-                15,
-                2,
-            )
-            .unwrap();
+        let config = ShorBenchmarkConfig::new(15, 2).unwrap();
 
-        let first =
-            ShorResourceEstimate::from_config(
-                &config,
-            )
-            .unwrap();
+        let first = ShorResourceEstimate::from_config(&config).unwrap();
 
-        let second =
-            ShorResourceEstimate::from_config(
-                &config,
-            )
-            .unwrap();
+        let second = ShorResourceEstimate::from_config(&config).unwrap();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn generator_has_stable_identity() {
-        let generator =
-            ShorBenchmarkGenerator::standard();
+        let generator = ShorBenchmarkGenerator::standard();
 
-        assert_eq!(
-            generator
-                .descriptor()
-                .generator_id(),
-            SHOR_BENCHMARK_ID
-        );
+        assert_eq!(generator.descriptor().generator_id(), SHOR_BENCHMARK_ID);
 
-        assert_eq!(
-            generator
-                .descriptor()
-                .application_id(),
-            SHOR_APPLICATION_ID
-        );
+        assert_eq!(generator.descriptor().application_id(), SHOR_APPLICATION_ID);
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::Deterministic
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Deterministic));
     }
 
     #[test]
     fn generator_creates_workload() {
-        let generator =
-            ShorBenchmarkGenerator::standard();
+        let generator = ShorBenchmarkGenerator::standard();
 
         /*
          * The application-generation contract represents problem size as
          * usize. This test therefore deliberately uses a small reference
          * instance.
          */
-        let request =
-            ApplicationGenerationRequest::new(
-                SHOR_APPLICATION_ID,
-                WorkloadId::new(
-                    "shor_n15",
-                )
-                .unwrap(),
-                15,
-            )
-            .unwrap();
+        let request = ApplicationGenerationRequest::new(
+            SHOR_APPLICATION_ID,
+            WorkloadId::new("shor_n15").unwrap(),
+            15,
+        )
+        .unwrap();
 
-        let workload =
-            generator
-                .generate_workload(
-                    &request,
-                )
-                .unwrap();
+        let workload = generator.generate_workload(&request).unwrap();
 
-        assert_eq!(
-            workload
-                .application_id(),
-            SHOR_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), SHOR_APPLICATION_ID);
 
-        assert_eq!(
-            workload
-                .problem_size(),
-            15
-        );
+        assert_eq!(workload.problem_size(), 15);
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "modulus"
-                        && parameter.value()
-                            == "15"
-                })
-        );
+        assert!(workload
+            .parameters()
+            .iter()
+            .any(|parameter| { parameter.name() == "modulus" && parameter.value() == "15" }));
     }
 
     #[test]
     fn smallest_coprime_base_is_deterministic() {
-        assert_eq!(
-            smallest_coprime_base(15)
-                .unwrap(),
-            2
-        );
+        assert_eq!(smallest_coprime_base(15).unwrap(), 2);
 
-        assert_eq!(
-            smallest_coprime_base(21)
-                .unwrap(),
-            2
-        );
+        assert_eq!(smallest_coprime_base(21).unwrap(), 2);
     }
 
     #[test]
     fn bit_length_is_correct() {
-        assert_eq!(
-            bit_length(1),
-            1
-        );
+        assert_eq!(bit_length(1), 1);
 
-        assert_eq!(
-            bit_length(15),
-            4
-        );
+        assert_eq!(bit_length(15), 4);
 
-        assert_eq!(
-            bit_length(16),
-            5
-        );
+        assert_eq!(bit_length(16), 5);
     }
 
     #[test]
     fn primality_test_is_correct_for_reference_values() {
-        assert!(
-            is_prime(2)
-        );
+        assert!(is_prime(2));
 
-        assert!(
-            is_prime(97)
-        );
+        assert!(is_prime(97));
 
-        assert!(
-            !is_prime(1)
-        );
+        assert!(!is_prime(1));
 
-        assert!(
-            !is_prime(91)
-        );
+        assert!(!is_prime(91));
     }
 }

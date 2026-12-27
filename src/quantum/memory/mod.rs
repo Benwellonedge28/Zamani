@@ -566,7 +566,9 @@
 // -----------------------------------------------------------------------------
 
 pub mod complex;
+#[cfg(feature = "full")]
 pub mod errors;
+#[cfg(feature = "full")]
 pub mod numeric;
 pub mod representation;
 pub mod types;
@@ -575,8 +577,11 @@ pub mod types;
 // Resource sizing, layout and safe indexing
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod indexing;
+#[cfg(feature = "full")]
 pub mod layout;
+#[cfg(feature = "full")]
 pub mod limits;
 
 // -----------------------------------------------------------------------------
@@ -584,48 +589,70 @@ pub mod limits;
 // -----------------------------------------------------------------------------
 
 pub mod address;
+#[cfg(feature = "full")]
 pub mod allocator;
+#[cfg(feature = "full")]
 pub mod budget;
+#[cfg(feature = "full")]
 pub mod pool;
+#[cfg(feature = "full")]
 pub mod reservation;
 
 // -----------------------------------------------------------------------------
 // Logical quantum/classical memory
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod classical;
+#[cfg(feature = "full")]
 pub mod lifetime;
+#[cfg(feature = "full")]
 pub mod qubit;
+#[cfg(feature = "full")]
 pub mod register;
 
 // -----------------------------------------------------------------------------
 // Quantum-state contract and representations
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod backend_state;
+#[cfg(feature = "full")]
 pub mod density_matrix;
+#[cfg(feature = "full")]
 pub mod sparse;
 pub mod stabilizer;
+#[cfg(feature = "full")]
 pub mod state;
+#[cfg(feature = "full")]
 pub mod state_vector;
+#[cfg(feature = "full")]
 pub mod tensor_network;
 
 // -----------------------------------------------------------------------------
 // Views and state transformations
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod copy_on_write;
+#[cfg(feature = "full")]
 pub mod permutation;
+#[cfg(feature = "full")]
 pub mod slice;
+#[cfg(feature = "full")]
 pub mod tensor;
+#[cfg(feature = "full")]
 pub mod view;
 
 // -----------------------------------------------------------------------------
 // Measurement and state lifecycle operations
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod collapse;
+#[cfg(feature = "full")]
 pub mod measurement;
+#[cfg(feature = "full")]
 pub mod reset;
 
 // -----------------------------------------------------------------------------
@@ -633,7 +660,9 @@ pub mod reset;
 // -----------------------------------------------------------------------------
 
 pub mod checkpoint;
+#[cfg(feature = "full")]
 pub mod serialization;
+#[cfg(feature = "full")]
 pub mod snapshot;
 
 // -----------------------------------------------------------------------------
@@ -641,25 +670,35 @@ pub mod snapshot;
 // -----------------------------------------------------------------------------
 
 pub mod cache;
+#[cfg(feature = "full")]
 pub mod coherence;
+#[cfg(feature = "full")]
 pub mod synchronization;
 
 // -----------------------------------------------------------------------------
 // Execution-resource and accelerator boundaries
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod cpu;
+#[cfg(feature = "full")]
 pub mod distributed;
+#[cfg(feature = "full")]
 pub mod gpu;
+#[cfg(feature = "full")]
 pub mod qpu;
+#[cfg(feature = "full")]
 pub mod simd;
 
 // -----------------------------------------------------------------------------
 // Lifecycle, optimization and observability
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub mod compaction;
+#[cfg(feature = "full")]
 pub mod diagnostics;
+#[cfg(feature = "full")]
 pub mod migration;
 pub mod telemetry;
 
@@ -671,5 +710,5 @@ pub mod telemetry;
 // `tests/mod.rs` owns the subsystem-level test coordinator and must remain
 // independent from production implementation details.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests;

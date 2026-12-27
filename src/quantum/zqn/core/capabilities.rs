@@ -52,8 +52,10 @@
 //!
 //! The canonical identities are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The surrounding repository explicitly establishes `quantum::ir::qubit` as
 //! the authoritative identity boundary.
@@ -97,12 +99,16 @@
 //!
 //! Example:
 //!
-//!     CapabilityId::new("zqn.noise.my_future_capability")
+//! ```text
+//! CapabilityId::new("zqn.noise.my_future_capability")
+//! ```
 //!
 //! Vendor-specific identifiers should normally live in an adapter namespace,
 //! for example:
 //!
-//!     provider.example.capability.some_feature
+//! ```text
+//! provider.example.capability.some_feature
+//! ```
 //!
 //! rather than being added to the ZQN core vocabulary.
 //!
@@ -205,19 +211,21 @@
 //!
 //! Expected direction:
 //!
-//!     semantic requirement
-//!              │
-//!              ▼
-//!     ZQN capability requirement
-//!              │
-//!              ▼
-//!     target capability set
-//!              │
-//!              ▼
-//!     compatibility evaluation
-//!              │
-//!       ┌──────┴──────┐
-//!       ▼             ▼
+//! ```text
+//! semantic requirement
+//!          │
+//!          ▼
+//! ZQN capability requirement
+//!          │
+//!          ▼
+//! target capability set
+//!          │
+//!          ▼
+//! compatibility evaluation
+//!          │
+//!   ┌──────┴──────┐
+//!   ▼             ▼
+//! ```
 //!    compatible   incompatible
 //!
 //! This file does not invoke any of those consumers directly.
@@ -268,6 +276,10 @@ impl CapabilityId {
     ///
     /// The method does not restrict the namespace so that future providers and
     /// experimental implementations can define their own capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityIdError`] when `validate_capability_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, CapabilityIdError>
     where
         S: Into<String>,
@@ -283,6 +295,10 @@ impl CapabilityId {
     ///
     /// This constructor is intentionally stricter than `new`: the resulting
     /// identifier must live in the reserved `zqn.` namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityIdError`] in these cases: identifier is empty.
     pub fn zqn<S>(name: S) -> Result<Self, CapabilityIdError>
     where
         S: AsRef<str>,
@@ -708,6 +724,10 @@ impl CapabilityScope {
     ///
     /// Empty identifiers are rejected because an empty resource name cannot
     /// provide a deterministic integration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: resource identifier was empty; resource identifier contains boundary whitespace; resource identifier contains an ASCII control character.
     pub fn resource<S>(identifier: S) -> Result<Self, ScopeError>
     where
         S: Into<String>,
@@ -755,7 +775,7 @@ impl CapabilityScope {
 
     /// Returns the arbitrary resource identifier when applicable.
     #[must_use]
-    pub fn resource_identifier(&self) -> Option<&str> {
+    pub const fn resource_identifier(&self) -> Option<&str> {
         match self {
             Self::Resource(identifier) => Some(identifier.as_str()),
             _ => None,
@@ -818,7 +838,7 @@ impl std::error::Error for ScopeError {}
 /// realized exactly.
 ///
 /// Higher-level policy decides whether an approximation is acceptable.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum SupportLevel {
     /// Capability is directly provided by the target.
     Native,
@@ -832,6 +852,7 @@ pub enum SupportLevel {
     Approximate,
 
     /// Capability is not supported.
+    #[default]
     Unsupported,
 }
 
@@ -876,12 +897,6 @@ impl SupportLevel {
     }
 }
 
-impl Default for SupportLevel {
-    fn default() -> Self {
-        Self::Unsupported
-    }
-}
-
 impl fmt::Display for SupportLevel {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -903,9 +918,11 @@ impl fmt::Display for SupportLevel {
 ///
 /// A declaration says:
 ///
-///     capability X
-///     at scope Y
-///     has realization Z
+/// ```text
+/// capability X
+/// at scope Y
+/// has realization Z
+/// ```
 ///
 /// It does not contain hardware capacity, calibration values or execution
 /// state.
@@ -986,12 +1003,13 @@ impl fmt::Display for Capability {
 ///
 /// This is deliberately separate from `SupportLevel` so a requirement can
 /// express policy independently of what a target happens to provide.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum SupportRequirement {
     /// Native implementation is required.
     Native,
 
     /// Any exact realization is acceptable, including emulation.
+    #[default]
     Exact,
 
     /// Approximate realization is acceptable.
@@ -1009,15 +1027,8 @@ impl SupportRequirement {
         match self {
             Self::Native => matches!(actual, SupportLevel::Native),
             Self::Exact => actual.is_exact(),
-            Self::Approximate => actual.is_supported(),
-            Self::Any => actual.is_supported(),
+            Self::Approximate | Self::Any => actual.is_supported(),
         }
-    }
-}
-
-impl Default for SupportRequirement {
-    fn default() -> Self {
-        Self::Exact
     }
 }
 
@@ -1146,6 +1157,10 @@ impl CapabilitySet {
     }
 
     /// Creates a capability set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
@@ -1295,19 +1310,19 @@ pub enum CapabilityMatch {
 impl CapabilityMatch {
     /// Returns whether the requirement is fully satisfied exactly.
     #[must_use]
-    pub fn is_exact(&self) -> bool {
+    pub const fn is_exact(&self) -> bool {
         matches!(self, Self::Satisfied { .. })
     }
 
     /// Returns whether the result is an explicit approximation.
     #[must_use]
-    pub fn is_approximate(&self) -> bool {
+    pub const fn is_approximate(&self) -> bool {
         matches!(self, Self::Approximate { .. })
     }
 
     /// Returns whether the capability is missing.
     #[must_use]
-    pub fn is_missing(&self) -> bool {
+    pub const fn is_missing(&self) -> bool {
         matches!(self, Self::Missing { .. })
     }
 }
@@ -1326,21 +1341,22 @@ pub fn evaluate_requirement(
     capabilities: &CapabilitySet,
     requirement: &CapabilityRequirement,
 ) -> CapabilityMatch {
-    if let Some(capability) = capabilities.match_requirement(requirement) {
-        if capability.support().is_approximate() {
-            CapabilityMatch::Approximate {
-                capability: capability.clone(),
-            }
-        } else {
-            CapabilityMatch::Satisfied {
-                capability: capability.clone(),
-            }
-        }
-    } else {
-        CapabilityMatch::Missing {
+    capabilities.match_requirement(requirement).map_or_else(
+        || CapabilityMatch::Missing {
             requirement: requirement.clone(),
-        }
-    }
+        },
+        |capability| {
+            if capability.support().is_approximate() {
+                CapabilityMatch::Approximate {
+                    capability: capability.clone(),
+                }
+            } else {
+                CapabilityMatch::Satisfied {
+                    capability: capability.clone(),
+                }
+            }
+        },
+    )
 }
 
 // =============================================================================

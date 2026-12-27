@@ -679,10 +679,7 @@ impl TimingRecorder {
     ///
     /// Only one phase may be active at a time. This prevents accidental nested
     /// timings from corrupting the phase representation.
-    pub fn start_phase(
-        &mut self,
-        phase: TimingPhase,
-    ) -> Result<(), TimingError> {
+    pub fn start_phase(&mut self, phase: TimingPhase) -> Result<(), TimingError> {
         self.ensure_active()?;
 
         if self.active_phase.is_some() {
@@ -704,10 +701,7 @@ impl TimingRecorder {
     pub fn stop_phase(&mut self) -> Result<TimingValue, TimingError> {
         self.ensure_active()?;
 
-        let active = self
-            .active_phase
-            .take()
-            .ok_or(TimingError::NoActivePhase)?;
+        let active = self.active_phase.take().ok_or(TimingError::NoActivePhase)?;
 
         let duration = active.started.elapsed();
         let value = TimingValue::new(duration);
@@ -721,11 +715,7 @@ impl TimingRecorder {
     ///
     /// If the operation returns an error, timing is still recorded before the
     /// error is propagated.
-    pub fn measure<T, E, F>(
-        &mut self,
-        phase: TimingPhase,
-        operation: F,
-    ) -> Result<T, E>
+    pub fn measure<T, E, F>(&mut self, phase: TimingPhase, operation: F) -> Result<T, E>
     where
         F: FnOnce() -> Result<T, E>,
     {
@@ -759,11 +749,7 @@ impl TimingRecorder {
     /// Provider-reported durations must already be validated by the provider
     /// adapter. This method accepts only `Duration`, which cannot represent a
     /// negative interval.
-    pub fn record(
-        &mut self,
-        phase: TimingPhase,
-        duration: Duration,
-    ) -> Result<(), TimingError> {
+    pub fn record(&mut self, phase: TimingPhase, duration: Duration) -> Result<(), TimingError> {
         self.ensure_active()?;
 
         if self.active_phase.is_some() {
@@ -836,11 +822,7 @@ impl TimingRecorder {
         }
     }
 
-    fn store_phase(
-        &mut self,
-        phase: TimingPhase,
-        value: TimingValue,
-    ) -> Result<(), TimingError> {
+    fn store_phase(&mut self, phase: TimingPhase, value: TimingValue) -> Result<(), TimingError> {
         let target = match phase {
             TimingPhase::Preparation => &mut self.preparation,
             TimingPhase::Compilation => &mut self.compilation,
@@ -887,9 +869,7 @@ pub enum TimingError {
     NoActivePhase,
 
     /// A phase was recorded more than once.
-    PhaseAlreadyRecorded {
-        phase: TimingPhase,
-    },
+    PhaseAlreadyRecorded { phase: TimingPhase },
 
     /// The recorder was used after finalization.
     AlreadyFinished,
@@ -898,21 +878,15 @@ pub enum TimingError {
 impl fmt::Display for TimingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PhaseAlreadyActive => {
-                f.write_str("a timing phase is already active")
-            }
+            Self::PhaseAlreadyActive => f.write_str("a timing phase is already active"),
 
-            Self::NoActivePhase => {
-                f.write_str("no timing phase is currently active")
-            }
+            Self::NoActivePhase => f.write_str("no timing phase is currently active"),
 
             Self::PhaseAlreadyRecorded { phase } => {
                 write!(f, "timing phase '{phase}' was already recorded")
             }
 
-            Self::AlreadyFinished => {
-                f.write_str("timing recorder has already been finalized")
-            }
+            Self::AlreadyFinished => f.write_str("timing recorder has already been finalized"),
         }
     }
 }
@@ -979,37 +953,16 @@ impl TimingAccumulator {
             .total_wall_time
             .saturating_add(timing.total_wall_time.duration());
 
-        self.add_phase(
-            TimingPhase::Preparation,
-            timing.preparation,
-        );
-        self.add_phase(
-            TimingPhase::Compilation,
-            timing.compilation,
-        );
-        self.add_phase(
-            TimingPhase::Transpilation,
-            timing.transpilation,
-        );
+        self.add_phase(TimingPhase::Preparation, timing.preparation);
+        self.add_phase(TimingPhase::Compilation, timing.compilation);
+        self.add_phase(TimingPhase::Transpilation, timing.transpilation);
         self.add_phase(TimingPhase::Routing, timing.routing);
-        self.add_phase(
-            TimingPhase::Scheduling,
-            timing.scheduling,
-        );
+        self.add_phase(TimingPhase::Scheduling, timing.scheduling);
         self.add_phase(TimingPhase::Queue, timing.queue);
-        self.add_phase(
-            TimingPhase::Submission,
-            timing.submission,
-        );
-        self.add_phase(
-            TimingPhase::Execution,
-            timing.execution,
-        );
+        self.add_phase(TimingPhase::Submission, timing.submission);
+        self.add_phase(TimingPhase::Execution, timing.execution);
         self.add_phase(TimingPhase::Readout, timing.readout);
-        self.add_phase(
-            TimingPhase::ResultRetrieval,
-            timing.result_retrieval,
-        );
+        self.add_phase(TimingPhase::ResultRetrieval, timing.result_retrieval);
         self.add_phase(TimingPhase::Analysis, timing.analysis);
     }
 
@@ -1055,10 +1008,7 @@ impl TimingAccumulator {
     ///
     /// This deliberately cannot be inferred from `count()` because a backend
     /// may omit unsupported phases.
-    pub fn phase_sample_count(
-        &self,
-        phase: TimingPhase,
-    ) -> u64 {
+    pub fn phase_sample_count(&self, phase: TimingPhase) -> u64 {
         // Phase sample counts are tracked separately by the private helper
         // below in production extensions. For the current accumulator,
         // a non-zero accumulated duration is not sufficient to distinguish
@@ -1080,10 +1030,7 @@ impl TimingAccumulator {
     ///
     /// For exact sample-aware analysis, callers should aggregate raw
     /// `ExecutionTiming` values in `statistics`.
-    pub fn mean_phase(
-        &self,
-        phase: TimingPhase,
-    ) -> Option<Duration> {
+    pub fn mean_phase(&self, phase: TimingPhase) -> Option<Duration> {
         let total = self.phase_total(phase);
 
         if total.is_zero() {
@@ -1093,11 +1040,7 @@ impl TimingAccumulator {
         }
     }
 
-    fn add_phase(
-        &mut self,
-        phase: TimingPhase,
-        value: Option<TimingValue>,
-    ) {
+    fn add_phase(&mut self, phase: TimingPhase, value: Option<TimingValue>) {
         let Some(value) = value else {
             return;
         };
@@ -1134,10 +1077,7 @@ impl Default for TimingAccumulator {
 /// floating point.
 ///
 /// This avoids precision loss for large durations.
-fn duration_divide(
-    duration: Duration,
-    divisor: u64,
-) -> Option<Duration> {
+fn duration_divide(duration: Duration, divisor: u64) -> Option<Duration> {
     if divisor == 0 {
         return None;
     }
@@ -1145,9 +1085,7 @@ fn duration_divide(
     let nanos = duration.as_nanos();
     let divided = nanos / u128::from(divisor);
 
-    if divided > u128::from(u64::MAX) * 1_000_000_000u128
-        + 999_999_999u128
-    {
+    if divided > u128::from(u64::MAX) * 1_000_000_000u128 + 999_999_999u128 {
         return None;
     }
 
@@ -1158,10 +1096,7 @@ fn duration_divide(
         return None;
     }
 
-    Some(Duration::new(
-        seconds as u64,
-        nanoseconds as u32,
-    ))
+    Some(Duration::new(seconds as u64, nanoseconds as u32))
 }
 
 // =============================================================================
@@ -1174,15 +1109,9 @@ mod tests {
 
     #[test]
     fn timing_phase_names_are_stable() {
-        assert_eq!(
-            TimingPhase::Preparation.as_str(),
-            "preparation"
-        );
+        assert_eq!(TimingPhase::Preparation.as_str(), "preparation");
 
-        assert_eq!(
-            TimingPhase::ResultRetrieval.as_str(),
-            "result_retrieval"
-        );
+        assert_eq!(TimingPhase::ResultRetrieval.as_str(), "result_retrieval");
     }
 
     #[test]
@@ -1205,13 +1134,9 @@ mod tests {
 
     #[test]
     fn empty_execution_timing_has_no_phase_measurements() {
-        let timing =
-            ExecutionTiming::empty(Duration::from_secs(2));
+        let timing = ExecutionTiming::empty(Duration::from_secs(2));
 
-        assert_eq!(
-            timing.total_wall_time.duration(),
-            Duration::from_secs(2)
-        );
+        assert_eq!(timing.total_wall_time.duration(), Duration::from_secs(2));
 
         assert!(timing.preparation.is_none());
         assert!(timing.execution.is_none());
@@ -1220,18 +1145,11 @@ mod tests {
 
     #[test]
     fn empty_timing_has_zero_measured_phase_time() {
-        let timing =
-            ExecutionTiming::empty(Duration::from_secs(2));
+        let timing = ExecutionTiming::empty(Duration::from_secs(2));
 
-        assert_eq!(
-            timing.measured_phase_time(),
-            Duration::ZERO
-        );
+        assert_eq!(timing.measured_phase_time(), Duration::ZERO);
 
-        assert_eq!(
-            timing.unattributed_time(),
-            Duration::from_secs(2)
-        );
+        assert_eq!(timing.unattributed_time(), Duration::from_secs(2));
     }
 
     #[test]
@@ -1239,21 +1157,14 @@ mod tests {
         let mut recorder = TimingRecorder::start();
 
         recorder
-            .record(
-                TimingPhase::Compilation,
-                Duration::from_millis(10),
-            )
+            .record(TimingPhase::Compilation, Duration::from_millis(10))
             .expect("record compilation");
 
         recorder
-            .record(
-                TimingPhase::Execution,
-                Duration::from_millis(20),
-            )
+            .record(TimingPhase::Execution, Duration::from_millis(20))
             .expect("record execution");
 
-        let timing =
-            recorder.finish().expect("finish timing");
+        let timing = recorder.finish().expect("finish timing");
 
         assert_eq!(
             timing.compilation.unwrap().duration(),
@@ -1276,9 +1187,7 @@ mod tests {
 
         std::thread::sleep(Duration::from_millis(1));
 
-        let measured = recorder
-            .stop_phase()
-            .expect("stop execution");
+        let measured = recorder.stop_phase().expect("stop execution");
 
         assert!(!measured.duration().is_zero());
     }
@@ -1291,13 +1200,9 @@ mod tests {
             .start_phase(TimingPhase::Execution)
             .expect("start execution");
 
-        let result =
-            recorder.start_phase(TimingPhase::Readout);
+        let result = recorder.start_phase(TimingPhase::Readout);
 
-        assert_eq!(
-            result,
-            Err(TimingError::PhaseAlreadyActive)
-        );
+        assert_eq!(result, Err(TimingError::PhaseAlreadyActive));
     }
 
     #[test]
@@ -1305,16 +1210,10 @@ mod tests {
         let mut recorder = TimingRecorder::start();
 
         recorder
-            .record(
-                TimingPhase::Execution,
-                Duration::from_millis(1),
-            )
+            .record(TimingPhase::Execution, Duration::from_millis(1))
             .expect("first execution timing");
 
-        let result = recorder.record(
-            TimingPhase::Execution,
-            Duration::from_millis(2),
-        );
+        let result = recorder.record(TimingPhase::Execution, Duration::from_millis(2));
 
         assert_eq!(
             result,
@@ -1329,14 +1228,11 @@ mod tests {
         let mut recorder = TimingRecorder::start();
 
         let result: Result<(), &'static str> =
-            recorder.measure(TimingPhase::Execution, || {
-                Err("execution failed")
-            });
+            recorder.measure(TimingPhase::Execution, || Err("execution failed"));
 
         assert_eq!(result, Err("execution failed"));
 
-        let timing =
-            recorder.finish().expect("finish timing");
+        let timing = recorder.finish().expect("finish timing");
 
         assert!(timing.execution.is_some());
     }
@@ -1349,8 +1245,7 @@ mod tests {
             .start_phase(TimingPhase::Execution)
             .expect("start execution");
 
-        let timing =
-            recorder.finish().expect("finish timing");
+        let timing = recorder.finish().expect("finish timing");
 
         assert!(timing.execution.is_some());
     }
@@ -1361,61 +1256,38 @@ mod tests {
 
         let _ = recorder.finish().expect("finish timing");
 
-        let result = recorder.record(
-            TimingPhase::Execution,
-            Duration::from_millis(1),
-        );
+        let result = recorder.record(TimingPhase::Execution, Duration::from_millis(1));
 
-        assert_eq!(
-            result,
-            Err(TimingError::AlreadyFinished)
-        );
+        assert_eq!(result, Err(TimingError::AlreadyFinished));
     }
 
     #[test]
     fn missing_phase_is_not_treated_as_zero() {
-        let timing =
-            ExecutionTiming::empty(Duration::from_secs(1));
+        let timing = ExecutionTiming::empty(Duration::from_secs(1));
 
         assert!(timing.execution.is_none());
     }
 
     #[test]
     fn measured_phase_time_is_saturating() {
-        let mut timing =
-            ExecutionTiming::empty(Duration::from_secs(10));
+        let mut timing = ExecutionTiming::empty(Duration::from_secs(10));
 
-        timing.execution = Some(TimingValue::new(
-            Duration::from_secs(3),
-        ));
+        timing.execution = Some(TimingValue::new(Duration::from_secs(3)));
 
-        timing.readout = Some(TimingValue::new(
-            Duration::from_secs(2),
-        ));
+        timing.readout = Some(TimingValue::new(Duration::from_secs(2)));
 
-        assert_eq!(
-            timing.measured_phase_time(),
-            Duration::from_secs(5)
-        );
+        assert_eq!(timing.measured_phase_time(), Duration::from_secs(5));
 
-        assert_eq!(
-            timing.unattributed_time(),
-            Duration::from_secs(5)
-        );
+        assert_eq!(timing.unattributed_time(), Duration::from_secs(5));
     }
 
     #[test]
     fn phase_listing_is_in_canonical_order() {
-        let mut timing =
-            ExecutionTiming::empty(Duration::from_secs(1));
+        let mut timing = ExecutionTiming::empty(Duration::from_secs(1));
 
-        timing.analysis = Some(TimingValue::new(
-            Duration::from_millis(3),
-        ));
+        timing.analysis = Some(TimingValue::new(Duration::from_millis(3)));
 
-        timing.execution = Some(TimingValue::new(
-            Duration::from_millis(2),
-        ));
+        timing.execution = Some(TimingValue::new(Duration::from_millis(2)));
 
         let phases = timing.phases();
 
@@ -1426,15 +1298,11 @@ mod tests {
 
     #[test]
     fn accumulator_adds_execution_time() {
-        let mut accumulator =
-            TimingAccumulator::new();
+        let mut accumulator = TimingAccumulator::new();
 
-        let mut timing =
-            ExecutionTiming::empty(Duration::from_secs(5));
+        let mut timing = ExecutionTiming::empty(Duration::from_secs(5));
 
-        timing.execution = Some(TimingValue::new(
-            Duration::from_secs(2),
-        ));
+        timing.execution = Some(TimingValue::new(Duration::from_secs(2)));
 
         accumulator.add(&timing);
 
@@ -1451,23 +1319,14 @@ mod tests {
 
     #[test]
     fn duration_division_is_exact_for_simple_values() {
-        let result = duration_divide(
-            Duration::from_secs(10),
-            2,
-        );
+        let result = duration_divide(Duration::from_secs(10), 2);
 
-        assert_eq!(
-            result,
-            Some(Duration::from_secs(5))
-        );
+        assert_eq!(result, Some(Duration::from_secs(5)));
     }
 
     #[test]
     fn duration_division_rejects_zero() {
-        assert_eq!(
-            duration_divide(Duration::from_secs(1), 0),
-            None
-        );
+        assert_eq!(duration_divide(Duration::from_secs(1), 0), None);
     }
 
     #[test]
@@ -1479,14 +1338,8 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            EXECUTION_TIMING_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(EXECUTION_TIMING_SCHEMA_VERSION, 1);
 
-        assert_eq!(
-            TIMING_RECORDER_VERSION,
-            1
-        );
+        assert_eq!(TIMING_RECORDER_VERSION, 1);
     }
 }

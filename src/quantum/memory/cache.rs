@@ -226,6 +226,10 @@ impl CacheNamespace {
     ///
     /// Empty namespaces are rejected because they make diagnostics and
     /// invalidation policies ambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: the supplied namespace is invalid.
     pub fn new(value: impl Into<String>) -> CacheResult<Self> {
         let value = value.into();
 
@@ -278,6 +282,10 @@ impl CacheGeneration {
     }
 
     /// Advances the generation using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: cache accounting would overflow.
     pub fn next(self) -> CacheResult<Self> {
         self.0
             .checked_add(1)
@@ -553,6 +561,10 @@ impl CacheKey {
     /// namespace is not stored in every entry, reducing per-entry memory
     /// overhead. `namespace` remains part of the complete identity.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         namespace: &CacheNamespace,
         operation: u64,
@@ -716,7 +728,7 @@ struct Entry<T> {
 
 impl<T> Entry<T> {
     fn is_expired(&self) -> bool {
-        self.expiration.map(Expiration::is_expired).unwrap_or(false)
+        self.expiration.is_some_and(Expiration::is_expired)
     }
 }
 
@@ -776,6 +788,10 @@ impl CacheStatistics {
 
     /// Hit rate in `[0.0, 1.0]`.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn hit_rate(self) -> f64 {
         let total = self.total_lookups();
 
@@ -881,6 +897,10 @@ impl CacheConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: cache configuration is invalid.
     pub fn validate(&self) -> CacheResult<()> {
         if self.max_entries > MAX_MAX_ENTRIES {
             return Err(CacheError::InvalidConfiguration(format!(
@@ -1023,6 +1043,10 @@ pub struct MemoryCache<T> {
 
 impl<T> MemoryCache<T> {
     /// Creates a cache using the supplied configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `validate` fails.
     pub fn new(config: CacheConfig) -> CacheResult<Self> {
         config.validate()?;
 
@@ -1036,6 +1060,11 @@ impl<T> MemoryCache<T> {
     }
 
     /// Creates a cache with production defaults.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
+    #[must_use]
     pub fn default_cache() -> Self {
         Self::new(CacheConfig::default()).expect("MemoryCache default configuration must be valid")
     }
@@ -1078,7 +1107,7 @@ impl<T> MemoryCache<T> {
 
     /// Returns remaining byte capacity.
     #[must_use]
-    pub fn available_bytes(&self) -> u64 {
+    pub const fn available_bytes(&self) -> u64 {
         self.config.max_bytes.saturating_sub(self.current_bytes)
     }
 
@@ -1094,11 +1123,7 @@ impl<T> MemoryCache<T> {
     ///
     /// Expired entries are treated as misses and removed.
     pub fn get(&mut self, key: &CacheKey) -> Option<Arc<T>> {
-        let expired = self
-            .entries
-            .get(key)
-            .map(Entry::is_expired)
-            .unwrap_or(false);
+        let expired = self.entries.get(key).is_some_and(Entry::is_expired);
 
         if expired {
             self.remove_expired_key(*key);
@@ -1106,12 +1131,9 @@ impl<T> MemoryCache<T> {
             return None;
         }
 
-        let entry = match self.entries.get_mut(key) {
-            Some(entry) => entry,
-            None => {
-                self.statistics.misses = self.statistics.misses.saturating_add(1);
-                return None;
-            }
+        let Some(entry) = self.entries.get_mut(key) else {
+            self.statistics.misses = self.statistics.misses.saturating_add(1);
+            return None;
         };
 
         if self.config.update_recency_on_hit {
@@ -1146,11 +1168,14 @@ impl<T> MemoryCache<T> {
     pub fn contains(&self, key: &CacheKey) -> bool {
         self.entries
             .get(key)
-            .map(|entry| !entry.is_expired())
-            .unwrap_or(false)
+            .is_some_and(|entry| !entry.is_expired())
     }
 
     /// Inserts a value using default insertion options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, key: CacheKey, value: T, size_bytes: u64) -> CacheResult<()> {
         self.insert_with_options(
             key,
@@ -1160,6 +1185,10 @@ impl<T> MemoryCache<T> {
     }
 
     /// Inserts a value with explicit cache-value metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_value(
         &mut self,
         key: CacheKey,
@@ -1392,6 +1421,10 @@ impl<T> MemoryCache<T> {
     /// Pins an existing entry against LRU eviction.
     ///
     /// Expiration still applies. Pinning is not a correctness bypass.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: an operation requires an entry that is not present; or when `get_mut` fails.
     pub fn pin(&mut self, key: &CacheKey) -> CacheResult<()> {
         let entry = self.entries.get_mut(key).ok_or(CacheError::EntryNotFound)?;
 
@@ -1403,6 +1436,10 @@ impl<T> MemoryCache<T> {
     }
 
     /// Removes an entry's eviction pin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: an operation requires an entry that is not present; or when `get_mut` fails.
     pub fn unpin(&mut self, key: &CacheKey) -> CacheResult<()> {
         let entry = self.entries.get_mut(key).ok_or(CacheError::EntryNotFound)?;
 
@@ -1416,10 +1453,7 @@ impl<T> MemoryCache<T> {
     /// Returns whether an entry is pinned.
     #[must_use]
     pub fn is_pinned(&self, key: &CacheKey) -> bool {
-        self.entries
-            .get(key)
-            .map(|entry| entry.pinned)
-            .unwrap_or(false)
+        self.entries.get(key).is_some_and(|entry| entry.pinned)
     }
 
     /// Returns the insertion time of an entry.
@@ -1458,22 +1492,19 @@ impl<T> MemoryCache<T> {
         {
             let candidate = self.oldest_evictable_key();
 
-            match candidate {
-                Some(key) => {
-                    self.remove_without_general_stat(key);
+            if let Some(key) = candidate {
+                self.remove_without_general_stat(key);
 
-                    self.statistics.evictions = self.statistics.evictions.saturating_add(1);
-                }
-                None => {
-                    self.statistics.rejected_insertions =
-                        self.statistics.rejected_insertions.saturating_add(1);
+                self.statistics.evictions = self.statistics.evictions.saturating_add(1);
+            } else {
+                self.statistics.rejected_insertions =
+                    self.statistics.rejected_insertions.saturating_add(1);
 
-                    return Err(CacheError::InvalidConfiguration(
-                        "cache has insufficient evictable capacity; \
-                         all retained entries may be pinned"
-                            .to_string(),
-                    ));
-                }
+                return Err(CacheError::InvalidConfiguration(
+                    "cache has insufficient evictable capacity; \
+                     all retained entries may be pinned"
+                        .to_string(),
+                ));
             }
         }
 
@@ -1543,6 +1574,10 @@ impl CacheGenerationRegistry {
     }
 
     /// Advances a namespace generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `next` fails.
     pub fn invalidate(&mut self, namespace: &CacheNamespace) -> CacheResult<CacheGeneration> {
         let key = CacheFingerprint::of(namespace).value();
 
@@ -1612,7 +1647,7 @@ impl CacheScope {
 
     /// Constructs a complete key from an operation and semantic fingerprint.
     #[must_use]
-    pub fn key(self, operation: u64, semantic: CacheFingerprint) -> CacheKey {
+    pub const fn key(self, operation: u64, semantic: CacheFingerprint) -> CacheKey {
         CacheKey {
             namespace_hash: self.namespace_hash,
             operation,
@@ -1711,8 +1746,7 @@ impl<T> MemoryCache<T> {
 pub fn unix_time_nanos() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or(0)
+        .map_or(0, |duration| duration.as_nanos())
 }
 
 // =============================================================================

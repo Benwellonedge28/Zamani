@@ -343,10 +343,10 @@ pub enum CredentialKind {
     /// Bearer/access token.
     AccessToken,
 
-    /// OAuth2 access/refresh credential pair.
+    /// `OAuth2` access/refresh credential pair.
     OAuth2,
 
-    /// OpenID Connect-derived authentication.
+    /// `OpenID` Connect-derived authentication.
     Oidc,
 
     /// Username/password credential.
@@ -379,6 +379,7 @@ pub enum CredentialKind {
 
 impl CredentialKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ApiKey => "api_key",
@@ -396,6 +397,7 @@ impl CredentialKind {
     }
 
     /// Returns true when this kind normally contains a bearer-style secret.
+    #[must_use]
     pub const fn is_bearer_like(self) -> bool {
         matches!(
             self,
@@ -404,6 +406,7 @@ impl CredentialKind {
     }
 
     /// Returns true when this kind normally contains private key material.
+    #[must_use]
     pub const fn is_key_based(self) -> bool {
         matches!(self, Self::Mtls | Self::SshKey | Self::Hsm)
     }
@@ -467,6 +470,7 @@ pub enum CredentialSource {
 
 impl CredentialSource {
     /// Returns a stable machine-readable source identifier.
+    #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Environment { .. } => "environment",
@@ -480,11 +484,13 @@ impl CredentialSource {
 
     /// Returns whether this source is expected to be local to the execution
     /// environment.
+    #[must_use]
     pub const fn is_local(&self) -> bool {
         matches!(self, Self::Environment { .. } | Self::OsKeychain { .. })
     }
 
     /// Returns a safe human-readable reference without resolving anything.
+    #[must_use]
     pub fn safe_reference(&self) -> String {
         match self {
             Self::Environment { variable } => {
@@ -509,6 +515,10 @@ impl CredentialSource {
     }
 
     /// Validates the credential source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_bounded_string` or `reject_secret_material` fails.
     pub fn validate(&self) -> Result<(), CredentialError> {
         match self {
             Self::Environment { variable } => validate_environment_variable(variable),
@@ -533,7 +543,9 @@ impl CredentialSource {
                 Ok(())
             }
 
-            Self::SecretManager { reference } => {
+            Self::SecretManager { reference }
+            | Self::WorkloadIdentity { reference }
+            | Self::External { reference } => {
                 validate_bounded_string(
                     "source.reference",
                     reference,
@@ -549,28 +561,6 @@ impl CredentialSource {
                     "source.reference",
                     reference,
                     MAX_HSM_REFERENCE_LENGTH,
-                    false,
-                )?;
-
-                reject_secret_material("source.reference", reference)
-            }
-
-            Self::WorkloadIdentity { reference } => {
-                validate_bounded_string(
-                    "source.reference",
-                    reference,
-                    MAX_SECRET_MANAGER_REFERENCE_LENGTH,
-                    false,
-                )?;
-
-                reject_secret_material("source.reference", reference)
-            }
-
-            Self::External { reference } => {
-                validate_bounded_string(
-                    "source.reference",
-                    reference,
-                    MAX_SECRET_MANAGER_REFERENCE_LENGTH,
                     false,
                 )?;
 
@@ -607,6 +597,7 @@ pub enum CredentialScope {
 
 impl CredentialScope {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Provider(_) => "provider",
@@ -618,6 +609,7 @@ impl CredentialScope {
     }
 
     /// Returns the referenced value.
+    #[must_use]
     pub fn value(&self) -> &str {
         match self {
             Self::Provider(value)
@@ -629,6 +621,10 @@ impl CredentialScope {
     }
 
     /// Validates the scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_bounded_string` fails.
     pub fn validate(&self) -> Result<(), CredentialError> {
         validate_bounded_string("scope", self.value(), MAX_SCOPE_REFERENCE_LENGTH, false)?;
 
@@ -679,6 +675,7 @@ pub enum AuthenticationPurpose {
 
 impl AuthenticationPurpose {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BackendApi => "backend_api",
@@ -714,6 +711,10 @@ pub struct CredentialId(String);
 
 impl CredentialId {
     /// Creates a validated credential ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
@@ -723,11 +724,13 @@ impl CredentialId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -769,6 +772,10 @@ pub struct ProviderReference(String);
 
 impl ProviderReference {
     /// Creates a validated provider reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
@@ -778,6 +785,7 @@ impl ProviderReference {
     }
 
     /// Returns the provider reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -808,6 +816,10 @@ pub struct BackendReference(String);
 
 impl BackendReference {
     /// Creates a validated backend reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, CredentialError> {
         let value = value.into();
 
@@ -817,6 +829,7 @@ impl BackendReference {
     }
 
     /// Returns the backend reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -924,6 +937,10 @@ impl fmt::Display for CredentialReference {
 
 impl CredentialReference {
     /// Creates a credential reference with the minimum required fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate` fails.
     pub fn new(
         credential_id: CredentialId,
         kind: CredentialKind,
@@ -949,6 +966,10 @@ impl CredentialReference {
     }
 
     /// Adds a provider restriction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate` fails.
     pub fn with_provider(mut self, provider: ProviderReference) -> Result<Self, CredentialError> {
         self.provider = Some(provider);
         self.validate()?;
@@ -956,6 +977,10 @@ impl CredentialReference {
     }
 
     /// Adds a backend restriction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate` fails.
     pub fn with_backend(mut self, backend: BackendReference) -> Result<Self, CredentialError> {
         self.backend = Some(backend);
         self.validate()?;
@@ -963,6 +988,10 @@ impl CredentialReference {
     }
 
     /// Adds an account/project/workspace restriction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_bounded_string`, `reject_secret_material` or `validate` fails.
     pub fn with_account(mut self, account: impl Into<String>) -> Result<Self, CredentialError> {
         let account = account.into();
 
@@ -977,6 +1006,10 @@ impl CredentialReference {
     }
 
     /// Adds an authentication purpose.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] in these cases: too many collection entries; or when `validate` fails.
     pub fn with_purpose(mut self, purpose: AuthenticationPurpose) -> Result<Self, CredentialError> {
         if !self.purposes.contains(&purpose) {
             if self.purposes.len() >= MAX_CREDENTIAL_PURPOSES {
@@ -995,6 +1028,10 @@ impl CredentialReference {
     }
 
     /// Adds a usage scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] in these cases: too many collection entries; or when `validate` fails.
     pub fn with_scope(mut self, scope: CredentialScope) -> Result<Self, CredentialError> {
         scope.validate()?;
 
@@ -1015,6 +1052,10 @@ impl CredentialReference {
     }
 
     /// Adds a non-secret label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_bounded_string`, `reject_secret_material` or `validate` fails.
     pub fn with_label(mut self, label: impl Into<String>) -> Result<Self, CredentialError> {
         let label = label.into();
 
@@ -1029,6 +1070,10 @@ impl CredentialReference {
     }
 
     /// Adds a non-secret description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate_bounded_string`, `reject_secret_material` or `validate` fails.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -1051,6 +1096,10 @@ impl CredentialReference {
     }
 
     /// Replaces the credential policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] when `validate` fails.
     pub fn with_policy(mut self, policy: CredentialPolicy) -> Result<Self, CredentialError> {
         policy.validate()?;
         self.policy = policy;
@@ -1059,61 +1108,76 @@ impl CredentialReference {
     }
 
     /// Returns the stable credential identifier.
-    pub fn credential_id(&self) -> &CredentialId {
+    #[must_use]
+    pub const fn credential_id(&self) -> &CredentialId {
         &self.credential_id
     }
 
     /// Returns the credential kind.
+    #[must_use]
     pub const fn kind(&self) -> CredentialKind {
         self.kind
     }
 
     /// Returns the credential source.
-    pub fn source(&self) -> &CredentialSource {
+    #[must_use]
+    pub const fn source(&self) -> &CredentialSource {
         &self.source
     }
 
     /// Returns the optional provider restriction.
-    pub fn provider(&self) -> Option<&ProviderReference> {
+    #[must_use]
+    pub const fn provider(&self) -> Option<&ProviderReference> {
         self.provider.as_ref()
     }
 
     /// Returns the optional backend restriction.
-    pub fn backend(&self) -> Option<&BackendReference> {
+    #[must_use]
+    pub const fn backend(&self) -> Option<&BackendReference> {
         self.backend.as_ref()
     }
 
     /// Returns the optional account reference.
+    #[must_use]
     pub fn account(&self) -> Option<&str> {
         self.account.as_deref()
     }
 
     /// Returns allowed authentication purposes.
+    #[must_use]
     pub fn purposes(&self) -> &[AuthenticationPurpose] {
         &self.purposes
     }
 
     /// Returns credential scopes.
+    #[must_use]
     pub fn scopes(&self) -> &[CredentialScope] {
         &self.scopes
     }
 
     /// Returns the optional label.
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         self.label.as_deref()
     }
 
     /// Returns the optional description.
+    #[must_use]
     pub fn description(&self) -> Option<&str> {
         self.description.as_deref()
     }
 
     /// Returns the credential policy.
+    #[must_use]
     pub const fn policy(&self) -> &CredentialPolicy {
         &self.policy
     }
 
     /// Validates the complete credential reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] in these cases: too many collection entries; or when `validate`, `validate_identifier`, `validate_bounded_string` or `reject_secret_material` fails.
     pub fn validate(&self) -> Result<(), CredentialError> {
         self.source.validate()?;
         self.policy.validate()?;
@@ -1171,41 +1235,45 @@ impl CredentialReference {
     }
 
     /// Returns whether this credential is explicitly restricted to a provider.
-    pub fn is_provider_scoped(&self) -> bool {
+    #[must_use]
+    pub const fn is_provider_scoped(&self) -> bool {
         self.provider.is_some()
     }
 
     /// Returns whether this credential is explicitly restricted to a backend.
-    pub fn is_backend_scoped(&self) -> bool {
+    #[must_use]
+    pub const fn is_backend_scoped(&self) -> bool {
         self.backend.is_some()
     }
 
     /// Returns whether the credential can be used for the supplied purpose.
     ///
     /// An empty purpose list means "no explicit purpose restriction".
+    #[must_use]
     pub fn allows_purpose(&self, purpose: AuthenticationPurpose) -> bool {
         self.purposes.is_empty() || self.purposes.contains(&purpose)
     }
 
     /// Returns whether the reference matches a provider.
+    #[must_use]
     pub fn matches_provider(&self, provider: &str) -> bool {
-        match &self.provider {
-            Some(expected) => expected.as_str() == provider,
-            None => true,
-        }
+        self.provider
+            .as_ref()
+            .is_none_or(|expected| expected.as_str() == provider)
     }
 
     /// Returns whether the reference matches a backend.
+    #[must_use]
     pub fn matches_backend(&self, backend: &str) -> bool {
-        match &self.backend {
-            Some(expected) => expected.as_str() == backend,
-            None => true,
-        }
+        self.backend
+            .as_ref()
+            .is_none_or(|expected| expected.as_str() == backend)
     }
 
     /// Returns a safe summary suitable for logs and diagnostics.
     ///
     /// This method never resolves credentials.
+    #[must_use]
     pub fn safe_summary(&self) -> String {
         format!(
             "credential_id={}, kind={}, source={}, provider={}, backend={}",
@@ -1214,12 +1282,10 @@ impl CredentialReference {
             self.source.safe_reference(),
             self.provider
                 .as_ref()
-                .map(|value| value.as_str())
-                .unwrap_or("<any>"),
+                .map_or("<any>", ProviderReference::as_str),
             self.backend
                 .as_ref()
-                .map(|value| value.as_str())
-                .unwrap_or("<any>")
+                .map_or("<any>", BackendReference::as_str)
         )
     }
 }
@@ -1232,6 +1298,10 @@ impl CredentialReference {
 ///
 /// This structure governs credentials without containing their values.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CredentialPolicy {
     /// Whether the authentication layer may use the credential for remote
     /// provider access.
@@ -1268,9 +1338,9 @@ impl Default for CredentialPolicy {
             allow_remote_use: true,
             allow_local_use: true,
             allow_authentication_cache: false,
-            max_session_lifetime: Duration::from_secs(60 * 60),
-            rotation_interval: Duration::from_secs(90 * 24 * 60 * 60),
-            rotation_grace_period: Duration::from_secs(24 * 60 * 60),
+            max_session_lifetime: Duration::from_hours(1),
+            rotation_interval: Duration::from_hours(2160),
+            rotation_grace_period: Duration::from_hours(24),
             enforce_expiration: true,
             enforce_rotation: false,
         }
@@ -1279,13 +1349,14 @@ impl Default for CredentialPolicy {
 
 impl CredentialPolicy {
     /// Creates the strictest generally useful policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             allow_remote_use: true,
             allow_local_use: false,
             allow_authentication_cache: false,
-            max_session_lifetime: Duration::from_secs(15 * 60),
-            rotation_interval: Duration::from_secs(30 * 24 * 60 * 60),
+            max_session_lifetime: Duration::from_mins(15),
+            rotation_interval: Duration::from_hours(720),
             rotation_grace_period: Duration::from_secs(0),
             enforce_expiration: true,
             enforce_rotation: true,
@@ -1293,20 +1364,25 @@ impl CredentialPolicy {
     }
 
     /// Creates a policy intended for local-only execution.
+    #[must_use]
     pub const fn local_only() -> Self {
         Self {
             allow_remote_use: false,
             allow_local_use: true,
             allow_authentication_cache: false,
-            max_session_lifetime: Duration::from_secs(60 * 60),
-            rotation_interval: Duration::from_secs(90 * 24 * 60 * 60),
-            rotation_grace_period: Duration::from_secs(24 * 60 * 60),
+            max_session_lifetime: Duration::from_hours(1),
+            rotation_interval: Duration::from_hours(2160),
+            rotation_grace_period: Duration::from_hours(24),
             enforce_expiration: true,
             enforce_rotation: false,
         }
     }
 
     /// Validates policy bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CredentialError`] in these cases: invalid policy; or when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), CredentialError> {
         validate_duration(
             "policy.max_session_lifetime",
@@ -1373,7 +1449,8 @@ pub struct CredentialRequirement {
 
 impl CredentialRequirement {
     /// Creates a requirement.
-    pub fn new(kind: CredentialKind, purpose: AuthenticationPurpose) -> Self {
+    #[must_use]
+    pub const fn new(kind: CredentialKind, purpose: AuthenticationPurpose) -> Self {
         Self {
             kind,
             purpose,
@@ -1384,24 +1461,28 @@ impl CredentialRequirement {
     }
 
     /// Restricts the requirement to a provider.
+    #[must_use]
     pub fn for_provider(mut self, provider: ProviderReference) -> Self {
         self.provider = Some(provider);
         self
     }
 
     /// Restricts the requirement to a backend.
+    #[must_use]
     pub fn for_backend(mut self, backend: BackendReference) -> Self {
         self.backend = Some(backend);
         self
     }
 
     /// Requires explicit scope.
+    #[must_use]
     pub const fn requiring_scope(mut self) -> Self {
         self.require_scoped_reference = true;
         self
     }
 
     /// Determines whether a credential reference satisfies the requirement.
+    #[must_use]
     pub fn matches(&self, reference: &CredentialReference) -> bool {
         if reference.kind != self.kind {
             return false;
@@ -1471,11 +1552,13 @@ pub enum CredentialStatus {
 
 impl CredentialStatus {
     /// Returns true when the credential should normally be usable.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Active | Self::ExpiringSoon)
     }
 
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -1501,6 +1584,10 @@ impl fmt::Display for CredentialStatus {
 // =============================================================================
 
 /// Validates a credential reference against an authentication requirement.
+///
+/// # Errors
+///
+/// Returns a [`CredentialError`] in these cases: a credential does not satisfy an authentication requirement; or when `validate` fails.
 pub fn validate_credential_reference(
     reference: &CredentialReference,
     requirement: &CredentialRequirement,
@@ -1539,6 +1626,11 @@ pub fn validate_credential_reference(
 /// - common API-key prefixes.
 ///
 /// References should therefore use names/paths rather than actual values.
+#[must_use]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 pub fn contains_secret_material(value: &str) -> bool {
     let trimmed = value.trim();
 
@@ -1905,9 +1997,8 @@ impl fmt::Display for CredentialError {
                 actual,
             } => write!(
                 formatter,
-                "{field} duration {:?} is outside allowed range \
-                 [{:?}, {:?}]",
-                actual, minimum, maximum
+                "{field} duration {actual:?} is outside allowed range \
+                 [{minimum:?}, {maximum:?}]"
             ),
 
             Self::RequirementNotSatisfied {
@@ -1942,6 +2033,7 @@ impl Redacted {
     pub const VALUE: &'static str = "<redacted>";
 
     /// Returns the redacted representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         Self::VALUE
     }
@@ -1961,6 +2053,7 @@ impl fmt::Display for Redacted {
 /// authentication operation.
 ///
 /// This helper intentionally performs no secret resolution.
+#[must_use]
 pub fn credential_satisfies(
     reference: &CredentialReference,
     requirement: &CredentialRequirement,
@@ -1971,6 +2064,7 @@ pub fn credential_satisfies(
 /// Returns a safe diagnostic identifier.
 ///
 /// This is preferable to logging provider-specific authentication material.
+#[must_use]
 pub fn safe_credential_identifier(reference: &CredentialReference) -> &str {
     reference.credential_id().as_str()
 }
@@ -2135,7 +2229,6 @@ mod tests {
         assert!(requirement.matches(&reference));
 
         let restricted = reference
-            .clone()
             .with_purpose(AuthenticationPurpose::Discovery)
             .unwrap();
 
@@ -2225,7 +2318,7 @@ mod tests {
     fn redacted_value_is_stable() {
         assert_eq!(Redacted::VALUE, "<redacted>");
         assert_eq!(Redacted.as_str(), "<redacted>");
-        assert_eq!(format!("{}", Redacted), "<redacted>");
+        assert_eq!(format!("{Redacted}"), "<redacted>");
     }
 
     #[test]

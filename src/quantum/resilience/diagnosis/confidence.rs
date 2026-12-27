@@ -28,10 +28,12 @@
 //!
 //! Its responsibility is narrower:
 //!
-//!     DiagnosisFinding(s)
-//!             |
-//!             v
-//!     ConfidenceAnalysis
+//! ```text
+//! DiagnosisFinding(s)
+//!         |
+//!         v
+//! ConfidenceAnalysis
+//! ```
 //!
 //! The result is an explicit, deterministic assessment of how strongly the
 //! supplied findings support the diagnosis.
@@ -81,7 +83,9 @@
 //!
 //! The canonical detection confidence remains owned by:
 //!
-//!     diagnosis::detection::detector::DetectionConfidence
+//! ```text
+//! diagnosis::detection::detector::DetectionConfidence
+//! ```
 //!
 //! This module does not redefine detection confidence either.
 //!
@@ -119,8 +123,10 @@
 //!
 //! For example:
 //!
-//!     detector A -> signal X
-//!     detector B -> signal X
+//! ```text
+//! detector A -> signal X
+//! detector B -> signal X
+//! ```
 //!
 //! does NOT necessarily mean there are two independent observations.
 //!
@@ -197,11 +203,13 @@
 //!
 //! Downstream recovery still requires:
 //!
-//!     semantic validity
-//!     + policy validity
-//!     + capability validity
-//!     + security validity
-//!     + verification validity
+//! ```text
+//! semantic validity
+//! + policy validity
+//! + capability validity
+//! + security validity
+//! + verification validity
+//! ```
 //!
 //! A malicious contributor must therefore not be able to turn a high
 //! confidence value directly into a recovery command.
@@ -902,7 +910,9 @@ pub fn mean(
 ///
 /// A gate is merely a reusable representation of:
 ///
-///     measured confidence >= required confidence
+/// ```text
+/// measured confidence >= required confidence
+/// ```
 ///
 /// The caller decides what the result means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

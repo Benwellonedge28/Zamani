@@ -621,6 +621,7 @@ pub struct IrLocation {
 
 impl IrLocation {
     /// Creates an empty location.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             source: None,
@@ -634,49 +635,57 @@ impl IrLocation {
     }
 
     /// Sets the source name.
+    #[must_use]
     pub fn with_source<S: Into<String>>(mut self, source: S) -> Self {
         self.source = Some(source.into());
         self
     }
 
     /// Sets a one-based line.
-    pub fn with_line(mut self, line: u64) -> Self {
+    #[must_use]
+    pub const fn with_line(mut self, line: u64) -> Self {
         self.line = Some(line);
         self
     }
 
     /// Sets a one-based column.
-    pub fn with_column(mut self, column: u64) -> Self {
+    #[must_use]
+    pub const fn with_column(mut self, column: u64) -> Self {
         self.column = Some(column);
         self
     }
 
     /// Sets a byte offset.
-    pub fn with_byte_offset(mut self, byte_offset: u64) -> Self {
+    #[must_use]
+    pub const fn with_byte_offset(mut self, byte_offset: u64) -> Self {
         self.byte_offset = Some(byte_offset);
         self
     }
 
     /// Sets a byte length.
-    pub fn with_byte_length(mut self, byte_length: u64) -> Self {
+    #[must_use]
+    pub const fn with_byte_length(mut self, byte_length: u64) -> Self {
         self.byte_length = Some(byte_length);
         self
     }
 
     /// Sets a logical object description.
+    #[must_use]
     pub fn with_object<S: Into<String>>(mut self, object: S) -> Self {
         self.object = Some(object.into());
         self
     }
 
     /// Sets an IR/source path.
+    #[must_use]
     pub fn with_path<S: Into<String>>(mut self, path: S) -> Self {
         self.path = Some(path.into());
         self
     }
 
     /// Returns whether no location information is present.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.source.is_none()
             && self.line.is_none()
             && self.column.is_none()
@@ -688,6 +697,10 @@ impl IrLocation {
 }
 
 impl fmt::Display for IrLocation {
+    #[allow(
+        clippy::useless_let_if_seq,
+        reason = "the flag is set across several later statements"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut wrote = false;
 
@@ -1121,63 +1134,79 @@ impl IrError {
     }
 
     /// Returns the error category.
+    #[must_use]
     pub const fn kind(&self) -> IrErrorKind {
         self.kind
     }
 
     /// Returns the machine-readable code.
+    #[must_use]
     pub const fn code(&self) -> IrErrorCode {
         self.code
     }
 
     /// Returns the diagnostic severity.
+    #[must_use]
     pub const fn severity(&self) -> IrErrorSeverity {
         self.severity
     }
 
     /// Returns the human-readable message.
+    #[must_use]
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// Returns the optional diagnostic location.
-    pub fn location(&self) -> Option<&IrLocation> {
+    #[must_use]
+    pub const fn location(&self) -> Option<&IrLocation> {
         self.location.as_ref()
     }
 
     /// Returns the optional causal diagnostic.
+    #[must_use]
     pub fn cause_message(&self) -> Option<&str> {
         self.cause.as_deref()
     }
 
     /// Attaches a location.
+    #[must_use]
     pub fn with_location(mut self, location: IrLocation) -> Self {
         self.location = Some(location);
         self
     }
 
     /// Attaches a causal diagnostic.
+    #[must_use]
     pub fn with_cause<S: Into<String>>(mut self, cause: S) -> Self {
         self.cause = Some(cause.into());
         self
     }
 
     /// Returns whether this diagnostic is an error.
+    #[must_use]
     pub const fn is_error(&self) -> bool {
         matches!(self.severity, IrErrorSeverity::Error)
     }
 
     /// Returns whether this diagnostic is a warning.
+    #[must_use]
     pub const fn is_warning(&self) -> bool {
         matches!(self.severity, IrErrorSeverity::Warning)
     }
 
     /// Returns whether this diagnostic is informational.
+    #[must_use]
     pub const fn is_info(&self) -> bool {
         matches!(self.severity, IrErrorSeverity::Info)
     }
 
     /// Creates a resource-limit error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn limit(error: IrLimitError) -> Self {
         Self::new(
             IrErrorKind::Limits,
@@ -1187,6 +1216,11 @@ impl IrError {
     }
 
     /// Creates an identifier error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn identifier(error: IrIdentifierError) -> Self {
         let code = match &error {
             IrIdentifierError::OutOfRange { .. } => IrErrorCode::IdentifierOutOfRange,
@@ -1204,11 +1238,21 @@ impl IrError {
     }
 
     /// Creates a semantic-domain error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn semantic(kind: IrErrorKind, code: IrErrorCode, error: IrSemanticError) -> Self {
         Self::new(kind, code, error.to_string())
     }
 
     /// Creates a version error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn version(error: IrVersionError) -> Self {
         let code = match &error {
             IrVersionError::Unsupported { .. } => IrErrorCode::UnsupportedVersion,
@@ -1226,6 +1270,11 @@ impl IrError {
     }
 
     /// Creates a serialization error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn serialization(error: IrSerializationError) -> Self {
         let code = match &error {
             IrSerializationError::Failed { .. } => IrErrorCode::SerializationFailed,
@@ -1243,6 +1292,11 @@ impl IrError {
     }
 
     /// Creates an extension error.
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn extension(error: IrExtensionError) -> Self {
         let code = match &error {
             IrExtensionError::Invalid { .. } => IrErrorCode::InvalidExtension,
@@ -1347,6 +1401,7 @@ impl IrError {
     }
 
     /// Returns a stable diagnostic string.
+    #[must_use]
     pub fn diagnostic(&self) -> String {
         self.to_string()
     }
@@ -1556,6 +1611,10 @@ pub fn extension_error<S: Into<String>>(code: IrErrorCode, message: S) -> IrErro
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1820,6 +1879,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn all_domain_constructors_preserve_domain() {
         assert_eq!(
             classical_error(IrErrorCode::InvalidClassicalResource, "invalid bit",).kind(),
@@ -1852,3 +1915,6 @@ mod tests {
         );
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::ir::core::parameter::IrParameterError;

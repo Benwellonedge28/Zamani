@@ -294,16 +294,8 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use super::super::errors::{
-    IrError,
-    IrErrorCode,
-    IrErrorKind,
-    IrErrorSeverity,
-};
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use super::super::errors::{IrError, IrErrorCode, IrErrorKind, IrErrorSeverity};
+use super::super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Diagnostic limits
@@ -406,40 +398,28 @@ impl DiagnosticLimits {
 
     /// Changes the diagnostic-count limit.
     #[must_use]
-    pub const fn with_max_diagnostics(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_diagnostics(mut self, value: Option<usize>) -> Self {
         self.max_diagnostics = value;
         self
     }
 
     /// Changes the related-location limit.
     #[must_use]
-    pub const fn with_max_related(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_related(mut self, value: Option<usize>) -> Self {
         self.max_related = value;
         self
     }
 
     /// Changes the note limit.
     #[must_use]
-    pub const fn with_max_notes(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_notes(mut self, value: Option<usize>) -> Self {
         self.max_notes = value;
         self
     }
 
     /// Changes the help-entry limit.
     #[must_use]
-    pub const fn with_max_help(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_help(mut self, value: Option<usize>) -> Self {
         self.max_help = value;
         self
     }
@@ -681,20 +661,14 @@ impl DiagnosticLocation {
 
     /// Sets the physical qubit.
     #[must_use]
-    pub const fn with_physical_qubit(
-        mut self,
-        qubit: PhysicalQubitId,
-    ) -> Self {
+    pub const fn with_physical_qubit(mut self, qubit: PhysicalQubitId) -> Self {
         self.physical_qubit = Some(qubit);
         self
     }
 
     /// Sets the classical resource identity.
     #[must_use]
-    pub const fn with_classical_resource(
-        mut self,
-        resource: u64,
-    ) -> Self {
+    pub const fn with_classical_resource(mut self, resource: u64) -> Self {
         self.classical_resource = Some(resource);
         self
     }
@@ -722,10 +696,7 @@ impl DiagnosticLocation {
 
     /// Sets the attribute name.
     #[must_use]
-    pub fn with_attribute(
-        mut self,
-        attribute: impl Into<String>,
-    ) -> Self {
+    pub fn with_attribute(mut self, attribute: impl Into<String>) -> Self {
         self.attribute = Some(attribute.into());
         self
     }
@@ -836,10 +807,7 @@ pub struct RelatedLocation {
 impl RelatedLocation {
     /// Creates a related location.
     #[must_use]
-    pub fn new(
-        location: DiagnosticLocation,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(location: DiagnosticLocation, message: impl Into<String>) -> Self {
         Self {
             location,
             message: message.into(),
@@ -918,11 +886,7 @@ impl Diagnostic {
     ///
     /// The canonical error remains available through `error()`.
     #[must_use]
-    pub fn from_error(
-        error: IrError,
-        stage: ValidationStage,
-        limits: DiagnosticLimits,
-    ) -> Self {
+    pub fn from_error(error: IrError, stage: ValidationStage, limits: DiagnosticLimits) -> Self {
         let severity = error.severity();
         let kind = error.kind();
         let code = error.code();
@@ -1177,19 +1141,12 @@ impl DiagnosticSortKey {
 
         Self {
             has_location: location.is_some(),
-            operation_index: location.and_then(
-                DiagnosticLocation::operation_index,
-            ),
+            operation_index: location.and_then(DiagnosticLocation::operation_index),
             operation: location.and_then(DiagnosticLocation::operation),
             qubit: location.and_then(DiagnosticLocation::qubit),
-            physical_qubit: location
-                .and_then(DiagnosticLocation::physical_qubit),
-            operand_index: location.and_then(
-                DiagnosticLocation::operand_index,
-            ),
-            result_index: location.and_then(
-                DiagnosticLocation::result_index,
-            ),
+            physical_qubit: location.and_then(DiagnosticLocation::physical_qubit),
+            operand_index: location.and_then(DiagnosticLocation::operand_index),
+            result_index: location.and_then(DiagnosticLocation::result_index),
             region: location.and_then(DiagnosticLocation::region),
             block: location.and_then(DiagnosticLocation::block),
             stage: diagnostic.stage.clone(),
@@ -1206,36 +1163,12 @@ impl Ord for DiagnosticSortKey {
         self.has_location
             .cmp(&other.has_location)
             .reverse()
-            .then_with(|| {
-                option_cmp_u64(
-                    self.operation_index,
-                    other.operation_index,
-                )
-            })
-            .then_with(|| {
-                option_cmp_u64(self.operation, other.operation)
-            })
-            .then_with(|| {
-                option_cmp_qubit(self.qubit, other.qubit)
-            })
-            .then_with(|| {
-                option_cmp_physical_qubit(
-                    self.physical_qubit,
-                    other.physical_qubit,
-                )
-            })
-            .then_with(|| {
-                option_cmp_u64(
-                    self.operand_index,
-                    other.operand_index,
-                )
-            })
-            .then_with(|| {
-                option_cmp_u64(
-                    self.result_index,
-                    other.result_index,
-                )
-            })
+            .then_with(|| option_cmp_u64(self.operation_index, other.operation_index))
+            .then_with(|| option_cmp_u64(self.operation, other.operation))
+            .then_with(|| option_cmp_qubit(self.qubit, other.qubit))
+            .then_with(|| option_cmp_physical_qubit(self.physical_qubit, other.physical_qubit))
+            .then_with(|| option_cmp_u64(self.operand_index, other.operand_index))
+            .then_with(|| option_cmp_u64(self.result_index, other.result_index))
             .then_with(|| option_cmp_u64(self.region, other.region))
             .then_with(|| option_cmp_u64(self.block, other.block))
             .then_with(|| self.stage.cmp(&other.stage))
@@ -1247,18 +1180,12 @@ impl Ord for DiagnosticSortKey {
 }
 
 impl PartialOrd for DiagnosticSortKey {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-fn option_cmp_u64(
-    left: Option<u64>,
-    right: Option<u64>,
-) -> Ordering {
+fn option_cmp_u64(left: Option<u64>, right: Option<u64>) -> Ordering {
     match (left, right) {
         (Some(left), Some(right)) => left.cmp(&right),
         (Some(_), None) => Ordering::Less,
@@ -1267,10 +1194,7 @@ fn option_cmp_u64(
     }
 }
 
-fn option_cmp_qubit(
-    left: Option<QubitId>,
-    right: Option<QubitId>,
-) -> Ordering {
+fn option_cmp_qubit(left: Option<QubitId>, right: Option<QubitId>) -> Ordering {
     match (left, right) {
         (Some(left), Some(right)) => left.cmp(&right),
         (Some(_), None) => Ordering::Less,
@@ -1379,8 +1303,7 @@ impl DiagnosticReport {
     /// Returns `true` when stored and `false` when rejected by the collection
     /// limit.
     pub fn push(&mut self, diagnostic: Diagnostic) -> bool {
-        self.attempted_diagnostics =
-            self.attempted_diagnostics.saturating_add(1);
+        self.attempted_diagnostics = self.attempted_diagnostics.saturating_add(1);
 
         if let Some(limit) = self.limits.max_diagnostics {
             if self.diagnostics.len() >= limit {
@@ -1394,13 +1317,8 @@ impl DiagnosticReport {
     }
 
     /// Adds a canonical IR error as a diagnostic.
-    pub fn push_error(
-        &mut self,
-        error: IrError,
-        stage: ValidationStage,
-    ) -> bool {
-        let diagnostic =
-            Diagnostic::from_error(error, stage, self.limits);
+    pub fn push_error(&mut self, error: IrError, stage: ValidationStage) -> bool {
+        let diagnostic = Diagnostic::from_error(error, stage, self.limits);
 
         self.push(diagnostic)
     }
@@ -1410,9 +1328,7 @@ impl DiagnosticReport {
     pub fn first_error(&self) -> Option<&Diagnostic> {
         self.diagnostics
             .iter()
-            .find(|diagnostic| {
-                diagnostic.severity() == IrErrorSeverity::Error
-            })
+            .find(|diagnostic| diagnostic.severity() == IrErrorSeverity::Error)
     }
 
     /// Returns the number of fatal error diagnostics.
@@ -1420,9 +1336,7 @@ impl DiagnosticReport {
     pub fn error_count(&self) -> usize {
         self.diagnostics
             .iter()
-            .filter(|diagnostic| {
-                diagnostic.severity() == IrErrorSeverity::Error
-            })
+            .filter(|diagnostic| diagnostic.severity() == IrErrorSeverity::Error)
             .count()
     }
 
@@ -1431,9 +1345,7 @@ impl DiagnosticReport {
     pub fn warning_count(&self) -> usize {
         self.diagnostics
             .iter()
-            .filter(|diagnostic| {
-                diagnostic.severity() == IrErrorSeverity::Warning
-            })
+            .filter(|diagnostic| diagnostic.severity() == IrErrorSeverity::Warning)
             .count()
     }
 
@@ -1442,9 +1354,7 @@ impl DiagnosticReport {
     pub fn info_count(&self) -> usize {
         self.diagnostics
             .iter()
-            .filter(|diagnostic| {
-                diagnostic.severity() == IrErrorSeverity::Info
-            })
+            .filter(|diagnostic| diagnostic.severity() == IrErrorSeverity::Info)
             .count()
     }
 
@@ -1466,12 +1376,9 @@ impl DiagnosticReport {
     /// order.
     #[must_use]
     pub fn sorted(&self) -> Vec<&Diagnostic> {
-        let mut sorted: Vec<&Diagnostic> =
-            self.diagnostics.iter().collect();
+        let mut sorted: Vec<&Diagnostic> = self.diagnostics.iter().collect();
 
-        sorted.sort_by(|left, right| {
-            left.sort_key().cmp(&right.sort_key())
-        });
+        sorted.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
 
         sorted
     }
@@ -1481,9 +1388,7 @@ impl DiagnosticReport {
     pub fn sorted_owned(&self) -> Vec<Diagnostic> {
         let mut sorted = self.diagnostics.clone();
 
-        sorted.sort_by(|left, right| {
-            left.sort_key().cmp(&right.sort_key())
-        });
+        sorted.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
 
         sorted
     }
@@ -1574,8 +1479,7 @@ mod tests {
     fn qubit_location_uses_canonical_qubit_type() {
         let qubit = QubitId::new(7);
 
-        let location =
-            DiagnosticLocation::new().with_qubit(qubit);
+        let location = DiagnosticLocation::new().with_qubit(qubit);
 
         assert_eq!(location.qubit(), Some(qubit));
         assert!(!location.is_empty());
@@ -1593,14 +1497,8 @@ mod tests {
             DiagnosticLimits::production(),
         );
 
-        assert_eq!(
-            diagnostic.kind(),
-            IrErrorKind::Validation
-        );
-        assert_eq!(
-            diagnostic.severity(),
-            IrErrorSeverity::Error
-        );
+        assert_eq!(diagnostic.kind(), IrErrorKind::Validation);
+        assert_eq!(diagnostic.severity(), IrErrorSeverity::Error);
     }
 
     #[test]
@@ -1616,19 +1514,11 @@ mod tests {
             limits,
         );
 
-        assert!(diagnostic.add_related(
-            RelatedLocation::new(
-                DiagnosticLocation::new(),
-                "first",
-            ),
-        ));
+        assert!(diagnostic.add_related(RelatedLocation::new(DiagnosticLocation::new(), "first",),));
 
-        assert!(!diagnostic.add_related(
-            RelatedLocation::new(
-                DiagnosticLocation::new(),
-                "second",
-            ),
-        ));
+        assert!(
+            !diagnostic.add_related(RelatedLocation::new(DiagnosticLocation::new(), "second",),)
+        );
 
         assert!(diagnostic.related_truncated());
         assert_eq!(diagnostic.related().len(), 1);
@@ -1727,28 +1617,18 @@ mod tests {
             limits,
         );
 
-        early.set_location(
-            DiagnosticLocation::new().with_operation_index(1),
-        );
+        early.set_location(DiagnosticLocation::new().with_operation_index(1));
 
         let mut later = late;
-        later.set_location(
-            DiagnosticLocation::new().with_operation_index(2),
-        );
+        later.set_location(DiagnosticLocation::new().with_operation_index(2));
 
         report.push(later);
         report.push(early);
 
         let sorted = report.sorted();
 
-        assert_eq!(
-            sorted[0].message(),
-            "early"
-        );
-        assert_eq!(
-            sorted[1].message(),
-            "late"
-        );
+        assert_eq!(sorted[0].message(), "early");
+        assert_eq!(sorted[1].message(), "late");
     }
 
     #[test]

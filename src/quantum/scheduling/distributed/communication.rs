@@ -364,11 +364,7 @@ use std::fmt;
 
 use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 use crate::quantum::ir::model::distributed::{
-    ClassicalChannelId,
-    DistributedOperationId,
-    EntanglementResourceId,
-    LinkId,
-    NodeId,
+    ClassicalChannelId, DistributedOperationId, EntanglementResourceId, LinkId, NodeId,
 };
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::scheduling::types::{Duration, TimePoint};
@@ -628,10 +624,7 @@ pub struct CommunicationResourceRequirement {
 
 impl CommunicationResourceRequirement {
     /// Creates a resource requirement.
-    pub const fn new(
-        resource: ResourceId,
-        quantity: u128,
-    ) -> CommunicationResult<Self> {
+    pub const fn new(resource: ResourceId, quantity: u128) -> CommunicationResult<Self> {
         if quantity == 0 {
             return Err(CommunicationError::ZeroResourceQuantity { resource });
         }
@@ -868,10 +861,7 @@ impl CommunicationTiming {
 
     /// Creates timing with duration and latency.
     #[must_use]
-    pub const fn with_latency(
-        duration: Duration,
-        latency: Duration,
-    ) -> Self {
+    pub const fn with_latency(duration: Duration, latency: Duration) -> Self {
         Self {
             duration: Some(duration),
             latency: Some(latency),
@@ -895,12 +885,10 @@ impl CommunicationTiming {
     /// The operation duration and latency are added with checked arithmetic.
     pub const fn checked_total(self) -> CommunicationResult<Duration> {
         match (self.duration, self.latency) {
-            (Some(duration), Some(latency)) => {
-                match duration.checked_add(latency) {
-                    Some(total) => Ok(total),
-                    None => Err(CommunicationError::ArithmeticOverflow),
-                }
-            }
+            (Some(duration), Some(latency)) => match duration.checked_add(latency) {
+                Some(total) => Ok(total),
+                None => Err(CommunicationError::ArithmeticOverflow),
+            },
 
             (Some(duration), None) => Ok(duration),
 
@@ -1085,10 +1073,7 @@ impl CommunicationRequirement {
 
     /// Associates the communication with the source quantum IR operation.
     #[must_use]
-    pub const fn with_source_operation(
-        mut self,
-        operation: OperationId,
-    ) -> Self {
+    pub const fn with_source_operation(mut self, operation: OperationId) -> Self {
         self.source_operation = Some(operation);
         self
     }
@@ -1097,10 +1082,7 @@ impl CommunicationRequirement {
     ///
     /// Path selection remains the responsibility of routing/distributed
     /// planning.
-    pub fn with_path(
-        mut self,
-        path: CommunicationPath,
-    ) -> CommunicationResult<Self> {
+    pub fn with_path(mut self, path: CommunicationPath) -> CommunicationResult<Self> {
         if path.source() != self.source || path.destination() != self.destination {
             return Err(CommunicationError::PathEndpointMismatch {
                 expected_source: self.source,
@@ -1116,10 +1098,7 @@ impl CommunicationRequirement {
 
     /// Sets the communication payload.
     #[must_use]
-    pub fn with_payload(
-        mut self,
-        payload: CommunicationPayload,
-    ) -> Self {
+    pub fn with_payload(mut self, payload: CommunicationPayload) -> Self {
         self.payload = payload;
         self
     }
@@ -1151,19 +1130,13 @@ impl CommunicationRequirement {
 
     /// Adds a communication dependency.
     #[must_use]
-    pub fn with_dependency(
-        mut self,
-        dependency: CommunicationDependency,
-    ) -> Self {
+    pub fn with_dependency(mut self, dependency: CommunicationDependency) -> Self {
         self.dependencies.insert(dependency);
         self
     }
 
     /// Adds multiple communication dependencies.
-    pub fn with_dependencies<I>(
-        mut self,
-        dependencies: I,
-    ) -> Self
+    pub fn with_dependencies<I>(mut self, dependencies: I) -> Self
     where
         I: IntoIterator<Item = CommunicationDependency>,
     {
@@ -1173,40 +1146,27 @@ impl CommunicationRequirement {
 
     /// Sets communication timing.
     #[must_use]
-    pub const fn with_timing(
-        mut self,
-        timing: CommunicationTiming,
-    ) -> Self {
+    pub const fn with_timing(mut self, timing: CommunicationTiming) -> Self {
         self.timing = timing;
         self
     }
 
     /// Sets a legal communication start window.
-    pub fn with_window(
-        mut self,
-        window: CommunicationWindow,
-    ) -> CommunicationResult<Self> {
+    pub fn with_window(mut self, window: CommunicationWindow) -> CommunicationResult<Self> {
         self.window = Some(window);
         Ok(self)
     }
 
     /// Sets readiness state.
     #[must_use]
-    pub const fn with_readiness(
-        mut self,
-        readiness: CommunicationReadiness,
-    ) -> Self {
+    pub const fn with_readiness(mut self, readiness: CommunicationReadiness) -> Self {
         self.readiness = readiness;
         self
     }
 
     /// Adds deterministic metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.metadata.insert(key.into(), value.into());
         self
     }
@@ -1319,10 +1279,7 @@ impl CommunicationRequirement {
     /// Calculates the communication completion time for a supplied start.
     ///
     /// This does not reserve anything.
-    pub fn checked_finish(
-        &self,
-        start: TimePoint,
-    ) -> CommunicationResult<TimePoint> {
+    pub fn checked_finish(&self, start: TimePoint) -> CommunicationResult<TimePoint> {
         if let Some(window) = self.window {
             if !window.contains(start) {
                 return Err(CommunicationError::InvalidWindow {
@@ -1342,15 +1299,11 @@ impl CommunicationRequirement {
     /// Validates the complete declarative communication requirement.
     pub fn validate(&self) -> CommunicationResult<()> {
         if self.source == self.destination {
-            return Err(CommunicationError::SameEndpoint {
-                node: self.source,
-            });
+            return Err(CommunicationError::SameEndpoint { node: self.source });
         }
 
         if let Some(path) = &self.path {
-            if path.source() != self.source
-                || path.destination() != self.destination
-            {
+            if path.source() != self.source || path.destination() != self.destination {
                 return Err(CommunicationError::PathEndpointMismatch {
                     expected_source: self.source,
                     actual_source: path.source(),
@@ -1406,10 +1359,7 @@ impl CommunicationSet {
     /// Inserts a communication requirement.
     ///
     /// Duplicate distributed operation identities are rejected.
-    pub fn insert(
-        &mut self,
-        requirement: CommunicationRequirement,
-    ) -> CommunicationResult<()> {
+    pub fn insert(&mut self, requirement: CommunicationRequirement) -> CommunicationResult<()> {
         let operation = requirement.operation();
 
         if self.requirements.contains_key(&operation) {
@@ -1427,10 +1377,7 @@ impl CommunicationSet {
 
     /// Returns one communication requirement.
     #[must_use]
-    pub fn get(
-        &self,
-        operation: DistributedOperationId,
-    ) -> Option<&CommunicationRequirement> {
+    pub fn get(&self, operation: DistributedOperationId) -> Option<&CommunicationRequirement> {
         self.requirements.get(&operation)
     }
 
@@ -1456,10 +1403,7 @@ impl CommunicationSet {
 
     /// Returns whether the set contains an operation.
     #[must_use]
-    pub fn contains(
-        &self,
-        operation: DistributedOperationId,
-    ) -> bool {
+    pub fn contains(&self, operation: DistributedOperationId) -> bool {
         self.requirements.contains_key(&operation)
     }
 
@@ -1506,27 +1450,16 @@ mod tests {
 
     #[test]
     fn rejects_empty_path() {
-        let result = CommunicationPath::new(
-            NodeId::new(1),
-            NodeId::new(2),
-            Vec::new(),
-        );
+        let result = CommunicationPath::new(NodeId::new(1), NodeId::new(2), Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(CommunicationError::EmptyPath)
-        ));
+        assert!(matches!(result, Err(CommunicationError::EmptyPath)));
     }
 
     #[test]
     fn rejects_duplicate_path_link() {
         let link = LinkId::new(7);
 
-        let result = CommunicationPath::new(
-            NodeId::new(1),
-            NodeId::new(2),
-            vec![link, link],
-        );
+        let result = CommunicationPath::new(NodeId::new(1), NodeId::new(2), vec![link, link]);
 
         assert!(matches!(
             result,
@@ -1546,13 +1479,11 @@ mod tests {
         )
         .expect("valid communication requirement")
         .with_resource(
-            CommunicationResourceRequirement::new(resource, 2)
-                .expect("valid resource requirement"),
+            CommunicationResourceRequirement::new(resource, 2).expect("valid resource requirement"),
         )
         .expect("resource insertion")
         .with_resource(
-            CommunicationResourceRequirement::new(resource, 3)
-                .expect("valid resource requirement"),
+            CommunicationResourceRequirement::new(resource, 3).expect("valid resource requirement"),
         )
         .expect("resource insertion");
 
@@ -1561,11 +1492,8 @@ mod tests {
 
     #[test]
     fn communication_window_is_half_open_only_for_resource_intervals() {
-        let window = CommunicationWindow::new(
-            TimePoint::new(10),
-            Some(TimePoint::new(20)),
-        )
-        .expect("valid window");
+        let window = CommunicationWindow::new(TimePoint::new(10), Some(TimePoint::new(20)))
+            .expect("valid window");
 
         assert!(window.contains(TimePoint::new(10)));
         assert!(window.contains(TimePoint::new(20)));
@@ -1574,10 +1502,7 @@ mod tests {
 
     #[test]
     fn timing_uses_checked_arithmetic() {
-        let timing = CommunicationTiming::with_latency(
-            Duration::new(10),
-            Duration::new(5),
-        );
+        let timing = CommunicationTiming::with_latency(Duration::new(10), Duration::new(5));
 
         assert_eq!(
             timing.checked_total().expect("valid timing"),

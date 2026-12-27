@@ -253,27 +253,14 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadId,
-};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneration,
-    ApplicationGenerationRequest,
-    ApplicationGeneratorCapability,
-    ApplicationGeneratorDescriptor,
-    MAX_GENERATED_INSTANCES,
-    MAX_GENERATION_PARAMETERS,
-    MAX_GENERATION_TAGS,
-    MAX_INSTANCE_ID_BYTES,
+    circuit_application_descriptor, hybrid_application_descriptor, make_application_workload,
+    resource_estimation_descriptor, ApplicationBenchmarkGenerator, ApplicationGeneration,
+    ApplicationGenerationRequest, ApplicationGeneratorCapability, ApplicationGeneratorDescriptor,
+    MAX_GENERATED_INSTANCES, MAX_GENERATION_PARAMETERS, MAX_GENERATION_TAGS, MAX_INSTANCE_ID_BYTES,
     MAX_PROBLEM_SIZE,
-    circuit_application_descriptor,
-    hybrid_application_descriptor,
-    make_application_workload,
-    resource_estimation_descriptor,
 };
 
 // =============================================================================
@@ -567,11 +554,7 @@ impl CustomApplicationDefinition {
         let generator_id = generator_id.into();
         let generator_version = generator_version.into();
 
-        validate_identifier(
-            "application_id",
-            &application_id,
-            128,
-        )?;
+        validate_identifier("application_id", &application_id, 128)?;
 
         validate_bounded_text(
             "custom_application_name",
@@ -586,11 +569,7 @@ impl CustomApplicationDefinition {
             });
         }
 
-        validate_identifier(
-            "application_version",
-            &version,
-            64,
-        )?;
+        validate_identifier("application_version", &version, 64)?;
 
         validate_bounded_text(
             "custom_application_description",
@@ -598,28 +577,17 @@ impl CustomApplicationDefinition {
             MAX_CUSTOM_APPLICATION_DESCRIPTION_BYTES,
         )?;
 
-        validate_identifier(
-            "generator_id",
-            &generator_id,
-            128,
-        )?;
+        validate_identifier("generator_id", &generator_id, 128)?;
 
-        validate_identifier(
-            "generator_version",
-            &generator_version,
-            64,
-        )?;
+        validate_identifier("generator_version", &generator_version, 64)?;
 
         validate_problem_size(max_problem_size)?;
 
-        if verification == CustomApplicationVerification::None
-            && verification_id.is_some()
-        {
+        if verification == CustomApplicationVerification::None && verification_id.is_some() {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "verification".to_owned(),
                 second: "verification_id".to_owned(),
-                reason: "verification_id cannot be supplied when verification is none"
-                    .to_owned(),
+                reason: "verification_id cannot be supplied when verification is none".to_owned(),
             });
         }
 
@@ -650,10 +618,7 @@ impl CustomApplicationDefinition {
 
     /// Adds one capability.
     #[must_use]
-    pub fn with_capability(
-        mut self,
-        capability: ApplicationGeneratorCapability,
-    ) -> Self {
+    pub fn with_capability(mut self, capability: ApplicationGeneratorCapability) -> Self {
         if !self.capabilities.contains(&capability) {
             self.capabilities.push(capability);
             self.capabilities.sort_unstable();
@@ -664,10 +629,7 @@ impl CustomApplicationDefinition {
 
     /// Adds multiple capabilities.
     #[must_use]
-    pub fn with_capabilities<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn with_capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = ApplicationGeneratorCapability>,
     {
@@ -682,10 +644,7 @@ impl CustomApplicationDefinition {
     }
 
     /// Adds a custom tag.
-    pub fn with_tag(
-        mut self,
-        tag: CustomApplicationTag,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_tag(mut self, tag: CustomApplicationTag) -> BenchmarkResult<Self> {
         if self.tags.len() >= MAX_CUSTOM_APPLICATION_TAGS {
             return Err(BenchmarkError::ResourceLimitExceeded {
                 resource: "custom_application_tags".to_owned(),
@@ -703,10 +662,7 @@ impl CustomApplicationDefinition {
     }
 
     /// Adds multiple custom tags.
-    pub fn with_tags<I>(
-        mut self,
-        tags: I,
-    ) -> BenchmarkResult<Self>
+    pub fn with_tags<I>(mut self, tags: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = CustomApplicationTag>,
     {
@@ -745,8 +701,7 @@ impl CustomApplicationDefinition {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "verification".to_owned(),
                 second: "verification_id".to_owned(),
-                reason: "a verification identifier requires a verification model"
-                    .to_owned(),
+                reason: "a verification identifier requires a verification model".to_owned(),
             });
         }
 
@@ -834,20 +789,13 @@ impl CustomApplicationDefinition {
 
     /// Returns whether a capability is declared.
     #[must_use]
-    pub fn supports(
-        &self,
-        capability: ApplicationGeneratorCapability,
-    ) -> bool {
+    pub fn supports(&self, capability: ApplicationGeneratorCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 
     /// Validates the complete definition.
     pub fn validate(&self) -> BenchmarkResult<()> {
-        validate_identifier(
-            "application_id",
-            &self.application_id,
-            128,
-        )?;
+        validate_identifier("application_id", &self.application_id, 128)?;
 
         if self.name.trim().is_empty() {
             return Err(BenchmarkError::InvalidIdentifier {
@@ -862,11 +810,7 @@ impl CustomApplicationDefinition {
             MAX_CUSTOM_APPLICATION_NAME_BYTES,
         )?;
 
-        validate_identifier(
-            "application_version",
-            &self.version,
-            64,
-        )?;
+        validate_identifier("application_version", &self.version, 64)?;
 
         validate_bounded_text(
             "custom_application_description",
@@ -874,17 +818,9 @@ impl CustomApplicationDefinition {
             MAX_CUSTOM_APPLICATION_DESCRIPTION_BYTES,
         )?;
 
-        validate_identifier(
-            "generator_id",
-            &self.generator_id,
-            128,
-        )?;
+        validate_identifier("generator_id", &self.generator_id, 128)?;
 
-        validate_identifier(
-            "generator_version",
-            &self.generator_version,
-            64,
-        )?;
+        validate_identifier("generator_version", &self.generator_version, 64)?;
 
         validate_problem_size(self.max_problem_size)?;
 
@@ -905,9 +841,7 @@ impl CustomApplicationDefinition {
         }
 
         if self.execution_model.requires_circuit()
-            && !self.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit,
-            )
+            && !self.supports(ApplicationGeneratorCapability::GeneratesCircuit)
         {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "execution_model".to_owned(),
@@ -923,22 +857,17 @@ impl CustomApplicationDefinition {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "execution_model".to_owned(),
                 second: "capabilities".to_owned(),
-                reason: "hybrid applications must advertise hybrid capability"
-                    .to_owned(),
+                reason: "hybrid applications must advertise hybrid capability".to_owned(),
             });
         }
 
-        if self.execution_model
-            == CustomApplicationExecutionModel::NonCircuit
-            && self.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit,
-            )
+        if self.execution_model == CustomApplicationExecutionModel::NonCircuit
+            && self.supports(ApplicationGeneratorCapability::GeneratesCircuit)
         {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "execution_model".to_owned(),
                 second: "capabilities".to_owned(),
-                reason: "non-circuit applications cannot advertise generates_circuit"
-                    .to_owned(),
+                reason: "non-circuit applications cannot advertise generates_circuit".to_owned(),
             });
         }
 
@@ -948,8 +877,7 @@ impl CustomApplicationDefinition {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "verification".to_owned(),
                 second: "verification_id".to_owned(),
-                reason: "verification_id cannot be supplied without verification"
-                    .to_owned(),
+                reason: "verification_id cannot be supplied without verification".to_owned(),
             });
         }
 
@@ -991,11 +919,7 @@ impl CustomApplicationDefinition {
 /// workload against the request and definition.
 pub struct CustomApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     definition: CustomApplicationDefinition,
     descriptor: ApplicationGeneratorDescriptor,
@@ -1004,34 +928,21 @@ where
 
 impl<F> CustomApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     /// Creates a production custom application generator.
-    pub fn new(
-        definition: CustomApplicationDefinition,
-        generator: F,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(definition: CustomApplicationDefinition, generator: F) -> BenchmarkResult<Self> {
         definition.validate()?;
 
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                definition.generator_id().to_owned(),
-                definition.application_id().to_owned(),
-                definition.generator_version().to_owned(),
-                definition.description().to_owned(),
-            )?
-            .with_capabilities(
-                definition.capabilities().iter().copied(),
-            );
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            definition.generator_id().to_owned(),
+            definition.application_id().to_owned(),
+            definition.generator_version().to_owned(),
+            definition.description().to_owned(),
+        )?
+        .with_capabilities(definition.capabilities().iter().copied());
 
-        validate_descriptor_against_definition(
-            &descriptor,
-            &definition,
-        )?;
+        validate_descriptor_against_definition(&descriptor, &definition)?;
 
         Ok(Self {
             definition,
@@ -1070,56 +981,35 @@ where
     }
 }
 
-impl<F> ApplicationBenchmarkGenerator
-    for CustomApplicationGenerator<F>
+impl<F> ApplicationBenchmarkGenerator for CustomApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if request.application_id()
-            != self.definition.application_id()
-        {
+        if request.application_id() != self.definition.application_id() {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "request.application_id".to_owned(),
                 second: "definition.application_id".to_owned(),
-                reason: "custom application identifiers must match"
-                    .to_owned(),
+                reason: "custom application identifiers must match".to_owned(),
             });
         }
 
-        if request.problem_size()
-            > self.definition.max_problem_size()
-        {
+        if request.problem_size() > self.definition.max_problem_size() {
             return Err(BenchmarkError::InvalidRange {
                 field: "problem_size".to_owned(),
                 value: request.problem_size().to_string(),
                 minimum: Some("1".to_owned()),
-                maximum: Some(
-                    self.definition
-                        .max_problem_size()
-                        .to_string(),
-                ),
+                maximum: Some(self.definition.max_problem_size().to_string()),
             });
         }
 
-        if request.parameters().len()
-            > MAX_GENERATION_PARAMETERS
-        {
+        if request.parameters().len() > MAX_GENERATION_PARAMETERS {
             return Err(BenchmarkError::ResourceLimitExceeded {
                 resource: "application_parameters".to_owned(),
                 requested: request.parameters().len() as u64,
@@ -1138,11 +1028,7 @@ where
 
         let workload = (self.generator)(request)?;
 
-        validate_generated_workload(
-            &self.definition,
-            request,
-            &workload,
-        )?;
+        validate_generated_workload(&self.definition, request, &workload)?;
 
         Ok(workload)
     }
@@ -1174,16 +1060,9 @@ pub fn function_generator<F>(
     generator: F,
 ) -> BenchmarkResult<CustomApplicationGenerator<F>>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
-    CustomApplicationGenerator::new(
-        definition,
-        generator,
-    )
+    CustomApplicationGenerator::new(definition, generator)
 }
 
 // =============================================================================
@@ -1227,8 +1106,7 @@ pub fn circuit_definition(
     ]);
 
     if let Some(id) = verification_id {
-        definition =
-            definition.with_verification_id(id)?;
+        definition = definition.with_verification_id(id)?;
     }
 
     definition.validate()?;
@@ -1274,8 +1152,7 @@ pub fn hybrid_definition(
     ]);
 
     if let Some(id) = verification_id {
-        definition =
-            definition.with_verification_id(id)?;
+        definition = definition.with_verification_id(id)?;
     }
 
     definition.validate()?;
@@ -1318,8 +1195,7 @@ pub fn non_circuit_definition(
     ]);
 
     if let Some(id) = verification_id {
-        definition =
-            definition.with_verification_id(id)?;
+        definition = definition.with_verification_id(id)?;
     }
 
     definition.validate()?;
@@ -1374,11 +1250,7 @@ pub fn request_with_parameters(
         instance_id,
         problem_size,
         parameters,
-        super::super::generators::application::ApplicationGenerationMetadata::new(
-            seed,
-            0,
-            0,
-        ),
+        super::super::generators::application::ApplicationGenerationMetadata::new(seed, 0, 0),
     )
 }
 
@@ -1397,65 +1269,44 @@ fn validate_generated_workload(
     request: &ApplicationGenerationRequest,
     workload: &ApplicationWorkload,
 ) -> BenchmarkResult<()> {
-    if workload.application_id()
-        != definition.application_id()
-    {
+    if workload.application_id() != definition.application_id() {
         return Err(BenchmarkError::InvalidWorkload {
             workload: definition.application_id().to_owned(),
-            reason:
-                "custom generator returned a workload for a different application"
-                    .to_owned(),
+            reason: "custom generator returned a workload for a different application".to_owned(),
         });
     }
 
-    if workload.instance_id()
-        != request.instance_id()
-    {
+    if workload.instance_id() != request.instance_id() {
         return Err(BenchmarkError::InvalidWorkload {
             workload: definition.application_id().to_owned(),
-            reason:
-                "custom generator returned a workload for a different instance"
-                    .to_owned(),
+            reason: "custom generator returned a workload for a different instance".to_owned(),
         });
     }
 
-    if workload.problem_size()
-        != request.problem_size()
-    {
+    if workload.problem_size() != request.problem_size() {
         return Err(BenchmarkError::InvalidWorkload {
             workload: definition.application_id().to_owned(),
-            reason:
-                "custom generator returned a workload with a different problem size"
-                    .to_owned(),
+            reason: "custom generator returned a workload with a different problem size".to_owned(),
         });
     }
 
-    if workload.parameters()
-        != request.parameters()
-    {
+    if workload.parameters() != request.parameters() {
         return Err(BenchmarkError::InvalidWorkload {
             workload: definition.application_id().to_owned(),
-            reason:
-                "custom generator returned parameters different from the generation request"
-                    .to_owned(),
+            reason: "custom generator returned parameters different from the generation request"
+                .to_owned(),
         });
     }
 
     match definition.execution_model() {
-        CustomApplicationExecutionModel::Circuit
-        | CustomApplicationExecutionModel::Hybrid => {
-            if !definition.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit,
-            ) {
-                return Err(
-                    BenchmarkError::InconsistentConfiguration {
-                        first: "execution_model".to_owned(),
-                        second: "capabilities".to_owned(),
-                        reason:
-                            "circuit-capable custom applications must advertise generates_circuit"
-                                .to_owned(),
-                    },
-                );
+        CustomApplicationExecutionModel::Circuit | CustomApplicationExecutionModel::Hybrid => {
+            if !definition.supports(ApplicationGeneratorCapability::GeneratesCircuit) {
+                return Err(BenchmarkError::InconsistentConfiguration {
+                    first: "execution_model".to_owned(),
+                    second: "capabilities".to_owned(),
+                    reason: "circuit-capable custom applications must advertise generates_circuit"
+                        .to_owned(),
+                });
             }
 
             // Do not reject a missing circuit here.
@@ -1467,18 +1318,13 @@ fn validate_generated_workload(
         }
 
         CustomApplicationExecutionModel::NonCircuit => {
-            if definition.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit,
-            ) {
-                return Err(
-                    BenchmarkError::InconsistentConfiguration {
-                        first: "execution_model".to_owned(),
-                        second: "capabilities".to_owned(),
-                        reason:
-                            "non-circuit custom applications cannot advertise generates_circuit"
-                                .to_owned(),
-                    },
-                );
+            if definition.supports(ApplicationGeneratorCapability::GeneratesCircuit) {
+                return Err(BenchmarkError::InconsistentConfiguration {
+                    first: "execution_model".to_owned(),
+                    second: "capabilities".to_owned(),
+                    reason: "non-circuit custom applications cannot advertise generates_circuit"
+                        .to_owned(),
+                });
             }
         }
     }
@@ -1487,11 +1333,7 @@ fn validate_generated_workload(
 }
 
 /// Validates an ASCII machine-readable identifier.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.is_empty() {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
@@ -1518,10 +1360,7 @@ fn validate_identifier(
     }
 
     if !bytes.iter().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || *byte == b'_'
-            || *byte == b'-'
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'-'
     }) {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
@@ -1533,11 +1372,7 @@ fn validate_identifier(
 }
 
 /// Validates bounded descriptive text.
-fn validate_bounded_text(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_bounded_text(field: &'static str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.len() > maximum {
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
@@ -1551,9 +1386,7 @@ fn validate_bounded_text(
 }
 
 /// Validates a problem size.
-fn validate_problem_size(
-    problem_size: usize,
-) -> BenchmarkResult<()> {
+fn validate_problem_size(problem_size: usize) -> BenchmarkResult<()> {
     if problem_size == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "problem_size".to_owned(),
@@ -1580,20 +1413,17 @@ fn validate_descriptor_against_definition(
     descriptor: &ApplicationGeneratorDescriptor,
     definition: &CustomApplicationDefinition,
 ) -> BenchmarkResult<()> {
-    if descriptor.application_id()
-        != definition.application_id()
-    {
+    if descriptor.application_id() != definition.application_id() {
         return Err(BenchmarkError::InconsistentConfiguration {
             first: "descriptor.application_id".to_owned(),
             second: "definition.application_id".to_owned(),
-            reason: "custom application descriptor and definition must identify the same application"
-                .to_owned(),
+            reason:
+                "custom application descriptor and definition must identify the same application"
+                    .to_owned(),
         });
     }
 
-    if descriptor.generator_id()
-        != definition.generator_id()
-    {
+    if descriptor.generator_id() != definition.generator_id() {
         return Err(BenchmarkError::InconsistentConfiguration {
             first: "descriptor.generator_id".to_owned(),
             second: "definition.generator_id".to_owned(),
@@ -1602,14 +1432,11 @@ fn validate_descriptor_against_definition(
         });
     }
 
-    if descriptor.version()
-        != definition.generator_version()
-    {
+    if descriptor.version() != definition.generator_version() {
         return Err(BenchmarkError::InconsistentConfiguration {
             first: "descriptor.version".to_owned(),
             second: "definition.generator_version".to_owned(),
-            reason: "custom generator version must match its definition"
-                .to_owned(),
+            reason: "custom generator version must match its definition".to_owned(),
         });
     }
 
@@ -1657,8 +1484,7 @@ mod tests {
     }
 
     fn instance_id() -> WorkloadId {
-        WorkloadId::new("instance_0")
-            .expect("instance identifier must be valid")
+        WorkloadId::new("instance_0").expect("instance identifier must be valid")
     }
 
     #[test]
@@ -1670,27 +1496,16 @@ mod tests {
             CustomApplicationExecutionModel::Circuit
         );
 
-        assert!(
-            definition.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit
-            )
-        );
+        assert!(definition.supports(ApplicationGeneratorCapability::GeneratesCircuit));
 
-        assert!(
-            definition.supports(
-                ApplicationGeneratorCapability::Deterministic
-            )
-        );
+        assert!(definition.supports(ApplicationGeneratorCapability::Deterministic));
 
         assert_eq!(
             definition.verification(),
             CustomApplicationVerification::ClassicalReference
         );
 
-        assert_eq!(
-            definition.verification_id(),
-            Some("custom_reference_v1")
-        );
+        assert_eq!(definition.verification_id(), Some("custom_reference_v1"));
     }
 
     #[test]
@@ -1743,9 +1558,7 @@ mod tests {
             "1",
             16,
         )
-        .and_then(|definition| {
-            definition.with_verification_id("reference_v1")
-        });
+        .and_then(|definition| definition.with_verification_id("reference_v1"));
 
         assert!(result.is_err());
     }
@@ -1783,166 +1596,93 @@ mod tests {
             16,
         )
         .map(|definition| {
-            definition.with_capability(
-                ApplicationGeneratorCapability::GeneratesCircuit,
-            )
+            definition.with_capability(ApplicationGeneratorCapability::GeneratesCircuit)
         })
-        .and_then(|definition| {
-            definition.validate()
-        });
+        .and_then(|definition| definition.validate());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn custom_tag_is_bounded_and_machine_readable() {
-        assert!(
-            CustomApplicationTag::new("optimization")
-                .is_ok()
-        );
+        assert!(CustomApplicationTag::new("optimization").is_ok());
 
-        assert!(
-            CustomApplicationTag::new("optimization-v1")
-                .is_ok()
-        );
+        assert!(CustomApplicationTag::new("optimization-v1").is_ok());
 
-        assert!(
-            CustomApplicationTag::new("Optimization")
-                .is_err()
-        );
+        assert!(CustomApplicationTag::new("Optimization").is_err());
 
-        assert!(
-            CustomApplicationTag::new("")
-                .is_err()
-        );
+        assert!(CustomApplicationTag::new("").is_err());
     }
 
     #[test]
     fn request_uses_definition_application_id() {
         let definition = definition();
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
-        assert_eq!(
-            request.application_id(),
-            application_id()
-        );
+        assert_eq!(request.application_id(), application_id());
 
-        assert_eq!(
-            request.problem_size(),
-            8
-        );
+        assert_eq!(request.problem_size(), 8);
 
-        assert_eq!(
-            request.metadata().seed(),
-            42
-        );
+        assert_eq!(request.metadata().seed(), 42);
     }
 
     #[test]
     fn custom_generator_produces_canonical_workload() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition.clone(), |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
         let generated = generator
             .generate_custom(&request)
             .expect("generation must succeed");
 
-        assert_eq!(
-            generated.workload().application_id(),
-            application_id()
-        );
+        assert_eq!(generated.workload().application_id(), application_id());
 
-        assert_eq!(
-            generated.workload().problem_size(),
-            8
-        );
+        assert_eq!(generated.workload().problem_size(), 8);
 
-        assert_eq!(
-            generated.metadata().seed(),
-            42
-        );
+        assert_eq!(generated.metadata().seed(), 42);
     }
 
     #[test]
     fn generator_rejects_wrong_application() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                let wrong_request =
-                    ApplicationGenerationRequest::new(
-                        "another_application",
-                        request.instance_id().clone(),
-                        request.problem_size(),
-                        request.metadata().seed(),
-                    )?;
+        let generator = function_generator(definition.clone(), |request| {
+            let wrong_request = ApplicationGenerationRequest::new(
+                "another_application",
+                request.instance_id().clone(),
+                request.problem_size(),
+                request.metadata().seed(),
+            )?;
 
-                make_custom_application_workload(
-                    &wrong_request,
-                )
-            },
-        )
+            make_custom_application_workload(&wrong_request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
-        assert!(
-            generator.generate_custom(&request).is_err()
-        );
+        assert!(generator.generate_custom(&request).is_err());
     }
 
     #[test]
     fn generator_rejects_problem_size_above_definition_limit() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition.clone(), |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            65,
-            42,
-        )
-        .expect("request construction itself is valid");
+        let request = request(&definition, instance_id(), 65, 42)
+            .expect("request construction itself is valid");
 
-        assert!(
-            generator.generate_custom(&request).is_err()
-        );
+        assert!(generator.generate_custom(&request).is_err());
     }
 
     #[test]
@@ -1950,59 +1690,33 @@ mod tests {
         let definition = definition();
 
         let parameter =
-            ApplicationParameter::new(
-                "precision",
-                "0.001",
-            )
-            .expect("parameter must be valid");
+            ApplicationParameter::new("precision", "0.001").expect("parameter must be valid");
 
-        let request =
-            request_with_parameters(
-                &definition,
-                instance_id(),
-                8,
-                42,
-                vec![parameter],
-            )
+        let request = request_with_parameters(&definition, instance_id(), 8, 42, vec![parameter])
             .expect("request must be valid");
 
-        let generator = function_generator(
-            definition,
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition, |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
         let generated = generator
             .generate_custom(&request)
             .expect("generation must succeed");
 
-        assert_eq!(
-            generated.workload().parameters(),
-            request.parameters()
-        );
+        assert_eq!(generated.workload().parameters(), request.parameters());
     }
 
     #[test]
     fn batch_generation_is_bounded() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition.clone(), |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
         let generated = generator
             .generate_custom_batch(&request, 3)
@@ -2010,73 +1724,39 @@ mod tests {
 
         assert_eq!(generated.len(), 3);
 
-        assert_eq!(
-            generated[0].metadata().sequence_index(),
-            0
-        );
+        assert_eq!(generated[0].metadata().sequence_index(), 0);
 
-        assert_eq!(
-            generated[1].metadata().sequence_index(),
-            1
-        );
+        assert_eq!(generated[1].metadata().sequence_index(), 1);
 
-        assert_eq!(
-            generated[2].metadata().sequence_index(),
-            2
-        );
+        assert_eq!(generated[2].metadata().sequence_index(), 2);
     }
 
     #[test]
     fn batch_generation_rejects_zero() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition.clone(), |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
-        assert!(
-            generator
-                .generate_custom_batch(&request, 0)
-                .is_err()
-        );
+        assert!(generator.generate_custom_batch(&request, 0).is_err());
     }
 
     #[test]
     fn batch_generation_limit_is_not_silently_ignored() {
         let definition = definition();
 
-        let generator = function_generator(
-            definition.clone(),
-            |request| {
-                make_custom_application_workload(request)
-            },
-        )
+        let generator = function_generator(definition.clone(), |request| {
+            make_custom_application_workload(request)
+        })
         .expect("generator must be valid");
 
-        let request = request(
-            &definition,
-            instance_id(),
-            8,
-            42,
-        )
-        .expect("request must be valid");
+        let request = request(&definition, instance_id(), 8, 42).expect("request must be valid");
 
-        let result = generator.generate_custom_batch(
-            &request,
-            MAX_GENERATED_INSTANCES + 1,
-        );
+        let result = generator.generate_custom_batch(&request, MAX_GENERATED_INSTANCES + 1);
 
         assert!(result.is_err());
     }
@@ -2102,16 +1782,8 @@ mod tests {
             CustomApplicationExecutionModel::NonCircuit
         );
 
-        assert!(
-            definition.supports(
-                ApplicationGeneratorCapability::NonCircuit
-            )
-        );
+        assert!(definition.supports(ApplicationGeneratorCapability::NonCircuit));
 
-        assert!(
-            !definition.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit
-            )
-        );
+        assert!(!definition.supports(ApplicationGeneratorCapability::GeneratesCircuit));
     }
 }

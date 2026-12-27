@@ -8,21 +8,23 @@
 //!
 //! Architectural ownership:
 //!
-//!     quantum::resilience::model::health
-//!         |
-//!         | canonical health semantics
-//!         v
-//!     quantum::resilience::telemetry::health
-//!         |
-//!         +--> telemetry::collector
-//!         +--> telemetry::event
-//!         +--> telemetry::metric
-//!         +--> telemetry::trace
-//!         +--> detection
-//!         +--> diagnosis
-//!         +--> history
-//!         +--> verification::provenance
-//!         +--> telemetry::exporter
+//! ```text
+//! quantum::resilience::model::health
+//!     |
+//!     | canonical health semantics
+//!     v
+//! quantum::resilience::telemetry::health
+//!     |
+//!     +--> telemetry::collector
+//!     +--> telemetry::event
+//!     +--> telemetry::metric
+//!     +--> telemetry::trace
+//!     +--> detection
+//!     +--> diagnosis
+//!     +--> history
+//!     +--> verification::provenance
+//!     +--> telemetry::exporter
+//! ```
 //!
 //! This module records health observations. It does NOT:
 //!
@@ -46,19 +48,25 @@
 //!
 //! Resource identity comes from:
 //!
-//!     crate::quantum::resilience::model::resource::ResourceIdentity
+//! ```text
+//! crate::quantum::resilience::model::resource::ResourceIdentity
+//! ```
 //!
 //! and that model already uses the canonical IR identities:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Consequently this file MUST NOT introduce:
 //!
-//!     TelemetryQubitId
-//!     HealthQubitId
-//!     ObservationQubitId
-//!     ResilienceQubitId
+//! ```text
+//! TelemetryQubitId
+//! HealthQubitId
+//! ObservationQubitId
+//! ResilienceQubitId
+//! ```
 //!
 //! or any equivalent competing identity.
 //!
@@ -66,11 +74,15 @@
 //!
 //! The canonical health state is:
 //!
-//!     crate::quantum::resilience::model::health::HealthState
+//! ```text
+//! crate::quantum::resilience::model::health::HealthState
+//! ```
 //!
 //! The canonical condition category is:
 //!
-//!     crate::quantum::resilience::model::health::HealthConditionKind
+//! ```text
+//! crate::quantum::resilience::model::health::HealthConditionKind
+//! ```
 //!
 //! This module only observes and exposes those values.
 //!
@@ -90,10 +102,12 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_RESOURCES
-//!     MAX_HEALTH_OBSERVATIONS
-//!     MAX_DEVICES
+//! ```text
+//! MAX_QUBITS
+//! MAX_RESOURCES
+//! MAX_HEALTH_OBSERVATIONS
+//! MAX_DEVICES
+//! ```
 //!
 //! Concrete memory, retention, batching, sampling, and transport limits belong
 //! to the collector, policy, storage, exporter, or deployment configuration.
@@ -186,7 +200,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! This module intentionally does not depend on a serialization format.
 //!
@@ -504,17 +520,21 @@ impl fmt::Display for HealthSourceKind {
 ///
 /// A health observation is evidence:
 ///
-///     observation
-///         ↓
-///     detection / diagnosis / policy
-///         ↓
-///     possible decision
+/// ```text
+/// observation
+///     ↓
+/// detection / diagnosis / policy
+///     ↓
+/// possible decision
+/// ```
 ///
 /// not:
 ///
-///     observation
-///         ↓
-///     automatic action
+/// ```text
+/// observation
+///     ↓
+/// automatic action
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthObservation {
     observation_id: HealthObservationId,
@@ -832,7 +852,9 @@ impl HealthSnapshot {
     ///
     /// Important:
     ///
-    ///     UNKNOWN != UNAVAILABLE
+    /// ```text
+    /// UNKNOWN != UNAVAILABLE
+    /// ```
     ///
     /// Therefore unknown observations are not silently converted to
     /// unavailable.

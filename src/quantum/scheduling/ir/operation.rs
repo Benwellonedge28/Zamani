@@ -9,14 +9,18 @@
 //!
 //! This file answers:
 //!
-//!     "What information does the scheduler need in order to schedule one
-//!      already-defined quantum/hybrid operation?"
+//! ```text
+//! "What information does the scheduler need in order to schedule one
+//!  already-defined quantum/hybrid operation?"
+//! ```
 //!
 //! It does NOT redefine quantum semantics.
 //!
 //! The canonical semantic operation remains owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular, this file MUST NOT define another:
 //!
@@ -30,7 +34,9 @@
 //!
 //! The authoritative logical qubit identity is:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical placement remains a routing concern.
 //!
@@ -99,7 +105,9 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite scheduler ceiling.
+//! ```text
+//! no artificial finite scheduler ceiling.
+//! ```
 //!
 //! A concrete compilation remains bounded by available memory, time,
 //! address space, target resources, and explicit policy limits.

@@ -117,6 +117,7 @@ pub enum RoutingErrorSeverity {
 
 impl RoutingErrorSeverity {
     /// Returns whether this error represents an internal invariant failure.
+    #[must_use]
     pub const fn is_internal(self) -> bool {
         matches!(self, Self::Internal)
     }
@@ -257,6 +258,7 @@ pub struct RoutingErrorContext {
 
 impl RoutingErrorContext {
     /// Creates empty routing context.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             stage: None,
@@ -275,66 +277,79 @@ impl RoutingErrorContext {
         }
     }
 
-    pub fn with_stage(mut self, stage: RoutingStage) -> Self {
+    #[must_use]
+    pub const fn with_stage(mut self, stage: RoutingStage) -> Self {
         self.stage = Some(stage);
         self
     }
 
+    #[must_use]
     pub fn with_logical_qubit(mut self, qubit: impl Into<String>) -> Self {
         self.logical_qubit = Some(qubit.into());
         self
     }
 
+    #[must_use]
     pub fn with_second_logical_qubit(mut self, qubit: impl Into<String>) -> Self {
         self.second_logical_qubit = Some(qubit.into());
         self
     }
 
-    pub fn with_physical_qubit(mut self, qubit: usize) -> Self {
+    #[must_use]
+    pub const fn with_physical_qubit(mut self, qubit: usize) -> Self {
         self.physical_qubit = Some(qubit);
         self
     }
 
-    pub fn with_second_physical_qubit(mut self, qubit: usize) -> Self {
+    #[must_use]
+    pub const fn with_second_physical_qubit(mut self, qubit: usize) -> Self {
         self.second_physical_qubit = Some(qubit);
         self
     }
 
+    #[must_use]
     pub fn with_gate(mut self, gate: impl Into<String>) -> Self {
         self.gate = Some(gate.into());
         self
     }
 
-    pub fn with_operation_index(mut self, index: usize) -> Self {
+    #[must_use]
+    pub const fn with_operation_index(mut self, index: usize) -> Self {
         self.operation_index = Some(index);
         self
     }
 
+    #[must_use]
     pub fn with_algorithm(mut self, algorithm: impl Into<String>) -> Self {
         self.algorithm = Some(algorithm.into());
         self
     }
 
+    #[must_use]
     pub fn with_topology(mut self, topology: impl Into<String>) -> Self {
         self.topology = Some(topology.into());
         self
     }
 
-    pub fn with_logical_qubit_count(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_logical_qubit_count(mut self, count: usize) -> Self {
         self.logical_qubit_count = Some(count);
         self
     }
 
-    pub fn with_physical_qubit_count(mut self, count: usize) -> Self {
+    #[must_use]
+    pub const fn with_physical_qubit_count(mut self, count: usize) -> Self {
         self.physical_qubit_count = Some(count);
         self
     }
 
+    #[must_use]
     pub fn with_configuration_field(mut self, field: impl Into<String>) -> Self {
         self.configuration_field = Some(field.into());
         self
     }
 
+    #[must_use]
     pub fn with_detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(detail.into());
         self
@@ -1515,6 +1530,7 @@ pub enum RoutingErrorKind {
 
 impl RoutingErrorKind {
     /// Returns the broad routing stage associated with this error.
+    #[must_use]
     pub const fn stage(&self) -> RoutingStage {
         match self {
             Self::Topology(_) => RoutingStage::Topology,
@@ -1522,29 +1538,30 @@ impl RoutingErrorKind {
             Self::Layout(_) => RoutingStage::Layout,
             Self::Path(_) => RoutingStage::PathFinding,
             Self::Candidate(_) => RoutingStage::CandidateGeneration,
-            Self::Algorithm(_) => RoutingStage::Routing,
+            Self::Algorithm(_)
+            | Self::CostModel(_)
+            | Self::Resource(_)
+            | Self::InternalInvariant { .. } => RoutingStage::Routing,
             Self::Movement(_) => RoutingStage::Movement,
-            Self::Operation(_) => RoutingStage::InputValidation,
+            Self::Operation(_) | Self::InvalidInput { .. } | Self::Unsupported { .. } => {
+                RoutingStage::InputValidation
+            }
             Self::Configuration(_) => RoutingStage::Configuration,
-            Self::CostModel(_) => RoutingStage::Routing,
-            Self::Resource(_) => RoutingStage::Routing,
             Self::Verification(_) => RoutingStage::Verification,
             Self::Transaction(_) => RoutingStage::Transaction,
             Self::Integration(_) => RoutingStage::Transpilation,
-            Self::InvalidInput { .. } => RoutingStage::InputValidation,
-            Self::Unsupported { .. } => RoutingStage::InputValidation,
-            Self::InternalInvariant { .. } => RoutingStage::Routing,
         }
     }
 
     /// Returns the appropriate severity classification.
+    #[must_use]
     pub const fn severity(&self) -> RoutingErrorSeverity {
         match self {
-            Self::Algorithm(AlgorithmError::NoLegalMove { .. })
-            | Self::Algorithm(AlgorithmError::NoValidResult { .. })
+            Self::Algorithm(
+                AlgorithmError::NoLegalMove { .. } | AlgorithmError::NoValidResult { .. },
+            )
             | Self::Path(PathError::NoPath { .. })
-            | Self::Candidate(CandidateError::NoCandidate)
-            | Self::Candidate(CandidateError::EmptyCandidateSet) => {
+            | Self::Candidate(CandidateError::NoCandidate | CandidateError::EmptyCandidateSet) => {
                 RoutingErrorSeverity::Recoverable
             }
 
@@ -1559,6 +1576,7 @@ impl RoutingErrorKind {
     }
 
     /// Returns a stable machine-readable category name.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         match self {
             Self::Topology(_) => "routing.topology",
@@ -1639,7 +1657,8 @@ pub struct RoutingError {
 
 impl RoutingError {
     /// Creates a routing error without additional context.
-    pub fn new(kind: RoutingErrorKind) -> Self {
+    #[must_use]
+    pub const fn new(kind: RoutingErrorKind) -> Self {
         Self {
             kind,
             context: RoutingErrorContext::new(),
@@ -1647,31 +1666,37 @@ impl RoutingError {
     }
 
     /// Creates a routing error with diagnostic context.
-    pub fn with_context(kind: RoutingErrorKind, context: RoutingErrorContext) -> Self {
+    #[must_use]
+    pub const fn with_context(kind: RoutingErrorKind, context: RoutingErrorContext) -> Self {
         Self { kind, context }
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         self.kind.code()
     }
 
     /// Returns the routing stage associated with the error.
+    #[must_use]
     pub const fn stage(&self) -> RoutingStage {
         self.kind.stage()
     }
 
     /// Returns the error severity.
+    #[must_use]
     pub const fn severity(&self) -> RoutingErrorSeverity {
         self.kind.severity()
     }
 
     /// Returns true if this represents an internal invariant violation.
+    #[must_use]
     pub const fn is_internal(&self) -> bool {
         self.severity().is_internal()
     }
 
     /// Adds/replaces diagnostic context.
+    #[must_use]
     pub fn with_diagnostic_context(mut self, context: RoutingErrorContext) -> Self {
         self.context = context;
         self
@@ -1681,7 +1706,8 @@ impl RoutingError {
     // Topology constructors
     // -------------------------------------------------------------------------
 
-    pub fn empty_topology() -> Self {
+    #[must_use]
+    pub const fn empty_topology() -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::Empty))
     }
 
@@ -1691,33 +1717,38 @@ impl RoutingError {
         }))
     }
 
-    pub fn disconnected(from: usize, to: usize) -> Self {
+    #[must_use]
+    pub const fn disconnected(from: usize, to: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::Disconnected {
             from,
             to,
         }))
     }
 
-    pub fn missing_topology_vertex(qubit: usize) -> Self {
+    #[must_use]
+    pub const fn missing_topology_vertex(qubit: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::MissingVertex {
             qubit,
         }))
     }
 
-    pub fn duplicate_topology_edge(a: usize, b: usize) -> Self {
+    #[must_use]
+    pub const fn duplicate_topology_edge(a: usize, b: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::DuplicateEdge {
             a,
             b,
         }))
     }
 
-    pub fn self_loop(qubit: usize) -> Self {
+    #[must_use]
+    pub const fn self_loop(qubit: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::SelfLoop {
             qubit,
         }))
     }
 
-    pub fn asymmetric_topology_edge(from: usize, to: usize) -> Self {
+    #[must_use]
+    pub const fn asymmetric_topology_edge(from: usize, to: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(TopologyError::AsymmetricEdge {
             from,
             to,
@@ -1744,7 +1775,8 @@ impl RoutingError {
         ))
     }
 
-    pub fn qubit_unavailable(qubit: usize) -> Self {
+    #[must_use]
+    pub const fn qubit_unavailable(qubit: usize) -> Self {
         Self::new(RoutingErrorKind::Topology(
             TopologyError::QubitUnavailable { qubit },
         ))
@@ -1762,7 +1794,8 @@ impl RoutingError {
         ))
     }
 
-    pub fn physical_qubit_already_assigned(physical: usize) -> Self {
+    #[must_use]
+    pub const fn physical_qubit_already_assigned(physical: usize) -> Self {
         Self::new(RoutingErrorKind::Mapping(
             MappingError::PhysicalAlreadyAssigned { physical },
         ))
@@ -1776,7 +1809,8 @@ impl RoutingError {
         ))
     }
 
-    pub fn unknown_physical_qubit(physical: usize) -> Self {
+    #[must_use]
+    pub const fn unknown_physical_qubit(physical: usize) -> Self {
         Self::new(RoutingErrorKind::Mapping(
             MappingError::UnknownPhysicalQubit { physical },
         ))
@@ -1799,7 +1833,8 @@ impl RoutingError {
     // Layout constructors
     // -------------------------------------------------------------------------
 
-    pub fn insufficient_physical_qubits(required: usize, available: usize) -> Self {
+    #[must_use]
+    pub const fn insufficient_physical_qubits(required: usize, available: usize) -> Self {
         Self::new(RoutingErrorKind::Resource(
             ResourceError::InsufficientPhysicalQubits {
                 required,
@@ -1808,7 +1843,8 @@ impl RoutingError {
         ))
     }
 
-    pub fn no_valid_layout() -> Self {
+    #[must_use]
+    pub const fn no_valid_layout() -> Self {
         Self::new(RoutingErrorKind::Layout(LayoutError::NoValidLayout))
     }
 
@@ -1822,7 +1858,8 @@ impl RoutingError {
     // Path constructors
     // -------------------------------------------------------------------------
 
-    pub fn no_routing_path(from: usize, to: usize) -> Self {
+    #[must_use]
+    pub const fn no_routing_path(from: usize, to: usize) -> Self {
         Self::new(RoutingErrorKind::Path(PathError::NoPath { from, to }))
     }
 
@@ -1836,11 +1873,13 @@ impl RoutingError {
     // Candidate constructors
     // -------------------------------------------------------------------------
 
-    pub fn no_candidate() -> Self {
+    #[must_use]
+    pub const fn no_candidate() -> Self {
         Self::new(RoutingErrorKind::Candidate(CandidateError::NoCandidate))
     }
 
-    pub fn empty_candidate_set() -> Self {
+    #[must_use]
+    pub const fn empty_candidate_set() -> Self {
         Self::new(RoutingErrorKind::Candidate(
             CandidateError::EmptyCandidateSet,
         ))
@@ -1863,23 +1902,27 @@ impl RoutingError {
         }))
     }
 
-    pub fn routing_timeout() -> Self {
+    #[must_use]
+    pub const fn routing_timeout() -> Self {
         Self::new(RoutingErrorKind::Algorithm(AlgorithmError::Timeout))
     }
 
-    pub fn iteration_limit_exceeded(limit: usize) -> Self {
+    #[must_use]
+    pub const fn iteration_limit_exceeded(limit: usize) -> Self {
         Self::new(RoutingErrorKind::Resource(
             ResourceError::IterationLimitExceeded { limit },
         ))
     }
 
-    pub fn swap_limit_exceeded(limit: usize) -> Self {
+    #[must_use]
+    pub const fn swap_limit_exceeded(limit: usize) -> Self {
         Self::new(RoutingErrorKind::Resource(
             ResourceError::SwapLimitExceeded { limit },
         ))
     }
 
-    pub fn candidate_limit_exceeded(limit: usize) -> Self {
+    #[must_use]
+    pub const fn candidate_limit_exceeded(limit: usize) -> Self {
         Self::new(RoutingErrorKind::Resource(
             ResourceError::CandidateLimitExceeded { limit },
         ))
@@ -1925,7 +1968,8 @@ impl RoutingError {
     // Movement constructors
     // -------------------------------------------------------------------------
 
-    pub fn non_adjacent_movement(a: usize, b: usize) -> Self {
+    #[must_use]
+    pub const fn non_adjacent_movement(a: usize, b: usize) -> Self {
         Self::new(RoutingErrorKind::Movement(MovementError::NonAdjacent {
             a,
             b,
@@ -1992,7 +2036,8 @@ impl RoutingError {
         ))
     }
 
-    pub fn measurement_mismatch(operation_index: usize) -> Self {
+    #[must_use]
+    pub const fn measurement_mismatch(operation_index: usize) -> Self {
         Self::new(RoutingErrorKind::Verification(
             VerificationError::MeasurementMismatch { operation_index },
         ))

@@ -82,19 +82,25 @@
 //!
 //! A provenance record saying:
 //!
-//!     semantic verification = requested
+//! ```text
+//! semantic verification = requested
+//! ```
 //!
 //! does not prove semantic equivalence.
 //!
 //! A provenance record saying:
 //!
-//!     recovery = completed
+//! ```text
+//! recovery = completed
+//! ```
 //!
 //! does not prove that the recovered result is correct.
 //!
 //! A digest saying:
 //!
-//!     SHA-256 = <digest>
+//! ```text
+//! SHA-256 = <digest>
+//! ```
 //!
 //! does not prove that the producer of the digest was trustworthy.
 //!
@@ -134,8 +140,10 @@
 //!
 //! Logical and physical quantum resources use the canonical IR identities:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No resilience-local qubit identifier is introduced.
 //!
@@ -178,11 +186,15 @@
 //!
 //! The existing resilience verifier defines:
 //!
-//!     ProvenanceVerifier
+//! ```text
+//! ProvenanceVerifier
+//! ```
 //!
 //! with:
 //!
-//!     verify_provenance(&VerificationRequest)
+//! ```text
+//! verify_provenance(&VerificationRequest)
+//! ```
 //!
 //! This file implements that contract through [`DefaultProvenanceVerifier`].
 //!

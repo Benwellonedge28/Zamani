@@ -7,11 +7,15 @@
 //!
 //! This module defines the boundary between:
 //!
-//!     quantum::ir::scheduling
+//! ```text
+//! quantum::ir::scheduling
+//! ```
 //!
 //! and:
 //!
-//!     quantum::zqn
+//! ```text
+//! quantum::zqn
+//! ```
 //!
 //! Its responsibility is to expose physical-noise consequences of scheduling
 //! decisions to the canonical Zamani scheduler.
@@ -81,7 +85,9 @@
 //!
 //! The dependency direction is intentionally one-way:
 //!
-//!     scheduling -> ZQN integration contract
+//! ```text
+//! scheduling -> ZQN integration contract
+//! ```
 //!
 //! while ZQN does not invoke a scheduler implementation.
 //!
@@ -112,28 +118,38 @@
 //!
 //! Quantum-resource identity MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file never defines a second qubit identifier.
 //!
 //! Semantic operation identity MUST use:
 //!
-//!     crate::quantum::ir::identity::OperationId
+//! ```text
+//! crate::quantum::ir::identity::OperationId
+//! ```
 //!
 //! ZQN object identity uses:
 //!
-//!     crate::quantum::zqn::core::ids::NoiseModelId
+//! ```text
+//! crate::quantum::zqn::core::ids::NoiseModelId
+//! ```
 //!
 //! # Why this integration exists
 //!
 //! A normal scheduler generally asks:
 //!
-//!     "Can operation B start at time T?"
+//! ```text
+//! "Can operation B start at time T?"
+//! ```
 //!
 //! Noise-aware scheduling additionally needs to ask:
 //!
-//!     "What physical-noise consequence does starting B at time T have?"
+//! ```text
+//! "What physical-noise consequence does starting B at time T have?"
+//! ```
 //!
 //! This distinction is fundamental.
 //!
@@ -184,10 +200,12 @@
 //!
 //! There is no:
 //!
-//!     MAX_QUBITS
-//!     MAX_OPERATIONS
-//!     MAX_RESOURCES
-//!     MAX_SCHEDULE_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_OPERATIONS
+//! MAX_RESOURCES
+//! MAX_SCHEDULE_DEPTH
+//! ```
 //!
 //! in this file.
 //!
@@ -196,7 +214,9 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite machine-size ceiling in the semantic contract.
+//! ```text
+//! no artificial finite machine-size ceiling in the semantic contract.
+//! ```
 //!
 //! Actual execution remains constrained by available memory, compute,
 //! storage, target capabilities and explicit resource policies.
@@ -233,11 +253,15 @@
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! ZQN answers:
 //!
-//!     WHAT NOISE DOES THAT TIMING PRODUCE?
+//! ```text
+//! WHAT NOISE DOES THAT TIMING PRODUCE?
+//! ```
 //!
 //! The scheduler remains free to optimize additional objectives such as:
 //!
@@ -303,7 +327,9 @@
 //! A scheduling resource is represented using the canonical IR scheduling
 //! resource type:
 //!
-//!     crate::quantum::ir::scheduling::schedule::ScheduleResource
+//! ```text
+//! crate::quantum::ir::scheduling::schedule::ScheduleResource
+//! ```
 //!
 //! This means logical and physical qubits retain their distinct semantic
 //! identity.
@@ -312,9 +338,11 @@
 //!
 //! Timing uses the canonical IR types:
 //!
-//!     Duration
-//!     TimePoint
-//!     TimeInterval
+//! ```text
+//! Duration
+//! TimePoint
+//! TimeInterval
+//! ```
 //!
 //! No second ZQN time representation is introduced.
 //!
@@ -353,9 +381,11 @@
 //!
 //! Full physical realization belongs to:
 //!
-//!     zqn::simulation
-//!     zqn::runtime integration
-//!     hardware adapters
+//! ```text
+//! zqn::simulation
+//! zqn::runtime integration
+//! hardware adapters
+//! ```
 //!
 //! # Important distinction: estimate versus guarantee
 //!
@@ -372,7 +402,9 @@
 //!
 //! A model may explicitly return:
 //!
-//!     Precision::Unknown
+//! ```text
+//! Precision::Unknown
+//! ```
 //!
 //! or a bounded fallback estimate.
 //!

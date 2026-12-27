@@ -10,7 +10,9 @@
 //!
 //! A scheduling plugin is an in-process implementation of the canonical:
 //!
-//!     crate::quantum::scheduling::planners::planner::SchedulingPlanner
+//! ```text
+//! crate::quantum::scheduling::planners::planner::SchedulingPlanner
+//! ```
 //!
 //! Plugins may provide:
 //!
@@ -73,7 +75,9 @@
 //!
 //! The canonical behavioral interface is:
 //!
-//!     crate::quantum::scheduling::planners::planner::SchedulingPlanner
+//! ```text
+//! crate::quantum::scheduling::planners::planner::SchedulingPlanner
+//! ```
 //!
 //! This module deliberately does NOT introduce a competing scheduler trait.
 //!
@@ -188,8 +192,10 @@
 //! When scheduler plugins do require qubit identity, the authoritative types
 //! are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No scheduler plugin may define a replacement qubit identity.
 //!
@@ -216,15 +222,21 @@
 //!
 //! Routing answers:
 //!
-//!     WHERE?
+//! ```text
+//! WHERE?
+//! ```
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! Hardware answers:
 //!
-//!     CAN THIS TARGET EXECUTE IT?
+//! ```text
+//! CAN THIS TARGET EXECUTE IT?
+//! ```
 //!
 //! The plugin registry must not collapse these boundaries.
 //!

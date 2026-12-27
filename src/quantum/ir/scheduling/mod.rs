@@ -1240,6 +1240,18 @@ pub fn schedule_with_limits(
 // Test-only/reference invariants
 // =============================================================================
 
+/// src/quantum/ir/scheduling/dependency.rs.
+pub mod dependency;
+
+/// src/quantum/ir/scheduling/interval.rs.
+pub mod interval;
+
+/// `src/quantum/ir/scheduling/placement.rs`.
+pub mod placement;
+
+/// src/quantum/ir/scheduling/schedule.rs.
+pub mod schedule;
+
 #[cfg(test)]
 mod tests {
     use super::*;

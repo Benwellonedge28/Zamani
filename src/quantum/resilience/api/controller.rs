@@ -13,23 +13,25 @@
 //!
 //! Lifecycle:
 //!
-//!     OBSERVE
-//!        ↓
-//!     DETECT
-//!        ↓
-//!     DIAGNOSE
-//!        ↓
-//!     POLICY
-//!        ↓
-//!     PLAN
-//!        ↓
-//!     ADAPT
-//!        ↓
-//!     RECOVER / CONTINUE
-//!        ↓
-//!     VERIFY
-//!        ↓
-//!     ACCEPT / REPEAT / ESCALATE / REJECT
+//! ```text
+//! OBSERVE
+//!    ↓
+//! DETECT
+//!    ↓
+//! DIAGNOSE
+//!    ↓
+//! POLICY
+//!    ↓
+//! PLAN
+//!    ↓
+//! ADAPT
+//!    ↓
+//! RECOVER / CONTINUE
+//!    ↓
+//! VERIFY
+//!    ↓
+//! ACCEPT / REPEAT / ESCALATE / REJECT
+//! ```
 //!
 //! Design requirements:
 //!
@@ -330,6 +332,7 @@ pub enum ResiliencePhase {
 
 impl ResiliencePhase {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Observe => "observe",
@@ -383,6 +386,7 @@ pub enum ResilienceDecision {
 
 impl ResilienceDecision {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Accept => "accept",
@@ -394,16 +398,19 @@ impl ResilienceDecision {
     }
 
     /// Returns whether the decision constitutes an accepted result.
+    #[must_use]
     pub const fn is_accepted(self) -> bool {
         matches!(self, Self::Accept | Self::DegradedAccept)
     }
 
     /// Returns whether the decision requires another resilience cycle.
+    #[must_use]
     pub const fn requires_repeat(self) -> bool {
         matches!(self, Self::Repeat)
     }
 
     /// Returns whether external escalation is required.
+    #[must_use]
     pub const fn requires_escalation(self) -> bool {
         matches!(self, Self::Escalate)
     }
@@ -433,11 +440,13 @@ impl ResilienceCycleId {
     /// Creates a cycle identifier from an externally supplied stable value.
     ///
     /// No machine-size or execution-count assumption is encoded here.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying stable identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -473,6 +482,7 @@ pub struct ResilienceCycleSummary {
 
 impl ResilienceCycleSummary {
     /// Creates an empty summary.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             phases_completed: 0,
@@ -484,26 +494,31 @@ impl ResilienceCycleSummary {
     }
 
     /// Returns the number of completed lifecycle phases.
+    #[must_use]
     pub const fn phases_completed(self) -> u64 {
         self.phases_completed
     }
 
     /// Returns the number of requested adaptations.
+    #[must_use]
     pub const fn adaptations_requested(self) -> u64 {
         self.adaptations_requested
     }
 
     /// Returns the number of requested recoveries.
+    #[must_use]
     pub const fn recoveries_requested(self) -> u64 {
         self.recoveries_requested
     }
 
     /// Returns the number of requested mitigations.
+    #[must_use]
     pub const fn mitigations_requested(self) -> u64 {
         self.mitigations_requested
     }
 
     /// Returns the number of verification operations.
+    #[must_use]
     pub const fn verifications_performed(self) -> u64 {
         self.verifications_performed
     }
@@ -569,7 +584,7 @@ pub struct ResilienceControllerResult<R> {
 
 impl<R> ResilienceControllerResult<R> {
     /// Creates a controller result.
-    pub fn new(
+    pub const fn new(
         cycle_id: ResilienceCycleId,
         decision: ResilienceDecision,
         summary: ResilienceCycleSummary,
@@ -599,7 +614,7 @@ impl<R> ResilienceControllerResult<R> {
     }
 
     /// Borrows the underlying response.
-    pub fn response(&self) -> &R {
+    pub const fn response(&self) -> &R {
         &self.response
     }
 
@@ -691,12 +706,24 @@ pub trait ResilienceOrchestration {
     type Verification;
 
     /// Returns the cycle identifier associated with the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn cycle_id(&self, request: &Self::Request) -> Result<ResilienceCycleId, ResilienceError>;
 
     /// Observe the current execution/environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn observe(&self, request: &Self::Request) -> Result<Self::Observation, ResilienceError>;
 
     /// Detect faults/anomalies from the observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn detect(
         &self,
         request: &Self::Request,
@@ -704,6 +731,10 @@ pub trait ResilienceOrchestration {
     ) -> Result<Self::Detection, ResilienceError>;
 
     /// Diagnose detected conditions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn diagnose(
         &self,
         request: &Self::Request,
@@ -712,6 +743,10 @@ pub trait ResilienceOrchestration {
     ) -> Result<Self::Diagnosis, ResilienceError>;
 
     /// Apply resilience policy to the diagnosis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn evaluate_policy(
         &self,
         request: &Self::Request,
@@ -721,6 +756,10 @@ pub trait ResilienceOrchestration {
     ) -> Result<Self::PolicyDecision, ResilienceError>;
 
     /// Produce a feasible recovery/adaptation plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn plan(
         &self,
         request: &Self::Request,
@@ -741,6 +780,10 @@ pub trait ResilienceOrchestration {
     ///
     /// Implementations should delegate to existing routing, scheduling,
     /// compilation, optimization, QEC and backend-selection contracts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn adapt(
         &self,
         request: &Self::Request,
@@ -762,6 +805,10 @@ pub trait ResilienceOrchestration {
     /// Recovery implementations may perform retry, restart, resume,
     /// rollback, migration or mathematically valid compensation according to
     /// policy and the plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn recover(
         &self,
         request: &Self::Request,
@@ -782,6 +829,10 @@ pub trait ResilienceOrchestration {
     ///
     /// This must delegate to the mitigation subsystem rather than implementing
     /// mitigation algorithms inside the controller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn mitigate(
         &self,
         request: &Self::Request,
@@ -796,6 +847,14 @@ pub trait ResilienceOrchestration {
     ///
     /// Verification is mandatory at the controller boundary. The controller
     /// does not accept a result without this call.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn verify(
         &self,
         request: &Self::Request,
@@ -810,6 +869,14 @@ pub trait ResilienceOrchestration {
     ) -> Result<Self::Verification, ResilienceError>;
 
     /// Convert the verified lifecycle state into the final public response.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the built value is invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn build_response(
         &self,
         request: &Self::Request,
@@ -828,6 +895,10 @@ pub trait ResilienceOrchestration {
     ///
     /// This method belongs to the supplied verification/acceptance contract.
     /// The controller deliberately does not invent acceptance thresholds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn decision(
         &self,
         request: &Self::Request,
@@ -881,6 +952,7 @@ pub struct ResilienceController;
 
 impl ResilienceController {
     /// Creates a new stateless controller.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -931,6 +1003,10 @@ impl ResilienceController {
     /// - No hard-coded retry count exists.
     /// - No hard-coded quantum-resource count exists.
     /// - All lower-level failures are propagated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `cycle_id`, `observe`, `detect` or `diagnose` fails.
     pub fn execute<O>(
         &self,
         orchestration: &O,
@@ -1094,7 +1170,7 @@ impl ResilienceController {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -84,7 +84,9 @@
 //!
 //! Calibration estimates the conditional measurement channel:
 //!
-//!     P(measured | prepared)
+//! ```text
+//! P(measured | prepared)
+//! ```
 //!
 //! Benchmark observations describe the distribution produced by an actual
 //! circuit and its measurement process.
@@ -151,40 +153,26 @@ pub enum ReadoutError {
     EmptySamples,
 
     /// A probability is not finite or outside [0, 1].
-    InvalidProbability {
-        field: String,
-        value: f64,
-    },
+    InvalidProbability { field: String, value: f64 },
 
     /// Confidence level is invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// A shot count is invalid.
     InvalidShotCount,
 
     /// An observed count is greater than the number of shots.
-    CountExceedsShots {
-        count: u64,
-        shots: u64,
-    },
+    CountExceedsShots { count: u64, shots: u64 },
 
     /// The sum of supplied outcome counts does not equal the declared shot
     /// count.
-    ShotCountMismatch {
-        declared: u64,
-        observed: u64,
-    },
+    ShotCountMismatch { declared: u64, observed: u64 },
 
     /// A bitstring is empty.
     EmptyBitstring,
 
     /// A bitstring contains a non-binary character.
-    InvalidBitstring {
-        bitstring: String,
-        character: char,
-    },
+    InvalidBitstring { bitstring: String, character: char },
 
     /// Bitstrings in one result set do not have the same width.
     InconsistentBitstringWidth {
@@ -194,45 +182,28 @@ pub enum ReadoutError {
     },
 
     /// A requested qubit is outside the result width.
-    InvalidQubit {
-        qubit: usize,
-        qubit_count: usize,
-    },
+    InvalidQubit { qubit: usize, qubit_count: usize },
 
     /// Calibration data contains no useful measurements.
     UnmeasuredCalibration,
 
     /// The assignment matrix is invalid.
-    InvalidAssignmentMatrix {
-        message: String,
-    },
+    InvalidAssignmentMatrix { message: String },
 
     /// The assignment matrix cannot safely be inverted.
-    SingularAssignmentMatrix {
-        determinant: f64,
-    },
+    SingularAssignmentMatrix { determinant: f64 },
 
     /// Readout correction would be numerically unstable.
-    UnstableCorrection {
-        determinant: f64,
-        gain: f64,
-    },
+    UnstableCorrection { determinant: f64, gain: f64 },
 
     /// A corrected probability could not be represented as a probability.
-    InvalidCorrectedProbability {
-        value: f64,
-    },
+    InvalidCorrectedProbability { value: f64 },
 
     /// Two collections have incompatible dimensions.
-    DimensionMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    DimensionMismatch { expected: usize, actual: usize },
 
     /// A metric cannot be calculated because required information is absent.
-    InsufficientData {
-        message: String,
-    },
+    InsufficientData { message: String },
 }
 
 impl fmt::Display for ReadoutError {
@@ -243,11 +214,7 @@ impl fmt::Display for ReadoutError {
             }
 
             Self::InvalidProbability { field, value } => {
-                write!(
-                    formatter,
-                    "invalid probability for '{}': {}",
-                    field, value
-                )
+                write!(formatter, "invalid probability for '{}': {}", field, value)
             }
 
             Self::InvalidConfidenceLevel { value } => {
@@ -270,10 +237,7 @@ impl fmt::Display for ReadoutError {
                 )
             }
 
-            Self::ShotCountMismatch {
-                declared,
-                observed,
-            } => {
+            Self::ShotCountMismatch { declared, observed } => {
                 write!(
                     formatter,
                     "declared shot count {} does not match observed count total {}",
@@ -309,10 +273,7 @@ impl fmt::Display for ReadoutError {
                 )
             }
 
-            Self::InvalidQubit {
-                qubit,
-                qubit_count,
-            } => {
+            Self::InvalidQubit { qubit, qubit_count } => {
                 write!(
                     formatter,
                     "qubit {} is outside measurement range 0..{}",
@@ -341,10 +302,7 @@ impl fmt::Display for ReadoutError {
                 )
             }
 
-            Self::UnstableCorrection {
-                determinant,
-                gain,
-            } => {
+            Self::UnstableCorrection { determinant, gain } => {
                 write!(
                     formatter,
                     "readout correction is numerically unstable; \
@@ -480,18 +438,8 @@ pub struct AssignmentMatrix {
 
 impl AssignmentMatrix {
     /// Constructs and validates an assignment matrix.
-    pub fn new(
-        p00: f64,
-        p01: f64,
-        p10: f64,
-        p11: f64,
-    ) -> Result<Self, ReadoutError> {
-        let matrix = Self {
-            p00,
-            p01,
-            p10,
-            p11,
-        };
+    pub fn new(p00: f64, p01: f64, p10: f64, p11: f64) -> Result<Self, ReadoutError> {
+        let matrix = Self { p00, p01, p10, p11 };
 
         matrix.validate()?;
 
@@ -500,19 +448,11 @@ impl AssignmentMatrix {
 
     /// Constructs an assignment matrix from the two standard readout error
     /// probabilities.
-    pub fn from_error_rates(
-        p01: f64,
-        p10: f64,
-    ) -> Result<Self, ReadoutError> {
+    pub fn from_error_rates(p01: f64, p10: f64) -> Result<Self, ReadoutError> {
         validate_probability("p01", p01)?;
         validate_probability("p10", p10)?;
 
-        Self::new(
-            1.0 - p01,
-            p01,
-            p10,
-            1.0 - p10,
-        )
+        Self::new(1.0 - p01, p01, p10, 1.0 - p10)
     }
 
     /// Creates an ideal measurement channel.
@@ -532,9 +472,7 @@ impl AssignmentMatrix {
         validate_probability("p10", self.p10)?;
         validate_probability("p11", self.p11)?;
 
-        if !approximately_one(self.p00 + self.p01)
-            || !approximately_one(self.p10 + self.p11)
-        {
+        if !approximately_one(self.p00 + self.p01) || !approximately_one(self.p10 + self.p11) {
             return Err(ReadoutError::InvalidAssignmentMatrix {
                 message: "each conditional row must sum to one".to_string(),
             });
@@ -547,7 +485,9 @@ impl AssignmentMatrix {
     ///
     /// For a valid binary assignment matrix this is:
     ///
-    ///     p00 * p11 - p01 * p10
+    /// ```text
+    /// p00 * p11 - p01 * p10
+    /// ```
     pub fn determinant(self) -> f64 {
         self.p00 * self.p11 - self.p01 * self.p10
     }
@@ -599,27 +539,19 @@ impl AssignmentMatrix {
     ///
     /// - measured probability of zero
     /// - measured probability of one
-    pub fn apply(
-        self,
-        p_true_zero: f64,
-        p_true_one: f64,
-    ) -> Result<(f64, f64), ReadoutError> {
+    pub fn apply(self, p_true_zero: f64, p_true_one: f64) -> Result<(f64, f64), ReadoutError> {
         validate_probability("p_true_zero", p_true_zero)?;
         validate_probability("p_true_one", p_true_one)?;
 
         if !approximately_one(p_true_zero + p_true_one) {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "true-state probabilities must sum to one"
-                        .to_string(),
+                message: "true-state probabilities must sum to one".to_string(),
             });
         }
 
-        let measured_zero =
-            self.p00 * p_true_zero + self.p10 * p_true_one;
+        let measured_zero = self.p00 * p_true_zero + self.p10 * p_true_one;
 
-        let measured_one =
-            self.p01 * p_true_zero + self.p11 * p_true_one;
+        let measured_one = self.p01 * p_true_zero + self.p11 * p_true_one;
 
         validate_probability("measured_zero", measured_zero)?;
         validate_probability("measured_one", measured_one)?;
@@ -644,78 +576,54 @@ impl AssignmentMatrix {
 
         if !approximately_one(measured_zero + measured_one) {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "measured probabilities must sum to one"
-                        .to_string(),
+                message: "measured probabilities must sum to one".to_string(),
             });
         }
 
-        if !minimum_determinant.is_finite()
-            || minimum_determinant <= 0.0
-        {
+        if !minimum_determinant.is_finite() || minimum_determinant <= 0.0 {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "minimum determinant must be finite and positive"
-                        .to_string(),
+                message: "minimum determinant must be finite and positive".to_string(),
             });
         }
 
         if !maximum_gain.is_finite() || maximum_gain < 1.0 {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "maximum correction gain must be finite and at least one"
-                        .to_string(),
+                message: "maximum correction gain must be finite and at least one".to_string(),
             });
         }
 
         let determinant = self.determinant();
 
         if determinant.abs() < minimum_determinant {
-            return Err(ReadoutError::SingularAssignmentMatrix {
-                determinant,
-            });
+            return Err(ReadoutError::SingularAssignmentMatrix { determinant });
         }
 
         let gain = 1.0 / determinant.abs();
 
         if gain > maximum_gain {
-            return Err(ReadoutError::UnstableCorrection {
-                determinant,
-                gain,
-            });
+            return Err(ReadoutError::UnstableCorrection { determinant, gain });
         }
 
-        let true_zero =
-            (self.p11 * measured_zero - self.p10 * measured_one)
-                / determinant;
+        let true_zero = (self.p11 * measured_zero - self.p10 * measured_one) / determinant;
 
-        let true_one =
-            (-self.p01 * measured_zero + self.p00 * measured_one)
-                / determinant;
+        let true_one = (-self.p01 * measured_zero + self.p00 * measured_one) / determinant;
 
         // A physical probability cannot be negative or greater than one.
         //
         // Small excursions caused by floating-point arithmetic are clipped.
         // Large excursions are rejected because they indicate that the
         // measured distribution is incompatible with this calibration model.
-        let corrected_zero =
-            normalize_corrected_probability(true_zero)?;
+        let corrected_zero = normalize_corrected_probability(true_zero)?;
 
-        let corrected_one =
-            normalize_corrected_probability(true_one)?;
+        let corrected_one = normalize_corrected_probability(true_one)?;
 
         let total = corrected_zero + corrected_one;
 
         if !total.is_finite() || total <= 0.0 {
-            return Err(ReadoutError::InvalidCorrectedProbability {
-                value: total,
-            });
+            return Err(ReadoutError::InvalidCorrectedProbability { value: total });
         }
 
-        Ok((
-            corrected_zero / total,
-            corrected_one / total,
-        ))
+        Ok((corrected_zero / total, corrected_one / total))
     }
 }
 
@@ -760,8 +668,7 @@ impl CalibrationCounts {
 
     /// Total calibration shots.
     pub fn total_shots(self) -> u64 {
-        self.prepared_zero
-            .saturating_add(self.prepared_one)
+        self.prepared_zero.saturating_add(self.prepared_one)
     }
 
     /// Validates internal count consistency.
@@ -798,30 +705,20 @@ impl CalibrationCounts {
     /// Converts calibration counts into an assignment matrix.
     ///
     /// Both prepared states must have at least one calibration shot.
-    pub fn assignment_matrix(
-        self,
-    ) -> Result<AssignmentMatrix, ReadoutError> {
+    pub fn assignment_matrix(self) -> Result<AssignmentMatrix, ReadoutError> {
         self.validate()?;
 
         if self.prepared_zero == 0 || self.prepared_one == 0 {
             return Err(ReadoutError::UnmeasuredCalibration);
         }
 
-        let p00 =
-            self.measured_zero_from_zero as f64
-                / self.prepared_zero as f64;
+        let p00 = self.measured_zero_from_zero as f64 / self.prepared_zero as f64;
 
-        let p01 =
-            self.measured_one_from_zero as f64
-                / self.prepared_zero as f64;
+        let p01 = self.measured_one_from_zero as f64 / self.prepared_zero as f64;
 
-        let p10 =
-            self.measured_zero_from_one as f64
-                / self.prepared_one as f64;
+        let p10 = self.measured_zero_from_one as f64 / self.prepared_one as f64;
 
-        let p11 =
-            self.measured_one_from_one as f64
-                / self.prepared_one as f64;
+        let p11 = self.measured_one_from_one as f64 / self.prepared_one as f64;
 
         AssignmentMatrix::new(p00, p01, p10, p11)
     }
@@ -880,31 +777,25 @@ impl QubitReadoutMetrics {
 
         let matrix = counts.assignment_matrix()?;
 
-        let false_positive =
-            matrix.false_positive_rate();
+        let false_positive = matrix.false_positive_rate();
 
-        let false_negative =
-            matrix.false_negative_rate();
+        let false_negative = matrix.false_negative_rate();
 
-        let false_positive_success =
-            counts.measured_one_from_zero;
+        let false_positive_success = counts.measured_one_from_zero;
 
-        let false_negative_success =
-            counts.measured_zero_from_one;
+        let false_negative_success = counts.measured_zero_from_one;
 
-        let false_positive_confidence =
-            wilson_interval(
-                false_positive_success,
-                counts.prepared_zero,
-                confidence_level,
-            )?;
+        let false_positive_confidence = wilson_interval(
+            false_positive_success,
+            counts.prepared_zero,
+            confidence_level,
+        )?;
 
-        let false_negative_confidence =
-            wilson_interval(
-                false_negative_success,
-                counts.prepared_one,
-                confidence_level,
-            )?;
+        let false_negative_confidence = wilson_interval(
+            false_negative_success,
+            counts.prepared_one,
+            confidence_level,
+        )?;
 
         Ok(Self {
             qubit,
@@ -942,38 +833,17 @@ impl QubitReadoutMetrics {
             return Err(ReadoutError::UnmeasuredCalibration);
         }
 
-        let matrix = AssignmentMatrix::from_error_rates(
-            calibration.p01,
-            calibration.p10,
-        )?;
+        let matrix = AssignmentMatrix::from_error_rates(calibration.p01, calibration.p10)?;
 
         let total_shots = calibration.shots;
 
-        let fp_success =
-            rounded_probability_count(
-                calibration.p01,
-                total_shots,
-            );
+        let fp_success = rounded_probability_count(calibration.p01, total_shots);
 
-        let fn_success =
-            rounded_probability_count(
-                calibration.p10,
-                total_shots,
-            );
+        let fn_success = rounded_probability_count(calibration.p10, total_shots);
 
-        let false_positive_confidence =
-            wilson_interval(
-                fp_success,
-                total_shots,
-                confidence_level,
-            )?;
+        let false_positive_confidence = wilson_interval(fp_success, total_shots, confidence_level)?;
 
-        let false_negative_confidence =
-            wilson_interval(
-                fn_success,
-                total_shots,
-                confidence_level,
-            )?;
+        let false_negative_confidence = wilson_interval(fn_success, total_shots, confidence_level)?;
 
         Ok(Self {
             qubit,
@@ -1048,17 +918,10 @@ impl ReadoutCounts {
     }
 
     /// Inserts or replaces an outcome count.
-    pub fn insert(
-        &mut self,
-        bitstring: impl Into<String>,
-        count: u64,
-    ) -> Result<(), ReadoutError> {
+    pub fn insert(&mut self, bitstring: impl Into<String>, count: u64) -> Result<(), ReadoutError> {
         let bitstring = canonical_bitstring(&bitstring.into())?;
 
-        validate_bitstring_width(
-            &bitstring,
-            self.qubit_count,
-        )?;
+        validate_bitstring_width(&bitstring, self.qubit_count)?;
 
         self.counts.insert(bitstring, count);
 
@@ -1068,17 +931,10 @@ impl ReadoutCounts {
     }
 
     /// Adds shots to an outcome rather than replacing the existing count.
-    pub fn add(
-        &mut self,
-        bitstring: impl Into<String>,
-        count: u64,
-    ) -> Result<(), ReadoutError> {
+    pub fn add(&mut self, bitstring: impl Into<String>, count: u64) -> Result<(), ReadoutError> {
         let bitstring = canonical_bitstring(&bitstring.into())?;
 
-        validate_bitstring_width(
-            &bitstring,
-            self.qubit_count,
-        )?;
+        validate_bitstring_width(&bitstring, self.qubit_count)?;
 
         let entry = self.counts.entry(bitstring).or_insert(0);
 
@@ -1106,10 +962,7 @@ impl ReadoutCounts {
         let mut observed = 0u64;
 
         for (bitstring, count) in &self.counts {
-            validate_bitstring_width(
-                bitstring,
-                self.qubit_count,
-            )?;
+            validate_bitstring_width(bitstring, self.qubit_count)?;
 
             observed = observed
                 .checked_add(*count)
@@ -1134,21 +987,14 @@ impl ReadoutCounts {
     }
 
     /// Returns the probability of a particular bitstring.
-    pub fn probability(
-        &self,
-        bitstring: &str,
-    ) -> Result<f64, ReadoutError> {
+    pub fn probability(&self, bitstring: &str) -> Result<f64, ReadoutError> {
         self.validate()?;
 
         let bitstring = canonical_bitstring(bitstring)?;
 
-        validate_bitstring_width(
-            &bitstring,
-            self.qubit_count,
-        )?;
+        validate_bitstring_width(&bitstring, self.qubit_count)?;
 
-        let count =
-            self.counts.get(&bitstring).copied().unwrap_or(0);
+        let count = self.counts.get(&bitstring).copied().unwrap_or(0);
 
         Ok(count as f64 / self.shots as f64)
     }
@@ -1158,10 +1004,7 @@ impl ReadoutCounts {
     /// Qubit index 0 refers to the first character in the canonical
     /// bitstring. This convention is explicit to avoid silently importing
     /// backend-specific little-endian assumptions.
-    pub fn marginal_one_probability(
-        &self,
-        qubit: usize,
-    ) -> Result<f64, ReadoutError> {
+    pub fn marginal_one_probability(&self, qubit: usize) -> Result<f64, ReadoutError> {
         self.validate()?;
 
         if qubit >= self.qubit_count {
@@ -1188,18 +1031,13 @@ impl ReadoutCounts {
     }
 
     /// Returns all single-qubit marginal probabilities.
-    pub fn marginal_one_probabilities(
-        &self,
-    ) -> Result<Vec<f64>, ReadoutError> {
+    pub fn marginal_one_probabilities(&self) -> Result<Vec<f64>, ReadoutError> {
         self.validate()?;
 
-        let mut result =
-            Vec::with_capacity(self.qubit_count);
+        let mut result = Vec::with_capacity(self.qubit_count);
 
         for qubit in 0..self.qubit_count {
-            result.push(
-                self.marginal_one_probability(qubit)?,
-            );
+            result.push(self.marginal_one_probability(qubit)?);
         }
 
         Ok(result)
@@ -1207,11 +1045,7 @@ impl ReadoutCounts {
 
     /// Returns the number of shots associated with one qubit being measured
     /// in the requested state.
-    pub fn marginal_count(
-        &self,
-        qubit: usize,
-        state: u8,
-    ) -> Result<u64, ReadoutError> {
+    pub fn marginal_count(&self, qubit: usize, state: u8) -> Result<u64, ReadoutError> {
         self.validate()?;
 
         if qubit >= self.qubit_count {
@@ -1250,9 +1084,7 @@ impl ReadoutCounts {
         self.shots = self
             .counts
             .values()
-            .fold(0u64, |total, count| {
-                total.saturating_add(*count)
-            });
+            .fold(0u64, |total, count| total.saturating_add(*count));
     }
 }
 
@@ -1293,9 +1125,7 @@ pub struct ReadoutMetrics {
 
 impl ReadoutMetrics {
     /// Builds aggregate metrics from per-qubit results.
-    pub fn from_per_qubit(
-        metrics: Vec<QubitReadoutMetrics>,
-    ) -> Result<Self, ReadoutError> {
+    pub fn from_per_qubit(metrics: Vec<QubitReadoutMetrics>) -> Result<Self, ReadoutError> {
         if metrics.is_empty() {
             return Err(ReadoutError::EmptySamples);
         }
@@ -1314,9 +1144,7 @@ impl ReadoutMetrics {
                 .checked_add(
                     metric
                         .prepared_zero_shots
-                        .saturating_add(
-                            metric.prepared_one_shots,
-                        ),
+                        .saturating_add(metric.prepared_one_shots),
                 )
                 .ok_or(ReadoutError::ShotCountMismatch {
                     declared: u64::MAX,
@@ -1328,13 +1156,9 @@ impl ReadoutMetrics {
             fp_sum += metric.false_positive_rate;
             fn_sum += metric.false_negative_rate;
 
-            minimum_fidelity =
-                minimum_fidelity.min(
-                    metric.assignment_fidelity,
-                );
+            minimum_fidelity = minimum_fidelity.min(metric.assignment_fidelity);
 
-            maximum_error =
-                maximum_error.max(metric.average_error);
+            maximum_error = maximum_error.max(metric.average_error);
         }
 
         let count = metrics.len() as f64;
@@ -1362,9 +1186,7 @@ impl ReadoutMetrics {
     }
 
     /// Returns the qubit with the highest readout error.
-    pub fn highest_error_qubit(
-        &self,
-    ) -> Option<&QubitReadoutMetrics> {
+    pub fn highest_error_qubit(&self) -> Option<&QubitReadoutMetrics> {
         self.per_qubit.iter().max_by(|left, right| {
             left.average_error
                 .partial_cmp(&right.average_error)
@@ -1397,19 +1219,15 @@ impl Default for ReadoutAnalyzer {
     fn default() -> Self {
         Self {
             confidence_level: DEFAULT_CONFIDENCE_LEVEL,
-            minimum_correction_determinant:
-                DEFAULT_MIN_CORRECTION_DETERMINANT,
-            maximum_correction_gain:
-                DEFAULT_MAX_CORRECTION_GAIN,
+            minimum_correction_determinant: DEFAULT_MIN_CORRECTION_DETERMINANT,
+            maximum_correction_gain: DEFAULT_MAX_CORRECTION_GAIN,
         }
     }
 }
 
 impl ReadoutAnalyzer {
     /// Creates a validated analyzer.
-    pub fn new(
-        confidence_level: f64,
-    ) -> Result<Self, ReadoutError> {
+    pub fn new(confidence_level: f64) -> Result<Self, ReadoutError> {
         validate_confidence_level(confidence_level)?;
 
         Ok(Self {
@@ -1426,23 +1244,15 @@ impl ReadoutAnalyzer {
     ) -> Result<Self, ReadoutError> {
         validate_confidence_level(confidence_level)?;
 
-        if !minimum_correction_determinant.is_finite()
-            || minimum_correction_determinant <= 0.0
-        {
+        if !minimum_correction_determinant.is_finite() || minimum_correction_determinant <= 0.0 {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "minimum correction determinant must be finite and positive"
-                        .to_string(),
+                message: "minimum correction determinant must be finite and positive".to_string(),
             });
         }
 
-        if !maximum_correction_gain.is_finite()
-            || maximum_correction_gain < 1.0
-        {
+        if !maximum_correction_gain.is_finite() || maximum_correction_gain < 1.0 {
             return Err(ReadoutError::InvalidAssignmentMatrix {
-                message:
-                    "maximum correction gain must be finite and at least one"
-                        .to_string(),
+                message: "maximum correction gain must be finite and at least one".to_string(),
             });
         }
 
@@ -1459,11 +1269,7 @@ impl ReadoutAnalyzer {
         qubit: usize,
         counts: CalibrationCounts,
     ) -> Result<QubitReadoutMetrics, ReadoutError> {
-        QubitReadoutMetrics::from_counts(
-            qubit,
-            counts,
-            self.confidence_level,
-        )
+        QubitReadoutMetrics::from_counts(qubit, counts, self.confidence_level)
     }
 
     /// Analyzes multiple qubits.
@@ -1475,13 +1281,10 @@ impl ReadoutAnalyzer {
             return Err(ReadoutError::EmptySamples);
         }
 
-        let mut metrics =
-            Vec::with_capacity(calibrations.len());
+        let mut metrics = Vec::with_capacity(calibrations.len());
 
         for (qubit, counts) in calibrations {
-            metrics.push(
-                self.analyze_qubit(*qubit, *counts)?,
-            );
+            metrics.push(self.analyze_qubit(*qubit, *counts)?);
         }
 
         ReadoutMetrics::from_per_qubit(metrics)
@@ -1497,17 +1300,14 @@ impl ReadoutAnalyzer {
             return Err(ReadoutError::EmptySamples);
         }
 
-        let mut metrics =
-            Vec::with_capacity(calibrations.len());
+        let mut metrics = Vec::with_capacity(calibrations.len());
 
         for (qubit, calibration) in calibrations {
-            metrics.push(
-                QubitReadoutMetrics::from_hardware_calibration(
-                    *qubit,
-                    calibration,
-                    self.confidence_level,
-                )?,
-            );
+            metrics.push(QubitReadoutMetrics::from_hardware_calibration(
+                *qubit,
+                calibration,
+                self.confidence_level,
+            )?);
         }
 
         ReadoutMetrics::from_per_qubit(metrics)
@@ -1519,11 +1319,7 @@ impl ReadoutAnalyzer {
         successes: u64,
         samples: u64,
     ) -> Result<ConfidenceInterval, ReadoutError> {
-        wilson_interval(
-            successes,
-            samples,
-            self.confidence_level,
-        )
+        wilson_interval(successes, samples, self.confidence_level)
     }
 
     /// Applies single-qubit readout correction to a measured binary
@@ -1561,22 +1357,15 @@ impl ReadoutAnalyzer {
             });
         }
 
-        let mut corrected =
-            Vec::with_capacity(counts.qubit_count);
+        let mut corrected = Vec::with_capacity(counts.qubit_count);
 
         for qubit in 0..counts.qubit_count {
-            let measured_one =
-                counts.marginal_one_probability(qubit)?;
+            let measured_one = counts.marginal_one_probability(qubit)?;
 
-            let measured_zero =
-                1.0 - measured_one;
+            let measured_zero = 1.0 - measured_one;
 
             let (_, true_one) =
-                self.correct_binary_probability(
-                    matrices[qubit],
-                    measured_zero,
-                    measured_one,
-                )?;
+                self.correct_binary_probability(matrices[qubit], measured_zero, measured_one)?;
 
             corrected.push(true_one);
         }
@@ -1585,10 +1374,7 @@ impl ReadoutAnalyzer {
     }
 
     /// Calculates the uncorrected single-qubit marginals.
-    pub fn measured_marginals(
-        &self,
-        counts: &ReadoutCounts,
-    ) -> Result<Vec<f64>, ReadoutError> {
+    pub fn measured_marginals(&self, counts: &ReadoutCounts) -> Result<Vec<f64>, ReadoutError> {
         counts.marginal_one_probabilities()
     }
 }
@@ -1612,24 +1398,22 @@ pub fn calibration_counts(
     measured_one_from_one: u64,
 ) -> Result<CalibrationCounts, ReadoutError> {
     let result = CalibrationCounts {
-        prepared_zero:
-            measured_zero_from_zero
-                .checked_add(measured_one_from_zero)
-                .ok_or(ReadoutError::ShotCountMismatch {
-                    declared: u64::MAX,
-                    observed: u64::MAX,
-                })?,
+        prepared_zero: measured_zero_from_zero
+            .checked_add(measured_one_from_zero)
+            .ok_or(ReadoutError::ShotCountMismatch {
+                declared: u64::MAX,
+                observed: u64::MAX,
+            })?,
 
         measured_zero_from_zero,
         measured_one_from_zero,
 
-        prepared_one:
-            measured_zero_from_one
-                .checked_add(measured_one_from_one)
-                .ok_or(ReadoutError::ShotCountMismatch {
-                    declared: u64::MAX,
-                    observed: u64::MAX,
-                })?,
+        prepared_one: measured_zero_from_one
+            .checked_add(measured_one_from_one)
+            .ok_or(ReadoutError::ShotCountMismatch {
+                declared: u64::MAX,
+                observed: u64::MAX,
+            })?,
 
         measured_zero_from_one,
         measured_one_from_one,
@@ -1645,14 +1429,8 @@ pub fn calibration_counts(
 // =============================================================================
 
 /// Validates a probability.
-pub fn validate_probability(
-    field: &str,
-    value: f64,
-) -> Result<(), ReadoutError> {
-    if !value.is_finite()
-        || value < -PROBABILITY_EPSILON
-        || value > 1.0 + PROBABILITY_EPSILON
-    {
+pub fn validate_probability(field: &str, value: f64) -> Result<(), ReadoutError> {
+    if !value.is_finite() || value < -PROBABILITY_EPSILON || value > 1.0 + PROBABILITY_EPSILON {
         return Err(ReadoutError::InvalidProbability {
             field: field.to_string(),
             value,
@@ -1663,13 +1441,9 @@ pub fn validate_probability(
 }
 
 /// Validates a confidence level.
-pub fn validate_confidence_level(
-    value: f64,
-) -> Result<(), ReadoutError> {
+pub fn validate_confidence_level(value: f64) -> Result<(), ReadoutError> {
     if !value.is_finite() || !(0.0 < value && value < 1.0) {
-        return Err(ReadoutError::InvalidConfidenceLevel {
-            value,
-        });
+        return Err(ReadoutError::InvalidConfidenceLevel { value });
     }
 
     Ok(())
@@ -1697,45 +1471,26 @@ pub fn wilson_interval(
 
     validate_confidence_level(confidence_level)?;
 
-    let estimate =
-        successes as f64 / samples as f64;
+    let estimate = successes as f64 / samples as f64;
 
-    let z =
-        inverse_normal_cdf(
-            0.5 + confidence_level / 2.0,
-        );
+    let z = inverse_normal_cdf(0.5 + confidence_level / 2.0);
 
     let n = samples as f64;
     let z_squared = z * z;
 
-    let denominator =
-        1.0 + z_squared / n;
+    let denominator = 1.0 + z_squared / n;
 
-    let center =
-        (estimate + z_squared / (2.0 * n))
-            / denominator;
+    let center = (estimate + z_squared / (2.0 * n)) / denominator;
 
-    let variance_term =
-        estimate * (1.0 - estimate) / n
-            + z_squared / (4.0 * n * n);
+    let variance_term = estimate * (1.0 - estimate) / n + z_squared / (4.0 * n * n);
 
-    let margin =
-        z * variance_term.max(0.0).sqrt()
-            / denominator;
+    let margin = z * variance_term.max(0.0).sqrt() / denominator;
 
-    let lower =
-        (center - margin).clamp(0.0, 1.0);
+    let lower = (center - margin).clamp(0.0, 1.0);
 
-    let upper =
-        (center + margin).clamp(0.0, 1.0);
+    let upper = (center + margin).clamp(0.0, 1.0);
 
-    ConfidenceInterval::new(
-        estimate,
-        lower,
-        upper,
-        confidence_level,
-        samples,
-    )
+    ConfidenceInterval::new(estimate, lower, upper, confidence_level, samples)
 }
 
 // =============================================================================
@@ -1797,48 +1552,24 @@ fn inverse_normal_cdf(p: f64) -> f64 {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        return (((((C[0] * q + C[1]) * q + C[2]) * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q
-                + D[3])
-                * q
-                + 1.0);
+        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
     if p > HIGH {
-        let q =
-            (-2.0 * (1.0 - p).ln()).sqrt();
+        let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        return -(((((C[0] * q + C[1]) * q + C[2]) * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q
-                + D[3])
-                * q
-                + 1.0);
+        return -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
     let q = p - 0.5;
     let r = q * q;
 
-    (((((A[0] * r + A[1]) * r + A[2]) * r + A[3])
-        * r
-        + A[4])
-        * r
-        + A[5])
-        * q)
-        / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3])
-            * r
-            + B[4])
-            * r)
-            + 1.0)
+    let numerator = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q;
+    let denominator = ((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0;
+
+    numerator / denominator
 }
 
 // =============================================================================
@@ -1846,49 +1577,32 @@ fn inverse_normal_cdf(p: f64) -> f64 {
 // =============================================================================
 
 fn approximately_one(value: f64) -> bool {
-    value.is_finite()
-        && (value - 1.0).abs()
-            <= PROBABILITY_EPSILON
+    value.is_finite() && (value - 1.0).abs() <= PROBABILITY_EPSILON
 }
 
-fn normalize_corrected_probability(
-    value: f64,
-) -> Result<f64, ReadoutError> {
+fn normalize_corrected_probability(value: f64) -> Result<f64, ReadoutError> {
     if !value.is_finite() {
-        return Err(ReadoutError::InvalidCorrectedProbability {
-            value,
-        });
+        return Err(ReadoutError::InvalidCorrectedProbability { value });
     }
 
-    if value < -PROBABILITY_EPSILON
-        || value > 1.0 + PROBABILITY_EPSILON
-    {
-        return Err(ReadoutError::InvalidCorrectedProbability {
-            value,
-        });
+    if value < -PROBABILITY_EPSILON || value > 1.0 + PROBABILITY_EPSILON {
+        return Err(ReadoutError::InvalidCorrectedProbability { value });
     }
 
     Ok(value.clamp(0.0, 1.0))
 }
 
-fn rounded_probability_count(
-    probability: f64,
-    samples: u64,
-) -> u64 {
+fn rounded_probability_count(probability: f64, samples: u64) -> u64 {
     if samples == 0 {
         return 0;
     }
 
-    let value =
-        probability.clamp(0.0, 1.0)
-            * samples as f64;
+    let value = probability.clamp(0.0, 1.0) * samples as f64;
 
     value.round() as u64
 }
 
-fn canonical_bitstring(
-    bitstring: &str,
-) -> Result<String, ReadoutError> {
+fn canonical_bitstring(bitstring: &str) -> Result<String, ReadoutError> {
     let trimmed = bitstring.trim();
 
     if trimmed.is_empty() {
@@ -1907,10 +1621,7 @@ fn canonical_bitstring(
     Ok(trimmed.to_string())
 }
 
-fn validate_bitstring_width(
-    bitstring: &str,
-    expected: usize,
-) -> Result<(), ReadoutError> {
+fn validate_bitstring_width(bitstring: &str, expected: usize) -> Result<(), ReadoutError> {
     let actual = bitstring.len();
 
     if actual != expected {
@@ -1945,9 +1656,7 @@ mod tests {
 
     #[test]
     fn assignment_matrix_from_error_rates_is_correct() {
-        let matrix =
-            AssignmentMatrix::from_error_rates(0.1, 0.2)
-                .unwrap();
+        let matrix = AssignmentMatrix::from_error_rates(0.1, 0.2).unwrap();
 
         assert!((matrix.p00 - 0.9).abs() < 1.0e-12);
         assert!((matrix.p01 - 0.1).abs() < 1.0e-12);
@@ -1957,25 +1666,16 @@ mod tests {
 
     #[test]
     fn assignment_matrix_rejects_invalid_rows() {
-        let result =
-            AssignmentMatrix::new(
-                0.5,
-                0.5,
-                0.5,
-                0.6,
-            );
+        let result = AssignmentMatrix::new(0.5, 0.5, 0.5, 0.6);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn assignment_matrix_applies_channel() {
-        let matrix =
-            AssignmentMatrix::from_error_rates(0.1, 0.2)
-                .unwrap();
+        let matrix = AssignmentMatrix::from_error_rates(0.1, 0.2).unwrap();
 
-        let (zero, one) =
-            matrix.apply(0.25, 0.75).unwrap();
+        let (zero, one) = matrix.apply(0.25, 0.75).unwrap();
 
         assert!((zero + one - 1.0).abs() < 1.0e-12);
         assert!((zero - 0.175).abs() < 1.0e-12);
@@ -1986,8 +1686,8 @@ mod tests {
     fn ideal_assignment_matrix_does_not_change_distribution() {
         let matrix = AssignmentMatrix::ideal();
 
-        let corrected =
-            matrix.correct(
+        let corrected = matrix
+            .correct(
                 0.3,
                 0.7,
                 DEFAULT_MIN_CORRECTION_DETERMINANT,
@@ -2001,15 +1701,12 @@ mod tests {
 
     #[test]
     fn correction_recovers_known_distribution() {
-        let matrix =
-            AssignmentMatrix::from_error_rates(0.1, 0.2)
-                .unwrap();
+        let matrix = AssignmentMatrix::from_error_rates(0.1, 0.2).unwrap();
 
-        let measured =
-            matrix.apply(0.25, 0.75).unwrap();
+        let measured = matrix.apply(0.25, 0.75).unwrap();
 
-        let corrected =
-            matrix.correct(
+        let corrected = matrix
+            .correct(
                 measured.0,
                 measured.1,
                 DEFAULT_MIN_CORRECTION_DETERMINANT,
@@ -2017,33 +1714,21 @@ mod tests {
             )
             .unwrap();
 
-        assert!(
-            (corrected.0 - 0.25).abs() < 1.0e-10
-        );
+        assert!((corrected.0 - 0.25).abs() < 1.0e-10);
 
-        assert!(
-            (corrected.1 - 0.75).abs() < 1.0e-10
-        );
+        assert!((corrected.1 - 0.75).abs() < 1.0e-10);
     }
 
     #[test]
     fn singular_correction_is_rejected() {
-        let matrix =
-            AssignmentMatrix::new(
-                0.5,
-                0.5,
-                0.5,
-                0.5,
-            )
-            .unwrap();
+        let matrix = AssignmentMatrix::new(0.5, 0.5, 0.5, 0.5).unwrap();
 
-        let result =
-            matrix.correct(
-                0.5,
-                0.5,
-                DEFAULT_MIN_CORRECTION_DETERMINANT,
-                DEFAULT_MAX_CORRECTION_GAIN,
-            );
+        let result = matrix.correct(
+            0.5,
+            0.5,
+            DEFAULT_MIN_CORRECTION_DETERMINANT,
+            DEFAULT_MAX_CORRECTION_GAIN,
+        );
 
         assert!(matches!(
             result,
@@ -2053,17 +1738,9 @@ mod tests {
 
     #[test]
     fn calibration_counts_generate_assignment_matrix() {
-        let counts =
-            calibration_counts(
-                900,
-                100,
-                200,
-                800,
-            )
-            .unwrap();
+        let counts = calibration_counts(900, 100, 200, 800).unwrap();
 
-        let matrix =
-            counts.assignment_matrix().unwrap();
+        let matrix = counts.assignment_matrix().unwrap();
 
         assert!((matrix.p00 - 0.9).abs() < 1.0e-12);
         assert!((matrix.p01 - 0.1).abs() < 1.0e-12);
@@ -2087,13 +1764,7 @@ mod tests {
 
     #[test]
     fn wilson_interval_is_bounded() {
-        let interval =
-            wilson_interval(
-                50,
-                100,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .unwrap();
+        let interval = wilson_interval(50, 100, DEFAULT_CONFIDENCE_LEVEL).unwrap();
 
         assert!(interval.lower >= 0.0);
         assert!(interval.upper <= 1.0);
@@ -2103,8 +1774,7 @@ mod tests {
 
     #[test]
     fn readout_counts_validate_and_calculate_marginal() {
-        let mut counts =
-            ReadoutCounts::new(2).unwrap();
+        let mut counts = ReadoutCounts::new(2).unwrap();
 
         counts.add("00", 25).unwrap();
         counts.add("01", 25).unwrap();
@@ -2113,13 +1783,9 @@ mod tests {
 
         assert_eq!(counts.shots, 100);
 
-        let q0 =
-            counts.marginal_one_probability(0)
-                .unwrap();
+        let q0 = counts.marginal_one_probability(0).unwrap();
 
-        let q1 =
-            counts.marginal_one_probability(1)
-                .unwrap();
+        let q1 = counts.marginal_one_probability(1).unwrap();
 
         assert!((q0 - 0.5).abs() < 1.0e-12);
         assert!((q1 - 0.5).abs() < 1.0e-12);
@@ -2127,128 +1793,71 @@ mod tests {
 
     #[test]
     fn readout_counts_reject_invalid_bitstrings() {
-        let mut counts =
-            ReadoutCounts::new(2).unwrap();
+        let mut counts = ReadoutCounts::new(2).unwrap();
 
-        assert!(
-            counts.add("0x", 1).is_err()
-        );
+        assert!(counts.add("0x", 1).is_err());
     }
 
     #[test]
     fn readout_counts_reject_wrong_width() {
-        let mut counts =
-            ReadoutCounts::new(2).unwrap();
+        let mut counts = ReadoutCounts::new(2).unwrap();
 
-        assert!(
-            counts.add("0", 1).is_err()
-        );
+        assert!(counts.add("0", 1).is_err());
 
-        assert!(
-            counts.add("000", 1).is_err()
-        );
+        assert!(counts.add("000", 1).is_err());
     }
 
     #[test]
     fn qubit_metrics_are_correct() {
-        let counts =
-            calibration_counts(
-                950,
-                50,
-                100,
-                900,
-            )
-            .unwrap();
+        let counts = calibration_counts(950, 50, 100, 900).unwrap();
 
         let metrics =
-            QubitReadoutMetrics::from_counts(
-                3,
-                counts,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .unwrap();
+            QubitReadoutMetrics::from_counts(3, counts, DEFAULT_CONFIDENCE_LEVEL).unwrap();
 
         assert_eq!(metrics.qubit, 3);
-        assert!(
-            (metrics.assignment_fidelity - 0.925).abs()
-                < 1.0e-12
-        );
-        assert!(
-            (metrics.average_error - 0.075).abs()
-                < 1.0e-12
-        );
+        assert!((metrics.assignment_fidelity - 0.925).abs() < 1.0e-12);
+        assert!((metrics.average_error - 0.075).abs() < 1.0e-12);
     }
 
     #[test]
     fn aggregate_metrics_find_worst_qubit() {
-        let first =
-            QubitReadoutMetrics::from_counts(
-                0,
-                calibration_counts(
-                    990,
-                    10,
-                    20,
-                    980,
-                )
-                .unwrap(),
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .unwrap();
+        let first = QubitReadoutMetrics::from_counts(
+            0,
+            calibration_counts(990, 10, 20, 980).unwrap(),
+            DEFAULT_CONFIDENCE_LEVEL,
+        )
+        .unwrap();
 
-        let second =
-            QubitReadoutMetrics::from_counts(
-                1,
-                calibration_counts(
-                    900,
-                    100,
-                    200,
-                    800,
-                )
-                .unwrap(),
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .unwrap();
+        let second = QubitReadoutMetrics::from_counts(
+            1,
+            calibration_counts(900, 100, 200, 800).unwrap(),
+            DEFAULT_CONFIDENCE_LEVEL,
+        )
+        .unwrap();
 
-        let aggregate =
-            ReadoutMetrics::from_per_qubit(
-                vec![first, second],
-            )
-            .unwrap();
+        let aggregate = ReadoutMetrics::from_per_qubit(vec![first, second]).unwrap();
 
-        assert_eq!(
-            aggregate.worst_qubit().unwrap().qubit,
-            1
-        );
+        assert_eq!(aggregate.worst_qubit().unwrap().qubit, 1);
 
-        assert_eq!(
-            aggregate.highest_error_qubit().unwrap().qubit,
-            1
-        );
+        assert_eq!(aggregate.highest_error_qubit().unwrap().qubit, 1);
     }
 
     #[test]
     fn analyzer_corrects_marginals() {
-        let mut counts =
-            ReadoutCounts::new(2).unwrap();
+        let mut counts = ReadoutCounts::new(2).unwrap();
 
         counts.add("00", 20).unwrap();
         counts.add("01", 30).unwrap();
         counts.add("10", 20).unwrap();
         counts.add("11", 30).unwrap();
 
-        let matrix =
-            AssignmentMatrix::ideal();
+        let matrix = AssignmentMatrix::ideal();
 
-        let analyzer =
-            ReadoutAnalyzer::default();
+        let analyzer = ReadoutAnalyzer::default();
 
-        let corrected =
-            analyzer
-                .correct_marginals(
-                    &counts,
-                    &[matrix, matrix],
-                )
-                .unwrap();
+        let corrected = analyzer
+            .correct_marginals(&counts, &[matrix, matrix])
+            .unwrap();
 
         assert!((corrected[0] - 0.5).abs() < 1.0e-12);
         assert!((corrected[1] - 0.6).abs() < 1.0e-12);
@@ -2256,66 +1865,42 @@ mod tests {
 
     #[test]
     fn hardware_calibration_is_supported() {
-        let calibration =
-            ReadoutCalibration::new(
-                0.05,
-                0.10,
-                1000,
-            )
-            .unwrap();
+        let calibration = ReadoutCalibration::new(0.05, 0.10, 1000).unwrap();
 
-        let metrics =
-            QubitReadoutMetrics::from_hardware_calibration(
-                2,
-                &calibration,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .unwrap();
+        let metrics = QubitReadoutMetrics::from_hardware_calibration(
+            2,
+            &calibration,
+            DEFAULT_CONFIDENCE_LEVEL,
+        )
+        .unwrap();
 
         assert_eq!(metrics.qubit, 2);
-        assert!(
-            (metrics.false_positive_rate - 0.05).abs()
-                < 1.0e-12
-        );
-        assert!(
-            (metrics.false_negative_rate - 0.10).abs()
-                < 1.0e-12
-        );
+        assert!((metrics.false_positive_rate - 0.05).abs() < 1.0e-12);
+        assert!((metrics.false_negative_rate - 0.10).abs() < 1.0e-12);
     }
 
     #[test]
     fn analyzer_rejects_empty_hardware_calibration() {
-        let calibration =
-            ReadoutCalibration::default();
+        let calibration = ReadoutCalibration::default();
 
-        let result =
-            QubitReadoutMetrics::from_hardware_calibration(
-                0,
-                &calibration,
-                DEFAULT_CONFIDENCE_LEVEL,
-            );
+        let result = QubitReadoutMetrics::from_hardware_calibration(
+            0,
+            &calibration,
+            DEFAULT_CONFIDENCE_LEVEL,
+        );
 
-        assert!(matches!(
-            result,
-            Err(ReadoutError::UnmeasuredCalibration)
-        ));
+        assert!(matches!(result, Err(ReadoutError::UnmeasuredCalibration)));
     }
 
     #[test]
     fn analyzer_rejects_dimension_mismatch() {
-        let mut counts =
-            ReadoutCounts::new(2).unwrap();
+        let mut counts = ReadoutCounts::new(2).unwrap();
 
         counts.add("00", 100).unwrap();
 
-        let analyzer =
-            ReadoutAnalyzer::default();
+        let analyzer = ReadoutAnalyzer::default();
 
-        let result =
-            analyzer.correct_marginals(
-                &counts,
-                &[AssignmentMatrix::ideal()],
-            );
+        let result = analyzer.correct_marginals(&counts, &[AssignmentMatrix::ideal()]);
 
         assert!(matches!(
             result,
@@ -2328,44 +1913,22 @@ mod tests {
 
     #[test]
     fn confidence_interval_rejects_invalid_counts() {
-        assert!(
-            wilson_interval(
-                101,
-                100,
-                DEFAULT_CONFIDENCE_LEVEL
-            )
-            .is_err()
-        );
+        assert!(wilson_interval(101, 100, DEFAULT_CONFIDENCE_LEVEL).is_err());
     }
 
     #[test]
     fn confidence_interval_rejects_zero_samples() {
-        assert!(
-            wilson_interval(
-                0,
-                0,
-                DEFAULT_CONFIDENCE_LEVEL
-            )
-            .is_err()
-        );
+        assert!(wilson_interval(0, 0, DEFAULT_CONFIDENCE_LEVEL).is_err());
     }
 
     #[test]
     fn confidence_level_is_validated() {
-        assert!(
-            validate_confidence_level(0.95).is_ok()
-        );
+        assert!(validate_confidence_level(0.95).is_ok());
 
-        assert!(
-            validate_confidence_level(0.0).is_err()
-        );
+        assert!(validate_confidence_level(0.0).is_err());
 
-        assert!(
-            validate_confidence_level(1.0).is_err()
-        );
+        assert!(validate_confidence_level(1.0).is_err());
 
-        assert!(
-            validate_confidence_level(f64::NAN).is_err()
-        );
+        assert!(validate_confidence_level(f64::NAN).is_err());
     }
 }

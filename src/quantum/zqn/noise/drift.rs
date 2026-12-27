@@ -285,8 +285,6 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use core::fmt;
-
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 use super::temporal::{TemporalNoiseError, TemporalNoiseResult, Time};
@@ -295,7 +293,7 @@ use super::temporal::{TemporalNoiseError, TemporalNoiseResult, Time};
 // Validation helpers
 // =============================================================================
 
-fn finite(field: &'static str, value: f64) -> TemporalNoiseResult<f64> {
+const fn finite(field: &'static str, value: f64) -> TemporalNoiseResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -323,7 +321,7 @@ fn positive_rate(field: &'static str, value: f64) -> TemporalNoiseResult<f64> {
     Ok(value)
 }
 
-fn finite_result(operation: &'static str, value: f64) -> TemporalNoiseResult<f64> {
+const fn finite_result(operation: &'static str, value: f64) -> TemporalNoiseResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -363,6 +361,10 @@ pub enum DriftScope {
 
 impl DriftScope {
     /// Creates a named resource scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required.
     pub fn named_resource<S: Into<String>>(name: S) -> TemporalNoiseResult<Self> {
         let name = name.into();
 
@@ -415,6 +417,10 @@ pub struct ValidityInterval {
 
 impl ValidityInterval {
     /// Creates a validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: an interval's end precedes its start; or when `finite` fails.
     pub fn new(start_seconds: f64, end_seconds: f64) -> TemporalNoiseResult<Self> {
         finite("start_seconds", start_seconds)?;
         finite("end_seconds", end_seconds)?;
@@ -452,7 +458,7 @@ impl ValidityInterval {
 
     /// Returns the nearest point in the interval.
     #[must_use]
-    pub fn clamp(self, seconds: f64) -> f64 {
+    pub const fn clamp(self, seconds: f64) -> f64 {
         seconds.clamp(self.start_seconds, self.end_seconds)
     }
 }
@@ -556,6 +562,10 @@ pub enum DriftLaw {
 
 impl DriftLaw {
     /// Constructs a linear drift law.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `positive_rate` fails.
     pub fn linear(rate_per_second: f64) -> TemporalNoiseResult<Self> {
         positive_rate("rate_per_second", rate_per_second)?;
 
@@ -565,6 +575,10 @@ impl DriftLaw {
     /// Constructs a polynomial drift law.
     ///
     /// At least one coefficient is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; or when `finite` fails.
     pub fn polynomial(coefficients: Vec<f64>) -> TemporalNoiseResult<Self> {
         if coefficients.is_empty() {
             return Err(TemporalNoiseError::EmptyInput {
@@ -580,6 +594,10 @@ impl DriftLaw {
     }
 
     /// Constructs an exponential relaxation law.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite` or `positive_rate` fails.
     pub fn exponential_relaxation(
         initial: f64,
         target: f64,
@@ -597,6 +615,10 @@ impl DriftLaw {
     }
 
     /// Constructs an exponential multiplicative factor law.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite` fails.
     pub fn exponential_factor(rate_per_second: f64) -> TemporalNoiseResult<Self> {
         finite("rate_per_second", rate_per_second)?;
 
@@ -604,6 +626,10 @@ impl DriftLaw {
     }
 
     /// Constructs a sinusoidal drift law.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite` fails.
     pub fn sinusoidal(
         amplitude: f64,
         angular_frequency: f64,
@@ -623,6 +649,10 @@ impl DriftLaw {
     /// Constructs a piecewise-linear law.
     ///
     /// The supplied sample coordinates must be finite and strictly increasing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; a sample sequence does not satisfy the temporal-profile invariants; or when `finite` fails.
     pub fn piecewise_linear(samples: Vec<(f64, f64)>) -> TemporalNoiseResult<Self> {
         if samples.is_empty() {
             return Err(TemporalNoiseError::EmptyInput {
@@ -653,6 +683,10 @@ impl DriftLaw {
     /// Evaluates the law at a non-negative elapsed time.
     ///
     /// The returned quantity is interpreted by `DriftEffect`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a numerical operation would overflow; or when `non_negative` fails.
     pub fn evaluate(&self, elapsed_seconds: f64) -> TemporalNoiseResult<f64> {
         non_negative("elapsed_seconds", elapsed_seconds)?;
 
@@ -791,7 +825,7 @@ fn evaluate_piecewise_linear(samples: &[(f64, f64)], time: f64) -> TemporalNoise
         });
     }
 
-    let value = v0 + fraction * (v1 - v0);
+    let value = fraction.mul_add(v1 - v0, v0);
 
     finite_result("piecewise-linear interpolation", value)
 }
@@ -825,6 +859,10 @@ pub enum DriftEffect {
 
 impl DriftEffect {
     /// Applies this effect to a baseline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite` fails.
     pub fn apply(self, baseline: f64, evaluated: f64) -> TemporalNoiseResult<f64> {
         finite("baseline", baseline)?;
         finite("evaluated drift", evaluated)?;
@@ -871,6 +909,10 @@ impl DriftModel {
     ///
     /// `baseline` is the parameter value associated with the reference time
     /// unless the selected law/effect explicitly defines an absolute value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; or when `finite` or `validate_absolute_law_compatibility` fails.
     pub fn new(
         scope: DriftScope,
         parameter: impl Into<String>,
@@ -906,7 +948,7 @@ impl DriftModel {
 
     /// Sets the validity interval.
     #[must_use]
-    pub fn with_validity(mut self, validity: ValidityInterval) -> Self {
+    pub const fn with_validity(mut self, validity: ValidityInterval) -> Self {
         self.validity = Some(validity);
         self
     }
@@ -920,7 +962,7 @@ impl DriftModel {
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &DriftScope {
+    pub const fn scope(&self) -> &DriftScope {
         &self.scope
     }
 
@@ -944,7 +986,7 @@ impl DriftModel {
 
     /// Returns the drift law.
     #[must_use]
-    pub fn law(&self) -> &DriftLaw {
+    pub const fn law(&self) -> &DriftLaw {
         &self.law
     }
 
@@ -967,6 +1009,10 @@ impl DriftModel {
     }
 
     /// Evaluates the model at an explicit time in seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: an interval's end precedes its start; or when `finite`, `resolve_evaluation_time` or `evaluate` fails.
     pub fn value_at_seconds(&self, time_seconds: f64) -> TemporalNoiseResult<f64> {
         finite("time_seconds", time_seconds)?;
 
@@ -990,6 +1036,10 @@ impl DriftModel {
     }
 
     /// Evaluates the model using the canonical ZQN temporal coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
     pub fn value_at_time(&self, time: Time) -> TemporalNoiseResult<f64> {
         self.value_at_seconds(time.seconds())
     }
@@ -1015,16 +1065,11 @@ impl DriftModel {
     }
 }
 
-fn validate_absolute_law_compatibility(
+const fn validate_absolute_law_compatibility(
     law: &DriftLaw,
     effect: DriftEffect,
 ) -> TemporalNoiseResult<()> {
     match (law, effect) {
-        (
-            DriftLaw::ExponentialRelaxation { .. },
-            DriftEffect::Absolute,
-        ) => Ok(()),
-
         (
             DriftLaw::ExponentialRelaxation { .. },
             DriftEffect::Additive | DriftEffect::Multiplicative,
@@ -1057,6 +1102,10 @@ pub enum DriftComposition {
 /// group compatible models before calling this function.
 ///
 /// No fixed number of models is imposed.
+///
+/// # Errors
+///
+/// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; a numerical operation would overflow; or when `finite` or `value_at_seconds` fails.
 pub fn evaluate_many<'a, I>(
     models: I,
     time_seconds: f64,
@@ -1118,6 +1167,10 @@ pub struct DriftObservation {
 
 impl DriftObservation {
     /// Evaluates a model and records the resolved evaluation coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite`, `resolve_evaluation_time` or `value_at_seconds` fails.
     pub fn capture(model: &DriftModel, requested_time_seconds: f64) -> TemporalNoiseResult<Self> {
         finite("requested_time_seconds", requested_time_seconds)?;
 
@@ -1142,7 +1195,7 @@ impl DriftObservation {
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &DriftScope {
+    pub const fn scope(&self) -> &DriftScope {
         &self.scope
     }
 
@@ -1187,6 +1240,10 @@ pub struct DriftModelBuilder {
 
 impl DriftModelBuilder {
     /// Creates a builder with a global scope and constant drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; or when `finite` fails.
     pub fn new(parameter: impl Into<String>, baseline: f64) -> TemporalNoiseResult<Self> {
         let parameter = parameter.into();
 
@@ -1218,6 +1275,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets the reference time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `finite` fails.
     pub fn reference_time_seconds(mut self, seconds: f64) -> TemporalNoiseResult<Self> {
         finite("reference_time_seconds", seconds)?;
         self.reference_time_seconds = seconds;
@@ -1225,6 +1286,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets an additive linear drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `linear` fails.
     pub fn linear(mut self, rate_per_second: f64) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::linear(rate_per_second)?;
         self.effect = DriftEffect::Additive;
@@ -1232,6 +1297,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets a multiplicative exponential drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `exponential_factor` fails.
     pub fn exponential_factor(mut self, rate_per_second: f64) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::exponential_factor(rate_per_second)?;
         self.effect = DriftEffect::Multiplicative;
@@ -1239,6 +1308,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets absolute exponential relaxation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `exponential_relaxation` fails.
     pub fn exponential_relaxation(
         mut self,
         initial: f64,
@@ -1251,6 +1324,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets an arbitrary polynomial drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `polynomial` fails.
     pub fn polynomial(mut self, coefficients: Vec<f64>) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::polynomial(coefficients)?;
         self.effect = DriftEffect::Additive;
@@ -1258,6 +1335,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets sinusoidal additive drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `sinusoidal` fails.
     pub fn sinusoidal(
         mut self,
         amplitude: f64,
@@ -1270,6 +1351,10 @@ impl DriftModelBuilder {
     }
 
     /// Sets piecewise-linear additive drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `piecewise_linear` fails.
     pub fn piecewise_linear(mut self, samples: Vec<(f64, f64)>) -> TemporalNoiseResult<Self> {
         self.law = DriftLaw::piecewise_linear(samples)?;
         self.effect = DriftEffect::Additive;
@@ -1285,7 +1370,7 @@ impl DriftModelBuilder {
 
     /// Sets the validity interval.
     #[must_use]
-    pub fn validity(mut self, validity: ValidityInterval) -> Self {
+    pub const fn validity(mut self, validity: ValidityInterval) -> Self {
         self.validity = Some(validity);
         self
     }
@@ -1298,6 +1383,10 @@ impl DriftModelBuilder {
     }
 
     /// Builds the immutable validated model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the built value is invalid.
     pub fn build(self) -> TemporalNoiseResult<DriftModel> {
         let mut model = DriftModel::new(
             self.scope,
@@ -1323,6 +1412,10 @@ impl DriftModelBuilder {
 ///
 /// This is useful when a caller needs a uniform interface for parameters that
 /// may later acquire drift.
+///
+/// # Errors
+///
+/// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
 pub fn constant(
     scope: DriftScope,
     parameter: impl Into<String>,
@@ -1339,6 +1432,10 @@ pub fn constant(
 }
 
 /// Creates an additive linear drift model.
+///
+/// # Errors
+///
+/// Returns a [`TemporalNoiseError`] when `linear` fails.
 pub fn linear(
     scope: DriftScope,
     parameter: impl Into<String>,
@@ -1357,6 +1454,10 @@ pub fn linear(
 }
 
 /// Creates an absolute exponential relaxation model.
+///
+/// # Errors
+///
+/// Returns a [`TemporalNoiseError`] when `exponential_relaxation` fails.
 pub fn exponential_relaxation(
     scope: DriftScope,
     parameter: impl Into<String>,
@@ -1380,6 +1481,10 @@ pub fn exponential_relaxation(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1470,7 +1575,7 @@ mod tests {
 
         assert_eq!(law.evaluate(0.0).expect("valid"), 1.0);
         assert_eq!(law.evaluate(10.0).expect("valid"), 3.0);
-        assert_eq!(law.evaluate(-1.0).is_err(), true);
+        assert!(law.evaluate(-1.0).is_err());
     }
 
     #[test]

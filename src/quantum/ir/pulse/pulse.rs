@@ -9,49 +9,55 @@
 //!
 //! This module answers:
 //!
-//!     "What pulse/control operation does the program mean?"
+//! ```text
+//! "What pulse/control operation does the program mean?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Which physical device, DAC, ADC, oscillator, laser, control line,
-//!      sample clock, or provider implements it?"
+//! ```text
+//! "Which physical device, DAC, ADC, oscillator, laser, control line,
+//!  sample clock, or provider implements it?"
+//! ```
 //!
 //! Hardware realization belongs to downstream compilation layers.
 //!
 //! Dependency direction:
 //!
-//!     Zamani source
-//!          |
-//!          v
-//!     frontend
-//!          |
-//!          v
-//!     canonical Zamani IR
-//!          |
-//!          v
-//!     pulse::pulse
-//!          |
-//!          +----------------------+
-//!          |                      |
-//!          v                      v
-//!      waveform                 frame/channel
-//!          |                      |
-//!          +----------+-----------+
-//!                     |
-//!                     v
-//!                optimization
-//!                     |
-//!                     v
-//!                 scheduling
-//!                     |
-//!                     v
-//!                   mapping
-//!                     |
-//!                     v
-//!                  hardware
-//!                     |
-//!                     v
-//!                   backend
+//! ```text
+//! Zamani source
+//!      |
+//!      v
+//! frontend
+//!      |
+//!      v
+//! canonical Zamani IR
+//!      |
+//!      v
+//! pulse::pulse
+//!      |
+//!      +----------------------+
+//!      |                      |
+//!      v                      v
+//!  waveform                 frame/channel
+//!      |                      |
+//!      +----------+-----------+
+//!                 |
+//!                 v
+//!            optimization
+//!                 |
+//!                 v
+//!             scheduling
+//!                 |
+//!                 v
+//!               mapping
+//!                 |
+//!                 v
+//!              hardware
+//!                 |
+//!                 v
+//!               backend
+//! ```
 //!
 //! ============================================================================
 //! OWNERSHIP
@@ -118,7 +124,9 @@
 //!
 //! This distinction is essential:
 //!
-//!     semantic capability != resource policy
+//! ```text
+//! semantic capability != resource policy
+//! ```
 //!
 //! ============================================================================
 //! QUANTUM IDENTITY CONTRACT
@@ -126,7 +134,9 @@
 //!
 //! Pulse targets use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Logical qubits are therefore never represented by raw integers inside a
 //! pulse target.
@@ -229,6 +239,10 @@ impl PulseDuration {
     }
 
     /// Creates a duration from whole picoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn from_picoseconds(value: u128) -> PulseResult<Self> {
         match value.checked_mul(Self::FEMTOSECONDS_PER_PICOSECOND) {
             Some(value) => Ok(Self(value)),
@@ -237,6 +251,10 @@ impl PulseDuration {
     }
 
     /// Creates a duration from whole nanoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn from_nanoseconds(value: u128) -> PulseResult<Self> {
         match value.checked_mul(Self::FEMTOSECONDS_PER_NANOSECOND) {
             Some(value) => Ok(Self(value)),
@@ -245,6 +263,10 @@ impl PulseDuration {
     }
 
     /// Creates a duration from whole microseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn from_microseconds(value: u128) -> PulseResult<Self> {
         match value.checked_mul(Self::FEMTOSECONDS_PER_MICROSECOND) {
             Some(value) => Ok(Self(value)),
@@ -253,6 +275,10 @@ impl PulseDuration {
     }
 
     /// Creates a duration from whole milliseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn from_milliseconds(value: u128) -> PulseResult<Self> {
         match value.checked_mul(Self::FEMTOSECONDS_PER_MILLISECOND) {
             Some(value) => Ok(Self(value)),
@@ -261,6 +287,10 @@ impl PulseDuration {
     }
 
     /// Creates a duration from whole seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn from_seconds(value: u128) -> PulseResult<Self> {
         match value.checked_mul(Self::FEMTOSECONDS_PER_SECOND) {
             Some(value) => Ok(Self(value)),
@@ -281,6 +311,10 @@ impl PulseDuration {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn checked_add(self, other: Self) -> PulseResult<Self> {
         match self.0.checked_add(other.0) {
             Some(value) => Ok(Self(value)),
@@ -289,6 +323,10 @@ impl PulseDuration {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: subtraction would produce a negative duration.
     pub const fn checked_sub(self, other: Self) -> PulseResult<Self> {
         match self.0.checked_sub(other.0) {
             Some(value) => Ok(Self(value)),
@@ -297,6 +335,10 @@ impl PulseDuration {
     }
 
     /// Checked multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: duration arithmetic overflowed.
     pub const fn checked_mul(self, multiplier: u128) -> PulseResult<Self> {
         match self.0.checked_mul(multiplier) {
             Some(value) => Ok(Self(value)),
@@ -450,7 +492,7 @@ impl PulseTarget {
     /// Global and resource targets return zero because they do not encode
     /// explicit logical-qubit cardinality.
     #[must_use]
-    pub fn explicit_qubit_count(&self) -> usize {
+    pub const fn explicit_qubit_count(&self) -> usize {
         match self {
             Self::Qubit(_) => 1,
             Self::Qubits(qubits) => qubits.len(),
@@ -462,7 +504,7 @@ impl PulseTarget {
     ///
     /// Global/resource targets return an empty slice.
     #[must_use]
-    pub fn logical_qubits(&self) -> &[QubitId] {
+    pub const fn logical_qubits(&self) -> &[QubitId] {
         match self {
             Self::Qubit(qubit) => std::slice::from_ref(qubit),
 
@@ -473,10 +515,12 @@ impl PulseTarget {
     }
 
     /// Validates the target structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: target set is empty where explicit targets are required; target set is not in canonical sorted unique form.
     pub fn validate(&self) -> PulseResult<()> {
         match self {
-            Self::Qubit(_) => Ok(()),
-
             Self::Qubits(qubits) => {
                 if qubits.is_empty() {
                     return Err(PulseError::EmptyTargetSet);
@@ -489,7 +533,7 @@ impl PulseTarget {
                 Ok(())
             }
 
-            Self::Global | Self::Resource(_) => Ok(()),
+            Self::Qubit(_) | Self::Global | Self::Resource(_) => Ok(()),
         }
     }
 }
@@ -628,7 +672,7 @@ pub type PulseMetadata = BTreeMap<String, String>;
 /// `None` means that this policy does not impose a local limit.
 ///
 /// This is deliberately separate from semantic pulse representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct PulseValidationPolicy {
     /// Optional maximum number of explicit targets.
     pub max_targets: Option<usize>,
@@ -641,17 +685,6 @@ pub struct PulseValidationPolicy {
 
     /// Optional maximum metadata value size in bytes.
     pub max_metadata_value_bytes: Option<usize>,
-}
-
-impl Default for PulseValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_targets: None,
-            max_metadata_fields: None,
-            max_metadata_key_bytes: None,
-            max_metadata_value_bytes: None,
-        }
-    }
 }
 
 impl PulseValidationPolicy {
@@ -726,7 +759,8 @@ pub struct Pulse {
 
 impl Pulse {
     /// Creates a new semantic pulse.
-    pub fn new(id: PulseId, kind: PulseKind) -> Self {
+    #[must_use]
+    pub const fn new(id: PulseId, kind: PulseKind) -> Self {
         Self {
             id,
             kind,
@@ -767,19 +801,19 @@ impl Pulse {
 
     /// Returns amplitude.
     #[must_use]
-    pub fn amplitude(&self) -> Option<&Parameter> {
+    pub const fn amplitude(&self) -> Option<&Parameter> {
         self.amplitude.as_ref()
     }
 
     /// Returns phase.
     #[must_use]
-    pub fn phase(&self) -> Option<&Parameter> {
+    pub const fn phase(&self) -> Option<&Parameter> {
         self.phase.as_ref()
     }
 
     /// Returns frequency.
     #[must_use]
-    pub fn frequency(&self) -> Option<&Parameter> {
+    pub const fn frequency(&self) -> Option<&Parameter> {
         self.frequency.as_ref()
     }
 
@@ -797,7 +831,7 @@ impl Pulse {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &PulseMetadata {
+    pub const fn metadata(&self) -> &PulseMetadata {
         &self.metadata
     }
 
@@ -805,6 +839,10 @@ impl Pulse {
     ///
     /// Duplicate targets are rejected instead of silently changing program
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: same target was supplied more than once; or when `validate` fails.
     pub fn with_target(mut self, target: PulseTarget) -> PulseResult<Self> {
         target.validate()?;
 
@@ -819,6 +857,10 @@ impl Pulse {
     /// Replaces the complete target list.
     ///
     /// Targets are deterministically ordered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: same target was supplied more than once; or when `validate` fails.
     pub fn with_targets<I>(mut self, targets: I) -> PulseResult<Self>
     where
         I: IntoIterator<Item = PulseTarget>,
@@ -849,24 +891,42 @@ impl Pulse {
     }
 
     /// Sets amplitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: parameter validation failed.
     pub fn with_amplitude(mut self, amplitude: Parameter) -> PulseResult<Self> {
-        amplitude.validate().map_err(PulseError::Parameter)?;
+        amplitude
+            .validate()
+            .map_err(|error| PulseError::Parameter(error.to_string()))?;
 
         self.amplitude = Some(amplitude);
         Ok(self)
     }
 
     /// Sets phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: parameter validation failed.
     pub fn with_phase(mut self, phase: Parameter) -> PulseResult<Self> {
-        phase.validate().map_err(PulseError::Parameter)?;
+        phase
+            .validate()
+            .map_err(|error| PulseError::Parameter(error.to_string()))?;
 
         self.phase = Some(phase);
         Ok(self)
     }
 
     /// Sets frequency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: parameter validation failed.
     pub fn with_frequency(mut self, frequency: Parameter) -> PulseResult<Self> {
-        frequency.validate().map_err(PulseError::Parameter)?;
+        frequency
+            .validate()
+            .map_err(|error| PulseError::Parameter(error.to_string()))?;
 
         self.frequency = Some(frequency);
         Ok(self)
@@ -880,6 +940,10 @@ impl Pulse {
     }
 
     /// Adds a dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: same dependency was inserted more than once.
     pub fn with_dependency(mut self, dependency: PulseDependency) -> PulseResult<Self> {
         if self.dependencies.contains(&dependency) {
             return Err(PulseError::DuplicateDependency);
@@ -892,6 +956,10 @@ impl Pulse {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: metadata key is empty.
     pub fn with_metadata<K, V>(mut self, key: K, value: V) -> PulseResult<Self>
     where
         K: Into<String>,
@@ -910,18 +978,21 @@ impl Pulse {
     }
 
     /// Validates using the unrestricted semantic policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when validation finds a violated invariant.
     pub fn validate(&self) -> PulseResult<()> {
         self.validate_with_policy(PulseValidationPolicy::default())
     }
 
     /// Validates using an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: a required target was omitted; target count arithmetic overflowed; explicit target policy was exceeded; parameter validation failed; or when `validate`, `try_fold`, `validate_kind_semantics` or `validate_metadata` fails.
     pub fn validate_with_policy(&self, policy: PulseValidationPolicy) -> PulseResult<()> {
-        if self.targets.is_empty()
-            && !matches!(
-                self.kind,
-                PulseKind::Global | PulseKind::Barrier | PulseKind::Delay
-            )
-        {
+        if self.targets.is_empty() && !matches!(self.kind, PulseKind::Barrier | PulseKind::Delay) {
             // A pulse without explicit targets is legal when the operation
             // explicitly declares global/timing semantics. Ordinary play,
             // capture and acquire operations require an explicit target.
@@ -952,15 +1023,21 @@ impl Pulse {
         }
 
         if let Some(amplitude) = &self.amplitude {
-            amplitude.validate().map_err(PulseError::Parameter)?;
+            amplitude
+                .validate()
+                .map_err(|error| PulseError::Parameter(error.to_string()))?;
         }
 
         if let Some(phase) = &self.phase {
-            phase.validate().map_err(PulseError::Parameter)?;
+            phase
+                .validate()
+                .map_err(|error| PulseError::Parameter(error.to_string()))?;
         }
 
         if let Some(frequency) = &self.frequency {
-            frequency.validate().map_err(PulseError::Parameter)?;
+            frequency
+                .validate()
+                .map_err(|error| PulseError::Parameter(error.to_string()))?;
         }
 
         self.validate_kind_semantics()?;
@@ -970,7 +1047,7 @@ impl Pulse {
         Ok(())
     }
 
-    fn validate_kind_semantics(&self) -> PulseResult<()> {
+    const fn validate_kind_semantics(&self) -> PulseResult<()> {
         match self.kind {
             PulseKind::Play => {
                 if self.resources.waveform().is_none() {
@@ -982,13 +1059,7 @@ impl Pulse {
                 }
             }
 
-            PulseKind::Capture | PulseKind::Acquire => {
-                if self.duration.is_none() {
-                    return Err(PulseError::MissingDuration);
-                }
-            }
-
-            PulseKind::Delay => {
+            PulseKind::Capture | PulseKind::Acquire | PulseKind::Delay => {
                 if self.duration.is_none() {
                     return Err(PulseError::MissingDuration);
                 }
@@ -1064,19 +1135,15 @@ impl Pulse {
     /// Returns whether the pulse contains symbolic values.
     #[must_use]
     pub fn is_symbolic(&self) -> bool {
-        self.amplitude
-            .as_ref()
-            .map_or(false, Parameter::is_symbolic)
-            || self.phase.as_ref().map_or(false, Parameter::is_symbolic)
-            || self
-                .frequency
-                .as_ref()
-                .map_or(false, Parameter::is_symbolic)
+        self.amplitude.as_ref().is_some_and(Parameter::is_symbolic)
+            || self.phase.as_ref().is_some_and(Parameter::is_symbolic)
+            || self.frequency.as_ref().is_some_and(Parameter::is_symbolic)
     }
 
     /// Returns all parameters in deterministic semantic order:
     ///
     /// amplitude, phase, frequency.
+    #[must_use]
     pub fn parameters(&self) -> Vec<&Parameter> {
         let mut parameters = Vec::with_capacity(3);
 
@@ -1136,6 +1203,10 @@ impl PulseSequence {
     }
 
     /// Appends a pulse identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, pulse: PulseId) -> PulseResult<()> {
         self.pulses.push(pulse);
         Ok(())
@@ -1151,11 +1222,15 @@ impl PulseSequence {
 
     /// Returns deterministic metadata.
     #[must_use]
-    pub fn metadata(&self) -> &PulseMetadata {
+    pub const fn metadata(&self) -> &PulseMetadata {
         &self.metadata
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: metadata key is empty.
     pub fn with_metadata<K, V>(&mut self, key: K, value: V) -> PulseResult<()>
     where
         K: Into<String>,
@@ -1173,6 +1248,10 @@ impl PulseSequence {
     }
 
     /// Validates sequence-local structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: adjacent pulse sequence entries are identical.
     pub fn validate(&self) -> PulseResult<()> {
         if self.pulses.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(PulseError::DuplicateAdjacentPulse);
@@ -1219,7 +1298,7 @@ pub enum PulseComposition {
 impl PulseComposition {
     /// Returns the number of direct pulse references.
     #[must_use]
-    pub fn reference_count(&self) -> usize {
+    pub const fn reference_count(&self) -> usize {
         match self {
             Self::Sequential(pulses) | Self::Parallel(pulses) => pulses.len(),
 
@@ -1228,7 +1307,11 @@ impl PulseComposition {
     }
 
     /// Validates composition-local structure.
-    pub fn validate(&self) -> PulseResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: composition has no members; repeat count cannot be zero.
+    pub const fn validate(&self) -> PulseResult<()> {
         match self {
             Self::Sequential(pulses) | Self::Parallel(pulses) => {
                 if pulses.is_empty() {
@@ -1413,7 +1496,7 @@ impl fmt::Display for PulseError {
             }
 
             Self::Parameter(message) => {
-                write!(formatter, "invalid pulse parameter: {message}",)
+                write!(formatter, "invalid pulse parameter: {message}")
             }
         }
     }

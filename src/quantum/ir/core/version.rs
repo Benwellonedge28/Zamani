@@ -432,13 +432,13 @@ impl IrVersion {
 
     /// Returns `true` when this version is older than `other`.
     #[must_use]
-    pub const fn is_older_than(self, other: Self) -> bool {
+    pub fn is_older_than(self, other: Self) -> bool {
         self < other
     }
 
     /// Returns `true` when this version is newer than `other`.
     #[must_use]
-    pub const fn is_newer_than(self, other: Self) -> bool {
+    pub fn is_newer_than(self, other: Self) -> bool {
         self > other
     }
 
@@ -448,13 +448,13 @@ impl IrVersion {
 
     /// Returns whether this version is older than the current stable version.
     #[must_use]
-    pub const fn is_older_than_current(self) -> bool {
+    pub fn is_older_than_current(self) -> bool {
         self < Self::CURRENT
     }
 
     /// Returns whether this version is newer than the current stable version.
     #[must_use]
-    pub const fn is_newer_than_current(self) -> bool {
+    pub fn is_newer_than_current(self) -> bool {
         self > Self::CURRENT
     }
 
@@ -495,7 +495,7 @@ impl IrVersion {
     /// Determines the compatibility relationship between this version and a
     /// consumer version.
     #[must_use]
-    pub const fn compatibility_with(self, consumer: Self) -> VersionCompatibility {
+    pub fn compatibility_with(self, consumer: Self) -> VersionCompatibility {
         if self.is_exact(consumer) {
             VersionCompatibility::Exact
         } else if self.major != consumer.major {
@@ -514,7 +514,7 @@ impl IrVersion {
     /// Determines the compatibility relationship with the current IR
     /// implementation.
     #[must_use]
-    pub const fn compatibility_with_current(self) -> VersionCompatibility {
+    pub fn compatibility_with_current(self) -> VersionCompatibility {
         self.compatibility_with(Self::CURRENT)
     }
 
@@ -830,7 +830,7 @@ pub const fn is_supported_ir_version(version: IrVersion) -> bool {
 /// Returns the compatibility relationship between an IR version and the
 /// current implementation.
 #[must_use]
-pub const fn ir_version_compatibility(version: IrVersion) -> VersionCompatibility {
+pub fn ir_version_compatibility(version: IrVersion) -> VersionCompatibility {
     version.compatibility_with_current()
 }
 

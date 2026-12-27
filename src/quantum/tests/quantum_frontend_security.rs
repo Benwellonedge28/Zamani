@@ -1263,7 +1263,7 @@ fn control_characters_do_not_panic() {
     let source = concat!(
         "OPENQASM 3.1;\n",
         "qubit[1] q;\n",
-        "\0\1\2\3\4\5\6\7",
+        "\u{0}\u{1}\u{2}\u{3}\u{4}\u{5}\u{6}\u{7}",
         "x q[0];\n",
     );
 

@@ -209,11 +209,7 @@ use std::fmt;
 
 use super::super::identity::OperationId;
 use super::super::qubit::QubitId;
-use super::super::resource::{
-    ResourceError,
-    ResourceQuantity,
-    ResourceRange,
-};
+use super::super::resource::{ResourceError, ResourceQuantity, ResourceRange};
 
 // =============================================================================
 // Capability identifier
@@ -376,13 +372,7 @@ impl CapabilityVersion {
 
 impl fmt::Display for CapabilityVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -872,10 +862,7 @@ impl CapabilityRequirement {
 
     /// Creates a quantity requirement.
     #[must_use]
-    pub fn quantity(
-        id: CapabilityId,
-        quantity: ResourceRange,
-    ) -> Self {
+    pub fn quantity(id: CapabilityId, quantity: ResourceRange) -> Self {
         Self {
             id,
             constraint: CapabilityConstraint::Quantity(quantity),
@@ -886,20 +873,14 @@ impl CapabilityRequirement {
 
     /// Sets the constraint.
     #[must_use]
-    pub const fn with_constraint(
-        mut self,
-        constraint: CapabilityConstraint,
-    ) -> Self {
+    pub const fn with_constraint(mut self, constraint: CapabilityConstraint) -> Self {
         self.constraint = constraint;
         self
     }
 
     /// Sets the required capability version.
     #[must_use]
-    pub const fn with_version(
-        mut self,
-        version: VersionConstraint,
-    ) -> Self {
+    pub const fn with_version(mut self, version: VersionConstraint) -> Self {
         self.version = version;
         self
     }
@@ -960,10 +941,7 @@ impl CapabilityRequirements {
     }
 
     /// Adds one requirement.
-    pub fn push(
-        &mut self,
-        requirement: CapabilityRequirement,
-    ) {
+    pub fn push(&mut self, requirement: CapabilityRequirement) {
         self.requirements.push(requirement);
     }
 
@@ -992,8 +970,7 @@ impl CapabilityRequirements {
 
     /// Extends this collection from another collection.
     pub fn extend(&mut self, other: &Self) {
-        self.requirements
-            .extend(other.requirements.iter().cloned());
+        self.requirements.extend(other.requirements.iter().cloned());
     }
 
     /// Checks every requirement against a capability set.
@@ -1109,11 +1086,7 @@ impl CapabilitySet {
 
     /// Returns a capability matching an ID and scope.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &CapabilityId,
-        scope: &CapabilityScope,
-    ) -> Option<&Capability> {
+    pub fn get(&self, id: &CapabilityId, scope: &CapabilityScope) -> Option<&Capability> {
         self.capabilities.get(&CapabilityKey {
             id: id.clone(),
             scope: scope.clone(),
@@ -1121,10 +1094,7 @@ impl CapabilitySet {
     }
 
     /// Returns all capabilities with the specified ID.
-    pub fn by_id<'a>(
-        &'a self,
-        id: &'a CapabilityId,
-    ) -> impl Iterator<Item = &'a Capability> {
+    pub fn by_id<'a>(&'a self, id: &'a CapabilityId) -> impl Iterator<Item = &'a Capability> {
         self.capabilities
             .values()
             .filter(move |capability| capability.id() == id)
@@ -1132,33 +1102,22 @@ impl CapabilitySet {
 
     /// Checks whether a capability requirement is satisfied.
     #[must_use]
-    pub fn satisfies(
-        &self,
-        requirement: &CapabilityRequirement,
-    ) -> bool {
-        let candidates = self
-            .capabilities
-            .values()
-            .filter(|capability| {
-                capability.id() == requirement.id()
-                    && capability.scope() == requirement.scope()
-            });
+    pub fn satisfies(&self, requirement: &CapabilityRequirement) -> bool {
+        let candidates = self.capabilities.values().filter(|capability| {
+            capability.id() == requirement.id() && capability.scope() == requirement.scope()
+        });
 
         match requirement.constraint() {
             CapabilityConstraint::Forbidden => candidates
-                .all(|capability| {
-                    matches!(
-                        capability.support(),
-                        CapabilitySupport::Unsupported
-                    )
-                }),
+                .all(|capability| matches!(capability.support(), CapabilitySupport::Unsupported)),
 
-            CapabilityConstraint::Preferred => candidates
-                .any(|capability| capability.support().is_available()),
+            CapabilityConstraint::Preferred => {
+                candidates.any(|capability| capability.support().is_available())
+            }
 
-            _ => candidates.any(|capability| {
-                capability_matches_requirement(capability, requirement)
-            }),
+            _ => {
+                candidates.any(|capability| capability_matches_requirement(capability, requirement))
+            }
         }
     }
 
@@ -1185,10 +1144,7 @@ pub struct CapabilityCompatibility {
 impl CapabilityCompatibility {
     /// Creates a compatibility report.
     #[must_use]
-    pub const fn new(
-        satisfied: bool,
-        unsatisfied_count: usize,
-    ) -> Self {
+    pub const fn new(satisfied: bool, unsatisfied_count: usize) -> Self {
         Self {
             satisfied,
             unsatisfied_count,
@@ -1211,20 +1167,14 @@ impl CapabilityCompatibility {
 impl CapabilitySet {
     /// Produces a deterministic compatibility report.
     #[must_use]
-    pub fn compatibility(
-        &self,
-        requirements: &CapabilityRequirements,
-    ) -> CapabilityCompatibility {
+    pub fn compatibility(&self, requirements: &CapabilityRequirements) -> CapabilityCompatibility {
         let unsatisfied_count = requirements
             .requirements
             .iter()
             .filter(|requirement| !self.satisfies(requirement))
             .count();
 
-        CapabilityCompatibility::new(
-            unsatisfied_count == 0,
-            unsatisfied_count,
-        )
+        CapabilityCompatibility::new(unsatisfied_count == 0, unsatisfied_count)
     }
 }
 
@@ -1238,35 +1188,20 @@ impl CapabilitySet {
 /// This helper deliberately does not create a new resource type. It reuses
 /// `ResourceRange` from `resource.rs`.
 #[must_use]
-pub fn quantity_requirement(
-    id: CapabilityId,
-    range: ResourceRange,
-) -> CapabilityRequirement {
+pub fn quantity_requirement(id: CapabilityId, range: ResourceRange) -> CapabilityRequirement {
     CapabilityRequirement::quantity(id, range)
 }
 
 /// Creates an exact finite quantity requirement.
 #[must_use]
-pub fn exact_quantity_requirement(
-    id: CapabilityId,
-    amount: u64,
-) -> CapabilityRequirement {
-    CapabilityRequirement::quantity(
-        id,
-        ResourceRange::exact(amount),
-    )
+pub fn exact_quantity_requirement(id: CapabilityId, amount: u64) -> CapabilityRequirement {
+    CapabilityRequirement::quantity(id, ResourceRange::exact(amount))
 }
 
 /// Creates a minimum quantity requirement.
 #[must_use]
-pub fn minimum_quantity_requirement(
-    id: CapabilityId,
-    amount: u64,
-) -> CapabilityRequirement {
-    CapabilityRequirement::quantity(
-        id,
-        ResourceRange::at_least(amount),
-    )
+pub fn minimum_quantity_requirement(id: CapabilityId, amount: u64) -> CapabilityRequirement {
+    CapabilityRequirement::quantity(id, ResourceRange::at_least(amount))
 }
 
 // =============================================================================
@@ -1288,9 +1223,7 @@ fn capability_matches_requirement(
                 && requirement.version().matches(capability.version())
         }
 
-        CapabilityConstraint::Forbidden => {
-            capability.support() == CapabilitySupport::Unsupported
-        }
+        CapabilityConstraint::Forbidden => capability.support() == CapabilitySupport::Unsupported,
 
         CapabilityConstraint::Available => {
             capability.support().is_available()
@@ -1312,10 +1245,7 @@ fn capability_matches_requirement(
         CapabilityConstraint::Quantity(range) => {
             capability.support().is_available()
                 && requirement.version().matches(capability.version())
-                && quantity_satisfies_range(
-                    capability.quantity(),
-                    *range,
-                )
+                && quantity_satisfies_range(capability.quantity(), *range)
         }
 
         CapabilityConstraint::PropertyExists(name) => {
@@ -1331,46 +1261,33 @@ fn capability_matches_requirement(
         }
 
         CapabilityConstraint::Version(version) => {
-            capability.support().is_available()
-                && version.matches(capability.version())
+            capability.support().is_available() && version.matches(capability.version())
         }
     }
 }
 
-fn quantity_at_least(
-    quantity: ResourceQuantity,
-    minimum: u64,
-) -> bool {
+fn quantity_at_least(quantity: ResourceQuantity, minimum: u64) -> bool {
     match quantity {
         ResourceQuantity::Finite(value) => value >= minimum,
         ResourceQuantity::Unbounded => true,
     }
 }
 
-fn quantity_at_most(
-    quantity: ResourceQuantity,
-    maximum: u64,
-) -> bool {
+fn quantity_at_most(quantity: ResourceQuantity, maximum: u64) -> bool {
     match quantity {
         ResourceQuantity::Finite(value) => value <= maximum,
         ResourceQuantity::Unbounded => false,
     }
 }
 
-fn quantity_satisfies_range(
-    quantity: ResourceQuantity,
-    range: ResourceRange,
-) -> bool {
+fn quantity_satisfies_range(quantity: ResourceQuantity, range: ResourceRange) -> bool {
     match quantity {
         ResourceQuantity::Finite(value) => range.accepts(value),
         ResourceQuantity::Unbounded => range.is_unbounded(),
     }
 }
 
-fn validate_identifier_component(
-    value: &str,
-    field: &'static str,
-) -> Result<(), CapabilityError> {
+fn validate_identifier_component(value: &str, field: &'static str) -> Result<(), CapabilityError> {
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
@@ -1427,26 +1344,18 @@ impl fmt::Display for CapabilityError {
                 write!(formatter, "{field} cannot be empty")
             }
 
-            Self::InvalidIdentifier => {
-                formatter.write_str("invalid capability identifier")
-            }
+            Self::InvalidIdentifier => formatter.write_str("invalid capability identifier"),
 
             Self::MissingNamespaceSeparator => {
-                formatter.write_str(
-                    "capability identifier requires a namespace separator",
-                )
+                formatter.write_str("capability identifier requires a namespace separator")
             }
 
             Self::InvalidVersionRange => {
-                formatter.write_str(
-                    "capability version range has minimum greater than maximum",
-                )
+                formatter.write_str("capability version range has minimum greater than maximum")
             }
 
             Self::EmptyQubitScope => {
-                formatter.write_str(
-                    "logical-qubit capability scope cannot be empty",
-                )
+                formatter.write_str("logical-qubit capability scope cannot be empty")
             }
 
             Self::Resource(error) => error.fmt(formatter),
@@ -1465,8 +1374,7 @@ mod tests {
     use super::*;
 
     fn capability_id(name: &str) -> CapabilityId {
-        CapabilityId::new("zamani.quantum", name)
-            .expect("test capability ID must be valid")
+        CapabilityId::new("zamani.quantum", name).expect("test capability ID must be valid")
     }
 
     #[test]
@@ -1475,21 +1383,14 @@ mod tests {
 
         assert_eq!(id.namespace(), "zamani.quantum");
         assert_eq!(id.name(), "dynamic_control");
-        assert_eq!(
-            id.qualified_name(),
-            "zamani.quantum.dynamic_control"
-        );
-        assert_eq!(
-            id.to_string(),
-            "zamani.quantum.dynamic_control"
-        );
+        assert_eq!(id.qualified_name(), "zamani.quantum.dynamic_control");
+        assert_eq!(id.to_string(), "zamani.quantum.dynamic_control");
     }
 
     #[test]
     fn capability_ids_round_trip_through_parse() {
         let original = capability_id("mid_circuit_measurement");
-        let parsed = CapabilityId::parse(original.to_string())
-            .expect("qualified ID should parse");
+        let parsed = CapabilityId::parse(original.to_string()).expect("qualified ID should parse");
 
         assert_eq!(parsed, original);
     }
@@ -1524,24 +1425,13 @@ mod tests {
 
         assert_eq!(
             scope.logical_qubits(),
-            Some(
-                &[
-                    QubitId::new(1),
-                    QubitId::new(2),
-                    QubitId::new(3),
-                ][..]
-            )
+            Some(&[QubitId::new(1), QubitId::new(2), QubitId::new(3),][..])
         );
     }
 
     #[test]
     fn empty_logical_qubit_scope_is_rejected() {
-        assert!(
-            CapabilityScope::logical_qubits(
-                std::iter::empty::<QubitId>()
-            )
-            .is_err()
-        );
+        assert!(CapabilityScope::logical_qubits(std::iter::empty::<QubitId>()).is_err());
     }
 
     #[test]
@@ -1551,31 +1441,27 @@ mod tests {
         let mut target = CapabilitySet::new();
 
         target.insert(
-            Capability::supported(id.clone())
-                .with_version(CapabilityVersion::new(1, 2, 0)),
+            Capability::supported(id.clone()).with_version(CapabilityVersion::new(1, 2, 0)),
         );
 
         let mut requirements = CapabilityRequirements::new();
 
         requirements.push(
             CapabilityRequirement::required(id)
-                .with_version(VersionConstraint::AtLeast(
-                    CapabilityVersion::new(1, 0, 0),
-                )),
+                .with_version(VersionConstraint::AtLeast(CapabilityVersion::new(1, 0, 0))),
         );
 
         assert!(requirements.satisfied_by(&target));
     }
 
     #[test]
-    fn_required_capability_rejects_conditional_support() {
+    fn required_capability_rejects_conditional_support() {
         let id = capability_id("dynamic_control");
 
         let mut target = CapabilitySet::new();
 
         target.insert(
-            Capability::conditional(id.clone())
-                .with_version(CapabilityVersion::new(1, 0, 0)),
+            Capability::conditional(id.clone()).with_version(CapabilityVersion::new(1, 0, 0)),
         );
 
         let requirement = CapabilityRequirement::required(id);
@@ -1587,21 +1473,18 @@ mod tests {
     }
 
     #[test]
-    fn_available_accepts_conditional_support() {
+    fn available_accepts_conditional_support() {
         let id = capability_id("dynamic_control");
 
         let mut target = CapabilitySet::new();
 
         target.insert(
-            Capability::conditional(id.clone())
-                .with_version(CapabilityVersion::new(1, 0, 0)),
+            Capability::conditional(id.clone()).with_version(CapabilityVersion::new(1, 0, 0)),
         );
 
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.push(
-            CapabilityRequirement::available(id),
-        );
+        requirements.push(CapabilityRequirement::available(id));
 
         assert!(requirements.satisfied_by(&target));
     }
@@ -1613,14 +1496,10 @@ mod tests {
         let mut target = CapabilitySet::new();
 
         target.insert(
-            Capability::supported(id.clone())
-                .with_quantity(ResourceQuantity::Finite(1_000_000)),
+            Capability::supported(id.clone()).with_quantity(ResourceQuantity::Finite(1_000_000)),
         );
 
-        let requirement = minimum_quantity_requirement(
-            id,
-            900_000,
-        );
+        let requirement = minimum_quantity_requirement(id, 900_000);
 
         let mut requirements = CapabilityRequirements::new();
         requirements.push(requirement);
@@ -1634,15 +1513,9 @@ mod tests {
 
         let mut target = CapabilitySet::new();
 
-        target.insert(
-            Capability::supported(id.clone())
-                .with_quantity(ResourceQuantity::Unbounded),
-        );
+        target.insert(Capability::supported(id.clone()).with_quantity(ResourceQuantity::Unbounded));
 
-        let requirement = minimum_quantity_requirement(
-            id,
-            u64::MAX,
-        );
+        let requirement = minimum_quantity_requirement(id, u64::MAX);
 
         let mut requirements = CapabilityRequirements::new();
         requirements.push(requirement);
@@ -1656,15 +1529,11 @@ mod tests {
 
         let mut target = CapabilitySet::new();
 
-        target.insert(
-            Capability::supported(id.clone())
-                .with_quantity(ResourceQuantity::Unbounded),
-        );
+        target.insert(Capability::supported(id.clone()).with_quantity(ResourceQuantity::Unbounded));
 
         let requirement = CapabilityRequirement::quantity(
             id,
-            ResourceRange::between(1, 1_000)
-                .expect("range should be valid"),
+            ResourceRange::between(1, 1_000).expect("range should be valid"),
         );
 
         let mut requirements = CapabilityRequirements::new();
@@ -1678,33 +1547,24 @@ mod tests {
         let id = capability_id("pulse_control");
 
         let capability = Capability::supported(id.clone())
-            .with_property(
-                "granularity",
-                CapabilityValue::Unsigned(1),
-            )
+            .with_property("granularity", CapabilityValue::Unsigned(1))
             .expect("property should be accepted");
 
         let mut target = CapabilitySet::new();
         target.insert(capability);
 
-        let property_requirement =
-            CapabilityRequirement::required(id.clone())
-                .with_constraint(
-                    CapabilityConstraint::PropertyEquals {
-                        name: "granularity".to_owned(),
-                        value: CapabilityValue::Unsigned(1),
-                    },
-                );
+        let property_requirement = CapabilityRequirement::required(id.clone()).with_constraint(
+            CapabilityConstraint::PropertyEquals {
+                name: "granularity".to_owned(),
+                value: CapabilityValue::Unsigned(1),
+            },
+        );
 
         assert!(target.satisfies(&property_requirement));
 
-        let exists_requirement =
-            CapabilityRequirement::required(id)
-                .with_constraint(
-                    CapabilityConstraint::PropertyExists(
-                        "granularity".to_owned(),
-                    ),
-                );
+        let exists_requirement = CapabilityRequirement::required(id).with_constraint(
+            CapabilityConstraint::PropertyExists("granularity".to_owned()),
+        );
 
         assert!(target.satisfies(&exists_requirement));
     }
@@ -1717,28 +1577,14 @@ mod tests {
 
         target.insert(
             Capability::supported(id.clone())
-                .with_scope(
-                    CapabilityScope::LogicalQubit(
-                        QubitId::new(0),
-                    ),
-                ),
+                .with_scope(CapabilityScope::LogicalQubit(QubitId::new(0))),
         );
 
-        let requirement_for_q0 =
-            CapabilityRequirement::required(id.clone())
-                .with_scope(
-                    CapabilityScope::LogicalQubit(
-                        QubitId::new(0),
-                    ),
-                );
+        let requirement_for_q0 = CapabilityRequirement::required(id.clone())
+            .with_scope(CapabilityScope::LogicalQubit(QubitId::new(0)));
 
-        let requirement_for_q1 =
-            CapabilityRequirement::required(id)
-                .with_scope(
-                    CapabilityScope::LogicalQubit(
-                        QubitId::new(1),
-                    ),
-                );
+        let requirement_for_q1 = CapabilityRequirement::required(id)
+            .with_scope(CapabilityScope::LogicalQubit(QubitId::new(1)));
 
         assert!(target.satisfies(&requirement_for_q0));
         assert!(!target.satisfies(&requirement_for_q1));
@@ -1755,13 +1601,9 @@ mod tests {
 
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.push(
-            CapabilityRequirement::required(dynamic),
-        );
+        requirements.push(CapabilityRequirement::required(dynamic));
 
-        requirements.push(
-            CapabilityRequirement::required(pulse),
-        );
+        requirements.push(CapabilityRequirement::required(pulse));
 
         let report = target.compatibility(&requirements);
 
@@ -1793,9 +1635,7 @@ mod tests {
 
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.push(
-            CapabilityRequirement::preferred(id),
-        );
+        requirements.push(CapabilityRequirement::preferred(id));
 
         let target = CapabilitySet::new();
 
@@ -1808,9 +1648,7 @@ mod tests {
 
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.push(
-            CapabilityRequirement::forbidden(id),
-        );
+        requirements.push(CapabilityRequirement::forbidden(id));
 
         let target = CapabilitySet::new();
 
@@ -1827,9 +1665,7 @@ mod tests {
 
         let mut requirements = CapabilityRequirements::new();
 
-        requirements.push(
-            CapabilityRequirement::forbidden(id),
-        );
+        requirements.push(CapabilityRequirement::forbidden(id));
 
         assert!(!requirements.satisfied_by(&target));
     }

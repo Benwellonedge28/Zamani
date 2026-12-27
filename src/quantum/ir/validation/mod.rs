@@ -405,12 +405,14 @@
 ///
 /// Validates blocks, successors, branches, loops, guards and classical
 /// feedback relationships that are represented in the canonical IR.
+#[cfg(feature = "full")]
 pub mod control_flow;
 
 /// Structured diagnostics and validation reporting.
 ///
 /// This module owns diagnostic objects rather than making the validation
 /// engine print or log directly.
+#[cfg(feature = "full")]
 pub mod diagnostics;
 
 /// Resource and security-policy validation.
@@ -418,30 +420,35 @@ pub mod diagnostics;
 /// This module is responsible for applying explicit `QuantumIrLimits` and
 /// related resource accounting without turning those limits into language
 /// architecture limits.
+#[cfg(feature = "full")]
 pub mod resources;
 
 /// Quantum/classical semantic validation.
 ///
 /// This validates meaning-preserving invariants that cannot be established by
 /// structural validation alone.
+#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Structural/reference validation.
 ///
 /// This validates namespaces, identities, references, operation structure and
 /// other representation-level invariants.
+#[cfg(feature = "full")]
 pub mod structural;
 
 /// Canonical IR typing validation.
 ///
 /// This validates that operations, operands, results, parameters and values
 /// agree with the canonical IR type system.
+#[cfg(feature = "full")]
 pub mod typing;
 
 /// Canonical validation engine.
 ///
 /// This module contains the stable high-level validation configuration and
 /// compatibility entry points.
+#[cfg(feature = "full")]
 pub mod validation;
 
 // =============================================================================
@@ -456,14 +463,10 @@ pub mod validation;
 // instead of requiring callers to know that the implementation happens to
 // reside in validation/validation.rs.
 
+#[cfg(feature = "full")]
 pub use self::validation::{
-    validate_circuit,
-    validate_circuit_with_config,
-    validate_circuit_with_limits,
-    validate_gate,
-    validate_limits,
-    validate_operation,
-    ValidationConfig,
+    validate_circuit, validate_circuit_with_config, validate_circuit_with_limits, validate_gate,
+    validate_limits, validate_operation, ValidationConfig,
 };
 
 // =============================================================================
@@ -513,7 +516,7 @@ pub const fn integration_contract() {
 // Cross-module tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

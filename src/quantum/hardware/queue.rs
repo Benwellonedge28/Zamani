@@ -232,7 +232,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Mutex, MutexGuard};
 
@@ -301,6 +301,7 @@ pub enum QueueClass {
 
 impl QueueClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Normal => "normal",
@@ -310,6 +311,7 @@ impl QueueClass {
     }
 
     /// Returns whether this class represents reservation-associated work.
+    #[must_use]
     pub const fn is_reservation(self) -> bool {
         matches!(self, Self::Reservation)
     }
@@ -350,16 +352,19 @@ impl QueuePriority {
     pub const MAX: Self = Self(u8::MAX);
 
     /// Creates a priority from a raw value.
+    #[must_use]
     pub const fn new(value: u8) -> Self {
         Self(value)
     }
 
     /// Returns the raw priority.
+    #[must_use]
     pub const fn value(self) -> u8 {
         self.0
     }
 
     /// Returns true when this is the normal priority.
+    #[must_use]
     pub const fn is_normal(self) -> bool {
         self.0 == Self::NORMAL.0
     }
@@ -399,6 +404,7 @@ pub enum QueueEntryState {
 
 impl QueueEntryState {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Queued => "queued",
@@ -408,16 +414,19 @@ impl QueueEntryState {
     }
 
     /// Returns true if the entry is still waiting.
+    #[must_use]
     pub const fn is_queued(self) -> bool {
         matches!(self, Self::Queued)
     }
 
     /// Returns true if the entry has left the queue for execution.
+    #[must_use]
     pub const fn is_dispatched(self) -> bool {
         matches!(self, Self::Dispatched)
     }
 
     /// Returns true if the entry was cancelled in the queue.
+    #[must_use]
     pub const fn is_cancelled(self) -> bool {
         matches!(self, Self::Cancelled)
     }
@@ -471,6 +480,10 @@ impl QueueEntry {
     /// Creates an entry before queue admission.
     ///
     /// `sequence` is assigned by `QuantumQueue::enqueue`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: reservation queue entry lacks a reservation identifier; or when `validate_identifier` fails.
     pub fn new(
         job_id: impl Into<String>,
         backend_id: impl Into<String>,
@@ -499,6 +512,10 @@ impl QueueEntry {
     }
 
     /// Creates reservation-associated work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `validate_identifier` fails.
     pub fn reservation(
         job_id: impl Into<String>,
         backend_id: impl Into<String>,
@@ -529,6 +546,10 @@ impl QueueEntry {
     }
 
     /// Adds non-secret metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `insert_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -539,6 +560,10 @@ impl QueueEntry {
     }
 
     /// Adds non-secret metadata in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: metadata is too large; or when `validate_metadata` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -562,7 +587,7 @@ impl QueueEntry {
     /// Returns the stable scheduling key.
     ///
     /// Larger class rank/priority sorts first; smaller sequence sorts first.
-    fn scheduling_key(&self, reservation_first: bool) -> (u8, u8, u64) {
+    const fn scheduling_key(&self, reservation_first: bool) -> (u8, u8, u64) {
         let class_rank = match self.class {
             QueueClass::Normal => 0,
             QueueClass::Priority => 1,
@@ -616,6 +641,7 @@ impl Default for QueueConfig {
 
 impl QueueConfig {
     /// Creates a queue configuration with no local capacity limits.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_depth: 0,
@@ -626,30 +652,38 @@ impl QueueConfig {
     }
 
     /// Sets maximum waiting depth.
+    #[must_use]
     pub const fn with_max_depth(mut self, maximum: usize) -> Self {
         self.max_depth = maximum;
         self
     }
 
     /// Sets maximum running-job count.
+    #[must_use]
     pub const fn with_max_concurrent_jobs(mut self, maximum: usize) -> Self {
         self.max_concurrent_jobs = maximum;
         self
     }
 
     /// Controls reservation precedence.
+    #[must_use]
     pub const fn with_reservation_first(mut self, enabled: bool) -> Self {
         self.reservation_first = enabled;
         self
     }
 
     /// Controls queued cancellation.
+    #[must_use]
     pub const fn with_cancellation(mut self, enabled: bool) -> Self {
         self.cancellation_enabled = enabled;
         self
     }
 
     /// Validates configuration invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when validation finds a violated invariant.
     pub const fn validate(&self) -> Result<(), QueueError> {
         // Zero means "unspecified/unbounded", therefore every usize value is
         // structurally valid. This method exists as the stable validation
@@ -679,6 +713,7 @@ pub struct QueuePosition {
 
 impl QueuePosition {
     /// Creates a position from the number of entries ahead.
+    #[must_use]
     pub const fn from_ahead(ahead: usize) -> Self {
         Self {
             ahead,
@@ -687,6 +722,7 @@ impl QueuePosition {
     }
 
     /// Returns whether this entry is currently first.
+    #[must_use]
     pub const fn is_first(self) -> bool {
         self.ahead == 0
     }
@@ -711,11 +747,13 @@ pub struct QueueDepth {
 
 impl QueueDepth {
     /// Total waiting entries.
+    #[must_use]
     pub const fn total(self) -> usize {
         self.normal + self.priority + self.reservation
     }
 
     /// Returns the count for one queue class.
+    #[must_use]
     pub const fn for_class(self, class: QueueClass) -> usize {
         match class {
             QueueClass::Normal => self.normal,
@@ -771,11 +809,13 @@ pub struct QueueSnapshot {
 
 impl QueueSnapshot {
     /// Returns true if no work is waiting.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.depth.total() == 0
     }
 
     /// Returns true if the queue is full.
+    #[must_use]
     pub const fn is_full(&self) -> bool {
         self.max_depth != 0 && self.depth.total() >= self.max_depth
     }
@@ -783,6 +823,7 @@ impl QueueSnapshot {
     /// Returns remaining local waiting capacity.
     ///
     /// `None` means unlimited.
+    #[must_use]
     pub const fn remaining_capacity(&self) -> Option<usize> {
         if self.max_depth == 0 {
             None
@@ -822,6 +863,7 @@ pub struct QueueStatistics {
 
 impl QueueStatistics {
     /// Returns total completed queue decisions.
+    #[must_use]
     pub const fn completed_decisions(self) -> u64 {
         self.dispatched + self.cancelled
     }
@@ -994,11 +1036,19 @@ pub struct QuantumQueue {
 
 impl QuantumQueue {
     /// Creates a queue with default production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, QueueError> {
         Self::with_config(name, QueueConfig::default())
     }
 
     /// Creates a queue with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `validate` or `validate_identifier` fails.
     pub fn with_config(name: impl Into<String>, config: QueueConfig) -> Result<Self, QueueError> {
         config.validate()?;
 
@@ -1019,6 +1069,10 @@ impl QuantumQueue {
     }
 
     /// Creates a backend-specific queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `with_config`, `validate_identifier` or `lock` fails.
     pub fn for_backend(
         name: impl Into<String>,
         backend_id: impl Into<String>,
@@ -1037,11 +1091,19 @@ impl QuantumQueue {
     }
 
     /// Returns the queue name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn name(&self) -> Result<String, QueueError> {
         Ok(self.lock()?.name.clone())
     }
 
     /// Returns the configured backend ID, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn backend_id(&self) -> Result<Option<String>, QueueError> {
         Ok(self.lock()?.backend_id.clone())
     }
@@ -1049,17 +1111,29 @@ impl QuantumQueue {
     /// Changes whether the queue accepts new work.
     ///
     /// Existing queued work is not modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn set_accepting(&self, accepting: bool) -> Result<(), QueueError> {
         self.lock()?.accepting = accepting;
         Ok(())
     }
 
     /// Returns whether the queue accepts new work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn is_accepting(&self) -> Result<bool, QueueError> {
         Ok(self.lock()?.accepting)
     }
 
     /// Returns a copy of the queue configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn config(&self) -> Result<QueueConfig, QueueError> {
         Ok(self.lock()?.config)
     }
@@ -1068,6 +1142,14 @@ impl QuantumQueue {
     ///
     /// The queue assigns a monotonic sequence number. If the job ID already
     /// exists, no mutation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: queue is not accepting new entries; waiting queue has reached its configured maximum; job ID already exists in the queue; reservation queue entry lacks a reservation identifier; internal sequence counter cannot allocate another ticket; or when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn enqueue(&self, mut entry: QueueEntry) -> Result<QueuePosition, QueueError> {
         let mut state = self.lock()?;
 
@@ -1120,6 +1202,10 @@ impl QuantumQueue {
     }
 
     /// Returns the next entry according to queue ordering without removing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn peek(&self) -> Result<Option<QueueEntry>, QueueError> {
         let state = self.lock()?;
         Ok(next_entry_locked(&state).cloned())
@@ -1130,6 +1216,14 @@ impl QuantumQueue {
     /// Dispatch removes the entry from the waiting queue and records the job as
     /// running. The caller is responsible for actually submitting the job to
     /// the provider/backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: waiting queue has reached its configured maximum; job ID was not found; or when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn dispatch_next(&self) -> Result<Option<QueueEntry>, QueueError> {
         let mut state = self.lock()?;
 
@@ -1141,19 +1235,14 @@ impl QuantumQueue {
             });
         }
 
-        let job_id = match next_job_id_locked(&state) {
-            Some(id) => id,
-            None => return Ok(None),
+        let Some(job_id) = next_job_id_locked(&state) else {
+            return Ok(None);
         };
 
-        let mut entry = match state.entries.remove(&job_id) {
-            Some(entry) => entry,
-            None => {
-                state.statistics.operation_errors =
-                    state.statistics.operation_errors.saturating_add(1);
+        let Some(mut entry) = state.entries.remove(&job_id) else {
+            state.statistics.operation_errors = state.statistics.operation_errors.saturating_add(1);
 
-                return Err(QueueError::JobNotFound { job_id });
-            }
+            return Err(QueueError::JobNotFound { job_id });
         };
 
         entry.state = QueueEntryState::Dispatched;
@@ -1169,6 +1258,10 @@ impl QuantumQueue {
     ///
     /// This does not alter the job lifecycle. `job.rs` owns the actual job
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn mark_finished(&self, job_id: &str) -> Result<bool, QueueError> {
         let mut state = self.lock()?;
         Ok(state.running_jobs.remove(job_id))
@@ -1178,6 +1271,14 @@ impl QuantumQueue {
     ///
     /// This is useful when a remote provider reports that a job entered
     /// execution before the local queue observed the transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: waiting queue has reached its configured maximum; or when `validate_identifier` or `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn mark_running(&self, job_id: impl Into<String>) -> Result<(), QueueError> {
         let job_id = validate_identifier(job_id.into(), "job_id", MAX_JOB_ID_LENGTH)?;
 
@@ -1201,6 +1302,14 @@ impl QuantumQueue {
     /// A queued cancellation is local queue cancellation. Provider-side
     /// cancellation MUST be performed by `cancellation.rs` / the provider
     /// adapter when the job has already crossed the provider boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: cancellation is disabled; job ID was not found; or when `lock` or `remove` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn cancel(&self, job_id: &str) -> Result<QueueEntry, QueueError> {
         let mut state = self.lock()?;
 
@@ -1223,22 +1332,38 @@ impl QuantumQueue {
     }
 
     /// Returns whether a job is currently waiting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn contains(&self, job_id: &str) -> Result<bool, QueueError> {
         Ok(self.lock()?.entries.contains_key(job_id))
     }
 
     /// Returns a queued entry by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn get(&self, job_id: &str) -> Result<Option<QueueEntry>, QueueError> {
         Ok(self.lock()?.entries.get(job_id).cloned())
     }
 
     /// Returns the current position of a queued job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn position(&self, job_id: &str) -> Result<QueuePosition, QueueError> {
         let state = self.lock()?;
         position_locked(&state, job_id)
     }
 
     /// Returns current queue depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn depth(&self) -> Result<QueueDepth, QueueError> {
         let state = self.lock()?;
 
@@ -1246,31 +1371,55 @@ impl QuantumQueue {
     }
 
     /// Returns current queue length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn len(&self) -> Result<usize, QueueError> {
         Ok(self.lock()?.entries.len())
     }
 
     /// Returns true when no entries are waiting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn is_empty(&self) -> Result<bool, QueueError> {
         Ok(self.lock()?.entries.is_empty())
     }
 
     /// Returns the number of locally running jobs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn running_count(&self) -> Result<usize, QueueError> {
         Ok(self.lock()?.running_jobs.len())
     }
 
     /// Returns whether a job is marked as running.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn is_running(&self, job_id: &str) -> Result<bool, QueueError> {
         Ok(self.lock()?.running_jobs.contains(job_id))
     }
 
     /// Returns all currently running job IDs in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn running_jobs(&self) -> Result<Vec<String>, QueueError> {
         Ok(self.lock()?.running_jobs.iter().cloned().collect())
     }
 
     /// Returns an immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn snapshot(&self) -> Result<QueueSnapshot, QueueError> {
         let state = self.lock()?;
 
@@ -1290,6 +1439,10 @@ impl QuantumQueue {
     }
 
     /// Returns monotonic queue statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn statistics(&self) -> Result<QueueStatistics, QueueError> {
         Ok(self.lock()?.statistics)
     }
@@ -1298,6 +1451,14 @@ impl QuantumQueue {
     ///
     /// This operation is intentionally explicit and returns every cancelled
     /// entry to the caller so the higher layer can update job state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: cancellation is disabled; or when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn drain(&self) -> Result<Vec<QueueEntry>, QueueError> {
         let mut state = self.lock()?;
 
@@ -1325,6 +1486,10 @@ impl QuantumQueue {
     /// Removes a running marker without changing queue history.
     ///
     /// Returns whether the marker existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn unmark_running(&self, job_id: &str) -> Result<bool, QueueError> {
         Ok(self.lock()?.running_jobs.remove(job_id))
     }
@@ -1332,6 +1497,14 @@ impl QuantumQueue {
     /// Returns all queued entries in dispatch order.
     ///
     /// This is a snapshot and does not mutate the queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn entries(&self) -> Result<Vec<QueueEntry>, QueueError> {
         let state = self.lock()?;
 
@@ -1365,6 +1538,10 @@ impl QuantumQueue {
     }
 
     /// Returns the next job ID without removing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn next_job_id(&self) -> Result<Option<String>, QueueError> {
         let state = self.lock()?;
         Ok(next_job_id_locked(&state))
@@ -1373,6 +1550,10 @@ impl QuantumQueue {
     /// Returns the number of jobs that can currently be admitted.
     ///
     /// `None` means unlimited.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn remaining_capacity(&self) -> Result<Option<usize>, QueueError> {
         let state = self.lock()?;
 
@@ -1389,6 +1570,10 @@ impl QuantumQueue {
     /// running.
     ///
     /// `None` means unlimited.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] when `lock` fails.
     pub fn remaining_running_capacity(&self) -> Result<Option<usize>, QueueError> {
         let state = self.lock()?;
 
@@ -1408,6 +1593,14 @@ impl QuantumQueue {
     ///
     /// This is intentionally cheap enough for diagnostics and tests and does
     /// not mutate the queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: queue configuration is invalid; or when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn validate(&self) -> Result<(), QueueError> {
         let state = self.lock()?;
 
@@ -1464,7 +1657,7 @@ impl QuantumQueue {
 // Ordering helpers
 // =============================================================================
 
-fn class_rank(class: QueueClass, reservation_first: bool) -> u8 {
+const fn class_rank(class: QueueClass, reservation_first: bool) -> u8 {
     match class {
         QueueClass::Normal => 0,
         QueueClass::Priority => 1,
@@ -1478,7 +1671,7 @@ fn class_rank(class: QueueClass, reservation_first: bool) -> u8 {
     }
 }
 
-fn next_entry_locked<'a>(state: &'a QueueState) -> Option<&'a QueueEntry> {
+fn next_entry_locked(state: &QueueState) -> Option<&QueueEntry> {
     state.entries.values().min_by(|left, right| {
         let left_class = class_rank(left.class, state.config.reservation_first);
         let right_class = class_rank(right.class, state.config.reservation_first);
@@ -1616,6 +1809,10 @@ fn validate_metadata(key: &str, value: &str) -> Result<(), QueueError> {
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn looks_like_secret_key(key: &str) -> bool {
     let normalized = key
         .chars()
@@ -1692,6 +1889,10 @@ pub struct RemoteQueueSnapshot {
 
 impl RemoteQueueSnapshot {
     /// Validates remote queue observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QueueError`] in these cases: queue configuration is invalid; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), QueueError> {
         validate_identifier(self.backend_id.clone(), "backend_id", MAX_BACKEND_ID_LENGTH)?;
 

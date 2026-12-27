@@ -9,20 +9,22 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani Quantum Program
-//!              |
-//!              v
-//!     Canonical Quantum IR
-//!              |
-//!              v
-//!     Resilience
-//!              |
-//!              v
-//!     Coordination
-//!              |
-//!       +------+-------+
-//!       |              |
-//!       v              v
+//! ```text
+//! Zamani Quantum Program
+//!          |
+//!          v
+//! Canonical Quantum IR
+//!          |
+//!          v
+//! Resilience
+//!          |
+//!          v
+//! Coordination
+//!          |
+//!   +------+-------+
+//!   |              |
+//!   v              v
+//! ```
 //!   Ownership        Lease
 //!       |              |
 //!       +------+-------+
@@ -102,8 +104,10 @@
 //! If a proposal concerns a logical or physical qubit, the canonical identities
 //! remain:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module deliberately does not import those types because consensus
 //! should remain generic over the resource being coordinated.
@@ -121,14 +125,16 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_PARTICIPANTS
-//!     MAX_QPUS
-//!     MAX_QUBITS
-//!     MAX_BACKENDS
-//!     DEFAULT_QUORUM
-//!     DEFAULT_TIMEOUT
-//!     RETRY_COUNT
-//!     MAX_VOTES
+//! ```text
+//! MAX_PARTICIPANTS
+//! MAX_QPUS
+//! MAX_QUBITS
+//! MAX_BACKENDS
+//! DEFAULT_QUORUM
+//! DEFAULT_TIMEOUT
+//! RETRY_COUNT
+//! MAX_VOTES
+//! ```
 //!
 //! Participant collections grow according to available resources.
 //!
@@ -144,22 +150,28 @@
 //!
 //! Consensus success is NOT equivalent to:
 //!
-//!     one participant succeeded
+//! ```text
+//! one participant succeeded
+//! ```
 //!
 //! Nor is it equivalent to:
 //!
-//!     enough participants responded
+//! ```text
+//! enough participants responded
+//! ```
 //!
 //! A decision is valid only when the injected decision policy/protocol confirms
 //! that all required safety conditions have been satisfied.
 //!
 //! In particular:
 //!
-//!     availability != correctness
-//!     response count != quorum
-//!     vote count != authorization
-//!     lease ownership != consensus
-//!     consensus != quantum-result verification
+//! ```text
+//! availability != correctness
+//! response count != quorum
+//! vote count != authorization
+//! lease ownership != consensus
+//! consensus != quantum-result verification
+//! ```
 //!
 //! The final semantic correctness of a quantum result remains the responsibility
 //! of the resilience verification subsystem.
@@ -265,9 +277,11 @@
 //!
 //! All fallible public operations use the canonical resilience error boundary:
 //!
-//!     crate::quantum::resilience::errors::ResilienceError
+//! ```text
+//! crate::quantum::resilience::errors::ResilienceError
 //!
-//!     crate::quantum::resilience::errors::ResilienceResult
+//! crate::quantum::resilience::errors::ResilienceResult
+//! ```
 //!
 //! No second consensus-specific error hierarchy is introduced.
 //!

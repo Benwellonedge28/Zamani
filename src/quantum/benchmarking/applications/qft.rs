@@ -292,16 +292,11 @@ use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 use crate::quantum::ir::{
@@ -349,8 +344,7 @@ pub const MAX_QFT_QUBITS: usize = 64;
 ///
 /// There can be at most n(n-1)/2 controlled-phase operations and n is bounded
 /// by MAX_QFT_QUBITS.
-pub const MAX_APPROXIMATION_DEGREE: usize =
-    (MAX_QFT_QUBITS * (MAX_QFT_QUBITS - 1)) / 2;
+pub const MAX_APPROXIMATION_DEGREE: usize = (MAX_QFT_QUBITS * (MAX_QFT_QUBITS - 1)) / 2;
 
 /// Maximum textual length of an application parameter value.
 pub const MAX_QFT_PARAMETER_VALUE_BYTES: usize = 128;
@@ -518,8 +512,7 @@ impl QftConfiguration {
         if self.qubits == 64 {
             Ok(u64::MAX)
         } else {
-            1u64
-                .checked_shl(self.qubits as u32)
+            1u64.checked_shl(self.qubits as u32)
                 .ok_or_else(|| numerical_overflow("QFT basis dimension"))
         }
     }
@@ -527,9 +520,7 @@ impl QftConfiguration {
     /// Returns whether this is the conventional exact QFT.
     #[must_use]
     pub const fn is_exact_conventional_qft(&self) -> bool {
-        !self.inverse
-            && self.swaps
-            && self.approximation_degree == 0
+        !self.inverse && self.swaps && self.approximation_degree == 0
     }
 }
 
@@ -595,22 +586,16 @@ pub struct QftWorkloadDescription {
 
 impl QftWorkloadDescription {
     /// Creates a validated description.
-    pub fn from_configuration(
-        configuration: QftConfiguration,
-    ) -> BenchmarkResult<Self> {
+    pub fn from_configuration(configuration: QftConfiguration) -> BenchmarkResult<Self> {
         configuration.validate()?;
 
-        let exact_controlled_phase_count =
-            configuration.exact_controlled_phase_count()?;
+        let exact_controlled_phase_count = configuration.exact_controlled_phase_count()?;
 
-        let retained_controlled_phase_count =
-            configuration.retained_controlled_phase_count()?;
+        let retained_controlled_phase_count = configuration.retained_controlled_phase_count()?;
 
-        let logical_operation_count =
-            configuration.logical_operation_count()?;
+        let logical_operation_count = configuration.logical_operation_count()?;
 
-        let logical_two_qubit_gate_count =
-            configuration.logical_two_qubit_gate_count()?;
+        let logical_two_qubit_gate_count = configuration.logical_two_qubit_gate_count()?;
 
         Ok(Self {
             qubits: configuration.qubits,
@@ -692,9 +677,7 @@ impl QftBenchmarkGenerator {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "request.application_id".to_owned(),
                 second: "qft.application_id".to_owned(),
-                reason:
-                    "QFT generator requires application_id `qft`"
-                        .to_owned(),
+                reason: "QFT generator requires application_id `qft`".to_owned(),
             });
         }
 
@@ -734,24 +717,15 @@ impl QftBenchmarkGenerator {
                         ));
                     }
 
-                    inverse = Some(parse_bool(
-                        parameter.value(),
-                        "inverse",
-                    )?);
+                    inverse = Some(parse_bool(parameter.value(), "inverse")?);
                 }
 
                 "swaps" => {
                     if swaps.is_some() {
-                        return Err(invalid_configuration(
-                            "swaps",
-                            "duplicate swaps parameter",
-                        ));
+                        return Err(invalid_configuration("swaps", "duplicate swaps parameter"));
                     }
 
-                    swaps = Some(parse_bool(
-                        parameter.value(),
-                        "swaps",
-                    )?);
+                    swaps = Some(parse_bool(parameter.value(), "swaps")?);
                 }
 
                 "approximation_degree" => {
@@ -762,17 +736,13 @@ impl QftBenchmarkGenerator {
                         ));
                     }
 
-                    approximation_degree = Some(
-                        parameter
-                            .value()
-                            .parse::<usize>()
-                            .map_err(|_| {
-                                invalid_configuration(
-                                    "approximation_degree",
-                                    "approximation_degree must be a non-negative integer",
-                                )
-                            })?,
-                    );
+                    approximation_degree =
+                        Some(parameter.value().parse::<usize>().map_err(|_| {
+                            invalid_configuration(
+                                "approximation_degree",
+                                "approximation_degree must be a non-negative integer",
+                            )
+                        })?);
                 }
 
                 "input_basis" => {
@@ -783,17 +753,12 @@ impl QftBenchmarkGenerator {
                         ));
                     }
 
-                    input_basis = Some(
-                        parameter
-                            .value()
-                            .parse::<u64>()
-                            .map_err(|_| {
-                                invalid_configuration(
-                                    "input_basis",
-                                    "input_basis must be an unsigned integer",
-                                )
-                            })?,
-                    );
+                    input_basis = Some(parameter.value().parse::<u64>().map_err(|_| {
+                        invalid_configuration(
+                            "input_basis",
+                            "input_basis must be an unsigned integer",
+                        )
+                    })?);
                 }
 
                 _ => {
@@ -824,8 +789,7 @@ impl QftBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QftWorkloadDescription> {
-        let configuration =
-            self.configuration_from_request(request)?;
+        let configuration = self.configuration_from_request(request)?;
 
         QftWorkloadDescription::from_configuration(configuration)
     }
@@ -844,46 +808,22 @@ impl QftBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
-        let configuration =
-            self.configuration_from_request(request)?;
+        let configuration = self.configuration_from_request(request)?;
 
-        let description =
-            QftWorkloadDescription::from_configuration(configuration)?;
+        let description = QftWorkloadDescription::from_configuration(configuration)?;
 
-        let mut circuit = QuantumCircuit::new(
-            configuration.qubits,
-            configuration.qubits,
-        )
-        .map_err(|error| {
-            circuit_error(
-                "unable to construct QFT Quantum IR circuit",
-                error,
-            )
-        })?;
+        let mut circuit = QuantumCircuit::new(configuration.qubits, configuration.qubits)
+            .map_err(|error| circuit_error("unable to construct QFT Quantum IR circuit", error))?;
 
         circuit
-            .set_name(Some(format!(
-                "qft_{}",
-                request.instance_id().as_str()
-            )))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QFT circuit name",
-                    error,
-                )
-            })?;
+            .set_name(Some(format!("qft_{}", request.instance_id().as_str())))
+            .map_err(|error| circuit_error("unable to assign QFT circuit name", error))?;
 
         circuit
             .set_source(Some(
-                "zamani.quantum.benchmarking.applications.qft"
-                    .to_owned(),
+                "zamani.quantum.benchmarking.applications.qft".to_owned(),
             ))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QFT circuit source",
-                    error,
-                )
-            })?;
+            .map_err(|error| circuit_error("unable to assign QFT circuit source", error))?;
 
         // ---------------------------------------------------------------------
         // Input-state preparation
@@ -907,15 +847,9 @@ impl QftBenchmarkGenerator {
         // ---------------------------------------------------------------------
 
         if configuration.inverse {
-            append_inverse_qft(
-                &mut circuit,
-                &configuration,
-            )?;
+            append_inverse_qft(&mut circuit, &configuration)?;
         } else {
-            append_forward_qft(
-                &mut circuit,
-                &configuration,
-            )?;
+            append_forward_qft(&mut circuit, &configuration)?;
         }
 
         // ---------------------------------------------------------------------
@@ -930,26 +864,16 @@ impl QftBenchmarkGenerator {
         for qubit in 0..configuration.qubits {
             circuit
                 .push(measurement_gate(qubit, qubit)?)
-                .map_err(|error| {
-                    circuit_error(
-                        "unable to append QFT measurement",
-                        error,
-                    )
-                })?;
+                .map_err(|error| circuit_error("unable to append QFT measurement", error))?;
         }
 
         // ---------------------------------------------------------------------
         // Final canonical validation
         // ---------------------------------------------------------------------
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                circuit_error(
-                    "generated QFT circuit failed final validation",
-                    error,
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            circuit_error("generated QFT circuit failed final validation", error)
+        })?;
 
         // The description is intentionally constructed above even though the
         // circuit itself does not need it. This guarantees resource counting
@@ -964,36 +888,22 @@ impl QftBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let configuration =
-            self.configuration_from_request(request)?;
+        let configuration = self.configuration_from_request(request)?;
 
-        let description =
-            QftWorkloadDescription::from_configuration(configuration)?;
+        let description = QftWorkloadDescription::from_configuration(configuration)?;
 
         let circuit = self.generate_circuit(request)?;
 
-        let circuit_workload = CircuitWorkload::from_circuit(
-            circuit,
-            request.instance_id().clone(),
-        )
-        .map_err(|error| {
-            workload_error(
-                "unable to create QFT circuit workload",
-                error,
-            )
-        })?;
+        let circuit_workload =
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone())
+                .map_err(|error| workload_error("unable to create QFT circuit workload", error))?;
 
         let mut workload = ApplicationWorkload::new(
             QFT_APPLICATION_ID,
             request.instance_id().clone(),
             request.problem_size(),
         )
-        .map_err(|error| {
-            workload_error(
-                "unable to create QFT application workload",
-                error,
-            )
-        })?
+        .map_err(|error| workload_error("unable to create QFT application workload", error))?
         .with_circuit(circuit_workload);
 
         // ---------------------------------------------------------------------
@@ -1003,11 +913,7 @@ impl QftBenchmarkGenerator {
         // These fields are bounded through ApplicationParameter and therefore
         // can safely cross the generic benchmark/result serialization boundary.
 
-        add_parameter(
-            &mut workload,
-            "application",
-            QFT_APPLICATION_ID,
-        )?;
+        add_parameter(&mut workload, "application", QFT_APPLICATION_ID)?;
 
         add_parameter(
             &mut workload,
@@ -1015,11 +921,7 @@ impl QftBenchmarkGenerator {
             &QFT_SCHEMA_VERSION.to_string(),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "generator_version",
-            QFT_GENERATOR_VERSION,
-        )?;
+        add_parameter(&mut workload, "generator_version", QFT_GENERATOR_VERSION)?;
 
         add_parameter(
             &mut workload,
@@ -1027,30 +929,18 @@ impl QftBenchmarkGenerator {
             &QFT_GENERATOR_REVISION.to_string(),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "qubits",
-            &description.qubits.to_string(),
-        )?;
+        add_parameter(&mut workload, "qubits", &description.qubits.to_string())?;
 
         add_parameter(
             &mut workload,
             "inverse",
-            if description.inverse {
-                "true"
-            } else {
-                "false"
-            },
+            if description.inverse { "true" } else { "false" },
         )?;
 
         add_parameter(
             &mut workload,
             "swaps",
-            if description.swaps {
-                "true"
-            } else {
-                "false"
-            },
+            if description.swaps { "true" } else { "false" },
         )?;
 
         add_parameter(
@@ -1062,17 +952,13 @@ impl QftBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "exact_controlled_phase_count",
-            &description
-                .exact_controlled_phase_count
-                .to_string(),
+            &description.exact_controlled_phase_count.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "retained_controlled_phase_count",
-            &description
-                .retained_controlled_phase_count
-                .to_string(),
+            &description.retained_controlled_phase_count.to_string(),
         )?;
 
         add_parameter(
@@ -1084,9 +970,7 @@ impl QftBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "input_preparation_x_count",
-            &description
-                .input_preparation_x_count
-                .to_string(),
+            &description.input_preparation_x_count.to_string(),
         )?;
 
         add_parameter(
@@ -1116,9 +1000,7 @@ impl QftBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "logical_two_qubit_gate_count",
-            &description
-                .logical_two_qubit_gate_count
-                .to_string(),
+            &description.logical_two_qubit_gate_count.to_string(),
         )?;
 
         add_parameter(
@@ -1154,10 +1036,7 @@ impl ApplicationBenchmarkGenerator for QftBenchmarkGenerator {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         // Validate the common application-generation contract before any
         // application-specific allocation.
         request.validate()?;
@@ -1166,9 +1045,7 @@ impl ApplicationBenchmarkGenerator for QftBenchmarkGenerator {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "request.application_id".to_owned(),
                 second: "qft.application_id".to_owned(),
-                reason:
-                    "QFT generator requires application_id `qft`"
-                        .to_owned(),
+                reason: "QFT generator requires application_id `qft`".to_owned(),
             });
         }
 
@@ -1206,15 +1083,9 @@ fn append_input_basis_preparation(
         }
 
         circuit
-            .push(single_qubit_gate(
-                GateKind::X,
-                qubit,
-            )?)
+            .push(single_qubit_gate(GateKind::X, qubit)?)
             .map_err(|error| {
-                circuit_error(
-                    "unable to append QFT input-state preparation",
-                    error,
-                )
+                circuit_error("unable to append QFT input-state preparation", error)
             })?;
     }
 
@@ -1240,23 +1111,12 @@ fn append_forward_qft(
     // π / 2^(control - target)
     //
     // The smallest angles are the largest separations.
-    let omitted = omitted_phase_pairs(
-        qubits,
-        configuration.approximation_degree,
-    )?;
+    let omitted = omitted_phase_pairs(qubits, configuration.approximation_degree)?;
 
     for target in 0..qubits {
         circuit
-            .push(single_qubit_gate(
-                GateKind::H,
-                target,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append QFT Hadamard",
-                    error,
-                )
-            })?;
+            .push(single_qubit_gate(GateKind::H, target)?)
+            .map_err(|error| circuit_error("unable to append QFT Hadamard", error))?;
 
         for control in (target + 1)..qubits {
             if omitted.contains(&(control, target)) {
@@ -1265,28 +1125,16 @@ fn append_forward_qft(
 
             let distance = control
                 .checked_sub(target)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QFT controlled-phase qubit distance",
-                    )
-                })?;
+                .ok_or_else(|| numerical_overflow("QFT controlled-phase qubit distance"))?;
 
             let angle = phase_angle(distance)?;
 
-            append_controlled_phase(
-                circuit,
-                control,
-                target,
-                angle,
-            )?;
+            append_controlled_phase(circuit, control, target, angle)?;
         }
     }
 
     if configuration.swaps {
-        append_bit_reversal_swaps(
-            circuit,
-            qubits,
-        )?;
+        append_bit_reversal_swaps(circuit, qubits)?;
     }
 
     Ok(())
@@ -1308,16 +1156,10 @@ fn append_inverse_qft(
     let qubits = configuration.qubits;
 
     if configuration.swaps {
-        append_bit_reversal_swaps(
-            circuit,
-            qubits,
-        )?;
+        append_bit_reversal_swaps(circuit, qubits)?;
     }
 
-    let omitted = omitted_phase_pairs(
-        qubits,
-        configuration.approximation_degree,
-    )?;
+    let omitted = omitted_phase_pairs(qubits, configuration.approximation_degree)?;
 
     for target in (0..qubits).rev() {
         for control in (0..target).rev() {
@@ -1327,58 +1169,30 @@ fn append_inverse_qft(
 
             let distance = target
                 .checked_sub(control)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "inverse QFT controlled-phase qubit distance",
-                    )
-                })?;
+                .ok_or_else(|| numerical_overflow("inverse QFT controlled-phase qubit distance"))?;
 
             let angle = phase_angle(distance)?
                 .checked_neg()
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "inverse QFT controlled-phase angle",
-                    )
-                })?;
+                .ok_or_else(|| numerical_overflow("inverse QFT controlled-phase angle"))?;
 
-            append_controlled_phase(
-                circuit,
-                target,
-                control,
-                angle,
-            )?;
+            append_controlled_phase(circuit, target, control, angle)?;
         }
 
         circuit
-            .push(single_qubit_gate(
-                GateKind::H,
-                target,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append inverse QFT Hadamard",
-                    error,
-                )
-            })?;
+            .push(single_qubit_gate(GateKind::H, target)?)
+            .map_err(|error| circuit_error("unable to append inverse QFT Hadamard", error))?;
     }
 
     Ok(())
 }
 
 /// Appends the QFT output bit-reversal permutation.
-fn append_bit_reversal_swaps(
-    circuit: &mut QuantumCircuit,
-    qubits: usize,
-) -> BenchmarkResult<()> {
+fn append_bit_reversal_swaps(circuit: &mut QuantumCircuit, qubits: usize) -> BenchmarkResult<()> {
     for index in 0..(qubits / 2) {
         let opposite = qubits
             .checked_sub(1)
             .and_then(|value| value.checked_sub(index))
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QFT bit-reversal index",
-                )
-            })?;
+            .ok_or_else(|| numerical_overflow("QFT bit-reversal index"))?;
 
         if index == opposite {
             return Err(invalid_configuration(
@@ -1388,17 +1202,8 @@ fn append_bit_reversal_swaps(
         }
 
         circuit
-            .push(two_qubit_gate(
-                GateKind::SWAP,
-                index,
-                opposite,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append QFT bit-reversal SWAP",
-                    error,
-                )
-            })?;
+            .push(two_qubit_gate(GateKind::SWAP, index, opposite)?)
+            .map_err(|error| circuit_error("unable to append QFT bit-reversal SWAP", error))?;
     }
 
     Ok(())
@@ -1441,10 +1246,7 @@ fn append_controlled_phase(
             half_angle,
         )?)
         .map_err(|error| {
-            circuit_error(
-                "unable to append QFT controlled-phase control RZ",
-                error,
-            )
+            circuit_error("unable to append QFT controlled-phase control RZ", error)
         })?;
 
     circuit
@@ -1453,25 +1255,11 @@ fn append_controlled_phase(
             target,
             half_angle,
         )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QFT controlled-phase target RZ",
-                error,
-            )
-        })?;
+        .map_err(|error| circuit_error("unable to append QFT controlled-phase target RZ", error))?;
 
     circuit
-        .push(two_qubit_gate(
-            GateKind::CX,
-            control,
-            target,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QFT controlled-phase CX",
-                error,
-            )
-        })?;
+        .push(two_qubit_gate(GateKind::CX, control, target)?)
+        .map_err(|error| circuit_error("unable to append QFT controlled-phase CX", error))?;
 
     circuit
         .push(parameterized_single_qubit_gate(
@@ -1480,24 +1268,12 @@ fn append_controlled_phase(
             -half_angle,
         )?)
         .map_err(|error| {
-            circuit_error(
-                "unable to append QFT controlled-phase correction",
-                error,
-            )
+            circuit_error("unable to append QFT controlled-phase correction", error)
         })?;
 
     circuit
-        .push(two_qubit_gate(
-            GateKind::CX,
-            control,
-            target,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QFT controlled-phase final CX",
-                error,
-            )
-        })?;
+        .push(two_qubit_gate(GateKind::CX, control, target)?)
+        .map_err(|error| circuit_error("unable to append QFT controlled-phase final CX", error))?;
 
     Ok(())
 }
@@ -1543,11 +1319,9 @@ fn omitted_phase_pairs(
     }
 
     pairs.sort_by(|left, right| {
-        let left_distance =
-            left.0.saturating_sub(left.1);
+        let left_distance = left.0.saturating_sub(left.1);
 
-        let right_distance =
-            right.0.saturating_sub(right.1);
+        let right_distance = right.0.saturating_sub(right.1);
 
         right_distance
             .cmp(&left_distance)
@@ -1555,10 +1329,7 @@ fn omitted_phase_pairs(
             .then_with(|| left.1.cmp(&right.1))
     });
 
-    Ok(pairs
-        .into_iter()
-        .take(approximation_degree)
-        .collect())
+    Ok(pairs.into_iter().take(approximation_degree).collect())
 }
 
 // =============================================================================
@@ -1566,28 +1337,18 @@ fn omitted_phase_pairs(
 // =============================================================================
 
 /// Returns n(n-1)/2 with checked arithmetic.
-fn exact_controlled_phase_count(
-    qubits: usize,
-) -> BenchmarkResult<usize> {
+fn exact_controlled_phase_count(qubits: usize) -> BenchmarkResult<usize> {
     if qubits == 0 {
         return Ok(0);
     }
 
     let n_minus_one = qubits
         .checked_sub(1)
-        .ok_or_else(|| {
-            numerical_overflow(
-                "QFT controlled-phase count",
-            )
-        })?;
+        .ok_or_else(|| numerical_overflow("QFT controlled-phase count"))?;
 
     let product = qubits
         .checked_mul(n_minus_one)
-        .ok_or_else(|| {
-            numerical_overflow(
-                "QFT controlled-phase count multiplication",
-            )
-        })?;
+        .ok_or_else(|| numerical_overflow("QFT controlled-phase count multiplication"))?;
 
     Ok(product / 2)
 }
@@ -1597,9 +1358,7 @@ fn exact_controlled_phase_count(
 /// ```text
 /// θ = π / 2^distance
 /// ```
-fn phase_angle(
-    distance: usize,
-) -> BenchmarkResult<f64> {
+fn phase_angle(distance: usize) -> BenchmarkResult<f64> {
     if distance == 0 {
         return Err(invalid_configuration(
             "qft",
@@ -1618,9 +1377,7 @@ fn phase_angle(
     let angle = std::f64::consts::PI / denominator;
 
     if !angle.is_finite() || angle <= 0.0 {
-        return Err(numerical_overflow(
-            "QFT controlled-phase angle",
-        ));
+        return Err(numerical_overflow("QFT controlled-phase angle"));
     }
 
     Ok(angle)
@@ -1631,23 +1388,9 @@ fn phase_angle(
 // =============================================================================
 
 /// Creates an unparameterized single-qubit gate.
-fn single_qubit_gate(
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<Gate> {
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
-        invalid_workload(
-            "QFT generated invalid single-qubit gate",
-            error,
-        )
-    })
+fn single_qubit_gate(kind: GateKind, qubit: usize) -> BenchmarkResult<Gate> {
+    Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None)
+        .map_err(|error| invalid_workload("QFT generated invalid single-qubit gate", error))
 }
 
 /// Creates a parameterized single-qubit gate.
@@ -1663,35 +1406,15 @@ fn parameterized_single_qubit_gate(
         ));
     }
 
-    let parameter =
-        Parameter::constant(value).map_err(|error| {
-            invalid_workload(
-                "QFT generated invalid gate parameter",
-                error,
-            )
-        })?;
+    let parameter = Parameter::constant(value)
+        .map_err(|error| invalid_workload("QFT generated invalid gate parameter", error))?;
 
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        vec![parameter],
-        None,
-        None,
-    )
-    .map_err(|error| {
-        invalid_workload(
-            "QFT generated invalid parameterized gate",
-            error,
-        )
-    })
+    Gate::new(kind, vec![QubitId::new(qubit)], vec![parameter], None, None)
+        .map_err(|error| invalid_workload("QFT generated invalid parameterized gate", error))
 }
 
 /// Creates a two-qubit gate.
-fn two_qubit_gate(
-    kind: GateKind,
-    first: usize,
-    second: usize,
-) -> BenchmarkResult<Gate> {
+fn two_qubit_gate(kind: GateKind, first: usize, second: usize) -> BenchmarkResult<Gate> {
     if first == second {
         return Err(invalid_configuration(
             "qft",
@@ -1701,27 +1424,16 @@ fn two_qubit_gate(
 
     Gate::new(
         kind,
-        vec![
-            QubitId::new(first),
-            QubitId::new(second),
-        ],
+        vec![QubitId::new(first), QubitId::new(second)],
         Vec::new(),
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "QFT generated invalid two-qubit gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("QFT generated invalid two-qubit gate", error))
 }
 
 /// Creates a computational-basis measurement gate.
-fn measurement_gate(
-    qubit: usize,
-    classical_bit: usize,
-) -> BenchmarkResult<Gate> {
+fn measurement_gate(qubit: usize, classical_bit: usize) -> BenchmarkResult<Gate> {
     Gate::new(
         GateKind::Measure,
         vec![QubitId::new(qubit)],
@@ -1732,12 +1444,7 @@ fn measurement_gate(
             ClassicalBitId::new(classical_bit),
         )),
     )
-    .map_err(|error| {
-        invalid_workload(
-            "QFT generated invalid measurement gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("QFT generated invalid measurement gate", error))
 }
 
 // =============================================================================
@@ -1750,23 +1457,12 @@ fn add_parameter(
     name: &str,
     value: &str,
 ) -> BenchmarkResult<()> {
-    let parameter =
-        ApplicationParameter::new(name, value)
-            .map_err(|error| {
-                workload_error(
-                    "unable to encode QFT application metadata",
-                    error,
-                )
-            })?;
+    let parameter = ApplicationParameter::new(name, value)
+        .map_err(|error| workload_error("unable to encode QFT application metadata", error))?;
 
     workload
         .add_parameter(parameter)
-        .map_err(|error| {
-            workload_error(
-                "unable to attach QFT application metadata",
-                error,
-            )
-        })
+        .map_err(|error| workload_error("unable to attach QFT application metadata", error))
 }
 
 // =============================================================================
@@ -1774,10 +1470,7 @@ fn add_parameter(
 // =============================================================================
 
 /// Parses a strict boolean.
-fn parse_bool(
-    value: &str,
-    field: &'static str,
-) -> BenchmarkResult<bool> {
+fn parse_bool(value: &str, field: &'static str) -> BenchmarkResult<bool> {
     match value {
         "true" => Ok(true),
         "false" => Ok(false),
@@ -1793,10 +1486,7 @@ fn parse_bool(
 // =============================================================================
 
 /// Creates a canonical invalid-configuration error.
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -1804,10 +1494,7 @@ fn invalid_configuration(
 }
 
 /// Converts a workload-generation failure into the canonical benchmark error.
-fn invalid_workload(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: QFT_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1815,10 +1502,7 @@ fn invalid_workload(
 }
 
 /// Converts a canonical workload-model error.
-fn workload_error(
-    reason: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: QFT_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1827,10 +1511,7 @@ fn workload_error(
 
 /// Converts Quantum IR construction/validation errors into the benchmark
 /// boundary.
-fn circuit_error(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn circuit_error(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: QFT_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1838,9 +1519,7 @@ fn circuit_error(
 }
 
 /// Creates a canonical numerical-overflow error.
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
         operation: operation.to_owned(),
         value: None,
@@ -1857,20 +1536,15 @@ mod tests {
 
     use super::super::super::core::workload::WorkloadId;
 
-    fn request(
-        problem_size: usize,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             QFT_APPLICATION_ID,
-            WorkloadId::new("instance_0")
-                .expect("test workload ID must be valid"),
+            WorkloadId::new("instance_0").expect("test workload ID must be valid"),
             problem_size,
             42,
         )
         .expect("test request must be valid")
-        .with_generator_revision(
-            QFT_GENERATOR_REVISION,
-        )
+        .with_generator_revision(QFT_GENERATOR_REVISION)
     }
 
     fn request_with_parameters(
@@ -1882,11 +1556,7 @@ mod tests {
         for (name, value) in parameters {
             request = request
                 .with_parameter(
-                    ApplicationParameter::new(
-                        name,
-                        value,
-                    )
-                    .expect("test parameter must be valid"),
+                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
                 )
                 .expect("test parameter must be accepted");
         }
@@ -1896,65 +1566,35 @@ mod tests {
 
     #[test]
     fn exact_controlled_phase_count_is_correct() {
-        assert_eq!(
-            exact_controlled_phase_count(1)
-                .expect("count"),
-            0
-        );
+        assert_eq!(exact_controlled_phase_count(1).expect("count"), 0);
 
-        assert_eq!(
-            exact_controlled_phase_count(2)
-                .expect("count"),
-            1
-        );
+        assert_eq!(exact_controlled_phase_count(2).expect("count"), 1);
 
-        assert_eq!(
-            exact_controlled_phase_count(3)
-                .expect("count"),
-            3
-        );
+        assert_eq!(exact_controlled_phase_count(3).expect("count"), 3);
 
-        assert_eq!(
-            exact_controlled_phase_count(4)
-                .expect("count"),
-            6
-        );
+        assert_eq!(exact_controlled_phase_count(4).expect("count"), 6);
     }
 
     #[test]
     fn phase_angles_follow_qft_convention() {
         let pi = std::f64::consts::PI;
 
-        let angle_1 =
-            phase_angle(1).expect("angle");
+        let angle_1 = phase_angle(1).expect("angle");
 
-        let angle_2 =
-            phase_angle(2).expect("angle");
+        let angle_2 = phase_angle(2).expect("angle");
 
-        assert!(
-            (angle_1 - pi / 2.0).abs() < 1.0e-14
-        );
+        assert!((angle_1 - pi / 2.0).abs() < 1.0e-14);
 
-        assert!(
-            (angle_2 - pi / 4.0).abs() < 1.0e-14
-        );
+        assert!((angle_2 - pi / 4.0).abs() < 1.0e-14);
     }
 
     #[test]
     fn default_configuration_is_exact_conventional_qft() {
-        let configuration =
-            QftConfiguration::new(4)
-                .expect("configuration");
+        let configuration = QftConfiguration::new(4).expect("configuration");
 
-        assert!(
-            configuration
-                .is_exact_conventional_qft()
-        );
+        assert!(configuration.is_exact_conventional_qft());
 
-        assert_eq!(
-            configuration.approximation_degree,
-            0
-        );
+        assert_eq!(configuration.approximation_degree, 0);
 
         assert!(configuration.swaps);
         assert!(!configuration.inverse);
@@ -1962,269 +1602,149 @@ mod tests {
 
     #[test]
     fn request_defaults_are_deterministic() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let configuration =
-            generator
-                .configuration_from_request(
-                    &request(4),
-                )
-                .expect("configuration");
+        let configuration = generator
+            .configuration_from_request(&request(4))
+            .expect("configuration");
 
         assert_eq!(configuration.qubits, 4);
         assert!(!configuration.inverse);
         assert!(configuration.swaps);
-        assert_eq!(
-            configuration.approximation_degree,
-            0
-        );
-        assert_eq!(
-            configuration.input_basis,
-            0
-        );
+        assert_eq!(configuration.approximation_degree, 0);
+        assert_eq!(configuration.input_basis, 0);
     }
 
     #[test]
     fn parameters_are_parsed() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                5,
-                vec![
-                    ("inverse", "true"),
-                    ("swaps", "false"),
-                    ("approximation_degree", "2"),
-                    ("input_basis", "7"),
-                ],
-            );
+        let request = request_with_parameters(
+            5,
+            vec![
+                ("inverse", "true"),
+                ("swaps", "false"),
+                ("approximation_degree", "2"),
+                ("input_basis", "7"),
+            ],
+        );
 
-        let configuration =
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .expect("configuration");
+        let configuration = generator
+            .configuration_from_request(&request)
+            .expect("configuration");
 
         assert!(configuration.inverse);
         assert!(!configuration.swaps);
-        assert_eq!(
-            configuration.approximation_degree,
-            2
-        );
-        assert_eq!(
-            configuration.input_basis,
-            7
-        );
+        assert_eq!(configuration.approximation_degree, 2);
+        assert_eq!(configuration.input_basis, 7);
     }
 
     #[test]
     fn unknown_parameter_is_rejected() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                3,
-                vec![("unknown", "true")],
-            );
+        let request = request_with_parameters(3, vec![("unknown", "true")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn duplicate_parameter_is_rejected() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                3,
-                vec![
-                    ("inverse", "true"),
-                    ("inverse", "false"),
-                ],
-            );
+        let request = request_with_parameters(3, vec![("inverse", "true"), ("inverse", "false")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn invalid_basis_state_is_rejected() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                3,
-                vec![("input_basis", "8")],
-            );
+        let request = request_with_parameters(3, vec![("input_basis", "8")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn qft_one_qubit_is_hadamard_plus_measurement() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(1),
-                )
-                .expect("circuit");
+        let circuit = generator.generate_circuit(&request(1)).expect("circuit");
 
-        assert_eq!(
-            circuit.num_qubits(),
-            1
-        );
+        assert_eq!(circuit.num_qubits(), 1);
 
-        assert_eq!(
-            circuit.num_classical_bits(),
-            1
-        );
+        assert_eq!(circuit.num_classical_bits(), 1);
 
-        assert_eq!(
-            circuit.operations().len(),
-            2
-        );
+        assert_eq!(circuit.operations().len(), 2);
 
-        assert_eq!(
-            circuit.operations()[0]
-                .kind(),
-            GateKind::H
-        );
+        assert_eq!(circuit.operations()[0].kind(), GateKind::H);
 
-        assert_eq!(
-            circuit.operations()[1]
-                .kind(),
-            GateKind::Measure
-        );
+        assert_eq!(circuit.operations()[1].kind(), GateKind::Measure);
     }
 
     #[test]
     fn qft_two_qubit_exact_resource_count_is_correct() {
-        let configuration =
-            QftConfiguration::new(2)
-                .expect("configuration");
+        let configuration = QftConfiguration::new(2).expect("configuration");
 
         // H0
         // 5-gate controlled phase
         // H1
         // SWAP
         // two measurements
-        assert_eq!(
-            configuration
-                .logical_operation_count()
-                .expect("count"),
-            10
-        );
+        assert_eq!(configuration.logical_operation_count().expect("count"), 10);
 
         assert_eq!(
-            configuration
-                .logical_two_qubit_gate_count()
-                .expect("count"),
+            configuration.logical_two_qubit_gate_count().expect("count"),
             3
         );
     }
 
     #[test]
     fn qft_circuit_is_valid_for_small_sizes() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
         for qubits in 1..=6 {
-            let circuit =
-                generator
-                    .generate_circuit(
-                        &request(qubits),
-                    )
-                    .expect("QFT circuit");
+            let circuit = generator
+                .generate_circuit(&request(qubits))
+                .expect("QFT circuit");
 
-            circuit
-                .validate()
-                .expect("generated QFT must validate");
+            circuit.validate().expect("generated QFT must validate");
         }
     }
 
     #[test]
     fn inverse_qft_is_generated() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                vec![("inverse", "true")],
-            );
+        let request = request_with_parameters(4, vec![("inverse", "true")]);
 
-        let circuit =
-            generator
-                .generate_circuit(&request)
-                .expect("inverse QFT circuit");
+        let circuit = generator
+            .generate_circuit(&request)
+            .expect("inverse QFT circuit");
 
-        circuit
-            .validate()
-            .expect("inverse QFT must validate");
+        circuit.validate().expect("inverse QFT must validate");
 
-        assert!(
-            circuit
-                .operations()
-                .iter()
-                .any(|operation| {
-                    operation.kind() == GateKind::RZ
-                })
-        );
+        assert!(circuit
+            .operations()
+            .iter()
+            .any(|operation| { operation.kind() == GateKind::RZ }));
     }
 
     #[test]
     fn approximate_qft_reduces_phase_count() {
-        let configuration =
-            QftConfiguration {
-                qubits: 5,
-                inverse: false,
-                swaps: true,
-                approximation_degree: 3,
-                input_basis: 0,
-            };
+        let configuration = QftConfiguration {
+            qubits: 5,
+            inverse: false,
+            swaps: true,
+            approximation_degree: 3,
+            input_basis: 0,
+        };
 
-        configuration
-            .validate()
-            .expect("configuration");
+        configuration.validate().expect("configuration");
 
         assert_eq!(
-            configuration
-                .exact_controlled_phase_count()
-                .expect("count"),
+            configuration.exact_controlled_phase_count().expect("count"),
             10
         );
 
@@ -2238,205 +1758,113 @@ mod tests {
 
     #[test]
     fn omitted_phase_pairs_are_deterministic() {
-        let first =
-            omitted_phase_pairs(4, 2)
-                .expect("pairs");
+        let first = omitted_phase_pairs(4, 2).expect("pairs");
 
-        let second =
-            omitted_phase_pairs(4, 2)
-                .expect("pairs");
+        let second = omitted_phase_pairs(4, 2).expect("pairs");
 
         assert_eq!(first, second);
 
-        assert!(
-            first.contains(&(0, 3))
-        );
+        assert!(first.contains(&(0, 3)));
 
-        assert!(
-            first.contains(&(0, 2))
-        );
+        assert!(first.contains(&(0, 2)));
     }
 
     #[test]
     fn swaps_can_be_disabled_explicitly() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                vec![("swaps", "false")],
-            );
+        let request = request_with_parameters(4, vec![("swaps", "false")]);
 
-        let description =
-            generator
-                .describe(&request)
-                .expect("description");
+        let description = generator.describe(&request).expect("description");
 
-        assert_eq!(
-            description.output_permutation,
-            "bit_reversed"
-        );
+        assert_eq!(description.output_permutation, "bit_reversed");
 
-        assert_eq!(
-            description.swap_count,
-            0
-        );
+        assert_eq!(description.swap_count, 0);
     }
 
     #[test]
     fn basis_preparation_is_deterministic() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                vec![("input_basis", "5")],
-            );
+        let request = request_with_parameters(4, vec![("input_basis", "5")]);
 
-        let first =
-            generator
-                .generate_circuit(&request)
-                .expect("first circuit");
+        let first = generator.generate_circuit(&request).expect("first circuit");
 
-        let second =
-            generator
-                .generate_circuit(&request)
-                .expect("second circuit");
+        let second = generator
+            .generate_circuit(&request)
+            .expect("second circuit");
 
-        assert_eq!(
-            first.operations(),
-            second.operations()
-        );
+        assert_eq!(first.operations(), second.operations());
     }
 
     #[test]
     fn application_workload_contains_canonical_metadata() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let workload =
-            generator
-                .generate_application_workload(
-                    &request(3),
-                )
-                .expect("workload");
+        let workload = generator
+            .generate_application_workload(&request(3))
+            .expect("workload");
 
-        assert_eq!(
-            workload.application_id(),
-            QFT_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), QFT_APPLICATION_ID);
 
-        assert_eq!(
-            workload.problem_size(),
-            3
-        );
+        assert_eq!(workload.problem_size(), 3);
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "logical_operation_count"
-                })
-        );
+        assert!(workload
+            .parameters()
+            .iter()
+            .any(|parameter| { parameter.name() == "logical_operation_count" }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "expected_output_distribution"
-                        && parameter.value()
-                            == "uniform"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "expected_output_distribution" && parameter.value() == "uniform"
+        }));
     }
 
     #[test]
     fn generator_descriptor_has_required_capabilities() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::GeneratesCircuit
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::GeneratesCircuit));
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::Deterministic
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Deterministic));
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::ClassicallyVerifiable
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::ClassicallyVerifiable));
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::HardwareExecutable
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::HardwareExecutable));
     }
 
     #[test]
     fn qft_resource_limit_is_enforced_before_generation() {
-        let generator =
-            QftBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = QftBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request(MAX_QFT_QUBITS + 1);
+        let request = request(MAX_QFT_QUBITS + 1);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn approximation_degree_cannot_exceed_phase_count() {
-        let configuration =
-            QftConfiguration {
-                qubits: 4,
-                inverse: false,
-                swaps: true,
-                approximation_degree: 7,
-                input_basis: 0,
-            };
+        let configuration = QftConfiguration {
+            qubits: 4,
+            inverse: false,
+            swaps: true,
+            approximation_degree: 7,
+            input_basis: 0,
+        };
 
-        assert!(
-            configuration.validate().is_err()
-        );
+        assert!(configuration.validate().is_err());
     }
 
     #[test]
     fn non_finite_gate_parameters_are_never_generated() {
-        let angle =
-            phase_angle(1)
-                .expect("phase angle");
+        let angle = phase_angle(1).expect("phase angle");
 
         assert!(angle.is_finite());
         assert!(angle > 0.0);

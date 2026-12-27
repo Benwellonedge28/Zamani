@@ -67,7 +67,7 @@
 //! It does NOT own:
 //!
 //! - Zamani source parsing;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - canonical quantum semantics;
 //! - quantum gate definitions;
 //! - canonical `QuantumCircuit`;
@@ -737,8 +737,8 @@
 //!
 //! In particular, do not add imports such as:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::QubitId;
+//! ```text
+//! use zamani_compiler::quantum::scheduling::QubitId;
 //! ```
 //!
 //! if that would introduce a scheduler-owned qubit identity.
@@ -746,8 +746,8 @@
 //! Use the canonical path when a verifier needs the type:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::QubitId;
-//! use crate::quantum::ir::qubit::PhysicalQubitId;
+//! use zamani_compiler::quantum::ir::qubit::QubitId;
+//! use zamani_compiler::quantum::ir::qubit::PhysicalQubitId;
 //! ```
 //!
 //! # Module composition
@@ -830,24 +830,28 @@
 /// detection, interval well-formedness, and structural invariants.
 ///
 /// It does not verify quantum semantic equivalence.
+#[cfg(feature = "full")]
 pub mod structural;
 
 /// Verifies dependency and precedence constraints.
 ///
 /// This module owns static DAG ordering and explicitly represented dynamic
 /// dependency contracts.
+#[cfg(feature = "full")]
 pub mod dependency;
 
 /// Verifies resource allocation and resource-capacity constraints.
 ///
 /// This module consumes the scheduler resource model and never assumes a
 /// fixed hardware resource count.
+#[cfg(feature = "full")]
 pub mod resource;
 
 /// Verifies temporal constraints.
 ///
 /// This includes durations, intervals, release times, deadlines, alignment,
 /// resolution, and target-supplied timing rules.
+#[cfg(feature = "full")]
 pub mod timing;
 
 /// Verifies semantic preservation between canonical quantum computation and
@@ -855,10 +859,12 @@ pub mod timing;
 ///
 /// This module must use canonical quantum IR types rather than defining
 /// replacement quantum semantics.
+#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Coordinates the individual verification layers and produces the aggregate
 /// verification result.
+#[cfg(feature = "full")]
 pub mod verifier;
 
 // -----------------------------------------------------------------------------
@@ -872,16 +878,19 @@ pub mod verifier;
 // implementation should expose a compatibility alias in its own file rather
 // than forcing this composition root to duplicate or redefine the type.
 
-pub use dependency::{DependencyVerification, DependencyVerificationError, DependencyViolation};
+#[cfg(feature = "full")]
+pub use dependency::DependencyViolation;
 
-pub use resource::{ResourceVerification, ResourceVerificationError, ResourceViolation};
-
+#[cfg(feature = "full")]
 pub use semantic::{SemanticVerification, SemanticVerificationError, SemanticViolation};
 
-pub use structural::{StructuralVerification, StructuralVerificationError, StructuralViolation};
+#[cfg(feature = "full")]
+pub use structural::{StructuralVerificationError, StructuralViolation};
 
-pub use timing::{TimingVerification, TimingVerificationError, TimingViolation};
+#[cfg(feature = "full")]
+pub use timing::TimingVerificationError;
 
+#[cfg(feature = "full")]
 pub use verifier::{
     VerificationError, VerificationProfile, VerificationReport, VerificationStatus, Verifier,
 };

@@ -513,6 +513,7 @@
 ///
 /// This module owns the foundational constraint abstraction used by all
 /// specialized constraint families.
+#[cfg(feature = "full")]
 pub mod constraint;
 
 /// Logical and physical qubit occupancy constraints.
@@ -523,24 +524,31 @@ pub mod constraint;
 /// `crate::quantum::ir::qubit::PhysicalQubitId`
 ///
 /// It must never define scheduler-local qubit identity types.
+#[cfg(feature = "full")]
 pub mod qubit;
 
 /// Control, drive, readout, shared-electronics and other channel constraints.
+#[cfg(feature = "full")]
 pub mod channel;
 
 /// Measurement ordering, readiness, grouping and resource constraints.
+#[cfg(feature = "full")]
 pub mod measurement;
 
 /// Reset ordering, readiness and qubit-reuse constraints.
+#[cfg(feature = "full")]
 pub mod reset;
 
 /// Classical-control, conditional-operation and feedback constraints.
+#[cfg(feature = "full")]
 pub mod control;
 
 /// Inter-device, inter-module and quantum-network communication constraints.
+#[cfg(feature = "full")]
 pub mod communication;
 
 /// Application-, target-, research-, and plugin-defined constraints.
+#[cfg(feature = "full")]
 pub mod custom;
 
 // -----------------------------------------------------------------------------
@@ -560,6 +568,7 @@ pub mod custom;
 //
 // The generic constraint contract is the primary stable API.
 
+#[cfg(feature = "full")]
 pub use constraint::{
     Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
     ConstraintResult, ConstraintSeverity, ConstraintViolation,
@@ -573,19 +582,26 @@ pub use constraint::{
 // glob imports. This keeps API ownership explicit and prevents accidental
 // collisions as the scheduler grows.
 
-pub use qubit::{QubitConstraint, QubitConstraintKind};
+#[cfg(feature = "full")]
+pub use qubit::QubitConstraint;
 
-pub use channel::{ChannelConstraint, ChannelConstraintKind};
+#[cfg(feature = "full")]
+pub use channel::ChannelConstraint;
 
-pub use measurement::{MeasurementConstraint, MeasurementConstraintKind};
+#[cfg(feature = "full")]
+pub use measurement::MeasurementConstraint;
 
-pub use reset::{ResetConstraint, ResetConstraintKind};
+#[cfg(feature = "full")]
+pub use reset::ResetConstraint;
 
-pub use control::{ControlConstraint, ControlConstraintKind};
+#[cfg(feature = "full")]
+pub use control::ControlConstraint;
 
-pub use communication::{CommunicationConstraint, CommunicationConstraintKind};
+#[cfg(feature = "full")]
+pub use communication::CommunicationConstraint;
 
-pub use custom::{CustomConstraint, CustomConstraintKind};
+#[cfg(feature = "full")]
+pub use custom::CustomConstraint;
 
 // -----------------------------------------------------------------------------
 // Public constraint prelude
@@ -615,6 +631,7 @@ pub use custom::{CustomConstraint, CustomConstraintKind};
 /// };
 /// ```
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{
         Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
         ConstraintResult, ConstraintSeverity, ConstraintViolation,

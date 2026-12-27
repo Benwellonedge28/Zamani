@@ -36,16 +36,22 @@
 //!
 //! Canonical condition semantics are owned by:
 //!
-//!     crate::quantum::ir::control::condition::Condition
+//! ```text
+//! crate::quantum::ir::control::condition::Condition
+//! ```
 //!
 //! Canonical quantum operation identities are owned by:
 //!
-//!     crate::quantum::ir::core::identity::OperationId
+//! ```text
+//! crate::quantum::ir::core::identity::OperationId
+//! ```
 //!
 //! Canonical logical/physical qubit identities are owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module never defines replacement identity types.
 //!
@@ -55,16 +61,18 @@
 //!
 //! A conditional operation is represented as:
 //!
-//!     producer(s)
-//!          |
-//!          v
-//!     classical value(s)
-//!          |
-//!          v
-//!       Condition
-//!          |
-//!          v
-//!     conditional operation
+//! ```text
+//! producer(s)
+//!      |
+//!      v
+//! classical value(s)
+//!      |
+//!      v
+//!   Condition
+//!      |
+//!      v
+//! conditional operation
+//! ```
 //!
 //! The condition itself is semantic information.
 //!
@@ -155,27 +163,31 @@
 //!
 //! Upstream:
 //!
-//!     quantum::ir
-//!          |
-//!          v
-//!     dynamic control analysis
-//!          |
-//!          v
-//!     ConditionalOperation
-//!          |
-//!          v
-//!     planners / algorithms
+//! ```text
+//! quantum::ir
+//!      |
+//!      v
+//! dynamic control analysis
+//!      |
+//!      v
+//! ConditionalOperation
+//!      |
+//!      v
+//! planners / algorithms
+//! ```
 //!
 //! Related scheduler modules:
 //!
-//!     dynamic::classical
-//!     dynamic::feedback
-//!     dynamic::runtime
-//!     constraints::control
-//!     ir::dependency
-//!     timing::*
-//!     resources::*
-//!     verification::*
+//! ```text
+//! dynamic::classical
+//! dynamic::feedback
+//! dynamic::runtime
+//! constraints::control
+//! ir::dependency
+//! timing::*
+//! resources::*
+//! verification::*
+//! ```
 //!
 //! The planner owns schedule mutation.
 //! This module only supplies conditional eligibility information.

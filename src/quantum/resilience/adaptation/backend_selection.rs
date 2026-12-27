@@ -15,8 +15,10 @@
 //!
 //! Backend selection answers:
 //!
-//!     "Which already-discovered execution environment is valid for this
-//!      computation under the current policy and capability state?"
+//! ```text
+//! "Which already-discovered execution environment is valid for this
+//!  computation under the current policy and capability state?"
+//! ```
 //!
 //! It does NOT implement provider discovery, hardware capability modelling,
 //! routing, scheduling, compilation, optimization, QEC, execution, or policy.
@@ -71,11 +73,15 @@
 //!
 //! The canonical action for changing execution environment is:
 //!
-//!     crate::quantum::resilience::planning::action::ActionKind::Migrate
+//! ```text
+//! crate::quantum::resilience::planning::action::ActionKind::Migrate
+//! ```
 //!
 //! with:
 //!
-//!     ActionPayload::Migrate { scope, target }
+//! ```text
+//! ActionPayload::Migrate { scope, target }
+//! ```
 //!
 //! Backend selection is the target-validation/selection mechanism behind that
 //! action. Migration/execution of state remains owned by the recovery/runtime
@@ -91,15 +97,21 @@
 //! Hardware identity, capabilities, topology, calibration, status and device
 //! registration remain owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! In particular, the authoritative registry is:
 //!
-//!     crate::quantum::hardware::device_registry
+//! ```text
+//! crate::quantum::hardware::device_registry
+//! ```
 //!
 //! and workload/backend compatibility is owned by:
 //!
-//!     crate::quantum::hardware::compatibility
+//! ```text
+//! crate::quantum::hardware::compatibility
+//! ```
 //!
 //! This file intentionally does not duplicate those structures.
 //!
@@ -140,11 +152,13 @@
 //!
 //! These are deliberately separate concerns:
 //!
-//!     backend selection
-//!         -> identify a compatible target
+//! ```text
+//! backend selection
+//!     -> identify a compatible target
 //!
-//!     migration
-//!         -> move/continue execution on that target
+//! migration
+//!     -> move/continue execution on that target
+//! ```
 //!
 //! The selected target must be compatible before migration is authorized.
 //! Migration may additionally require:
@@ -168,11 +182,13 @@
 //!
 //! A target change can require a composed adaptation such as:
 //!
-//!     Migrate
-//!       -> Recompile
-//!       -> Remap/Reroute
-//!       -> Reschedule
-//!       -> Verify
+//! ```text
+//! Migrate
+//!   -> Recompile
+//!   -> Remap/Reroute
+//!   -> Reschedule
+//!   -> Verify
+//! ```
 //!
 //! This adapter only establishes the target-selection boundary. It must not
 //! silently perform the other adaptations.
@@ -220,19 +236,21 @@
 //!
 //! Selection follows the generic adaptation lifecycle:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     selected-target candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! selected-target candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation must not mutate the authoritative execution environment.
 //!
@@ -265,7 +283,9 @@
 //! If a concrete hardware/compatibility integration needs qubit identities it
 //! MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and never a resilience-local replacement.
 //!

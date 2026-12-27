@@ -302,7 +302,9 @@ impl MitigatedDistribution {
 ///
 /// Represents:
 ///
-///     P(observed | true)
+/// ```text
+/// P(observed | true)
+/// ```
 #[derive(Clone, Copy, Debug)]
 pub struct AssignmentProbability {
     value: f64,
@@ -611,7 +613,9 @@ pub trait MatrixFreeReadoutModel: Send + Sync + fmt::Debug {
 
     /// Applies the forward readout channel:
     ///
-    ///     p_observed = M * p_true
+    /// ```text
+    /// p_observed = M * p_true
+    /// ```
     ///
     /// This is useful for validation and diagnostics.
     fn apply_forward(
@@ -1114,16 +1118,22 @@ fn distribution_width(observed: &ObservedDistribution) -> Result<usize, ReadoutM
 ///
 /// Observed probability:
 ///
-///     p_obs = a + (b-a)p_true
+/// ```text
+/// p_obs = a + (b-a)p_true
+/// ```
 ///
 /// where:
 ///
-///     a = P(1 | 0)
-///     b = P(1 | 1)
+/// ```text
+/// a = P(1 | 0)
+/// b = P(1 | 1)
+/// ```
 ///
 /// Thus:
 ///
-///     p_true = (p_obs - a)/(b-a)
+/// ```text
+/// p_true = (p_obs - a)/(b-a)
+/// ```
 fn invert_binary_probability(
     observed_probability: f64,
     p_one_given_zero: f64,

@@ -224,10 +224,7 @@ impl fmt::Display for StatisticsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CounterOverflow { counter } => {
-                write!(
-                    formatter,
-                    "statistics counter overflow: {counter}"
-                )
+                write!(formatter, "statistics counter overflow: {counter}")
             }
 
             Self::AllocationFailure {
@@ -276,10 +273,7 @@ impl GateKindCount {
     }
 
     fn increment(&mut self) -> StatisticsResult<()> {
-        self.count = checked_increment(
-            self.count,
-            "gate histogram count",
-        )?;
+        self.count = checked_increment(self.count, "gate histogram count")?;
 
         Ok(())
     }
@@ -517,17 +511,11 @@ impl Statistics {
     /// This method does not store the declared qubit count because statistics
     /// can also be accumulated over a standalone operation stream.
     #[must_use]
-    pub fn qubit_utilization(
-        &self,
-        declared_qubits: usize,
-    ) -> Option<f64> {
+    pub fn qubit_utilization(&self, declared_qubits: usize) -> Option<f64> {
         if declared_qubits == 0 {
             None
         } else {
-            Some(
-                self.distinct_qubits as f64
-                    / declared_qubits as f64,
-            )
+            Some(self.distinct_qubits as f64 / declared_qubits as f64)
         }
     }
 }
@@ -614,10 +602,7 @@ impl StatisticsAccumulator {
     /// The operation is borrowed and is never modified.
     ///
     /// All counters and depth calculations are checked.
-    pub fn observe(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    pub fn observe(&mut self, gate: &Gate) -> StatisticsResult<()> {
         self.classify_arity(gate)?;
         self.classify_semantics(gate)?;
         self.observe_qubits(gate)?;
@@ -625,10 +610,7 @@ impl StatisticsAccumulator {
         self.observe_gate_kind(gate)?;
         self.observe_depth(gate)?;
 
-        self.operation_count = checked_increment(
-            self.operation_count,
-            "operation count",
-        )?;
+        self.operation_count = checked_increment(self.operation_count, "operation count")?;
 
         Ok(())
     }
@@ -638,10 +620,7 @@ impl StatisticsAccumulator {
     /// This is intentionally iterator-based so callers can provide slices,
     /// vectors, streaming adapters, or other operation sources without this
     /// module owning the source collection.
-    pub fn observe_iter<'a, I>(
-        &mut self,
-        operations: I,
-    ) -> StatisticsResult<()>
+    pub fn observe_iter<'a, I>(&mut self, operations: I) -> StatisticsResult<()>
     where
         I: IntoIterator<Item = &'a Gate>,
     {
@@ -666,142 +645,91 @@ impl StatisticsAccumulator {
         *self = Self::new();
     }
 
-    fn classify_arity(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    fn classify_arity(&mut self, gate: &Gate) -> StatisticsResult<()> {
         let operand_count = gate.qubit_count();
 
         if operand_count == 0 {
             return Err(StatisticsError::ZeroQuantumOperands);
         }
 
-        self.quantum_operations = checked_increment(
-            self.quantum_operations,
-            "quantum operation count",
-        )?;
+        self.quantum_operations =
+            checked_increment(self.quantum_operations, "quantum operation count")?;
 
         match operand_count {
             1 => {
-                self.single_qubit_operations =
-                    checked_increment(
-                        self.single_qubit_operations,
-                        "single-qubit operation count",
-                    )?;
+                self.single_qubit_operations = checked_increment(
+                    self.single_qubit_operations,
+                    "single-qubit operation count",
+                )?;
             }
 
             2 => {
                 self.two_qubit_operations =
-                    checked_increment(
-                        self.two_qubit_operations,
-                        "two-qubit operation count",
-                    )?;
+                    checked_increment(self.two_qubit_operations, "two-qubit operation count")?;
             }
 
             _ => {
                 self.multi_qubit_operations =
-                    checked_increment(
-                        self.multi_qubit_operations,
-                        "multi-qubit operation count",
-                    )?;
+                    checked_increment(self.multi_qubit_operations, "multi-qubit operation count")?;
             }
         }
 
         Ok(())
     }
 
-    fn classify_semantics(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    fn classify_semantics(&mut self, gate: &Gate) -> StatisticsResult<()> {
         if gate.is_measurement() {
-            self.measurement_count = checked_increment(
-                self.measurement_count,
-                "measurement count",
-            )?;
+            self.measurement_count =
+                checked_increment(self.measurement_count, "measurement count")?;
         }
 
         if gate.is_barrier() {
-            self.barrier_count = checked_increment(
-                self.barrier_count,
-                "barrier count",
-            )?;
+            self.barrier_count = checked_increment(self.barrier_count, "barrier count")?;
         }
 
         if gate.is_reset() {
-            self.reset_count = checked_increment(
-                self.reset_count,
-                "reset count",
-            )?;
+            self.reset_count = checked_increment(self.reset_count, "reset count")?;
         }
 
         if gate.is_parameterized() {
-            self.parameterized_operations =
-                checked_increment(
-                    self.parameterized_operations,
-                    "parameterized operation count",
-                )?;
+            self.parameterized_operations = checked_increment(
+                self.parameterized_operations,
+                "parameterized operation count",
+            )?;
         }
 
         if gate.is_unitary() {
             self.unitary_operations =
-                checked_increment(
-                    self.unitary_operations,
-                    "unitary operation count",
-                )?;
+                checked_increment(self.unitary_operations, "unitary operation count")?;
         } else {
             self.non_unitary_operations =
-                checked_increment(
-                    self.non_unitary_operations,
-                    "non-unitary operation count",
-                )?;
+                checked_increment(self.non_unitary_operations, "non-unitary operation count")?;
         }
 
         Ok(())
     }
 
-    fn observe_qubits(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    fn observe_qubits(&mut self, gate: &Gate) -> StatisticsResult<()> {
         for &qubit in gate.qubits() {
-            let entry = self
-                .qubit_usage
-                .entry(qubit)
-                .or_insert(0);
+            let entry = self.qubit_usage.entry(qubit).or_insert(0);
 
-            *entry = checked_increment(
-                *entry,
-                "per-qubit operation count",
-            )?;
+            *entry = checked_increment(*entry, "per-qubit operation count")?;
         }
 
         Ok(())
     }
 
-    fn observe_classical_destination(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    fn observe_classical_destination(&mut self, gate: &Gate) -> StatisticsResult<()> {
         if let Some(bit) = gate.classical_target() {
-            let entry = self
-                .classical_usage
-                .entry(bit)
-                .or_insert(0);
+            let entry = self.classical_usage.entry(bit).or_insert(0);
 
-            *entry = checked_increment(
-                *entry,
-                "per-classical-bit measurement count",
-            )?;
+            *entry = checked_increment(*entry, "per-classical-bit measurement count")?;
         }
 
         Ok(())
     }
 
-    fn observe_gate_kind(
-        &mut self,
-        kind: GateKind,
-    ) -> StatisticsResult<()> {
+    fn observe_gate_kind(&mut self, kind: GateKind) -> StatisticsResult<()> {
         if let Some(entry) = self
             .gate_histogram
             .iter_mut()
@@ -817,39 +745,27 @@ impl StatisticsAccumulator {
                 additional: 1,
             })?;
 
-        self.gate_histogram
-            .push(GateKindCount::new(kind));
+        self.gate_histogram.push(GateKindCount::new(kind));
 
         Ok(())
     }
 
-    fn observe_depth(
-        &mut self,
-        gate: &Gate,
-    ) -> StatisticsResult<()> {
+    fn observe_depth(&mut self, gate: &Gate) -> StatisticsResult<()> {
         let mut predecessor_depth = 0usize;
 
         for &qubit in gate.qubits() {
-            if let Some(&depth) =
-                self.qubit_depth.get(&qubit)
-            {
-                predecessor_depth =
-                    predecessor_depth.max(depth);
+            if let Some(&depth) = self.qubit_depth.get(&qubit) {
+                predecessor_depth = predecessor_depth.max(depth);
             }
         }
 
-        let operation_depth = checked_increment(
-            predecessor_depth,
-            "logical circuit depth",
-        )?;
+        let operation_depth = checked_increment(predecessor_depth, "logical circuit depth")?;
 
         for &qubit in gate.qubits() {
-            self.qubit_depth
-                .insert(qubit, operation_depth);
+            self.qubit_depth.insert(qubit, operation_depth);
         }
 
-        self.logical_depth =
-            self.logical_depth.max(operation_depth);
+        self.logical_depth = self.logical_depth.max(operation_depth);
 
         Ok(())
     }
@@ -857,21 +773,17 @@ impl StatisticsAccumulator {
     /// Produces deterministic logical-qubit usage statistics.
     ///
     /// The result is sorted by ascending `QubitId`.
-    pub fn qubit_usage(
-        &self,
-    ) -> StatisticsResult<Vec<QubitUsage>> {
+    pub fn qubit_usage(&self) -> StatisticsResult<Vec<QubitUsage>> {
         let mut result = Vec::new();
 
-        result
-            .try_reserve(self.qubit_usage.len())
-            .map_err(|_| StatisticsError::AllocationFailure {
+        result.try_reserve(self.qubit_usage.len()).map_err(|_| {
+            StatisticsError::AllocationFailure {
                 collection: "qubit usage result",
                 additional: self.qubit_usage.len(),
-            })?;
+            }
+        })?;
 
-        for (&qubit, &operation_count) in
-            &self.qubit_usage
-        {
+        for (&qubit, &operation_count) in &self.qubit_usage {
             result.push(QubitUsage {
                 qubit,
                 operation_count,
@@ -884,9 +796,7 @@ impl StatisticsAccumulator {
     /// Produces deterministic classical-bit usage statistics.
     ///
     /// The result is sorted by ascending classical-bit index.
-    pub fn classical_bit_usage(
-        &self,
-    ) -> StatisticsResult<Vec<ClassicalBitUsage>> {
+    pub fn classical_bit_usage(&self) -> StatisticsResult<Vec<ClassicalBitUsage>> {
         let mut result = Vec::new();
 
         result
@@ -896,9 +806,7 @@ impl StatisticsAccumulator {
                 additional: self.classical_usage.len(),
             })?;
 
-        for (&bit, &measurement_count) in
-            &self.classical_usage
-        {
+        for (&bit, &measurement_count) in &self.classical_usage {
             result.push(ClassicalBitUsage {
                 bit,
                 measurement_count,
@@ -922,9 +830,7 @@ impl Default for StatisticsAccumulator {
 /// Calculates complete statistics for a borrowed operation slice.
 ///
 /// No operation is cloned.
-pub fn calculate(
-    operations: &[Gate],
-) -> StatisticsResult<Statistics> {
+pub fn calculate(operations: &[Gate]) -> StatisticsResult<Statistics> {
     let mut accumulator = StatisticsAccumulator::new();
 
     accumulator.observe_iter(operations)?;
@@ -936,9 +842,7 @@ pub fn calculate(
 ///
 /// This is useful when the caller does not own the operations as a contiguous
 /// slice.
-pub fn calculate_iter<'a, I>(
-    operations: I,
-) -> StatisticsResult<Statistics>
+pub fn calculate_iter<'a, I>(operations: I) -> StatisticsResult<Statistics>
 where
     I: IntoIterator<Item = &'a Gate>,
 {
@@ -952,9 +856,7 @@ where
 /// Calculates compact statistics without retaining usage maps or a histogram.
 ///
 /// This function is optimized for callers that only need aggregate counters.
-pub fn calculate_basic(
-    operations: &[Gate],
-) -> StatisticsResult<BasicStatistics> {
+pub fn calculate_basic(operations: &[Gate]) -> StatisticsResult<BasicStatistics> {
     let mut operation_count = 0usize;
     let mut logical_depth = 0usize;
 
@@ -980,108 +882,66 @@ pub fn calculate_basic(
             return Err(StatisticsError::ZeroQuantumOperands);
         }
 
-        quantum_operations = checked_increment(
-            quantum_operations,
-            "quantum operation count",
-        )?;
+        quantum_operations = checked_increment(quantum_operations, "quantum operation count")?;
 
         match operand_count {
             1 => {
                 single_qubit_operations =
-                    checked_increment(
-                        single_qubit_operations,
-                        "single-qubit operation count",
-                    )?;
+                    checked_increment(single_qubit_operations, "single-qubit operation count")?;
             }
 
             2 => {
                 two_qubit_operations =
-                    checked_increment(
-                        two_qubit_operations,
-                        "two-qubit operation count",
-                    )?;
+                    checked_increment(two_qubit_operations, "two-qubit operation count")?;
             }
 
             _ => {
                 multi_qubit_operations =
-                    checked_increment(
-                        multi_qubit_operations,
-                        "multi-qubit operation count",
-                    )?;
+                    checked_increment(multi_qubit_operations, "multi-qubit operation count")?;
             }
         }
 
         if gate.is_measurement() {
-            measurement_count = checked_increment(
-                measurement_count,
-                "measurement count",
-            )?;
+            measurement_count = checked_increment(measurement_count, "measurement count")?;
         }
 
         if gate.is_barrier() {
-            barrier_count = checked_increment(
-                barrier_count,
-                "barrier count",
-            )?;
+            barrier_count = checked_increment(barrier_count, "barrier count")?;
         }
 
         if gate.is_reset() {
-            reset_count = checked_increment(
-                reset_count,
-                "reset count",
-            )?;
+            reset_count = checked_increment(reset_count, "reset count")?;
         }
 
         if gate.is_parameterized() {
             parameterized_operations =
-                checked_increment(
-                    parameterized_operations,
-                    "parameterized operation count",
-                )?;
+                checked_increment(parameterized_operations, "parameterized operation count")?;
         }
 
         if gate.is_unitary() {
-            unitary_operations =
-                checked_increment(
-                    unitary_operations,
-                    "unitary operation count",
-                )?;
+            unitary_operations = checked_increment(unitary_operations, "unitary operation count")?;
         } else {
             non_unitary_operations =
-                checked_increment(
-                    non_unitary_operations,
-                    "non-unitary operation count",
-                )?;
+                checked_increment(non_unitary_operations, "non-unitary operation count")?;
         }
 
         let mut predecessor_depth = 0usize;
 
         for &qubit in gate.qubits() {
-            if let Some(&depth) =
-                qubit_depth.get(&qubit)
-            {
-                predecessor_depth =
-                    predecessor_depth.max(depth);
+            if let Some(&depth) = qubit_depth.get(&qubit) {
+                predecessor_depth = predecessor_depth.max(depth);
             }
         }
 
-        let operation_depth = checked_increment(
-            predecessor_depth,
-            "logical circuit depth",
-        )?;
+        let operation_depth = checked_increment(predecessor_depth, "logical circuit depth")?;
 
         for &qubit in gate.qubits() {
-            qubit_depth
-                .insert(qubit, operation_depth);
+            qubit_depth.insert(qubit, operation_depth);
         }
 
-        logical_depth =
-            logical_depth.max(operation_depth);
+        logical_depth = logical_depth.max(operation_depth);
 
-        operation_count = checked_increment(
-            operation_count,
-            "operation count",
-        )?;
+        operation_count = checked_increment(operation_count, "operation count")?;
     }
 
     Ok(BasicStatistics {
@@ -1204,15 +1064,10 @@ impl BasicStatistics {
 // Utility functions
 // =============================================================================
 
-fn checked_increment(
-    value: usize,
-    counter: &'static str,
-) -> StatisticsResult<usize> {
+fn checked_increment(value: usize, counter: &'static str) -> StatisticsResult<usize> {
     value
         .checked_add(1)
-        .ok_or(StatisticsError::CounterOverflow {
-            counter,
-        })
+        .ok_or(StatisticsError::CounterOverflow { counter })
 }
 
 // =============================================================================
@@ -1226,24 +1081,15 @@ mod tests {
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::qubit::QubitId;
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
-        let operands = qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
+        let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
-        Gate::simple(kind, operands)
-            .expect("test gate must be valid")
+        Gate::simple(kind, operands).expect("test gate must be valid")
     }
 
     #[test]
     fn empty_input_has_zero_statistics() {
-        let statistics =
-            calculate(&[]).expect("empty input must succeed");
+        let statistics = calculate(&[]).expect("empty input must succeed");
 
         assert_eq!(statistics.operation_count(), 0);
         assert_eq!(statistics.logical_depth(), 0);
@@ -1254,14 +1100,9 @@ mod tests {
 
     #[test]
     fn independent_qubits_share_logical_depth() {
-        let operations = vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[1]),
-        ];
+        let operations = vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[1])];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.logical_depth(), 1);
         assert_eq!(statistics.operation_count(), 2);
@@ -1269,14 +1110,9 @@ mod tests {
 
     #[test]
     fn dependent_operations_increase_depth() {
-        let operations = vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::X, &[0]),
-        ];
+        let operations = vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.logical_depth(), 2);
     }
@@ -1289,9 +1125,7 @@ mod tests {
             gate(GateKind::CX, &[0, 1]),
         ];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.logical_depth(), 2);
         assert_eq!(statistics.two_qubit_operations(), 1);
@@ -1299,16 +1133,9 @@ mod tests {
 
     #[test]
     fn multi_qubit_operations_are_not_capped_at_three() {
-        let operations = vec![
-            gate(
-                GateKind::CCX,
-                &[0, 1, 2],
-            ),
-        ];
+        let operations = vec![gate(GateKind::CCX, &[0, 1, 2])];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.multi_qubit_operations(), 1);
     }
@@ -1322,12 +1149,9 @@ mod tests {
             gate(GateKind::H, &[3]),
         ];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
-        let histogram =
-            statistics.gate_histogram();
+        let histogram = statistics.gate_histogram();
 
         assert_eq!(histogram.len(), 2);
 
@@ -1346,8 +1170,7 @@ mod tests {
             gate(GateKind::CX, &[100, 2]),
         ];
 
-        let mut accumulator =
-            StatisticsAccumulator::new();
+        let mut accumulator = StatisticsAccumulator::new();
 
         accumulator
             .observe_iter(&operations)
@@ -1374,25 +1197,18 @@ mod tests {
 
     #[test]
     fn qubit_namespace_is_not_dense() {
-        let operations = vec![
-            gate(GateKind::X, &[1_000_000]),
-        ];
+        let operations = vec![gate(GateKind::X, &[1_000_000])];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.distinct_qubits(), 1);
     }
 
     #[test]
     fn accumulator_can_be_reused() {
-        let mut accumulator =
-            StatisticsAccumulator::new();
+        let mut accumulator = StatisticsAccumulator::new();
 
-        let first = vec![
-            gate(GateKind::H, &[0]),
-        ];
+        let first = vec![gate(GateKind::H, &[0])];
 
         accumulator
             .observe_iter(&first)
@@ -1404,9 +1220,7 @@ mod tests {
 
         assert_eq!(accumulator.operation_count(), 0);
 
-        let second = vec![
-            gate(GateKind::X, &[1]),
-        ];
+        let second = vec![gate(GateKind::X, &[1])];
 
         accumulator
             .observe_iter(&second)
@@ -1422,14 +1236,9 @@ mod tests {
 
     #[test]
     fn basic_statistics_avoid_histogram_storage() {
-        let operations = vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::X, &[0]),
-        ];
+        let operations = vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])];
 
-        let statistics =
-            calculate_basic(&operations)
-                .expect("basic statistics must succeed");
+        let statistics = calculate_basic(&operations).expect("basic statistics must succeed");
 
         assert_eq!(statistics.operation_count(), 2);
         assert_eq!(statistics.logical_depth(), 2);
@@ -1438,30 +1247,21 @@ mod tests {
 
     #[test]
     fn gate_count_returns_zero_for_missing_kind() {
-        let operations = vec![
-            gate(GateKind::H, &[0]),
-        ];
+        let operations = vec![gate(GateKind::H, &[0])];
 
-        let statistics =
-            calculate(&operations)
-                .expect("statistics must succeed");
+        let statistics = calculate(&operations).expect("statistics must succeed");
 
         assert_eq!(statistics.gate_count(GateKind::CX), 0);
     }
 
     #[test]
     fn zero_operand_operation_is_rejected() {
-        let result =
-            Gate::simple(GateKind::Barrier, Vec::new());
+        let result = Gate::simple(GateKind::Barrier, Vec::new());
 
         if let Ok(operation) = result {
-            let statistics =
-                calculate(std::slice::from_ref(&operation));
+            let statistics = calculate(std::slice::from_ref(&operation));
 
-            assert_eq!(
-                statistics,
-                Err(StatisticsError::ZeroQuantumOperands)
-            );
+            assert_eq!(statistics, Err(StatisticsError::ZeroQuantumOperands));
         }
     }
 }

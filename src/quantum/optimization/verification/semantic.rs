@@ -42,7 +42,7 @@
 //!
 //! It deliberately does NOT implement a second quantum simulator or a second
 //! circuit-equivalence engine. The canonical optimizer equivalence subsystem
-//! (`super::equivalence`) owns those algorithms.
+//! (`super::super::equivalence`) owns those algorithms.
 //!
 //! This separation is intentional:
 //!
@@ -123,7 +123,9 @@
 //! For ordinary quantum algorithms, two unitary circuits may be physically
 //! equivalent when:
 //!
-//!     U = exp(i * phi) V
+//! ```text
+//! U = exp(i * phi) V
+//! ```
 //!
 //! even though their matrices are not byte-for-byte identical.
 //!
@@ -267,7 +269,7 @@ use std::fmt;
 
 use crate::quantum::ir::QuantumCircuit;
 
-use super::equivalence::{
+use super::super::equivalence::{
     verify as verify_equivalence, EquivalenceConfig, EquivalenceError, EquivalenceLimits,
     EquivalenceMethod, EquivalenceReport, EquivalenceTolerance, EquivalenceVerdict,
     InconclusiveReason, UnitaryRelation,
@@ -292,10 +294,10 @@ pub const SEMANTIC_VERIFICATION_VERSION: u32 = 1;
 
 /// Re-export the equivalence method so callers can configure semantic
 /// verification without depending directly on the implementation module.
-pub use super::equivalence::EquivalenceMethod as SemanticEquivalenceMethod;
+pub use super::super::equivalence::EquivalenceMethod as SemanticEquivalenceMethod;
 
 /// Re-export the unitary relation used by semantic verification.
-pub use super::equivalence::UnitaryRelation as SemanticUnitaryRelation;
+pub use super::super::equivalence::UnitaryRelation as SemanticUnitaryRelation;
 
 // ============================================================================
 // Semantic verification policy

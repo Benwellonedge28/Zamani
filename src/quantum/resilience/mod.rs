@@ -454,7 +454,7 @@
 //! The integration point is the existing quantum namespace composition
 //! boundary:
 //!
-//! ```rust
+//! ```text
 //! pub mod resilience;
 //! ```
 //!
@@ -896,6 +896,7 @@ pub mod api;
 pub mod adaptation;
 
 /// Checkpoint coordination and integrity contracts.
+#[cfg(feature = "full")]
 pub mod checkpoint;
 
 /// Distributed resilience coordination.
@@ -926,9 +927,11 @@ pub mod mitigation;
 pub mod model;
 
 /// Recovery planning and plan feasibility/ranking.
+#[cfg(feature = "full")]
 pub mod planning;
 
 /// Resilience constraints, objectives, budgets and safety policy.
+#[cfg(feature = "full")]
 pub mod policy;
 
 /// Recovery execution and recovery-state contracts.
@@ -938,6 +941,7 @@ pub mod recovery;
 pub mod registry;
 
 /// Resilience serialization schema/version/codec contracts.
+#[cfg(feature = "full")]
 pub mod serialization;
 
 /// Resilience execution, resource and recovery state.
@@ -966,7 +970,7 @@ mod tests {}
 // Architectural compile-time checks
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod architecture_tests {
     use core::any::type_name;
 

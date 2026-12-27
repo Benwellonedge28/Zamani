@@ -622,7 +622,7 @@ impl SampleIndex {
 
 impl From<u64> for SampleIndex {
     fn from(value: u64) -> Self {
-        Self(value as u128)
+        Self(u128::from(value))
     }
 }
 
@@ -677,19 +677,14 @@ impl MonteCarloSeed {
 // =============================================================================
 
 /// Determines what happens when a trial evaluator returns an error.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum FailurePolicy {
     /// Stop immediately on the first failed trial.
+    #[default]
     FailFast,
 
     /// Record the failure and continue.
     Continue,
-}
-
-impl Default for FailurePolicy {
-    fn default() -> Self {
-        Self::FailFast
-    }
 }
 
 // =============================================================================
@@ -702,7 +697,7 @@ impl Default for FailurePolicy {
 ///
 /// These are execution-policy limits, NOT semantic limits on Zamani or quantum
 /// machines.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct MonteCarloLimits {
     /// Maximum number of attempted trials.
     pub max_attempts: Option<u128>,
@@ -712,16 +707,6 @@ pub struct MonteCarloLimits {
 
     /// Maximum number of failed trials when using `FailurePolicy::Continue`.
     pub max_failures: Option<u128>,
-}
-
-impl Default for MonteCarloLimits {
-    fn default() -> Self {
-        Self {
-            max_attempts: None,
-            max_successes: None,
-            max_failures: None,
-        }
-    }
 }
 
 // =============================================================================
@@ -830,14 +815,12 @@ impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
 
             Self::AttemptLimitExceeded { requested, limit } => write!(
                 f,
-                "requested {} Monte Carlo attempts but the execution limit is {}",
-                requested, limit
+                "requested {requested} Monte Carlo attempts but the execution limit is {limit}"
             ),
 
             Self::SuccessLimitExceeded { requested, limit } => write!(
                 f,
-                "requested {} successful Monte Carlo samples but the execution limit is {}",
-                requested, limit
+                "requested {requested} successful Monte Carlo samples but the execution limit is {limit}"
             ),
 
             Self::Cancelled => write!(f, "Monte Carlo execution was cancelled"),
@@ -858,7 +841,7 @@ impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
             }
 
             Self::InvalidCriticalValue { value } => {
-                write!(f, "invalid confidence-interval critical value: {}", value)
+                write!(f, "invalid confidence-interval critical value: {value}")
             }
 
             Self::InsufficientSamplesForInterval => {
@@ -870,8 +853,7 @@ impl<E: fmt::Display> fmt::Display for MonteCarloError<E> {
 
             Self::FailureLimitExceeded { failures, limit } => write!(
                 f,
-                "Monte Carlo failure count {} exceeded the configured limit {}",
-                failures, limit
+                "Monte Carlo failure count {failures} exceeded the configured limit {limit}"
             ),
         }
     }
@@ -917,6 +899,14 @@ impl OnlineStatistics {
     /// Adds one finite observation.
     ///
     /// This method rejects non-finite values rather than repairing them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: an observation was NaN or infinite; the observation count overflowed; floating-point arithmetic produced an invalid state.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn observe(&mut self, value: f64) -> Result<(), StatisticsError> {
         if !value.is_finite() {
             return Err(StatisticsError::NonFiniteObservation { value });
@@ -927,11 +917,11 @@ impl OnlineStatistics {
             .checked_add(1)
             .ok_or(StatisticsError::CountOverflow)?;
 
-        if self.minimum.map_or(true, |minimum| value < minimum) {
+        if self.minimum.is_none_or(|minimum| value < minimum) {
             self.minimum = Some(value);
         }
 
-        if self.maximum.map_or(true, |maximum| value > maximum) {
+        if self.maximum.is_none_or(|maximum| value > maximum) {
             self.maximum = Some(value);
         }
 
@@ -941,7 +931,7 @@ impl OnlineStatistics {
         self.mean += delta / count;
 
         let delta_after = value - self.mean;
-        self.m2 += delta * delta_after;
+        self.m2 = delta.mul_add(delta_after, self.m2);
 
         // Rounding may produce a tiny negative value for pathological inputs.
         // A negative second central moment is mathematically impossible.
@@ -971,6 +961,10 @@ impl OnlineStatistics {
 
     /// Returns the population variance.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn population_variance(&self) -> Option<f64> {
         if self.count == 0 {
             None
@@ -981,6 +975,10 @@ impl OnlineStatistics {
 
     /// Returns the unbiased sample variance.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn sample_variance(&self) -> Option<f64> {
         if self.count < 2 {
             None
@@ -1003,11 +1001,13 @@ impl OnlineStatistics {
 
     /// Returns the standard error of the sample mean.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn standard_error(&self) -> Option<f64> {
-        match self.sample_variance() {
-            Some(variance) => Some((variance / self.count as f64).sqrt()),
-            None => None,
-        }
+        self.sample_variance()
+            .map(|variance| (variance / self.count as f64).sqrt())
     }
 
     /// Returns the minimum observation.
@@ -1030,6 +1030,10 @@ impl OnlineStatistics {
     ///
     /// This method does not decide which statistical model is scientifically
     /// appropriate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: the supplied critical value is invalid; a statistical interval was requested without enough observations; floating-point arithmetic produced an invalid state; or when `mean` or `standard_error` fails.
     pub fn confidence_interval(
         &self,
         critical_value: f64,
@@ -1067,6 +1071,14 @@ impl OnlineStatistics {
     ///
     /// The caller controls reduction ordering when strict floating-point
     /// reproducibility is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: the observation count overflowed; floating-point arithmetic produced an invalid state.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn merge(&mut self, other: &Self) -> Result<(), StatisticsError> {
         if other.count == 0 {
             return Ok(());
@@ -1088,9 +1100,9 @@ impl OnlineStatistics {
 
         let delta = other.mean - self.mean;
 
-        self.mean += delta * (right_count / total_count);
+        self.mean = delta.mul_add(right_count / total_count, self.mean);
 
-        self.m2 += other.m2 + delta * delta * (left_count * right_count / total_count);
+        self.m2 += (delta * delta).mul_add(left_count * right_count / total_count, other.m2);
 
         self.count = combined_count;
 
@@ -1139,7 +1151,7 @@ impl fmt::Display for StatisticsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteObservation { value } => {
-                write!(f, "non-finite observation: {}", value)
+                write!(f, "non-finite observation: {value}")
             }
 
             Self::CountOverflow => {
@@ -1158,7 +1170,7 @@ impl fmt::Display for StatisticsError {
             }
 
             Self::InvalidCriticalValue { value } => {
-                write!(f, "invalid critical value: {}", value)
+                write!(f, "invalid critical value: {value}")
             }
         }
     }
@@ -1208,7 +1220,7 @@ pub struct MonteCarloResult {
 impl MonteCarloResult {
     /// Returns the estimated mean.
     #[must_use]
-    pub fn mean(&self) -> Option<f64> {
+    pub const fn mean(&self) -> Option<f64> {
         self.statistics.mean()
     }
 
@@ -1219,6 +1231,10 @@ impl MonteCarloResult {
     }
 
     /// Returns a confidence interval using a caller-supplied critical value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when the input violates this function's preconditions.
     pub fn confidence_interval(
         &self,
         critical_value: f64,
@@ -1254,18 +1270,22 @@ fn rng_for_sample(seed: MonteCarloSeed, execution_id: ExecutionId, sample: Sampl
 
 /// Folds a 128-bit value into a deterministic 64-bit value.
 #[inline]
-fn fold_u128(value: u128) -> u64 {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+const fn fold_u128(value: u128) -> u64 {
     let low = value as u64;
     let high = (value >> 64) as u64;
 
     low ^ high.rotate_left(29)
 }
 
-/// SplitMix64 mixing function.
+/// `SplitMix64` mixing function.
 ///
 /// This is deterministic integer mixing, not cryptographic hashing.
 #[inline]
-fn splitmix64(mut value: u64) -> u64 {
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
@@ -1305,6 +1325,10 @@ pub trait TrialEvaluator {
     type Error;
 
     /// Executes one logical Monte Carlo trial.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn evaluate(&mut self, sample: SampleIndex, rng: &mut StdRng) -> Result<f64, Self::Error>;
 }
 
@@ -1352,6 +1376,10 @@ impl MonteCarloEngine {
     /// cancellation stops execution.
     ///
     /// Sample indices start at zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MonteCarloError`] in these cases: the requested sample count is zero; the requested successful-sample count violates the explicit success limit; the requested sample count violates the explicit attempt limit.
     pub fn run<Evaluator, Cancel>(
         &self,
         samples: u128,
@@ -1393,6 +1421,10 @@ impl MonteCarloEngine {
     ///
     /// This is the primary API for distributed and effectively unbounded
     /// execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MonteCarloError`] in these cases: the requested sample count violates the explicit attempt limit; the internal sample counter would overflow; the trial evaluator returned NaN or infinity; the trial evaluator failed; the configured failure limit was exceeded; or when `observe` fails.
     pub fn run_indices<I, Evaluator, Cancel>(
         &self,
         indices: I,
@@ -1493,6 +1525,10 @@ impl MonteCarloEngine {
     ///
     /// This method is intentionally finite in physical execution: cancellation
     /// or an explicit limit must eventually determine termination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MonteCarloError`] when a pass fails.
     pub fn run_until_cancelled<Evaluator, Cancel>(
         &self,
         evaluator: &mut Evaluator,
@@ -1517,6 +1553,10 @@ impl MonteCarloEngine {
     /// - transmit results to another process.
     ///
     /// The callback is not allowed to alter the Monte Carlo statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MonteCarloError`] in these cases: the requested sample count is zero; the requested successful-sample count violates the explicit success limit; the requested sample count violates the explicit attempt limit; the internal sample counter would overflow; the trial evaluator returned NaN or infinity; or when `observe` fails.
     pub fn run_stream<Evaluator, Cancel, Sink>(
         &self,
         samples: u128,
@@ -1638,6 +1678,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn deterministic_rng_for_same_sample() {
         let mut a = rng_for_sample(
             MonteCarloSeed::new(42),
@@ -1659,6 +1703,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn different_samples_have_independent_seed_streams() {
         let mut a = rng_for_sample(
             MonteCarloSeed::new(42),
@@ -1814,7 +1862,7 @@ mod tests {
         let engine = MonteCarloEngine::new(config);
 
         let mut evaluator = |sample: SampleIndex, _rng: &mut StdRng| -> Result<f64, &'static str> {
-            if sample.get() % 2 == 0 {
+            if sample.get().is_multiple_of(2) {
                 Err("intentional test failure")
             } else {
                 Ok(1.0)
@@ -1890,6 +1938,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn streaming_callback_receives_successful_observations() {
         let config = MonteCarloConfig::new(ExecutionId::from_u128(1), MonteCarloSeed::new(1));
 
@@ -1917,19 +1969,19 @@ mod tests {
         let mut all = OnlineStatistics::new();
 
         for value in 0..100 {
-            all.observe(value as f64).unwrap();
+            all.observe(f64::from(value)).unwrap();
         }
 
         let mut first = OnlineStatistics::new();
 
         for value in 0..50 {
-            first.observe(value as f64).unwrap();
+            first.observe(f64::from(value)).unwrap();
         }
 
         let mut second = OnlineStatistics::new();
 
         for value in 50..100 {
-            second.observe(value as f64).unwrap();
+            second.observe(f64::from(value)).unwrap();
         }
 
         first.merge(&second).unwrap();

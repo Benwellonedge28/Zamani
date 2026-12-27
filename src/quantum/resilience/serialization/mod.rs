@@ -289,6 +289,16 @@ pub mod decoder;
 pub mod encoder;
 pub mod schema;
 
+/// src/quantum/resilience/serialization/decode.rs.
+pub mod decode;
+
+/// src/quantum/resilience/serialization/encode.rs.
+#[cfg(feature = "full")]
+pub mod encode;
+
+/// src/quantum/resilience/serialization/version.rs.
+pub mod version;
+
 // ============================================================================
 // Stable public re-exports
 // ============================================================================
@@ -303,10 +313,7 @@ pub use decoder::{DecodeLimits, Decoder};
 
 pub use encoder::{EncodeLimits, Encoder};
 
-pub use schema::{
-    current_schema_version, is_current_schema_version, SchemaVersion, CURRENT_SCHEMA_VERSION,
-    FORMAT_VERSION,
-};
+pub use schema::{current_schema_version, SchemaVersion, CURRENT_SCHEMA_VERSION, FORMAT_VERSION};
 
 // ============================================================================
 // Serialization error

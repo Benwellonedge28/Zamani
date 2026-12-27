@@ -9,32 +9,34 @@
 //!
 //! Architectural position:
 //!
-//!     detection
-//!         |
-//!         v
-//!     diagnosis
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         +--> action.rs
-//!         +--> cost.rs
-//!         +--> feasibility.rs
-//!         +--> ranking.rs
-//!         +--> planner_state.rs  <-- this file
-//!         +--> planner.rs
-//!         |
-//!         v
-//!     RecoveryPlan
-//!         |
-//!         v
-//!     adaptation / recovery
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! detection
+//!     |
+//!     v
+//! diagnosis
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     +--> action.rs
+//!     +--> cost.rs
+//!     +--> feasibility.rs
+//!     +--> ranking.rs
+//!     +--> planner_state.rs  <-- this file
+//!     +--> planner.rs
+//!     |
+//!     v
+//! RecoveryPlan
+//!     |
+//!     v
+//! adaptation / recovery
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Responsibility
@@ -84,10 +86,12 @@
 //!
 //! It MUST NOT encode:
 //!
-//!     MAX_QUBITS = 127
-//!     MAX_QUBITS = 1000
-//!     MAX_DEVICES = 10
-//!     RETRIES = 3
+//! ```text
+//! MAX_QUBITS = 127
+//! MAX_QUBITS = 1000
+//! MAX_DEVICES = 10
+//! RETRIES = 3
+//! ```
 //!
 //! Any operational capacity is supplied by the caller.
 //!
@@ -136,7 +140,9 @@
 //!
 //! Therefore:
 //!
-//!     PlannerState != RecoveryPlan
+//! ```text
+//! PlannerState != RecoveryPlan
+//! ```
 //!
 //! State records facts about planning.
 //!
@@ -156,8 +162,10 @@
 //! Whenever a caller needs to associate planner state with quantum resources,
 //! it MUST use the canonical repository types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! where those types are appropriate.
 //!
@@ -170,9 +178,11 @@
 //!
 //! Persistence belongs to:
 //!
-//!     resilience::state::persistence
-//!     resilience::checkpoint
-//!     resilience::serialization
+//! ```text
+//! resilience::state::persistence
+//! resilience::checkpoint
+//! resilience::serialization
+//! ```
 //!
 //! This file therefore provides deterministic state snapshots and restoration
 //! contracts without choosing a database, file system, cloud service or

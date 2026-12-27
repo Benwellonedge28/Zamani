@@ -892,10 +892,7 @@ impl RetryAfter {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RetryAfterError {
     /// Delay exceeded the safety bound.
-    TooLarge {
-        milliseconds: u64,
-        maximum: u64,
-    },
+    TooLarge { milliseconds: u64, maximum: u64 },
 }
 
 impl fmt::Display for RetryAfterError {
@@ -960,9 +957,7 @@ impl BackoffPolicy {
         }
 
         if multiplier > MAX_BACKOFF_MULTIPLIER {
-            return Err(BackoffPolicyError::MultiplierTooLarge {
-                value: multiplier,
-            });
+            return Err(BackoffPolicyError::MultiplierTooLarge { value: multiplier });
         }
 
         Ok(Self {
@@ -1036,9 +1031,7 @@ impl fmt::Display for BackoffPolicyError {
             Self::MaximumBelowInitial => {
                 f.write_str("maximum retry delay cannot be below initial delay")
             }
-            Self::ZeroMultiplier => {
-                f.write_str("retry backoff multiplier cannot be zero")
-            }
+            Self::ZeroMultiplier => f.write_str("retry backoff multiplier cannot be zero"),
             Self::MultiplierTooLarge { value } => {
                 write!(f, "retry backoff multiplier {} is too large", value)
             }
@@ -1128,11 +1121,7 @@ impl RetryPolicy {
     /// - attempt 0 = first execution;
     /// - attempt 1 = first retry;
     /// - attempt 2 = second retry.
-    pub const fn decide(
-        self,
-        failure: &FailureRecord,
-        attempt: u32,
-    ) -> RetryDecisionResult {
+    pub const fn decide(self, failure: &FailureRecord, attempt: u32) -> RetryDecisionResult {
         if !self.enabled {
             return RetryDecisionResult::new(
                 RetryDecision::DoNotRetry,
@@ -1167,13 +1156,8 @@ impl RetryPolicy {
             FailurePermanence::Transient => {}
         }
 
-        if !self.retry_transient
-            && failure.permanence == FailurePermanence::Transient
-        {
-            return RetryDecisionResult::new(
-                RetryDecision::DoNotRetry,
-                RetryReason::NotRetryable,
-            );
+        if !self.retry_transient && failure.permanence == FailurePermanence::Transient {
+            return RetryDecisionResult::new(RetryDecision::DoNotRetry, RetryReason::NotRetryable);
         }
 
         match failure.retry_safety {
@@ -1201,10 +1185,7 @@ impl RetryPolicy {
             RetrySafety::Safe => {}
         }
 
-        RetryDecisionResult::new(
-            RetryDecision::Retry,
-            RetryReason::TransientAndSafe,
-        )
+        RetryDecisionResult::new(RetryDecision::Retry, RetryReason::TransientAndSafe)
     }
 
     /// Calculates the deterministic backoff delay for a retry attempt.
@@ -1254,10 +1235,7 @@ pub struct RetryDecisionResult {
 
 impl RetryDecisionResult {
     /// Creates a decision result.
-    pub const fn new(
-        decision: RetryDecision,
-        reason: RetryReason,
-    ) -> Self {
+    pub const fn new(decision: RetryDecision, reason: RetryReason) -> Self {
         Self { decision, reason }
     }
 }
@@ -1304,9 +1282,7 @@ impl FailureContext {
             return Err(FailureContextError::SensitiveKey);
         }
 
-        if self.fields.len() >= MAX_CONTEXT_FIELDS
-            && !self.fields.contains_key(&key)
-        {
+        if self.fields.len() >= MAX_CONTEXT_FIELDS && !self.fields.contains_key(&key) {
             return Err(FailureContextError::TooManyFields);
         }
 
@@ -1367,21 +1343,13 @@ impl fmt::Display for FailureContextError {
         match self {
             Self::EmptyKey => f.write_str("failure context key cannot be empty"),
             Self::KeyTooLong => f.write_str("failure context key is too long"),
-            Self::InvalidKey => {
-                f.write_str("failure context key contains invalid characters")
-            }
-            Self::ValueTooLong => {
-                f.write_str("failure context value is too long")
-            }
-            Self::InvalidValue => {
-                f.write_str("failure context value contains invalid characters")
-            }
+            Self::InvalidKey => f.write_str("failure context key contains invalid characters"),
+            Self::ValueTooLong => f.write_str("failure context value is too long"),
+            Self::InvalidValue => f.write_str("failure context value contains invalid characters"),
             Self::SensitiveKey => {
                 f.write_str("failure context key appears to contain secret material")
             }
-            Self::TooManyFields => {
-                f.write_str("failure context contains too many fields")
-            }
+            Self::TooManyFields => f.write_str("failure context contains too many fields"),
         }
     }
 }
@@ -1480,19 +1448,13 @@ impl FailureRecord {
     }
 
     /// Overrides permanence explicitly.
-    pub const fn with_permanence(
-        mut self,
-        permanence: FailurePermanence,
-    ) -> Self {
+    pub const fn with_permanence(mut self, permanence: FailurePermanence) -> Self {
         self.permanence = permanence;
         self
     }
 
     /// Overrides severity explicitly.
-    pub const fn with_severity(
-        mut self,
-        severity: FailureSeverity,
-    ) -> Self {
+    pub const fn with_severity(mut self, severity: FailureSeverity) -> Self {
         self.severity = severity;
         self
     }
@@ -1501,10 +1463,7 @@ impl FailureRecord {
     ///
     /// This should only be used when the caller has stronger evidence than the
     /// idempotency classification.
-    pub const fn with_retry_safety(
-        mut self,
-        retry_safety: RetrySafety,
-    ) -> Self {
+    pub const fn with_retry_safety(mut self, retry_safety: RetrySafety) -> Self {
         self.retry_safety = retry_safety;
         self
     }
@@ -1555,10 +1514,7 @@ impl FailureRecord {
     }
 
     /// Adds a job identifier.
-    pub fn with_job_id(
-        mut self,
-        job_id: impl Into<String>,
-    ) -> Result<Self, FailureRecordError> {
+    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, FailureRecordError> {
         let job_id = job_id.into();
 
         validate_identifier(
@@ -1591,10 +1547,7 @@ impl FailureRecord {
     }
 
     /// Adds a retry-after hint.
-    pub fn with_retry_after(
-        mut self,
-        retry_after: RetryAfter,
-    ) -> Self {
+    pub fn with_retry_after(mut self, retry_after: RetryAfter) -> Self {
         self.retry_after = Some(retry_after);
         self
     }
@@ -1616,10 +1569,7 @@ impl FailureRecord {
     /// The causal record is bounded through the same validation rules as an
     /// ordinary failure record. Callers should avoid constructing excessively
     /// deep chains.
-    pub fn with_cause(
-        mut self,
-        cause: FailureRecord,
-    ) -> Self {
+    pub fn with_cause(mut self, cause: FailureRecord) -> Self {
         self.cause = Some(Box::new(cause));
         self
     }
@@ -1675,11 +1625,7 @@ impl FailureRecord {
     }
 
     /// Calculates a deterministic retry decision.
-    pub const fn retry_decision(
-        &self,
-        policy: RetryPolicy,
-        attempt: u32,
-    ) -> RetryDecisionResult {
+    pub const fn retry_decision(&self, policy: RetryPolicy, attempt: u32) -> RetryDecisionResult {
         policy.decide(self, attempt)
     }
 
@@ -1760,36 +1706,20 @@ impl fmt::Display for FailureRecordError {
             Self::InvalidMessage => {
                 f.write_str("failure message contains invalid control characters")
             }
-            Self::EmptyProviderCode => {
-                f.write_str("provider error code cannot be empty")
-            }
-            Self::ProviderCodeTooLong => {
-                f.write_str("provider error code is too long")
-            }
+            Self::EmptyProviderCode => f.write_str("provider error code cannot be empty"),
+            Self::ProviderCodeTooLong => f.write_str("provider error code is too long"),
             Self::InvalidProviderCode => {
                 f.write_str("provider error code contains invalid characters")
             }
             Self::SensitiveProviderCode => {
                 f.write_str("provider error code appears to contain secret material")
             }
-            Self::InvalidBackendId => {
-                f.write_str("backend identifier is invalid")
-            }
-            Self::BackendIdTooLong => {
-                f.write_str("backend identifier is too long")
-            }
-            Self::InvalidJobId => {
-                f.write_str("job identifier is invalid")
-            }
-            Self::JobIdTooLong => {
-                f.write_str("job identifier is too long")
-            }
-            Self::InvalidRequestId => {
-                f.write_str("request identifier is invalid")
-            }
-            Self::RequestIdTooLong => {
-                f.write_str("request identifier is too long")
-            }
+            Self::InvalidBackendId => f.write_str("backend identifier is invalid"),
+            Self::BackendIdTooLong => f.write_str("backend identifier is too long"),
+            Self::InvalidJobId => f.write_str("job identifier is invalid"),
+            Self::JobIdTooLong => f.write_str("job identifier is too long"),
+            Self::InvalidRequestId => f.write_str("request identifier is invalid"),
+            Self::RequestIdTooLong => f.write_str("request identifier is too long"),
             Self::Context(error) => error.fmt(f),
         }
     }
@@ -1864,9 +1794,7 @@ pub enum FailureChainError {
 impl fmt::Display for FailureChainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::TooDeep => {
-                f.write_str("failure causal chain exceeds maximum depth")
-            }
+            Self::TooDeep => f.write_str("failure causal chain exceeds maximum depth"),
         }
     }
 }
@@ -2034,9 +1962,7 @@ fn validate_context_key(key: &str) -> Result<(), FailureContextError> {
     Ok(())
 }
 
-fn validate_context_value(
-    value: &str,
-) -> Result<(), FailureContextError> {
+fn validate_context_value(value: &str) -> Result<(), FailureContextError> {
     if value.len() > MAX_CONTEXT_VALUE_LENGTH {
         return Err(FailureContextError::ValueTooLong);
     }
@@ -2074,9 +2000,7 @@ fn is_secret_like(value: &str) -> bool {
         "credentials",
     ];
 
-    SECRET_TERMS
-        .iter()
-        .any(|term| normalized.contains(term))
+    SECRET_TERMS.iter().any(|term| normalized.contains(term))
 }
 
 // =============================================================================
@@ -2088,10 +2012,7 @@ impl fmt::Display for FailureRecord {
         write!(
             f,
             "{}:{}:{}:{}",
-            self.phase,
-            self.kind,
-            self.permanence,
-            self.severity
+            self.phase, self.kind, self.permanence, self.severity
         )?;
 
         if let Some(provider_code) = &self.provider_code {
@@ -2124,27 +2045,18 @@ mod tests {
 
     #[test]
     fn schema_is_stable() {
-        assert_eq!(
-            FAILURE_SCHEMA_ID,
-            "zamani.quantum.hardware.failure"
-        );
+        assert_eq!(FAILURE_SCHEMA_ID, "zamani.quantum.hardware.failure");
         assert_eq!(FAILURE_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn failure_kind_identifiers_are_stable() {
-        assert_eq!(
-            FailureKind::RateLimited.as_str(),
-            "rate_limited"
-        );
+        assert_eq!(FailureKind::RateLimited.as_str(), "rate_limited");
         assert_eq!(
             FailureKind::HardwareExecutionFailure.as_str(),
             "hardware_execution_failure"
         );
-        assert_eq!(
-            FailureKind::Unknown.as_str(),
-            "unknown"
-        );
+        assert_eq!(FailureKind::Unknown.as_str(), "unknown");
     }
 
     #[test]
@@ -2160,10 +2072,7 @@ mod tests {
         let result = RetryPolicy::production().decide(&failure, 0);
 
         assert_eq!(result.decision, RetryDecision::DoNotRetry);
-        assert_eq!(
-            result.reason,
-            RetryReason::PermanentFailure
-        );
+        assert_eq!(result.reason, RetryReason::PermanentFailure);
     }
 
     #[test]
@@ -2179,10 +2088,7 @@ mod tests {
         let result = RetryPolicy::production().decide(&failure, 0);
 
         assert_eq!(result.decision, RetryDecision::Retry);
-        assert_eq!(
-            result.reason,
-            RetryReason::TransientAndSafe
-        );
+        assert_eq!(result.reason, RetryReason::TransientAndSafe);
     }
 
     #[test]
@@ -2197,14 +2103,8 @@ mod tests {
 
         let result = RetryPolicy::production().decide(&failure, 0);
 
-        assert_eq!(
-            result.decision,
-            RetryDecision::DoNotRetry
-        );
-        assert_eq!(
-            result.reason,
-            RetryReason::NonIdempotent
-        );
+        assert_eq!(result.decision, RetryDecision::DoNotRetry);
+        assert_eq!(result.reason, RetryReason::NonIdempotent);
     }
 
     #[test]
@@ -2219,14 +2119,8 @@ mod tests {
 
         let result = RetryPolicy::production().decide(&failure, 0);
 
-        assert_eq!(
-            result.decision,
-            RetryDecision::DoNotRetry
-        );
-        assert_eq!(
-            result.reason,
-            RetryReason::RetrySafetyUnknown
-        );
+        assert_eq!(result.decision, RetryDecision::DoNotRetry);
+        assert_eq!(result.reason, RetryReason::RetrySafetyUnknown);
     }
 
     #[test]
@@ -2241,14 +2135,8 @@ mod tests {
 
         let result = RetryPolicy::production().decide(&failure, 0);
 
-        assert_eq!(
-            result.decision,
-            RetryDecision::DoNotRetry
-        );
-        assert_eq!(
-            result.reason,
-            RetryReason::UnknownFailure
-        );
+        assert_eq!(result.decision, RetryDecision::DoNotRetry);
+        assert_eq!(result.reason, RetryReason::UnknownFailure);
     }
 
     #[test]
@@ -2265,14 +2153,8 @@ mod tests {
 
         let result = policy.decide(&failure, policy.maximum_retries);
 
-        assert_eq!(
-            result.decision,
-            RetryDecision::DoNotRetry
-        );
-        assert_eq!(
-            result.reason,
-            RetryReason::RetryLimitReached
-        );
+        assert_eq!(result.decision, RetryDecision::DoNotRetry);
+        assert_eq!(result.reason, RetryReason::RetryLimitReached);
     }
 
     #[test]
@@ -2287,20 +2169,13 @@ mod tests {
 
         let result = RetryPolicy::disabled().decide(&failure, 0);
 
-        assert_eq!(
-            result.decision,
-            RetryDecision::DoNotRetry
-        );
-        assert_eq!(
-            result.reason,
-            RetryReason::RetryPolicyDisabled
-        );
+        assert_eq!(result.decision, RetryDecision::DoNotRetry);
+        assert_eq!(result.reason, RetryReason::RetryPolicyDisabled);
     }
 
     #[test]
     fn exponential_backoff_is_deterministic() {
-        let policy = BackoffPolicy::new(100, 1_000, 2)
-            .expect("valid policy");
+        let policy = BackoffPolicy::new(100, 1_000, 2).expect("valid policy");
 
         assert_eq!(policy.delay_for_attempt(0), 100);
         assert_eq!(policy.delay_for_attempt(1), 200);
@@ -2312,17 +2187,9 @@ mod tests {
 
     #[test]
     fn backoff_saturates_without_overflow() {
-        let policy = BackoffPolicy::new(
-            u64::MAX / 2,
-            u64::MAX,
-            1024,
-        )
-        .expect("valid policy");
+        let policy = BackoffPolicy::new(u64::MAX / 2, u64::MAX, 1024).expect("valid policy");
 
-        assert_eq!(
-            policy.delay_for_attempt(100),
-            u64::MAX
-        );
+        assert_eq!(policy.delay_for_attempt(100), u64::MAX);
     }
 
     #[test]
@@ -2342,21 +2209,13 @@ mod tests {
     fn context_is_deterministic() {
         let mut context = FailureContext::new();
 
-        context
-            .insert("z", "last")
-            .expect("valid context");
+        context.insert("z", "last").expect("valid context");
 
-        context
-            .insert("a", "first")
-            .expect("valid context");
+        context.insert("a", "first").expect("valid context");
 
-        let fields: Vec<(&str, &str)> =
-            context.iter().collect();
+        let fields: Vec<(&str, &str)> = context.iter().collect();
 
-        assert_eq!(
-            fields,
-            vec![("a", "first"), ("z", "last")]
-        );
+        assert_eq!(fields, vec![("a", "first"), ("z", "last")]);
     }
 
     #[test]
@@ -2385,10 +2244,7 @@ mod tests {
         .expect("valid failure")
         .with_provider_code("access_token");
 
-        assert_eq!(
-            result,
-            Err(FailureRecordError::SensitiveProviderCode)
-        );
+        assert_eq!(result, Err(FailureRecordError::SensitiveProviderCode));
     }
 
     #[test]
@@ -2402,18 +2258,13 @@ mod tests {
         .expect("valid failure")
         .with_backend_id("backend\nid");
 
-        assert_eq!(
-            result,
-            Err(FailureRecordError::InvalidBackendId)
-        );
+        assert_eq!(result, Err(FailureRecordError::InvalidBackendId));
     }
 
     #[test]
     fn retry_after_is_bounded() {
         assert_eq!(
-            RetryAfter::from_millis(1_000)
-                .expect("valid")
-                .as_millis(),
+            RetryAfter::from_millis(1_000).expect("valid").as_millis(),
             1_000
         );
 
@@ -2444,10 +2295,7 @@ mod tests {
         )
         .expect("valid");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
@@ -2465,10 +2313,7 @@ mod tests {
             .with_provider_code("E_TEMPORARY")
             .expect("valid");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
@@ -2497,10 +2342,7 @@ mod tests {
                 .expect("within depth");
         }
 
-        assert_eq!(
-            chain.len(),
-            FailureChain::MAX_DEPTH
-        );
+        assert_eq!(chain.len(), FailureChain::MAX_DEPTH);
 
         assert_eq!(
             chain.push(
@@ -2540,18 +2382,10 @@ mod tests {
         statistics.record(&second);
 
         assert_eq!(statistics.total(), 2);
+        assert_eq!(statistics.phase_count(FailurePhase::Transport), 1);
+        assert_eq!(statistics.kind_count(FailureKind::NetworkFailure), 1);
         assert_eq!(
-            statistics.phase_count(FailurePhase::Transport),
-            1
-        );
-        assert_eq!(
-            statistics.kind_count(FailureKind::NetworkFailure),
-            1
-        );
-        assert_eq!(
-            statistics.kind_count(
-                FailureKind::HardwareExecutionFailure
-            ),
+            statistics.kind_count(FailureKind::HardwareExecutionFailure),
             1
         );
         assert_eq!(statistics.retryable(), 1);
@@ -2560,42 +2394,22 @@ mod tests {
 
     #[test]
     fn classification_helper_is_conservative() {
-        let classification = classify_failure(
-            FailureKind::NetworkFailure,
-            Idempotency::Idempotent,
-        );
+        let classification = classify_failure(FailureKind::NetworkFailure, Idempotency::Idempotent);
 
-        assert_eq!(
-            classification.0,
-            FailurePermanence::Transient
-        );
+        assert_eq!(classification.0, FailurePermanence::Transient);
 
-        assert_eq!(
-            classification.1,
-            RetrySafety::Safe
-        );
+        assert_eq!(classification.1, RetrySafety::Safe);
 
-        assert_eq!(
-            classification.2,
-            FailureSeverity::Error
-        );
+        assert_eq!(classification.2, FailureSeverity::Error);
     }
 
     #[test]
     fn production_policy_is_valid() {
-        assert!(
-            RetryPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(RetryPolicy::production().validate().is_ok());
     }
 
     #[test]
     fn disabled_policy_is_valid() {
-        assert!(
-            RetryPolicy::disabled()
-                .validate()
-                .is_ok()
-        );
+        assert!(RetryPolicy::disabled().validate().is_ok());
     }
 }

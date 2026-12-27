@@ -8,15 +8,21 @@
 //!
 //! The canonical capability vocabulary is owned by:
 //!
-//!     quantum::ir::resources::capability
+//! ```text
+//! quantum::ir::resources::capability
+//! ```
 //!
 //! Resource quantities are owned by:
 //!
-//!     quantum::ir::resources::resource
+//! ```text
+//! quantum::ir::resources::resource
+//! ```
 //!
 //! Canonical logical qubit identity is owned by:
 //!
-//!     quantum::ir::qubit
+//! ```text
+//! quantum::ir::qubit
+//! ```
 //!
 //! This module MUST NOT redefine any of those concepts.
 //!
@@ -97,7 +103,9 @@
 //!
 //! Logical-qubit-scoped state uses:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical qubit identity is deliberately NOT stored here. Physical placement
 //! belongs to routing and hardware layers.
@@ -128,7 +136,9 @@
 //! This module owns semantic state only. Canonical wire encoding remains the
 //! responsibility of:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! # Integration
 //!

@@ -330,13 +330,13 @@ impl IrVersion {
 
     /// Returns whether this version precedes the current version.
     #[must_use]
-    pub const fn is_older_than_current(self) -> bool {
+    pub fn is_older_than_current(self) -> bool {
         self < Self::CURRENT
     }
 
     /// Returns whether this version follows the current version.
     #[must_use]
-    pub const fn is_newer_than_current(self) -> bool {
+    pub fn is_newer_than_current(self) -> bool {
         self > Self::CURRENT
     }
 
@@ -353,6 +353,10 @@ impl IrVersion {
     /// This intentionally rejects future contracts instead of silently
     /// interpreting them.
     #[must_use]
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub const fn is_supported_by_current(self) -> bool {
         self.major == Self::CURRENT.major
             && self.minor <= Self::CURRENT.minor
@@ -816,6 +820,10 @@ pub const fn is_same_ir_major(left: IrVersion, right: IrVersion) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1010,6 +1018,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn utility_version_functions_match_type_methods() {
         let version = IrVersion::CURRENT;
 
@@ -1023,3 +1035,6 @@ mod tests {
         ));
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::ir::program::symbol::SymbolId;

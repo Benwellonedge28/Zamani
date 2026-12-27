@@ -3,16 +3,18 @@
 //!
 //! Regression testing principle:
 //!
-//!     DISCOVERED BUG
-//!          |
-//!          v
-//!     REPRODUCIBLE TEST
-//!          |
-//!          v
-//!     PERMANENT INVARIANT
-//!          |
-//!          v
-//!     FUTURE RELEASES MUST NOT REGRESS
+//! ```text
+//! DISCOVERED BUG
+//!      |
+//!      v
+//! REPRODUCIBLE TEST
+//!      |
+//!      v
+//! PERMANENT INVARIANT
+//!      |
+//!      v
+//! FUTURE RELEASES MUST NOT REGRESS
+//! ```
 //!
 //! This suite protects previously established mathematical, security,
 //! resource-management, execution, determinism, and QPU-isolation contracts.
@@ -1303,15 +1305,19 @@ fn topology_inspection_does_not_inherit_qpu_submit_privilege() {
 ///
 /// New bugs should be added to this file as:
 ///
-///     regression_bug_<stable_identifier>()
+/// ```text
+/// regression_bug_<stable_identifier>()
+/// ```
 ///
 /// rather than being fixed without a reproducible test.
 ///
 /// Examples:
 ///
-///     regression_bug_001_identity_syndrome()
-///     regression_bug_002_qpu_privilege_escalation()
-///     regression_bug_003_resource_overflow()
+/// ```text
+/// regression_bug_001_identity_syndrome()
+/// regression_bug_002_qpu_privilege_escalation()
+/// regression_bug_003_resource_overflow()
+/// ```
 ///
 /// Existing tests above serve as permanent regression guards for the current
 /// architectural invariants.

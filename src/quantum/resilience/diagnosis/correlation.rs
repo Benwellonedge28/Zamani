@@ -12,8 +12,10 @@
 //!
 //! Correlation answers:
 //!
-//!     "Which observations exhibit an explicit, reproducible relationship
-//!      strong enough to be treated as one diagnostic group?"
+//! ```text
+//! "Which observations exhibit an explicit, reproducible relationship
+//!  strong enough to be treated as one diagnostic group?"
+//! ```
 //!
 //! Correlation does NOT answer:
 //!
@@ -29,17 +31,19 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     diagnosis/root_cause.rs
-//!     policy/
-//!     planning/
-//!     adaptation/
-//!     recovery/
-//!     verification/
-//!     quantum::zqn
-//!     quantum::hardware
-//!     quantum::routing
-//!     quantum::scheduling
-//!     quantum::qec
+//! ```text
+//! diagnosis/root_cause.rs
+//! policy/
+//! planning/
+//! adaptation/
+//! recovery/
+//! verification/
+//! quantum::zqn
+//! quantum::hardware
+//! quantum::routing
+//! quantum::scheduling
+//! quantum::qec
+//! ```
 //!
 //! =============================================================================
 //! Architectural position
@@ -109,7 +113,9 @@
 //!
 //! It does NOT mean:
 //!
-//!     observation A caused observation B
+//! ```text
+//! observation A caused observation B
+//! ```
 //!
 //! Causal interpretation belongs to `root_cause.rs`.
 //!
@@ -151,14 +157,18 @@
 //!
 //! This module deliberately does not define:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! When future correlation metadata requires quantum-resource localization,
 //! callers must use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Correlation itself does not need to manufacture a resource identity from a
 //! signal that does not explicitly contain one.
@@ -225,16 +235,18 @@
 //!
 //! Relationships are ordered from weaker to stronger semantic evidence:
 //!
-//!     ClassificationOnly
-//!         |
-//!         v
-//!     DetectorAndClassification
-//!         |
-//!         v
-//!     SequenceWindow
-//!         |
-//!         v
-//!     SharedObservation
+//! ```text
+//! ClassificationOnly
+//!     |
+//!     v
+//! DetectorAndClassification
+//!     |
+//!     v
+//! SequenceWindow
+//!     |
+//!     v
+//! SharedObservation
+//! ```
 //!
 //! The ordering does NOT mean that a weaker relationship is false.
 //!
@@ -246,17 +258,21 @@
 //!
 //! This file depends only on stable contracts from:
 //!
-//!     detection::detector
-//!     diagnosis::diagnostician
-//!     errors
+//! ```text
+//! detection::detector
+//! diagnosis::diagnostician
+//! errors
+//! ```
 //!
 //! It does NOT depend on:
 //!
-//!     root_cause.rs
-//!     localization.rs
-//!     confidence.rs
-//!     planning/
-//!     recovery/
+//! ```text
+//! root_cause.rs
+//! localization.rs
+//! confidence.rs
+//! planning/
+//! recovery/
+//! ```
 //!
 //! Those modules consume the correlation result.
 //!
@@ -319,15 +335,21 @@
 //!
 //! A root-cause implementation must not reinterpret:
 //!
-//!     Correlation = Causation
+//! ```text
+//! Correlation = Causation
+//! ```
 //!
 //! It must preserve the distinction between:
 //!
-//!     observed correlation
+//! ```text
+//! observed correlation
+//! ```
 //!
 //! and:
 //!
-//!     inferred causal relationship.
+//! ```text
+//! inferred causal relationship.
+//! ```
 //!
 //! =============================================================================
 //! Integration with localization.rs
@@ -338,8 +360,10 @@
 //! If future detection contracts provide canonical resource identities,
 //! localization should use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Correlation may then consume those identities through a future explicit
 //! correlation-key extension without introducing a resilience-local qubit

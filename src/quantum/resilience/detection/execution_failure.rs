@@ -263,9 +263,8 @@ use core::fmt;
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
-    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionPayload, DetectionSignal,
-    Detector, DetectorIdentity, ObservationFreshness, ObservationPayload, ObservationTrust,
-    SignalId,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSignal, Detector,
+    DetectorIdentity, ObservationFreshness, ObservationPayload, ObservationTrust, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};

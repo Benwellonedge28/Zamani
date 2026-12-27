@@ -253,6 +253,7 @@ impl AddressSpace {
     /// Returns `true` when the address normally refers to process-local memory.
     ///
     /// This does not guarantee direct CPU dereferenceability.
+    #[must_use]
     pub const fn is_host_local(self) -> bool {
         matches!(
             self,
@@ -262,16 +263,19 @@ impl AddressSpace {
 
     /// Returns `true` when the address belongs to an accelerator/device
     /// memory domain.
+    #[must_use]
     pub const fn is_device(self) -> bool {
         matches!(self, Self::Device | Self::Unified)
     }
 
     /// Returns `true` when the address belongs to distributed memory.
+    #[must_use]
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
 
     /// Returns `true` when the address is remotely owned.
+    #[must_use]
     pub const fn is_remote(self) -> bool {
         matches!(
             self,
@@ -280,6 +284,7 @@ impl AddressSpace {
     }
 
     /// Returns whether this address space may represent a QPU-owned object.
+    #[must_use]
     pub const fn supports_remote_qpu(self) -> bool {
         matches!(self, Self::RemoteQpu | Self::BackendOpaque)
     }
@@ -538,6 +543,7 @@ impl Address {
     /// - distributed memory.
     ///
     /// The actual storage remains owned by the allocator.
+    #[must_use]
     pub const fn local(
         space: AddressSpace,
         memory: MemoryId,
@@ -564,6 +570,7 @@ impl Address {
     /// - remote QPUs;
     /// - provider-managed state/session objects;
     /// - vendor-neutral backend plugins.
+    #[must_use]
     pub const fn backend(
         space: AddressSpace,
         memory: MemoryId,
@@ -580,41 +587,49 @@ impl Address {
     }
 
     /// Returns the address space.
+    #[must_use]
     pub const fn space(self) -> AddressSpace {
         self.space
     }
 
     /// Returns the owning memory resource identity.
+    #[must_use]
     pub const fn memory(self) -> MemoryId {
         self.memory
     }
 
     /// Returns the local allocation identity, if present.
+    #[must_use]
     pub const fn allocation(self) -> Option<AllocationId> {
         self.allocation
     }
 
     /// Returns the backend identity, if present.
+    #[must_use]
     pub const fn backend_memory(self) -> Option<BackendMemoryId> {
         self.backend
     }
 
     /// Returns the byte offset.
+    #[must_use]
     pub const fn offset(self) -> u64 {
         self.offset
     }
 
     /// Returns whether this address is local-allocation-backed.
+    #[must_use]
     pub const fn is_local(self) -> bool {
         self.allocation.is_some()
     }
 
     /// Returns whether this address is backend-owned.
+    #[must_use]
     pub const fn is_backend_owned(self) -> bool {
         self.backend.is_some()
     }
 
     /// Returns whether this address belongs to a remote address space.
+    #[must_use]
     pub const fn is_remote(self) -> bool {
         self.space.is_remote()
     }
@@ -622,6 +637,10 @@ impl Address {
     /// Creates another address by adding a byte offset.
     ///
     /// No pointer arithmetic is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: address offset arithmetic overflowed.
     pub fn checked_add(self, additional: u64) -> Result<Self, AddressError> {
         let offset = self
             .offset
@@ -635,6 +654,10 @@ impl Address {
     }
 
     /// Creates another address by subtracting a byte offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a range end overflowed.
     pub fn checked_sub(self, amount: u64) -> Result<Self, AddressError> {
         let offset = self
             .offset
@@ -648,6 +671,10 @@ impl Address {
     }
 
     /// Returns the address range `[offset, offset + length)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a range end overflowed.
     pub fn checked_range(self, length: u64) -> Result<AddressRange, AddressError> {
         let end = self
             .offset
@@ -665,6 +692,10 @@ impl Address {
 
     /// Checks whether a range beginning at this address fits within an
     /// allocation of the specified size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the requested range extends beyond the allocation; or when `checked_range` fails.
     pub fn validate_range(
         self,
         length: u64,
@@ -684,6 +715,10 @@ impl Address {
     }
 
     /// Validates that the address has the expected memory resource identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: an address was used with a resource whose identity does not match.
     pub fn validate_memory(self, expected: MemoryId) -> Result<(), AddressError> {
         if self.memory != expected {
             return Err(AddressError::ResourceMismatch {
@@ -696,6 +731,10 @@ impl Address {
     }
 
     /// Validates that the address refers to the expected local allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a local allocation address was created without an allocation identity; an address was used with an allocation whose identity does not match.
     pub fn validate_allocation(self, expected: AllocationId) -> Result<(), AddressError> {
         let actual = self
             .allocation
@@ -713,6 +752,10 @@ impl Address {
 
     /// Validates that the address refers to the expected backend memory
     /// object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a remote address was created without a backend memory identity; an address was used with a resource whose identity does not match.
     pub fn validate_backend(self, expected: BackendMemoryId) -> Result<(), AddressError> {
         let actual = self.backend.ok_or(AddressError::MissingBackendIdentity)?;
 
@@ -730,7 +773,11 @@ impl Address {
     ///
     /// This does not validate that the allocator/backend currently has live
     /// storage at the address.
-    pub fn validate(self) -> Result<(), AddressError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the supplied address has no allocation/resource identity; a remote address was created without a backend memory identity; a local allocation address was created without an allocation identity.
+    pub const fn validate(self) -> Result<(), AddressError> {
         if self.memory.value() == 0 {
             return Err(AddressError::MissingResourceIdentity);
         }
@@ -796,6 +843,10 @@ pub struct AddressRange {
 
 impl AddressRange {
     /// Creates a checked address range.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: an address range has an invalid ordering.
     pub const fn new(start: u64, end: u64) -> Result<Self, AddressError> {
         if start > end {
             return Err(AddressError::InvalidRange { start, end });
@@ -805,41 +856,49 @@ impl AddressRange {
     }
 
     /// Returns the inclusive start.
+    #[must_use]
     pub const fn start(self) -> u64 {
         self.start
     }
 
     /// Returns the exclusive end.
+    #[must_use]
     pub const fn end(self) -> u64 {
         self.end
     }
 
     /// Returns the length in bytes.
+    #[must_use]
     pub const fn len(self) -> u64 {
         self.end - self.start
     }
 
     /// Returns whether the range is empty.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.start == self.end
     }
 
     /// Returns whether this range contains the supplied byte offset.
+    #[must_use]
     pub const fn contains(self, offset: u64) -> bool {
         offset >= self.start && offset < self.end
     }
 
     /// Returns whether this range completely contains another range.
+    #[must_use]
     pub const fn contains_range(self, other: Self) -> bool {
         other.start >= self.start && other.end <= self.end
     }
 
     /// Returns whether two ranges overlap.
+    #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 
     /// Returns the intersection of two ranges.
+    #[must_use]
     pub const fn intersection(self, other: Self) -> Option<Self> {
         let start = if self.start > other.start {
             self.start
@@ -861,15 +920,16 @@ impl AddressRange {
     }
 
     /// Extends this range by `additional` bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a range end overflowed.
     pub const fn checked_extend(self, additional: u64) -> Result<Self, AddressError> {
-        let end = match self.end.checked_add(additional) {
-            Some(value) => value,
-            None => {
-                return Err(AddressError::RangeOverflow {
-                    offset: self.end,
-                    length: additional,
-                })
-            }
+        let Some(end) = self.end.checked_add(additional) else {
+            return Err(AddressError::RangeOverflow {
+                offset: self.end,
+                length: additional,
+            });
         };
 
         Ok(Self {
@@ -899,6 +959,10 @@ impl Alignment {
     pub const ONE: Self = Self(1);
 
     /// Creates an alignment after validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the supplied alignment was zero; the supplied alignment was not a power of two.
     pub const fn new(value: u64) -> Result<Self, AddressError> {
         if value == 0 {
             return Err(AddressError::ZeroAlignment);
@@ -912,16 +976,22 @@ impl Alignment {
     }
 
     /// Returns the alignment in bytes.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns whether an offset satisfies this alignment.
+    #[must_use]
     pub const fn is_aligned(self, offset: u64) -> bool {
         offset & (self.0 - 1) == 0
     }
 
     /// Validates an offset against this alignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the offset was not aligned as requested.
     pub const fn validate_offset(self, offset: u64) -> Result<(), AddressError> {
         if self.is_aligned(offset) {
             Ok(())
@@ -934,17 +1004,18 @@ impl Alignment {
     }
 
     /// Rounds `value` up to the next aligned value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: a range end overflowed.
     pub const fn align_up(self, value: u64) -> Result<u64, AddressError> {
         let mask = self.0 - 1;
 
-        let adjusted = match value.checked_add(mask) {
-            Some(value) => value,
-            None => {
-                return Err(AddressError::RangeOverflow {
-                    offset: value,
-                    length: mask,
-                })
-            }
+        let Some(adjusted) = value.checked_add(mask) else {
+            return Err(AddressError::RangeOverflow {
+                offset: value,
+                length: mask,
+            });
         };
 
         Ok(adjusted & !mask)
@@ -986,6 +1057,10 @@ pub struct AddressDescriptor {
 
 impl AddressDescriptor {
     /// Creates a descriptor for a local allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] when `validate` or `validate_offset` fails.
     pub fn local(
         space: AddressSpace,
         memory: MemoryId,
@@ -1006,6 +1081,10 @@ impl AddressDescriptor {
     }
 
     /// Creates a descriptor for backend-owned memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] when `validate` or `validate_offset` fails.
     pub fn backend(
         space: AddressSpace,
         memory: MemoryId,
@@ -1026,16 +1105,19 @@ impl AddressDescriptor {
     }
 
     /// Returns the base address.
+    #[must_use]
     pub const fn base(self) -> Address {
         self.base
     }
 
     /// Returns the size.
+    #[must_use]
     pub const fn size(self) -> ByteCount {
         self.size
     }
 
     /// Returns the alignment.
+    #[must_use]
     pub const fn alignment(self) -> Alignment {
         self.alignment
     }
@@ -1043,6 +1125,10 @@ impl AddressDescriptor {
     /// Returns the address immediately at `offset` bytes into this region.
     ///
     /// The resulting address must remain inside the descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the requested range extends beyond the allocation; or when `validate_offset` fails.
     pub fn address_at(self, offset: u64) -> Result<Address, AddressError> {
         self.alignment.validate_offset(offset)?;
 
@@ -1058,6 +1144,10 @@ impl AddressDescriptor {
     }
 
     /// Returns an address range beginning at `offset`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] when `validate_offset` or `validate_range` fails.
     pub fn range_at(
         self,
         offset: u64,
@@ -1072,6 +1162,10 @@ impl AddressDescriptor {
     }
 
     /// Validates that the complete descriptor is internally consistent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the requested range extends beyond the allocation; or when `validate` or `validate_offset` fails.
     pub fn validate(self) -> Result<(), AddressError> {
         self.base.validate()?;
         self.alignment.validate_offset(self.base.offset())?;
@@ -1125,7 +1219,11 @@ impl BackendAddress {
     /// - `RemoteSimulator`;
     /// - `RemoteQpu`;
     /// - `BackendOpaque`.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: the requested address operation is not meaningful for the address space; the supplied address has no allocation/resource identity.
+    pub const fn new(
         space: AddressSpace,
         memory: MemoryId,
         backend: BackendMemoryId,
@@ -1148,26 +1246,34 @@ impl BackendAddress {
     }
 
     /// Returns the address space.
+    #[must_use]
     pub const fn space(self) -> AddressSpace {
         self.space
     }
 
     /// Returns the Zamani memory resource.
+    #[must_use]
     pub const fn memory(self) -> MemoryId {
         self.memory
     }
 
     /// Returns the backend-owned identity.
+    #[must_use]
     pub const fn backend(self) -> BackendMemoryId {
         self.backend
     }
 
     /// Returns the logical offset.
+    #[must_use]
     pub const fn offset(self) -> u64 {
         self.offset
     }
 
     /// Adds a logical byte offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: address offset arithmetic overflowed.
     pub fn checked_add(self, amount: u64) -> Result<Self, AddressError> {
         let offset = self
             .offset
@@ -1181,6 +1287,7 @@ impl BackendAddress {
     }
 
     /// Converts this backend reference into the generic `Address`.
+    #[must_use]
     pub const fn as_address(self) -> Address {
         Address::backend(self.space, self.memory, self.backend, self.offset)
     }
@@ -1212,6 +1319,7 @@ pub struct DistributedAddress {
 
 impl DistributedAddress {
     /// Creates a distributed address.
+    #[must_use]
     pub const fn new(
         memory: MemoryId,
         allocation: AllocationId,
@@ -1227,21 +1335,25 @@ impl DistributedAddress {
     }
 
     /// Returns the memory resource.
+    #[must_use]
     pub const fn memory(self) -> MemoryId {
         self.memory
     }
 
     /// Returns the allocation.
+    #[must_use]
     pub const fn allocation(self) -> AllocationId {
         self.allocation
     }
 
     /// Returns the partition identity.
+    #[must_use]
     pub const fn partition(self) -> u64 {
         self.partition
     }
 
     /// Returns the partition-local offset.
+    #[must_use]
     pub const fn offset(self) -> u64 {
         self.offset
     }
@@ -1251,6 +1363,7 @@ impl DistributedAddress {
     /// The partition identity remains available separately because a generic
     /// byte offset alone cannot identify which distributed partition owns the
     /// data.
+    #[must_use]
     pub const fn as_address(self) -> Address {
         Address::local(
             AddressSpace::Distributed,
@@ -1261,6 +1374,10 @@ impl DistributedAddress {
     }
 
     /// Adds a partition-local byte offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: address offset arithmetic overflowed.
     pub fn checked_add(self, amount: u64) -> Result<Self, AddressError> {
         let offset = self
             .offset
@@ -1306,6 +1423,7 @@ pub enum AddressIdentity {
 
 impl AddressIdentity {
     /// Returns the identity of an address.
+    #[must_use]
     pub const fn of(address: Address) -> Option<Self> {
         if let Some(allocation) = address.allocation {
             return Some(Self::Local {
@@ -1327,12 +1445,14 @@ impl AddressIdentity {
 
 impl Address {
     /// Returns the stable underlying-resource identity.
+    #[must_use]
     pub const fn identity(self) -> Option<AddressIdentity> {
         AddressIdentity::of(self)
     }
 
     /// Returns whether two addresses belong to the same underlying allocation
     /// or backend memory object.
+    #[must_use]
     pub const fn same_resource(self, other: Self) -> bool {
         match (self.identity(), other.identity()) {
             (
@@ -1368,6 +1488,10 @@ impl Address {
     ///
     /// The result is signed so that addresses can be compared in either
     /// direction without wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AddressError`] in these cases: an address was used with a resource whose identity does not match.
     pub fn checked_distance(self, other: Self) -> Result<i128, AddressError> {
         if !self.same_resource(other) {
             return Err(AddressError::ResourceMismatch {
@@ -1390,6 +1514,10 @@ impl Address {
 ///
 /// A backend may impose stricter permissions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AddressCapabilities {
     /// CPU-side reads are permitted by the owning backend.
     cpu_read: bool,
@@ -1462,36 +1590,43 @@ impl AddressCapabilities {
     };
 
     /// Returns whether CPU reads are permitted.
+    #[must_use]
     pub const fn cpu_read(self) -> bool {
         self.cpu_read
     }
 
     /// Returns whether CPU writes are permitted.
+    #[must_use]
     pub const fn cpu_write(self) -> bool {
         self.cpu_write
     }
 
     /// Returns whether device reads are permitted.
+    #[must_use]
     pub const fn device_read(self) -> bool {
         self.device_read
     }
 
     /// Returns whether device writes are permitted.
+    #[must_use]
     pub const fn device_write(self) -> bool {
         self.device_write
     }
 
     /// Returns whether transfers are permitted.
+    #[must_use]
     pub const fn transfer(self) -> bool {
         self.transfer
     }
 
     /// Returns whether remote access is permitted.
+    #[must_use]
     pub const fn remote_access(self) -> bool {
         self.remote_access
     }
 
     /// Returns whether no operation is permitted.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         !self.cpu_read
             && !self.cpu_write

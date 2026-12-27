@@ -124,11 +124,7 @@
 //! Safety: no `unsafe` code.
 
 use crate::quantum::ir::errors::{IrError, IrParameterError, IrResult};
-use crate::quantum::ir::parameter::{
-    GateParameter,
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::parameter::{GateParameter, Parameter, ParameterExpression};
 
 /// Default maximum number of expression nodes a single folding invocation
 /// will inspect.
@@ -215,13 +211,9 @@ impl ConstantFoldStats {
 
     /// Adds another statistics record to this record.
     fn accumulate(&mut self, other: Self) {
-        self.nodes_visited = self
-            .nodes_visited
-            .saturating_add(other.nodes_visited);
+        self.nodes_visited = self.nodes_visited.saturating_add(other.nodes_visited);
 
-        self.constants_folded = self
-            .constants_folded
-            .saturating_add(other.constants_folded);
+        self.constants_folded = self.constants_folded.saturating_add(other.constants_folded);
 
         self.identities_applied = self
             .identities_applied
@@ -316,24 +308,17 @@ impl ConstantFolder {
     /// Folds one canonical Quantum IR parameter.
     ///
     /// This is the primary integration API for later optimization passes.
-    pub fn fold_parameter(
-        &self,
-        parameter: &Parameter,
-    ) -> IrResult<FoldedParameter> {
+    pub fn fold_parameter(&self, parameter: &Parameter) -> IrResult<FoldedParameter> {
         self.config.validate()?;
         parameter.validate()?;
 
         let mut budget = NodeBudget::new(self.config.max_nodes);
 
-        let (parameter, stats) =
-            fold_parameter_recursive(parameter, &mut budget)?;
+        let (parameter, stats) = fold_parameter_recursive(parameter, &mut budget)?;
 
         parameter.validate()?;
 
-        Ok(FoldedParameter {
-            parameter,
-            stats,
-        })
+        Ok(FoldedParameter { parameter, stats })
     }
 
     /// Folds one parameter in place.
@@ -355,86 +340,47 @@ impl ConstantFolder {
     /// Folds every parameter in a [`GateParameter`].
     ///
     /// Gate arity and representation are preserved exactly.
-    pub fn fold_gate_parameter(
-        &self,
-        parameter: &GateParameter,
-    ) -> IrResult<FoldedGateParameter> {
+    pub fn fold_gate_parameter(&self, parameter: &GateParameter) -> IrResult<FoldedGateParameter> {
         self.config.validate()?;
         parameter.validate()?;
 
         let mut budget = NodeBudget::new(self.config.max_nodes);
 
-        let (parameter, stats) =
-            match parameter {
-                GateParameter::Angle(value) => {
-                    let (value, stats) =
-                        fold_parameter_recursive(value, &mut budget)?;
+        let (parameter, stats) = match parameter {
+            GateParameter::Angle(value) => {
+                let (value, stats) = fold_parameter_recursive(value, &mut budget)?;
 
-                    (
-                        GateParameter::angle(value)?,
-                        stats,
-                    )
-                }
+                (GateParameter::angle(value)?, stats)
+            }
 
-                GateParameter::TwoAngles {
-                    theta,
-                    phi,
-                } => {
-                    let (theta, mut theta_stats) =
-                        fold_parameter_recursive(theta, &mut budget)?;
+            GateParameter::TwoAngles { theta, phi } => {
+                let (theta, mut theta_stats) = fold_parameter_recursive(theta, &mut budget)?;
 
-                    let (phi, phi_stats) =
-                        fold_parameter_recursive(phi, &mut budget)?;
+                let (phi, phi_stats) = fold_parameter_recursive(phi, &mut budget)?;
 
-                    theta_stats.accumulate(phi_stats);
+                theta_stats.accumulate(phi_stats);
 
-                    (
-                        GateParameter::two_angles(
-                            theta,
-                            phi,
-                        )?,
-                        theta_stats,
-                    )
-                }
+                (GateParameter::two_angles(theta, phi)?, theta_stats)
+            }
 
-                GateParameter::ThreeAngles {
-                    theta,
-                    phi,
-                    lambda,
-                } => {
-                    let (theta, mut stats) =
-                        fold_parameter_recursive(theta, &mut budget)?;
+            GateParameter::ThreeAngles { theta, phi, lambda } => {
+                let (theta, mut stats) = fold_parameter_recursive(theta, &mut budget)?;
 
-                    let (phi, phi_stats) =
-                        fold_parameter_recursive(phi, &mut budget)?;
+                let (phi, phi_stats) = fold_parameter_recursive(phi, &mut budget)?;
 
-                    stats.accumulate(phi_stats);
+                stats.accumulate(phi_stats);
 
-                    let (lambda, lambda_stats) =
-                        fold_parameter_recursive(
-                            lambda,
-                            &mut budget,
-                        )?;
+                let (lambda, lambda_stats) = fold_parameter_recursive(lambda, &mut budget)?;
 
-                    stats.accumulate(lambda_stats);
+                stats.accumulate(lambda_stats);
 
-                    (
-                        GateParameter::three_angles(
-                            theta,
-                            phi,
-                            lambda,
-                        )?,
-                        stats,
-                    )
-                }
-            };
+                (GateParameter::three_angles(theta, phi, lambda)?, stats)
+            }
+        };
 
         parameter.validate()?;
 
-        Ok(FoldedGateParameter {
-            parameter,
-            stats,
-        })
+        Ok(FoldedGateParameter { parameter, stats })
     }
 
     /// Folds a gate parameter group in place.
@@ -463,9 +409,7 @@ impl NodeBudget {
 
     fn consume(&mut self) -> IrResult<()> {
         if self.remaining == 0 {
-            return Err(
-                IrError::from(IrParameterError::InvalidExpression)
-            );
+            return Err(IrError::from(IrParameterError::InvalidExpression));
         }
 
         self.remaining -= 1;
@@ -497,22 +441,17 @@ fn fold_parameter_recursive(
 
             let normalized = normalize_zero(*value);
 
-            Ok((
-                Parameter::Constant(normalized),
-                stats,
-            ))
+            Ok((Parameter::Constant(normalized), stats))
         }
 
         Parameter::Symbol(name) => {
-            let normalized =
-                Parameter::symbol(name.clone())?;
+            let normalized = Parameter::symbol(name.clone())?;
 
             Ok((normalized, stats))
         }
 
         Parameter::Expression(expression) => {
-            let (folded, expression_stats) =
-                fold_expression(expression, budget)?;
+            let (folded, expression_stats) = fold_expression(expression, budget)?;
 
             stats.accumulate(expression_stats);
 
@@ -543,11 +482,9 @@ fn fold_expression(
 
     match expression {
         ParameterExpression::Add(left, right) => {
-            let (left, left_stats) =
-                fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
 
-            let (right, right_stats) =
-                fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -556,11 +493,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Subtract(left, right) => {
-            let (left, left_stats) =
-                fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
 
-            let (right, right_stats) =
-                fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -569,11 +504,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Multiply(left, right) => {
-            let (left, left_stats) =
-                fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
 
-            let (right, right_stats) =
-                fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -582,11 +515,9 @@ fn fold_expression(
         }
 
         ParameterExpression::Divide(left, right) => {
-            let (left, left_stats) =
-                fold_parameter_recursive(left, budget)?;
+            let (left, left_stats) = fold_parameter_recursive(left, budget)?;
 
-            let (right, right_stats) =
-                fold_parameter_recursive(right, budget)?;
+            let (right, right_stats) = fold_parameter_recursive(right, budget)?;
 
             stats.accumulate(left_stats);
             stats.accumulate(right_stats);
@@ -595,8 +526,7 @@ fn fold_expression(
         }
 
         ParameterExpression::Negate(value) => {
-            let (value, value_stats) =
-                fold_parameter_recursive(value, budget)?;
+            let (value, value_stats) = fold_parameter_recursive(value, budget)?;
 
             stats.accumulate(value_stats);
 
@@ -611,17 +541,12 @@ fn fold_add(
     right: Parameter,
     stats: &mut ConstantFoldStats,
 ) -> IrResult<(Parameter, ConstantFoldStats)> {
-    if let (Some(left), Some(right)) =
-        (constant_value(&left), constant_value(&right))
-    {
+    if let (Some(left), Some(right)) = (constant_value(&left), constant_value(&right)) {
         let value = checked_add(left, right)?;
 
         stats.constants_folded += 1;
 
-        return Ok((
-            Parameter::Constant(value),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(value), *stats));
     }
 
     if is_exact_zero(&left) {
@@ -639,12 +564,7 @@ fn fold_add(
     }
 
     Ok((
-        expression_parameter(
-            ParameterExpression::Add(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        expression_parameter(ParameterExpression::Add(Box::new(left), Box::new(right)))?,
         *stats,
     ))
 }
@@ -655,17 +575,12 @@ fn fold_subtract(
     right: Parameter,
     stats: &mut ConstantFoldStats,
 ) -> IrResult<(Parameter, ConstantFoldStats)> {
-    if let (Some(left), Some(right)) =
-        (constant_value(&left), constant_value(&right))
-    {
+    if let (Some(left), Some(right)) = (constant_value(&left), constant_value(&right)) {
         let value = checked_sub(left, right)?;
 
         stats.constants_folded += 1;
 
-        return Ok((
-            Parameter::Constant(value),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(value), *stats));
     }
 
     if is_exact_zero(&right) {
@@ -679,19 +594,14 @@ fn fold_subtract(
         stats.identities_applied += 1;
         stats.expressions_simplified += 1;
 
-        return Ok((
-            Parameter::Constant(0.0),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(0.0), *stats));
     }
 
     Ok((
-        expression_parameter(
-            ParameterExpression::Subtract(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        expression_parameter(ParameterExpression::Subtract(
+            Box::new(left),
+            Box::new(right),
+        ))?,
         *stats,
     ))
 }
@@ -702,27 +612,19 @@ fn fold_multiply(
     right: Parameter,
     stats: &mut ConstantFoldStats,
 ) -> IrResult<(Parameter, ConstantFoldStats)> {
-    if let (Some(left), Some(right)) =
-        (constant_value(&left), constant_value(&right))
-    {
+    if let (Some(left), Some(right)) = (constant_value(&left), constant_value(&right)) {
         let value = checked_mul(left, right)?;
 
         stats.constants_folded += 1;
 
-        return Ok((
-            Parameter::Constant(value),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(value), *stats));
     }
 
     if is_exact_zero(&left) || is_exact_zero(&right) {
         stats.identities_applied += 1;
         stats.expressions_simplified += 1;
 
-        return Ok((
-            Parameter::Constant(0.0),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(0.0), *stats));
     }
 
     if is_exact_one(&left) {
@@ -740,12 +642,10 @@ fn fold_multiply(
     }
 
     Ok((
-        expression_parameter(
-            ParameterExpression::Multiply(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        expression_parameter(ParameterExpression::Multiply(
+            Box::new(left),
+            Box::new(right),
+        ))?,
         *stats,
     ))
 }
@@ -756,28 +656,19 @@ fn fold_divide(
     right: Parameter,
     stats: &mut ConstantFoldStats,
 ) -> IrResult<(Parameter, ConstantFoldStats)> {
-    if let Some(denominator) =
-        constant_value(&right)
-    {
+    if let Some(denominator) = constant_value(&right) {
         if denominator == 0.0 {
-            return Err(
-                IrParameterError::InvalidExpression.into()
-            );
+            return Err(IrParameterError::InvalidExpression.into());
         }
     }
 
-    if let (Some(left), Some(right)) =
-        (constant_value(&left), constant_value(&right))
-    {
+    if let (Some(left), Some(right)) = (constant_value(&left), constant_value(&right)) {
         let value = checked_div(left, right)?;
 
         stats.constants_folded += 1;
         stats.divisions_simplified += 1;
 
-        return Ok((
-            Parameter::Constant(value),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(value), *stats));
     }
 
     if is_exact_one(&right) {
@@ -789,12 +680,7 @@ fn fold_divide(
     }
 
     Ok((
-        expression_parameter(
-            ParameterExpression::Divide(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        expression_parameter(ParameterExpression::Divide(Box::new(left), Box::new(right)))?,
         *stats,
     ))
 }
@@ -810,53 +696,36 @@ fn fold_negate(
         stats.constants_folded += 1;
         stats.negations_simplified += 1;
 
-        return Ok((
-            Parameter::Constant(value),
-            *stats,
-        ));
+        return Ok((Parameter::Constant(value), *stats));
     }
 
     if let Parameter::Expression(expression) = &value {
-        if let ParameterExpression::Negate(inner) =
-            expression.as_ref()
-        {
+        if let ParameterExpression::Negate(inner) = expression.as_ref() {
             stats.identities_applied += 1;
             stats.negations_simplified += 1;
             stats.expressions_simplified += 1;
 
-            return Ok((
-                inner.as_ref().clone(),
-                *stats,
-            ));
+            return Ok((inner.as_ref().clone(), *stats));
         }
     }
 
     Ok((
-        expression_parameter(
-            ParameterExpression::Negate(
-                Box::new(value),
-            ),
-        )?,
+        expression_parameter(ParameterExpression::Negate(Box::new(value)))?,
         *stats,
     ))
 }
 
 /// Creates a validated expression parameter.
-fn expression_parameter(
-    expression: ParameterExpression,
-) -> IrResult<Parameter> {
+fn expression_parameter(expression: ParameterExpression) -> IrResult<Parameter> {
     Parameter::expression(expression)
 }
 
 /// Returns the concrete value of a constant parameter.
-fn constant_value(
-    parameter: &Parameter,
-) -> Option<f64> {
+fn constant_value(parameter: &Parameter) -> Option<f64> {
     match parameter {
         Parameter::Constant(value) => Some(*value),
 
-        Parameter::Symbol(_)
-        | Parameter::Expression(_) => None,
+        Parameter::Symbol(_) | Parameter::Expression(_) => None,
     }
 }
 
@@ -886,10 +755,7 @@ fn is_exact_one(parameter: &Parameter) -> bool {
 /// This intentionally uses exact structural equality rather than floating
 /// point tolerance. Constant folding is an exact compiler transformation;
 // approximate equivalence belongs to a separate approximation-aware pass.
-fn parameters_exactly_equal(
-    left: &Parameter,
-    right: &Parameter,
-) -> bool {
+fn parameters_exactly_equal(left: &Parameter, right: &Parameter) -> bool {
     left == right
 }
 
@@ -938,9 +804,7 @@ fn checked_mul(left: f64, right: f64) -> IrResult<f64> {
 /// Performs checked finite floating-point division.
 fn checked_div(left: f64, right: f64) -> IrResult<f64> {
     if right == 0.0 {
-        return Err(
-            IrParameterError::InvalidExpression.into()
-        );
+        return Err(IrParameterError::InvalidExpression.into());
     }
 
     let value = left / right;
@@ -968,160 +832,98 @@ mod tests {
     use super::*;
 
     fn constant(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("test constant must be finite")
+        Parameter::constant(value).expect("test constant must be finite")
     }
 
     fn symbol(name: &str) -> Parameter {
-        Parameter::symbol(name)
-            .expect("test symbol must be valid")
+        Parameter::symbol(name).expect("test symbol must be valid")
     }
 
-    fn expression(
-        expression: ParameterExpression,
-    ) -> Parameter {
-        Parameter::expression(expression)
-            .expect("test expression must be valid")
+    fn expression(expression: ParameterExpression) -> Parameter {
+        Parameter::expression(expression).expect("test expression must be valid")
     }
 
-    fn add(
-        left: Parameter,
-        right: Parameter,
-    ) -> Parameter {
-        expression(
-            ParameterExpression::Add(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+    fn add(left: Parameter, right: Parameter) -> Parameter {
+        expression(ParameterExpression::Add(Box::new(left), Box::new(right)))
     }
 
-    fn subtract(
-        left: Parameter,
-        right: Parameter,
-    ) -> Parameter {
-        expression(
-            ParameterExpression::Subtract(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+    fn subtract(left: Parameter, right: Parameter) -> Parameter {
+        expression(ParameterExpression::Subtract(
+            Box::new(left),
+            Box::new(right),
+        ))
     }
 
-    fn multiply(
-        left: Parameter,
-        right: Parameter,
-    ) -> Parameter {
-        expression(
-            ParameterExpression::Multiply(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+    fn multiply(left: Parameter, right: Parameter) -> Parameter {
+        expression(ParameterExpression::Multiply(
+            Box::new(left),
+            Box::new(right),
+        ))
     }
 
-    fn divide(
-        left: Parameter,
-        right: Parameter,
-    ) -> Parameter {
-        expression(
-            ParameterExpression::Divide(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+    fn divide(left: Parameter, right: Parameter) -> Parameter {
+        expression(ParameterExpression::Divide(Box::new(left), Box::new(right)))
     }
 
-    fn negate(
-        value: Parameter,
-    ) -> Parameter {
-        expression(
-            ParameterExpression::Negate(
-                Box::new(value),
-            ),
-        )
+    fn negate(value: Parameter) -> Parameter {
+        expression(ParameterExpression::Negate(Box::new(value)))
     }
 
     #[test]
     fn folds_addition() {
-        let parameter =
-            add(constant(2.0), constant(3.0));
+        let parameter = add(constant(2.0), constant(3.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(5.0)
-        );
+        assert_eq!(result.parameter, constant(5.0));
 
         assert!(result.changed());
     }
 
     #[test]
     fn folds_subtraction() {
-        let parameter =
-            subtract(constant(7.0), constant(4.0));
+        let parameter = subtract(constant(7.0), constant(4.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(3.0)
-        );
+        assert_eq!(result.parameter, constant(3.0));
     }
 
     #[test]
     fn folds_multiplication() {
-        let parameter =
-            multiply(constant(2.0), constant(3.0));
+        let parameter = multiply(constant(2.0), constant(3.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(6.0)
-        );
+        assert_eq!(result.parameter, constant(6.0));
     }
 
     #[test]
     fn folds_division() {
-        let parameter =
-            divide(constant(8.0), constant(2.0));
+        let parameter = divide(constant(8.0), constant(2.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(4.0)
-        );
+        assert_eq!(result.parameter, constant(4.0));
     }
 
     #[test]
     fn folds_negation() {
-        let parameter =
-            negate(constant(3.0));
+        let parameter = negate(constant(3.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(-3.0)
-        );
+        assert_eq!(result.parameter, constant(-3.0));
     }
 
     #[test]
@@ -1131,352 +933,236 @@ mod tests {
             subtract(constant(10.0), constant(4.0)),
         );
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(30.0)
-        );
+        assert_eq!(result.parameter, constant(30.0));
     }
 
     #[test]
     fn removes_additive_zero() {
-        let parameter =
-            add(symbol("theta"), constant(0.0));
+        let parameter = add(symbol("theta"), constant(0.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn removes_zero_plus_symbol() {
-        let parameter =
-            add(constant(0.0), symbol("theta"));
+        let parameter = add(constant(0.0), symbol("theta"));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn removes_subtractive_zero() {
-        let parameter =
-            subtract(symbol("theta"), constant(0.0));
+        let parameter = subtract(symbol("theta"), constant(0.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn removes_multiplicative_one() {
-        let parameter =
-            multiply(symbol("theta"), constant(1.0));
+        let parameter = multiply(symbol("theta"), constant(1.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn removes_left_multiplicative_one() {
-        let parameter =
-            multiply(constant(1.0), symbol("theta"));
+        let parameter = multiply(constant(1.0), symbol("theta"));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn folds_symbol_times_zero() {
-        let parameter =
-            multiply(symbol("theta"), constant(0.0));
+        let parameter = multiply(symbol("theta"), constant(0.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(0.0)
-        );
+        assert_eq!(result.parameter, constant(0.0));
     }
 
     #[test]
     fn folds_zero_times_symbol() {
-        let parameter =
-            multiply(constant(0.0), symbol("theta"));
+        let parameter = multiply(constant(0.0), symbol("theta"));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(0.0)
-        );
+        assert_eq!(result.parameter, constant(0.0));
     }
 
     #[test]
     fn removes_division_by_one() {
-        let parameter =
-            divide(symbol("theta"), constant(1.0));
+        let parameter = divide(symbol("theta"), constant(1.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            symbol("theta")
-        );
+        assert_eq!(result.parameter, symbol("theta"));
     }
 
     #[test]
     fn folds_x_minus_x() {
         let theta = symbol("theta");
 
-        let parameter =
-            subtract(theta.clone(), theta);
+        let parameter = subtract(theta.clone(), theta);
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(0.0)
-        );
+        assert_eq!(result.parameter, constant(0.0));
     }
 
     #[test]
     fn folds_double_negation() {
         let theta = symbol("theta");
 
-        let parameter =
-            negate(negate(theta.clone()));
+        let parameter = negate(negate(theta.clone()));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
     }
 
     #[test]
     fn preserves_symbolic_expression() {
-        let parameter =
-            add(symbol("theta"), symbol("phi"));
+        let parameter = add(symbol("theta"), symbol("phi"));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            parameter
-        );
+        assert_eq!(result.parameter, parameter);
     }
 
     #[test]
     fn partially_folds_symbolic_expression() {
-        let parameter =
-            add(
-                multiply(
-                    constant(2.0),
-                    constant(3.0),
-                ),
-                symbol("theta"),
-            );
+        let parameter = add(multiply(constant(2.0), constant(3.0)), symbol("theta"));
 
-        let expected =
-            add(constant(6.0), symbol("theta"));
+        let expected = add(constant(6.0), symbol("theta"));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            expected
-        );
+        assert_eq!(result.parameter, expected);
     }
 
     #[test]
     fn folds_all_parameters_in_two_angle_gate_parameter() {
-        let parameter =
-            GateParameter::two_angles(
-                add(constant(2.0), constant(3.0)),
-                multiply(
-                    constant(4.0),
-                    constant(5.0),
-                ),
-            )
-            .expect("test gate parameter must be valid");
+        let parameter = GateParameter::two_angles(
+            add(constant(2.0), constant(3.0)),
+            multiply(constant(4.0), constant(5.0)),
+        )
+        .expect("test gate parameter must be valid");
 
-        let result =
-            ConstantFolder::new()
-                .fold_gate_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_gate_parameter(&parameter)
+            .expect("folding should succeed");
 
-        let expected =
-            GateParameter::two_angles(
-                constant(5.0),
-                constant(20.0),
-            )
+        let expected = GateParameter::two_angles(constant(5.0), constant(20.0))
             .expect("expected gate parameter must be valid");
 
-        assert_eq!(
-            result.parameter,
-            expected
-        );
+        assert_eq!(result.parameter, expected);
     }
 
     #[test]
     fn preserves_gate_parameter_arity() {
-        let parameter =
-            GateParameter::three_angles(
-                add(constant(1.0), constant(2.0)),
-                symbol("phi"),
-                negate(constant(3.0)),
-            )
-            .expect("test gate parameter must be valid");
+        let parameter = GateParameter::three_angles(
+            add(constant(1.0), constant(2.0)),
+            symbol("phi"),
+            negate(constant(3.0)),
+        )
+        .expect("test gate parameter must be valid");
 
-        let result =
-            ConstantFolder::new()
-                .fold_gate_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_gate_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter.arity(),
-            3
-        );
+        assert_eq!(result.parameter.arity(), 3);
     }
 
     #[test]
     fn rejects_division_by_zero() {
-        let parameter =
-            divide(constant(1.0), constant(0.0));
+        let parameter = divide(constant(1.0), constant(0.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter);
+        let result = ConstantFolder::new().fold_parameter(&parameter);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_non_finite_constant_constructed_directly() {
-        let parameter =
-            Parameter::Constant(f64::INFINITY);
+        let parameter = Parameter::Constant(f64::INFINITY);
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter);
+        let result = ConstantFolder::new().fold_parameter(&parameter);
 
         assert!(matches!(
             result,
-            Err(IrError::Parameter(
-                IrParameterError::NonFinite
-            ))
+            Err(IrError::Parameter(IrParameterError::NonFinite))
         ));
     }
 
     #[test]
     fn rejects_constant_overflow() {
-        let parameter =
-            multiply(
-                constant(f64::MAX),
-                constant(2.0),
-            );
+        let parameter = multiply(constant(f64::MAX), constant(2.0));
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter);
+        let result = ConstantFolder::new().fold_parameter(&parameter);
 
         assert!(matches!(
             result,
-            Err(IrError::Parameter(
-                IrParameterError::NonFinite
-            ))
+            Err(IrError::Parameter(IrParameterError::NonFinite))
         ));
     }
 
     #[test]
     fn canonicalizes_negative_zero() {
-        let parameter =
-            constant(-0.0);
+        let parameter = constant(-0.0);
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(0.0)
-        );
+        assert_eq!(result.parameter, constant(0.0));
     }
 
     #[test]
     fn in_place_folding_is_transactional_on_error() {
-        let original =
-            multiply(
-                constant(f64::MAX),
-                constant(2.0),
-            );
+        let original = multiply(constant(f64::MAX), constant(2.0));
 
-        let mut parameter =
-            original.clone();
+        let mut parameter = original.clone();
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter_in_place(&mut parameter);
+        let result = ConstantFolder::new().fold_parameter_in_place(&mut parameter);
 
         assert!(result.is_err());
         assert_eq!(parameter, original);
@@ -1484,81 +1170,54 @@ mod tests {
 
     #[test]
     fn node_budget_is_enforced() {
-        let parameter =
-            add(
-                constant(1.0),
-                constant(2.0),
-            );
+        let parameter = add(constant(1.0), constant(2.0));
 
-        let folder =
-            ConstantFolder::with_config(
-                ConstantFoldConfig::new(1),
-            )
+        let folder = ConstantFolder::with_config(ConstantFoldConfig::new(1))
             .expect("configuration should be valid");
 
-        let result =
-            folder.fold_parameter(&parameter);
+        let result = folder.fold_parameter(&parameter);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn zero_node_budget_is_rejected() {
-        let result =
-            ConstantFolder::with_config(
-                ConstantFoldConfig::new(0),
-            );
+        let result = ConstantFolder::with_config(ConstantFoldConfig::new(0));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn folding_is_idempotent() {
-        let parameter =
-            multiply(
-                add(constant(2.0), constant(3.0)),
-                symbol("theta"),
-            );
+        let parameter = multiply(add(constant(2.0), constant(3.0)), symbol("theta"));
 
-        let folder =
-            ConstantFolder::new();
+        let folder = ConstantFolder::new();
 
-        let first =
-            folder
-                .fold_parameter(&parameter)
-                .expect("first fold should succeed")
-                .parameter;
+        let first = folder
+            .fold_parameter(&parameter)
+            .expect("first fold should succeed")
+            .parameter;
 
-        let second =
-            folder
-                .fold_parameter(&first)
-                .expect("second fold should succeed")
-                .parameter;
+        let second = folder
+            .fold_parameter(&first)
+            .expect("second fold should succeed")
+            .parameter;
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn does_not_apply_approximate_equality() {
-        let left =
-            constant(1.0);
+        let left = constant(1.0);
 
-        let right =
-            constant(
-                1.0 + f64::EPSILON,
-            );
+        let right = constant(1.0 + f64::EPSILON);
 
-        let parameter =
-            subtract(left, right);
+        let parameter = subtract(left, right);
 
-        let result =
-            ConstantFolder::new()
-                .fold_parameter(&parameter)
-                .expect("folding should succeed");
+        let result = ConstantFolder::new()
+            .fold_parameter(&parameter)
+            .expect("folding should succeed");
 
-        assert_eq!(
-            result.parameter,
-            constant(-f64::EPSILON)
-        );
+        assert_eq!(result.parameter, constant(-f64::EPSILON));
     }
 }

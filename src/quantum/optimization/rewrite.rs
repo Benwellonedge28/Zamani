@@ -2515,7 +2515,7 @@ mod tests {
     use super::*;
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn rule_id(value: &str) -> RuleIdentifier {
         RuleIdentifier::new(value).expect("test rule identifier must be valid")

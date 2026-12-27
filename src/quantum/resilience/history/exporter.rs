@@ -159,7 +159,7 @@
 //!
 //! Current OpenTelemetry guidance likewise places concurrent-request and retry
 //! behavior at the exporter/protocol layer rather than in the generic SDK
-//! processor layer. 
+//! processor layer.
 //!
 //! # Backpressure
 //!
@@ -181,7 +181,7 @@
 //! A concrete protocol such as OTLP may have protocol-specific rules for
 //! partial success and retry. Those rules belong in that concrete exporter.
 //! OTLP, for example, specifies that populated partial-success responses are
-//! not retried. 
+//! not retried.
 //!
 //! # Lifecycle
 //!
@@ -201,7 +201,7 @@
 //!
 //! An implementation MUST NOT block indefinitely during shutdown.
 //! OpenTelemetry's SDK specifications use the same lifecycle expectation for
-//! exporters. 
+//! exporters.
 //!
 //! # Thread safety
 //!
@@ -217,7 +217,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     crate::quantum::resilience::serialization
+//! ```text
+//! crate::quantum::resilience::serialization
+//! ```
 //!
 //! An exporter may call the canonical serialization subsystem internally, but
 //! this module does not depend on a particular wire representation.
@@ -245,12 +247,14 @@
 //!
 //! All fallible exporter operations return:
 //!
-//!     Result<T, ResilienceError>
+//! ```text
+//! Result<T, ResilienceError>
+//! ```
 //!
 //! The shared resilience error model already provides stable error codes,
 //! categories, retryability and recoverability. Exporter failures therefore
 //! use that contract rather than creating a competing exporter-specific error
-//! hierarchy. 
+//! hierarchy.
 //!
 //! # Integration
 //!
@@ -303,10 +307,7 @@
 use std::fmt;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use crate::quantum::resilience::errors::error::{
-    ResilienceError,
-    ResilienceErrorCode,
-};
+use crate::quantum::resilience::errors::error::{ResilienceError, ResilienceErrorCode};
 use crate::quantum::resilience::telemetry::event::TelemetryEvent;
 use crate::quantum::resilience::telemetry::metric::Metric;
 
@@ -315,8 +316,7 @@ use crate::quantum::resilience::telemetry::metric::Metric;
 // =============================================================================
 
 /// Stable semantic schema identifier for the exporter contract.
-pub const TELEMETRY_EXPORTER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.exporter";
+pub const TELEMETRY_EXPORTER_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.exporter";
 
 /// Semantic version of the exporter contract.
 pub const TELEMETRY_EXPORTER_SCHEMA_VERSION: u32 = 1;
@@ -410,10 +410,7 @@ impl<'a> TelemetryBatch<'a> {
     ///
     /// No machine-size assumption is made.
     #[must_use]
-    pub const fn new(
-        events: &'a [TelemetryEvent],
-        metrics: &'a [Metric],
-    ) -> Self {
+    pub const fn new(events: &'a [TelemetryEvent], metrics: &'a [Metric]) -> Self {
         Self { events, metrics }
     }
 
@@ -536,17 +533,12 @@ impl ExportOutcome {
     }
 
     /// Validates that the outcome cannot claim more records than were supplied.
-    pub fn validate_against(
-        self,
-        batch: TelemetryBatch<'_>,
-    ) -> Result<(), ResilienceError> {
+    pub fn validate_against(self, batch: TelemetryBatch<'_>) -> Result<(), ResilienceError> {
         let event_count = batch.event_count();
         let metric_count = batch.metric_count();
 
         let valid = match self {
-            Self::Accepted { events, metrics } => {
-                events == event_count && metrics == metric_count
-            }
+            Self::Accepted { events, metrics } => events == event_count && metrics == metric_count,
 
             Self::PartiallyAccepted {
                 accepted_events,
@@ -554,12 +546,8 @@ impl ExportOutcome {
                 accepted_metrics,
                 rejected_metrics,
             } => {
-                accepted_events
-                    .checked_add(rejected_events)
-                    == Some(event_count)
-                    && accepted_metrics
-                        .checked_add(rejected_metrics)
-                        == Some(metric_count)
+                accepted_events.checked_add(rejected_events) == Some(event_count)
+                    && accepted_metrics.checked_add(rejected_metrics) == Some(metric_count)
             }
         };
 
@@ -695,8 +683,7 @@ impl ExporterStatistics {
     /// Returns the number of records that were attempted.
     #[must_use]
     pub const fn attempted_records(self) -> u64 {
-        self.accepted_records
-            .saturating_add(self.rejected_records)
+        self.accepted_records.saturating_add(self.rejected_records)
     }
 }
 
@@ -739,10 +726,7 @@ pub trait TelemetryExporter: Send + Sync + fmt::Debug {
     /// The operation must eventually return either an outcome or an error.
     /// Concrete exporters must enforce their own configured deadline or
     /// cancellation mechanism.
-    fn export(
-        &self,
-        batch: TelemetryBatch<'_>,
-    ) -> Result<ExportOutcome, ResilienceError>;
+    fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError>;
 
     /// Flushes accepted/buffered telemetry.
     ///
@@ -799,37 +783,31 @@ where
     ///
     /// Starting is idempotent if the exporter is already running.
     pub fn start(&self) -> Result<(), ResilienceError> {
-        let current = ExporterState::from_u8(
-            self.state.load(Ordering::Acquire),
-        );
+        let current = ExporterState::from_u8(self.state.load(Ordering::Acquire));
 
         match current {
             ExporterState::Created => {
-                self.state.store(
-                    ExporterState::Running as u8,
-                    Ordering::Release,
-                );
+                self.state
+                    .store(ExporterState::Running as u8, Ordering::Release);
                 Ok(())
             }
 
             ExporterState::Running => Ok(()),
 
-            ExporterState::ShuttingDown => Err(lifecycle_error(
-                "telemetry exporter is shutting down",
-            )),
+            ExporterState::ShuttingDown => {
+                Err(lifecycle_error("telemetry exporter is shutting down"))
+            }
 
-            ExporterState::ShutDown => Err(lifecycle_error(
-                "telemetry exporter has already shut down",
-            )),
+            ExporterState::ShutDown => {
+                Err(lifecycle_error("telemetry exporter has already shut down"))
+            }
         }
     }
 
     /// Returns the current lifecycle state.
     #[must_use]
     pub fn lifecycle(&self) -> ExporterLifecycle {
-        match ExporterState::from_u8(
-            self.state.load(Ordering::Acquire),
-        ) {
+        match ExporterState::from_u8(self.state.load(Ordering::Acquire)) {
             ExporterState::Created => ExporterLifecycle::Created,
             ExporterState::Running => ExporterLifecycle::Running,
             ExporterState::ShuttingDown => ExporterLifecycle::ShuttingDown,
@@ -848,10 +826,7 @@ where
     /// The telemetry is validated before being handed to the concrete
     /// exporter. This prevents malformed canonical telemetry from crossing
     /// the external-observability boundary.
-    pub fn export(
-        &self,
-        batch: TelemetryBatch<'_>,
-    ) -> Result<ExportOutcome, ResilienceError> {
+    pub fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError> {
         self.ensure_running()?;
 
         validate_batch(batch)?;
@@ -874,9 +849,7 @@ where
     /// Shutdown is idempotent.
     pub fn shutdown(&self) -> Result<(), ResilienceError> {
         loop {
-            let current = ExporterState::from_u8(
-                self.state.load(Ordering::Acquire),
-            );
+            let current = ExporterState::from_u8(self.state.load(Ordering::Acquire));
 
             match current {
                 ExporterState::Created => {
@@ -889,10 +862,8 @@ where
                         Ok(_) => {
                             let result = self.exporter.shutdown();
 
-                            self.state.store(
-                                ExporterState::ShutDown as u8,
-                                Ordering::Release,
-                            );
+                            self.state
+                                .store(ExporterState::ShutDown as u8, Ordering::Release);
 
                             return result;
                         }
@@ -911,10 +882,8 @@ where
                         Ok(_) => {
                             let result = self.exporter.shutdown();
 
-                            self.state.store(
-                                ExporterState::ShutDown as u8,
-                                Ordering::Release,
-                            );
+                            self.state
+                                .store(ExporterState::ShutDown as u8, Ordering::Release);
 
                             return result;
                         }
@@ -938,17 +907,17 @@ where
         match self.lifecycle() {
             ExporterLifecycle::Running => Ok(()),
 
-            ExporterLifecycle::Created => Err(lifecycle_error(
-                "telemetry exporter has not been started",
-            )),
+            ExporterLifecycle::Created => {
+                Err(lifecycle_error("telemetry exporter has not been started"))
+            }
 
-            ExporterLifecycle::ShuttingDown => Err(lifecycle_error(
-                "telemetry exporter is shutting down",
-            )),
+            ExporterLifecycle::ShuttingDown => {
+                Err(lifecycle_error("telemetry exporter is shutting down"))
+            }
 
-            ExporterLifecycle::ShutDown => Err(lifecycle_error(
-                "telemetry exporter has already shut down",
-            )),
+            ExporterLifecycle::ShutDown => {
+                Err(lifecycle_error("telemetry exporter has already shut down"))
+            }
         }
     }
 }
@@ -977,10 +946,7 @@ impl NullExporter {
 }
 
 impl TelemetryExporter for NullExporter {
-    fn export(
-        &self,
-        batch: TelemetryBatch<'_>,
-    ) -> Result<ExportOutcome, ResilienceError> {
+    fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError> {
         Ok(ExportOutcome::accepted(batch))
     }
 
@@ -1003,9 +969,7 @@ impl TelemetryExporter for NullExporter {
 /// validation. The exporter nevertheless validates them again at the
 /// observability boundary so malformed data cannot be introduced through
 /// future deserialization or alternate construction paths.
-fn validate_batch(
-    batch: TelemetryBatch<'_>,
-) -> Result<(), ResilienceError> {
+fn validate_batch(batch: TelemetryBatch<'_>) -> Result<(), ResilienceError> {
     for event in batch.events() {
         event.validate().map_err(|_| {
             exporter_error(
@@ -1049,20 +1013,13 @@ fn validate_identity(identity: &str) -> Result<(), ResilienceError> {
 // Error helpers
 // =============================================================================
 
-fn exporter_error(
-    code: ResilienceErrorCode,
-    message: &'static str,
-) -> ResilienceError {
-    ResilienceError::new(code, message)
-        .with_operation("telemetry_export")
+fn exporter_error(code: ResilienceErrorCode, message: &'static str) -> ResilienceError {
+    ResilienceError::new(code, message).with_operation("telemetry_export")
 }
 
 fn lifecycle_error(message: &'static str) -> ResilienceError {
-    ResilienceError::new(
-        ResilienceErrorCode::InvalidState,
-        message,
-    )
-    .with_operation("telemetry_exporter_lifecycle")
+    ResilienceError::new(ResilienceErrorCode::InvalidState, message)
+        .with_operation("telemetry_exporter_lifecycle")
 }
 
 // =============================================================================
@@ -1074,22 +1031,11 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::telemetry::event::{
-        EventId,
-        EventSeverity,
-        EventSourceKind,
-        EventTimestamp,
-        SourceId,
-        TelemetryEvent,
+        EventId, EventSeverity, EventSourceKind, EventTimestamp, SourceId, TelemetryEvent,
     };
 
     use crate::quantum::resilience::telemetry::metric::{
-        Metric,
-        MetricId,
-        MetricKind,
-        MetricName,
-        MetricTimestamp,
-        MetricUnit,
-        MetricValue,
+        Metric, MetricId, MetricKind, MetricName, MetricTimestamp, MetricUnit, MetricValue,
         Temporality,
     };
 
@@ -1101,10 +1047,7 @@ mod tests {
     }
 
     impl TelemetryExporter for RecordingExporter {
-        fn export(
-            &self,
-            batch: TelemetryBatch<'_>,
-        ) -> Result<ExportOutcome, ResilienceError> {
+        fn export(&self, batch: TelemetryBatch<'_>) -> Result<ExportOutcome, ResilienceError> {
             let mut calls = self
                 .export_calls
                 .lock()
@@ -1149,9 +1092,7 @@ mod tests {
             .severity(EventSeverity::Informational)
             .source_kind(EventSourceKind::Application)
             .source(SourceId::new("test").expect("valid source"))
-            .timestamp(
-                EventTimestamp::from_unix_seconds(1_700_000_000),
-            )
+            .timestamp(EventTimestamp::from_unix_seconds(1_700_000_000))
             .build()
             .expect("valid telemetry event")
     }
@@ -1159,20 +1100,12 @@ mod tests {
     fn sample_metric() -> Metric {
         Metric::builder()
             .id(MetricId::new("metric-1").expect("valid metric id"))
-            .name(
-                MetricName::new("export_test")
-                    .expect("valid metric name"),
-            )
+            .name(MetricName::new("export_test").expect("valid metric name"))
             .kind(MetricKind::Gauge)
             .temporality(Temporality::Instant)
-            .unit(
-                MetricUnit::new("dimensionless")
-                    .expect("valid metric unit"),
-            )
+            .unit(MetricUnit::new("dimensionless").expect("valid metric unit"))
             .value(MetricValue::Gauge(1.0))
-            .timestamp(
-                MetricTimestamp::from_unix_seconds(1_700_000_000),
-            )
+            .timestamp(MetricTimestamp::from_unix_seconds(1_700_000_000))
             .build()
             .expect("valid telemetry metric")
     }
@@ -1199,44 +1132,36 @@ mod tests {
 
     #[test]
     fn managed_exporter_requires_start() {
-        let exporter = ManagedExporter::new(NullExporter::new())
-            .expect("managed exporter should construct");
+        let exporter =
+            ManagedExporter::new(NullExporter::new()).expect("managed exporter should construct");
 
         let batch = TelemetryBatch::new(&[], &[]);
 
         let result = exporter.export(batch);
 
         assert!(result.is_err());
-        assert_eq!(
-            exporter.lifecycle(),
-            ExporterLifecycle::Created
-        );
+        assert_eq!(exporter.lifecycle(), ExporterLifecycle::Created);
     }
 
     #[test]
     fn managed_exporter_can_start_and_export_empty_batch() {
-        let exporter = ManagedExporter::new(NullExporter::new())
-            .expect("managed exporter should construct");
+        let exporter =
+            ManagedExporter::new(NullExporter::new()).expect("managed exporter should construct");
 
         exporter.start().expect("start should succeed");
 
         let batch = TelemetryBatch::new(&[], &[]);
 
-        let outcome = exporter
-            .export(batch)
-            .expect("export should succeed");
+        let outcome = exporter.export(batch).expect("export should succeed");
 
         assert!(outcome.is_complete());
-        assert_eq!(
-            exporter.lifecycle(),
-            ExporterLifecycle::Running
-        );
+        assert_eq!(exporter.lifecycle(), ExporterLifecycle::Running);
     }
 
     #[test]
     fn shutdown_is_idempotent() {
-        let exporter = ManagedExporter::new(NullExporter::new())
-            .expect("managed exporter should construct");
+        let exporter =
+            ManagedExporter::new(NullExporter::new()).expect("managed exporter should construct");
 
         exporter.start().expect("start should succeed");
 
@@ -1245,16 +1170,13 @@ mod tests {
             .shutdown()
             .expect("second shutdown should be harmless");
 
-        assert_eq!(
-            exporter.lifecycle(),
-            ExporterLifecycle::ShutDown
-        );
+        assert_eq!(exporter.lifecycle(), ExporterLifecycle::ShutDown);
     }
 
     #[test]
     fn export_after_shutdown_is_rejected() {
-        let exporter = ManagedExporter::new(NullExporter::new())
-            .expect("managed exporter should construct");
+        let exporter =
+            ManagedExporter::new(NullExporter::new()).expect("managed exporter should construct");
 
         exporter.start().expect("start should succeed");
         exporter.shutdown().expect("shutdown should succeed");
@@ -1268,8 +1190,8 @@ mod tests {
 
     #[test]
     fn flush_requires_running_state() {
-        let exporter = ManagedExporter::new(NullExporter::new())
-            .expect("managed exporter should construct");
+        let exporter =
+            ManagedExporter::new(NullExporter::new()).expect("managed exporter should construct");
 
         assert!(exporter.force_flush().is_err());
 
@@ -1308,14 +1230,10 @@ mod tests {
 
     #[test]
     fn configuration_accepts_valid_identity() {
-        let config = ExporterConfig::new()
-            .with_identity("local-observability");
+        let config = ExporterConfig::new().with_identity("local-observability");
 
         assert!(config.validate().is_ok());
-        assert_eq!(
-            config.identity(),
-            Some("local-observability")
-        );
+        assert_eq!(config.identity(), Some("local-observability"));
     }
 
     #[test]
@@ -1334,31 +1252,20 @@ mod tests {
 
     #[test]
     fn recording_exporter_lifecycle_is_supported() {
-        let exporter = ManagedExporter::new(
-            RecordingExporter::default(),
-        )
-        .expect("managed exporter should construct");
+        let exporter = ManagedExporter::new(RecordingExporter::default())
+            .expect("managed exporter should construct");
 
         exporter.start().expect("start should succeed");
 
         let batch = TelemetryBatch::new(&[], &[]);
 
-        exporter
-            .export(batch)
-            .expect("export should succeed");
+        exporter.export(batch).expect("export should succeed");
 
-        exporter
-            .force_flush()
-            .expect("flush should succeed");
+        exporter.force_flush().expect("flush should succeed");
 
-        exporter
-            .shutdown()
-            .expect("shutdown should succeed");
+        exporter.shutdown().expect("shutdown should succeed");
 
-        assert_eq!(
-            exporter.lifecycle(),
-            ExporterLifecycle::ShutDown
-        );
+        assert_eq!(exporter.lifecycle(), ExporterLifecycle::ShutDown);
     }
 
     /*

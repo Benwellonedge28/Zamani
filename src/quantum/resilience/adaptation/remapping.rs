@@ -14,9 +14,11 @@
 //!
 //! This module answers:
 //!
-//!     "Given an existing logical-to-physical mapping and an explicitly
-//!      supplied replacement mapping, can resilience safely construct,
-//!      validate, prepare, and commit the replacement mapping?"
+//! ```text
+//! "Given an existing logical-to-physical mapping and an explicitly
+//!  supplied replacement mapping, can resilience safely construct,
+//!  validate, prepare, and commit the replacement mapping?"
+//! ```
 //!
 //! This module DOES:
 //!
@@ -66,15 +68,21 @@
 //!
 //! Logical identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical identity:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Mapping:
 //!
-//!     crate::quantum::ir::resources::mapping::QubitMapping
+//! ```text
+//! crate::quantum::ir::resources::mapping::QubitMapping
+//! ```
 //!
 //! This module intentionally does not create replacement identity types.
 //!
@@ -88,11 +96,13 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_MAPPING_ENTRIES
-//!     MAX_REMAP_SIZE
-//!     provider-specific qubit count
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_MAPPING_ENTRIES
+//! MAX_REMAP_SIZE
+//! provider-specific qubit count
+//! ```
 //!
 //! A remapping contains only the resources actually present in the supplied
 //! mapping.
@@ -116,22 +126,24 @@
 //!
 //! Remapping is transactional:
 //!
-//!     Request
-//!        |
-//!        v
-//!     Validate
-//!        |
-//!        v
-//!     Prepare
-//!        |
-//!        v
-//!     PreparedRemapping
-//!        |
-//!        v
-//!     Commit
-//!        |
-//!        v
-//!     RemappingResult
+//! ```text
+//! Request
+//!    |
+//!    v
+//! Validate
+//!    |
+//!    v
+//! Prepare
+//!    |
+//!    v
+//! PreparedRemapping
+//!    |
+//!    v
+//! Commit
+//!    |
+//!    v
+//! RemappingResult
+//! ```
 //!
 //! A prepared candidate is NOT a committed mapping.
 //!

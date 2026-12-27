@@ -10,13 +10,17 @@
 //!
 //! A scheduler answers:
 //!
-//!     WHEN should semantic operations occur?
+//! ```text
+//! WHEN should semantic operations occur?
+//! ```
 //!
 //! This subsystem answers:
 //!
-//!     HOW should the resulting schedule be represented or adjusted so that
-//!     its temporal intent is explicitly materialized while preserving the
-//!     semantics of the original quantum program?
+//! ```text
+//! HOW should the resulting schedule be represented or adjusted so that
+//! its temporal intent is explicitly materialized while preserving the
+//! semantics of the original quantum program?
+//! ```
 //!
 //! The transformation subsystem is deliberately downstream of planning.
 //!
@@ -59,7 +63,7 @@
 //! It does not:
 //!
 //! - parse Zamani source;
-//! - parse OpenQASM;
+//! - parse `OpenQASM`;
 //! - define quantum semantics;
 //! - define `QubitId`;
 //! - define `PhysicalQubitId`;
@@ -84,7 +88,9 @@
 //!
 //! Transformations operate on the canonical schedule representation:
 //!
-//!     quantum::ir::scheduling
+//! ```text
+//! quantum::ir::scheduling
+//! ```
 //!
 //! The transformation layer MUST NOT introduce a second `Schedule`,
 //! `ScheduledOperation`, `ScheduleTime`, `TimePoint`, `Duration`, or qubit
@@ -96,12 +102,16 @@
 //!
 //! Any transformation implementation that needs qubit identity MUST use:
 //!
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No transformation module may define:
 //!
-//!     struct QubitId(...)
+//! ```text
+//! struct QubitId(...)
+//! ```
 //!
 //! or any semantically equivalent replacement.
 //!
@@ -159,7 +169,7 @@
 //! It MUST NOT silently introduce a semantic quantum operation that was not
 //! requested by the caller.
 //!
-//! ## dynamical_decoupling.rs
+//! ## `dynamical_decoupling.rs`
 //!
 //! Provides optional timing-aware dynamical-decoupling transformations.
 //!
@@ -235,7 +245,7 @@
 //! ```
 //!
 //! A transformation implementation must remain independent of IBM, Google,
-//! Quantinuum, IonQ, Rigetti, D-Wave, IQM, Pasqal, or any other provider.
+//! Quantinuum, `IonQ`, Rigetti, D-Wave, IQM, Pasqal, or any other provider.
 //!
 //! # Separation from planners
 //!
@@ -306,11 +316,15 @@
 //!
 //! An operation moved from:
 //!
-//!     [t0, t1)
+//! ```text
+//! [t0, t1)
+//! ```
 //!
 //! to:
 //!
-//!     [t2, t3)
+//! ```text
+//! [t2, t3)
+//! ```
 //!
 //! remains the same semantic operation.
 //!
@@ -571,7 +585,9 @@
 //!
 //! They must avoid algorithms whose memory consumption is proportional to:
 //!
-//!     total_machine_resources × total_execution_time
+//! ```text
+//! total_machine_resources × total_execution_time
+//! ```
 //!
 //! unless the caller explicitly requests such a representation.
 //!
@@ -650,7 +666,9 @@
 //!
 //! Canonical schedule serialization remains owned by:
 //!
-//!     quantum::ir::serialization
+//! ```text
+//! quantum::ir::serialization
+//! ```
 //!
 //! If a transformation has persistent configuration, that configuration must be
 //! represented through the scheduler's established serialization boundary
@@ -680,7 +698,9 @@
 //!
 //! The canonical result representation is under:
 //!
-//!     quantum::ir::scheduling
+//! ```text
+//! quantum::ir::scheduling
+//! ```
 //!
 //! The existing schedule representation deliberately separates:
 //!
@@ -707,11 +727,15 @@
 //!
 //! Routing answers:
 //!
-//!     WHERE?
+//! ```text
+//! WHERE?
+//! ```
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! Transformations operate after temporal scheduling and must not silently
 //! perform routing.
@@ -782,10 +806,12 @@
 //!
 //! These child module paths are part of the scheduling API:
 //!
-//!     quantum::scheduling::transformations::delays
-//!     quantum::scheduling::transformations::alignment
-//!     quantum::scheduling::transformations::padding
-//!     quantum::scheduling::transformations::dynamical_decoupling
+//! ```text
+//! quantum::scheduling::transformations::delays
+//! quantum::scheduling::transformations::alignment
+//! quantum::scheduling::transformations::padding
+//! quantum::scheduling::transformations::dynamical_decoupling
+//! ```
 //!
 //! The parent module should remain a stable composition boundary.
 //!
@@ -901,18 +927,21 @@
 /// the target/context.
 ///
 /// It must preserve operation identity and dependency semantics.
+#[cfg(feature = "full")]
 pub mod delays;
 
 /// Target-aware temporal alignment transformations.
 ///
 /// Alignment constraints come from the supplied scheduling context/target.
 /// This module must never embed a fixed hardware timing grid.
+#[cfg(feature = "full")]
 pub mod alignment;
 
 /// Legal schedule padding transformations.
 ///
 /// Padding may be required to satisfy target, synchronization, or temporal
 /// representation constraints. It must preserve quantum program semantics.
+#[cfg(feature = "full")]
 pub mod padding;
 
 /// Optional dynamical-decoupling transformations.
@@ -923,4 +952,5 @@ pub mod padding;
 ///
 /// It must only emit sequences explicitly permitted by the supplied target
 /// capabilities and transformation policy.
+#[cfg(feature = "full")]
 pub mod dynamical_decoupling;

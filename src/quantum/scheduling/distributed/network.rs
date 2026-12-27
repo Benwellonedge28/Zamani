@@ -379,11 +379,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::ir::model::distributed::{
-    LinkDirection,
-    LinkId,
-    LinkEndpoint,
-    NodeId,
-    QuantumLinkKind,
+    LinkDirection, LinkEndpoint, LinkId, NodeId, QuantumLinkKind,
 };
 
 // =============================================================================
@@ -506,11 +502,17 @@ impl fmt::Display for NetworkError {
             }
 
             Self::SelfLink { node } => {
-                write!(formatter, "distributed network link cannot connect node {node} to itself")
+                write!(
+                    formatter,
+                    "distributed network link cannot connect node {node} to itself"
+                )
             }
 
             Self::EndpointNotFound { node } => {
-                write!(formatter, "distributed network link endpoint not found: {node}")
+                write!(
+                    formatter,
+                    "distributed network link endpoint not found: {node}"
+                )
             }
 
             Self::EndpointMismatch {
@@ -525,7 +527,10 @@ impl fmt::Display for NetworkError {
             }
 
             Self::SameEndpoint { node } => {
-                write!(formatter, "source and destination are the same node: {node}")
+                write!(
+                    formatter,
+                    "source and destination are the same node: {node}"
+                )
             }
 
             Self::NoPath {
@@ -547,7 +552,10 @@ impl fmt::Display for NetworkError {
             }
 
             Self::TraversalLimitExceeded => {
-                write!(formatter, "distributed path traversal policy limit exceeded")
+                write!(
+                    formatter,
+                    "distributed path traversal policy limit exceeded"
+                )
             }
 
             Self::InvalidCost => {
@@ -559,7 +567,10 @@ impl fmt::Display for NetworkError {
             }
 
             Self::InvariantViolation { reason } => {
-                write!(formatter, "distributed network invariant violation: {reason}")
+                write!(
+                    formatter,
+                    "distributed network invariant violation: {reason}"
+                )
             }
         }
     }
@@ -587,10 +598,7 @@ impl NetworkNode {
     /// Creates a network node record.
     #[must_use]
     pub const fn new(id: NodeId) -> Self {
-        Self {
-            id,
-            label: None,
-        }
+        Self { id, label: None }
     }
 
     /// Creates a network node record with a descriptive label.
@@ -698,9 +706,7 @@ impl NetworkLink {
                     || (from == self.destination && to == self.source)
             }
 
-            LinkDirection::Directed => {
-                from == self.source && to == self.destination
-            }
+            LinkDirection::Directed => from == self.source && to == self.destination,
         }
     }
 
@@ -826,11 +832,9 @@ impl NetworkPath {
 
     /// Returns an iterator over node pairs.
     pub fn node_pairs(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
-        self.nodes.windows(2).filter_map(|window| {
-            match window {
-                [from, to] => Some((*from, *to)),
-                _ => None,
-            }
+        self.nodes.windows(2).filter_map(|window| match window {
+            [from, to] => Some((*from, *to)),
+            _ => None,
         })
     }
 }
@@ -1063,22 +1067,14 @@ impl QuantumNetwork {
         }
 
         if !self.nodes.contains_key(&destination) {
-            return Err(NetworkError::EndpointNotFound {
-                node: destination,
-            });
+            return Err(NetworkError::EndpointNotFound { node: destination });
         }
 
         self.links.insert(id, link);
 
-        self.adjacency
-            .entry(source)
-            .or_default()
-            .insert(id);
+        self.adjacency.entry(source).or_default().insert(id);
 
-        self.adjacency
-            .entry(destination)
-            .or_default()
-            .insert(id);
+        self.adjacency.entry(destination).or_default().insert(id);
 
         Ok(())
     }
@@ -1092,13 +1088,7 @@ impl QuantumNetwork {
         direction: LinkDirection,
         kind: QuantumLinkKind,
     ) -> Result<(), NetworkError> {
-        let link = NetworkLink::new(
-            id,
-            source,
-            destination,
-            direction,
-            kind,
-        )?;
+        let link = NetworkLink::new(id, source, destination, direction, kind)?;
 
         self.add_link(link)
     }
@@ -1117,10 +1107,7 @@ impl QuantumNetwork {
     /// Returns all link identities incident to a node.
     ///
     /// The returned collection is deterministically ordered.
-    pub fn incident_links(
-        &self,
-        node: NodeId,
-    ) -> Result<&BTreeSet<LinkId>, NetworkError> {
+    pub fn incident_links(&self, node: NodeId) -> Result<&BTreeSet<LinkId>, NetworkError> {
         if !self.nodes.contains_key(&node) {
             return Err(NetworkError::NodeNotFound { node });
         }
@@ -1137,10 +1124,7 @@ impl QuantumNetwork {
     /// Directionality is respected.
     ///
     /// Neighbors are returned in deterministic node-identity order.
-    pub fn neighbors(
-        &self,
-        node: NodeId,
-    ) -> Result<BTreeSet<NodeId>, NetworkError> {
+    pub fn neighbors(&self, node: NodeId) -> Result<BTreeSet<NodeId>, NetworkError> {
         if !self.nodes.contains_key(&node) {
             return Err(NetworkError::NodeNotFound { node });
         }
@@ -1177,9 +1161,7 @@ impl QuantumNetwork {
             return self.nodes.contains_key(&source);
         }
 
-        if !self.nodes.contains_key(&source)
-            || !self.nodes.contains_key(&destination)
-        {
+        if !self.nodes.contains_key(&source) || !self.nodes.contains_key(&destination) {
             return false;
         }
 
@@ -1249,15 +1231,12 @@ impl QuantumNetwork {
                 break;
             }
 
-            let links = self
-                .adjacency
-                .get(&current.node)
-                .ok_or(NetworkError::InvariantViolation {
-                    reason: format!(
-                        "node {} has no adjacency entry",
-                        current.node
-                    ),
-                })?;
+            let links =
+                self.adjacency
+                    .get(&current.node)
+                    .ok_or(NetworkError::InvariantViolation {
+                        reason: format!("node {} has no adjacency entry", current.node),
+                    })?;
 
             for link_id in links {
                 let link = self
@@ -1299,10 +1278,7 @@ impl QuantumNetwork {
 
                     distances.insert(neighbor, candidate_cost);
 
-                    predecessor.insert(
-                        neighbor,
-                        (current.node, *link_id),
-                    );
+                    predecessor.insert(neighbor, (current.node, *link_id));
 
                     queue.insert(QueueEntry {
                         cost: candidate_cost,
@@ -1313,16 +1289,12 @@ impl QuantumNetwork {
                         let replace = match predecessor.get(&neighbor) {
                             None => true,
                             Some((previous_node, previous_link)) => {
-                                (current.node, *link_id)
-                                    < (*previous_node, *previous_link)
+                                (current.node, *link_id) < (*previous_node, *previous_link)
                             }
                         };
 
                         if replace {
-                            predecessor.insert(
-                                neighbor,
-                                (current.node, *link_id),
-                            );
+                            predecessor.insert(neighbor, (current.node, *link_id));
                         }
                     }
                 }
@@ -1339,26 +1311,15 @@ impl QuantumNetwork {
             }
         };
 
-        self.reconstruct_path(
-            source,
-            destination,
-            &predecessor,
-            total_cost,
-        )
+        self.reconstruct_path(source, destination, &predecessor, total_cost)
     }
 
     /// Returns every structurally reachable node from `source`.
     ///
     /// This traversal ignores timing, capacity, availability and resource
     /// contention. Those belong to scheduling.
-    pub fn reachable_nodes(
-        &self,
-        source: NodeId,
-    ) -> Result<BTreeSet<NodeId>, NetworkError> {
-        self.reachable_nodes_with_policy(
-            source,
-            TraversalPolicy::unrestricted(),
-        )
+    pub fn reachable_nodes(&self, source: NodeId) -> Result<BTreeSet<NodeId>, NetworkError> {
+        self.reachable_nodes_with_policy(source, TraversalPolicy::unrestricted())
     }
 
     /// Returns every structurally reachable node under a caller policy.
@@ -1411,10 +1372,7 @@ impl QuantumNetwork {
 
             if !self.adjacency.contains_key(node_id) {
                 return Err(NetworkError::InvariantViolation {
-                    reason: format!(
-                        "node {} is missing adjacency entry",
-                        node_id
-                    ),
+                    reason: format!("node {} is missing adjacency entry", node_id),
                 });
             }
         }
@@ -1442,47 +1400,37 @@ impl QuantumNetwork {
             }
 
             if !self.nodes.contains_key(&destination) {
-                return Err(NetworkError::EndpointNotFound {
-                    node: destination,
-                });
+                return Err(NetworkError::EndpointNotFound { node: destination });
             }
 
-            let source_adjacency = self
-                .adjacency
-                .get(&source)
-                .ok_or(NetworkError::InvariantViolation {
-                    reason: format!(
-                        "source node {} has no adjacency entry",
-                        source
-                    ),
-                })?;
+            let source_adjacency =
+                self.adjacency
+                    .get(&source)
+                    .ok_or(NetworkError::InvariantViolation {
+                        reason: format!("source node {} has no adjacency entry", source),
+                    })?;
 
             if !source_adjacency.contains(link_id) {
                 return Err(NetworkError::InvariantViolation {
                     reason: format!(
                         "source node {} is missing link {} from adjacency",
-                        source,
-                        link_id
+                        source, link_id
                     ),
                 });
             }
 
-            let destination_adjacency = self
-                .adjacency
-                .get(&destination)
-                .ok_or(NetworkError::InvariantViolation {
-                    reason: format!(
-                        "destination node {} has no adjacency entry",
-                        destination
-                    ),
-                })?;
+            let destination_adjacency =
+                self.adjacency
+                    .get(&destination)
+                    .ok_or(NetworkError::InvariantViolation {
+                        reason: format!("destination node {} has no adjacency entry", destination),
+                    })?;
 
             if !destination_adjacency.contains(link_id) {
                 return Err(NetworkError::InvariantViolation {
                     reason: format!(
                         "destination node {} is missing link {} from adjacency",
-                        destination,
-                        link_id
+                        destination, link_id
                     ),
                 });
             }
@@ -1491,10 +1439,7 @@ impl QuantumNetwork {
         for (node, link_ids) in &self.adjacency {
             if !self.nodes.contains_key(node) {
                 return Err(NetworkError::InvariantViolation {
-                    reason: format!(
-                        "adjacency contains unknown node {}",
-                        node
-                    ),
+                    reason: format!("adjacency contains unknown node {}", node),
                 });
             }
 
@@ -1508,8 +1453,7 @@ impl QuantumNetwork {
                     return Err(NetworkError::InvariantViolation {
                         reason: format!(
                             "adjacency node {} references unrelated link {}",
-                            node,
-                            link_id
+                            node, link_id
                         ),
                     });
                 }
@@ -1524,10 +1468,7 @@ impl QuantumNetwork {
     /// Removing a topology link does not affect any external scheduler
     /// reservation. Existing schedules must be invalidated or revalidated by
     /// their owning scheduler.
-    pub fn remove_link(
-        &mut self,
-        id: LinkId,
-    ) -> Result<NetworkLink, NetworkError> {
+    pub fn remove_link(&mut self, id: LinkId) -> Result<NetworkLink, NetworkError> {
         let link = self
             .links
             .remove(&id)
@@ -1537,9 +1478,7 @@ impl QuantumNetwork {
             source_links.remove(&id);
         }
 
-        if let Some(destination_links) =
-            self.adjacency.get_mut(&link.destination())
-        {
+        if let Some(destination_links) = self.adjacency.get_mut(&link.destination()) {
             destination_links.remove(&id);
         }
 
@@ -1550,10 +1489,7 @@ impl QuantumNetwork {
     ///
     /// A node with links must be disconnected explicitly first. This prevents
     /// accidental creation of a partially invalid topology.
-    pub fn remove_node(
-        &mut self,
-        id: NodeId,
-    ) -> Result<NetworkNode, NetworkError> {
+    pub fn remove_node(&mut self, id: NodeId) -> Result<NetworkNode, NetworkError> {
         self.validate_endpoint(id)?;
 
         let incident = self
@@ -1565,11 +1501,7 @@ impl QuantumNetwork {
 
         if !incident.is_empty() {
             return Err(NetworkError::InvariantViolation {
-                reason: format!(
-                    "node {} still has {} incident link(s)",
-                    id,
-                    incident.len()
-                ),
+                reason: format!("node {} still has {} incident link(s)", id, incident.len()),
             });
         }
 
@@ -1590,10 +1522,7 @@ impl QuantumNetwork {
     }
 
     /// Returns the number of reachable outgoing neighbors.
-    pub fn out_degree(
-        &self,
-        node: NodeId,
-    ) -> Result<usize, NetworkError> {
+    pub fn out_degree(&self, node: NodeId) -> Result<usize, NetworkError> {
         self.neighbors(node).map(|neighbors| neighbors.len())
     }
 
@@ -1615,10 +1544,7 @@ impl QuantumNetwork {
             .adjacency
             .get(&source)
             .ok_or(NetworkError::InvariantViolation {
-                reason: format!(
-                    "node {} has no adjacency entry",
-                    source
-                ),
+                reason: format!("node {} has no adjacency entry", source),
             })?;
 
         for link_id in links {
@@ -1687,29 +1613,19 @@ impl QuantumNetwork {
                 let link = self
                     .links
                     .get(&link_id)
-                    .ok_or(NetworkError::LinkNotFound {
-                        link: link_id,
-                    })?;
+                    .ok_or(NetworkError::LinkNotFound { link: link_id })?;
 
                 if !link.permits(previous, *node) {
                     return Err(NetworkError::EndpointMismatch {
                         link: link_id,
                         expected: *node,
-                        actual: link
-                            .other_endpoint(previous)
-                            .unwrap_or(previous),
+                        actual: link.other_endpoint(previous).unwrap_or(previous),
                     });
                 }
             }
         }
 
-        Ok(NetworkPath::new(
-            source,
-            destination,
-            nodes,
-            links,
-            0,
-        )?)
+        Ok(NetworkPath::new(source, destination, nodes, links, 0)?)
     }
 
     /// Clears the entire topology.
@@ -1722,10 +1638,7 @@ impl QuantumNetwork {
         self.adjacency.clear();
     }
 
-    fn validate_endpoint(
-        &self,
-        node: NodeId,
-    ) -> Result<(), NetworkError> {
+    fn validate_endpoint(&self, node: NodeId) -> Result<(), NetworkError> {
         if self.nodes.contains_key(&node) {
             Ok(())
         } else {
@@ -1747,13 +1660,14 @@ impl QuantumNetwork {
         nodes_reversed.push(current);
 
         while current != source {
-            let (previous, link_id) = predecessor
-                .get(&current)
-                .copied()
-                .ok_or(NetworkError::NoPath {
-                    source,
-                    destination,
-                })?;
+            let (previous, link_id) =
+                predecessor
+                    .get(&current)
+                    .copied()
+                    .ok_or(NetworkError::NoPath {
+                        source,
+                        destination,
+                    })?;
 
             let link = self
                 .links
@@ -1764,9 +1678,7 @@ impl QuantumNetwork {
                 return Err(NetworkError::EndpointMismatch {
                     link: link_id,
                     expected: current,
-                    actual: link
-                        .other_endpoint(previous)
-                        .unwrap_or(previous),
+                    actual: link.other_endpoint(previous).unwrap_or(previous),
                 });
             }
 
@@ -1822,10 +1734,7 @@ impl QuantumNetworkBuilder {
     }
 
     /// Adds a topology link.
-    pub fn link(
-        mut self,
-        link: NetworkLink,
-    ) -> Result<Self, NetworkError> {
+    pub fn link(mut self, link: NetworkLink) -> Result<Self, NetworkError> {
         self.network.add_link(link)?;
         Ok(self)
     }
@@ -1839,13 +1748,8 @@ impl QuantumNetworkBuilder {
         direction: LinkDirection,
         kind: QuantumLinkKind,
     ) -> Result<Self, NetworkError> {
-        self.network.insert_link(
-            id,
-            source,
-            destination,
-            direction,
-            kind,
-        )?;
+        self.network
+            .insert_link(id, source, destination, direction, kind)?;
         Ok(self)
     }
 
@@ -1898,8 +1802,7 @@ impl QuantumNetwork {
                 }
 
                 LinkDirection::Bidirectional => {
-                    bidirectional_links =
-                        bidirectional_links.saturating_add(1);
+                    bidirectional_links = bidirectional_links.saturating_add(1);
                 }
             }
         }
@@ -1984,10 +1887,7 @@ mod tests {
 
         let result = network.insert_node(node(1));
 
-        assert_eq!(
-            result,
-            Err(NetworkError::DuplicateNode { node: node(1) })
-        );
+        assert_eq!(result, Err(NetworkError::DuplicateNode { node: node(1) }));
     }
 
     #[test]
@@ -2024,10 +1924,7 @@ mod tests {
             QuantumLinkKind::Quantum,
         );
 
-        assert_eq!(
-            result,
-            Err(NetworkError::SelfLink { node: node(1) })
-        );
+        assert_eq!(result, Err(NetworkError::SelfLink { node: node(1) }));
     }
 
     #[test]
@@ -2069,9 +1966,7 @@ mod tests {
     fn shortest_path_finds_multihop_route() {
         let network = make_network();
 
-        let path = network
-            .shortest_path(node(1), node(3))
-            .expect("path");
+        let path = network.shortest_path(node(1), node(3)).expect("path");
 
         assert_eq!(path.source(), node(1));
         assert_eq!(path.destination(), node(3));
@@ -2126,9 +2021,7 @@ mod tests {
             )
             .expect("parallel link");
 
-        let links = network
-            .links_between(node(1), node(2))
-            .expect("links");
+        let links = network.links_between(node(1), node(2)).expect("links");
 
         assert_eq!(links.len(), 2);
         assert!(links.contains(&link(1)));
@@ -2171,9 +2064,7 @@ mod tests {
 
         network.insert_node(node(99)).expect("isolated node");
 
-        let reachable = network
-            .reachable_nodes(node(1))
-            .expect("reachable nodes");
+        let reachable = network.reachable_nodes(node(1)).expect("reachable nodes");
 
         assert!(reachable.contains(&node(1)));
         assert!(reachable.contains(&node(2)));
@@ -2221,15 +2112,10 @@ mod tests {
     fn traversal_policy_is_optional() {
         let network = make_network();
 
-        let result = network.reachable_nodes_with_policy(
-            node(1),
-            TraversalPolicy::with_max_visited_nodes(1),
-        );
+        let result = network
+            .reachable_nodes_with_policy(node(1), TraversalPolicy::with_max_visited_nodes(1));
 
-        assert_eq!(
-            result,
-            Err(NetworkError::TraversalLimitExceeded)
-        );
+        assert_eq!(result, Err(NetworkError::TraversalLimitExceeded));
     }
 
     #[test]
@@ -2237,18 +2123,10 @@ mod tests {
         let network = make_network();
 
         let path = network
-            .shortest_path_with_cost(
-                node(1),
-                node(3),
-                &ZeroCost,
-                TraversalPolicy::unrestricted(),
-            )
+            .shortest_path_with_cost(node(1), node(3), &ZeroCost, TraversalPolicy::unrestricted())
             .expect("path");
 
         assert_eq!(path.cost(), 0);
-        assert_eq!(
-            path.nodes(),
-            &[node(1), node(2), node(3)]
-        );
+        assert_eq!(path.nodes(), &[node(1), node(2), node(3)]);
     }
 }

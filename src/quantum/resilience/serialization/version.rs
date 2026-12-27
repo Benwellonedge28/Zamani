@@ -169,11 +169,7 @@
 use core::fmt;
 
 use super::schema::{
-    SchemaCompatibility,
-    SchemaEnvelope,
-    SchemaId,
-    SchemaVersion,
-    CURRENT_SCHEMA_VERSION,
+    SchemaCompatibility, SchemaEnvelope, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -284,9 +280,7 @@ impl fmt::Display for CompatibilityReason {
             Self::NewerMinorForwardCompatible => {
                 "newer minor version permitted by forward-compatibility policy"
             }
-            Self::NewerMinorDegraded => {
-                "newer minor version accepted with compatible degradation"
-            }
+            Self::NewerMinorDegraded => "newer minor version accepted with compatible degradation",
             Self::MigrationRequired => "explicit schema migration is required",
             Self::UnsupportedMajor => "schema major version is unsupported",
             Self::UnsupportedVersion => "schema version is outside the supported range",
@@ -443,10 +437,7 @@ impl VersionRelation {
 /// - `Older` means writer < reader;
 /// - `Newer` means writer > reader.
 #[must_use]
-pub const fn compare_versions(
-    writer: SchemaVersion,
-    reader: SchemaVersion,
-) -> VersionRelation {
+pub const fn compare_versions(writer: SchemaVersion, reader: SchemaVersion) -> VersionRelation {
     if writer.major() != reader.major() {
         return VersionRelation::DifferentMajor;
     }
@@ -468,9 +459,7 @@ pub const fn compare_versions(
 ///
 /// This is the safest entry point for persisted or security-sensitive data.
 #[must_use]
-pub const fn evaluate(
-    writer: SchemaVersion,
-) -> CompatibilityDecision {
+pub const fn evaluate(writer: SchemaVersion) -> CompatibilityDecision {
     evaluate_with_policy(
         writer,
         READER_SCHEMA_VERSION,
@@ -494,9 +483,7 @@ pub const fn evaluate_with_policy(
     policy: CompatibilityPolicy,
     forward_extensible: bool,
 ) -> CompatibilityDecision {
-    if writer.major() < MIN_SUPPORTED_SCHEMA_MAJOR
-        || writer.major() > MAX_SUPPORTED_SCHEMA_MAJOR
-    {
+    if writer.major() < MIN_SUPPORTED_SCHEMA_MAJOR || writer.major() > MAX_SUPPORTED_SCHEMA_MAJOR {
         return CompatibilityDecision::new(
             SchemaCompatibility::Incompatible,
             CompatibilityReason::UnsupportedMajor,
@@ -505,9 +492,7 @@ pub const fn evaluate_with_policy(
         );
     }
 
-    if reader.major() < MIN_SUPPORTED_SCHEMA_MAJOR
-        || reader.major() > MAX_SUPPORTED_SCHEMA_MAJOR
-    {
+    if reader.major() < MIN_SUPPORTED_SCHEMA_MAJOR || reader.major() > MAX_SUPPORTED_SCHEMA_MAJOR {
         return CompatibilityDecision::new(
             SchemaCompatibility::Unknown,
             CompatibilityReason::UnsupportedVersion,
@@ -535,18 +520,9 @@ pub const fn evaluate_with_policy(
     }
 
     match compare_versions(writer, reader) {
-        VersionRelation::Older => {
-            evaluate_older(writer, reader, policy)
-        }
+        VersionRelation::Older => evaluate_older(writer, reader, policy),
 
-        VersionRelation::Newer => {
-            evaluate_newer(
-                writer,
-                reader,
-                policy,
-                forward_extensible,
-            )
-        }
+        VersionRelation::Newer => evaluate_newer(writer, reader, policy, forward_extensible),
 
         VersionRelation::Equal => CompatibilityDecision::new(
             SchemaCompatibility::Compatible,
@@ -555,14 +531,12 @@ pub const fn evaluate_with_policy(
             writer,
         ),
 
-        VersionRelation::DifferentMajor => {
-            CompatibilityDecision::new(
-                SchemaCompatibility::Incompatible,
-                CompatibilityReason::UnsupportedMajor,
-                reader,
-                writer,
-            )
-        }
+        VersionRelation::DifferentMajor => CompatibilityDecision::new(
+            SchemaCompatibility::Incompatible,
+            CompatibilityReason::UnsupportedMajor,
+            reader,
+            writer,
+        ),
     }
 }
 
@@ -573,9 +547,7 @@ const fn evaluate_older(
 ) -> CompatibilityDecision {
     match policy {
         CompatibilityPolicy::Strict => {
-            if writer.major() == reader.major()
-                && writer.minor() == reader.minor()
-            {
+            if writer.major() == reader.major() && writer.minor() == reader.minor() {
                 CompatibilityDecision::new(
                     SchemaCompatibility::Compatible,
                     CompatibilityReason::OlderPatch,
@@ -592,8 +564,7 @@ const fn evaluate_older(
             }
         }
 
-        CompatibilityPolicy::ForwardCompatible
-        | CompatibilityPolicy::Degraded => {
+        CompatibilityPolicy::ForwardCompatible | CompatibilityPolicy::Degraded => {
             CompatibilityDecision::new(
                 SchemaCompatibility::Compatible,
                 if writer.minor() == reader.minor() {
@@ -606,14 +577,12 @@ const fn evaluate_older(
             )
         }
 
-        CompatibilityPolicy::MigrationRequired => {
-            CompatibilityDecision::new(
-                SchemaCompatibility::CompatibleWithMigration,
-                CompatibilityReason::MigrationRequired,
-                reader,
-                writer,
-            )
-        }
+        CompatibilityPolicy::MigrationRequired => CompatibilityDecision::new(
+            SchemaCompatibility::CompatibleWithMigration,
+            CompatibilityReason::MigrationRequired,
+            reader,
+            writer,
+        ),
     }
 }
 
@@ -627,14 +596,12 @@ const fn evaluate_newer(
         // A newer patch version is allowed only when the patch-level change
         // does not alter semantics. Patch compatibility is therefore direct.
         return match policy {
-            CompatibilityPolicy::MigrationRequired => {
-                CompatibilityDecision::new(
-                    SchemaCompatibility::CompatibleWithMigration,
-                    CompatibilityReason::MigrationRequired,
-                    reader,
-                    writer,
-                )
-            }
+            CompatibilityPolicy::MigrationRequired => CompatibilityDecision::new(
+                SchemaCompatibility::CompatibleWithMigration,
+                CompatibilityReason::MigrationRequired,
+                reader,
+                writer,
+            ),
 
             _ => CompatibilityDecision::new(
                 SchemaCompatibility::Compatible,
@@ -646,14 +613,12 @@ const fn evaluate_newer(
     }
 
     match policy {
-        CompatibilityPolicy::Strict => {
-            CompatibilityDecision::new(
-                SchemaCompatibility::Incompatible,
-                CompatibilityReason::UnsupportedVersion,
-                reader,
-                writer,
-            )
-        }
+        CompatibilityPolicy::Strict => CompatibilityDecision::new(
+            SchemaCompatibility::Incompatible,
+            CompatibilityReason::UnsupportedVersion,
+            reader,
+            writer,
+        ),
 
         CompatibilityPolicy::ForwardCompatible => {
             if forward_extensible {
@@ -691,14 +656,12 @@ const fn evaluate_newer(
             }
         }
 
-        CompatibilityPolicy::MigrationRequired => {
-            CompatibilityDecision::new(
-                SchemaCompatibility::CompatibleWithMigration,
-                CompatibilityReason::MigrationRequired,
-                reader,
-                writer,
-            )
-        }
+        CompatibilityPolicy::MigrationRequired => CompatibilityDecision::new(
+            SchemaCompatibility::CompatibleWithMigration,
+            CompatibilityReason::MigrationRequired,
+            reader,
+            writer,
+        ),
     }
 }
 
@@ -722,30 +685,20 @@ pub const fn evaluate_envelope(
         policy,
         envelope
             .flags()
-            .contains(
-                super::schema::SchemaFlags::FORWARD_EXTENSIBLE,
-            ),
+            .contains(super::schema::SchemaFlags::FORWARD_EXTENSIBLE),
     )
 }
 
 /// Evaluates an envelope against the current reader schema using strict mode.
 #[must_use]
-pub const fn evaluate_current(
-    envelope: SchemaEnvelope,
-) -> CompatibilityDecision {
-    evaluate_envelope(
-        envelope,
-        READER_SCHEMA_VERSION,
-        CompatibilityPolicy::Strict,
-    )
+pub const fn evaluate_current(envelope: SchemaEnvelope) -> CompatibilityDecision {
+    evaluate_envelope(envelope, READER_SCHEMA_VERSION, CompatibilityPolicy::Strict)
 }
 
 /// Returns whether the supplied envelope can be directly decoded under the
 /// strict production policy.
 #[must_use]
-pub const fn is_directly_compatible(
-    envelope: SchemaEnvelope,
-) -> bool {
+pub const fn is_directly_compatible(envelope: SchemaEnvelope) -> bool {
     evaluate_current(envelope).allows_direct_decode()
 }
 
@@ -786,28 +739,19 @@ impl MigrationRequirement {
 
 /// Determines migration requirements from a compatibility decision.
 #[must_use]
-pub const fn migration_requirement(
-    decision: CompatibilityDecision,
-) -> MigrationRequirement {
+pub const fn migration_requirement(decision: CompatibilityDecision) -> MigrationRequirement {
     match decision.compatibility() {
         SchemaCompatibility::Compatible => MigrationRequirement::None,
 
-        SchemaCompatibility::CompatibleWithDegradation => {
-            MigrationRequirement::Optional
-        }
+        SchemaCompatibility::CompatibleWithDegradation => MigrationRequirement::Optional,
 
-        SchemaCompatibility::CompatibleWithMigration => {
-            MigrationRequirement::Required
-        }
+        SchemaCompatibility::CompatibleWithMigration => MigrationRequirement::Required,
 
-        SchemaCompatibility::ConditionallyCompatible
-        | SchemaCompatibility::Unknown => {
+        SchemaCompatibility::ConditionallyCompatible | SchemaCompatibility::Unknown => {
             MigrationRequirement::Unsupported
         }
 
-        SchemaCompatibility::Incompatible => {
-            MigrationRequirement::Unsupported
-        }
+        SchemaCompatibility::Incompatible => MigrationRequirement::Unsupported,
     }
 }
 
@@ -819,11 +763,8 @@ pub const fn migration_requirement(
 ///
 /// This does not execute a migration.
 #[must_use]
-pub const fn validate_migration_target(
-    target: SchemaVersion,
-) -> bool {
-    target.major() >= MIN_SUPPORTED_SCHEMA_MAJOR
-        && target.major() <= MAX_SUPPORTED_SCHEMA_MAJOR
+pub const fn validate_migration_target(target: SchemaVersion) -> bool {
+    target.major() >= MIN_SUPPORTED_SCHEMA_MAJOR && target.major() <= MAX_SUPPORTED_SCHEMA_MAJOR
 }
 
 /// Returns the current schema version used as the canonical migration target.
@@ -839,29 +780,20 @@ pub const fn current_migration_target() -> SchemaVersion {
 /// Returns true if `candidate` is no newer than `reader` within the same major
 /// schema family.
 #[must_use]
-pub const fn is_at_most(
-    candidate: SchemaVersion,
-    reader: SchemaVersion,
-) -> bool {
+pub const fn is_at_most(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
     candidate.major() == reader.major() && candidate <= reader
 }
 
 /// Returns true if `candidate` is no older than `reader` within the same major
 /// schema family.
 #[must_use]
-pub const fn is_at_least(
-    candidate: SchemaVersion,
-    reader: SchemaVersion,
-) -> bool {
+pub const fn is_at_least(candidate: SchemaVersion, reader: SchemaVersion) -> bool {
     candidate.major() == reader.major() && candidate >= reader
 }
 
 /// Returns true when two versions are within the same major family.
 #[must_use]
-pub const fn same_major(
-    left: SchemaVersion,
-    right: SchemaVersion,
-) -> bool {
+pub const fn same_major(left: SchemaVersion, right: SchemaVersion) -> bool {
     left.major() == right.major()
 }
 
@@ -937,11 +869,8 @@ impl fmt::Display for VersionError {
                 )
             }
 
-            Self::CompatibilityUnknown => {
-                formatter.write_str(
-                    "resilience serialization compatibility could not be determined",
-                )
-            }
+            Self::CompatibilityUnknown => formatter
+                .write_str("resilience serialization compatibility could not be determined"),
         }
     }
 }
@@ -962,17 +891,13 @@ pub fn require_direct_compatibility(
     let writer = envelope.version();
     let reader = READER_SCHEMA_VERSION;
 
-    if writer.major() < MIN_SUPPORTED_SCHEMA_MAJOR
-        || writer.major() > MAX_SUPPORTED_SCHEMA_MAJOR
-    {
+    if writer.major() < MIN_SUPPORTED_SCHEMA_MAJOR || writer.major() > MAX_SUPPORTED_SCHEMA_MAJOR {
         return Err(VersionError::UnsupportedMajor {
             major: writer.major(),
         });
     }
 
-    if reader.major() < MIN_SUPPORTED_SCHEMA_MAJOR
-        || reader.major() > MAX_SUPPORTED_SCHEMA_MAJOR
-    {
+    if reader.major() < MIN_SUPPORTED_SCHEMA_MAJOR || reader.major() > MAX_SUPPORTED_SCHEMA_MAJOR {
         return Err(VersionError::UnsupportedReaderVersion {
             major: reader.major(),
         });
@@ -984,8 +909,7 @@ pub fn require_direct_compatibility(
         Ok(decision)
     } else {
         match decision.compatibility() {
-            SchemaCompatibility::ConditionallyCompatible
-            | SchemaCompatibility::Unknown => {
+            SchemaCompatibility::ConditionallyCompatible | SchemaCompatibility::Unknown => {
                 Err(VersionError::CompatibilityUnknown)
             }
 
@@ -1003,11 +927,9 @@ pub fn require_supported_migration_target(
     target: SchemaVersion,
 ) -> Result<SchemaVersion, VersionError> {
     if !validate_migration_target(target) {
-        return Err(
-            VersionError::UnsupportedMigrationTarget {
-                major: target.major(),
-            },
-        );
+        return Err(VersionError::UnsupportedMigrationTarget {
+            major: target.major(),
+        });
     }
 
     Ok(target)
@@ -1022,9 +944,7 @@ pub fn require_supported_migration_target(
 /// This is documentation/diagnostic metadata and must not be used as a parser
 /// or machine protocol.
 #[must_use]
-pub const fn policy_name(
-    policy: CompatibilityPolicy,
-) -> &'static str {
+pub const fn policy_name(policy: CompatibilityPolicy) -> &'static str {
     match policy {
         CompatibilityPolicy::Strict => "strict",
         CompatibilityPolicy::ForwardCompatible => "forward_compatible",
@@ -1041,30 +961,17 @@ pub const fn policy_name(
 mod tests {
     use super::*;
     use crate::quantum::resilience::serialization::schema::{
-        DocumentKind,
-        EncodingKind,
-        SchemaFeatures,
-        SchemaFlags,
+        DocumentKind, EncodingKind, SchemaFeatures, SchemaFlags,
     };
 
-    fn version(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> SchemaVersion {
+    fn version(major: u16, minor: u16, patch: u16) -> SchemaVersion {
         SchemaVersion::new(major, minor, patch)
     }
 
-    fn envelope(
-        version: SchemaVersion,
-        flags: SchemaFlags,
-    ) -> SchemaEnvelope {
+    fn envelope(version: SchemaVersion, flags: SchemaFlags) -> SchemaEnvelope {
         SchemaEnvelope::new(
             super::super::schema::SchemaHeader::new(
-                SchemaId::new(
-                    DocumentKind::ExecutionState,
-                    version,
-                ),
+                SchemaId::new(DocumentKind::ExecutionState, version),
                 SchemaFeatures::NONE,
                 flags,
             ),
@@ -1076,20 +983,13 @@ mod tests {
     fn current_version_is_directly_compatible() {
         let document = envelope(
             READER_SCHEMA_VERSION,
-            SchemaFlags::SELF_DESCRIBING
-                .union(SchemaFlags::DETERMINISTIC),
+            SchemaFlags::SELF_DESCRIBING.union(SchemaFlags::DETERMINISTIC),
         );
 
         let decision = evaluate_current(document);
 
-        assert_eq!(
-            decision.compatibility(),
-            SchemaCompatibility::Compatible
-        );
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::ExactMatch
-        );
+        assert_eq!(decision.compatibility(), SchemaCompatibility::Compatible);
+        assert_eq!(decision.reason(), CompatibilityReason::ExactMatch);
         assert!(decision.allows_direct_decode());
         assert!(!decision.requires_migration());
     }
@@ -1099,21 +999,10 @@ mod tests {
         let writer = version(1, 0, 0);
         let reader = version(1, 0, 1);
 
-        let decision = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::Strict,
-            false,
-        );
+        let decision = evaluate_with_policy(writer, reader, CompatibilityPolicy::Strict, false);
 
-        assert_eq!(
-            decision.compatibility(),
-            SchemaCompatibility::Compatible
-        );
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::OlderPatch
-        );
+        assert_eq!(decision.compatibility(), SchemaCompatibility::Compatible);
+        assert_eq!(decision.reason(), CompatibilityReason::OlderPatch);
     }
 
     #[test]
@@ -1121,12 +1010,7 @@ mod tests {
         let writer = version(1, 0, 0);
         let reader = version(1, 1, 0);
 
-        let decision = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::Strict,
-            false,
-        );
+        let decision = evaluate_with_policy(writer, reader, CompatibilityPolicy::Strict, false);
 
         assert_eq!(
             decision.compatibility(),
@@ -1147,14 +1031,8 @@ mod tests {
             false,
         );
 
-        assert_eq!(
-            decision.compatibility(),
-            SchemaCompatibility::Compatible
-        );
-        assert_eq!(
-            decision.reason(),
-            CompatibilityReason::OlderMinor
-        );
+        assert_eq!(decision.compatibility(), SchemaCompatibility::Compatible);
+        assert_eq!(decision.reason(), CompatibilityReason::OlderMinor);
     }
 
     #[test]
@@ -1174,17 +1052,10 @@ mod tests {
             SchemaCompatibility::ConditionallyCompatible
         );
 
-        let accepted = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::ForwardCompatible,
-            true,
-        );
+        let accepted =
+            evaluate_with_policy(writer, reader, CompatibilityPolicy::ForwardCompatible, true);
 
-        assert_eq!(
-            accepted.compatibility(),
-            SchemaCompatibility::Compatible
-        );
+        assert_eq!(accepted.compatibility(), SchemaCompatibility::Compatible);
         assert_eq!(
             accepted.reason(),
             CompatibilityReason::NewerMinorForwardCompatible
@@ -1196,12 +1067,7 @@ mod tests {
         let writer = version(1, 2, 0);
         let reader = version(1, 0, 0);
 
-        let decision = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::Degraded,
-            true,
-        );
+        let decision = evaluate_with_policy(writer, reader, CompatibilityPolicy::Degraded, true);
 
         assert_eq!(
             decision.compatibility(),
@@ -1215,17 +1081,10 @@ mod tests {
         let writer = version(2, 0, 0);
         let reader = version(1, 0, 0);
 
-        let decision = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::ForwardCompatible,
-            true,
-        );
+        let decision =
+            evaluate_with_policy(writer, reader, CompatibilityPolicy::ForwardCompatible, true);
 
-        assert_eq!(
-            decision.compatibility(),
-            SchemaCompatibility::Incompatible
-        );
+        assert_eq!(decision.compatibility(), SchemaCompatibility::Incompatible);
         assert!(decision.is_incompatible());
     }
 
@@ -1234,12 +1093,8 @@ mod tests {
         let writer = version(1, 0, 0);
         let reader = version(1, 1, 0);
 
-        let decision = evaluate_with_policy(
-            writer,
-            reader,
-            CompatibilityPolicy::MigrationRequired,
-            true,
-        );
+        let decision =
+            evaluate_with_policy(writer, reader, CompatibilityPolicy::MigrationRequired, true);
 
         assert_eq!(
             decision.compatibility(),
@@ -1256,50 +1111,25 @@ mod tests {
         let writer = version(1, 3, 0);
         let reader = version(1, 2, 0);
 
-        assert_eq!(
-            compare_versions(writer, reader),
-            VersionRelation::Newer
-        );
+        assert_eq!(compare_versions(writer, reader), VersionRelation::Newer);
 
-        assert_eq!(
-            compare_versions(reader, writer),
-            VersionRelation::Older
-        );
+        assert_eq!(compare_versions(reader, writer), VersionRelation::Older);
     }
 
     #[test]
     fn migration_target_is_checked() {
-        assert!(
-            require_supported_migration_target(
-                READER_SCHEMA_VERSION
-            )
-            .is_ok()
-        );
+        assert!(require_supported_migration_target(READER_SCHEMA_VERSION).is_ok());
 
-        assert!(
-            require_supported_migration_target(
-                version(2, 0, 0)
-            )
-            .is_err()
-        );
+        assert!(require_supported_migration_target(version(2, 0, 0)).is_err());
     }
 
     #[test]
     fn schema_id_preserves_document_identity() {
-        let document = envelope(
-            READER_SCHEMA_VERSION,
-            SchemaFlags::SELF_DESCRIBING,
-        );
+        let document = envelope(READER_SCHEMA_VERSION, SchemaFlags::SELF_DESCRIBING);
 
         let id = schema_id(document);
 
-        assert_eq!(
-            id.kind(),
-            DocumentKind::ExecutionState
-        );
-        assert_eq!(
-            version_of(id),
-            READER_SCHEMA_VERSION
-        );
+        assert_eq!(id.kind(), DocumentKind::ExecutionState);
+        assert_eq!(version_of(id), READER_SCHEMA_VERSION);
     }
 }

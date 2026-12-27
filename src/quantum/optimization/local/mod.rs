@@ -129,7 +129,9 @@ pub mod gate_fusion;
 pub mod identity;
 pub mod inverse;
 pub mod peephole;
+#[cfg(feature = "full")]
 pub mod rotation;
+#[cfg(feature = "full")]
 pub mod templates;
 
 // -----------------------------------------------------------------------------
@@ -157,11 +159,15 @@ pub mod templates;
 
 pub use cancellation::CancellationPass;
 pub use commutation::CommutationPass;
+#[cfg(feature = "full")]
 pub use gate_fusion::GateFusionPass;
 pub use identity::IdentityPass;
+#[cfg(feature = "full")]
 pub use inverse::InversePass;
 pub use peephole::PeepholePass;
+#[cfg(feature = "full")]
 pub use rotation::RotationPass;
+#[cfg(feature = "full")]
 pub use templates::TemplatePass;
 
 // -----------------------------------------------------------------------------

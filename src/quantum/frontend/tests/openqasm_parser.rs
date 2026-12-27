@@ -2,36 +2,42 @@
 //!
 //! File:
 //!
-//!     src/quantum/frontend/tests/openqasm_parser.rs
+//! ```text
+//! src/quantum/frontend/tests/openqasm_parser.rs
+//! ```
 //!
 //! This suite is the dedicated production parser/grammar contract for:
 //!
-//!     src/quantum/frontend/formats/openqasm/parser.rs
+//! ```text
+//! src/quantum/frontend/formats/openqasm/parser.rs
+//! ```
 //!
 //! Architectural boundary:
 //!
-//!     untrusted OpenQASM source
-//!             │
-//!             ▼
-//!          lexer.rs
-//!             │
-//!             ▼
-//!        Token<'src>
-//!             │
-//!             ▼
-//!         parser.rs
-//!             │
-//!             ▼
-//!       OpenQASM AST
-//!             │
-//!             ▼
-//!       validation.rs
-//!             │
-//!             ▼
-//!       importer/lowering
-//!             │
-//!             ▼
-//!        Quantum IR
+//! ```text
+//! untrusted OpenQASM source
+//!         │
+//!         ▼
+//!      lexer.rs
+//!         │
+//!         ▼
+//!    Token<'src>
+//!         │
+//!         ▼
+//!     parser.rs
+//!         │
+//!         ▼
+//!   OpenQASM AST
+//!         │
+//!         ▼
+//!   validation.rs
+//!         │
+//!         ▼
+//!   importer/lowering
+//!         │
+//!         ▼
+//!    Quantum IR
+//! ```
 //!
 //! These tests intentionally stop at the AST boundary.
 //!
@@ -113,8 +119,10 @@
 //! tests the internal parser contract. A future `tests/mod.rs` or the frontend
 //! test module may include it with:
 //!
-//!     #[path = "openqasm_parser.rs"]
-//!     mod openqasm_parser;
+//! ```text
+//! #[path = "openqasm_parser.rs"]
+//! mod openqasm_parser;
+//! ```
 //!
 //! Do not duplicate the module declaration elsewhere.
 

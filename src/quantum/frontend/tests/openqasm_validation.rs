@@ -2,19 +2,21 @@
 //!
 //! This file is intentionally an integration-style contract suite for:
 //!
-//!     OpenQASM source
-//!          |
-//!          v
-//!     OpenQasmParser
-//!          |
-//!          v
-//!     OpenQASM AST
-//!          |
-//!          v
-//!     validate_program_with_config
-//!          |
-//!          v
-//!     ValidationResult
+//! ```text
+//! OpenQASM source
+//!      |
+//!      v
+//! OpenQasmParser
+//!      |
+//!      v
+//! OpenQASM AST
+//!      |
+//!      v
+//! validate_program_with_config
+//!      |
+//!      v
+//! ValidationResult
+//! ```
 //!
 //! The tests do not depend on Validator's private implementation details.
 //! They exercise the public parser + validation contracts.

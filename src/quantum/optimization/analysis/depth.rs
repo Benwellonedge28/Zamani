@@ -155,7 +155,7 @@
 //! ```text
 //! crate::quantum::ir::QuantumCircuit
 //! crate::quantum::ir::gate::Gate
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! # Integration contract
@@ -293,7 +293,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::quantum::ir::gate::Gate;
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 // ============================================================================
@@ -1141,7 +1141,7 @@ mod tests {
 
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::ir::QuantumCircuit;
 
     fn q(index: usize) -> QubitId {

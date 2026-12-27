@@ -333,7 +333,9 @@ pub const PASS_NAME: &str = "Rotation Fusion";
 ///
 /// This is 2π because:
 ///
-///     R(axis, theta + 2π) = R(axis, theta)
+/// ```text
+/// R(axis, theta + 2π) = R(axis, theta)
+/// ```
 ///
 /// for the canonical rotation families handled here.
 ///
@@ -936,7 +938,7 @@ fn checked_increment(value: u64, resource: &'static str) -> Result<u64, Optimiza
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)

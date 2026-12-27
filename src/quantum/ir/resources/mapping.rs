@@ -312,12 +312,7 @@ impl MappingEntry {
 
 impl fmt::Display for MappingEntry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} -> {}",
-            self.logical,
-            self.physical
-        )
+        write!(formatter, "{} -> {}", self.logical, self.physical)
     }
 }
 
@@ -343,26 +338,16 @@ pub enum MappingError {
     },
 
     /// The logical qubit has no mapping.
-    LogicalNotMapped {
-        logical: QubitId,
-    },
+    LogicalNotMapped { logical: QubitId },
 
     /// The physical qubit has no logical owner.
-    PhysicalNotMapped {
-        physical: PhysicalQubitId,
-    },
+    PhysicalNotMapped { physical: PhysicalQubitId },
 
     /// A requested mapping is incomplete for the supplied domain.
-    IncompleteMapping {
-        expected: usize,
-        mapped: usize,
-    },
+    IncompleteMapping { expected: usize, mapped: usize },
 
     /// A supplied domain is invalid.
-    InvalidDomain {
-        start: QubitId,
-        length: usize,
-    },
+    InvalidDomain { start: QubitId, length: usize },
 
     /// An internal mapping invariant has been violated.
     ///
@@ -459,10 +444,7 @@ impl MappingDomain {
     /// identifiers.
     ///
     /// The final identifier must fit in the canonical `QubitId` namespace.
-    pub const fn new(
-        start: QubitId,
-        length: usize,
-    ) -> Result<Self, MappingError> {
+    pub const fn new(start: QubitId, length: usize) -> Result<Self, MappingError> {
         if length == 0 {
             return Ok(Self { start, length });
         }
@@ -476,10 +458,7 @@ impl MappingDomain {
     /// Creates an empty domain.
     #[must_use]
     pub const fn empty(start: QubitId) -> Self {
-        Self {
-            start,
-            length: 0,
-        }
+        Self { start, length: 0 }
     }
 
     /// Creates a domain containing exactly one logical qubit.
@@ -546,12 +525,7 @@ impl MappingDomain {
 
 impl fmt::Display for MappingDomain {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} + {} qubits",
-            self.start,
-            self.length
-        )
+        write!(formatter, "{} + {} qubits", self.start, self.length)
     }
 }
 
@@ -700,19 +674,13 @@ impl QubitMapping {
 
     /// Returns the physical qubit assigned to a logical qubit.
     #[must_use]
-    pub fn physical_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.logical_to_physical.get(&logical).copied()
     }
 
     /// Returns the logical qubit assigned to a physical qubit.
     #[must_use]
-    pub fn logical_for(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_for(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.physical_to_logical.get(&physical).copied()
     }
 
@@ -724,10 +692,7 @@ impl QubitMapping {
 
     /// Returns whether a physical qubit is occupied by this mapping.
     #[must_use]
-    pub fn contains_physical(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> bool {
+    pub fn contains_physical(&self, physical: PhysicalQubitId) -> bool {
         self.physical_to_logical.contains_key(&physical)
     }
 
@@ -744,9 +709,7 @@ impl QubitMapping {
     }
 
     /// Returns an iterator over physical identifiers in deterministic order.
-    pub fn physicals(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+    pub fn physicals(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
         self.physical_to_logical.keys().copied()
     }
 
@@ -820,9 +783,7 @@ impl QubitMapping {
             return Ok(previous);
         }
 
-        if let Some(existing) =
-            self.physical_to_logical.get(&physical).copied()
-        {
+        if let Some(existing) = self.physical_to_logical.get(&physical).copied() {
             if existing != logical {
                 return Err(MappingError::PhysicalAlreadyMapped {
                     physical,
@@ -858,10 +819,7 @@ impl QubitMapping {
     /// Removes the mapping for a logical qubit.
     ///
     /// Returns the previously assigned physical qubit when present.
-    pub fn remove_logical(
-        &mut self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn remove_logical(&mut self, logical: QubitId) -> Option<PhysicalQubitId> {
         let physical = self.logical_to_physical.remove(&logical)?;
 
         self.physical_to_logical.remove(&physical);
@@ -872,10 +830,7 @@ impl QubitMapping {
     /// Removes the mapping for a physical qubit.
     ///
     /// Returns the previously assigned logical qubit when present.
-    pub fn remove_physical(
-        &mut self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn remove_physical(&mut self, physical: PhysicalQubitId) -> Option<QubitId> {
         let logical = self.physical_to_logical.remove(&physical)?;
 
         self.logical_to_physical.remove(&logical);
@@ -909,24 +864,16 @@ impl QubitMapping {
         let second_physical = self.physical_for(second);
 
         match (first_physical, second_physical) {
-            (None, _) => {
-                Err(MappingError::LogicalNotMapped { logical: first })
-            }
+            (None, _) => Err(MappingError::LogicalNotMapped { logical: first }),
 
-            (_, None) => {
-                Err(MappingError::LogicalNotMapped { logical: second })
-            }
+            (_, None) => Err(MappingError::LogicalNotMapped { logical: second }),
 
             (Some(first_physical), Some(second_physical)) => {
-                self.logical_to_physical
-                    .insert(first, second_physical);
-                self.logical_to_physical
-                    .insert(second, first_physical);
+                self.logical_to_physical.insert(first, second_physical);
+                self.logical_to_physical.insert(second, first_physical);
 
-                self.physical_to_logical
-                    .insert(first_physical, second);
-                self.physical_to_logical
-                    .insert(second_physical, first);
+                self.physical_to_logical.insert(first_physical, second);
+                self.physical_to_logical.insert(second_physical, first);
 
                 Ok(())
             }
@@ -934,19 +881,13 @@ impl QubitMapping {
     }
 
     /// Returns the mapping for a logical qubit or an explicit error.
-    pub fn require_physical(
-        &self,
-        logical: QubitId,
-    ) -> Result<PhysicalQubitId, MappingError> {
+    pub fn require_physical(&self, logical: QubitId) -> Result<PhysicalQubitId, MappingError> {
         self.physical_for(logical)
             .ok_or(MappingError::LogicalNotMapped { logical })
     }
 
     /// Returns the logical owner of a physical qubit or an explicit error.
-    pub fn require_logical(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Result<QubitId, MappingError> {
+    pub fn require_logical(&self, physical: PhysicalQubitId) -> Result<QubitId, MappingError> {
         self.logical_for(physical)
             .ok_or(MappingError::PhysicalNotMapped { physical })
     }
@@ -957,10 +898,7 @@ impl QubitMapping {
     /// domain. Those additional entries do not make the supplied domain
     /// incomplete.
     #[must_use]
-    pub fn completeness(
-        &self,
-        domain: MappingDomain,
-    ) -> MappingCompleteness {
+    pub fn completeness(&self, domain: MappingDomain) -> MappingCompleteness {
         let expected = domain.len();
 
         if expected == 0 {
@@ -983,10 +921,7 @@ impl QubitMapping {
     }
 
     /// Verifies that the mapping is complete for a domain.
-    pub fn require_complete(
-        &self,
-        domain: MappingDomain,
-    ) -> Result<(), MappingError> {
+    pub fn require_complete(&self, domain: MappingDomain) -> Result<(), MappingError> {
         match self.completeness(domain) {
             MappingCompleteness::Complete => Ok(()),
 
@@ -1018,9 +953,7 @@ impl QubitMapping {
     /// This method is intentionally provided as a separate operation instead
     /// of changing the meaning of `QubitMapping`, whose canonical direction
     /// remains logical -> physical.
-    pub fn inverse(
-        &self,
-    ) -> Result<BTreeMap<PhysicalQubitId, QubitId>, MappingError> {
+    pub fn inverse(&self) -> Result<BTreeMap<PhysicalQubitId, QubitId>, MappingError> {
         self.validate()?;
 
         Ok(self.physical_to_logical.clone())
@@ -1038,9 +971,7 @@ impl QubitMapping {
     /// - integration testing;
     /// - future representation changes.
     pub fn validate(&self) -> Result<(), MappingError> {
-        if self.logical_to_physical.len()
-            != self.physical_to_logical.len()
-        {
+        if self.logical_to_physical.len() != self.physical_to_logical.len() {
             return Err(MappingError::InvariantViolation {
                 logical: QubitId::new(0),
                 physical: PhysicalQubitId::new(0),
@@ -1078,9 +1009,7 @@ impl QubitMapping {
     ///
     /// The operation is fail-fast and never returns a partially constructed
     /// mapping.
-    pub fn from_entries<I>(
-        entries: I,
-    ) -> Result<Self, MappingError>
+    pub fn from_entries<I>(entries: I) -> Result<Self, MappingError>
     where
         I: IntoIterator<Item = MappingEntry>,
     {
@@ -1099,9 +1028,7 @@ impl QubitMapping {
     ///
     /// This is convenient for routing and lowering code while preserving all
     /// insertion invariants.
-    pub fn from_pairs<I>(
-        pairs: I,
-    ) -> Result<Self, MappingError>
+    pub fn from_pairs<I>(pairs: I) -> Result<Self, MappingError>
     where
         I: IntoIterator<Item = (QubitId, PhysicalQubitId)>,
     {
@@ -1132,22 +1059,13 @@ impl QubitMapping {
 
 impl<'a> IntoIterator for &'a QubitMapping {
     type Item = MappingEntry;
-    type IntoIter =
-        std::iter::Map<
-            std::collections::btree_map::Iter<
-                'a,
-                QubitId,
-                PhysicalQubitId,
-            >,
-            fn(
-                (&'a QubitId, &'a PhysicalQubitId),
-            ) -> MappingEntry,
-        >;
+    type IntoIter = std::iter::Map<
+        std::collections::btree_map::Iter<'a, QubitId, PhysicalQubitId>,
+        fn((&'a QubitId, &'a PhysicalQubitId)) -> MappingEntry,
+    >;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn make_entry(
-            pair: (&QubitId, &PhysicalQubitId),
-        ) -> MappingEntry {
+        fn make_entry(pair: (&QubitId, &PhysicalQubitId)) -> MappingEntry {
             MappingEntry::new(*pair.0, *pair.1)
         }
 
@@ -1294,10 +1212,7 @@ mod tests {
 
         mapping.insert(q(0), p(7)).unwrap();
 
-        assert_eq!(
-            mapping.remove_logical(q(0)),
-            Some(p(7))
-        );
+        assert_eq!(mapping.remove_logical(q(0)), Some(p(7)));
 
         assert!(mapping.is_empty());
         assert_eq!(mapping.logical_for(p(7)), None);
@@ -1309,10 +1224,7 @@ mod tests {
 
         mapping.insert(q(0), p(7)).unwrap();
 
-        assert_eq!(
-            mapping.remove_physical(p(7)),
-            Some(q(0))
-        );
+        assert_eq!(mapping.remove_physical(p(7)), Some(q(0)));
 
         assert!(mapping.is_empty());
         assert_eq!(mapping.physical_for(q(0)), None);
@@ -1387,10 +1299,7 @@ mod tests {
 
         let domain = MappingDomain::new(q(0), 3).unwrap();
 
-        assert_eq!(
-            mapping.completeness(domain),
-            MappingCompleteness::Complete
-        );
+        assert_eq!(mapping.completeness(domain), MappingCompleteness::Complete);
 
         mapping.require_complete(domain).unwrap();
     }
@@ -1400,10 +1309,7 @@ mod tests {
         let mapping = QubitMapping::new();
         let domain = MappingDomain::empty(q(0));
 
-        assert_eq!(
-            mapping.completeness(domain),
-            MappingCompleteness::Complete
-        );
+        assert_eq!(mapping.completeness(domain), MappingCompleteness::Complete);
     }
 
     #[test]

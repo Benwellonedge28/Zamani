@@ -69,11 +69,15 @@
 //!
 //! Routing answers:
 //!
-//!     WHERE does an operation execute?
+//! ```text
+//! WHERE does an operation execute?
+//! ```
 //!
 //! Resource-constrained scheduling answers:
 //!
-//!     WHEN can it execute?
+//! ```text
+//! WHEN can it execute?
+//! ```
 //!
 //! This module must therefore consume routing output rather than perform
 //! logical-to-physical mapping itself.

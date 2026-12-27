@@ -10,10 +10,12 @@
 //!
 //! A Hamiltonian represents semantic quantum evolution such as:
 //!
-//!     H
-//!     H(t)
-//!     H(theta)
-//!     H = Σ_i c_i P_i
+//! ```text
+//! H
+//! H(t)
+//! H(theta)
+//! H = Σ_i c_i P_i
+//! ```
 //!
 //! without deciding:
 //!

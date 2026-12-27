@@ -314,6 +314,10 @@
 // =============================================================================
 
 /// Scalar probability primitive: finite values in the closed interval `[0, 1]`.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod probability;
 
 /// Deterministic closed probability intervals and bounds.
@@ -323,12 +327,14 @@ pub mod bounds;
 pub mod categorical;
 
 /// Generic finite discrete probability distributions.
+#[cfg(feature = "full")]
 pub mod distribution;
 
 /// Continuous scalar probability distributions.
 pub mod continuous;
 
 /// Streaming and descriptive probability statistics.
+#[cfg(feature = "full")]
 pub mod statistics;
 
 // =============================================================================
@@ -346,10 +352,12 @@ pub use continuous::{
     Normal, Support, Uniform,
 };
 
+#[cfg(feature = "full")]
 pub use distribution::{Distribution, DistributionCount, DistributionError, ProbabilityWeight};
 
 pub use probability::{Probability, ProbabilityError, MAX_PROBABILITY, MIN_PROBABILITY};
 
+#[cfg(feature = "full")]
 pub use statistics::{
     DistributionStatistics, ObservationCount, StatisticsError, WeightedStatistics,
 };

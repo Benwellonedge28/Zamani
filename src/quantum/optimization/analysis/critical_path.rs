@@ -130,7 +130,7 @@
 //! ```text
 //! crate::quantum::ir::QuantumCircuit
 //! crate::quantum::ir::Gate
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! `CircuitView` is used only as the optimizer's immutable access layer.

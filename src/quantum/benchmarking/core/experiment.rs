@@ -182,11 +182,7 @@ impl ExperimentId {
     pub fn new(value: impl Into<String>) -> Result<Self, BenchmarkError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "experiment ID",
-            MAX_EXPERIMENT_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "experiment ID", MAX_EXPERIMENT_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -237,11 +233,7 @@ impl BenchmarkId {
     pub fn new(value: impl Into<String>) -> Result<Self, BenchmarkError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "benchmark ID",
-            MAX_BENCHMARK_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "benchmark ID", MAX_BENCHMARK_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -279,11 +271,7 @@ impl WorkloadId {
     pub fn new(value: impl Into<String>) -> Result<Self, BenchmarkError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "workload ID",
-            MAX_WORKLOAD_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "workload ID", MAX_WORKLOAD_ID_LENGTH)?;
 
         Ok(Self(value))
     }
@@ -347,10 +335,7 @@ impl ExperimentState {
     pub fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Cancelled
-                | Self::Failed
-                | Self::PartiallyCompleted
+            Self::Completed | Self::Cancelled | Self::Failed | Self::PartiallyCompleted
         )
     }
 
@@ -520,10 +505,7 @@ impl ExperimentExecutionPolicy {
     }
 
     /// Sets the maximum circuit count.
-    pub fn with_max_circuits(
-        mut self,
-        value: usize,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn with_max_circuits(mut self, value: usize) -> Result<Self, BenchmarkError> {
         if value == 0 {
             return Err(BenchmarkError::InvalidExperiment(
                 "max_circuits must be greater than zero".to_owned(),
@@ -535,10 +517,7 @@ impl ExperimentExecutionPolicy {
     }
 
     /// Sets the total shot ceiling.
-    pub fn with_max_total_shots(
-        mut self,
-        value: usize,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn with_max_total_shots(mut self, value: usize) -> Result<Self, BenchmarkError> {
         if value == 0 {
             return Err(BenchmarkError::InvalidExperiment(
                 "max_total_shots must be greater than zero".to_owned(),
@@ -556,28 +535,19 @@ impl ExperimentExecutionPolicy {
     }
 
     /// Sets the failure policy.
-    pub fn with_failure_policy(
-        mut self,
-        policy: FailurePolicy,
-    ) -> Self {
+    pub fn with_failure_policy(mut self, policy: FailurePolicy) -> Self {
         self.failure_policy = policy;
         self
     }
 
     /// Sets whether partial observations should be preserved.
-    pub fn preserve_partial_results(
-        mut self,
-        preserve: bool,
-    ) -> Self {
+    pub fn preserve_partial_results(mut self, preserve: bool) -> Self {
         self.preserve_partial_results = preserve;
         self
     }
 
     /// Sets execution parallelism.
-    pub fn with_max_parallelism(
-        mut self,
-        value: usize,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn with_max_parallelism(mut self, value: usize) -> Result<Self, BenchmarkError> {
         if value == 0 {
             return Err(BenchmarkError::InvalidExperiment(
                 "max_parallelism must be greater than zero".to_owned(),
@@ -616,15 +586,13 @@ impl ExperimentExecutionPolicy {
 
         if self.max_total_shots < self.shots {
             return Err(BenchmarkError::InvalidExperiment(
-                "max_total_shots cannot be smaller than shots"
-                    .to_owned(),
+                "max_total_shots cannot be smaller than shots".to_owned(),
             ));
         }
 
         if self.max_circuits > MAX_EXPERIMENT_CIRCUITS {
             return Err(BenchmarkError::InvalidExperiment(
-                "max_circuits exceeds the structural experiment limit"
-                    .to_owned(),
+                "max_circuits exceeds the structural experiment limit".to_owned(),
             ));
         }
 
@@ -671,8 +639,7 @@ impl ExperimentCircuit {
     ) -> Result<Self, BenchmarkError> {
         if ordinal == 0 {
             return Err(BenchmarkError::InvalidExperiment(
-                "experiment circuit ordinal must be greater than zero"
-                    .to_owned(),
+                "experiment circuit ordinal must be greater than zero".to_owned(),
             ));
         }
 
@@ -684,14 +651,10 @@ impl ExperimentCircuit {
         })
     }
 
-    pub fn with_shots(
-        mut self,
-        shots: usize,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn with_shots(mut self, shots: usize) -> Result<Self, BenchmarkError> {
         if shots == 0 {
             return Err(BenchmarkError::InvalidExperiment(
-                "circuit shot override must be greater than zero"
-                    .to_owned(),
+                "circuit shot override must be greater than zero".to_owned(),
             ));
         }
 
@@ -737,10 +700,7 @@ impl ExperimentMetadata {
     }
 
     /// Sets the human-readable name.
-    pub fn with_name(
-        mut self,
-        name: impl Into<String>,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, BenchmarkError> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -754,10 +714,7 @@ impl ExperimentMetadata {
     }
 
     /// Sets a description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -978,15 +935,8 @@ impl Experiment {
     ///
     /// This method performs structural validation only. Backend capability
     /// validation remains the responsibility of the hardware/execution layer.
-    pub fn validate(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), BenchmarkError> {
-        validate_identifier(
-            self.id.as_str(),
-            "experiment ID",
-            MAX_EXPERIMENT_ID_LENGTH,
-        )?;
+    pub fn validate(&self, limits: &BenchmarkLimits) -> Result<(), BenchmarkError> {
+        validate_identifier(self.id.as_str(), "experiment ID", MAX_EXPERIMENT_ID_LENGTH)?;
 
         validate_identifier(
             self.benchmark_id.as_str(),
@@ -1027,18 +977,11 @@ impl Experiment {
 
         validate_circuit_ordinals(&self.circuits)?;
 
-        validate_workload_references(
-            &self.circuits,
-            self.workload.ids(),
-        )?;
+        validate_workload_references(&self.circuits, self.workload.ids())?;
 
         validate_unique_circuit_ids(&self.circuits)?;
 
-        validate_against_limits(
-            self,
-            limits,
-            total_shots,
-        )?;
+        validate_against_limits(self, limits, total_shots)?;
 
         Ok(())
     }
@@ -1046,10 +989,7 @@ impl Experiment {
     /// Returns a validated immutable experiment.
     ///
     /// This does not execute the experiment.
-    pub fn validate_and_freeze(
-        mut self,
-        limits: &BenchmarkLimits,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn validate_and_freeze(mut self, limits: &BenchmarkLimits) -> Result<Self, BenchmarkError> {
         self.validate(limits)?;
 
         self.state = ExperimentState::Validated;
@@ -1063,8 +1003,7 @@ impl Experiment {
     pub fn mark_running(mut self) -> Result<Self, BenchmarkError> {
         if !self.state.can_start() {
             return Err(BenchmarkError::InvalidExperiment(
-                "experiment cannot transition to running from its current state"
-                    .to_owned(),
+                "experiment cannot transition to running from its current state".to_owned(),
             ));
         }
 
@@ -1077,8 +1016,7 @@ impl Experiment {
     pub fn mark_completed(mut self) -> Result<Self, BenchmarkError> {
         if self.state != ExperimentState::Running {
             return Err(BenchmarkError::InvalidExperiment(
-                "only a running experiment can be marked completed"
-                    .to_owned(),
+                "only a running experiment can be marked completed".to_owned(),
             ));
         }
 
@@ -1091,8 +1029,7 @@ impl Experiment {
     pub fn mark_cancelled(mut self) -> Result<Self, BenchmarkError> {
         if !self.state.has_started() || self.state.is_terminal() {
             return Err(BenchmarkError::InvalidExperiment(
-                "experiment cannot transition to cancelled from its current state"
-                    .to_owned(),
+                "experiment cannot transition to cancelled from its current state".to_owned(),
             ));
         }
 
@@ -1105,8 +1042,7 @@ impl Experiment {
     pub fn mark_failed(mut self) -> Result<Self, BenchmarkError> {
         if !self.state.has_started() || self.state.is_terminal() {
             return Err(BenchmarkError::InvalidExperiment(
-                "experiment cannot transition to failed from its current state"
-                    .to_owned(),
+                "experiment cannot transition to failed from its current state".to_owned(),
             ));
         }
 
@@ -1116,13 +1052,10 @@ impl Experiment {
     }
 
     /// Returns a copy marked as partially completed.
-    pub fn mark_partially_completed(
-        mut self,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn mark_partially_completed(mut self) -> Result<Self, BenchmarkError> {
         if self.state != ExperimentState::Running {
             return Err(BenchmarkError::InvalidExperiment(
-                "only a running experiment can be marked partially completed"
-                    .to_owned(),
+                "only a running experiment can be marked partially completed".to_owned(),
             ));
         }
 
@@ -1187,18 +1120,12 @@ impl ExperimentBuilder {
         }
     }
 
-    pub fn id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn id(mut self, value: impl Into<String>) -> Result<Self, BenchmarkError> {
         self.id = Some(ExperimentId::new(value)?);
         Ok(self)
     }
 
-    pub fn benchmark(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn benchmark(mut self, value: impl Into<String>) -> Result<Self, BenchmarkError> {
         self.benchmark_id = Some(BenchmarkId::new(value)?);
         Ok(self)
     }
@@ -1213,10 +1140,7 @@ impl ExperimentBuilder {
         self
     }
 
-    pub fn execution(
-        mut self,
-        execution: ExperimentExecutionPolicy,
-    ) -> Self {
+    pub fn execution(mut self, execution: ExperimentExecutionPolicy) -> Self {
         self.execution = Some(execution);
         self
     }
@@ -1232,10 +1156,7 @@ impl ExperimentBuilder {
     }
 
     /// Adds a concrete circuit.
-    pub fn add_circuit(
-        mut self,
-        circuit: ExperimentCircuit,
-    ) -> Result<Self, BenchmarkError> {
+    pub fn add_circuit(mut self, circuit: ExperimentCircuit) -> Result<Self, BenchmarkError> {
         if self.circuits.len() >= MAX_EXPERIMENT_CIRCUITS {
             return Err(BenchmarkError::InvalidExperiment(
                 "experiment contains too many circuits".to_owned(),
@@ -1249,10 +1170,7 @@ impl ExperimentBuilder {
 
     /// Adds multiple circuits while checking the structural limit before
     /// extending the vector.
-    pub fn add_circuits<I>(
-        mut self,
-        circuits: I,
-    ) -> Result<Self, BenchmarkError>
+    pub fn add_circuits<I>(mut self, circuits: I) -> Result<Self, BenchmarkError>
     where
         I: IntoIterator<Item = ExperimentCircuit>,
     {
@@ -1269,33 +1187,23 @@ impl ExperimentBuilder {
     /// `BenchmarkLimits` instance.
     pub fn build(self) -> Result<Experiment, BenchmarkError> {
         let id = self.id.ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "experiment ID is required".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("experiment ID is required".to_owned())
         })?;
 
         let benchmark_id = self.benchmark_id.ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "benchmark ID is required".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("benchmark ID is required".to_owned())
         })?;
 
         let config = self.config.ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "benchmark configuration is required".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("benchmark configuration is required".to_owned())
         })?;
 
         let workload = self.workload.ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "benchmark workload is required".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("benchmark workload is required".to_owned())
         })?;
 
         let execution = self.execution.ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "execution policy is required".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("execution policy is required".to_owned())
         })?;
 
         let experiment = Experiment {
@@ -1337,10 +1245,7 @@ impl ExperimentBuilder {
 
         validate_circuit_ordinals(&experiment.circuits)?;
         validate_unique_circuit_ids(&experiment.circuits)?;
-        validate_workload_references(
-            &experiment.circuits,
-            experiment.workload.ids(),
-        )?;
+        validate_workload_references(&experiment.circuits, experiment.workload.ids())?;
 
         let total_shots = experiment.total_shots()?;
 
@@ -1492,9 +1397,7 @@ fn validate_bounded_map(
             )));
         }
 
-        if key.chars().any(char::is_control)
-            || value.chars().any(char::is_control)
-        {
+        if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
             return Err(BenchmarkError::InvalidExperiment(format!(
                 "{} contains control characters",
                 field
@@ -1505,9 +1408,7 @@ fn validate_bounded_map(
     Ok(())
 }
 
-fn validate_circuit_ordinals(
-    circuits: &[ExperimentCircuit],
-) -> Result<(), BenchmarkError> {
+fn validate_circuit_ordinals(circuits: &[ExperimentCircuit]) -> Result<(), BenchmarkError> {
     let mut expected = 1usize;
 
     for circuit in circuits {
@@ -1520,18 +1421,14 @@ fn validate_circuit_ordinals(
         }
 
         expected = expected.checked_add(1).ok_or_else(|| {
-            BenchmarkError::InvalidExperiment(
-                "circuit ordinal overflow".to_owned(),
-            )
+            BenchmarkError::InvalidExperiment("circuit ordinal overflow".to_owned())
         })?;
     }
 
     Ok(())
 }
 
-fn validate_unique_circuit_ids(
-    circuits: &[ExperimentCircuit],
-) -> Result<(), BenchmarkError> {
+fn validate_unique_circuit_ids(circuits: &[ExperimentCircuit]) -> Result<(), BenchmarkError> {
     let mut ids = BTreeMap::<String, usize>::new();
 
     for circuit in circuits {
@@ -1543,8 +1440,7 @@ fn validate_unique_circuit_ids(
          */
         let id = circuit.circuit.id().to_string();
 
-        if let Some(previous_ordinal) = ids.insert(id.clone(), circuit.ordinal)
-        {
+        if let Some(previous_ordinal) = ids.insert(id.clone(), circuit.ordinal) {
             return Err(BenchmarkError::InvalidExperiment(format!(
                 "duplicate benchmark circuit ID '{}' at ordinals {} and {}",
                 id, previous_ordinal, circuit.ordinal
@@ -1590,8 +1486,7 @@ fn validate_against_limits(
 
     if !limits.allows_circuits(experiment.circuits.len()) {
         return Err(BenchmarkError::InvalidExperiment(
-            "experiment exceeds configured benchmark circuit limit"
-                .to_owned(),
+            "experiment exceeds configured benchmark circuit limit".to_owned(),
         ));
     }
 
@@ -1651,8 +1546,7 @@ mod tests {
 
     #[test]
     fn execution_policy_rejects_zero_parallelism() {
-        let policy = ExperimentExecutionPolicy::new(100)
-            .expect("valid initial policy");
+        let policy = ExperimentExecutionPolicy::new(100).expect("valid initial policy");
 
         let result = policy.with_max_parallelism(0);
 
@@ -1678,10 +1572,7 @@ mod tests {
 
     #[test]
     fn failure_policy_default_is_fail_fast() {
-        assert_eq!(
-            FailurePolicy::default(),
-            FailurePolicy::FailFast
-        );
+        assert_eq!(FailurePolicy::default(), FailurePolicy::FailFast);
     }
 
     #[test]
@@ -1699,10 +1590,7 @@ mod tests {
             .with_tag("backend", "simulator")
             .expect("valid tag");
 
-        assert_eq!(
-            metadata.tags.get("backend"),
-            Some(&"simulator".to_owned())
-        );
+        assert_eq!(metadata.tags.get("backend"), Some(&"simulator".to_owned()));
     }
 
     #[test]
@@ -1737,8 +1625,7 @@ mod tests {
 
     #[test]
     fn identifier_display_is_stable() {
-        let id =
-            ExperimentId::new("qv-20q-seed42").expect("valid identifier");
+        let id = ExperimentId::new("qv-20q-seed42").expect("valid identifier");
 
         assert_eq!(id.to_string(), "qv-20q-seed42");
         assert_eq!(id.as_str(), "qv-20q-seed42");

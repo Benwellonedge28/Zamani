@@ -9,28 +9,30 @@
 //!
 //! Architectural role:
 //!
-//!     Health answers:
+//! ```text
+//! Health answers:
 //!
-//!         "What is the current operational condition of a resource or
-//!          execution capability?"
+//!     "What is the current operational condition of a resource or
+//!      execution capability?"
 //!
-//!     Health does NOT answer:
+//! Health does NOT answer:
 //!
-//!         "How severe is an incident?"
-//!         "What caused the condition?"
-//!         "What recovery action should be performed?"
-//!         "How confident are we in the observation?"
+//!     "How severe is an incident?"
+//!     "What caused the condition?"
+//!     "What recovery action should be performed?"
+//!     "How confident are we in the observation?"
 //!
-//!     Those concerns belong to:
+//! Those concerns belong to:
 //!
-//!         model/severity.rs
-//!         model/fault.rs
-//!         model/incident.rs
-//!         model/confidence.rs
-//!         diagnosis/
-//!         policy/
-//!         planning/
-//!         recovery/
+//!     model/severity.rs
+//!     model/fault.rs
+//!     model/incident.rs
+//!     model/confidence.rs
+//!     diagnosis/
+//!     policy/
+//!     planning/
+//!     recovery/
+//! ```
 //!
 //! # Ownership
 //!

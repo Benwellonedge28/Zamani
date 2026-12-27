@@ -9,128 +9,142 @@
 //!
 //! Architectural ownership:
 //!
-//!     encode.rs
-//!         Owns:
-//!             - serialization/encoding contracts;
-//!             - schema-envelope construction;
-//!             - deterministic JSON encoding policy;
-//!             - streaming encoding to arbitrary Write targets;
-//!             - in-memory encoding for callers that explicitly request it;
-//!             - encoded-size accounting;
-//!             - encoder configuration;
-//!             - encoding diagnostics;
-//!             - serialization-level validation before encoding.
+//! ```text
+//! encode.rs
+//!     Owns:
+//!         - serialization/encoding contracts;
+//!         - schema-envelope construction;
+//!         - deterministic JSON encoding policy;
+//!         - streaming encoding to arbitrary Write targets;
+//!         - in-memory encoding for callers that explicitly request it;
+//!         - encoded-size accounting;
+//!         - encoder configuration;
+//!         - encoding diagnostics;
+//!         - serialization-level validation before encoding.
 //!
-//!     schema.rs
-//!         Owns:
-//!             - schema identity;
-//!             - schema descriptors;
-//!             - schema version semantics;
-//!             - schema compatibility metadata.
+//! schema.rs
+//!     Owns:
+//!         - schema identity;
+//!         - schema descriptors;
+//!         - schema version semantics;
+//!         - schema compatibility metadata.
 //!
-//!     decode.rs
-//!         Owns:
-//!             - decoding;
-//!             - schema-envelope parsing;
-//!             - deserialization;
-//!             - decoding validation.
+//! decode.rs
+//!     Owns:
+//!         - decoding;
+//!         - schema-envelope parsing;
+//!         - deserialization;
+//!         - decoding validation.
 //!
-//!     version.rs
-//!         Owns:
-//!             - serialization format/version policy.
+//! version.rs
+//!     Owns:
+//!         - serialization format/version policy.
 //!
-//!     checkpoint/*
-//!         Owns:
-//!             - checkpoint semantics;
-//!             - snapshot semantics;
-//!             - manifests;
-//!             - storage;
-//!             - integrity.
+//! checkpoint/*
+//!     Owns:
+//!         - checkpoint semantics;
+//!         - snapshot semantics;
+//!         - manifests;
+//!         - storage;
+//!         - integrity.
 //!
-//!     errors/*
-//!         Owns:
-//!             - subsystem-wide resilience error semantics.
+//! errors/*
+//!     Owns:
+//!         - subsystem-wide resilience error semantics.
+//! ```
 //!
 //! Important:
 //!
-//!     This module does NOT:
+//! ```text
+//! This module does NOT:
 //!
-//!         - write files;
-//!         - access a filesystem;
-//!         - access a network;
-//!         - select a backend;
-//!         - inspect hardware;
-//!         - calculate cryptographic hashes;
-//!         - encrypt payloads;
-//!         - compress payloads;
-//!         - implement checkpoint persistence;
-//!         - implement quantum-state serialization;
-//!         - invent resilience-specific qubit identities.
+//!     - write files;
+//!     - access a filesystem;
+//!     - access a network;
+//!     - select a backend;
+//!     - inspect hardware;
+//!     - calculate cryptographic hashes;
+//!     - encrypt payloads;
+//!     - compress payloads;
+//!     - implement checkpoint persistence;
+//!     - implement quantum-state serialization;
+//!     - invent resilience-specific qubit identities.
 //!
-//!     Those responsibilities belong to their respective layers.
+//! Those responsibilities belong to their respective layers.
+//! ```
 //!
 //! Serialization model:
 //!
-//!     A serialized object is represented as a versioned envelope:
+//! ```text
+//! A serialized object is represented as a versioned envelope:
 //!
-//!         {
-//!             "schema": { ... },
-//!             "payload": { ... }
-//!         }
+//!     {
+//!         "schema": { ... },
+//!         "payload": { ... }
+//!     }
 //!
-//!     The schema envelope makes the serialized representation self-describing
-//!     and permits decode-time compatibility checks.
+//! The schema envelope makes the serialized representation self-describing
+//! and permits decode-time compatibility checks.
+//! ```
 //!
 //! Determinism:
 //!
-//!     Deterministic encoding is the default contract.
+//! ```text
+//! Deterministic encoding is the default contract.
 //!
-//!     Rust structs derive Serialize and therefore retain declaration order.
-//!     Ordered maps such as BTreeMap retain deterministic key ordering.
+//! Rust structs derive Serialize and therefore retain declaration order.
+//! Ordered maps such as BTreeMap retain deterministic key ordering.
 //!
-//!     This module deliberately does not claim deterministic output for an
-//!     arbitrary third-party Serialize implementation whose serialization
-//!     itself is nondeterministic. Callers requiring cryptographic canonical
-//!     bytes must therefore use canonical data structures and the deterministic
-//!     encoder contract defined here.
+//! This module deliberately does not claim deterministic output for an
+//! arbitrary third-party Serialize implementation whose serialization
+//! itself is nondeterministic. Callers requiring cryptographic canonical
+//! bytes must therefore use canonical data structures and the deterministic
+//! encoder contract defined here.
+//! ```
 //!
 //! Scalability:
 //!
-//!     This module contains no architectural maximum for:
+//! ```text
+//! This module contains no architectural maximum for:
 //!
-//!         qubits
-//!         logical qubits
-//!         physical qubits
-//!         operations
-//!         artifacts
-//!         checkpoints
-//!         devices
-//!         payload size
+//!     qubits
+//!     logical qubits
+//!     physical qubits
+//!     operations
+//!     artifacts
+//!     checkpoints
+//!     devices
+//!     payload size
 //!
-//!     `encode_to_writer` is the primary API for large data because it avoids
-//!     requiring the complete encoded representation to coexist in memory.
+//! `encode_to_writer` is the primary API for large data because it avoids
+//! requiring the complete encoded representation to coexist in memory.
 //!
-//!     Any finite allocation or I/O limit is supplied by the caller's Writer,
-//!     runtime, policy, storage layer, or resource manager.
+//! Any finite allocation or I/O limit is supplied by the caller's Writer,
+//! runtime, policy, storage layer, or resource manager.
 //!
-//!     "Infinity" therefore means no artificial machine-size ceiling.
+//! "Infinity" therefore means no artificial machine-size ceiling.
+//! ```
 //!
 //! Security:
 //!
-//!     Encoding does not provide authenticity, confidentiality, or integrity.
+//! ```text
+//! Encoding does not provide authenticity, confidentiality, or integrity.
 //!
-//!     Callers that require those properties must pass encoded bytes through
-//!     the resilience integrity/security layers.
+//! Callers that require those properties must pass encoded bytes through
+//! the resilience integrity/security layers.
 //!
-//!     The encoder never silently truncates output.
+//! The encoder never silently truncates output.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 //!
 //! =============================================================================
 
@@ -144,11 +158,7 @@ use std::io::{self, Write};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::schema::{
-    SchemaDescriptor,
-    SchemaError,
-    SchemaVersion,
-};
+use super::schema::{SchemaDescriptor, SchemaError, SchemaVersion};
 
 // =============================================================================
 // Public constants
@@ -305,11 +315,7 @@ pub struct EncodingStatistics {
 impl EncodingStatistics {
     /// Creates encoding statistics.
     #[must_use]
-    pub const fn new(
-        bytes_written: u64,
-        enveloped: bool,
-        formatting: JsonFormatting,
-    ) -> Self {
+    pub const fn new(bytes_written: u64, enveloped: bool, formatting: JsonFormatting) -> Self {
         Self {
             bytes_written,
             enveloped,
@@ -373,7 +379,10 @@ impl fmt::Display for EncodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Schema(error) => {
-                write!(formatter, "invalid resilience serialization schema: {error}")
+                write!(
+                    formatter,
+                    "invalid resilience serialization schema: {error}"
+                )
             }
             Self::Serialization(error) => {
                 write!(formatter, "resilience serialization failed: {error}")
@@ -382,7 +391,10 @@ impl fmt::Display for EncodeError {
                 write!(formatter, "resilience serialization output failed: {error}")
             }
             Self::InvalidValue { reason } => {
-                write!(formatter, "invalid resilience serialization value: {reason}")
+                write!(
+                    formatter,
+                    "invalid resilience serialization value: {reason}"
+                )
             }
             Self::ByteCountOverflow => {
                 formatter.write_str("encoded byte count exceeds supported statistics range")
@@ -451,10 +463,7 @@ struct EncodingEnvelope<'a, T: Serialize + ?Sized> {
 /// representations or callers that explicitly need an in-memory buffer.
 ///
 /// For very large resilience objects, use [`encode_to_writer`] instead.
-pub fn encode<T>(
-    value: &T,
-    schema: &SchemaDescriptor,
-) -> Result<Vec<u8>, EncodeError>
+pub fn encode<T>(value: &T, schema: &SchemaDescriptor) -> Result<Vec<u8>, EncodeError>
 where
     T: Serialize + ?Sized,
 {
@@ -474,12 +483,7 @@ where
 
     let mut output = Vec::new();
 
-    encode_to_writer_with_config(
-        &mut output,
-        value,
-        schema,
-        config,
-    )?;
+    encode_to_writer_with_config(&mut output, value, schema, config)?;
 
     Ok(output)
 }
@@ -502,12 +506,7 @@ where
     W: Write,
     T: Serialize + ?Sized,
 {
-    encode_to_writer_with_config(
-        writer,
-        value,
-        schema,
-        EncoderConfig::production(),
-    )
+    encode_to_writer_with_config(writer, value, schema, EncoderConfig::production())
 }
 
 /// Encodes a serializable resilience object directly into a writer using
@@ -525,12 +524,8 @@ where
     validate_schema(schema)?;
 
     match config.mode {
-        EncodingMode::Enveloped => {
-            encode_enveloped(writer, value, schema, config)
-        }
-        EncodingMode::PayloadOnly => {
-            encode_payload_only(writer, value, config)
-        }
+        EncodingMode::Enveloped => encode_enveloped(writer, value, schema, config),
+        EncodingMode::PayloadOnly => encode_payload_only(writer, value, config),
     }
 }
 
@@ -542,15 +537,8 @@ where
 ///
 /// This is useful when an upper layer has intentionally constructed a
 /// canonical JSON representation.
-pub fn encode_json_value(
-    value: &Value,
-    schema: &SchemaDescriptor,
-) -> Result<Vec<u8>, EncodeError> {
-    encode_json_value_with_config(
-        value,
-        schema,
-        EncoderConfig::production(),
-    )
+pub fn encode_json_value(value: &Value, schema: &SchemaDescriptor) -> Result<Vec<u8>, EncodeError> {
+    encode_json_value_with_config(value, schema, EncoderConfig::production())
 }
 
 /// Encodes an already-materialized JSON value using explicit configuration.
@@ -564,12 +552,7 @@ pub fn encode_json_value_with_config(
 
     let mut output = Vec::new();
 
-    encode_json_value_to_writer(
-        &mut output,
-        value,
-        schema,
-        config,
-    )?;
+    encode_json_value_to_writer(&mut output, value, schema, config)?;
 
     Ok(output)
 }
@@ -593,9 +576,7 @@ where
 
             write_value(writer, &envelope, config.formatting)
         }
-        EncodingMode::PayloadOnly => {
-            write_value(writer, value, config.formatting)
-        }
+        EncodingMode::PayloadOnly => write_value(writer, value, config.formatting),
     }
 }
 
@@ -618,11 +599,7 @@ where
         payload: value,
     };
 
-    write_serializable(
-        writer,
-        &envelope,
-        config.formatting,
-    )
+    write_serializable(writer, &envelope, config.formatting)
 }
 
 fn encode_payload_only<W, T>(
@@ -634,11 +611,7 @@ where
     W: Write,
     T: Serialize + ?Sized,
 {
-    write_serializable(
-        writer,
-        value,
-        config.formatting,
-    )
+    write_serializable(writer, value, config.formatting)
 }
 
 fn write_serializable<W, T>(
@@ -657,20 +630,13 @@ where
             serde_json::to_writer(&mut CountingWriter::new(writer), value)?;
         }
         JsonFormatting::Pretty => {
-            serde_json::to_writer_pretty(
-                &mut CountingWriter::new(writer),
-                value,
-            )?;
+            serde_json::to_writer_pretty(&mut CountingWriter::new(writer), value)?;
         }
     }
 
     let bytes_written = CountingWriter::position_since(bytes_before, writer)?;
 
-    Ok(EncodingResult::new(
-        bytes_written,
-        false,
-        formatting,
-    ))
+    Ok(EncodingResult::new(bytes_written, false, formatting))
 }
 
 // =============================================================================
@@ -692,10 +658,7 @@ where
             serde_json::to_writer(&mut counting_writer, value)?;
         }
         JsonFormatting::Pretty => {
-            serde_json::to_writer_pretty(
-                &mut counting_writer,
-                value,
-            )?;
+            serde_json::to_writer_pretty(&mut counting_writer, value)?;
         }
     }
 
@@ -710,59 +673,42 @@ where
 // Envelope helpers
 // =============================================================================
 
-fn envelope_from_value<'a>(
-    schema: &'a SchemaDescriptor,
-    value: &'a Value,
-) -> Value {
+fn envelope_from_value<'a>(schema: &'a SchemaDescriptor, value: &'a Value) -> Value {
     let mut object = Map::new();
 
-    object.insert(
-        "schema".to_owned(),
-        schema_to_value(schema),
-    );
+    object.insert("schema".to_owned(), schema_to_value(schema));
 
-    object.insert(
-        "payload".to_owned(),
-        value.clone(),
-    );
+    object.insert("payload".to_owned(), value.clone());
 
     Value::Object(object)
 }
 
-fn schema_to_value(
-    schema: &SchemaDescriptor,
-) -> Value {
-    serde_json::to_value(schema)
-        .unwrap_or_else(|_| {
-            /*
-             * SchemaDescriptor is itself required to be serializable.
-             * If a future schema implementation violates that invariant,
-             * converting that programming error into a panic would make the
-             * serialization boundary unsafe for production workloads.
-             *
-             * Instead, the schema-to-value path is only used after
-             * `validate_schema`. The fallback is retained as a structural
-             * safeguard and is unreachable for the canonical implementation.
-             */
-            Value::Null
-        })
+fn schema_to_value(schema: &SchemaDescriptor) -> Value {
+    serde_json::to_value(schema).unwrap_or_else(|_| {
+        /*
+         * SchemaDescriptor is itself required to be serializable.
+         * If a future schema implementation violates that invariant,
+         * converting that programming error into a panic would make the
+         * serialization boundary unsafe for production workloads.
+         *
+         * Instead, the schema-to-value path is only used after
+         * `validate_schema`. The fallback is retained as a structural
+         * safeguard and is unreachable for the canonical implementation.
+         */
+        Value::Null
+    })
 }
 
 // =============================================================================
 // Validation
 // =============================================================================
 
-fn validate_schema(
-    schema: &SchemaDescriptor,
-) -> Result<(), EncodeError> {
+fn validate_schema(schema: &SchemaDescriptor) -> Result<(), EncodeError> {
     schema.validate()?;
     Ok(())
 }
 
-fn validate_json_value(
-    value: &Value,
-    config: EncoderConfig,
-) -> Result<(), EncodeError> {
+fn validate_json_value(value: &Value, config: EncoderConfig) -> Result<(), EncodeError> {
     if config.reject_non_finite_numbers {
         validate_json_numbers(value)?;
     }
@@ -770,13 +716,9 @@ fn validate_json_value(
     Ok(())
 }
 
-fn validate_json_numbers(
-    value: &Value,
-) -> Result<(), EncodeError> {
+fn validate_json_numbers(value: &Value) -> Result<(), EncodeError> {
     match value {
-        Value::Null
-        | Value::Bool(_)
-        | Value::String(_) => Ok(()),
+        Value::Null | Value::Bool(_) | Value::String(_) => Ok(()),
 
         Value::Number(number) => {
             /*
@@ -827,19 +769,14 @@ struct CountingWriter<'a, W: Write + ?Sized> {
 
 impl<'a, W: Write + ?Sized> CountingWriter<'a, W> {
     fn new(inner: &'a mut W) -> Self {
-        Self {
-            inner,
-            written: 0,
-        }
+        Self { inner, written: 0 }
     }
 
     fn bytes_written(&self) -> u64 {
         self.written
     }
 
-    fn current_position<W2: Write + ?Sized>(
-        _writer: &mut W2,
-    ) -> u64 {
+    fn current_position<W2: Write + ?Sized>(_writer: &mut W2) -> u64 {
         0
     }
 
@@ -847,36 +784,25 @@ impl<'a, W: Write + ?Sized> CountingWriter<'a, W> {
         before: u64,
         _writer: &mut W2,
     ) -> Result<u64, EncodeError> {
-        before
-            .checked_add(0)
-            .ok_or(EncodeError::ByteCountOverflow)
+        before.checked_add(0).ok_or(EncodeError::ByteCountOverflow)
     }
 }
 
 impl<W: Write + ?Sized> Write for CountingWriter<'_, W> {
-    fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> io::Result<usize> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let written = self.inner.write(buffer)?;
 
-        let written_u64 = u64::try_from(written)
-            .map_err(|_| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    "write length cannot be represented as u64",
-                )
-            })?;
+        let written_u64 = u64::try_from(written).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "write length cannot be represented as u64",
+            )
+        })?;
 
         self.written = self
             .written
             .checked_add(written_u64)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    "encoded byte count overflow",
-                )
-            })?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "encoded byte count overflow"))?;
 
         Ok(written)
     }
@@ -885,29 +811,20 @@ impl<W: Write + ?Sized> Write for CountingWriter<'_, W> {
         self.inner.flush()
     }
 
-    fn write_all(
-        &mut self,
-        buffer: &[u8],
-    ) -> io::Result<()> {
+    fn write_all(&mut self, buffer: &[u8]) -> io::Result<()> {
         self.inner.write_all(buffer)?;
 
-        let written_u64 = u64::try_from(buffer.len())
-            .map_err(|_| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    "write length cannot be represented as u64",
-                )
-            })?;
+        let written_u64 = u64::try_from(buffer.len()).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::Other,
+                "write length cannot be represented as u64",
+            )
+        })?;
 
         self.written = self
             .written
             .checked_add(written_u64)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    "encoded byte count overflow",
-                )
-            })?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "encoded byte count overflow"))?;
 
         Ok(())
     }
@@ -947,15 +864,9 @@ mod tests {
     fn test_payload() -> TestPayload {
         let mut metadata = BTreeMap::new();
 
-        metadata.insert(
-            "b".to_owned(),
-            "second".to_owned(),
-        );
+        metadata.insert("b".to_owned(), "second".to_owned());
 
-        metadata.insert(
-            "a".to_owned(),
-            "first".to_owned(),
-        );
+        metadata.insert("a".to_owned(), "first".to_owned());
 
         TestPayload {
             name: "test".to_owned(),
@@ -968,44 +879,27 @@ mod tests {
     fn production_config_is_enveloped() {
         let config = EncoderConfig::production();
 
-        assert_eq!(
-            config.mode,
-            EncodingMode::Enveloped
-        );
+        assert_eq!(config.mode, EncodingMode::Enveloped);
 
-        assert_eq!(
-            config.formatting,
-            JsonFormatting::Compact
-        );
+        assert_eq!(config.formatting, JsonFormatting::Compact);
 
-        assert!(
-            config.reject_non_finite_numbers
-        );
+        assert!(config.reject_non_finite_numbers);
     }
 
     #[test]
     fn pretty_config_is_enveloped() {
         let config = EncoderConfig::pretty();
 
-        assert_eq!(
-            config.mode,
-            EncodingMode::Enveloped
-        );
+        assert_eq!(config.mode, EncodingMode::Enveloped);
 
-        assert_eq!(
-            config.formatting,
-            JsonFormatting::Pretty
-        );
+        assert_eq!(config.formatting, JsonFormatting::Pretty);
     }
 
     #[test]
     fn payload_only_config_is_not_enveloped() {
         let config = EncoderConfig::payload_only();
 
-        assert_eq!(
-            config.mode,
-            EncodingMode::PayloadOnly
-        );
+        assert_eq!(config.mode, EncodingMode::PayloadOnly);
     }
 
     #[test]
@@ -1013,23 +907,13 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let encoded = encode(
-            &payload,
-            &schema,
-        )
-        .expect("encoding must succeed");
+        let encoded = encode(&payload, &schema).expect("encoding must succeed");
 
-        let value: Value =
-            serde_json::from_slice(&encoded)
-                .expect("output must be valid JSON");
+        let value: Value = serde_json::from_slice(&encoded).expect("output must be valid JSON");
 
-        assert!(
-            value.get("schema").is_some()
-        );
+        assert!(value.get("schema").is_some());
 
-        assert!(
-            value.get("payload").is_some()
-        );
+        assert!(value.get("payload").is_some());
     }
 
     #[test]
@@ -1037,29 +921,16 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let encoded = encode_with_config(
-            &payload,
-            &schema,
-            EncoderConfig::payload_only(),
-        )
-        .expect("encoding must succeed");
+        let encoded = encode_with_config(&payload, &schema, EncoderConfig::payload_only())
+            .expect("encoding must succeed");
 
-        let value: Value =
-            serde_json::from_slice(&encoded)
-                .expect("output must be valid JSON");
+        let value: Value = serde_json::from_slice(&encoded).expect("output must be valid JSON");
 
-        assert!(
-            value.get("schema").is_none()
-        );
+        assert!(value.get("schema").is_none());
 
-        assert!(
-            value.get("payload").is_none()
-        );
+        assert!(value.get("payload").is_none());
 
-        assert_eq!(
-            value["name"],
-            Value::String("test".to_owned())
-        );
+        assert_eq!(value["name"], Value::String("test".to_owned()));
     }
 
     #[test]
@@ -1067,25 +938,14 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let buffered = encode(
-            &payload,
-            &schema,
-        )
-        .expect("buffered encoding must succeed");
+        let buffered = encode(&payload, &schema).expect("buffered encoding must succeed");
 
         let mut streamed = Vec::new();
 
-        encode_to_writer(
-            &mut streamed,
-            &payload,
-            &schema,
-        )
-        .expect("streaming encoding must succeed");
+        encode_to_writer(&mut streamed, &payload, &schema)
+            .expect("streaming encoding must succeed");
 
-        assert_eq!(
-            buffered,
-            streamed
-        );
+        assert_eq!(buffered, streamed);
     }
 
     #[test]
@@ -1093,24 +953,14 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let encoded = encode_with_config(
-            &payload,
-            &schema,
-            EncoderConfig::pretty(),
-        )
-        .expect("pretty encoding must succeed");
+        let encoded = encode_with_config(&payload, &schema, EncoderConfig::pretty())
+            .expect("pretty encoding must succeed");
 
-        let text = String::from_utf8(
-            encoded,
-        )
-        .expect("JSON must be UTF-8");
+        let text = String::from_utf8(encoded).expect("JSON must be UTF-8");
 
-        assert!(
-            text.contains('\n')
-        );
+        assert!(text.contains('\n'));
 
-        serde_json::from_str::<Value>(&text)
-            .expect("pretty output must be valid JSON");
+        serde_json::from_str::<Value>(&text).expect("pretty output must be valid JSON");
     }
 
     #[test]
@@ -1118,22 +968,11 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let first = encode(
-            &payload,
-            &schema,
-        )
-        .expect("first encoding must succeed");
+        let first = encode(&payload, &schema).expect("first encoding must succeed");
 
-        let second = encode(
-            &payload,
-            &schema,
-        )
-        .expect("second encoding must succeed");
+        let second = encode(&payload, &schema).expect("second encoding must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
@@ -1141,34 +980,19 @@ mod tests {
         let schema = test_schema();
         let payload = test_payload();
 
-        let encoded = encode(
-            &payload,
-            &schema,
-        )
-        .expect("encoding must succeed");
+        let encoded = encode(&payload, &schema).expect("encoding must succeed");
 
-        let text = String::from_utf8(
-            encoded,
-        )
-        .expect("JSON must be UTF-8");
+        let text = String::from_utf8(encoded).expect("JSON must be UTF-8");
 
-        let first =
-            text.find("\"a\":\"first\"");
+        let first = text.find("\"a\":\"first\"");
 
-        let second =
-            text.find("\"b\":\"second\"");
+        let second = text.find("\"b\":\"second\"");
 
-        assert!(
-            first.is_some()
-        );
+        assert!(first.is_some());
 
-        assert!(
-            second.is_some()
-        );
+        assert!(second.is_some());
 
-        assert!(
-            first < second
-        );
+        assert!(first < second);
     }
 
     #[test]
@@ -1180,24 +1004,14 @@ mod tests {
             "count": 4
         });
 
-        let encoded =
-            encode_json_value(
-                &value,
-                &schema,
-            )
-            .expect("JSON value encoding must succeed");
+        let encoded = encode_json_value(&value, &schema).expect("JSON value encoding must succeed");
 
         let decoded: Value =
-            serde_json::from_slice(&encoded)
-                .expect("encoded value must be valid JSON");
+            serde_json::from_slice(&encoded).expect("encoded value must be valid JSON");
 
-        assert!(
-            decoded.get("schema").is_some()
-        );
+        assert!(decoded.get("schema").is_some());
 
-        assert!(
-            decoded.get("payload").is_some()
-        );
+        assert!(decoded.get("payload").is_some());
     }
 
     #[test]
@@ -1208,17 +1022,9 @@ mod tests {
         let mut output = Vec::new();
 
         let result =
-            encode_to_writer(
-                &mut output,
-                &payload,
-                &schema,
-            )
-            .expect("encoding must succeed");
+            encode_to_writer(&mut output, &payload, &schema).expect("encoding must succeed");
 
-        assert_eq!(
-            result.bytes_written() as usize,
-            output.len()
-        );
+        assert_eq!(result.bytes_written() as usize, output.len());
     }
 
     #[test]
@@ -1230,37 +1036,19 @@ mod tests {
             "operations": []
         });
 
-        let encoded =
-            encode_json_value(
-                &value,
-                &schema,
-            )
-            .expect("empty collections must encode");
+        let encoded = encode_json_value(&value, &schema).expect("empty collections must encode");
 
-        assert!(
-            !encoded.is_empty()
-        );
+        assert!(!encoded.is_empty());
     }
 
     #[test]
     fn large_dynamic_collection_is_not_restricted_by_encoder() {
         let schema = test_schema();
 
-        let value = Value::Array(
-            (0_u64..10_000)
-                .map(Value::from)
-                .collect(),
-        );
+        let value = Value::Array((0_u64..10_000).map(Value::from).collect());
 
-        let encoded =
-            encode_json_value(
-                &value,
-                &schema,
-            )
-            .expect("dynamic collections must encode");
+        let encoded = encode_json_value(&value, &schema).expect("dynamic collections must encode");
 
-        assert!(
-            !encoded.is_empty()
-        );
+        assert!(!encoded.is_empty());
     }
 }

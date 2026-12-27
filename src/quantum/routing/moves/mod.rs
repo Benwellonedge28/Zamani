@@ -73,7 +73,9 @@
 //!
 //! means:
 //!
-//!     "exchange the logical states occupying physical locations p0 and p1"
+//! ```text
+//! "exchange the logical states occupying physical locations p0 and p1"
+//! ```
 //!
 //! It does not mean that the target device necessarily has a native `SWAP`
 //! instruction.
@@ -389,6 +391,7 @@ pub mod swap;
 ///
 /// Bridge operations are capability-dependent. The implementation must never
 /// assume that a bridge is universally supported by quantum hardware.
+#[cfg(feature = "full")]
 pub mod bridge;
 
 /// Logical-state permutation produced by one or more movement operations.
@@ -396,6 +399,10 @@ pub mod bridge;
 /// This module provides the algebra needed to compose, invert, validate, and
 /// apply movement-induced permutations.
 pub mod permutation;
+
+/// Production-grade movement execution layer for the quantum routing subsystem.
+#[cfg(feature = "full")]
+pub mod router;
 
 // =============================================================================
 // Stable public re-exports
@@ -426,6 +433,7 @@ pub use bridge::BridgeMove;
 /// ```text
 /// crate::quantum::routing::moves::QubitPermutation
 /// ```
+#[cfg(feature = "full")]
 pub use permutation::QubitPermutation;
 
 // =============================================================================

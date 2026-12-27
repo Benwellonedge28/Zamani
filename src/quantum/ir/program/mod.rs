@@ -235,7 +235,7 @@
 //! New program-layer code MUST NOT use:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! The historical `qubits` spelling may exist as a compatibility alias at the
@@ -742,16 +742,19 @@
 ///
 /// Owns block identity, operation ordering within a block, arguments,
 /// successors and termination structure.
+#[cfg(feature = "full")]
 pub mod block;
 
 /// Quantum module / namespace representation.
 ///
 /// Owns reusable definitions, symbols and module-level program structure.
+#[cfg(feature = "full")]
 pub mod module;
 
 /// Canonical program operand representation.
 ///
 /// Owns references to semantic values/resources consumed by operations.
+#[cfg(feature = "full")]
 pub mod operand;
 
 /// Program-layer namespace for the canonical operation model.
@@ -759,23 +762,35 @@ pub mod operand;
 /// IMPORTANT:
 /// `program::operation::Operation` is a re-export of the canonical
 /// `quantum::ir::operation::Operation`; it is not a second operation type.
+#[cfg(feature = "full")]
 pub mod operation;
 
 /// Top-level universal quantum-program container.
 ///
 /// Owns program declarations, program structure, operation ownership and
 /// deterministic program-level relationships.
+#[cfg(feature = "full")]
 pub mod program;
 
 /// Structured region representation.
 ///
 /// Owns region structure and relationships between blocks.
+#[cfg(feature = "full")]
 pub mod region;
 
 /// Program result representation.
 ///
 /// Owns semantic values/results produced by program operations.
+#[cfg(feature = "full")]
 pub mod result;
+
+/// Production-grade representation of structured control-flow edges.
+#[cfg(feature = "full")]
+pub mod successor;
+
+/// Hardware-independent symbol identity, declaration, namespace, import/export, alias and
+/// lookup infrastructure for the canonical Zamani Quantum IR.
+pub mod symbol;
 
 // =============================================================================
 // Canonical operation compatibility exports
@@ -812,7 +827,8 @@ pub mod result;
 // IMPORTANT:
 // This is a re-export only. There is still exactly one OperationId type.
 
-pub use super::identity::{
+#[cfg(feature = "full")]
+pub use super::super::identity::{
     BlockId, ModuleId, OperationId, ParameterId, ProgramId, RegionId, SymbolId, ValueId,
 };
 
@@ -842,6 +858,7 @@ pub use super::qubit::{PhysicalQubitId, QubitId};
 //
 // The central type is `QuantumProgram`.
 
+#[cfg(feature = "full")]
 pub use self::program::QuantumProgram;
 
 // =============================================================================
@@ -852,7 +869,7 @@ pub use self::program::QuantumProgram;
 // architectural. They do not instantiate hardware, allocate quantum state,
 // or assume a fixed machine size.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
@@ -878,7 +895,7 @@ mod tests {
     fn canonical_operation_identity_is_shared() {
         let id = OperationId::new(0);
 
-        let _: super::super::identity::OperationId = id;
+        let _: super::super::super::identity::OperationId = id;
         let _: super::operation::OperationId = id;
 
         assert_eq!(id, OperationId::new(0));
@@ -888,7 +905,7 @@ mod tests {
     fn canonical_program_identity_is_shared() {
         let id = ProgramId::new(0);
 
-        let _: super::super::identity::ProgramId = id;
+        let _: super::super::super::identity::ProgramId = id;
 
         assert_eq!(id, ProgramId::new(0));
     }
@@ -897,7 +914,7 @@ mod tests {
     fn canonical_region_identity_is_shared() {
         let id = RegionId::new(0);
 
-        let _: super::super::identity::RegionId = id;
+        let _: super::super::super::identity::RegionId = id;
 
         assert_eq!(id, RegionId::new(0));
     }
@@ -906,7 +923,7 @@ mod tests {
     fn canonical_block_identity_is_shared() {
         let id = BlockId::new(0);
 
-        let _: super::super::identity::BlockId = id;
+        let _: super::super::super::identity::BlockId = id;
 
         assert_eq!(id, BlockId::new(0));
     }
@@ -915,7 +932,7 @@ mod tests {
     fn canonical_module_identity_is_shared() {
         let id = ModuleId::new(0);
 
-        let _: super::super::identity::ModuleId = id;
+        let _: super::super::super::identity::ModuleId = id;
 
         assert_eq!(id, ModuleId::new(0));
     }
@@ -924,7 +941,7 @@ mod tests {
     fn canonical_parameter_identity_is_shared() {
         let id = ParameterId::new(0);
 
-        let _: super::super::identity::ParameterId = id;
+        let _: super::super::super::identity::ParameterId = id;
 
         assert_eq!(id, ParameterId::new(0));
     }
@@ -933,7 +950,7 @@ mod tests {
     fn canonical_symbol_identity_is_shared() {
         let id = SymbolId::new(0);
 
-        let _: super::super::identity::SymbolId = id;
+        let _: super::super::super::identity::SymbolId = id;
 
         assert_eq!(id, SymbolId::new(0));
     }
@@ -942,7 +959,7 @@ mod tests {
     fn canonical_value_identity_is_shared() {
         let id = ValueId::new(0);
 
-        let _: super::super::identity::ValueId = id;
+        let _: super::super::super::identity::ValueId = id;
 
         assert_eq!(id, ValueId::new(0));
     }

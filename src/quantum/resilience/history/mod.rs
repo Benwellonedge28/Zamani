@@ -11,10 +11,17 @@
 #![forbid(unsafe_code)]
 
 /// Execution attempts and their outcomes.
+#[cfg(feature = "full")]
 pub mod execution;
 
 /// Persistent incident history.
+#[cfg(feature = "full")]
 pub mod incident;
 
 /// Recovery actions and their outcomes.
+#[cfg(feature = "full")]
 pub mod recovery;
+
+/// src/quantum/resilience/telemetry/exporter.rs.
+#[cfg(feature = "full")]
+pub mod exporter;

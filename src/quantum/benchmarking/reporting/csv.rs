@@ -295,9 +295,7 @@ impl CsvOptions {
     /// Validates the serialization limits.
     pub fn validate(&self) -> CsvResult<()> {
         if self.max_rows == 0 {
-            return Err(CsvError::InvalidLimit {
-                field: "max_rows",
-            });
+            return Err(CsvError::InvalidLimit { field: "max_rows" });
         }
 
         if self.max_field_bytes == 0 {
@@ -409,7 +407,10 @@ impl fmt::Display for CsvError {
                 )
             }
             Self::NonFiniteFloat { field } => {
-                write!(formatter, "non-finite floating-point value in CSV field: {field}")
+                write!(
+                    formatter,
+                    "non-finite floating-point value in CSV field: {field}"
+                )
             }
             Self::Serialization { message } => {
                 write!(formatter, "CSV serialization error: {message}")
@@ -508,10 +509,7 @@ impl<'a> CsvReport<'a> {
     }
 
     /// Creates a CSV serializer with explicit options.
-    pub fn with_options(
-        summary: &'a BenchmarkSummary,
-        options: CsvOptions,
-    ) -> CsvResult<Self> {
+    pub fn with_options(summary: &'a BenchmarkSummary, options: CsvOptions) -> CsvResult<Self> {
         options.validate()?;
         validate_summary_for_csv(summary, &options)?;
 
@@ -547,11 +545,7 @@ impl<'a> CsvReport<'a> {
 
         let header = complete_header();
 
-        write_row(
-            &mut output,
-            header.iter().copied(),
-            self.options,
-        )?;
+        write_row(&mut output, header.iter().copied(), self.options)?;
 
         write_summary_row(&mut output, self.summary, self.options)?;
 
@@ -564,12 +558,7 @@ impl<'a> CsvReport<'a> {
         }
 
         for recommendation in &self.summary.recommendations {
-            write_recommendation_row(
-                &mut output,
-                self.summary,
-                recommendation,
-                self.options,
-            )?;
+            write_recommendation_row(&mut output, self.summary, recommendation, self.options)?;
         }
 
         enforce_output_limit(&output, self.options.max_output_bytes)?;
@@ -599,10 +588,7 @@ pub fn to_csv_bytes(summary: &BenchmarkSummary) -> CsvResult<Vec<u8>> {
 }
 
 /// Convenience function with explicit serializer options.
-pub fn to_csv_with_options(
-    summary: &BenchmarkSummary,
-    options: CsvOptions,
-) -> CsvResult<String> {
+pub fn to_csv_with_options(summary: &BenchmarkSummary, options: CsvOptions) -> CsvResult<String> {
     CsvReport::with_options(summary, options)?.to_string()
 }
 
@@ -651,10 +637,7 @@ fn checked_row_count(summary: &BenchmarkSummary) -> CsvResult<usize> {
     Ok(count)
 }
 
-fn validate_summary_for_csv(
-    summary: &BenchmarkSummary,
-    options: &CsvOptions,
-) -> CsvResult<()> {
+fn validate_summary_for_csv(summary: &BenchmarkSummary, options: &CsvOptions) -> CsvResult<()> {
     let row_count = checked_row_count(summary)?;
 
     if row_count > options.max_rows {
@@ -688,11 +671,7 @@ fn validate_summary_for_csv(
         options.max_field_bytes,
     )?;
 
-    validate_text_field(
-        "headline",
-        &summary.headline,
-        options.max_field_bytes,
-    )?;
+    validate_text_field("headline", &summary.headline, options.max_field_bytes)?;
 
     validate_optional_text_field(
         "description",
@@ -711,20 +690,13 @@ fn validate_summary_for_csv(
     }
 
     for recommendation in &summary.recommendations {
-        validate_text_field(
-            "recommendation",
-            recommendation,
-            options.max_field_bytes,
-        )?;
+        validate_text_field("recommendation", recommendation, options.max_field_bytes)?;
     }
 
     Ok(())
 }
 
-fn validate_environment(
-    summary: &BenchmarkSummary,
-    options: &CsvOptions,
-) -> CsvResult<()> {
+fn validate_environment(summary: &BenchmarkSummary, options: &CsvOptions) -> CsvResult<()> {
     let environment = &summary.environment;
 
     validate_optional_text_field(
@@ -784,10 +756,7 @@ fn validate_environment(
     Ok(())
 }
 
-fn validate_metric(
-    metric: &SummaryMetric,
-    options: &CsvOptions,
-) -> CsvResult<()> {
+fn validate_metric(metric: &SummaryMetric, options: &CsvOptions) -> CsvResult<()> {
     validate_text_field("metric.id", &metric.id, options.max_field_bytes)?;
     validate_text_field("metric.name", &metric.name, options.max_field_bytes)?;
     validate_text_field("metric.unit", &metric.unit, options.max_field_bytes)?;
@@ -836,48 +805,25 @@ fn validate_metric(
     }
 
     if let Some(description) = &metric.description {
-        validate_text_field(
-            "metric.description",
-            description,
-            options.max_field_bytes,
-        )?;
+        validate_text_field("metric.description", description, options.max_field_bytes)?;
     }
 
     Ok(())
 }
 
-fn validate_finding(
-    finding: &SummaryFinding,
-    options: &CsvOptions,
-) -> CsvResult<()> {
-    validate_text_field(
-        "finding.code",
-        &finding.code,
-        options.max_field_bytes,
-    )?;
+fn validate_finding(finding: &SummaryFinding, options: &CsvOptions) -> CsvResult<()> {
+    validate_text_field("finding.code", &finding.code, options.max_field_bytes)?;
 
-    validate_text_field(
-        "finding.message",
-        &finding.message,
-        options.max_field_bytes,
-    )?;
+    validate_text_field("finding.message", &finding.message, options.max_field_bytes)?;
 
     if let Some(metric_id) = &finding.metric_id {
-        validate_text_field(
-            "finding.metric_id",
-            metric_id,
-            options.max_field_bytes,
-        )?;
+        validate_text_field("finding.metric_id", metric_id, options.max_field_bytes)?;
     }
 
     Ok(())
 }
 
-fn validate_text_field(
-    field: &'static str,
-    value: &str,
-    max_bytes: usize,
-) -> CsvResult<()> {
+fn validate_text_field(field: &'static str, value: &str, max_bytes: usize) -> CsvResult<()> {
     let length = value.len();
 
     if length > max_bytes {
@@ -1058,10 +1004,7 @@ fn write_finding_row(
         optional_string(environment.scheduling_configuration.as_deref()),
         optional_string(environment.calibration_id.as_deref()),
         optional_string(environment.calibration_timestamp.as_deref()),
-        finding
-            .metric_id
-            .clone()
-            .unwrap_or_default(),
+        finding.metric_id.clone().unwrap_or_default(),
         String::new(),
         String::new(),
         String::new(),
@@ -1130,11 +1073,7 @@ fn write_recommendation_row(
     write_row(output, values.iter().map(String::as_str), options)
 }
 
-fn write_row<'a, I>(
-    output: &mut String,
-    values: I,
-    options: CsvOptions,
-) -> CsvResult<()>
+fn write_row<'a, I>(output: &mut String, values: I, options: CsvOptions) -> CsvResult<()>
 where
     I: IntoIterator<Item = &'a str>,
 {
@@ -1151,11 +1090,7 @@ where
             output.push(',');
         }
 
-        write_csv_field(
-            output,
-            value,
-            options,
-        )?;
+        write_csv_field(output, value, options)?;
     }
 
     output.push('\n');
@@ -1163,11 +1098,7 @@ where
     enforce_output_limit(output, options.max_output_bytes)
 }
 
-fn write_csv_field(
-    output: &mut String,
-    value: &str,
-    options: CsvOptions,
-) -> CsvResult<()> {
+fn write_csv_field(output: &mut String, value: &str, options: CsvOptions) -> CsvResult<()> {
     let value = if options.spreadsheet_safe {
         spreadsheet_safe_value(value)
     } else {
@@ -1207,10 +1138,7 @@ fn write_csv_field(
 fn spreadsheet_safe_value(value: &str) -> String {
     let trimmed = value.trim_start_matches([' ', '\t', '\r', '\n']);
 
-    let dangerous = matches!(
-        trimmed.chars().next(),
-        Some('=' | '+' | '-' | '@')
-    );
+    let dangerous = matches!(trimmed.chars().next(), Some('=' | '+' | '-' | '@'));
 
     if dangerous {
         let mut safe = String::with_capacity(value.len() + 1);
@@ -1256,10 +1184,9 @@ fn format_float(field: &'static str, value: f64) -> CsvResult<String> {
     //
     // Scientific notation is permitted by CSV and is preferable to producing
     // huge strings for very small/large values.
-    write!(&mut output, "{value:.17e}")
-        .map_err(|_| CsvError::Serialization {
-            message: format!("failed to format floating-point field '{field}'"),
-        })?;
+    write!(&mut output, "{value:.17e}").map_err(|_| CsvError::Serialization {
+        message: format!("failed to format floating-point field '{field}'"),
+    })?;
 
     Ok(output)
 }
@@ -1274,10 +1201,8 @@ fn enum_id<T>(value: &T) -> CsvResult<String>
 where
     T: serde::Serialize,
 {
-    let serialized = serde_json::to_value(value).map_err(|error| {
-        CsvError::Serialization {
-            message: error.to_string(),
-        }
+    let serialized = serde_json::to_value(value).map_err(|error| CsvError::Serialization {
+        message: error.to_string(),
     })?;
 
     match serialized {
@@ -1289,20 +1214,13 @@ where
 
         Value::Null => Ok(String::new()),
 
-        Value::Array(_) | Value::Object(_) => {
-            Err(CsvError::Serialization {
-                message:
-                    "CSV enum field serialized to a non-scalar JSON value"
-                        .to_string(),
-            })
-        }
+        Value::Array(_) | Value::Object(_) => Err(CsvError::Serialization {
+            message: "CSV enum field serialized to a non-scalar JSON value".to_string(),
+        }),
     }
 }
 
-fn enforce_output_limit(
-    output: &str,
-    limit: usize,
-) -> CsvResult<()> {
+fn enforce_output_limit(output: &str, limit: usize) -> CsvResult<()> {
     let actual = output.len();
 
     if actual > limit {
@@ -1317,45 +1235,31 @@ mod tests {
     use super::*;
 
     fn sample_summary() -> BenchmarkSummary {
-        let identity =
-            super::super::summary::SummaryIdentity::new("quantum_volume")
-                .expect("valid test identity");
+        let identity = super::super::summary::SummaryIdentity::new("quantum_volume")
+            .expect("valid test identity");
 
         let input =
-            super::super::summary::SummaryInput::new(
-                identity,
-                SummaryStatus::Complete,
-                Vec::new(),
-            )
-            .with_headline("Quantum Volume completed")
-            .expect("valid headline")
-            .with_description("Deterministic test benchmark")
-            .expect("valid description")
-            .with_environment(
-                super::super::summary::SummaryEnvironment::new(),
-            );
+            super::super::summary::SummaryInput::new(identity, SummaryStatus::Complete, Vec::new())
+                .with_headline("Quantum Volume completed")
+                .expect("valid headline")
+                .with_description("Deterministic test benchmark")
+                .expect("valid description")
+                .with_environment(super::super::summary::SummaryEnvironment::new());
 
-        BenchmarkSummary::from_input(input)
-            .expect("valid test summary")
+        BenchmarkSummary::from_input(input).expect("valid test summary")
     }
 
     #[test]
     fn schema_is_stable() {
         assert_eq!(schema_version(), "1.0");
-        assert_eq!(
-            column_count(),
-            HEADER.len() + EXTENDED_HEADER.len()
-        );
+        assert_eq!(column_count(), HEADER.len() + EXTENDED_HEADER.len());
 
         let columns = columns();
 
         assert_eq!(columns[0], "schema_version");
         assert_eq!(columns[1], "record_type");
         assert_eq!(columns[2], "benchmark_id");
-        assert_eq!(
-            columns[columns.len() - 1],
-            "recommendation"
-        );
+        assert_eq!(columns[columns.len() - 1], "recommendation");
     }
 
     #[test]
@@ -1390,46 +1294,25 @@ mod tests {
         )
         .expect("field must serialize");
 
-        assert_eq!(
-            output,
-            "\"alpha,beta\"\"gamma\nline\""
-        );
+        assert_eq!(output, "\"alpha,beta\"\"gamma\nline\"");
     }
 
     #[test]
     fn spreadsheet_formula_protection_is_enabled_by_default() {
-        assert_eq!(
-            spreadsheet_safe_value("=SUM(A1:A2)"),
-            "'=SUM(A1:A2)"
-        );
+        assert_eq!(spreadsheet_safe_value("=SUM(A1:A2)"), "'=SUM(A1:A2)");
 
-        assert_eq!(
-            spreadsheet_safe_value("+123"),
-            "'+123"
-        );
+        assert_eq!(spreadsheet_safe_value("+123"), "'+123");
 
-        assert_eq!(
-            spreadsheet_safe_value("-123"),
-            "'-123"
-        );
+        assert_eq!(spreadsheet_safe_value("-123"), "'-123");
 
-        assert_eq!(
-            spreadsheet_safe_value("@formula"),
-            "'@formula"
-        );
+        assert_eq!(spreadsheet_safe_value("@formula"), "'@formula");
     }
 
     #[test]
     fn ordinary_text_is_not_modified() {
-        assert_eq!(
-            spreadsheet_safe_value("quantum_volume"),
-            "quantum_volume"
-        );
+        assert_eq!(spreadsheet_safe_value("quantum_volume"), "quantum_volume");
 
-        assert_eq!(
-            spreadsheet_safe_value("0.999"),
-            "0.999"
-        );
+        assert_eq!(spreadsheet_safe_value("0.999"), "0.999");
     }
 
     #[test]
@@ -1462,11 +1345,8 @@ mod tests {
 
         let summary = sample_summary();
 
-        let error = validate_metric(
-            &metric,
-            &CsvOptions::default(),
-        )
-        .expect_err("negative uncertainty must fail");
+        let error = validate_metric(&metric, &CsvOptions::default())
+            .expect_err("negative uncertainty must fail");
 
         assert_eq!(
             error,
@@ -1488,13 +1368,9 @@ mod tests {
         };
 
         let error =
-            to_csv_with_options(&summary, options)
-                .expect_err("small output limit must fail");
+            to_csv_with_options(&summary, options).expect_err("small output limit must fail");
 
-        assert!(matches!(
-            error,
-            CsvError::OutputTooLarge { .. }
-        ));
+        assert!(matches!(error, CsvError::OutputTooLarge { .. }));
     }
 
     #[test]
@@ -1509,8 +1385,7 @@ mod tests {
         };
 
         let error =
-            CsvReport::with_options(&summary, options)
-                .expect_err("large headline must fail");
+            CsvReport::with_options(&summary, options).expect_err("large headline must fail");
 
         assert!(matches!(
             error,
@@ -1531,15 +1406,9 @@ mod tests {
         };
 
         let error =
-            CsvReport::with_options(&summary, options)
-                .expect_err("zero row limit must fail");
+            CsvReport::with_options(&summary, options).expect_err("zero row limit must fail");
 
-        assert_eq!(
-            error,
-            CsvError::InvalidLimit {
-                field: "max_rows",
-            }
-        );
+        assert_eq!(error, CsvError::InvalidLimit { field: "max_rows" });
     }
 
     #[test]
@@ -1554,8 +1423,7 @@ mod tests {
         assert_eq!(
             options.validate(),
             Err(CsvError::InvalidConfiguration {
-                message:
-                    "max_output_bytes must be greater than or equal to max_field_bytes",
+                message: "max_output_bytes must be greater than or equal to max_field_bytes",
             })
         );
     }
@@ -1651,17 +1519,11 @@ mod tests {
     // IMPORTANT: these functions are replaced by the compiler's concrete enum
     // values when this module is compiled against the repository's summary
     // implementation.
-    fn unsafe_zero_direction_for_test(
-    ) -> super::super::summary::SummaryMetric {
-        unreachable!(
-            "test-only placeholder is never evaluated"
-        )
+    fn unsafe_zero_direction_for_test() -> super::super::summary::SummaryMetric {
+        unreachable!("test-only placeholder is never evaluated")
     }
 
-    fn unsafe_zero_quality_for_test(
-    ) -> super::super::summary::SummaryMetric {
-        unreachable!(
-            "test-only placeholder is never evaluated"
-        )
+    fn unsafe_zero_quality_for_test() -> super::super::summary::SummaryMetric {
+        unreachable!("test-only placeholder is never evaluated")
     }
 }

@@ -681,11 +681,17 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
+#[cfg(feature = "full")]
 pub mod alap;
+#[cfg(feature = "full")]
 pub mod asap;
+#[cfg(feature = "full")]
 pub mod hybrid;
+#[cfg(feature = "full")]
 pub mod policy;
+#[cfg(feature = "full")]
 pub mod priority;
+#[cfg(feature = "full")]
 pub mod resource_aware;
 
 pub use policy::{

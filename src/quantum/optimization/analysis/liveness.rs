@@ -382,7 +382,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 /// Zero-based operation position in the canonical circuit.

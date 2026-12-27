@@ -123,7 +123,9 @@
 //!
 //! The only finite sets are mathematical Pauli operators:
 //!
-//!     I, X, Y, Z
+//! ```text
+//! I, X, Y, Z
+//! ```
 //!
 //! and the finite Pauli frame on the operands of one selected operation.
 //!
@@ -138,9 +140,11 @@
 //!
 //! A caller may supply a seed. Identical:
 //!
-//!     seed
-//!     configuration
-//!     operation sequence
+//! ```text
+//! seed
+//! configuration
+//! operation sequence
+//! ```
 //!
 //! produces identical plans.
 //!
@@ -158,16 +162,18 @@
 //!
 //! Currently supported:
 //!
-//!     I
-//!     X
-//!     Y
-//!     Z
-//!     H
-//!     S
-//!     Sdg
-//!     CX
-//!     CZ
-//!     SWAP
+//! ```text
+//! I
+//! X
+//! Y
+//! Z
+//! H
+//! S
+//! Sdg
+//! CX
+//! CZ
+//! SWAP
+//! ```
 //!
 //! The implementation deliberately does NOT pretend that an arbitrary
 //! non-Clifford GateKind can be Pauli-twirled using an incorrect correction.
@@ -1275,13 +1281,15 @@ fn conjugate_cz(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<Pauli
 
 /// Conjugation under SWAP.
 ///
-///     X1 -> X2
-///     Y1 -> Y2
-///     Z1 -> Z2
+/// ```text
+/// X1 -> X2
+/// Y1 -> Y2
+/// Z1 -> Z2
 ///
-///     X2 -> X1
-///     Y2 -> Y1
-///     Z2 -> Z1
+/// X2 -> X1
+/// Y2 -> Y1
+/// Z2 -> Z1
+/// ```
 fn conjugate_swap(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<PauliFrame> {
     if qubits.len() != 2 {
         return Err(TwirlingError::InvalidOperandCount {

@@ -12,7 +12,9 @@
 //!
 //! This module translates the canonical resilience action:
 //!
-//!     ActionKind::Reroute
+//! ```text
+//! ActionKind::Reroute
+//! ```
 //!
 //! into a request to the authoritative quantum routing subsystem.
 //!
@@ -100,8 +102,10 @@
 //!
 //! The important boundary is:
 //!
-//!     resilience decides WHEN rerouting is required;
-//!     routing decides HOW the physical route is computed.
+//! ```text
+//! resilience decides WHEN rerouting is required;
+//! routing decides HOW the physical route is computed.
+//! ```
 //!
 //! ============================================================================
 //! Write once, scale everywhere
@@ -121,7 +125,9 @@
 //!
 //! No machine-specific mapping such as:
 //!
-//!     logical 0 -> physical 0
+//! ```text
+//! logical 0 -> physical 0
+//! ```
 //!
 //! is created here.
 //!
@@ -136,7 +142,9 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial resilience-level machine-size ceiling.
+//! ```text
+//! no artificial resilience-level machine-size ceiling.
+//! ```
 //!
 //! Every physical execution remains finite because real memory, time,
 //! topology, provider capacity and execution budgets are finite.
@@ -147,23 +155,33 @@
 //!
 //! Adaptation contract:
 //!
-//!     crate::quantum::resilience::adaptation::adapter
+//! ```text
+//! crate::quantum::resilience::adaptation::adapter
+//! ```
 //!
 //! Canonical action:
 //!
-//!     crate::quantum::resilience::planning::action
+//! ```text
+//! crate::quantum::resilience::planning::action
+//! ```
 //!
 //! Canonical resilience errors:
 //!
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! Canonical routing subsystem:
 //!
-//!     crate::quantum::routing
+//! ```text
+//! crate::quantum::routing
+//! ```
 //!
 //! Canonical quantum identities, where required by routing implementations:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! This file deliberately does not define a second `QubitId`,
 //! `PhysicalQubitId`, topology type, route type, or routing algorithm.
@@ -174,19 +192,21 @@
 //!
 //! Rerouting follows:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation MUST NOT claim that the route has been committed.
 //!
@@ -223,11 +243,13 @@
 //!
 //! It must be called only after:
 //!
-//!     policy validation
-//!     capability validation
-//!     feasibility validation
-//!     security authorization
-//!     semantic compatibility validation
+//! ```text
+//! policy validation
+//! capability validation
+//! feasibility validation
+//! security authorization
+//! semantic compatibility validation
+//! ```
 //!
 //! The final result must still pass the repository's verification subsystem.
 //!
@@ -263,53 +285,77 @@
 //!
 //! `planning/action.rs`:
 //!
-//!     produces `ActionKind::Reroute`.
+//! ```text
+//! produces `ActionKind::Reroute`.
+//! ```
 //!
 //! `planning/planner.rs`:
 //!
-//!     determines when rerouting should be planned.
+//! ```text
+//! determines when rerouting should be planned.
+//! ```
 //!
 //! `planning/feasibility.rs`:
 //!
-//!     determines whether rerouting is feasible before execution.
+//! ```text
+//! determines whether rerouting is feasible before execution.
+//! ```
 //!
 //! `adaptation/adapter.rs`:
 //!
-//!     supplies `AdaptationAdapter`, `AdaptationRequest`,
-//!     `AdaptationCandidate`, and `AdaptationResult`.
+//! ```text
+//! supplies `AdaptationAdapter`, `AdaptationRequest`,
+//! `AdaptationCandidate`, and `AdaptationResult`.
+//! ```
 //!
 //! `rerouting.rs`:
 //!
-//!     implements the adapter contract in this file.
+//! ```text
+//! implements the adapter contract in this file.
+//! ```
 //!
 //! `quantum::routing`:
 //!
-//!     implements the actual routing algorithms.
+//! ```text
+//! implements the actual routing algorithms.
+//! ```
 //!
 //! `quantum::hardware`:
 //!
-//!     supplies authoritative hardware/topology/capability information.
+//! ```text
+//! supplies authoritative hardware/topology/capability information.
+//! ```
 //!
 //! `quantum::ir::qubit`:
 //!
-//!     remains the canonical qubit-identity boundary where concrete routing
-//!     implementations need qubit identities.
+//! ```text
+//! remains the canonical qubit-identity boundary where concrete routing
+//! implementations need qubit identities.
+//! ```
 //!
 //! `verification/*`:
 //!
-//!     verifies semantic correctness after the route is committed.
+//! ```text
+//! verifies semantic correctness after the route is committed.
+//! ```
 //!
 //! `telemetry/*`:
 //!
-//!     records adaptation intent/outcome externally.
+//! ```text
+//! records adaptation intent/outcome externally.
+//! ```
 //!
 //! `history/*`:
 //!
-//!     records routing adaptation outcomes externally.
+//! ```text
+//! records routing adaptation outcomes externally.
+//! ```
 //!
 //! `registry/*`:
 //!
-//!     registers this adapter.
+//! ```text
+//! registers this adapter.
+//! ```
 //!
 //! This file does not need to be modified when a new routing algorithm is
 //! added. The new algorithm should be exposed through the injected
@@ -323,17 +369,23 @@
 //!
 //! For example, this file must not permanently call:
 //!
-//!     SabreRouter::route(...)
+//! ```text
+//! SabreRouter::route(...)
+//! ```
 //!
 //! because resilience would then become coupled to one implementation.
 //!
 //! Instead:
 //!
-//!     ReroutingAdapter<R>
+//! ```text
+//! ReroutingAdapter<R>
+//! ```
 //!
 //! receives an implementation of:
 //!
-//!     ReroutingService
+//! ```text
+//! ReroutingService
+//! ```
 //!
 //! The existing `quantum::routing::router` can implement that service.
 //!

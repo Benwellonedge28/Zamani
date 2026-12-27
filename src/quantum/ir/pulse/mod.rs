@@ -406,9 +406,10 @@
 // use the canonical paths exported below.
 //
 
+#[cfg(feature = "full")]
 pub(crate) use super::identity;
+#[cfg(feature = "full")]
 pub(crate) use super::parameter;
-pub(crate) use super::qubit;
 
 //
 // Incorporate the existing complete pulse implementation.
@@ -429,6 +430,35 @@ pub(crate) use super::qubit;
 //
 #[path = "pulse.rs"]
 mod implementation;
+
+/// Canonical, hardware-independent representation of calibration definitions.
+#[cfg(feature = "full")]
+pub mod calibration;
+
+/// Canonical, hardware-independent representation of quantum signal.
+#[cfg(feature = "full")]
+pub mod capture;
+
+/// Canonical, hardware-independent representation of pulse envelopes.
+#[cfg(feature = "full")]
+pub mod envelope;
+
+/// Canonical, hardware-independent representation of pulse/control frames.
+#[cfg(feature = "full")]
+pub mod frame;
+
+/// Canonical, hardware-independent representation of pulse/control I/O ports.
+#[cfg(feature = "full")]
+pub mod port;
+
+/// Canonical, hardware-independent representation and storage semantics for explicitly sampled
+/// pulse/waveform data.
+#[cfg(feature = "full")]
+pub mod sample;
+
+/// Canonical, hardware-independent waveform definitions for the Zamani.
+#[cfg(feature = "full")]
+pub mod waveform;
 
 //
 // Public pulse API.
@@ -501,7 +531,7 @@ pub use implementation::*;
 
 #[allow(dead_code)]
 fn assert_pulse_api_boundary() {
-    fn accepts_duration(_: PulseDuration) {}
+    const fn accepts_duration(_: PulseDuration) {}
     fn accepts_result(_: PulseResult<()>) {}
 
     let duration = PulseDuration::ZERO;
@@ -514,7 +544,7 @@ fn assert_pulse_api_boundary() {
 // Module tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

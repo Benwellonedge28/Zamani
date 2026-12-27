@@ -8,22 +8,24 @@
 //!
 //! This test module verifies the contract between:
 //!
-//!     planning
-//!         |
-//!         v
-//!     RecoveryPlan
-//!         |
-//!         v
-//!     RecoveryOrchestrator
-//!         |
-//!         +--> ownership
-//!         +--> environment
-//!         +--> recovery executor
-//!         +--> verification
-//!         +--> telemetry/event sink
-//!         |
-//!         v
-//!     RecoveryReport
+//! ```text
+//! planning
+//!     |
+//!     v
+//! RecoveryPlan
+//!     |
+//!     v
+//! RecoveryOrchestrator
+//!     |
+//!     +--> ownership
+//!     +--> environment
+//!     +--> recovery executor
+//!     +--> verification
+//!     +--> telemetry/event sink
+//!     |
+//!     v
+//! RecoveryReport
+//! ```
 //!
 //! The tests intentionally use deterministic in-memory implementations.
 //! They do not model a particular QPU, provider, topology, qubit count,
@@ -121,14 +123,16 @@
 //!
 //! These tests deliberately avoid:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     MAX_ACTIONS
-//!     MAX_RETRIES
-//!     fixed physical qubit IDs
-//!     provider names
-//!     fixed topology sizes
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! MAX_ACTIONS
+//! MAX_RETRIES
+//! fixed physical qubit IDs
+//! provider names
+//! fixed topology sizes
+//! ```
 //!
 //! Any finite number appearing in a test is a test input or an explicit
 //! caller-supplied execution budget. It is never an architectural limit.
@@ -146,7 +150,9 @@
 //! If future recovery tests need explicit quantum-resource identity, the
 //! canonical type MUST be used:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This file intentionally does not define another qubit identifier.
 //!

@@ -522,13 +522,31 @@
 /// This is the migrated implementation of the former:
 ///
 /// `quantum::ir::analysis.rs`
+#[cfg(feature = "full")]
 pub mod analysis;
 
 /// Sparse semantic dependency analysis.
 ///
 /// This module derives operation dependencies without introducing hardware
 /// topology or scheduling constraints.
+#[cfg(feature = "full")]
 pub mod dependencies;
+
+/// Production-grade logical-state liveness analysis for the canonical.
+#[cfg(feature = "full")]
+pub mod liveness;
+
+/// This module provides deterministic, read-only semantic-property analysis.
+#[cfg(feature = "full")]
+pub mod properties;
+
+/// Deterministic, read-only resource accounting for the canonical logical Quantum IR.
+#[cfg(feature = "full")]
+pub mod resource_usage;
+
+/// `statistics.rs` owns deterministic, read-only statistical aggregation for the canonical
+/// logical quantum IR.
+pub mod statistics;
 
 // =============================================================================
 // Future universal analysis modules

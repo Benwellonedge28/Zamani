@@ -9,7 +9,9 @@
 //!
 //! This file answers:
 //!
-//!     "What standard logical gate does the program request?"
+//! ```text
+//! "What standard logical gate does the program request?"
+//! ```
 //!
 //! It does NOT answer:
 //!
@@ -29,13 +31,15 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     mapping / routing
-//!     scheduling
-//!     pulse
-//!     hardware
-//!     optimization
-//!     QEC
-//!     backend
+//! ```text
+//! mapping / routing
+//! scheduling
+//! pulse
+//! hardware
+//! optimization
+//! QEC
+//! backend
+//! ```
 //!
 //! ============================================================================
 //! UNIVERSAL-PROGRAM PRINCIPLE
@@ -72,9 +76,11 @@
 //! Future/vendor/custom operations must use the extensible operation/dialect
 //! layer:
 //!
-//!     quantum::ir::operation
-//!     quantum::ir::dialect
-//!     quantum::ir::extension
+//! ```text
+//! quantum::ir::operation
+//! quantum::ir::dialect
+//! quantum::ir::extension
+//! ```
 //!
 //! This prevents a new quantum architecture from forcing this file to change.
 //!
@@ -84,7 +90,9 @@
 //!
 //! Logical gate operands MUST use:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical qubits are deliberately excluded from `Gate`.
 //!
@@ -96,7 +104,9 @@
 //!
 //! Gate parameters use the canonical:
 //!
-//!     quantum::ir::parameter::Parameter
+//! ```text
+//! quantum::ir::parameter::Parameter
+//! ```
 //!
 //! Parameters may be:
 //!
@@ -112,7 +122,9 @@
 //!
 //! Measurement semantics are owned by:
 //!
-//!     quantum::ir::measurement
+//! ```text
+//! quantum::ir::measurement
+//! ```
 //!
 //! `Gate` only attaches the canonical measurement object when the standard
 //! `Measure` operation is used.
@@ -143,13 +155,15 @@
 //!
 //! This module contains no fixed machine-size assumptions such as:
 //!
-//!     8
-//!     32
-//!     64
-//!     127
-//!     256
-//!     1024
-//!     4096
+//! ```text
+//! 8
+//! 32
+//! 64
+//! 127
+//! 256
+//! 1024
+//! 4096
+//! ```
 //!
 //! A gate may reference any representable logical `QubitId`.
 //!
@@ -212,9 +226,7 @@ pub enum GateError {
     },
 
     /// Two or more operands reference the same logical qubit.
-    DuplicateQubit {
-        qubit: QubitId,
-    },
+    DuplicateQubit { qubit: QubitId },
 
     /// The number of parameters does not satisfy the gate contract.
     InvalidParameterCount {
@@ -224,18 +236,13 @@ pub enum GateError {
     },
 
     /// A parameter failed canonical parameter validation.
-    InvalidParameter {
-        index: usize,
-        parameter: Parameter,
-    },
+    InvalidParameter { index: usize, parameter: Parameter },
 
     /// A measurement gate has no measurement payload.
     MissingMeasurement,
 
     /// A non-measurement gate contains a measurement payload.
-    UnexpectedMeasurement {
-        gate: GateKind,
-    },
+    UnexpectedMeasurement { gate: GateKind },
 
     /// The gate-level classical destination and measurement destination differ.
     MeasurementTargetMismatch {
@@ -247,18 +254,13 @@ pub enum GateError {
     MissingClassicalTarget,
 
     /// A non-measurement gate contains a classical destination.
-    UnexpectedClassicalTarget {
-        gate: GateKind,
-        target: usize,
-    },
+    UnexpectedClassicalTarget { gate: GateKind, target: usize },
 
     /// A barrier contains no operands.
     EmptyBarrier,
 
     /// Reset does not have exactly one logical operand.
-    InvalidResetOperandCount {
-        actual: usize,
-    },
+    InvalidResetOperandCount { actual: usize },
 
     /// A logical operand is outside the supplied logical namespace.
     UnknownQubit {
@@ -267,10 +269,7 @@ pub enum GateError {
     },
 
     /// A classical destination is outside the supplied classical namespace.
-    UnknownClassicalBit {
-        bit: usize,
-        classical_bits: usize,
-    },
+    UnknownClassicalBit { bit: usize, classical_bits: usize },
 
     /// A gate exceeds an explicit IR policy.
     ///
@@ -282,9 +281,7 @@ pub enum GateError {
     },
 
     /// The representation is internally inconsistent.
-    InvalidStructure {
-        message: &'static str,
-    },
+    InvalidStructure { message: &'static str },
 }
 
 impl fmt::Display for GateError {
@@ -300,10 +297,7 @@ impl fmt::Display for GateError {
             ),
 
             Self::DuplicateQubit { qubit } => {
-                write!(
-                    formatter,
-                    "gate contains duplicate logical qubit {qubit}"
-                )
+                write!(formatter, "gate contains duplicate logical qubit {qubit}")
             }
 
             Self::InvalidParameterCount {
@@ -315,18 +309,13 @@ impl fmt::Display for GateError {
                 "gate {gate:?} requires {expected} parameter(s), received {actual}"
             ),
 
-            Self::InvalidParameter {
-                index,
-                parameter,
-            } => write!(
+            Self::InvalidParameter { index, parameter } => write!(
                 formatter,
                 "invalid gate parameter at index {index}: {parameter:?}"
             ),
 
             Self::MissingMeasurement => {
-                formatter.write_str(
-                    "measurement gate requires a measurement payload",
-                )
+                formatter.write_str("measurement gate requires a measurement payload")
             }
 
             Self::UnexpectedMeasurement { gate } => write!(
@@ -344,9 +333,7 @@ impl fmt::Display for GateError {
             ),
 
             Self::MissingClassicalTarget => {
-                formatter.write_str(
-                    "measurement gate requires a classical destination",
-                )
+                formatter.write_str("measurement gate requires a classical destination")
             }
 
             Self::UnexpectedClassicalTarget { gate, target } => write!(
@@ -355,9 +342,7 @@ impl fmt::Display for GateError {
             ),
 
             Self::EmptyBarrier => {
-                formatter.write_str(
-                    "barrier requires at least one logical qubit",
-                )
+                formatter.write_str("barrier requires at least one logical qubit")
             }
 
             Self::InvalidResetOperandCount { actual } => write!(
@@ -391,10 +376,7 @@ impl fmt::Display for GateError {
             ),
 
             Self::InvalidStructure { message } => {
-                write!(
-                    formatter,
-                    "invalid gate structure: {message}"
-                )
+                write!(formatter, "invalid gate structure: {message}")
             }
         }
     }
@@ -428,10 +410,7 @@ impl OperandCount {
 }
 
 impl fmt::Display for OperandCount {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exact(value) => write!(formatter, "{value}"),
             Self::AtLeast(value) => {
@@ -457,7 +436,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Single-qubit fixed gates
     // ------------------------------------------------------------------------
-
     /// Identity.
     I,
 
@@ -494,7 +472,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Single-qubit parameterized gates
     // ------------------------------------------------------------------------
-
     /// Rotation around X.
     RX,
 
@@ -519,7 +496,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Two-qubit fixed gates
     // ------------------------------------------------------------------------
-
     /// Controlled-X / CNOT.
     CX,
 
@@ -544,7 +520,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Two-qubit parameterized gates
     // ------------------------------------------------------------------------
-
     /// Controlled-RX(theta).
     CRX,
 
@@ -557,7 +532,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Three-qubit fixed gates
     // ------------------------------------------------------------------------
-
     /// Toffoli / controlled-controlled-X.
     CCX,
 
@@ -567,7 +541,6 @@ pub enum GateKind {
     // ------------------------------------------------------------------------
     // Semantic non-unitary / structural operations
     // ------------------------------------------------------------------------
-
     /// Logical measurement.
     Measure,
 
@@ -655,10 +628,7 @@ impl GateKind {
     /// is a synchronization marker, not a quantum transformation.
     #[must_use]
     pub const fn is_unitary(self) -> bool {
-        !matches!(
-            self,
-            Self::Measure | Self::Reset | Self::Barrier
-        )
+        !matches!(self, Self::Measure | Self::Reset | Self::Barrier)
     }
 
     /// Returns whether this operation is a measurement.
@@ -801,17 +771,8 @@ impl Gate {
     }
 
     /// Constructs a gate without parameters or classical/measurement data.
-    pub fn simple(
-        kind: GateKind,
-        qubits: Vec<QubitId>,
-    ) -> GateResult<Self> {
-        Self::new(
-            kind,
-            qubits,
-            Vec::new(),
-            None,
-            None,
-        )
+    pub fn simple(kind: GateKind, qubits: Vec<QubitId>) -> GateResult<Self> {
+        Self::new(kind, qubits, Vec::new(), None, None)
     }
 
     /// Constructs a parameterized standard gate.
@@ -820,22 +781,13 @@ impl Gate {
         qubits: Vec<QubitId>,
         parameters: Vec<Parameter>,
     ) -> GateResult<Self> {
-        Self::new(
-            kind,
-            qubits,
-            parameters,
-            None,
-            None,
-        )
+        Self::new(kind, qubits, parameters, None, None)
     }
 
     /// Constructs a measurement gate from the canonical measurement object.
-    pub fn from_measurement(
-        measurement: Measurement,
-    ) -> GateResult<Self> {
+    pub fn from_measurement(measurement: Measurement) -> GateResult<Self> {
         let qubit = measurement.qubit();
-        let classical_target =
-            measurement.classical_bit().index();
+        let classical_target = measurement.classical_bit().index();
 
         Self::new(
             GateKind::Measure,
@@ -943,9 +895,7 @@ impl Gate {
     /// Returns whether all parameters are direct finite constants.
     #[must_use]
     pub fn parameters_are_all_constants(&self) -> bool {
-        self.parameters
-            .iter()
-            .all(Parameter::is_constant)
+        self.parameters.iter().all(Parameter::is_constant)
     }
 
     /// Returns direct constant parameter values when every parameter is a
@@ -954,8 +904,7 @@ impl Gate {
     /// Returns `None` for symbolic or expression parameters.
     #[must_use]
     pub fn constant_parameters(&self) -> Option<Vec<f64>> {
-        let mut values =
-            Vec::with_capacity(self.parameters.len());
+        let mut values = Vec::with_capacity(self.parameters.len());
 
         for parameter in &self.parameters {
             match parameter.as_constant() {
@@ -983,31 +932,24 @@ impl Gate {
 
     /// Validates only the logical operand contract.
     pub fn validate_operands(&self) -> GateResult<()> {
-        let expected =
-            self.kind.operand_count();
+        let expected = self.kind.operand_count();
 
         if !expected.accepts(self.qubits.len()) {
             if self.kind.is_barrier() {
-                return Err(
-                    GateError::EmptyBarrier,
-                );
+                return Err(GateError::EmptyBarrier);
             }
 
             if self.kind.is_reset() {
-                return Err(
-                    GateError::InvalidResetOperandCount {
-                        actual: self.qubits.len(),
-                    },
-                );
+                return Err(GateError::InvalidResetOperandCount {
+                    actual: self.qubits.len(),
+                });
             }
 
-            return Err(
-                GateError::InvalidOperandCount {
-                    gate: self.kind,
-                    expected,
-                    actual: self.qubits.len(),
-                },
-            );
+            return Err(GateError::InvalidOperandCount {
+                gate: self.kind,
+                expected,
+                actual: self.qubits.len(),
+            });
         }
 
         self.validate_distinct_operands()
@@ -1015,32 +957,24 @@ impl Gate {
 
     /// Validates gate parameter arity and parameter semantics.
     pub fn validate_parameters(&self) -> GateResult<()> {
-        let expected =
-            self.kind.parameter_count();
+        let expected = self.kind.parameter_count();
 
-        let actual =
-            self.parameters.len();
+        let actual = self.parameters.len();
 
         if actual != expected {
-            return Err(
-                GateError::InvalidParameterCount {
-                    gate: self.kind,
-                    expected,
-                    actual,
-                },
-            );
+            return Err(GateError::InvalidParameterCount {
+                gate: self.kind,
+                expected,
+                actual,
+            });
         }
 
-        for (index, parameter) in
-            self.parameters.iter().enumerate()
-        {
+        for (index, parameter) in self.parameters.iter().enumerate() {
             if parameter.validate().is_err() {
-                return Err(
-                    GateError::InvalidParameter {
-                        index,
-                        parameter: parameter.clone(),
-                    },
-                );
+                return Err(GateError::InvalidParameter {
+                    index,
+                    parameter: parameter.clone(),
+                });
             }
         }
 
@@ -1048,80 +982,61 @@ impl Gate {
     }
 
     /// Validates measurement-specific invariants.
-    pub fn validate_measurement_contract(
-        &self,
-    ) -> GateResult<()> {
+    pub fn validate_measurement_contract(&self) -> GateResult<()> {
         if self.kind.requires_classical_target() {
-            let measurement =
-                self.measurement.as_ref().ok_or(
-                    GateError::MissingMeasurement,
-                )?;
+            let measurement = self
+                .measurement
+                .as_ref()
+                .ok_or(GateError::MissingMeasurement)?;
 
-            let target =
-                self.classical_target.ok_or(
-                    GateError::MissingClassicalTarget,
-                )?;
+            let target = self
+                .classical_target
+                .ok_or(GateError::MissingClassicalTarget)?;
 
-            let measurement_target =
-                measurement.classical_bit().index();
+            let measurement_target = measurement.classical_bit().index();
 
             if target != measurement_target {
-                return Err(
-                    GateError::MeasurementTargetMismatch {
-                        gate_target: target,
-                        measurement_target,
-                    },
-                );
+                return Err(GateError::MeasurementTargetMismatch {
+                    gate_target: target,
+                    measurement_target,
+                });
             }
 
-            let qubit =
-                self.qubits.first().copied().ok_or(
-                    GateError::InvalidStructure {
-                        message:
-                            "measurement gate has no qubit operand",
-                    },
-                )?;
+            let qubit = self
+                .qubits
+                .first()
+                .copied()
+                .ok_or(GateError::InvalidStructure {
+                    message: "measurement gate has no qubit operand",
+                })?;
 
             if measurement.qubit() != qubit {
-                return Err(
-                    GateError::InvalidStructure {
-                        message:
-                            "measurement payload qubit does not match gate operand",
-                    },
-                );
+                return Err(GateError::InvalidStructure {
+                    message: "measurement payload qubit does not match gate operand",
+                });
             }
 
             return Ok(());
         }
 
         if self.measurement.is_some() {
-            return Err(
-                GateError::UnexpectedMeasurement {
-                    gate: self.kind,
-                },
-            );
+            return Err(GateError::UnexpectedMeasurement { gate: self.kind });
         }
 
         Ok(())
     }
 
     /// Validates classical-target invariants.
-    pub fn validate_classical_contract(
-        &self,
-    ) -> GateResult<()> {
+    pub fn validate_classical_contract(&self) -> GateResult<()> {
         if self.kind.permits_classical_target() {
             return Ok(());
         }
 
-        if let Some(target) =
-            self.classical_target
-        {
-            return Err(
-                GateError::UnexpectedClassicalTarget {
-                    gate: self.kind,
-                    target,
-                },
-            );
+        if let Some(target) = self.classical_target {
+            return Err(GateError::UnexpectedClassicalTarget {
+                gate: self.kind,
+                target,
+            });
         }
 
         Ok(())
@@ -1133,19 +1048,12 @@ impl Gate {
     ///
     /// This matters for scalable variadic operations and prevents the local
     /// validation cost from growing quadratically with operand count.
-    fn validate_distinct_operands(
-        &self,
-    ) -> GateResult<()> {
-        let mut seen =
-            BTreeSet::new();
+    fn validate_distinct_operands(&self) -> GateResult<()> {
+        let mut seen = BTreeSet::new();
 
         for &qubit in &self.qubits {
             if !seen.insert(qubit) {
-                return Err(
-                    GateError::DuplicateQubit {
-                        qubit,
-                    },
-                );
+                return Err(GateError::DuplicateQubit { qubit });
             }
         }
 
@@ -1160,46 +1068,27 @@ impl Gate {
     ///
     /// These limits are compilation/security policy values and do not define
     /// the maximum quantum-machine size supported by Zamani.
-    pub fn validate_with_limits(
-        &self,
-        limits: &QuantumIrLimits,
-    ) -> GateResult<()> {
+    pub fn validate_with_limits(&self, limits: &QuantumIrLimits) -> GateResult<()> {
         self.validate()?;
 
-        let operands =
-            self.qubits.len();
+        let operands = self.qubits.len();
 
-        if operands >
-            limits.max_operands()
-        {
-            return Err(
-                GateError::LimitExceeded {
-                    resource:
-                        "gate operands",
-                    limit:
-                        limits.max_operands(),
-                    actual:
-                        operands,
-                },
-            );
+        if operands > limits.max_operands() {
+            return Err(GateError::LimitExceeded {
+                resource: "gate operands",
+                limit: limits.max_operands(),
+                actual: operands,
+            });
         }
 
-        let parameters =
-            self.parameters.len();
+        let parameters = self.parameters.len();
 
-        if parameters >
-            limits.max_parameters()
-        {
-            return Err(
-                GateError::LimitExceeded {
-                    resource:
-                        "gate parameters",
-                    limit:
-                        limits.max_parameters(),
-                    actual:
-                        parameters,
-                },
-            );
+        if parameters > limits.max_parameters() {
+            return Err(GateError::LimitExceeded {
+                resource: "gate parameters",
+                limit: limits.max_parameters(),
+                actual: parameters,
+            });
         }
 
         Ok(())
@@ -1209,20 +1098,15 @@ impl Gate {
     /// namespace size.
     ///
     /// `logical_qubits` is a program namespace size, not hardware capacity.
-    pub fn validate_in_namespace(
-        &self,
-        logical_qubits: usize,
-    ) -> GateResult<()> {
+    pub fn validate_in_namespace(&self, logical_qubits: usize) -> GateResult<()> {
         self.validate()?;
 
         for &qubit in &self.qubits {
             if qubit.index() >= logical_qubits {
-                return Err(
-                    GateError::UnknownQubit {
-                        qubit,
-                        logical_qubits,
-                    },
-                );
+                return Err(GateError::UnknownQubit {
+                    qubit,
+                    logical_qubits,
+                });
             }
         }
 
@@ -1231,22 +1115,15 @@ impl Gate {
 
     /// Validates the classical destination against an explicit logical
     /// classical namespace.
-    pub fn validate_classical_namespace(
-        &self,
-        classical_bits: usize,
-    ) -> GateResult<()> {
+    pub fn validate_classical_namespace(&self, classical_bits: usize) -> GateResult<()> {
         self.validate()?;
 
-        if let Some(bit) =
-            self.classical_target
-        {
+        if let Some(bit) = self.classical_target {
             if bit >= classical_bits {
-                return Err(
-                    GateError::UnknownClassicalBit {
-                        bit,
-                        classical_bits,
-                    },
-                );
+                return Err(GateError::UnknownClassicalBit {
+                    bit,
+                    classical_bits,
+                });
             }
         }
 
@@ -1261,12 +1138,8 @@ impl Gate {
         classical_bits: usize,
     ) -> GateResult<()> {
         self.validate_with_limits(limits)?;
-        self.validate_in_namespace(
-            logical_qubits,
-        )?;
-        self.validate_classical_namespace(
-            classical_bits,
-        )?;
+        self.validate_in_namespace(logical_qubits)?;
+        self.validate_classical_namespace(classical_bits)?;
 
         Ok(())
     }
@@ -1276,113 +1149,58 @@ impl Gate {
     // ========================================================================
 
     /// Creates an identity gate.
-    pub fn identity(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::I,
-            vec![qubit],
-        )
+    pub fn identity(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::I, vec![qubit])
     }
 
     /// Creates an X gate.
-    pub fn x(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::X,
-            vec![qubit],
-        )
+    pub fn x(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::X, vec![qubit])
     }
 
     /// Creates a Y gate.
-    pub fn y(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Y,
-            vec![qubit],
-        )
+    pub fn y(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Y, vec![qubit])
     }
 
     /// Creates a Z gate.
-    pub fn z(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Z,
-            vec![qubit],
-        )
+    pub fn z(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Z, vec![qubit])
     }
 
     /// Creates a Hadamard gate.
-    pub fn h(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::H,
-            vec![qubit],
-        )
+    pub fn h(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::H, vec![qubit])
     }
 
     /// Creates an S gate.
-    pub fn s(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::S,
-            vec![qubit],
-        )
+    pub fn s(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::S, vec![qubit])
     }
 
     /// Creates an S-dagger gate.
-    pub fn sdg(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Sdg,
-            vec![qubit],
-        )
+    pub fn sdg(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Sdg, vec![qubit])
     }
 
     /// Creates a T gate.
-    pub fn t(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::T,
-            vec![qubit],
-        )
+    pub fn t(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::T, vec![qubit])
     }
 
     /// Creates a T-dagger gate.
-    pub fn tdg(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Tdg,
-            vec![qubit],
-        )
+    pub fn tdg(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Tdg, vec![qubit])
     }
 
     /// Creates a square-root-X gate.
-    pub fn v(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::V,
-            vec![qubit],
-        )
+    pub fn v(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::V, vec![qubit])
     }
 
     /// Creates a square-root-X-dagger gate.
-    pub fn vdg(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Vdg,
-            vec![qubit],
-        )
+    pub fn vdg(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Vdg, vec![qubit])
     }
 
     // ========================================================================
@@ -1390,76 +1208,33 @@ impl Gate {
     // ========================================================================
 
     /// Creates RX(theta).
-    pub fn rx(
-        qubit: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::RX,
-            vec![qubit],
-            vec![theta],
-        )
+    pub fn rx(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::RX, vec![qubit], vec![theta])
     }
 
     /// Creates RY(theta).
-    pub fn ry(
-        qubit: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::RY,
-            vec![qubit],
-            vec![theta],
-        )
+    pub fn ry(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::RY, vec![qubit], vec![theta])
     }
 
     /// Creates RZ(theta).
-    pub fn rz(
-        qubit: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::RZ,
-            vec![qubit],
-            vec![theta],
-        )
+    pub fn rz(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::RZ, vec![qubit], vec![theta])
     }
 
     /// Creates Phase(theta).
-    pub fn phase(
-        qubit: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::Phase,
-            vec![qubit],
-            vec![theta],
-        )
+    pub fn phase(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::Phase, vec![qubit], vec![theta])
     }
 
     /// Creates U1(lambda).
-    pub fn u1(
-        qubit: QubitId,
-        lambda: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::U1,
-            vec![qubit],
-            vec![lambda],
-        )
+    pub fn u1(qubit: QubitId, lambda: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::U1, vec![qubit], vec![lambda])
     }
 
     /// Creates U2(phi, lambda).
-    pub fn u2(
-        qubit: QubitId,
-        phi: Parameter,
-        lambda: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::U2,
-            vec![qubit],
-            vec![phi, lambda],
-        )
+    pub fn u2(qubit: QubitId, phi: Parameter, lambda: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::U2, vec![qubit], vec![phi, lambda])
     }
 
     /// Creates U3(theta, phi, lambda).
@@ -1469,11 +1244,7 @@ impl Gate {
         phi: Parameter,
         lambda: Parameter,
     ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::U3,
-            vec![qubit],
-            vec![theta, phi, lambda],
-        )
+        Self::parameterized(GateKind::U3, vec![qubit], vec![theta, phi, lambda])
     }
 
     // ========================================================================
@@ -1481,80 +1252,38 @@ impl Gate {
     // ========================================================================
 
     /// Creates CX(control, target).
-    pub fn cx(
-        control: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CX,
-            vec![control, target],
-        )
+    pub fn cx(control: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CX, vec![control, target])
     }
 
     /// Creates CY(control, target).
-    pub fn cy(
-        control: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CY,
-            vec![control, target],
-        )
+    pub fn cy(control: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CY, vec![control, target])
     }
 
     /// Creates CZ(control, target).
-    pub fn cz(
-        control: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CZ,
-            vec![control, target],
-        )
+    pub fn cz(control: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CZ, vec![control, target])
     }
 
     /// Creates CH(control, target).
-    pub fn ch(
-        control: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CH,
-            vec![control, target],
-        )
+    pub fn ch(control: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CH, vec![control, target])
     }
 
     /// Creates SWAP(first, second).
-    pub fn swap(
-        first: QubitId,
-        second: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::SWAP,
-            vec![first, second],
-        )
+    pub fn swap(first: QubitId, second: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::SWAP, vec![first, second])
     }
 
     /// Creates iSWAP(first, second).
-    pub fn iswap(
-        first: QubitId,
-        second: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::ISWAP,
-            vec![first, second],
-        )
+    pub fn iswap(first: QubitId, second: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::ISWAP, vec![first, second])
     }
 
     /// Creates ECR(control, target).
-    pub fn ecr(
-        control: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::ECR,
-            vec![control, target],
-        )
+    pub fn ecr(control: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::ECR, vec![control, target])
     }
 
     // ========================================================================
@@ -1562,42 +1291,18 @@ impl Gate {
     // ========================================================================
 
     /// Creates CRX(control, target, theta).
-    pub fn crx(
-        control: QubitId,
-        target: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::CRX,
-            vec![control, target],
-            vec![theta],
-        )
+    pub fn crx(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::CRX, vec![control, target], vec![theta])
     }
 
     /// Creates CRY(control, target, theta).
-    pub fn cry(
-        control: QubitId,
-        target: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::CRY,
-            vec![control, target],
-            vec![theta],
-        )
+    pub fn cry(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::CRY, vec![control, target], vec![theta])
     }
 
     /// Creates CRZ(control, target, theta).
-    pub fn crz(
-        control: QubitId,
-        target: QubitId,
-        theta: Parameter,
-    ) -> GateResult<Self> {
-        Self::parameterized(
-            GateKind::CRZ,
-            vec![control, target],
-            vec![theta],
-        )
+    pub fn crz(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
+        Self::parameterized(GateKind::CRZ, vec![control, target], vec![theta])
     }
 
     // ========================================================================
@@ -1605,35 +1310,13 @@ impl Gate {
     // ========================================================================
 
     /// Creates CCX(control_a, control_b, target).
-    pub fn ccx(
-        control_a: QubitId,
-        control_b: QubitId,
-        target: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CCX,
-            vec![
-                control_a,
-                control_b,
-                target,
-            ],
-        )
+    pub fn ccx(control_a: QubitId, control_b: QubitId, target: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CCX, vec![control_a, control_b, target])
     }
 
     /// Creates CSWAP(control, target_a, target_b).
-    pub fn cswap(
-        control: QubitId,
-        target_a: QubitId,
-        target_b: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::CSWAP,
-            vec![
-                control,
-                target_a,
-                target_b,
-            ],
-        )
+    pub fn cswap(control: QubitId, target_a: QubitId, target_b: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::CSWAP, vec![control, target_a, target_b])
     }
 
     // ========================================================================
@@ -1641,50 +1324,28 @@ impl Gate {
     // ========================================================================
 
     /// Creates a measurement gate from canonical measurement semantics.
-    pub fn measure(
-        measurement: Measurement,
-    ) -> GateResult<Self> {
-        Self::from_measurement(
-            measurement,
-        )
+    pub fn measure(measurement: Measurement) -> GateResult<Self> {
+        Self::from_measurement(measurement)
     }
 
     /// Creates a measurement of `qubit` into logical classical bit `c`.
-    pub fn measure_to(
-        qubit: QubitId,
-        classical_bit: usize,
-    ) -> GateResult<Self> {
-        let measurement =
-            Measurement::new(
-                qubit,
-                crate::quantum::ir::measurement::ClassicalBitId::new(
-                    classical_bit,
-                ),
-            );
+    pub fn measure_to(qubit: QubitId, classical_bit: usize) -> GateResult<Self> {
+        let measurement = Measurement::new(
+            qubit,
+            crate::quantum::ir::measurement::ClassicalBitId::new(classical_bit),
+        );
 
-        Self::from_measurement(
-            measurement,
-        )
+        Self::from_measurement(measurement)
     }
 
     /// Creates a barrier over one or more logical qubits.
-    pub fn barrier(
-        qubits: Vec<QubitId>,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Barrier,
-            qubits,
-        )
+    pub fn barrier(qubits: Vec<QubitId>) -> GateResult<Self> {
+        Self::simple(GateKind::Barrier, qubits)
     }
 
     /// Creates a single-qubit logical reset.
-    pub fn reset(
-        qubit: QubitId,
-    ) -> GateResult<Self> {
-        Self::simple(
-            GateKind::Reset,
-            vec![qubit],
-        )
+    pub fn reset(qubit: QubitId) -> GateResult<Self> {
+        Self::simple(GateKind::Reset, vec![qubit])
     }
 
     // ========================================================================
@@ -1693,35 +1354,22 @@ impl Gate {
 
     /// Returns whether this gate operates on `qubit`.
     #[must_use]
-    pub fn touches(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn touches(&self, qubit: QubitId) -> bool {
         self.qubits.contains(&qubit)
     }
 
     /// Returns whether this gate and `other` share at least one logical qubit.
     #[must_use]
-    pub fn overlaps(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn overlaps(&self, other: &Self) -> bool {
         // Iterate over the smaller collection to reduce work for large
         // variadic/standardized gate representations.
-        let (smaller, larger) =
-            if self.qubits.len()
-                <= other.qubits.len()
-            {
-                (&self.qubits, &other.qubits)
-            } else {
-                (&other.qubits, &self.qubits)
-            };
+        let (smaller, larger) = if self.qubits.len() <= other.qubits.len() {
+            (&self.qubits, &other.qubits)
+        } else {
+            (&other.qubits, &self.qubits)
+        };
 
-        smaller
-            .iter()
-            .any(|qubit| {
-                larger.contains(qubit)
-            })
+        smaller.iter().any(|qubit| larger.contains(qubit))
     }
 
     /// Returns whether the two gates have disjoint logical operands.
@@ -1730,28 +1378,19 @@ impl Gate {
     ///
     /// It only proves that the gates do not reference the same logical qubit.
     #[must_use]
-    pub fn is_operand_disjoint(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn is_operand_disjoint(&self, other: &Self) -> bool {
         !self.overlaps(other)
     }
 
     /// Returns a compact deterministic semantic summary.
     #[must_use]
-    pub fn semantic_summary(
-        &self,
-    ) -> GateSummary {
+    pub fn semantic_summary(&self) -> GateSummary {
         GateSummary {
             kind: self.kind,
-            operand_count:
-                self.qubits.len(),
-            parameter_count:
-                self.parameters.len(),
-            has_classical_target:
-                self.classical_target.is_some(),
-            has_measurement:
-                self.measurement.is_some(),
+            operand_count: self.qubits.len(),
+            parameter_count: self.parameters.len(),
+            has_classical_target: self.classical_target.is_some(),
+            has_measurement: self.measurement.is_some(),
         }
     }
 }
@@ -1797,19 +1436,11 @@ mod tests {
 
     #[test]
     fn x_gate_is_valid() {
-        let gate =
-            Gate::x(q(0))
-                .expect("X gate should be valid");
+        let gate = Gate::x(q(0)).expect("X gate should be valid");
 
-        assert_eq!(
-            gate.kind(),
-            GateKind::X
-        );
+        assert_eq!(gate.kind(), GateKind::X);
 
-        assert_eq!(
-            gate.qubits(),
-            &[q(0)]
-        );
+        assert_eq!(gate.qubits(), &[q(0)]);
 
         assert!(gate.is_unitary());
         assert!(!gate.is_parameterized());
@@ -1817,370 +1448,201 @@ mod tests {
 
     #[test]
     fn barrier_is_not_a_unitary_gate() {
-        assert!(
-            !GateKind::Barrier.is_unitary()
-        );
+        assert!(!GateKind::Barrier.is_unitary());
 
-        assert!(
-            GateKind::Barrier.is_semantic_marker()
-        );
+        assert!(GateKind::Barrier.is_semantic_marker());
     }
 
     #[test]
     fn measurement_is_non_unitary() {
-        assert!(
-            GateKind::Measure.is_non_unitary()
-        );
+        assert!(GateKind::Measure.is_non_unitary());
 
-        assert!(
-            !GateKind::Measure.is_unitary()
-        );
+        assert!(!GateKind::Measure.is_unitary());
     }
 
     #[test]
     fn reset_is_non_unitary() {
-        assert!(
-            GateKind::Reset.is_non_unitary()
-        );
+        assert!(GateKind::Reset.is_non_unitary());
 
-        assert!(
-            !GateKind::Reset.is_unitary()
-        );
+        assert!(!GateKind::Reset.is_unitary());
     }
 
     #[test]
     fn h_gate_is_clifford_and_self_inverse() {
-        assert!(
-            GateKind::H.is_clifford()
-        );
+        assert!(GateKind::H.is_clifford());
 
-        assert!(
-            GateKind::H.is_self_inverse()
-        );
+        assert!(GateKind::H.is_self_inverse());
     }
 
     #[test]
     fn parameterized_rx_is_valid() {
-        let gate =
-            Gate::rx(
-                q(0),
-                p(0.5),
-            )
-            .expect(
-                "RX should be valid",
-            );
+        let gate = Gate::rx(q(0), p(0.5)).expect("RX should be valid");
 
-        assert_eq!(
-            gate.kind(),
-            GateKind::RX
-        );
+        assert_eq!(gate.kind(), GateKind::RX);
 
-        assert_eq!(
-            gate.parameter_count(),
-            1
-        );
+        assert_eq!(gate.parameter_count(), 1);
 
-        assert!(
-            gate.is_parameterized()
-        );
+        assert!(gate.is_parameterized());
     }
 
     #[test]
     fn symbolic_parameter_is_accepted() {
-        let parameter =
-            Parameter::symbol(
-                "theta",
-            )
-            .expect(
-                "symbol should be valid",
-            );
+        let parameter = Parameter::symbol("theta").expect("symbol should be valid");
 
-        let gate =
-            Gate::rx(
-                q(7),
-                parameter,
-            )
-            .expect(
-                "symbolic RX should be valid",
-            );
+        let gate = Gate::rx(q(7), parameter).expect("symbolic RX should be valid");
 
-        assert!(
-            gate.is_parameterized()
-        );
+        assert!(gate.is_parameterized());
 
-        assert!(
-            !gate.parameters_are_all_constants()
-        );
+        assert!(!gate.parameters_are_all_constants());
     }
 
     #[test]
     fn cx_requires_two_distinct_qubits() {
-        assert!(
-            Gate::cx(
-                q(0),
-                q(1)
-            )
-            .is_ok()
-        );
+        assert!(Gate::cx(q(0), q(1)).is_ok());
 
         assert!(matches!(
-            Gate::cx(
-                q(0),
-                q(0)
-            ),
-            Err(
-                GateError::DuplicateQubit { .. }
-            )
+            Gate::cx(q(0), q(0)),
+            Err(GateError::DuplicateQubit { .. })
         ));
     }
 
     #[test]
     fn ccx_requires_three_distinct_qubits() {
-        assert!(
-            Gate::ccx(
-                q(0),
-                q(1),
-                q(2)
-            )
-            .is_ok()
-        );
+        assert!(Gate::ccx(q(0), q(1), q(2)).is_ok());
 
         assert!(matches!(
-            Gate::ccx(
-                q(0),
-                q(1),
-                q(1)
-            ),
-            Err(
-                GateError::DuplicateQubit { .. }
-            )
+            Gate::ccx(q(0), q(1), q(1)),
+            Err(GateError::DuplicateQubit { .. })
         ));
     }
 
     #[test]
     fn barrier_requires_at_least_one_qubit() {
         assert!(matches!(
-            Gate::barrier(
-                Vec::new()
-            ),
-            Err(
-                GateError::EmptyBarrier
-            )
+            Gate::barrier(Vec::new()),
+            Err(GateError::EmptyBarrier)
         ));
 
-        assert!(
-            Gate::barrier(
-                vec![q(0), q(1)]
-            )
-            .is_ok()
-        );
+        assert!(Gate::barrier(vec![q(0), q(1)]).is_ok());
     }
 
     #[test]
     fn reset_requires_exactly_one_qubit() {
-        assert!(
-            Gate::reset(q(0))
-                .is_ok()
-        );
+        assert!(Gate::reset(q(0)).is_ok());
 
-        let result =
-            Gate::simple(
-                GateKind::Reset,
-                vec![
-                    q(0),
-                    q(1),
-                ],
-            );
+        let result = Gate::simple(GateKind::Reset, vec![q(0), q(1)]);
 
         assert!(matches!(
             result,
-            Err(
-                GateError::InvalidResetOperandCount {
-                    actual: 2
-                }
-            )
+            Err(GateError::InvalidResetOperandCount { actual: 2 })
         ));
     }
 
     #[test]
     fn measurement_has_classical_target() {
-        let gate =
-            Gate::measure_to(
-                q(0),
-                3,
-            )
-            .expect(
-                "measurement should be valid",
-            );
+        let gate = Gate::measure_to(q(0), 3).expect("measurement should be valid");
 
-        assert!(
-            gate.is_measurement()
-        );
+        assert!(gate.is_measurement());
 
-        assert_eq!(
-            gate.classical_target(),
-            Some(3)
-        );
+        assert_eq!(gate.classical_target(), Some(3));
 
-        assert!(
-            gate.measurement()
-                .is_some()
-        );
+        assert!(gate.measurement().is_some());
     }
 
     #[test]
     fn measurement_payload_and_gate_target_must_agree() {
-        let measurement =
-            Measurement::new(
-                q(0),
-                crate::quantum::ir::measurement::ClassicalBitId::new(3),
-            );
+        let measurement = Measurement::new(
+            q(0),
+            crate::quantum::ir::measurement::ClassicalBitId::new(3),
+        );
 
-        let gate =
-            Gate::new(
-                GateKind::Measure,
-                vec![q(0)],
-                Vec::new(),
-                Some(4),
-                Some(measurement),
-            );
+        let gate = Gate::new(
+            GateKind::Measure,
+            vec![q(0)],
+            Vec::new(),
+            Some(4),
+            Some(measurement),
+        );
 
         assert!(matches!(
             gate,
-            Err(
-                GateError::MeasurementTargetMismatch {
-                    gate_target: 4,
-                    measurement_target: 3
-                }
-            )
+            Err(GateError::MeasurementTargetMismatch {
+                gate_target: 4,
+                measurement_target: 3
+            })
         ));
     }
 
     #[test]
     fn non_measurement_cannot_have_classical_target() {
-        let result =
-            Gate::new(
-                GateKind::X,
-                vec![q(0)],
-                Vec::new(),
-                Some(0),
-                None,
-            );
+        let result = Gate::new(GateKind::X, vec![q(0)], Vec::new(), Some(0), None);
 
         assert!(matches!(
             result,
-            Err(
-                GateError::UnexpectedClassicalTarget { .. }
-            )
+            Err(GateError::UnexpectedClassicalTarget { .. })
         ));
     }
 
     #[test]
     fn non_measurement_cannot_have_measurement_payload() {
-        let measurement =
-            Measurement::new(
-                q(0),
-                crate::quantum::ir::measurement::ClassicalBitId::new(0),
-            );
+        let measurement = Measurement::new(
+            q(0),
+            crate::quantum::ir::measurement::ClassicalBitId::new(0),
+        );
 
-        let result =
-            Gate::new(
-                GateKind::X,
-                vec![q(0)],
-                Vec::new(),
-                None,
-                Some(measurement),
-            );
+        let result = Gate::new(GateKind::X, vec![q(0)], Vec::new(), None, Some(measurement));
 
         assert!(matches!(
             result,
-            Err(
-                GateError::UnexpectedMeasurement {
-                    gate: GateKind::X
-                }
-            )
+            Err(GateError::UnexpectedMeasurement { gate: GateKind::X })
         ));
     }
 
     #[test]
     fn wrong_parameter_count_is_rejected() {
-        let result =
-            Gate::parameterized(
-                GateKind::U3,
-                vec![q(0)],
-                vec![
-                    p(0.1),
-                    p(0.2),
-                ],
-            );
+        let result = Gate::parameterized(GateKind::U3, vec![q(0)], vec![p(0.1), p(0.2)]);
 
         assert!(matches!(
             result,
-            Err(
-                GateError::InvalidParameterCount {
-                    gate: GateKind::U3,
-                    expected: 3,
-                    actual: 2
-                }
-            )
+            Err(GateError::InvalidParameterCount {
+                gate: GateKind::U3,
+                expected: 3,
+                actual: 2
+            })
         ));
     }
 
     #[test]
     fn non_finite_parameter_is_rejected() {
-        let result =
-            Gate::parameterized(
-                GateKind::RX,
-                vec![q(0)],
-                vec![
-                    Parameter::Constant(
-                        f64::NAN
-                    )
-                ],
-            );
+        let result = Gate::parameterized(
+            GateKind::RX,
+            vec![q(0)],
+            vec![Parameter::Constant(f64::NAN)],
+        );
 
         assert!(matches!(
             result,
-            Err(
-                GateError::InvalidParameter {
-                    index: 0,
-                    ..
-                }
-            )
+            Err(GateError::InvalidParameter { index: 0, .. })
         ));
     }
 
     #[test]
     fn infinity_parameter_is_rejected() {
-        let result =
-            Gate::parameterized(
-                GateKind::RX,
-                vec![q(0)],
-                vec![
-                    Parameter::Constant(
-                        f64::INFINITY
-                    )
-                ],
-            );
+        let result = Gate::parameterized(
+            GateKind::RX,
+            vec![q(0)],
+            vec![Parameter::Constant(f64::INFINITY)],
+        );
 
         assert!(matches!(
             result,
-            Err(
-                GateError::InvalidParameter {
-                    index: 0,
-                    ..
-                }
-            )
+            Err(GateError::InvalidParameter { index: 0, .. })
         ));
     }
 
     #[test]
     fn logical_namespace_is_explicit() {
-        let gate =
-            Gate::x(q(99))
-                .expect(
-                    "gate itself is structurally valid",
-                );
+        let gate = Gate::x(q(99)).expect("gate itself is structurally valid");
 
         assert!(matches!(
             gate.validate_in_namespace(99),
@@ -2192,28 +1654,16 @@ mod tests {
             ) if qubit == q(99)
         ));
 
-        assert!(
-            gate.validate_in_namespace(100)
-                .is_ok()
-        );
+        assert!(gate.validate_in_namespace(100).is_ok());
     }
 
     #[test]
     fn arbitrary_logical_identifier_has_no_small_machine_limit() {
-        let high =
-            usize::MAX;
+        let high = usize::MAX;
 
-        let gate =
-            Gate::x(q(high))
-                .expect(
-                    "QubitId is a semantic identifier",
-                );
+        let gate = Gate::x(q(high)).expect("QubitId is a semantic identifier");
 
-        assert_eq!(
-            gate.qubits()[0]
-                .index(),
-            high
-        );
+        assert_eq!(gate.qubits()[0].index(), high);
     }
 
     #[test]
@@ -2232,23 +1682,14 @@ mod tests {
             q(10),
         ];
 
-        let result =
-            Gate::barrier(qubits);
+        let result = Gate::barrier(qubits);
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn duplicate_detection_rejects_duplicate_anywhere() {
-        let result =
-            Gate::barrier(vec![
-                q(0),
-                q(1),
-                q(2),
-                q(3),
-                q(4),
-                q(2),
-            ]);
+        let result = Gate::barrier(vec![q(0), q(1), q(2), q(3), q(4), q(2)]);
 
         assert!(matches!(
             result,
@@ -2262,93 +1703,44 @@ mod tests {
 
     #[test]
     fn disjoint_gates_are_operand_disjoint() {
-        let first =
-            Gate::x(q(0))
-                .expect("valid gate");
+        let first = Gate::x(q(0)).expect("valid gate");
 
-        let second =
-            Gate::h(q(1))
-                .expect("valid gate");
+        let second = Gate::h(q(1)).expect("valid gate");
 
-        assert!(
-            first.is_operand_disjoint(
-                &second
-            )
-        );
+        assert!(first.is_operand_disjoint(&second));
     }
 
     #[test]
     fn overlapping_gates_are_not_operand_disjoint() {
-        let first =
-            Gate::x(q(0))
-                .expect("valid gate");
+        let first = Gate::x(q(0)).expect("valid gate");
 
-        let second =
-            Gate::h(q(0))
-                .expect("valid gate");
+        let second = Gate::h(q(0)).expect("valid gate");
 
-        assert!(
-            !first.is_operand_disjoint(
-                &second
-            )
-        );
+        assert!(!first.is_operand_disjoint(&second));
     }
 
     #[test]
     fn operand_order_is_preserved() {
-        let gate =
-            Gate::cx(
-                q(7),
-                q(2),
-            )
-            .expect(
-                "valid CX",
-            );
+        let gate = Gate::cx(q(7), q(2)).expect("valid CX");
 
-        assert_eq!(
-            gate.qubits(),
-            &[q(7), q(2)]
-        );
+        assert_eq!(gate.qubits(), &[q(7), q(2)]);
     }
 
     #[test]
     fn gate_summary_is_deterministic() {
-        let gate =
-            Gate::u3(
-                q(0),
-                p(0.1),
-                p(0.2),
-                p(0.3),
-            )
-            .expect(
-                "valid U3",
-            );
+        let gate = Gate::u3(q(0), p(0.1), p(0.2), p(0.3)).expect("valid U3");
 
-        let summary =
-            gate.semantic_summary();
+        let summary = gate.semantic_summary();
 
-        assert_eq!(
-            summary.kind,
-            GateKind::U3
-        );
+        assert_eq!(summary.kind, GateKind::U3);
 
-        assert_eq!(
-            summary.operand_count,
-            1
-        );
+        assert_eq!(summary.operand_count, 1);
 
-        assert_eq!(
-            summary.parameter_count,
-            3
-        );
+        assert_eq!(summary.parameter_count, 3);
 
-        assert!(
-            !summary.has_classical_target
-        );
+        assert!(!summary.has_classical_target);
 
-        assert!(
-            !summary.has_measurement
-        );
+        assert!(!summary.has_measurement);
     }
 
     #[test]
@@ -2368,51 +1760,26 @@ mod tests {
         ];
 
         for gate in gates {
-            assert_eq!(
-                gate.parameter_count(),
-                0
-            );
+            assert_eq!(gate.parameter_count(), 0);
 
-            assert_eq!(
-                gate.operand_count(),
-                OperandCount::Exact(1)
-            );
+            assert_eq!(gate.operand_count(), OperandCount::Exact(1));
         }
     }
 
     #[test]
     fn parameterized_gate_metadata_is_consistent() {
-        assert_eq!(
-            GateKind::RX.parameter_count(),
-            1
-        );
+        assert_eq!(GateKind::RX.parameter_count(), 1);
 
-        assert_eq!(
-            GateKind::RY.parameter_count(),
-            1
-        );
+        assert_eq!(GateKind::RY.parameter_count(), 1);
 
-        assert_eq!(
-            GateKind::RZ.parameter_count(),
-            1
-        );
+        assert_eq!(GateKind::RZ.parameter_count(), 1);
 
-        assert_eq!(
-            GateKind::U2.parameter_count(),
-            2
-        );
+        assert_eq!(GateKind::U2.parameter_count(), 2);
 
-        assert_eq!(
-            GateKind::U3.parameter_count(),
-            3
-        );
+        assert_eq!(GateKind::U3.parameter_count(), 3);
 
-        assert!(
-            GateKind::RX.is_parameterized()
-        );
+        assert!(GateKind::RX.is_parameterized());
 
-        assert!(
-            GateKind::U3.is_parameterized()
-        );
+        assert!(GateKind::U3.is_parameterized());
     }
 }

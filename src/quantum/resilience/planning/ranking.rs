@@ -9,33 +9,35 @@
 //!
 //! Architectural position:
 //!
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planner
-//!         |
-//!         +--> action.rs
-//!         +--> feasibility.rs
-//!         +--> cost.rs
-//!         +--> plan.rs
-//!         |
-//!         v
-//!     ranking.rs
-//!         |
-//!         v
-//!     selected RecoveryPlan
-//!         |
-//!         v
-//!     adaptation / recovery / mitigation
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planner
+//!     |
+//!     +--> action.rs
+//!     +--> feasibility.rs
+//!     +--> cost.rs
+//!     +--> plan.rs
+//!     |
+//!     v
+//! ranking.rs
+//!     |
+//!     v
+//! selected RecoveryPlan
+//!     |
+//!     v
+//! adaptation / recovery / mitigation
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Responsibility
@@ -43,8 +45,10 @@
 //!
 //! This module answers:
 //!
-//!     "Given already-generated candidate plans and their normalized evidence,
-//!      which candidates are preferable under the supplied ranking policy?"
+//! ```text
+//! "Given already-generated candidate plans and their normalized evidence,
+//!  which candidates are preferable under the supplied ranking policy?"
+//! ```
 //!
 //! This module does NOT:
 //!
@@ -101,12 +105,14 @@
 //!
 //! A ranking invocation can operate on candidates representing:
 //!
-//!     one-qubit execution
-//!     small QPU
-//!     large QPU
-//!     logical fault-tolerant machine
-//!     heterogeneous backend fleet
-//!     distributed quantum system
+//! ```text
+//! one-qubit execution
+//! small QPU
+//! large QPU
+//! logical fault-tolerant machine
+//! heterogeneous backend fleet
+//! distributed quantum system
+//! ```
 //!
 //! without changing the ranking algorithm.
 //!
@@ -123,11 +129,15 @@
 //! Ranking normally does not need to inspect individual qubits. If an adapter
 //! needs quantum-resource identity, it MUST use the canonical repository types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where exposed by the repository contract:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file deliberately does not define another QubitId.
 //!
@@ -196,11 +206,13 @@
 //!
 //! Ordering is established using:
 //!
-//!     1. feasibility class;
-//!     2. policy-selected objective score;
-//!     3. protective priority where configured;
-//!     4. confidence/risk evidence where configured;
-//!     5. stable candidate identity.
+//! ```text
+//! 1. feasibility class;
+//! 2. policy-selected objective score;
+//! 3. protective priority where configured;
+//! 4. confidence/risk evidence where configured;
+//! 5. stable candidate identity.
+//! ```
 //!
 //! The final candidate identity comparison is mandatory so that two otherwise
 //! identical candidates never depend on input order.
@@ -217,9 +229,11 @@
 //!
 //! This gives deterministic ordering and avoids:
 //!
-//!     NaN
-//!     +infinity
-//!     -infinity
+//! ```text
+//! NaN
+//! +infinity
+//! -infinity
+//! ```
 //!
 //! The fixed-point precision is a representation choice, NOT a quantum-machine
 //! limit.
@@ -242,11 +256,13 @@
 //!
 //! Execution must still pass:
 //!
-//!     policy
-//!     + authorization
-//!     + feasibility
-//!     + execution-time preconditions
-//!     + semantic verification
+//! ```text
+//! policy
+//! + authorization
+//! + feasibility
+//! + execution-time preconditions
+//! + semantic verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Rust compatibility
@@ -254,12 +270,14 @@
 //!
 //! Compatible with:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! =============================================================================
 
@@ -295,7 +313,9 @@ pub const SCORE_SCALE: i128 = 1_000_000;
 ///
 /// The represented value is:
 ///
-///     units / 1_000_000
+/// ```text
+/// units / 1_000_000
+/// ```
 ///
 /// This type is intentionally independent of hardware size and provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -588,11 +608,13 @@ impl fmt::Display for CandidateId {
 ///
 /// The planner may derive these values from:
 ///
-///     planning/cost.rs
-///     planning/feasibility.rs
-///     policy/*
-///     history/*
-///     verification/*
+/// ```text
+/// planning/cost.rs
+/// planning/feasibility.rs
+/// policy/*
+/// history/*
+/// verification/*
+/// ```
 ///
 /// The ranking layer does not reinterpret missing values as successful
 /// execution.
@@ -1231,7 +1253,9 @@ impl RankingEngine {
     ///
     /// Complexity:
     ///
-    ///     O(n log n)
+    /// ```text
+    /// O(n log n)
+    /// ```
     ///
     /// where `n` is the number of supplied candidates.
     ///

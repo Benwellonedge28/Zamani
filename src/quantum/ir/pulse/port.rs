@@ -361,11 +361,7 @@ impl PortNamespace {
     pub fn new<S: Into<String>>(value: S) -> PortResult<Self> {
         let value = value.into();
 
-        validate_text(
-            &value,
-            DEFAULT_MAX_NAMESPACE_BYTES,
-            "port namespace",
-        )?;
+        validate_text(&value, DEFAULT_MAX_NAMESPACE_BYTES, "port namespace")?;
 
         if value.is_empty() {
             return Err(PortError::EmptyNamespace);
@@ -422,11 +418,7 @@ impl PortName {
     pub fn new<S: Into<String>>(value: S) -> PortResult<Self> {
         let value = value.into();
 
-        validate_text(
-            &value,
-            DEFAULT_MAX_NAME_BYTES,
-            "port name",
-        )?;
+        validate_text(&value, DEFAULT_MAX_NAME_BYTES, "port name")?;
 
         if value.is_empty() {
             return Err(PortError::EmptyName);
@@ -489,18 +481,12 @@ pub struct PortPath {
 
 impl PortPath {
     /// Creates a port path from a namespace and name.
-    pub fn new(
-        namespace: PortNamespace,
-        name: PortName,
-    ) -> Self {
+    pub fn new(namespace: PortNamespace, name: PortName) -> Self {
         Self { namespace, name }
     }
 
     /// Creates a port path directly from strings.
-    pub fn from_strings<N, P>(
-        namespace: N,
-        name: P,
-    ) -> PortResult<Self>
+    pub fn from_strings<N, P>(namespace: N, name: P) -> PortResult<Self>
     where
         N: Into<String>,
         P: Into<String>,
@@ -544,12 +530,7 @@ impl PortPath {
 
 impl fmt::Display for PortPath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}:{}", self.namespace, self.name)
     }
 }
 
@@ -608,10 +589,7 @@ impl PortKind {
     pub fn custom<S: Into<String>>(name: S) -> PortResult<Self> {
         let name = name.into();
 
-        validate_non_empty_name(
-            &name,
-            "custom port kind",
-        )?;
+        validate_non_empty_name(&name, "custom port kind")?;
 
         Ok(Self::Custom(name))
     }
@@ -795,11 +773,7 @@ impl PortMetadata {
     }
 
     /// Inserts one metadata field using the default validation policy.
-    pub fn insert<K, V>(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> PortResult<Option<String>>
+    pub fn insert<K, V>(&mut self, key: K, value: V) -> PortResult<Option<String>>
     where
         K: Into<String>,
         V: Into<String>,
@@ -829,28 +803,16 @@ impl PortMetadata {
         let key = key.into();
         let value = value.into();
 
-        validate_text(
-            &key,
-            max_key_bytes,
-            "metadata key",
-        )?;
+        validate_text(&key, max_key_bytes, "metadata key")?;
 
-        validate_text(
-            &value,
-            max_value_bytes,
-            "metadata value",
-        )?;
+        validate_text(&value, max_value_bytes, "metadata value")?;
 
         if key.is_empty() {
             return Err(PortError::EmptyMetadataKey);
         }
 
-        if !self.fields.contains_key(&key)
-            && self.fields.len() >= max_fields
-        {
-            return Err(PortError::MetadataFieldLimitExceeded {
-                limit: max_fields,
-            });
+        if !self.fields.contains_key(&key) && self.fields.len() >= max_fields {
+            return Err(PortError::MetadataFieldLimitExceeded { limit: max_fields });
         }
 
         Ok(self.fields.insert(key, value))
@@ -881,19 +843,14 @@ impl PortMetadata {
     }
 
     /// Iterates deterministically in key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&str, &str)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.fields
             .iter()
             .map(|(key, value)| (key.as_str(), value.as_str()))
     }
 
     /// Removes one metadata entry.
-    pub fn remove(
-        &mut self,
-        key: &str,
-    ) -> Option<String> {
+    pub fn remove(&mut self, key: &str) -> Option<String> {
         self.fields.remove(key)
     }
 
@@ -1019,11 +976,7 @@ impl Port {
     /// - no targets;
     /// - no channel association;
     /// - empty metadata.
-    pub fn new(
-        namespace: PortNamespace,
-        name: PortName,
-        kind: PortKind,
-    ) -> Self {
+    pub fn new(namespace: PortNamespace, name: PortName, kind: PortKind) -> Self {
         Self {
             path: PortPath::new(namespace, name),
             kind,
@@ -1037,11 +990,7 @@ impl Port {
     }
 
     /// Creates a port directly from strings.
-    pub fn try_new<N, P>(
-        namespace: N,
-        name: P,
-        kind: PortKind,
-    ) -> PortResult<Self>
+    pub fn try_new<N, P>(namespace: N, name: P, kind: PortKind) -> PortResult<Self>
     where
         N: Into<String>,
         P: Into<String>,
@@ -1067,17 +1016,9 @@ impl Port {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_text(
-            &namespace,
-            limits.max_namespace_bytes,
-            "port namespace",
-        )?;
+        validate_text(&namespace, limits.max_namespace_bytes, "port namespace")?;
 
-        validate_text(
-            &name,
-            limits.max_name_bytes,
-            "port name",
-        )?;
+        validate_text(&name, limits.max_name_bytes, "port name")?;
 
         if namespace.is_empty() {
             return Err(PortError::EmptyNamespace);
@@ -1088,10 +1029,7 @@ impl Port {
         }
 
         let mut port = Self {
-            path: PortPath::new(
-                PortNamespace(namespace),
-                PortName(name),
-            ),
+            path: PortPath::new(PortNamespace(namespace), PortName(name)),
             kind,
             direction: PortDirection::default(),
             access: PortAccess::default(),
@@ -1184,48 +1122,30 @@ impl Port {
     }
 
     /// Sets the port direction.
-    pub fn set_direction(
-        &mut self,
-        direction: PortDirection,
-    ) {
+    pub fn set_direction(&mut self, direction: PortDirection) {
         self.direction = direction;
     }
 
     /// Sets the port access mode.
-    pub fn set_access(
-        &mut self,
-        access: PortAccess,
-    ) {
+    pub fn set_access(&mut self, access: PortAccess) {
         self.access = access;
     }
 
     /// Sets the port scope.
-    pub fn set_scope(
-        &mut self,
-        scope: PortScope,
-    ) {
+    pub fn set_scope(&mut self, scope: PortScope) {
         self.scope = scope;
     }
 
     /// Associates this port with an abstract channel.
     ///
     /// This does not resolve the channel to hardware.
-    pub fn set_channel(
-        &mut self,
-        channel: Option<ChannelId>,
-    ) {
+    pub fn set_channel(&mut self, channel: Option<ChannelId>) {
         self.channel = channel;
     }
 
     /// Adds a semantic target using the default validation policy.
-    pub fn add_target(
-        &mut self,
-        target: QubitRef,
-    ) -> PortResult<()> {
-        self.add_target_with_limits(
-            target,
-            PortValidationLimits::default(),
-        )
+    pub fn add_target(&mut self, target: QubitRef) -> PortResult<()> {
+        self.add_target_with_limits(target, PortValidationLimits::default())
     }
 
     /// Adds a semantic target using an explicit policy.
@@ -1252,17 +1172,11 @@ impl Port {
     ///
     /// Validation occurs before mutation so a failed operation does not leave
     /// the port partially modified.
-    pub fn add_targets<I>(
-        &mut self,
-        targets: I,
-    ) -> PortResult<()>
+    pub fn add_targets<I>(&mut self, targets: I) -> PortResult<()>
     where
         I: IntoIterator<Item = QubitRef>,
     {
-        self.add_targets_with_limits(
-            targets,
-            PortValidationLimits::default(),
-        )
+        self.add_targets_with_limits(targets, PortValidationLimits::default())
     }
 
     /// Adds multiple semantic targets under an explicit policy.
@@ -1277,8 +1191,7 @@ impl Port {
     where
         I: IntoIterator<Item = QubitRef>,
     {
-        let incoming: Vec<QubitRef> =
-            targets.into_iter().collect();
+        let incoming: Vec<QubitRef> = targets.into_iter().collect();
 
         let new_count = self
             .targets
@@ -1293,9 +1206,7 @@ impl Port {
         }
 
         for (index, target) in incoming.iter().enumerate() {
-            if incoming[..index].contains(target)
-                || self.targets.contains(target)
-            {
+            if incoming[..index].contains(target) || self.targets.contains(target) {
                 return Err(PortError::DuplicateTarget(*target));
             }
         }
@@ -1305,13 +1216,8 @@ impl Port {
     }
 
     /// Removes one semantic target.
-    pub fn remove_target(
-        &mut self,
-        target: QubitRef,
-    ) -> bool {
-        if let Some(index) =
-            self.targets.iter().position(|value| *value == target)
-        {
+    pub fn remove_target(&mut self, target: QubitRef) -> bool {
+        if let Some(index) = self.targets.iter().position(|value| *value == target) {
             self.targets.remove(index);
             true
         } else {
@@ -1325,11 +1231,7 @@ impl Port {
     }
 
     /// Adds or replaces a metadata field using the default policy.
-    pub fn insert_metadata<K, V>(
-        &mut self,
-        key: K,
-        value: V,
-    ) -> PortResult<Option<String>>
+    pub fn insert_metadata<K, V>(&mut self, key: K, value: V) -> PortResult<Option<String>>
     where
         K: Into<String>,
         V: Into<String>,
@@ -1362,40 +1264,15 @@ impl Port {
     /// This checks only semantic direction. It does not check hardware
     /// capability.
     #[must_use]
-    pub const fn accepts_direction(
-        &self,
-        requested: PortDirection,
-    ) -> bool {
+    pub const fn accepts_direction(&self, requested: PortDirection) -> bool {
         match (self.direction, requested) {
-            (
-                PortDirection::Bidirectional,
-                _,
-            )
-            | (
-                _,
-                PortDirection::Unspecified,
-            ) => true,
+            (PortDirection::Bidirectional, _) | (_, PortDirection::Unspecified) => true,
 
-            (
-                PortDirection::Output,
-                PortDirection::Output,
-            )
-            | (
-                PortDirection::Input,
-                PortDirection::Input,
-            )
-            | (
-                PortDirection::Bidirectional,
-                PortDirection::Input,
-            )
-            | (
-                PortDirection::Bidirectional,
-                PortDirection::Output,
-            )
-            | (
-                PortDirection::Bidirectional,
-                PortDirection::Bidirectional,
-            ) => true,
+            (PortDirection::Output, PortDirection::Output)
+            | (PortDirection::Input, PortDirection::Input)
+            | (PortDirection::Bidirectional, PortDirection::Input)
+            | (PortDirection::Bidirectional, PortDirection::Output)
+            | (PortDirection::Bidirectional, PortDirection::Bidirectional) => true,
 
             _ => false,
         }
@@ -1403,10 +1280,7 @@ impl Port {
 
     /// Returns whether a target is associated with this port.
     #[must_use]
-    pub fn has_target(
-        &self,
-        target: QubitRef,
-    ) -> bool {
+    pub fn has_target(&self, target: QubitRef) -> bool {
         self.targets.contains(&target)
     }
 
@@ -1415,45 +1289,31 @@ impl Port {
     /// A global port accepts any target because it has no explicit target
     /// restriction.
     #[must_use]
-    pub fn accepts_target(
-        &self,
-        target: QubitRef,
-    ) -> bool {
+    pub fn accepts_target(&self, target: QubitRef) -> bool {
         match self.scope {
             PortScope::Global => true,
 
             PortScope::PerTarget
             | PortScope::MultiTarget
             | PortScope::Pairwise
-            | PortScope::Custom => {
-                self.targets.contains(&target)
-            }
+            | PortScope::Custom => self.targets.contains(&target),
         }
     }
 
     /// Performs structural and semantic validation with default limits.
     pub fn validate(&self) -> PortResult<()> {
-        self.validate_with_limits(
-            PortValidationLimits::default(),
-        )
+        self.validate_with_limits(PortValidationLimits::default())
     }
 
     /// Performs structural and semantic validation with explicit limits.
-    pub fn validate_with_limits(
-        &self,
-        limits: PortValidationLimits,
-    ) -> PortResult<()> {
+    pub fn validate_with_limits(&self, limits: PortValidationLimits) -> PortResult<()> {
         validate_text(
             self.namespace().as_str(),
             limits.max_namespace_bytes,
             "port namespace",
         )?;
 
-        validate_text(
-            self.name().as_str(),
-            limits.max_name_bytes,
-            "port name",
-        )?;
+        validate_text(self.name().as_str(), limits.max_name_bytes, "port name")?;
 
         if self.namespace().as_str().is_empty() {
             return Err(PortError::EmptyNamespace);
@@ -1476,41 +1336,22 @@ impl Port {
         }
 
         for (key, value) in self.metadata.iter() {
-            validate_text(
-                key,
-                limits.max_metadata_key_bytes,
-                "metadata key",
-            )?;
+            validate_text(key, limits.max_metadata_key_bytes, "metadata key")?;
 
-            validate_text(
-                value,
-                limits.max_metadata_value_bytes,
-                "metadata value",
-            )?;
+            validate_text(value, limits.max_metadata_value_bytes, "metadata value")?;
         }
 
         if self.metadata.len() > limits.max_metadata_fields {
-            return Err(
-                PortError::MetadataFieldLimitExceeded {
-                    limit: limits.max_metadata_fields,
-                },
-            );
+            return Err(PortError::MetadataFieldLimitExceeded {
+                limit: limits.max_metadata_fields,
+            });
         }
 
-        validate_scope_invariants(
-            self.scope,
-            self.targets.len(),
-        )?;
+        validate_scope_invariants(self.scope, self.targets.len())?;
 
-        validate_direction_invariants(
-            self.direction,
-            self.kind(),
-        )?;
+        validate_direction_invariants(self.direction, self.kind())?;
 
-        validate_access_invariants(
-            self.access,
-            self.direction,
-        )?;
+        validate_access_invariants(self.access, self.direction)?;
 
         Ok(())
     }
@@ -1605,12 +1446,7 @@ impl PortBuilder {
         name: impl Into<String>,
         kind: PortKind,
     ) -> PortResult<Self> {
-        Self::with_limits(
-            namespace,
-            name,
-            kind,
-            PortValidationLimits::default(),
-        )
+        Self::with_limits(namespace, name, kind, PortValidationLimits::default())
     }
 
     /// Creates a builder using explicit validation limits.
@@ -1620,96 +1456,64 @@ impl PortBuilder {
         kind: PortKind,
         limits: PortValidationLimits,
     ) -> PortResult<Self> {
-        let port = Port::try_new_with_limits(
-            namespace,
-            name,
-            kind,
-            limits,
-        )?;
+        let port = Port::try_new_with_limits(namespace, name, kind, limits)?;
 
         Ok(Self { port, limits })
     }
 
     /// Sets direction.
     #[must_use]
-    pub fn direction(
-        mut self,
-        direction: PortDirection,
-    ) -> Self {
+    pub fn direction(mut self, direction: PortDirection) -> Self {
         self.port.set_direction(direction);
         self
     }
 
     /// Sets access mode.
     #[must_use]
-    pub fn access(
-        mut self,
-        access: PortAccess,
-    ) -> Self {
+    pub fn access(mut self, access: PortAccess) -> Self {
         self.port.set_access(access);
         self
     }
 
     /// Sets scope.
     #[must_use]
-    pub fn scope(
-        mut self,
-        scope: PortScope,
-    ) -> Self {
+    pub fn scope(mut self, scope: PortScope) -> Self {
         self.port.set_scope(scope);
         self
     }
 
     /// Associates an abstract channel.
     #[must_use]
-    pub fn channel(
-        mut self,
-        channel: ChannelId,
-    ) -> Self {
+    pub fn channel(mut self, channel: ChannelId) -> Self {
         self.port.set_channel(Some(channel));
         self
     }
 
     /// Adds one target.
-    pub fn target(
-        mut self,
-        target: QubitRef,
-    ) -> PortResult<Self> {
-        self.port
-            .add_target_with_limits(target, self.limits)?;
+    pub fn target(mut self, target: QubitRef) -> PortResult<Self> {
+        self.port.add_target_with_limits(target, self.limits)?;
 
         Ok(self)
     }
 
     /// Adds multiple targets.
-    pub fn targets<I>(
-        mut self,
-        targets: I,
-    ) -> PortResult<Self>
+    pub fn targets<I>(mut self, targets: I) -> PortResult<Self>
     where
         I: IntoIterator<Item = QubitRef>,
     {
-        self.port
-            .add_targets_with_limits(targets, self.limits)?;
+        self.port.add_targets_with_limits(targets, self.limits)?;
 
         Ok(self)
     }
 
     /// Adds metadata.
-    pub fn metadata<K, V>(
-        mut self,
-        key: K,
-        value: V,
-    ) -> PortResult<Self>
+    pub fn metadata<K, V>(mut self, key: K, value: V) -> PortResult<Self>
     where
         K: Into<String>,
         V: Into<String>,
     {
-        self.port.insert_metadata_with_limits(
-            key,
-            value,
-            self.limits,
-        )?;
+        self.port
+            .insert_metadata_with_limits(key, value, self.limits)?;
 
         Ok(self)
     }
@@ -1799,18 +1603,11 @@ pub enum PortError {
 }
 
 impl fmt::Display for PortError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("port namespace must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("port namespace must not be empty"),
 
-            Self::EmptyName => {
-                formatter.write_str("port name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("port name must not be empty"),
 
             Self::TextTooLong {
                 field,
@@ -1821,53 +1618,38 @@ impl fmt::Display for PortError {
                 "{field} is {actual} bytes but the configured maximum is {maximum} bytes"
             ),
 
-            Self::EmptyMetadataKey => {
-                formatter.write_str("port metadata key must not be empty")
-            }
+            Self::EmptyMetadataKey => formatter.write_str("port metadata key must not be empty"),
 
             Self::MetadataFieldLimitExceeded { limit } => write!(
                 formatter,
                 "port metadata field limit exceeded: maximum {limit}"
             ),
 
-            Self::TargetLimitExceeded { limit } => write!(
-                formatter,
-                "port target limit exceeded: maximum {limit}"
-            ),
-
-            Self::TargetCountOverflow => {
-                formatter.write_str(
-                    "port target count overflowed the host usize representation",
-                )
+            Self::TargetLimitExceeded { limit } => {
+                write!(formatter, "port target limit exceeded: maximum {limit}")
             }
 
-            Self::DuplicateTarget(target) => write!(
-                formatter,
-                "duplicate port target: {target}"
-            ),
+            Self::TargetCountOverflow => {
+                formatter.write_str("port target count overflowed the host usize representation")
+            }
 
-            Self::MissingTargetForScope(scope) => write!(
-                formatter,
-                "port scope {scope} requires at least one target"
-            ),
+            Self::DuplicateTarget(target) => write!(formatter, "duplicate port target: {target}"),
+
+            Self::MissingTargetForScope(scope) => {
+                write!(formatter, "port scope {scope} requires at least one target")
+            }
 
             Self::InvalidTargetCardinality { scope, count } => write!(
                 formatter,
                 "port scope {scope} does not permit {count} targets"
             ),
 
-            Self::InvalidAccessForDirection {
-                access,
-                direction,
-            } => write!(
+            Self::InvalidAccessForDirection { access, direction } => write!(
                 formatter,
                 "port access mode {access} is incompatible with direction {direction}"
             ),
 
-            Self::InvalidDirectionForKind {
-                kind,
-                direction,
-            } => write!(
+            Self::InvalidDirectionForKind { kind, direction } => write!(
                 formatter,
                 "port kind {kind} is incompatible with direction {direction}"
             ),
@@ -1881,11 +1663,7 @@ impl std::error::Error for PortError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_text(
-    value: &str,
-    maximum: usize,
-    field: &'static str,
-) -> PortResult<()> {
+fn validate_text(value: &str, maximum: usize, field: &'static str) -> PortResult<()> {
     let actual = value.len();
 
     if actual > maximum {
@@ -1899,10 +1677,7 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_non_empty_name(
-    value: &str,
-    field: &'static str,
-) -> PortResult<()> {
+fn validate_non_empty_name(value: &str, field: &'static str) -> PortResult<()> {
     if value.is_empty() {
         return Err(PortError::EmptyName);
     }
@@ -1916,10 +1691,7 @@ fn validate_non_empty_name(
     Ok(())
 }
 
-fn validate_scope_invariants(
-    scope: PortScope,
-    target_count: usize,
-) -> PortResult<()> {
+fn validate_scope_invariants(scope: PortScope, target_count: usize) -> PortResult<()> {
     match scope {
         PortScope::Global => {
             // Global ports may optionally carry target information as
@@ -1966,23 +1738,17 @@ fn validate_scope_invariants(
     }
 }
 
-fn validate_direction_invariants(
-    direction: PortDirection,
-    kind: &PortKind,
-) -> PortResult<()> {
+fn validate_direction_invariants(direction: PortDirection, kind: &PortKind) -> PortResult<()> {
     match kind {
-        PortKind::Acquire
-        | PortKind::Readout => match direction {
-            PortDirection::Input
-            | PortDirection::Bidirectional
-            | PortDirection::Unspecified => Ok(()),
-
-            PortDirection::Output => {
-                Err(PortError::InvalidDirectionForKind {
-                    kind: kind.clone(),
-                    direction,
-                })
+        PortKind::Acquire | PortKind::Readout => match direction {
+            PortDirection::Input | PortDirection::Bidirectional | PortDirection::Unspecified => {
+                Ok(())
             }
+
+            PortDirection::Output => Err(PortError::InvalidDirectionForKind {
+                kind: kind.clone(),
+                direction,
+            }),
         },
 
         PortKind::Control
@@ -1996,9 +1762,9 @@ fn validate_direction_invariants(
         | PortKind::Trigger
         | PortKind::Synchronization
         | PortKind::Custom(_) => match direction {
-            PortDirection::Output
-            | PortDirection::Bidirectional
-            | PortDirection::Unspecified => Ok(()),
+            PortDirection::Output | PortDirection::Bidirectional | PortDirection::Unspecified => {
+                Ok(())
+            }
 
             PortDirection::Input => {
                 // Custom and general control families may legitimately be
@@ -2011,10 +1777,7 @@ fn validate_direction_invariants(
     }
 }
 
-fn validate_access_invariants(
-    access: PortAccess,
-    direction: PortDirection,
-) -> PortResult<()> {
+fn validate_access_invariants(access: PortAccess, direction: PortDirection) -> PortResult<()> {
     match access {
         PortAccess::ReadOnly => match direction {
             PortDirection::Output
@@ -2024,21 +1787,14 @@ fn validate_access_invariants(
         },
 
         PortAccess::WriteOnly => match direction {
-            PortDirection::Input => {
-                Err(PortError::InvalidAccessForDirection {
-                    access,
-                    direction,
-                })
-            }
+            PortDirection::Input => Err(PortError::InvalidAccessForDirection { access, direction }),
 
-            PortDirection::Output
-            | PortDirection::Bidirectional
-            | PortDirection::Unspecified => Ok(()),
+            PortDirection::Output | PortDirection::Bidirectional | PortDirection::Unspecified => {
+                Ok(())
+            }
         },
 
-        PortAccess::Exclusive
-        | PortAccess::Shared
-        | PortAccess::TargetDefined => Ok(()),
+        PortAccess::Exclusive | PortAccess::Shared | PortAccess::TargetDefined => Ok(()),
     }
 }
 
@@ -2048,40 +1804,21 @@ fn validate_access_invariants(
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::qubit::{PhysicalQubitId, QubitId, QubitRef};
     use super::*;
-    use super::super::super::qubit::{
-        PhysicalQubitId,
-        QubitId,
-        QubitRef,
-    };
 
     #[test]
     fn namespace_and_name_are_deterministic() {
-        let path = PortPath::from_strings(
-            "zamani.control",
-            "drive",
-        )
-        .expect("valid port path");
+        let path = PortPath::from_strings("zamani.control", "drive").expect("valid port path");
 
-        assert_eq!(
-            path.qualified_name(),
-            "zamani.control:drive"
-        );
+        assert_eq!(path.qualified_name(), "zamani.control:drive");
     }
 
     #[test]
     fn port_is_hardware_independent() {
-        let port = Port::try_new(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let port = Port::try_new("zamani.control", "drive", PortKind::Control).expect("valid port");
 
-        assert_eq!(
-            port.kind(),
-            &PortKind::Control
-        );
+        assert_eq!(port.kind(), &PortKind::Control);
 
         assert!(port.channel().is_none());
         assert!(port.is_untargeted());
@@ -2089,69 +1826,40 @@ mod tests {
 
     #[test]
     fn logical_qubit_target_uses_canonical_qubit_type() {
-        let mut port = Port::try_new(
-            "zamani.control",
-            "q0-drive",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let mut port =
+            Port::try_new("zamani.control", "q0-drive", PortKind::Control).expect("valid port");
 
         port.set_scope(PortScope::PerTarget);
 
-        port.add_target(QubitRef::Logical(
-            QubitId::new(0),
-        ))
-        .expect("valid target");
+        port.add_target(QubitRef::Logical(QubitId::new(0)))
+            .expect("valid target");
 
-        assert_eq!(
-            port.target_count(),
-            1
-        );
+        assert_eq!(port.target_count(), 1);
 
-        assert!(
-            port.has_target(
-                QubitRef::Logical(QubitId::new(0))
-            )
-        );
+        assert!(port.has_target(QubitRef::Logical(QubitId::new(0))));
 
         assert!(port.validate().is_ok());
     }
 
     #[test]
     fn physical_qubit_reference_remains_explicit() {
-        let mut port = Port::try_new(
-            "zamani.control",
-            "physical-drive",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let mut port = Port::try_new("zamani.control", "physical-drive", PortKind::Control)
+            .expect("valid port");
 
         port.set_scope(PortScope::PerTarget);
 
-        port.add_target(QubitRef::Physical(
-            PhysicalQubitId::new(17),
-        ))
-        .expect("valid target");
+        port.add_target(QubitRef::Physical(PhysicalQubitId::new(17)))
+            .expect("valid target");
 
-        assert!(
-            port.accepts_target(
-                QubitRef::Physical(
-                    PhysicalQubitId::new(17)
-                )
-            )
-        );
+        assert!(port.accepts_target(QubitRef::Physical(PhysicalQubitId::new(17))));
 
         assert!(port.validate().is_ok());
     }
 
     #[test]
     fn pairwise_scope_requires_exactly_two_targets() {
-        let mut port = Port::try_new(
-            "zamani.control",
-            "pair",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let mut port =
+            Port::try_new("zamani.control", "pair", PortKind::Control).expect("valid port");
 
         port.set_scope(PortScope::Pairwise);
 
@@ -2168,18 +1876,12 @@ mod tests {
 
     #[test]
     fn duplicate_targets_are_rejected() {
-        let mut port = Port::try_new(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let mut port =
+            Port::try_new("zamani.control", "drive", PortKind::Control).expect("valid port");
 
-        let target =
-            QubitRef::Logical(QubitId::new(3));
+        let target = QubitRef::Logical(QubitId::new(3));
 
-        port.add_target(target)
-            .expect("first target");
+        port.add_target(target).expect("first target");
 
         assert_eq!(
             port.add_target(target),
@@ -2194,34 +1896,19 @@ mod tests {
             ..PortValidationLimits::unrestricted()
         };
 
-        let mut port = Port::try_new_with_limits(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-            limits,
-        )
-        .expect("valid port");
+        let mut port =
+            Port::try_new_with_limits("zamani.control", "drive", PortKind::Control, limits)
+                .expect("valid port");
 
-        port.add_target_with_limits(
-            QubitRef::Logical(QubitId::new(0)),
-            limits,
-        )
-        .expect("first target");
+        port.add_target_with_limits(QubitRef::Logical(QubitId::new(0)), limits)
+            .expect("first target");
 
-        port.add_target_with_limits(
-            QubitRef::Logical(QubitId::new(1)),
-            limits,
-        )
-        .expect("second target");
+        port.add_target_with_limits(QubitRef::Logical(QubitId::new(1)), limits)
+            .expect("second target");
 
         assert_eq!(
-            port.add_target_with_limits(
-                QubitRef::Logical(QubitId::new(2)),
-                limits,
-            ),
-            Err(PortError::TargetLimitExceeded {
-                limit: 2,
-            })
+            port.add_target_with_limits(QubitRef::Logical(QubitId::new(2)), limits,),
+            Err(PortError::TargetLimitExceeded { limit: 2 })
         );
     }
 
@@ -2229,24 +1916,13 @@ mod tests {
     fn metadata_is_deterministically_ordered() {
         let mut metadata = PortMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("valid metadata");
+        metadata.insert("z", "last").expect("valid metadata");
 
-        metadata
-            .insert("a", "first")
-            .expect("valid metadata");
+        metadata.insert("a", "first").expect("valid metadata");
 
-        let fields: Vec<_> =
-            metadata.iter().collect();
+        let fields: Vec<_> = metadata.iter().collect();
 
-        assert_eq!(
-            fields,
-            vec![
-                ("a", "first"),
-                ("z", "last"),
-            ]
-        );
+        assert_eq!(fields, vec![("a", "first"), ("z", "last"),]);
     }
 
     #[test]
@@ -2254,13 +1930,7 @@ mod tests {
         let mut metadata = PortMetadata::new();
 
         assert_eq!(
-            metadata.insert_with_limits(
-                "a",
-                "12345",
-                1,
-                1,
-                4,
-            ),
+            metadata.insert_with_limits("a", "12345", 1, 1, 4,),
             Err(PortError::TextTooLong {
                 field: "metadata value",
                 actual: 5,
@@ -2271,60 +1941,39 @@ mod tests {
 
     #[test]
     fn builder_produces_valid_port() {
-        let port = PortBuilder::new(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-        )
-        .expect("builder")
-        .direction(PortDirection::Output)
-        .access(PortAccess::Exclusive)
-        .scope(PortScope::PerTarget)
-        .target(QubitRef::Logical(QubitId::new(5)))
-        .expect("target")
-        .channel(ChannelId::new(42))
-        .metadata("purpose", "single-qubit-control")
-        .expect("metadata")
-        .build()
-        .expect("valid port");
+        let port = PortBuilder::new("zamani.control", "drive", PortKind::Control)
+            .expect("builder")
+            .direction(PortDirection::Output)
+            .access(PortAccess::Exclusive)
+            .scope(PortScope::PerTarget)
+            .target(QubitRef::Logical(QubitId::new(5)))
+            .expect("target")
+            .channel(ChannelId::new(42))
+            .metadata("purpose", "single-qubit-control")
+            .expect("metadata")
+            .build()
+            .expect("valid port");
 
-        assert_eq!(
-            port.qualified_name(),
-            "zamani.control:drive"
-        );
+        assert_eq!(port.qualified_name(), "zamani.control:drive");
 
-        assert_eq!(
-            port.channel(),
-            Some(ChannelId::new(42))
-        );
+        assert_eq!(port.channel(), Some(ChannelId::new(42)));
 
-        assert_eq!(
-            port.metadata().get("purpose"),
-            Some("single-qubit-control")
-        );
+        assert_eq!(port.metadata().get("purpose"), Some("single-qubit-control"));
     }
 
     #[test]
     fn acquire_port_is_input_or_bidirectional() {
-        let input = PortBuilder::new(
-            "zamani.readout",
-            "acquire",
-            PortKind::Acquire,
-        )
-        .expect("builder")
-        .direction(PortDirection::Input)
-        .build();
+        let input = PortBuilder::new("zamani.readout", "acquire", PortKind::Acquire)
+            .expect("builder")
+            .direction(PortDirection::Input)
+            .build();
 
         assert!(input.is_ok());
 
-        let output = PortBuilder::new(
-            "zamani.readout",
-            "invalid-acquire",
-            PortKind::Acquire,
-        )
-        .expect("builder")
-        .direction(PortDirection::Output)
-        .build();
+        let output = PortBuilder::new("zamani.readout", "invalid-acquire", PortKind::Acquire)
+            .expect("builder")
+            .direction(PortDirection::Output)
+            .build();
 
         assert!(matches!(
             output,
@@ -2337,15 +1986,11 @@ mod tests {
 
     #[test]
     fn write_only_input_is_rejected() {
-        let result = PortBuilder::new(
-            "zamani.control",
-            "invalid",
-            PortKind::Control,
-        )
-        .expect("builder")
-        .direction(PortDirection::Input)
-        .access(PortAccess::WriteOnly)
-        .build();
+        let result = PortBuilder::new("zamani.control", "invalid", PortKind::Control)
+            .expect("builder")
+            .direction(PortDirection::Input)
+            .access(PortAccess::WriteOnly)
+            .build();
 
         assert!(matches!(
             result,
@@ -2358,12 +2003,8 @@ mod tests {
 
     #[test]
     fn global_port_does_not_require_targets() {
-        let port = Port::try_new(
-            "zamani.control",
-            "global-drive",
-            PortKind::Control,
-        )
-        .expect("valid port");
+        let port =
+            Port::try_new("zamani.control", "global-drive", PortKind::Control).expect("valid port");
 
         assert!(port.is_untargeted());
         assert!(port.validate().is_ok());
@@ -2371,72 +2012,49 @@ mod tests {
 
     #[test]
     fn canonical_identity_is_deterministic() {
-        let mut first = PortBuilder::new(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-        )
-        .expect("builder")
-        .target(QubitRef::Logical(QubitId::new(0)))
-        .expect("target")
-        .metadata("b", "2")
-        .expect("metadata")
-        .metadata("a", "1")
-        .expect("metadata")
-        .build()
-        .expect("port");
+        let mut first = PortBuilder::new("zamani.control", "drive", PortKind::Control)
+            .expect("builder")
+            .target(QubitRef::Logical(QubitId::new(0)))
+            .expect("target")
+            .metadata("b", "2")
+            .expect("metadata")
+            .metadata("a", "1")
+            .expect("metadata")
+            .build()
+            .expect("port");
 
-        let mut second = PortBuilder::new(
-            "zamani.control",
-            "drive",
-            PortKind::Control,
-        )
-        .expect("builder")
-        .target(QubitRef::Logical(QubitId::new(0)))
-        .expect("target")
-        .metadata("a", "1")
-        .expect("metadata")
-        .metadata("b", "2")
-        .expect("metadata")
-        .build()
-        .expect("port");
+        let mut second = PortBuilder::new("zamani.control", "drive", PortKind::Control)
+            .expect("builder")
+            .target(QubitRef::Logical(QubitId::new(0)))
+            .expect("target")
+            .metadata("a", "1")
+            .expect("metadata")
+            .metadata("b", "2")
+            .expect("metadata")
+            .build()
+            .expect("port");
 
         first.set_channel(Some(ChannelId::new(7)));
         second.set_channel(Some(ChannelId::new(7)));
 
-        assert_eq!(
-            first.canonical_identity(),
-            second.canonical_identity()
-        );
+        assert_eq!(first.canonical_identity(), second.canonical_identity());
     }
 
     #[test]
     fn unrestricted_policy_has_no_artificial_limits() {
-        let limits =
-            PortValidationLimits::unrestricted();
+        let limits = PortValidationLimits::unrestricted();
 
-        assert_eq!(
-            limits.max_targets,
-            usize::MAX
-        );
+        assert_eq!(limits.max_targets, usize::MAX);
 
-        assert_eq!(
-            limits.max_metadata_fields,
-            usize::MAX
-        );
+        assert_eq!(limits.max_metadata_fields, usize::MAX);
     }
 
     #[test]
     fn custom_port_kind_is_supported() {
-        let kind =
-            PortKind::custom("future.quantum.interface")
-                .expect("valid custom kind");
+        let kind = PortKind::custom("future.quantum.interface").expect("valid custom kind");
 
         assert!(kind.is_custom());
-        assert_eq!(
-            kind.name(),
-            "future.quantum.interface"
-        );
+        assert_eq!(kind.name(), "future.quantum.interface");
     }
 
     #[test]
@@ -2444,9 +2062,7 @@ mod tests {
         let mut port = Port::try_new(
             "future",
             "resource",
-            PortKind::Custom(
-                "future.interface".to_string()
-            ),
+            PortKind::Custom("future.interface".to_string()),
         )
         .expect("valid port");
 

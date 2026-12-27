@@ -530,23 +530,34 @@
 /// Stable pass identifier:
 ///
 /// `fault_tolerant.t_gate_reduction`
+#[cfg(feature = "full")]
 pub mod t_gate_reduction;
 
 /// Exact structural T-resource accounting.
 ///
 /// This module measures T, Tdg, and related T-family resources without
 /// modifying the circuit.
+#[cfg(feature = "full")]
 pub mod t_count;
 
 /// Exact/conservative logical T-depth analysis.
 ///
 /// T-depth is deliberately independent from T-count.
+#[cfg(feature = "full")]
 pub mod t_depth;
 
 /// Fault-tolerant magic-state resource modeling.
 ///
 /// This module models resource requirements and does not execute QPU work.
 pub mod magic_state;
+
+/// Exact optimization for circuits expressed in the Clifford+T gate set.
+#[cfg(feature = "full")]
+pub mod clifford_t;
+
+/// Production-grade logical resource accounting for quantum circuits.
+#[cfg(feature = "full")]
+pub mod logical_cost;
 
 // =============================================================================
 // Stable public re-exports

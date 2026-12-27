@@ -357,31 +357,17 @@
 
 use std::f64::consts::PI;
 
-use super::super::core::errors::{
-    BenchmarkError,
-    BenchmarkResult,
-};
+use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
-    circuit_application_descriptor,
-    ApplicationBenchmarkGenerator,
-    ApplicationGenerationRequest,
+    circuit_application_descriptor, ApplicationBenchmarkGenerator, ApplicationGenerationRequest,
     ApplicationGeneratorDescriptor,
 };
 
 use crate::quantum::ir::{
-    ClassicalBitId,
-    Gate,
-    GateKind,
-    Measurement,
-    Parameter,
-    QubitId,
-    QuantumCircuit,
+    ClassicalBitId, Gate, GateKind, Measurement, Parameter, QuantumCircuit, QubitId,
 };
 
 // =============================================================================
@@ -392,12 +378,10 @@ use crate::quantum::ir::{
 pub const APPLICATION_ID: &str = "phase_estimation";
 
 /// Stable generator identifier.
-pub const GENERATOR_ID: &str =
-    "phase_estimation_generator";
+pub const GENERATOR_ID: &str = "phase_estimation_generator";
 
 /// Human-readable benchmark name.
-pub const BENCHMARK_NAME: &str =
-    "Quantum Phase Estimation";
+pub const BENCHMARK_NAME: &str = "Quantum Phase Estimation";
 
 /// Generator semantic version.
 pub const GENERATOR_VERSION: &str = "1.0.0";
@@ -408,8 +392,7 @@ pub const GENERATOR_VERSION: &str = "1.0.0";
 pub const GENERATOR_REVISION: u32 = 1;
 
 /// Stable source identifier embedded in generated Quantum IR metadata.
-pub const CIRCUIT_SOURCE: &str =
-    "zamani.quantum.benchmarking.applications.phase_estimation";
+pub const CIRCUIT_SOURCE: &str = "zamani.quantum.benchmarking.applications.phase_estimation";
 
 // =============================================================================
 // Parameters
@@ -477,11 +460,7 @@ pub struct PhaseEstimationInstance {
 
 impl PhaseEstimationInstance {
     /// Creates a validated benchmark instance.
-    pub fn new(
-        phase_qubits: usize,
-        eigenphase: f64,
-        bit_reversal: bool,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(phase_qubits: usize, eigenphase: f64, bit_reversal: bool) -> BenchmarkResult<Self> {
         validate_phase_qubits(phase_qubits)?;
         validate_eigenphase(eigenphase)?;
 
@@ -508,9 +487,7 @@ impl PhaseEstimationInstance {
     pub fn total_qubits(self) -> BenchmarkResult<usize> {
         self.phase_qubits
             .checked_add(TARGET_QUBITS)
-            .ok_or_else(|| numerical_overflow(
-                "phase-estimation total logical qubits",
-            ))
+            .ok_or_else(|| numerical_overflow("phase-estimation total logical qubits"))
     }
 
     /// Returns the eigenphase.
@@ -558,9 +535,7 @@ impl PhaseEstimationInstance {
     }
 
     /// Returns the corresponding expected quantized phase.
-    pub fn expected_quantized_phase(
-        self,
-    ) -> BenchmarkResult<f64> {
+    pub fn expected_quantized_phase(self) -> BenchmarkResult<f64> {
         let dimension = phase_register_dimension(self.phase_qubits)?;
         let measurement = self.expected_measurement()?;
 
@@ -569,10 +544,7 @@ impl PhaseEstimationInstance {
 
     /// Returns the absolute quantization error of the nearest output bin.
     pub fn quantization_error(self) -> BenchmarkResult<f64> {
-        Ok(
-            (self.expected_quantized_phase()? - self.eigenphase)
-                .abs(),
-        )
+        Ok((self.expected_quantized_phase()? - self.eigenphase).abs())
     }
 }
 
@@ -604,9 +576,7 @@ impl PhaseEstimationBenchmarkGenerator {
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -633,15 +603,11 @@ impl PhaseEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    eigenphase = Some(parse_eigenphase(
-                        parameter.value(),
-                    )?);
+                    eigenphase = Some(parse_eigenphase(parameter.value())?);
                 }
 
                 BIT_REVERSAL_PARAMETER => {
-                    if parameter.value() != "true"
-                        && parameter.value() != "false"
-                    {
+                    if parameter.value() != "true" && parameter.value() != "false" {
                         return Err(invalid_configuration(
                             BIT_REVERSAL_PARAMETER,
                             "bit_reversal must be `true` or `false`",
@@ -655,8 +621,7 @@ impl PhaseEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    bit_reversal =
-                        parameter.value() == "true";
+                    bit_reversal = parameter.value() == "true";
                 }
 
                 UNITARY_PARAMETER => {
@@ -667,28 +632,22 @@ impl PhaseEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    unitary_kind =
-                        Some(parameter.value().to_owned());
+                    unitary_kind = Some(parameter.value().to_owned());
                 }
 
                 other => {
                     return Err(invalid_configuration(
                         "application_parameter",
                         match other {
-                            "" => {
-                                "application parameter name must not be empty"
-                            }
-                            _ => {
-                                "unknown Phase Estimation application parameter"
-                            }
+                            "" => "application parameter name must not be empty",
+                            _ => "unknown Phase Estimation application parameter",
                         },
                     ));
                 }
             }
         }
 
-        let eigenphase =
-            eigenphase.unwrap_or(DEFAULT_EIGENPHASE);
+        let eigenphase = eigenphase.unwrap_or(DEFAULT_EIGENPHASE);
 
         if let Some(unitary_kind) = unitary_kind {
             if unitary_kind != PHASE_UNITARY_KIND {
@@ -699,11 +658,7 @@ impl PhaseEstimationBenchmarkGenerator {
             }
         }
 
-        PhaseEstimationInstance::new(
-            request.problem_size(),
-            eigenphase,
-            bit_reversal,
-        )
+        PhaseEstimationInstance::new(request.problem_size(), eigenphase, bit_reversal)
     }
 
     /// Returns a strongly typed description without allocating a Quantum IR
@@ -720,47 +675,25 @@ impl PhaseEstimationBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
-        let instance =
-            self.instance_from_request(request)?;
+        let instance = self.instance_from_request(request)?;
 
-        let total_qubits =
-            instance.total_qubits()?;
+        let total_qubits = instance.total_qubits()?;
 
-        let mut circuit =
-            QuantumCircuit::new(
-                total_qubits,
-                instance.phase_qubits(),
-            )
-            .map_err(|error| {
-                circuit_error(
-                    "unable to construct QPE Quantum IR circuit",
-                    error,
-                )
-            })?;
+        let mut circuit = QuantumCircuit::new(total_qubits, instance.phase_qubits())
+            .map_err(|error| circuit_error("unable to construct QPE Quantum IR circuit", error))?;
 
         circuit
             .set_name(Some(format!(
                 "phase_estimation_{}",
                 request.instance_id().as_str()
             )))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QPE circuit name",
-                    error,
-                )
-            })?;
+            .map_err(|error| circuit_error("unable to assign QPE circuit name", error))?;
 
         circuit
             .set_source(Some(CIRCUIT_SOURCE.to_owned()))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QPE circuit source",
-                    error,
-                )
-            })?;
+            .map_err(|error| circuit_error("unable to assign QPE circuit source", error))?;
 
-        let target =
-            instance.phase_qubits();
+        let target = instance.phase_qubits();
 
         // ---------------------------------------------------------------------
         // State preparation
@@ -780,15 +713,9 @@ impl PhaseEstimationBenchmarkGenerator {
         //
         for qubit in 0..instance.phase_qubits() {
             circuit
-                .push(single_qubit_gate(
-                    GateKind::H,
-                    qubit,
-                )?)
+                .push(single_qubit_gate(GateKind::H, qubit)?)
                 .map_err(|error| {
-                    circuit_error(
-                        "unable to append QPE evaluation Hadamard",
-                        error,
-                    )
+                    circuit_error("unable to append QPE evaluation Hadamard", error)
                 })?;
         }
 
@@ -809,19 +736,11 @@ impl PhaseEstimationBenchmarkGenerator {
         //
         // because CRZ(theta)|0_target> contributes exp(-i theta / 2).
         for control in 0..instance.phase_qubits() {
-            let power =
-                checked_power_of_two(control)?;
+            let power = checked_power_of_two(control)?;
 
-            let angle =
-                -4.0
-                    * PI
-                    * instance.eigenphase()
-                    * power as f64;
+            let angle = -4.0 * PI * instance.eigenphase() * power as f64;
 
-            validate_angle(
-                angle,
-                "controlled-U QPE angle",
-            )?;
+            validate_angle(angle, "controlled-U QPE angle")?;
 
             circuit
                 .push(two_qubit_parameterized_gate(
@@ -831,10 +750,7 @@ impl PhaseEstimationBenchmarkGenerator {
                     angle,
                 )?)
                 .map_err(|error| {
-                    circuit_error(
-                        "unable to append QPE controlled-unitary power",
-                        error,
-                    )
+                    circuit_error("unable to append QPE controlled-unitary power", error)
                 })?;
         }
 
@@ -859,26 +775,16 @@ impl PhaseEstimationBenchmarkGenerator {
         // the phase estimate.
         for qubit in 0..instance.phase_qubits() {
             circuit
-                .push(measurement_gate(
-                    qubit,
-                    qubit,
-                )?)
-                .map_err(|error| {
-                    circuit_error(
-                        "unable to append QPE phase measurement",
-                        error,
-                    )
-                })?;
+                .push(measurement_gate(qubit, qubit)?)
+                .map_err(|error| circuit_error("unable to append QPE phase measurement", error))?;
         }
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                circuit_error(
-                    "generated QPE circuit failed final Quantum IR validation",
-                    error,
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            circuit_error(
+                "generated QPE circuit failed final Quantum IR validation",
+                error,
+            )
+        })?;
 
         Ok(circuit)
     }
@@ -890,37 +796,21 @@ impl PhaseEstimationBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationWorkload> {
         self.validate(request)?;
 
-        let instance =
-            self.instance_from_request(request)?;
+        let instance = self.instance_from_request(request)?;
 
-        let circuit =
-            self.generate_circuit(request)?;
+        let circuit = self.generate_circuit(request)?;
 
         let circuit_workload =
-            CircuitWorkload::from_circuit(
-                circuit,
-                request.instance_id().clone(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create QPE circuit workload",
-                    error,
-                )
-            })?;
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone())
+                .map_err(|error| workload_error("unable to create QPE circuit workload", error))?;
 
-        let mut workload =
-            ApplicationWorkload::new(
-                APPLICATION_ID,
-                request.instance_id().clone(),
-                request.problem_size(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create QPE application workload",
-                    error,
-                )
-            })?
-            .with_circuit(circuit_workload);
+        let mut workload = ApplicationWorkload::new(
+            APPLICATION_ID,
+            request.instance_id().clone(),
+            request.problem_size(),
+        )
+        .map_err(|error| workload_error("unable to create QPE application workload", error))?
+        .with_circuit(circuit_workload);
 
         // ---------------------------------------------------------------------
         // Canonical application metadata
@@ -929,17 +819,9 @@ impl PhaseEstimationBenchmarkGenerator {
         // The universal ApplicationWorkload intentionally stores application
         // parameters as bounded strings. The strongly typed
         // PhaseEstimationInstance remains available through `describe()`.
-        add_parameter(
-            &mut workload,
-            "benchmark_name",
-            BENCHMARK_NAME,
-        )?;
+        add_parameter(&mut workload, "benchmark_name", BENCHMARK_NAME)?;
 
-        add_parameter(
-            &mut workload,
-            "unitary",
-            PHASE_UNITARY_KIND,
-        )?;
+        add_parameter(&mut workload, "unitary", PHASE_UNITARY_KIND)?;
 
         add_parameter(
             &mut workload,
@@ -968,36 +850,25 @@ impl PhaseEstimationBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "resolution",
-            &format!(
-                "{:.17}",
-                instance.resolution()?
-            ),
+            &format!("{:.17}", instance.resolution()?),
         )?;
 
         add_parameter(
             &mut workload,
             "expected_measurement",
-            &instance
-                .expected_measurement()?
-                .to_string(),
+            &instance.expected_measurement()?.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "expected_quantized_phase",
-            &format!(
-                "{:.17}",
-                instance.expected_quantized_phase()?
-            ),
+            &format!("{:.17}", instance.expected_quantized_phase()?),
         )?;
 
         add_parameter(
             &mut workload,
             "quantization_error",
-            &format!(
-                "{:.17}",
-                instance.quantization_error()?
-            ),
+            &format!("{:.17}", instance.quantization_error()?),
         )?;
 
         add_parameter(
@@ -1010,17 +881,9 @@ impl PhaseEstimationBenchmarkGenerator {
             },
         )?;
 
-        add_parameter(
-            &mut workload,
-            "generator_id",
-            GENERATOR_ID,
-        )?;
+        add_parameter(&mut workload, "generator_id", GENERATOR_ID)?;
 
-        add_parameter(
-            &mut workload,
-            "generator_version",
-            GENERATOR_VERSION,
-        )?;
+        add_parameter(&mut workload, "generator_version", GENERATOR_VERSION)?;
 
         add_parameter(
             &mut workload,
@@ -1031,67 +894,42 @@ impl PhaseEstimationBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "sequence_index",
-            &request
-                .metadata()
-                .sequence_index()
-                .to_string(),
+            &request.metadata().sequence_index().to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "seed",
-            &request
-                .metadata()
-                .seed()
-                .to_string(),
+            &request.metadata().seed().to_string(),
         )?;
 
         Ok(workload)
     }
 
-    fn validate_common(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate_common(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if request.application_id()
-            != APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first: "request.application_id"
-                        .to_owned(),
-                    second: "phase_estimation.application_id"
-                        .to_owned(),
-                    reason:
-                        "Phase Estimation generator requires application_id `phase_estimation`"
-                            .to_owned(),
-                },
-            );
+        if request.application_id() != APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "phase_estimation.application_id".to_owned(),
+                reason: "Phase Estimation generator requires application_id `phase_estimation`"
+                    .to_owned(),
+            });
         }
 
-        validate_phase_qubits(
-            request.problem_size(),
-        )?;
+        validate_phase_qubits(request.problem_size())?;
 
         Ok(())
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for PhaseEstimationBenchmarkGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for PhaseEstimationBenchmarkGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         self.validate_common(request)?;
 
         // Force complete application-parameter validation before any circuit
@@ -1114,50 +952,27 @@ impl ApplicationBenchmarkGenerator
 // =============================================================================
 
 /// Creates a validated parameter-free single-qubit gate.
-fn single_qubit_gate(
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<Gate> {
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+fn single_qubit_gate(kind: GateKind, qubit: usize) -> BenchmarkResult<Gate> {
+    Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None).map_err(|error| {
         BenchmarkError::InvalidWorkload {
             workload: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "invalid QPE single-qubit gate: {error}"
-            ),
+            reason: format!("invalid QPE single-qubit gate: {error}"),
         }
     })
 }
 
 /// Creates a validated parameter-free two-qubit gate.
-fn two_qubit_gate(
-    kind: GateKind,
-    control: usize,
-    target: usize,
-) -> BenchmarkResult<Gate> {
+fn two_qubit_gate(kind: GateKind, control: usize, target: usize) -> BenchmarkResult<Gate> {
     Gate::new(
         kind,
-        vec![
-            QubitId::new(control),
-            QubitId::new(target),
-        ],
+        vec![QubitId::new(control), QubitId::new(target)],
         Vec::new(),
         None,
         None,
     )
-    .map_err(|error| {
-        BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "invalid QPE two-qubit gate: {error}"
-            ),
-        }
+    .map_err(|error| BenchmarkError::InvalidWorkload {
+        workload: APPLICATION_ID.to_owned(),
+        reason: format!("invalid QPE two-qubit gate: {error}"),
     })
 }
 
@@ -1169,53 +984,33 @@ fn two_qubit_parameterized_gate(
     angle: f64,
 ) -> BenchmarkResult<Gate> {
     let parameter =
-        Parameter::constant(angle)
-            .map_err(|error| {
-                BenchmarkError::InvalidWorkload {
-                    workload: APPLICATION_ID.to_owned(),
-                    reason: format!(
-                        "invalid QPE gate parameter: {error}"
-                    ),
-                }
-            })?;
+        Parameter::constant(angle).map_err(|error| BenchmarkError::InvalidWorkload {
+            workload: APPLICATION_ID.to_owned(),
+            reason: format!("invalid QPE gate parameter: {error}"),
+        })?;
 
     Gate::new(
         kind,
-        vec![
-            QubitId::new(control),
-            QubitId::new(target),
-        ],
+        vec![QubitId::new(control), QubitId::new(target)],
         vec![parameter],
         None,
         None,
     )
-    .map_err(|error| {
-        BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "invalid QPE parameterized gate: {error}"
-            ),
-        }
+    .map_err(|error| BenchmarkError::InvalidWorkload {
+        workload: APPLICATION_ID.to_owned(),
+        reason: format!("invalid QPE parameterized gate: {error}"),
     })
 }
 
 /// Creates a validated parameterized single-qubit RZ gate.
-fn rz_gate(
-    qubit: usize,
-    angle: f64,
-) -> BenchmarkResult<Gate> {
+fn rz_gate(qubit: usize, angle: f64) -> BenchmarkResult<Gate> {
     validate_angle(angle, "QPE RZ angle")?;
 
     let parameter =
-        Parameter::constant(angle)
-            .map_err(|error| {
-                BenchmarkError::InvalidWorkload {
-                    workload: APPLICATION_ID.to_owned(),
-                    reason: format!(
-                        "invalid QPE RZ parameter: {error}"
-                    ),
-                }
-            })?;
+        Parameter::constant(angle).map_err(|error| BenchmarkError::InvalidWorkload {
+            workload: APPLICATION_ID.to_owned(),
+            reason: format!("invalid QPE RZ parameter: {error}"),
+        })?;
 
     Gate::new(
         GateKind::RZ,
@@ -1224,26 +1019,15 @@ fn rz_gate(
         None,
         None,
     )
-    .map_err(|error| {
-        BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "invalid QPE RZ gate: {error}"
-            ),
-        }
+    .map_err(|error| BenchmarkError::InvalidWorkload {
+        workload: APPLICATION_ID.to_owned(),
+        reason: format!("invalid QPE RZ gate: {error}"),
     })
 }
 
 /// Creates a validated computational-basis measurement.
-fn measurement_gate(
-    qubit: usize,
-    classical_bit: usize,
-) -> BenchmarkResult<Gate> {
-    let measurement =
-        Measurement::new(
-            QubitId::new(qubit),
-            ClassicalBitId::new(classical_bit),
-        );
+fn measurement_gate(qubit: usize, classical_bit: usize) -> BenchmarkResult<Gate> {
+    let measurement = Measurement::new(QubitId::new(qubit), ClassicalBitId::new(classical_bit));
 
     Gate::new(
         GateKind::Measure,
@@ -1252,13 +1036,9 @@ fn measurement_gate(
         Some(classical_bit),
         Some(measurement),
     )
-    .map_err(|error| {
-        BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "invalid QPE measurement gate: {error}"
-            ),
-        }
+    .map_err(|error| BenchmarkError::InvalidWorkload {
+        workload: APPLICATION_ID.to_owned(),
+        reason: format!("invalid QPE measurement gate: {error}"),
     })
 }
 
@@ -1283,29 +1063,20 @@ fn apply_inverse_qft(
     bit_reversal: bool,
 ) -> BenchmarkResult<()> {
     if qubit_count == 0 {
-        return Err(
-            BenchmarkError::InvalidRange {
-                field: "qpe.inverse_qft_qubit_count"
-                    .to_owned(),
-                value: "0".to_owned(),
-                minimum: Some("1".to_owned()),
-                maximum: Some(
-                    MAX_PHASE_QUBITS.to_string(),
-                ),
-            },
-        );
+        return Err(BenchmarkError::InvalidRange {
+            field: "qpe.inverse_qft_qubit_count".to_owned(),
+            value: "0".to_owned(),
+            minimum: Some("1".to_owned()),
+            maximum: Some(MAX_PHASE_QUBITS.to_string()),
+        });
     }
 
     if qubit_count > MAX_PHASE_QUBITS {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "qpe_inverse_qft_qubits"
-                        .to_owned(),
-                requested: qubit_count as u64,
-                maximum: MAX_PHASE_QUBITS as u64,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "qpe_inverse_qft_qubits".to_owned(),
+            requested: qubit_count as u64,
+            maximum: MAX_PHASE_QUBITS as u64,
+        });
     }
 
     // QFT inverse convention:
@@ -1314,20 +1085,12 @@ fn apply_inverse_qft(
     // computational-bit ordering.
     if bit_reversal {
         for left in 0..(qubit_count / 2) {
-            let right =
-                qubit_count - left - 1;
+            let right = qubit_count - left - 1;
 
             circuit
-                .push(two_qubit_gate(
-                    GateKind::SWAP,
-                    left,
-                    right,
-                )?)
+                .push(two_qubit_gate(GateKind::SWAP, left, right)?)
                 .map_err(|error| {
-                    circuit_error(
-                        "unable to append QPE inverse-QFT bit-reversal SWAP",
-                        error,
-                    )
+                    circuit_error("unable to append QPE inverse-QFT bit-reversal SWAP", error)
                 })?;
         }
     }
@@ -1341,34 +1104,18 @@ fn apply_inverse_qft(
     // followed by H(j).
     for target in 0..qubit_count {
         for control in 0..target {
-            let exponent =
-                target - control;
+            let exponent = target - control;
 
-            let denominator =
-                checked_power_of_two(exponent)?;
+            let denominator = checked_power_of_two(exponent)?;
 
-            let angle =
-                -PI / denominator as f64;
+            let angle = -PI / denominator as f64;
 
-            append_controlled_phase(
-                circuit,
-                control,
-                target,
-                angle,
-            )?;
+            append_controlled_phase(circuit, control, target, angle)?;
         }
 
         circuit
-            .push(single_qubit_gate(
-                GateKind::H,
-                target,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append QPE inverse-QFT Hadamard",
-                    error,
-                )
-            })?;
+            .push(single_qubit_gate(GateKind::H, target)?)
+            .map_err(|error| circuit_error("unable to append QPE inverse-QFT Hadamard", error))?;
     }
 
     Ok(())
@@ -1392,72 +1139,31 @@ fn append_controlled_phase(
     target: usize,
     angle: f64,
 ) -> BenchmarkResult<()> {
-    validate_angle(
-        angle,
-        "QPE controlled-phase angle",
-    )?;
+    validate_angle(angle, "QPE controlled-phase angle")?;
 
     circuit
-        .push(rz_gate(
-            control,
-            angle / 2.0,
-        )?)
+        .push(rz_gate(control, angle / 2.0)?)
         .map_err(|error| {
-            circuit_error(
-                "unable to append QPE controlled-phase control RZ",
-                error,
-            )
+            circuit_error("unable to append QPE controlled-phase control RZ", error)
         })?;
 
     circuit
-        .push(rz_gate(
-            target,
-            angle / 2.0,
-        )?)
+        .push(rz_gate(target, angle / 2.0)?)
+        .map_err(|error| circuit_error("unable to append QPE controlled-phase target RZ", error))?;
+
+    circuit
+        .push(two_qubit_gate(GateKind::CX, control, target)?)
+        .map_err(|error| circuit_error("unable to append QPE controlled-phase first CX", error))?;
+
+    circuit
+        .push(rz_gate(target, -angle / 2.0)?)
         .map_err(|error| {
-            circuit_error(
-                "unable to append QPE controlled-phase target RZ",
-                error,
-            )
+            circuit_error("unable to append QPE controlled-phase inverse RZ", error)
         })?;
 
     circuit
-        .push(two_qubit_gate(
-            GateKind::CX,
-            control,
-            target,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QPE controlled-phase first CX",
-                error,
-            )
-        })?;
-
-    circuit
-        .push(rz_gate(
-            target,
-            -angle / 2.0,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QPE controlled-phase inverse RZ",
-                error,
-            )
-        })?;
-
-    circuit
-        .push(two_qubit_gate(
-            GateKind::CX,
-            control,
-            target,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QPE controlled-phase second CX",
-                error,
-            )
-        })?;
+        .push(two_qubit_gate(GateKind::CX, control, target)?)
+        .map_err(|error| circuit_error("unable to append QPE controlled-phase second CX", error))?;
 
     Ok(())
 }
@@ -1467,36 +1173,22 @@ fn append_controlled_phase(
 // =============================================================================
 
 /// Validates the phase-register size.
-fn validate_phase_qubits(
-    phase_qubits: usize,
-) -> BenchmarkResult<()> {
+fn validate_phase_qubits(phase_qubits: usize) -> BenchmarkResult<()> {
     if phase_qubits < MIN_PHASE_QUBITS {
-        return Err(
-            BenchmarkError::InvalidRange {
-                field:
-                    "phase_estimation.phase_qubits"
-                        .to_owned(),
-                value: phase_qubits.to_string(),
-                minimum: Some(
-                    MIN_PHASE_QUBITS.to_string(),
-                ),
-                maximum: Some(
-                    MAX_PHASE_QUBITS.to_string(),
-                ),
-            },
-        );
+        return Err(BenchmarkError::InvalidRange {
+            field: "phase_estimation.phase_qubits".to_owned(),
+            value: phase_qubits.to_string(),
+            minimum: Some(MIN_PHASE_QUBITS.to_string()),
+            maximum: Some(MAX_PHASE_QUBITS.to_string()),
+        });
     }
 
     if phase_qubits > MAX_PHASE_QUBITS {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "phase_estimation.phase_qubits"
-                        .to_owned(),
-                requested: phase_qubits as u64,
-                maximum: MAX_PHASE_QUBITS as u64,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "phase_estimation.phase_qubits".to_owned(),
+            requested: phase_qubits as u64,
+            maximum: MAX_PHASE_QUBITS as u64,
+        });
     }
 
     Ok(())
@@ -1506,40 +1198,28 @@ fn validate_phase_qubits(
 ///
 /// Phase `0` is valid. Phase `1` is excluded because phases are periodic
 /// modulo one.
-fn validate_eigenphase(
-    eigenphase: f64,
-) -> BenchmarkResult<()> {
+fn validate_eigenphase(eigenphase: f64) -> BenchmarkResult<()> {
     if !eigenphase.is_finite() {
-        return Err(
-            BenchmarkError::NonFiniteValue {
-                field: "phase_estimation.eigenphase",
-                value: eigenphase,
-            },
-        );
+        return Err(BenchmarkError::NonFiniteValue {
+            field: "phase_estimation.eigenphase",
+            value: eigenphase,
+        });
     }
 
     if !(0.0..1.0).contains(&eigenphase) {
-        return Err(
-            BenchmarkError::InvalidRange {
-                field:
-                    "phase_estimation.eigenphase"
-                        .to_owned(),
-                value: eigenphase.to_string(),
-                minimum: Some("0".to_owned()),
-                maximum: Some(
-                    "(1, exclusive)".to_owned(),
-                ),
-            },
-        );
+        return Err(BenchmarkError::InvalidRange {
+            field: "phase_estimation.eigenphase".to_owned(),
+            value: eigenphase.to_string(),
+            minimum: Some("0".to_owned()),
+            maximum: Some("(1, exclusive)".to_owned()),
+        });
     }
 
     Ok(())
 }
 
 /// Parses a bounded textual eigenphase.
-fn parse_eigenphase(
-    value: &str,
-) -> BenchmarkResult<f64> {
+fn parse_eigenphase(value: &str) -> BenchmarkResult<f64> {
     if value.is_empty() {
         return Err(invalid_configuration(
             EIGENPHASE_PARAMETER,
@@ -1547,13 +1227,12 @@ fn parse_eigenphase(
         ));
     }
 
-    let parsed =
-        value.parse::<f64>().map_err(|_| {
-            invalid_configuration(
-                EIGENPHASE_PARAMETER,
-                "eigenphase must be a finite decimal floating-point value",
-            )
-        })?;
+    let parsed = value.parse::<f64>().map_err(|_| {
+        invalid_configuration(
+            EIGENPHASE_PARAMETER,
+            "eigenphase must be a finite decimal floating-point value",
+        )
+    })?;
 
     validate_eigenphase(parsed)?;
 
@@ -1561,103 +1240,66 @@ fn parse_eigenphase(
 }
 
 /// Validates an IR gate angle.
-fn validate_angle(
-    angle: f64,
-    field: &'static str,
-) -> BenchmarkResult<()> {
+fn validate_angle(angle: f64, field: &'static str) -> BenchmarkResult<()> {
     if !angle.is_finite() {
-        return Err(
-            BenchmarkError::NonFiniteValue {
-                field,
-                value: angle,
-            },
-        );
+        return Err(BenchmarkError::NonFiniteValue {
+            field,
+            value: angle,
+        });
     }
 
     Ok(())
 }
 
 /// Returns 2^qubits as a checked `u64`.
-fn phase_register_dimension(
-    qubits: usize,
-) -> BenchmarkResult<u64> {
+fn phase_register_dimension(qubits: usize) -> BenchmarkResult<u64> {
     validate_phase_qubits(qubits)?;
 
     if qubits >= 64 {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "qpe_phase_register_dimension"
-                        .to_owned(),
-                requested: qubits as u64,
-                maximum: 63,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "qpe_phase_register_dimension".to_owned(),
+            requested: qubits as u64,
+            maximum: 63,
+        });
     }
 
     1_u64
         .checked_shl(qubits as u32)
-        .ok_or_else(|| {
-            numerical_overflow(
-                "QPE phase-register dimension",
-            )
-        })
+        .ok_or_else(|| numerical_overflow("QPE phase-register dimension"))
 }
 
 /// Returns `1 / 2^qubits`.
-fn phase_resolution(
-    qubits: usize,
-) -> BenchmarkResult<f64> {
-    let dimension =
-        phase_register_dimension(qubits)?;
+fn phase_resolution(qubits: usize) -> BenchmarkResult<f64> {
+    let dimension = phase_register_dimension(qubits)?;
 
-    let resolution =
-        1.0 / dimension as f64;
+    let resolution = 1.0 / dimension as f64;
 
-    if !resolution.is_finite()
-        || resolution <= 0.0
-    {
-        return Err(
-            BenchmarkError::NumericalInstability {
-                operation:
-                    "QPE phase resolution"
-                        .to_owned(),
-            },
-        );
+    if !resolution.is_finite() || resolution <= 0.0 {
+        return Err(BenchmarkError::NumericalInstability {
+            operation: "QPE phase resolution".to_owned(),
+        });
     }
 
     Ok(resolution)
 }
 
 /// Returns `2^index` as a checked `u64`.
-fn checked_power_of_two(
-    index: usize,
-) -> BenchmarkResult<u64> {
+fn checked_power_of_two(index: usize) -> BenchmarkResult<u64> {
     if index >= 64 {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "qpe_controlled_power_exponent"
-                        .to_owned(),
-                requested: index as u64,
-                maximum: 63,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "qpe_controlled_power_exponent".to_owned(),
+            requested: index as u64,
+            maximum: 63,
+        });
     }
 
     1_u64
         .checked_shl(index as u32)
-        .ok_or_else(|| {
-            numerical_overflow(
-                "QPE controlled-unitary exponent",
-            )
-        })
+        .ok_or_else(|| numerical_overflow("QPE controlled-unitary exponent"))
 }
 
 /// Creates the canonical numerical-overflow benchmark error.
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
         operation: operation.to_owned(),
         value: None,
@@ -1665,10 +1307,7 @@ fn numerical_overflow(
 }
 
 /// Creates a canonical invalid-configuration error.
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -1676,10 +1315,7 @@ fn invalid_configuration(
 }
 
 /// Converts a workload error into the canonical benchmark error hierarchy.
-fn workload_error(
-    context: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(context: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: APPLICATION_ID.to_owned(),
         reason: format!("{context}: {error}"),
@@ -1688,10 +1324,7 @@ fn workload_error(
 
 /// Converts a Quantum IR construction error into the canonical benchmark error
 /// hierarchy.
-fn circuit_error<E>(
-    context: &'static str,
-    error: E,
-) -> BenchmarkError
+fn circuit_error<E>(context: &'static str, error: E) -> BenchmarkError
 where
     E: std::fmt::Display,
 {
@@ -1707,26 +1340,12 @@ fn add_parameter(
     name: &str,
     value: &str,
 ) -> BenchmarkResult<()> {
-    let parameter =
-        ApplicationParameter::new(
-            name.to_owned(),
-            value.to_owned(),
-        )
-        .map_err(|error| {
-            workload_error(
-                "unable to create QPE application parameter",
-                error,
-            )
-        })?;
+    let parameter = ApplicationParameter::new(name.to_owned(), value.to_owned())
+        .map_err(|error| workload_error("unable to create QPE application parameter", error))?;
 
     workload
         .add_parameter(parameter)
-        .map_err(|error| {
-            workload_error(
-                "unable to add QPE application parameter",
-                error,
-            )
-        })
+        .map_err(|error| workload_error("unable to add QPE application parameter", error))
 }
 
 // =============================================================================
@@ -1735,27 +1354,19 @@ fn add_parameter(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use super::super::super::generators::application::{
-        ApplicationGenerationMetadata,
-    };
     use super::super::super::core::workload::WorkloadId;
+    use super::super::super::generators::application::ApplicationGenerationMetadata;
+    use super::*;
 
     fn request(
         phase_qubits: usize,
         parameters: Vec<ApplicationParameter>,
     ) -> ApplicationGenerationRequest {
-        let metadata =
-            ApplicationGenerationMetadata::new(
-                42,
-                0,
-                GENERATOR_REVISION,
-            );
+        let metadata = ApplicationGenerationMetadata::new(42, 0, GENERATOR_REVISION);
 
         ApplicationGenerationRequest::with_metadata(
             APPLICATION_ID,
-            WorkloadId::new("phase_instance")
-                .expect("test workload ID must be valid"),
+            WorkloadId::new("phase_instance").expect("test workload ID must be valid"),
             phase_qubits,
             parameters,
             metadata,
@@ -1763,523 +1374,250 @@ mod tests {
         .expect("test request must be valid")
     }
 
-    fn parameter(
-        name: &str,
-        value: &str,
-    ) -> ApplicationParameter {
-        ApplicationParameter::new(
-            name.to_owned(),
-            value.to_owned(),
-        )
-        .expect("test parameter must be valid")
+    fn parameter(name: &str, value: &str) -> ApplicationParameter {
+        ApplicationParameter::new(name.to_owned(), value.to_owned())
+            .expect("test parameter must be valid")
     }
 
     #[test]
     fn generator_descriptor_is_stable() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .expect("generator must be valid");
+        let generator = PhaseEstimationBenchmarkGenerator::new().expect("generator must be valid");
 
-        assert_eq!(
-            generator.descriptor().generator_id(),
-            GENERATOR_ID
-        );
+        assert_eq!(generator.descriptor().generator_id(), GENERATOR_ID);
 
-        assert_eq!(
-            generator.descriptor().application_id(),
-            APPLICATION_ID
-        );
+        assert_eq!(generator.descriptor().application_id(), APPLICATION_ID);
 
-        assert_eq!(
-            generator.descriptor().version(),
-            GENERATOR_VERSION
-        );
+        assert_eq!(generator.descriptor().version(), GENERATOR_VERSION);
     }
 
     #[test]
     fn generator_rejects_wrong_application_id() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let metadata =
-            ApplicationGenerationMetadata::new(
-                1,
-                0,
-                GENERATOR_REVISION,
-            );
+        let metadata = ApplicationGenerationMetadata::new(1, 0, GENERATOR_REVISION);
 
-        let request =
-            ApplicationGenerationRequest::with_metadata(
-                "other_application",
-                WorkloadId::new(
-                    "phase_instance",
-                )
-                .unwrap(),
-                4,
-                Vec::new(),
-                metadata,
-            )
-            .unwrap();
+        let request = ApplicationGenerationRequest::with_metadata(
+            "other_application",
+            WorkloadId::new("phase_instance").unwrap(),
+            4,
+            Vec::new(),
+            metadata,
+        )
+        .unwrap();
 
-        assert!(
-            generator.generate(&request).is_err()
-        );
+        assert!(generator.generate(&request).is_err());
     }
 
     #[test]
     fn default_instance_is_valid() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let generated =
-            generator.generate(
-                &request(8, Vec::new()),
-            )
-            .unwrap();
+        let generated = generator.generate(&request(8, Vec::new())).unwrap();
 
-        assert_eq!(
-            generated.workload().application_id(),
-            APPLICATION_ID
-        );
+        assert_eq!(generated.workload().application_id(), APPLICATION_ID);
 
-        assert_eq!(
-            generated.workload().problem_size(),
-            8
-        );
+        assert_eq!(generated.workload().problem_size(), 8);
 
-        assert!(
-            generated.workload().circuit().is_some()
-        );
+        assert!(generated.workload().circuit().is_some());
     }
 
     #[test]
     fn explicit_eigenphase_is_parsed() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let instance =
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0.25",
-                        ),
-                    ],
-                ))
-                .unwrap();
+        let instance = generator
+            .describe(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "0.25")]))
+            .unwrap();
 
-        assert_eq!(
-            instance.eigenphase(),
-            0.25
-        );
+        assert_eq!(instance.eigenphase(), 0.25);
 
-        assert_eq!(
-            instance.expected_measurement()
-                .unwrap(),
-            4
-        );
+        assert_eq!(instance.expected_measurement().unwrap(), 4);
     }
 
     #[test]
     fn phase_zero_is_valid() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let instance =
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0",
-                        ),
-                    ],
-                ))
-                .unwrap();
+        let instance = generator
+            .describe(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "0")]))
+            .unwrap();
 
-        assert_eq!(
-            instance.eigenphase(),
-            0.0
-        );
+        assert_eq!(instance.eigenphase(), 0.0);
 
-        assert_eq!(
-            instance.expected_measurement()
-                .unwrap(),
-            0
-        );
+        assert_eq!(instance.expected_measurement().unwrap(), 0);
     }
 
     #[test]
     fn phase_one_is_rejected() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "1",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "1",),],))
+            .is_err());
     }
 
     #[test]
     fn non_finite_phase_is_rejected() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "NaN",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "NaN",),],))
+            .is_err());
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "inf",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "inf",),],))
+            .is_err());
     }
 
     #[test]
     fn unknown_parameter_is_rejected() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            "unknown",
-                            "1",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(4, vec![parameter("unknown", "1",),],))
+            .is_err());
     }
 
     #[test]
     fn duplicate_eigenphase_is_rejected() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0.25",
-                        ),
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0.5",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(
+                4,
+                vec![
+                    parameter(EIGENPHASE_PARAMETER, "0.25",),
+                    parameter(EIGENPHASE_PARAMETER, "0.5",),
+                ],
+            ))
+            .is_err());
     }
 
     #[test]
     fn unsupported_unitary_is_rejected() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    4,
-                    vec![
-                        parameter(
-                            UNITARY_PARAMETER,
-                            "qft",
-                        ),
-                    ],
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(4, vec![parameter(UNITARY_PARAMETER, "qft",),],))
+            .is_err());
     }
 
     #[test]
     fn phase_qubit_limits_are_enforced() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        assert!(
-            generator
-                .describe(&request(
-                    MAX_PHASE_QUBITS + 1,
-                    Vec::new(),
-                ))
-                .is_err()
-        );
+        assert!(generator
+            .describe(&request(MAX_PHASE_QUBITS + 1, Vec::new(),))
+            .is_err());
 
-        assert!(
-            generator
-                .describe(&request(
-                    0,
-                    Vec::new(),
-                ))
-                .is_err()
-        );
+        assert!(generator.describe(&request(0, Vec::new(),)).is_err());
     }
 
     #[test]
     fn expected_measurement_for_exact_binary_phase_is_exact() {
-        let instance =
-            PhaseEstimationInstance::new(
-                8,
-                0.25,
-                true,
-            )
-            .unwrap();
+        let instance = PhaseEstimationInstance::new(8, 0.25, true).unwrap();
 
-        assert_eq!(
-            instance.expected_measurement()
-                .unwrap(),
-            64
-        );
+        assert_eq!(instance.expected_measurement().unwrap(), 64);
 
-        assert_eq!(
-            instance
-                .expected_quantized_phase()
-                .unwrap(),
-            0.25
-        );
+        assert_eq!(instance.expected_quantized_phase().unwrap(), 0.25);
 
-        assert_eq!(
-            instance
-                .quantization_error()
-                .unwrap(),
-            0.0
-        );
+        assert_eq!(instance.quantization_error().unwrap(), 0.0);
     }
 
     #[test]
     fn resolution_is_binary_grid_resolution() {
-        let instance =
-            PhaseEstimationInstance::new(
-                8,
-                0.25,
-                true,
-            )
-            .unwrap();
+        let instance = PhaseEstimationInstance::new(8, 0.25, true).unwrap();
 
-        assert!(
-            (instance.resolution().unwrap()
-                - 1.0 / 256.0)
-                .abs()
-                < 1e-15
-        );
+        assert!((instance.resolution().unwrap() - 1.0 / 256.0).abs() < 1e-15);
     }
 
     #[test]
     fn controlled_power_exponent_is_deterministic() {
-        assert_eq!(
-            checked_power_of_two(0).unwrap(),
-            1
-        );
+        assert_eq!(checked_power_of_two(0).unwrap(), 1);
 
-        assert_eq!(
-            checked_power_of_two(5).unwrap(),
-            32
-        );
+        assert_eq!(checked_power_of_two(5).unwrap(), 32);
     }
 
     #[test]
     fn controlled_power_overflow_is_rejected() {
-        assert!(
-            checked_power_of_two(64).is_err()
-        );
+        assert!(checked_power_of_two(64).is_err());
     }
 
     #[test]
     fn generated_circuit_has_expected_dimensions() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(4, Vec::new()),
-                )
-                .unwrap();
+        let circuit = generator.generate_circuit(&request(4, Vec::new())).unwrap();
 
-        assert_eq!(
-            circuit.num_qubits(),
-            5
-        );
+        assert_eq!(circuit.num_qubits(), 5);
 
-        assert_eq!(
-            circuit.num_classical_bits(),
-            4
-        );
+        assert_eq!(circuit.num_classical_bits(), 4);
     }
 
     #[test]
     fn generated_circuit_is_valid() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(4, vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0.25",
-                        ),
-                    ]),
-                )
-                .unwrap();
+        let circuit = generator
+            .generate_circuit(&request(4, vec![parameter(EIGENPHASE_PARAMETER, "0.25")]))
+            .unwrap();
 
         circuit.validate().unwrap();
     }
 
     #[test]
     fn generated_circuit_contains_measurements() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(3, Vec::new()),
-                )
-                .unwrap();
+        let circuit = generator.generate_circuit(&request(3, Vec::new())).unwrap();
 
-        let measurements =
-            circuit
-                .operations()
-                .iter()
-                .filter(|operation| {
-                    operation.kind()
-                        == GateKind::Measure
-                })
-                .count();
+        let measurements = circuit
+            .operations()
+            .iter()
+            .filter(|operation| operation.kind() == GateKind::Measure)
+            .count();
 
         assert_eq!(measurements, 3);
     }
 
     #[test]
     fn generated_circuit_has_one_controlled_unitary_per_phase_qubit() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(5, Vec::new()),
-                )
-                .unwrap();
+        let circuit = generator.generate_circuit(&request(5, Vec::new())).unwrap();
 
-        let controlled_powers =
-            circuit
-                .operations()
-                .iter()
-                .filter(|operation| {
-                    operation.kind()
-                        == GateKind::CRZ
-                })
-                .count();
+        let controlled_powers = circuit
+            .operations()
+            .iter()
+            .filter(|operation| operation.kind() == GateKind::CRZ)
+            .count();
 
-        assert_eq!(
-            controlled_powers,
-            5
-        );
+        assert_eq!(controlled_powers, 5);
     }
 
     #[test]
     fn inverse_qft_is_present() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(4, Vec::new()),
-                )
-                .unwrap();
+        let circuit = generator.generate_circuit(&request(4, Vec::new())).unwrap();
 
-        let hadamards =
-            circuit
-                .operations()
-                .iter()
-                .filter(|operation| {
-                    operation.kind()
-                        == GateKind::H
-                })
-                .count();
+        let hadamards = circuit
+            .operations()
+            .iter()
+            .filter(|operation| operation.kind() == GateKind::H)
+            .count();
 
         // Four initial evaluation H gates plus four inverse-QFT H gates.
-        assert_eq!(
-            hadamards,
-            8
-        );
+        assert_eq!(hadamards, 8);
     }
 
     #[test]
     fn generated_workload_contains_reproducibility_metadata() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let generated =
-            generator
-                .generate(
-                    &request(6, vec![
-                        parameter(
-                            EIGENPHASE_PARAMETER,
-                            "0.25",
-                        ),
-                    ]),
-                )
-                .unwrap();
+        let generated = generator
+            .generate(&request(6, vec![parameter(EIGENPHASE_PARAMETER, "0.25")]))
+            .unwrap();
 
         let names = generated
             .workload()
@@ -2288,106 +1626,47 @@ mod tests {
             .map(|parameter| parameter.name())
             .collect::<Vec<_>>();
 
-        assert!(
-            names.contains(&"generator_revision")
-        );
+        assert!(names.contains(&"generator_revision"));
 
-        assert!(
-            names.contains(&"sequence_index")
-        );
+        assert!(names.contains(&"sequence_index"));
 
-        assert!(
-            names.contains(&"seed")
-        );
+        assert!(names.contains(&"seed"));
     }
 
     #[test]
     fn identical_requests_generate_identical_circuits() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let request_a =
-            request(
-                5,
-                vec![
-                    parameter(
-                        EIGENPHASE_PARAMETER,
-                        "0.25",
-                    ),
-                ],
-            );
+        let request_a = request(5, vec![parameter(EIGENPHASE_PARAMETER, "0.25")]);
 
-        let request_b =
-            request(
-                5,
-                vec![
-                    parameter(
-                        EIGENPHASE_PARAMETER,
-                        "0.25",
-                    ),
-                ],
-            );
+        let request_b = request(5, vec![parameter(EIGENPHASE_PARAMETER, "0.25")]);
 
-        let circuit_a =
-            generator
-                .generate_circuit(&request_a)
-                .unwrap();
+        let circuit_a = generator.generate_circuit(&request_a).unwrap();
 
-        let circuit_b =
-            generator
-                .generate_circuit(&request_b)
-                .unwrap();
+        let circuit_b = generator.generate_circuit(&request_b).unwrap();
 
-        assert_eq!(
-            circuit_a,
-            circuit_b
-        );
+        assert_eq!(circuit_a, circuit_b);
     }
 
     #[test]
     fn different_sequence_indices_are_recorded() {
-        let generator =
-            PhaseEstimationBenchmarkGenerator::new()
-                .unwrap();
+        let generator = PhaseEstimationBenchmarkGenerator::new().unwrap();
 
-        let metadata =
-            ApplicationGenerationMetadata::new(
-                42,
-                7,
-                GENERATOR_REVISION,
-            );
+        let metadata = ApplicationGenerationMetadata::new(42, 7, GENERATOR_REVISION);
 
-        let request =
-            ApplicationGenerationRequest::with_metadata(
-                APPLICATION_ID,
-                WorkloadId::new(
-                    "phase_instance_7",
-                )
-                .unwrap(),
-                5,
-                Vec::new(),
-                metadata,
-            )
-            .unwrap();
+        let request = ApplicationGenerationRequest::with_metadata(
+            APPLICATION_ID,
+            WorkloadId::new("phase_instance_7").unwrap(),
+            5,
+            Vec::new(),
+            metadata,
+        )
+        .unwrap();
 
-        let generated =
-            generator
-                .generate(&request)
-                .unwrap();
+        let generated = generator.generate(&request).unwrap();
 
-        assert_eq!(
-            generated
-                .metadata()
-                .seed(),
-            42
-        );
+        assert_eq!(generated.metadata().seed(), 42);
 
-        assert_eq!(
-            generated
-                .metadata()
-                .sequence_index(),
-            7
-        );
+        assert_eq!(generated.metadata().sequence_index(), 7);
     }
 }

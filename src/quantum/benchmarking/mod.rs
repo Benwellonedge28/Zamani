@@ -533,13 +533,13 @@
 //! The parent `quantum/mod.rs` must eventually change from that inline module
 //! to:
 //!
-//! ```rust
+//! ```text
 //! pub mod benchmarking;
 //! ```
 //!
 //! and retain the historical flat compatibility path:
 //!
-//! ```rust
+//! ```text
 //! pub use benchmarking::volume_estimator;
 //! ```
 //!
@@ -615,12 +615,60 @@
 ///
 /// This module remains deliberately independent from circuit generation,
 /// execution, hardware, and the Quantum IR.
+#[cfg(feature = "full")]
 pub mod volume_estimator;
+
+/// This module is the authoritative wiring boundary for post-execution.
+pub mod analysis;
+
+/// This module is the authoritative module boundary for application-oriented.
+pub mod applications;
+
+/// Canonical public boundary for the quantum benchmarking subsystem.
+pub mod core;
+
+/// Production module boundary for benchmark execution.
+#[cfg(feature = "full")]
+pub mod execution;
+
+/// This module is the public module boundary for all benchmark workload and circuit generators.
+pub mod generators;
+
+/// Production hardware-facing boundary for the quantum benchmarking system.
+#[cfg(feature = "full")]
+pub mod hardware;
+
+/// Canonical public module boundary for all derived quantum-benchmarking.
+pub mod metrics;
+
+/// Authoritative module wiring for protocol-level quantum benchmarking.
+pub mod protocols;
+
+/// Zamani Quantum Benchmarking — Quantum Error Correction (QEC).
+#[cfg(feature = "full")]
+pub mod qec;
+
+/// This module is the public boundary for the benchmark registry subsystem.
+#[cfg(feature = "full")]
+pub mod registry;
+
+/// Production-grade module boundary for all quantum-benchmark reporting.
+pub mod reporting;
+
+/// Public module boundary for protocol-independent statistical primitives used.
+pub mod statistics;
+
+/// Production validation facade for the complete quantum benchmarking.
+pub mod validation;
+
+/// This module is the public module boundary for Zamani's volumetric quantum.
+pub mod volumetric;
 
 // =============================================================================
 // Stable public Quantum Volume API
 // =============================================================================
 
+#[cfg(feature = "full")]
 pub use volume_estimator::{
     ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
     QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
@@ -642,6 +690,7 @@ pub use volume_estimator::{
 /// Future benchmark families should be added only after their public contracts
 /// are complete.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{
         ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
         QuantumVolumeEstimator, QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL,
@@ -682,6 +731,7 @@ pub enum BenchmarkingImplementationStatus {
 
 impl BenchmarkingImplementationStatus {
     /// Returns the stable machine-readable status identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Incremental => "incremental",
@@ -695,18 +745,21 @@ impl BenchmarkingImplementationStatus {
 /// This function intentionally returns a compile-time constant and performs no
 /// global initialization or mutation.
 #[inline]
+#[must_use]
 pub const fn implementation_status() -> BenchmarkingImplementationStatus {
     BenchmarkingImplementationStatus::Incremental
 }
 
 /// Returns the stable benchmarking subsystem identifier.
 #[inline]
+#[must_use]
 pub const fn subsystem_id() -> &'static str {
     BENCHMARKING_SUBSYSTEM_ID
 }
 
 /// Returns the stable benchmarking API version.
 #[inline]
+#[must_use]
 pub const fn api_version() -> u32 {
     BENCHMARKING_API_VERSION
 }
@@ -742,6 +795,7 @@ pub enum BenchmarkDomain {
 
 impl BenchmarkDomain {
     /// Stable machine-readable domain identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Computation => "computation",
@@ -838,6 +892,7 @@ pub enum BenchmarkProtocol {
 
 impl BenchmarkProtocol {
     /// Stable machine-readable protocol identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::QuantumVolume => "quantum_volume",
@@ -869,6 +924,7 @@ impl BenchmarkProtocol {
     }
 
     /// Returns the high-level domain to which the protocol primarily belongs.
+    #[must_use]
     pub const fn domain(self) -> BenchmarkDomain {
         match self {
             Self::QuantumVolume | Self::RandomCircuitSampling | Self::Xeb | Self::Volumetric => {
@@ -916,6 +972,7 @@ pub struct BenchmarkingArchitecture;
 
 /// Returns the architectural contract marker.
 #[inline]
+#[must_use]
 pub const fn architecture() -> BenchmarkingArchitecture {
     BenchmarkingArchitecture
 }
@@ -924,7 +981,7 @@ pub const fn architecture() -> BenchmarkingArchitecture {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

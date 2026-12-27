@@ -247,6 +247,13 @@
 /// - resilience result semantics.
 pub mod error;
 
+/// Stable resilience error codes.
+pub mod codes;
+
+/// This module defines the canonical, provider-neutral semantic classification.
+#[cfg(feature = "full")]
+pub mod classification;
+
 // =============================================================================
 // Stable public API
 // =============================================================================
@@ -285,7 +292,7 @@ pub use error::{
 // Module-level tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

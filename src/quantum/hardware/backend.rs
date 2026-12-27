@@ -4006,3 +4006,13 @@ mod tests {
         assert!(topology.is_connected(1, 0).expect("valid resources"));
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::hardware::backend_trait::BackendAdapterInfo;
+pub use crate::quantum::hardware::backend_trait::BackendHealth;
+pub use crate::quantum::hardware::backend_trait::BackendHealthState;
+pub use crate::quantum::hardware::backend_trait::BackendJob;
+pub use crate::quantum::hardware::backend_trait::BackendJobId;
+pub use crate::quantum::hardware::backend_trait::BackendJobState;
+pub use crate::quantum::hardware::backend_trait::BackendJobStatus;
+pub use crate::quantum::hardware::backend_trait::BackendQueueInfo;

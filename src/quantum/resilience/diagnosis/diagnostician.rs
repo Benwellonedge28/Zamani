@@ -12,7 +12,9 @@
 //!
 //! Diagnosis answers:
 //!
-//!     "What does the available evidence most strongly indicate?"
+//! ```text
+//! "What does the available evidence most strongly indicate?"
+//! ```
 //!
 //! Diagnosis does NOT:
 //!
@@ -30,54 +32,58 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     policy/
-//!     planning/
-//!     adaptation/
-//!     recovery/
-//!     verification/
-//!     quantum::zqn
-//!     quantum::hardware
-//!     quantum::routing
-//!     quantum::scheduling
-//!     quantum::optimization
-//!     quantum::qec
+//! ```text
+//! policy/
+//! planning/
+//! adaptation/
+//! recovery/
+//! verification/
+//! quantum::zqn
+//! quantum::hardware
+//! quantum::routing
+//! quantum::scheduling
+//! quantum::optimization
+//! quantum::qec
+//! ```
 //!
 //! =============================================================================
 //! Architectural position
 //! =============================================================================
 //!
-//!     hardware / runtime / QEC / ZQN / benchmarking / telemetry
-//!                              |
-//!                              v
-//!                         detection
-//!                              |
-//!                              v
-//!                      DetectionOutput
-//!                              |
-//!                              v
-//!                    +-------------------+
-//!                    |   diagnostician   |
-//!                    +-------------------+
-//!                       |      |       |
-//!                       v      v       v
-//!                   classifier correlation root-cause
-//!                       |      |       |
-//!                       +------+------+
-//!                              |
-//!                              v
-//!                          Diagnosis
-//!                              |
-//!                              v
-//!                            policy
-//!                              |
-//!                              v
-//!                           planning
-//!                              |
-//!                              v
-//!                           recovery
-//!                              |
-//!                              v
-//!                         verification
+//! ```text
+//! hardware / runtime / QEC / ZQN / benchmarking / telemetry
+//!                          |
+//!                          v
+//!                     detection
+//!                          |
+//!                          v
+//!                  DetectionOutput
+//!                          |
+//!                          v
+//!                +-------------------+
+//!                |   diagnostician   |
+//!                +-------------------+
+//!                   |      |       |
+//!                   v      v       v
+//!               classifier correlation root-cause
+//!                   |      |       |
+//!                   +------+------+
+//!                          |
+//!                          v
+//!                      Diagnosis
+//!                          |
+//!                          v
+//!                        policy
+//!                          |
+//!                          v
+//!                       planning
+//!                          |
+//!                          v
+//!                       recovery
+//!                          |
+//!                          v
+//!                     verification
+//! ```
 //!
 //! The diagnostician is therefore an orchestration/composition boundary.
 //!
@@ -134,7 +140,9 @@
 //!
 //! Quantum identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! When a future diagnosis contributor needs a qubit identity, it MUST use the
 //! canonical IR types rather than introducing a resilience-local replacement.
@@ -162,31 +170,35 @@
 //!
 //! This file is intended to be implemented before:
 //!
-//!     diagnosis/classifier.rs
-//!     diagnosis/correlation.rs
-//!     diagnosis/localization.rs
-//!     diagnosis/root_cause.rs
-//!     diagnosis/confidence.rs
+//! ```text
+//! diagnosis/classifier.rs
+//! diagnosis/correlation.rs
+//! diagnosis/localization.rs
+//! diagnosis/root_cause.rs
+//! diagnosis/confidence.rs
+//! ```
 //!
 //! Those modules implement diagnosis contributors and consume the stable
 //! structures defined here.
 //!
 //! Dependency direction:
 //!
-//!     errors ---------------------+
-//!                                  |
-//!     model::incident ------------>|
-//!                                  |
-//!     detection::detector -------->| diagnostician.rs
-//!                                  |
-//!                                  v
-//!                         diagnosis contributors
-//!                                  |
-//!                                  v
-//!                              policy
-//!                                  |
-//!                                  v
-//!                              planning
+//! ```text
+//! errors ---------------------+
+//!                              |
+//! model::incident ------------>|
+//!                              |
+//! detection::detector -------->| diagnostician.rs
+//!                              |
+//!                              v
+//!                     diagnosis contributors
+//!                              |
+//!                              v
+//!                          policy
+//!                              |
+//!                              v
+//!                          planning
+//! ```
 //!
 //! The diagnostician must not depend on concrete classifier/correlation/root
 //! cause implementations. This prevents circular dependencies and allows new
@@ -1213,22 +1225,24 @@ impl Diagnostician {
     ///
     /// Processing is:
     ///
-    ///     validate request
-    ///         |
-    ///         v
-    ///     normalize evidence
-    ///         |
-    ///         v
-    ///     invoke contributors
-    ///         |
-    ///         v
-    ///     validate findings
-    ///         |
-    ///         v
-    ///     deterministically compose findings
-    ///         |
-    ///         v
-    ///     return immutable Diagnosis
+    /// ```text
+    /// validate request
+    ///     |
+    ///     v
+    /// normalize evidence
+    ///     |
+    ///     v
+    /// invoke contributors
+    ///     |
+    ///     v
+    /// validate findings
+    ///     |
+    ///     v
+    /// deterministically compose findings
+    ///     |
+    ///     v
+    /// return immutable Diagnosis
+    /// ```
     ///
     /// No recovery or adaptation occurs here.
     pub fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Diagnosis> {

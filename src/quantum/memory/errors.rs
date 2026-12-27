@@ -755,7 +755,7 @@ pub enum MemoryError {
     /// Invalid argument supplied to a memory operation.
     #[error(
         "{code}: invalid argument `{argument}`{context}",
-        code = .code(),
+        code = self.code(),
         context = format_context(.context.as_ref())
     )]
     InvalidArgument {
@@ -769,7 +769,7 @@ pub enum MemoryError {
     /// Identifier validation failed.
     #[error(
         "{code}: invalid identifier `{identifier}`{context}",
-        code = .code(),
+        code = self.code(),
         context = format_context(.context.as_ref())
     )]
     InvalidIdentifier {
@@ -783,7 +783,7 @@ pub enum MemoryError {
     /// An index was outside the valid domain.
     #[error(
         "{code}: index {index} is out of bounds for `{resource}` with length {length}",
-        code = .code()
+        code = self.code()
     )]
     OutOfBounds {
         /// Requested index.
@@ -799,7 +799,7 @@ pub enum MemoryError {
     /// Checked arithmetic overflowed.
     #[error(
         "{code}: arithmetic overflow while computing `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     ArithmeticOverflow {
         /// Operation being calculated.
@@ -812,7 +812,7 @@ pub enum MemoryError {
     /// An allocation request could not be satisfied.
     #[error(
         "{code}: allocation of {requested_bytes} bytes failed; available capacity: {available_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     AllocationFailed {
         /// Requested bytes.
@@ -825,7 +825,7 @@ pub enum MemoryError {
     /// A memory budget would be exceeded.
     #[error(
         "{code}: memory budget `{budget}` exceeded: requested {requested_bytes} bytes, remaining {remaining_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     BudgetExceeded {
         /// Budget name.
@@ -841,7 +841,7 @@ pub enum MemoryError {
     /// A configured hard memory limit would be exceeded.
     #[error(
         "{code}: memory limit `{limit}` exceeded: requested {requested_bytes} bytes, maximum {maximum_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     MemoryLimitExceeded {
         /// Limit name.
@@ -857,7 +857,7 @@ pub enum MemoryError {
     /// Maximum allocation count exceeded.
     #[error(
         "{code}: allocation count limit exceeded: requested count {requested_count}, maximum {maximum_count}",
-        code = .code()
+        code = self.code()
     )]
     AllocationCountExceeded {
         /// Requested resulting count.
@@ -870,7 +870,7 @@ pub enum MemoryError {
     /// A memory reservation could not be created or committed.
     #[error(
         "{code}: memory reservation failed for {requested_bytes} bytes: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ReservationFailed {
         /// Requested bytes.
@@ -883,7 +883,7 @@ pub enum MemoryError {
     /// Memory-pool operation failed.
     #[error(
         "{code}: memory pool operation failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     PoolError {
         /// Safe reason.
@@ -893,7 +893,7 @@ pub enum MemoryError {
     /// Memory address is invalid for the requested operation.
     #[error(
         "{code}: invalid memory address for `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     InvalidAddress {
         /// Operation being performed.
@@ -906,7 +906,7 @@ pub enum MemoryError {
     /// Memory layout is invalid.
     #[error(
         "{code}: invalid memory layout: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidLayout {
         /// Safe reason.
@@ -916,7 +916,7 @@ pub enum MemoryError {
     /// Tensor/state shape is invalid.
     #[error(
         "{code}: invalid shape: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidShape {
         /// Safe reason.
@@ -926,7 +926,7 @@ pub enum MemoryError {
     /// Dimension is invalid.
     #[error(
         "{code}: invalid dimension `{dimension}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidDimension {
         /// Dimension name.
@@ -939,7 +939,7 @@ pub enum MemoryError {
     /// Logical-to-physical permutation is invalid.
     #[error(
         "{code}: invalid qubit permutation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidPermutation {
         /// Safe reason.
@@ -949,7 +949,7 @@ pub enum MemoryError {
     /// General index calculation is invalid.
     #[error(
         "{code}: invalid index for `{resource}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidIndex {
         /// Resource being indexed.
@@ -962,7 +962,7 @@ pub enum MemoryError {
     /// A non-owning memory view cannot be constructed safely.
     #[error(
         "{code}: invalid memory view: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidView {
         /// Safe reason.
@@ -972,7 +972,7 @@ pub enum MemoryError {
     /// A memory/state slice cannot be constructed safely.
     #[error(
         "{code}: invalid slice: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidSlice {
         /// Safe reason.
@@ -985,7 +985,7 @@ pub enum MemoryError {
     /// Aliasing rules were violated.
     #[error(
         "{code}: aliasing violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     AliasingViolation {
         /// Safe reason.
@@ -995,7 +995,7 @@ pub enum MemoryError {
     /// An object was accessed outside its valid lifetime.
     #[error(
         "{code}: lifetime violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     LifetimeViolation {
         /// Safe reason.
@@ -1005,7 +1005,7 @@ pub enum MemoryError {
     /// A released object was accessed.
     #[error(
         "{code}: use-after-release for `{resource}`",
-        code = .code()
+        code = self.code()
     )]
     UseAfterRelease {
         /// Resource identifier.
@@ -1015,7 +1015,7 @@ pub enum MemoryError {
     /// Ownership rules were violated.
     #[error(
         "{code}: ownership violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     OwnershipViolation {
         /// Safe reason.
@@ -1025,7 +1025,7 @@ pub enum MemoryError {
     /// Logical quantum-memory operation failed.
     #[error(
         "{code}: logical memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     LogicalMemoryError {
         /// Safe reason.
@@ -1035,7 +1035,7 @@ pub enum MemoryError {
     /// Classical companion-memory operation failed.
     #[error(
         "{code}: classical memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ClassicalMemoryError {
         /// Safe reason.
@@ -1048,7 +1048,7 @@ pub enum MemoryError {
     /// State dimensions do not match the requested operation.
     #[error(
         "{code}: state dimension mismatch: expected {expected}, actual {actual}",
-        code = .code()
+        code = self.code()
     )]
     StateDimensionMismatch {
         /// Expected dimension.
@@ -1061,7 +1061,7 @@ pub enum MemoryError {
     /// Quantum state failed mathematical validation.
     #[error(
         "{code}: invalid quantum state: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidState {
         /// Safe reason.
@@ -1071,7 +1071,7 @@ pub enum MemoryError {
     /// A non-finite scalar was detected.
     #[error(
         "{code}: non-finite quantum value detected at index {index}",
-        code = .code()
+        code = self.code()
     )]
     NonFiniteValue {
         /// Index at which the value was detected.
@@ -1081,7 +1081,7 @@ pub enum MemoryError {
     /// A pure state was not normalized.
     #[error(
         "{code}: state is not normalized: norm={norm}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     NotNormalized {
         /// Observed norm.
@@ -1094,7 +1094,7 @@ pub enum MemoryError {
     /// A density matrix is not Hermitian.
     #[error(
         "{code}: density matrix is not Hermitian: maximum deviation={maximum_deviation}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     NotHermitian {
         /// Maximum observed Hermiticity deviation.
@@ -1107,7 +1107,7 @@ pub enum MemoryError {
     /// Density-matrix trace is invalid.
     #[error(
         "{code}: invalid density-matrix trace: trace={trace}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     InvalidTrace {
         /// Observed trace.
@@ -1120,7 +1120,7 @@ pub enum MemoryError {
     /// Probability is invalid.
     #[error(
         "{code}: invalid probability {probability}: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidProbability {
         /// Probability value.
@@ -1133,7 +1133,7 @@ pub enum MemoryError {
     /// A state representation invariant was violated.
     #[error(
         "{code}: quantum-state invariant violated: {reason}",
-        code = .code()
+        code = self.code()
     )]
     StateInvariantViolation {
         /// Safe reason.
@@ -1146,7 +1146,7 @@ pub enum MemoryError {
     /// Requested representation is unavailable.
     #[error(
         "{code}: unsupported quantum-state representation `{representation}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedRepresentation {
         /// Representation identifier.
@@ -1156,7 +1156,7 @@ pub enum MemoryError {
     /// Conversion between representations is unavailable.
     #[error(
         "{code}: unsupported state conversion from `{source}` to `{destination}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedConversion {
         /// Source representation.
@@ -1169,7 +1169,7 @@ pub enum MemoryError {
     /// Requested memory operation is unavailable.
     #[error(
         "{code}: unsupported memory operation `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedOperation {
         /// Operation identifier.
@@ -1179,7 +1179,7 @@ pub enum MemoryError {
     /// Requested numerical precision is unavailable.
     #[error(
         "{code}: unsupported precision `{precision}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedPrecision {
         /// Precision identifier.
@@ -1189,7 +1189,7 @@ pub enum MemoryError {
     /// Requested storage location is unavailable.
     #[error(
         "{code}: unsupported storage location `{location}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedStorageLocation {
         /// Storage-location identifier.
@@ -1202,7 +1202,7 @@ pub enum MemoryError {
     /// Measurement request failed validation or execution.
     #[error(
         "{code}: measurement error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     MeasurementError {
         /// Safe reason.
@@ -1212,7 +1212,7 @@ pub enum MemoryError {
     /// Measurement probabilities are inconsistent.
     #[error(
         "{code}: invalid measurement probabilities: {reason}",
-        code = .code()
+        code = self.code()
     )]
     MeasurementProbabilityError {
         /// Safe reason.
@@ -1222,7 +1222,7 @@ pub enum MemoryError {
     /// Measurement collapse failed.
     #[error(
         "{code}: measurement collapse failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CollapseError {
         /// Safe reason.
@@ -1232,7 +1232,7 @@ pub enum MemoryError {
     /// Reset failed.
     #[error(
         "{code}: quantum reset failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ResetError {
         /// Safe reason.
@@ -1245,7 +1245,7 @@ pub enum MemoryError {
     /// Serialization failed.
     #[error(
         "{code}: serialization failed for format `{format}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     SerializationError {
         /// Serialization format.
@@ -1258,7 +1258,7 @@ pub enum MemoryError {
     /// Deserialization failed.
     #[error(
         "{code}: deserialization failed for format `{format}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DeserializationError {
         /// Serialization format.
@@ -1271,7 +1271,7 @@ pub enum MemoryError {
     /// Snapshot validation failed.
     #[error(
         "{code}: invalid snapshot: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidSnapshot {
         /// Safe reason.
@@ -1281,7 +1281,7 @@ pub enum MemoryError {
     /// Checkpoint validation failed.
     #[error(
         "{code}: invalid checkpoint: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidCheckpoint {
         /// Safe reason.
@@ -1291,7 +1291,7 @@ pub enum MemoryError {
     /// Persisted schema version is unsupported.
     #[error(
         "{code}: unsupported schema version for `{schema}`: version {version}",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedSchemaVersion {
         /// Schema identifier.
@@ -1304,7 +1304,7 @@ pub enum MemoryError {
     /// Persisted data is corrupt or incomplete.
     #[error(
         "{code}: corrupt data: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CorruptData {
         /// Safe reason.
@@ -1314,7 +1314,7 @@ pub enum MemoryError {
     /// Integrity verification failed.
     #[error(
         "{code}: integrity verification failed for `{resource}`",
-        code = .code()
+        code = self.code()
     )]
     IntegrityError {
         /// Resource whose integrity failed.
@@ -1327,7 +1327,7 @@ pub enum MemoryError {
     /// Memory coherence state is invalid.
     #[error(
         "{code}: memory coherence error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CoherenceError {
         /// Safe reason.
@@ -1337,7 +1337,7 @@ pub enum MemoryError {
     /// Synchronization failed.
     #[error(
         "{code}: memory synchronization failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     SynchronizationError {
         /// Safe reason.
@@ -1347,7 +1347,7 @@ pub enum MemoryError {
     /// Synchronization exceeded its allowed timeout.
     #[error(
         "{code}: memory synchronization timed out after {timeout_ms} ms",
-        code = .code()
+        code = self.code()
     )]
     SynchronizationTimeout {
         /// Timeout in milliseconds.
@@ -1357,7 +1357,7 @@ pub enum MemoryError {
     /// Concurrent operations conflicted.
     #[error(
         "{code}: concurrent memory operation conflict: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ConcurrencyConflict {
         /// Safe reason.
@@ -1370,7 +1370,7 @@ pub enum MemoryError {
     /// State migration failed.
     #[error(
         "{code}: memory migration failed from `{source}` to `{destination}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     MigrationError {
         /// Source representation/location.
@@ -1386,7 +1386,7 @@ pub enum MemoryError {
     /// Migration would exceed available resources.
     #[error(
         "{code}: migration resource requirement of {required_bytes} bytes exceeds available {available_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     MigrationResourceExceeded {
         /// Required bytes.
@@ -1399,7 +1399,7 @@ pub enum MemoryError {
     /// Memory compaction failed.
     #[error(
         "{code}: memory compaction failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CompactionError {
         /// Safe reason.
@@ -1412,7 +1412,7 @@ pub enum MemoryError {
     /// Host-memory provider failed.
     #[error(
         "{code}: host-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     HostMemoryError {
         /// Safe reason.
@@ -1422,7 +1422,7 @@ pub enum MemoryError {
     /// Device/GPU memory provider failed.
     #[error(
         "{code}: device-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DeviceMemoryError {
         /// Safe reason.
@@ -1432,7 +1432,7 @@ pub enum MemoryError {
     /// Distributed-memory provider failed.
     #[error(
         "{code}: distributed-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DistributedMemoryError {
         /// Safe reason.
@@ -1442,7 +1442,7 @@ pub enum MemoryError {
     /// Backend-native memory operation failed.
     #[error(
         "{code}: backend memory operation failed for `{backend}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     BackendMemoryError {
         /// Backend identifier.
@@ -1455,7 +1455,7 @@ pub enum MemoryError {
     /// Backend rejected an otherwise structurally valid request.
     #[error(
         "{code}: backend `{backend}` rejected memory operation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     BackendRejected {
         /// Backend identifier.
@@ -1468,7 +1468,7 @@ pub enum MemoryError {
     /// Backend lacks a requested memory capability.
     #[error(
         "{code}: backend `{backend}` does not provide capability `{capability}`",
-        code = .code()
+        code = self.code()
     )]
     BackendCapabilityUnavailable {
         /// Backend identifier.
@@ -1487,7 +1487,7 @@ pub enum MemoryError {
     /// ordinary user input failure.
     #[error(
         "{code}: memory invariant violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvariantViolation {
         /// Safe reason.
@@ -1497,7 +1497,7 @@ pub enum MemoryError {
     /// An internal implementation failure occurred.
     #[error(
         "{code}: internal memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InternalError {
         /// Safe reason.
@@ -1508,7 +1508,7 @@ pub enum MemoryError {
     // Wrapped standard-library source errors
     // -------------------------------------------------------------------------
     /// Standard-library I/O operation failed.
-    #[error("{code}: I/O error: {source}", code = .code(), source)]
+    #[error("{code}: I/O error: {source}", code = self.code())]
     Io {
         /// Underlying I/O error.
         #[source]
@@ -1516,7 +1516,7 @@ pub enum MemoryError {
     },
 
     /// Integer conversion failed.
-    #[error("{code}: integer conversion failed: {source}", code = .code(), source)]
+    #[error("{code}: integer conversion failed: {source}", code = self.code())]
     IntegerConversion {
         /// Underlying conversion error.
         #[source]

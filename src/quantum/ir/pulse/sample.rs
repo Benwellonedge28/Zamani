@@ -460,9 +460,7 @@ impl SampleValue {
 
     /// Creates a finite complex sample.
     pub fn complex(value: ComplexSample) -> SampleResult<Self> {
-        value
-            .validate()
-            .map_err(|_| SampleError::NonFiniteValue)?;
+        value.validate().map_err(|_| SampleError::NonFiniteValue)?;
 
         Ok(Self::Complex(value))
     }
@@ -608,10 +606,7 @@ pub struct SampleChunk {
 
 impl SampleChunk {
     /// Creates a chunk beginning at `start`.
-    pub fn new(
-        start: SampleIndex,
-        samples: Vec<SampleValue>,
-    ) -> SampleResult<Self> {
+    pub fn new(start: SampleIndex, samples: Vec<SampleValue>) -> SampleResult<Self> {
         validate_values(&samples)?;
 
         let chunk = Self { start, samples };
@@ -767,10 +762,7 @@ impl SampleSequence {
     }
 
     /// Creates a sequence from explicit samples.
-    pub fn new(
-        format: SampleFormat,
-        samples: Vec<SampleValue>,
-    ) -> SampleResult<Self> {
+    pub fn new(format: SampleFormat, samples: Vec<SampleValue>) -> SampleResult<Self> {
         let sequence = Self { format, samples };
 
         sequence.validate()?;
@@ -789,9 +781,7 @@ impl SampleSequence {
     }
 
     /// Creates a complex IQ sequence.
-    pub fn from_complex(
-        samples: Vec<ComplexSample>,
-    ) -> SampleResult<Self> {
+    pub fn from_complex(samples: Vec<ComplexSample>) -> SampleResult<Self> {
         let values = samples
             .into_iter()
             .map(SampleValue::complex)
@@ -847,12 +837,11 @@ impl SampleSequence {
 
     /// Returns an immutable sample iterator in semantic order.
     pub fn iter(&self) -> impl Iterator<Item = (SampleIndex, SampleValue)> + '_ {
-        self.samples.iter().copied().enumerate().map(|(index, value)| {
-            (
-                SampleIndex::new(index as u64),
-                value,
-            )
-        })
+        self.samples
+            .iter()
+            .copied()
+            .enumerate()
+            .map(|(index, value)| (SampleIndex::new(index as u64), value))
     }
 
     /// Returns only sample values in semantic order.
@@ -923,10 +912,7 @@ impl SampleSequence {
     /// Appends all samples from another sequence.
     ///
     /// The formats must match.
-    pub fn append_sequence(
-        &mut self,
-        other: &SampleSequence,
-    ) -> SampleResult<SampleIndex> {
+    pub fn append_sequence(&mut self, other: &SampleSequence) -> SampleResult<SampleIndex> {
         if self.format != other.format {
             return Err(SampleError::FormatMismatch {
                 expected: self.format,
@@ -946,10 +932,7 @@ impl SampleSequence {
     }
 
     /// Creates a sequence from one contiguous chunk.
-    pub fn from_chunk(
-        format: SampleFormat,
-        chunk: SampleChunk,
-    ) -> SampleResult<Self> {
+    pub fn from_chunk(format: SampleFormat, chunk: SampleChunk) -> SampleResult<Self> {
         if chunk.start() != SampleIndex::zero() {
             return Err(SampleError::NonContiguousChunk {
                 expected: SampleIndex::zero(),
@@ -963,10 +946,7 @@ impl SampleSequence {
     /// Creates a sequence by concatenating contiguous chunks.
     ///
     /// Chunks must begin exactly where the previous chunk ends.
-    pub fn from_chunks<I>(
-        format: SampleFormat,
-        chunks: I,
-    ) -> SampleResult<Self>
+    pub fn from_chunks<I>(format: SampleFormat, chunks: I) -> SampleResult<Self>
     where
         I: IntoIterator<Item = SampleChunk>,
     {
@@ -987,9 +967,7 @@ impl SampleSequence {
 
             sequence.samples.extend_from_slice(chunk.as_slice());
 
-            expected = chunk
-                .end_exclusive()
-                .ok_or(SampleError::IndexOverflow)?;
+            expected = chunk.end_exclusive().ok_or(SampleError::IndexOverflow)?;
         }
 
         Ok(sequence)
@@ -1001,10 +979,7 @@ impl SampleSequence {
     }
 
     /// Validates the sequence using an explicit resource policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: SampleValidationPolicy,
-    ) -> SampleResult<()> {
+    pub fn validate_with_policy(&self, policy: SampleValidationPolicy) -> SampleResult<()> {
         policy.validate()?;
 
         let count = self.len();
@@ -1015,10 +990,7 @@ impl SampleSequence {
 
         if let Some(maximum) = policy.max_samples {
             if count > maximum {
-                return Err(SampleError::SampleCountLimitExceeded {
-                    count,
-                    maximum,
-                });
+                return Err(SampleError::SampleCountLimitExceeded { count, maximum });
             }
         }
 
@@ -1050,10 +1022,7 @@ impl SampleSequence {
         self.samples
     }
 
-    fn validate_value_format(
-        &self,
-        sample: SampleValue,
-    ) -> SampleResult<()> {
+    fn validate_value_format(&self, sample: SampleValue) -> SampleResult<()> {
         sample.validate()?;
 
         if sample.format() != self.format {
@@ -1198,70 +1167,44 @@ pub enum SampleError {
 }
 
 impl fmt::Display for SampleError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteValue => {
-                formatter.write_str(
-                    "sample contains a non-finite numerical value",
-                )
+                formatter.write_str("sample contains a non-finite numerical value")
             }
 
             Self::NumericalOverflow => {
-                formatter.write_str(
-                    "sample numerical operation produced a non-finite result",
-                )
+                formatter.write_str("sample numerical operation produced a non-finite result")
             }
 
-            Self::IndexOverflow => {
-                formatter.write_str(
-                    "sample semantic index would overflow",
-                )
-            }
+            Self::IndexOverflow => formatter.write_str("sample semantic index would overflow"),
 
-            Self::EmptySequence => {
-                formatter.write_str(
-                    "sample sequence is empty but the validation policy requires data",
-                )
-            }
+            Self::EmptySequence => formatter
+                .write_str("sample sequence is empty but the validation policy requires data"),
 
             Self::InvalidValidationPolicy => {
-                formatter.write_str(
-                    "sample validation policy is internally inconsistent",
-                )
+                formatter.write_str("sample validation policy is internally inconsistent")
             }
 
-            Self::FormatMismatch {
-                expected,
-                actual,
-            } => {
+            Self::FormatMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "sample format mismatch: expected {expected}, got {actual}"
                 )
             }
 
-            Self::SampleCountLimitExceeded {
-                count,
-                maximum,
-            } => {
+            Self::SampleCountLimitExceeded { count, maximum } => {
                 write!(
                     formatter,
                     "sample count {count} exceeds explicit validation limit {maximum}"
                 )
             }
 
-            Self::NonContiguousChunk {
-                expected,
-                actual,
-            } => {
+            Self::NonContiguousChunk { expected, actual } => {
                 write!(
                     formatter,
                     "non-contiguous sample chunk: expected start {}, got {}",
-                    expected,
-                    actual
+                    expected, actual
                 )
             }
         }
@@ -1300,15 +1243,9 @@ mod tests {
 
     #[test]
     fn schema_is_stable() {
-        assert_eq!(
-            SAMPLE_SCHEMA_ID,
-            "zamani.quantum.ir.pulse.sample"
-        );
+        assert_eq!(SAMPLE_SCHEMA_ID, "zamani.quantum.ir.pulse.sample");
 
-        assert_eq!(
-            sample_schema_version(),
-            (1, 0, 0)
-        );
+        assert_eq!(sample_schema_version(), (1, 0, 0));
     }
 
     #[test]
@@ -1316,169 +1253,105 @@ mod tests {
         let index = SampleIndex::new(42);
 
         assert_eq!(index.value(), 42);
-        assert_eq!(
-            index.checked_next(),
-            Some(SampleIndex::new(43))
-        );
-        assert_eq!(
-            index.checked_previous(),
-            Some(SampleIndex::new(41))
-        );
+        assert_eq!(index.checked_next(), Some(SampleIndex::new(43)));
+        assert_eq!(index.checked_previous(), Some(SampleIndex::new(41)));
     }
 
     #[test]
     fn sample_index_overflow_is_checked() {
         let index = SampleIndex::new(u64::MAX);
 
-        assert_eq!(
-            index.checked_next(),
-            None
-        );
+        assert_eq!(index.checked_next(), None);
     }
 
     #[test]
     fn real_sample_rejects_nan() {
         let result = SampleValue::real(f64::NAN);
 
-        assert_eq!(
-            result,
-            Err(SampleError::NonFiniteValue)
-        );
+        assert_eq!(result, Err(SampleError::NonFiniteValue));
     }
 
     #[test]
     fn real_sample_rejects_infinity() {
         let result = SampleValue::real(f64::INFINITY);
 
-        assert_eq!(
-            result,
-            Err(SampleError::NonFiniteValue)
-        );
+        assert_eq!(result, Err(SampleError::NonFiniteValue));
     }
 
     #[test]
     fn real_sample_accepts_finite_value() {
-        let sample = SampleValue::real(0.3)
-            .expect("finite sample should be accepted");
+        let sample = SampleValue::real(0.3).expect("finite sample should be accepted");
 
-        assert_eq!(
-            sample.format(),
-            SampleFormat::Real
-        );
+        assert_eq!(sample.format(), SampleFormat::Real);
 
         assert!(sample.is_finite());
     }
 
     #[test]
     fn complex_sample_uses_canonical_waveform_type() {
-        let complex = ComplexSample::new(
-            0.3,
-            0.2,
-        )
-        .expect("finite complex sample should be accepted");
+        let complex =
+            ComplexSample::new(0.3, 0.2).expect("finite complex sample should be accepted");
 
-        let sample = SampleValue::complex(complex)
-            .expect("canonical complex sample should be accepted");
+        let sample =
+            SampleValue::complex(complex).expect("canonical complex sample should be accepted");
 
-        assert_eq!(
-            sample.format(),
-            SampleFormat::ComplexIq
-        );
+        assert_eq!(sample.format(), SampleFormat::ComplexIq);
 
         assert!(sample.is_finite());
     }
 
     #[test]
     fn sequence_preserves_order() {
-        let mut sequence = SampleSequence::empty(
-            SampleFormat::Real,
-        );
+        let mut sequence = SampleSequence::empty(SampleFormat::Real);
 
         let first = sequence
-            .push(
-                SampleValue::real(0.1)
-                    .expect("finite sample"),
-            )
+            .push(SampleValue::real(0.1).expect("finite sample"))
             .expect("push should succeed");
 
         let second = sequence
-            .push(
-                SampleValue::real(0.2)
-                    .expect("finite sample"),
-            )
+            .push(SampleValue::real(0.2).expect("finite sample"))
             .expect("push should succeed");
 
-        assert_eq!(
-            first,
-            SampleIndex::new(0)
-        );
+        assert_eq!(first, SampleIndex::new(0));
 
-        assert_eq!(
-            second,
-            SampleIndex::new(1)
-        );
+        assert_eq!(second, SampleIndex::new(1));
 
         assert_eq!(
             sequence.get_u64(0),
-            Some(
-                SampleValue::real(0.1)
-                    .expect("finite sample")
-            )
+            Some(SampleValue::real(0.1).expect("finite sample"))
         );
 
         assert_eq!(
             sequence.get_u64(1),
-            Some(
-                SampleValue::real(0.2)
-                    .expect("finite sample")
-            )
+            Some(SampleValue::real(0.2).expect("finite sample"))
         );
     }
 
     #[test]
     fn sequence_rejects_wrong_format() {
-        let mut sequence = SampleSequence::empty(
-            SampleFormat::Real,
-        );
+        let mut sequence = SampleSequence::empty(SampleFormat::Real);
 
-        let complex = ComplexSample::new(
-            0.1,
-            0.2,
-        )
-        .expect("finite complex sample");
+        let complex = ComplexSample::new(0.1, 0.2).expect("finite complex sample");
 
-        let result = sequence.push(
-            SampleValue::complex(complex)
-                .expect("finite complex sample"),
-        );
+        let result = sequence.push(SampleValue::complex(complex).expect("finite complex sample"));
 
         assert_eq!(
             result,
-            Err(
-                SampleError::FormatMismatch {
-                    expected: SampleFormat::Real,
-                    actual: SampleFormat::ComplexIq,
-                }
-            )
+            Err(SampleError::FormatMismatch {
+                expected: SampleFormat::Real,
+                actual: SampleFormat::ComplexIq,
+            })
         );
     }
 
     #[test]
     fn sequence_can_be_created_from_real_values() {
-        let sequence = SampleSequence::from_real(
-            vec![0.0, 0.25, 0.5, 0.75, 1.0],
-        )
-        .expect("finite real sequence");
+        let sequence = SampleSequence::from_real(vec![0.0, 0.25, 0.5, 0.75, 1.0])
+            .expect("finite real sequence");
 
-        assert_eq!(
-            sequence.format(),
-            SampleFormat::Real
-        );
+        assert_eq!(sequence.format(), SampleFormat::Real);
 
-        assert_eq!(
-            sequence.len(),
-            5
-        );
+        assert_eq!(sequence.len(), 5);
 
         assert!(!sequence.is_empty());
     }
@@ -1486,24 +1359,15 @@ mod tests {
     #[test]
     fn sequence_can_be_created_from_complex_values() {
         let values = vec![
-            ComplexSample::new(1.0, 0.0)
-                .expect("finite sample"),
-            ComplexSample::new(0.0, 1.0)
-                .expect("finite sample"),
+            ComplexSample::new(1.0, 0.0).expect("finite sample"),
+            ComplexSample::new(0.0, 1.0).expect("finite sample"),
         ];
 
-        let sequence = SampleSequence::from_complex(values)
-            .expect("finite complex sequence");
+        let sequence = SampleSequence::from_complex(values).expect("finite complex sequence");
 
-        assert_eq!(
-            sequence.format(),
-            SampleFormat::ComplexIq
-        );
+        assert_eq!(sequence.format(), SampleFormat::ComplexIq);
 
-        assert_eq!(
-            sequence.len(),
-            2
-        );
+        assert_eq!(sequence.len(), 2);
     }
 
     #[test]
@@ -1511,38 +1375,24 @@ mod tests {
         let chunk = SampleChunk::new(
             SampleIndex::new(10),
             vec![
-                SampleValue::real(1.0)
-                    .expect("finite sample"),
-                SampleValue::real(2.0)
-                    .expect("finite sample"),
+                SampleValue::real(1.0).expect("finite sample"),
+                SampleValue::real(2.0).expect("finite sample"),
             ],
         )
         .expect("valid chunk");
 
-        assert_eq!(
-            chunk.start(),
-            SampleIndex::new(10)
-        );
+        assert_eq!(chunk.start(), SampleIndex::new(10));
 
-        assert_eq!(
-            chunk.end_exclusive(),
-            Some(SampleIndex::new(12))
-        );
+        assert_eq!(chunk.end_exclusive(), Some(SampleIndex::new(12)));
 
         assert_eq!(
             chunk.get(0),
-            Some(
-                SampleValue::real(1.0)
-                    .expect("finite sample")
-            )
+            Some(SampleValue::real(1.0).expect("finite sample"))
         );
 
         assert_eq!(
             chunk.get(1),
-            Some(
-                SampleValue::real(2.0)
-                    .expect("finite sample")
-            )
+            Some(SampleValue::real(2.0).expect("finite sample"))
         );
     }
 
@@ -1551,40 +1401,26 @@ mod tests {
         let first = SampleChunk::new(
             SampleIndex::new(0),
             vec![
-                SampleValue::real(1.0)
-                    .expect("finite sample"),
-                SampleValue::real(2.0)
-                    .expect("finite sample"),
+                SampleValue::real(1.0).expect("finite sample"),
+                SampleValue::real(2.0).expect("finite sample"),
             ],
         )
         .expect("valid first chunk");
 
         let second = SampleChunk::new(
             SampleIndex::new(2),
-            vec![
-                SampleValue::real(3.0)
-                    .expect("finite sample"),
-            ],
+            vec![SampleValue::real(3.0).expect("finite sample")],
         )
         .expect("valid second chunk");
 
-        let sequence = SampleSequence::from_chunks(
-            SampleFormat::Real,
-            vec![first, second],
-        )
-        .expect("contiguous chunks");
+        let sequence = SampleSequence::from_chunks(SampleFormat::Real, vec![first, second])
+            .expect("contiguous chunks");
 
-        assert_eq!(
-            sequence.len(),
-            3
-        );
+        assert_eq!(sequence.len(), 3);
 
         assert_eq!(
             sequence.get_u64(2),
-            Some(
-                SampleValue::real(3.0)
-                    .expect("finite sample")
-            )
+            Some(SampleValue::real(3.0).expect("finite sample"))
         );
     }
 
@@ -1592,35 +1428,24 @@ mod tests {
     fn non_contiguous_chunks_are_rejected() {
         let first = SampleChunk::new(
             SampleIndex::new(0),
-            vec![
-                SampleValue::real(1.0)
-                    .expect("finite sample"),
-            ],
+            vec![SampleValue::real(1.0).expect("finite sample")],
         )
         .expect("valid first chunk");
 
         let second = SampleChunk::new(
             SampleIndex::new(3),
-            vec![
-                SampleValue::real(2.0)
-                    .expect("finite sample"),
-            ],
+            vec![SampleValue::real(2.0).expect("finite sample")],
         )
         .expect("valid second chunk");
 
-        let result = SampleSequence::from_chunks(
-            SampleFormat::Real,
-            vec![first, second],
-        );
+        let result = SampleSequence::from_chunks(SampleFormat::Real, vec![first, second]);
 
         assert_eq!(
             result,
-            Err(
-                SampleError::NonContiguousChunk {
-                    expected: SampleIndex::new(1),
-                    actual: SampleIndex::new(3),
-                }
-            )
+            Err(SampleError::NonContiguousChunk {
+                expected: SampleIndex::new(1),
+                actual: SampleIndex::new(3),
+            })
         );
     }
 
@@ -1628,177 +1453,99 @@ mod tests {
     fn unlimited_policy_has_no_architectural_sample_limit() {
         let policy = SampleValidationPolicy::unlimited();
 
-        assert_eq!(
-            policy.max_samples,
-            None
-        );
+        assert_eq!(policy.max_samples, None);
 
         assert!(policy.allow_empty);
     }
 
     #[test]
     fn explicit_policy_can_limit_samples() {
-        let sequence = SampleSequence::from_real(
-            vec![0.0, 1.0, 2.0],
-        )
-        .expect("valid sequence");
+        let sequence = SampleSequence::from_real(vec![0.0, 1.0, 2.0]).expect("valid sequence");
 
-        let result = sequence.validate_with_policy(
-            SampleValidationPolicy::bounded(2),
-        );
+        let result = sequence.validate_with_policy(SampleValidationPolicy::bounded(2));
 
         assert_eq!(
             result,
-            Err(
-                SampleError::SampleCountLimitExceeded {
-                    count: 3,
-                    maximum: 2,
-                }
-            )
+            Err(SampleError::SampleCountLimitExceeded {
+                count: 3,
+                maximum: 2,
+            })
         );
     }
 
     #[test]
     fn non_empty_policy_rejects_empty_sequence() {
-        let sequence = SampleSequence::empty(
-            SampleFormat::Real,
-        );
+        let sequence = SampleSequence::empty(SampleFormat::Real);
 
-        let result = sequence.validate_with_policy(
-            SampleValidationPolicy::non_empty(),
-        );
+        let result = sequence.validate_with_policy(SampleValidationPolicy::non_empty());
 
-        assert_eq!(
-            result,
-            Err(SampleError::EmptySequence)
-        );
+        assert_eq!(result, Err(SampleError::EmptySequence));
     }
 
     #[test]
     fn statistics_are_deterministic() {
-        let sequence = SampleSequence::from_real(
-            vec![1.0, 2.0, 3.0],
-        )
-        .expect("valid sequence");
+        let sequence = SampleSequence::from_real(vec![1.0, 2.0, 3.0]).expect("valid sequence");
 
-        let statistics = SampleStatistics::calculate(
-            &sequence,
-        )
-        .expect("finite statistics");
+        let statistics = SampleStatistics::calculate(&sequence).expect("finite statistics");
 
-        assert_eq!(
-            statistics.count,
-            3
-        );
+        assert_eq!(statistics.count, 3);
 
-        assert_eq!(
-            statistics.peak_magnitude,
-            3.0
-        );
+        assert_eq!(statistics.peak_magnitude, 3.0);
 
-        assert_eq!(
-            statistics.energy,
-            14.0
-        );
+        assert_eq!(statistics.energy, 14.0);
     }
 
     #[test]
     fn complex_statistics_are_supported() {
-        let sequence = SampleSequence::from_complex(
-            vec![
-                ComplexSample::new(3.0, 4.0)
-                    .expect("finite sample"),
-            ],
-        )
-        .expect("valid sequence");
+        let sequence =
+            SampleSequence::from_complex(
+                vec![ComplexSample::new(3.0, 4.0).expect("finite sample")],
+            )
+            .expect("valid sequence");
 
-        let statistics = SampleStatistics::calculate(
-            &sequence,
-        )
-        .expect("finite statistics");
+        let statistics = SampleStatistics::calculate(&sequence).expect("finite statistics");
 
-        assert_eq!(
-            statistics.count,
-            1
-        );
+        assert_eq!(statistics.count, 1);
 
-        assert_eq!(
-            statistics.peak_magnitude,
-            5.0
-        );
+        assert_eq!(statistics.peak_magnitude, 5.0);
 
-        assert_eq!(
-            statistics.energy,
-            25.0
-        );
+        assert_eq!(statistics.energy, 25.0);
     }
 
     #[test]
     fn sample_iteration_is_in_semantic_order() {
-        let sequence = SampleSequence::from_real(
-            vec![10.0, 20.0, 30.0],
-        )
-        .expect("valid sequence");
+        let sequence = SampleSequence::from_real(vec![10.0, 20.0, 30.0]).expect("valid sequence");
 
-        let collected: Vec<(SampleIndex, SampleValue)> =
-            sequence.iter().collect();
+        let collected: Vec<(SampleIndex, SampleValue)> = sequence.iter().collect();
 
-        assert_eq!(
-            collected.len(),
-            3
-        );
+        assert_eq!(collected.len(), 3);
 
-        assert_eq!(
-            collected[0].0,
-            SampleIndex::new(0)
-        );
+        assert_eq!(collected[0].0, SampleIndex::new(0));
 
-        assert_eq!(
-            collected[1].0,
-            SampleIndex::new(1)
-        );
+        assert_eq!(collected[1].0, SampleIndex::new(1));
 
-        assert_eq!(
-            collected[2].0,
-            SampleIndex::new(2)
-        );
+        assert_eq!(collected[2].0, SampleIndex::new(2));
     }
 
     #[test]
     fn sequence_append_requires_same_format() {
-        let mut real = SampleSequence::from_real(
-            vec![1.0],
-        )
-        .expect("valid sequence");
+        let mut real = SampleSequence::from_real(vec![1.0]).expect("valid sequence");
 
-        let complex = SampleSequence::from_complex(
-            vec![
-                ComplexSample::new(1.0, 0.0)
-                    .expect("finite sample"),
-            ],
-        )
-        .expect("valid sequence");
+        let complex =
+            SampleSequence::from_complex(
+                vec![ComplexSample::new(1.0, 0.0).expect("finite sample")],
+            )
+            .expect("valid sequence");
 
-        let result = real.append_sequence(
-            &complex,
-        );
+        let result = real.append_sequence(&complex);
 
-        assert!(matches!(
-            result,
-            Err(SampleError::FormatMismatch { .. })
-        ));
+        assert!(matches!(result, Err(SampleError::FormatMismatch { .. })));
     }
 
     #[test]
     fn sample_storage_capacity_is_not_semantic() {
-        let sequence = SampleSequence::from_real(
-            vec![1.0, 2.0],
-        )
-        .expect("valid sequence");
+        let sequence = SampleSequence::from_real(vec![1.0, 2.0]).expect("valid sequence");
 
-        assert!(
-            sequence.storage_capacity()
-                >= sequence.len_usize()
-        );
+        assert!(sequence.storage_capacity() >= sequence.len_usize());
     }
 }

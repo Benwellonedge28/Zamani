@@ -508,12 +508,14 @@
 ///
 /// The implementation operates on the canonical
 /// `crate::quantum::ir::QuantumCircuit` and does not execute circuits.
+#[cfg(feature = "full")]
 pub mod randomized;
 
 /// Bounded statistical sampling primitives.
 ///
 /// This module provides reusable deterministic-capable sampling and statistical
 /// estimation facilities. It does not execute quantum circuits.
+#[cfg(feature = "full")]
 pub mod sampling;
 
 /// Statistical/randomized verification infrastructure.
@@ -565,6 +567,7 @@ pub const fn api_version() -> u32 {
 /// under their respective modules so that the public API does not become a
 /// dumping ground for every stochastic symbol.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::randomized::{
         RandomEntropySource, RandomizedCandidateEvaluator, RandomizedCandidateGenerator,
         RandomizedConfig, RandomizedConfigError, RandomizedPass, RandomizedStatistics,
@@ -577,7 +580,7 @@ pub mod prelude {
 /// These tests deliberately test the module boundary rather than implementation
 /// details of the stochastic algorithms. Algorithmic behavior belongs in the
 /// corresponding child-module tests.
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

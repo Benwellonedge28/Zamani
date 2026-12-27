@@ -521,7 +521,7 @@
 //!
 //! The parent module must expose this module exactly once:
 //!
-//! ```rust
+//! ```text
 //! pub mod model;
 //! ```
 //!
@@ -530,19 +530,19 @@
 //! Consumers may then use:
 //!
 //! ```rust
-//! use crate::quantum::ir::model;
+//! use zamani_compiler::quantum::ir::model;
 //! ```
 //!
 //! or explicit model paths:
 //!
-//! ```rust
-//! use crate::quantum::ir::model::circuit::QuantumCircuit;
+//! ```text
+//! use zamani_compiler::quantum::ir::model::circuit::QuantumCircuit;
 //! ```
 //!
 //! Qubit-aware code should continue to use the authoritative path:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::QubitId;
+//! use zamani_compiler::quantum::ir::qubit::QubitId;
 //! ```
 //!
 //! and MUST NOT introduce another qubit identity type inside this module.
@@ -729,36 +729,47 @@
 // =============================================================================
 
 /// Canonical analog quantum computation model.
+#[cfg(feature = "full")]
 pub mod analog;
 
 /// Canonical quantum annealing model.
+#[cfg(feature = "full")]
 pub mod annealing;
 
 /// Canonical bosonic quantum-computation model.
+#[cfg(feature = "full")]
 pub mod bosonic;
 
 /// Canonical gate-oriented quantum circuit model.
+#[cfg(feature = "full")]
 pub mod circuit;
 
 /// Canonical continuous-variable quantum-computation model.
+#[cfg(feature = "full")]
 pub mod continuous_variable;
 
 /// Canonical distributed quantum-computation model.
+#[cfg(feature = "full")]
 pub mod distributed;
 
 /// Canonical fermionic quantum-computation model.
+#[cfg(feature = "full")]
 pub mod fermionic;
 
 /// Canonical Hamiltonian representation and evolution model.
+#[cfg(feature = "full")]
 pub mod hamiltonian;
 
 /// Canonical logical/fault-tolerant quantum model.
+#[cfg(feature = "full")]
 pub mod logical;
 
 /// Canonical measurement-based quantum-computation model.
+#[cfg(feature = "full")]
 pub mod measurement_based;
 
 /// Canonical QUBO mathematical optimization model.
+#[cfg(feature = "full")]
 pub mod qubo;
 
 /// Canonical tensor-network computation model.

@@ -9,32 +9,34 @@
 //!
 //! Architectural responsibility:
 //!
-//!     detection
-//!         |
-//!         v
-//!     diagnosis
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         v
-//!     RecoveryPlan
-//!         |
-//!         v
-//!     RecoveryOrchestrator  <-- this file
-//!         |
-//!         +--> ownership
-//!         +--> precondition validation
-//!         +--> action execution
-//!         +--> state/version validation
-//!         +--> verification
-//!         +--> history/telemetry
-//!         |
-//!         v
-//!     accepted / degraded / replanned / escalated / rejected
+//! ```text
+//! detection
+//!     |
+//!     v
+//! diagnosis
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     v
+//! RecoveryPlan
+//!     |
+//!     v
+//! RecoveryOrchestrator  <-- this file
+//!     |
+//!     +--> ownership
+//!     +--> precondition validation
+//!     +--> action execution
+//!     +--> state/version validation
+//!     +--> verification
+//!     +--> history/telemetry
+//!     |
+//!     v
+//! accepted / degraded / replanned / escalated / rejected
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! OWNERSHIP
@@ -85,11 +87,15 @@
 //!
 //! When an implementation needs to identify a qubit, it MUST use the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where supported by the canonical IR:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Recovery orchestration must never create a resilience-local QubitId.
 //!
@@ -143,11 +149,13 @@
 //!
 //! Deterministic behavior is achieved from:
 //!
-//!     immutable plan
-//!     + immutable execution context
-//!     + deterministic executor
-//!     + deterministic verifier
-//!     + explicit limits
+//! ```text
+//! immutable plan
+//! + immutable execution context
+//! + deterministic executor
+//! + deterministic verifier
+//! + explicit limits
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! STALE-PLAN SAFETY
@@ -161,16 +169,18 @@
 //!
 //! If material state changes:
 //!
-//!     active plan
-//!         |
-//!         v
-//!       stale
-//!         |
-//!         v
-//!       stop
-//!         |
-//!         v
-//!       replan
+//! ```text
+//! active plan
+//!     |
+//!     v
+//!   stale
+//!     |
+//!     v
+//!   stop
+//!     |
+//!     v
+//!   replan
+//! ```
 //!
 //! The active plan is never mutated in place.
 //!
@@ -186,12 +196,14 @@
 //!
 //! Conceptually:
 //!
-//!     semantic validity
-//!       AND capability validity
-//!       AND policy validity
-//!       AND security validity
-//!       AND provenance validity
-//!       AND verification validity
+//! ```text
+//! semantic validity
+//!   AND capability validity
+//!   AND policy validity
+//!   AND security validity
+//!   AND provenance validity
+//!   AND verification validity
+//! ```
 //!
 //! The concrete verification implementation belongs to
 //! `quantum::resilience::verification`.

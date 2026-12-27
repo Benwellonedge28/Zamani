@@ -1959,3 +1959,10 @@ const _: () = {
 // =============================================================================
 // End of schema contract
 // =============================================================================
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::scheduling::serialization::encode::DIGEST_LENGTH;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_MAGIC;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_VERSION_MAJOR;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_VERSION_MINOR;
+pub use crate::quantum::scheduling::serialization::encode::HEADER_LENGTH;

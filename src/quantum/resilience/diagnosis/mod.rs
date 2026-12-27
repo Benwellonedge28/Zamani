@@ -12,7 +12,9 @@
 //!
 //! Diagnosis answers:
 //!
-//!     "What does the available evidence most strongly indicate?"
+//! ```text
+//! "What does the available evidence most strongly indicate?"
+//! ```
 //!
 //! Diagnosis does NOT:
 //!
@@ -32,12 +34,14 @@
 //!
 //! The existing diagnosis architecture deliberately separates:
 //!
-//!     classifier
-//!     correlation
-//!     localization
-//!     root-cause analysis
-//!     confidence analysis
-//!     diagnosis orchestration
+//! ```text
+//! classifier
+//! correlation
+//! localization
+//! root-cause analysis
+//! confidence analysis
+//! diagnosis orchestration
+//! ```
 //!
 //! This parent module only composes those contracts.
 //!
@@ -115,7 +119,9 @@
 //!
 //! It answers:
 //!
-//!     "What semantic category does this detection signal represent?"
+//! ```text
+//! "What semantic category does this detection signal represent?"
+//! ```
 //!
 //! It does not establish causality or execute recovery.
 //!
@@ -134,7 +140,9 @@
 //! If quantum resource identity is required, this module must use the canonical
 //! identity types from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! It must never introduce a resilience-specific replacement for `QubitId` or
 //! `PhysicalQubitId`.
@@ -151,11 +159,13 @@
 //!
 //! Confidence must not silently become:
 //!
-//!     probability of failure
-//!     fidelity
-//!     severity
-//!     priority
-//!     retry count
+//! ```text
+//! probability of failure
+//! fidelity
+//! severity
+//! priority
+//! retry count
+//! ```
 //!
 //! Those are different semantic quantities.
 //!
@@ -205,13 +215,15 @@
 //!
 //! More specifically:
 //!
-//!     detection
-//!         -> diagnosis
-//!         -> policy
-//!         -> planning
-//!         -> adaptation
-//!         -> recovery
-//!         -> verification
+//! ```text
+//! detection
+//!     -> diagnosis
+//!     -> policy
+//!     -> planning
+//!     -> adaptation
+//!     -> recovery
+//!     -> verification
+//! ```
 //!
 //! Diagnosis must not depend on concrete implementations from those
 //! downstream decision layers.
@@ -228,26 +240,32 @@
 //! If any child diagnosis implementation requires quantum qubit identity, the
 //! canonical types are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No diagnosis module may introduce:
 //!
-//!     DiagnosisQubitId
-//!     ResilienceQubitId
-//!     LogicalQubitId
-//!     DiagnosisPhysicalQubitId
+//! ```text
+//! DiagnosisQubitId
+//! ResilienceQubitId
+//! LogicalQubitId
+//! DiagnosisPhysicalQubitId
+//! ```
 //!
 //! or an equivalent duplicate identity abstraction.
 //!
 //! This preserves one canonical identity model across:
 //!
-//!     IR
-//!     routing
-//!     scheduling
-//!     hardware
-//!     QEC
-//!     resilience
+//! ```text
+//! IR
+//! routing
+//! scheduling
+//! hardware
+//! QEC
+//! resilience
+//! ```
 //!
 //! and is essential for write-once/scale-everywhere execution.
 //!
@@ -263,16 +281,18 @@
 //!
 //! The intended direction is:
 //!
-//!     quantum::zqn
-//!          |
-//!          v
-//!     detection
-//!          |
-//!          v
-//!     diagnosis
-//!          |
-//!          v
-//!     planning / recovery
+//! ```text
+//! quantum::zqn
+//!      |
+//!      v
+//! detection
+//!      |
+//!      v
+//! diagnosis
+//!      |
+//!      v
+//! planning / recovery
+//! ```
 //!
 //! A diagnosis category is therefore not a replacement for a canonical ZQN
 //! fault.
@@ -285,13 +305,15 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_RESOURCES
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_FINDINGS
-//!     MAX_DETECTORS
-//!     MAX_DIAGNOSES
+//! ```text
+//! MAX_QUBITS
+//! MAX_RESOURCES
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_FINDINGS
+//! MAX_DETECTORS
+//! MAX_DIAGNOSES
+//! ```
 //!
 //! and no fixed hardware topology.
 //!
@@ -315,12 +337,14 @@
 //!
 //! Diagnosis must therefore remain valid for:
 //!
-//!     one qubit
-//!     small QPU
-//!     large QPU
-//!     logical fault-tolerant machine
-//!     heterogeneous quantum system
-//!     distributed quantum execution fabric
+//! ```text
+//! one qubit
+//! small QPU
+//! large QPU
+//! logical fault-tolerant machine
+//! heterogeneous quantum system
+//! distributed quantum execution fabric
+//! ```
 //!
 //! The number of resources must never be encoded in a type or compile-time
 //! array in this namespace.
@@ -359,14 +383,16 @@
 //!
 //! Downstream systems may retain it for:
 //!
-//!     policy
-//!     planning
-//!     recovery
-//!     verification
-//!     telemetry
-//!     history
-//!     audit
-//!     deterministic replay
+//! ```text
+//! policy
+//! planning
+//! recovery
+//! verification
+//! telemetry
+//! history
+//! audit
+//! deterministic replay
+//! ```
 //!
 //! Therefore a diagnosis result must not depend on mutable ambient state after
 //! completion.
@@ -383,24 +409,28 @@
 //!
 //! Evidence may require:
 //!
-//!     source authentication
-//!     integrity verification
-//!     freshness validation
-//!     provenance
-//!     trust evaluation
-//!     authorization
+//! ```text
+//! source authentication
+//! integrity verification
+//! freshness validation
+//! provenance
+//! trust evaluation
+//! authorization
+//! ```
 //!
 //! Those concerns belong to the appropriate telemetry, runtime, hardware, and
 //! security boundaries.
 //!
 //! A diagnosis result must never itself grant:
 //!
-//!     hardware access
-//!     backend migration permission
-//!     recovery permission
-//!     credential access
-//!     policy bypass
-//!     verification bypass
+//! ```text
+//! hardware access
+//! backend migration permission
+//! recovery permission
+//! credential access
+//! policy bypass
+//! verification bypass
+//! ```
 //!
 //! Security-related evidence may be classified by diagnosis, but enforcement
 //! remains outside this namespace.
@@ -413,10 +443,12 @@
 //!
 //! In particular:
 //!
-//!     unknown
-//!     inconclusive
-//!     insufficient evidence
-//!     conflicting evidence
+//! ```text
+//! unknown
+//! inconclusive
+//! insufficient evidence
+//! conflicting evidence
+//! ```
 //!
 //! must not automatically become a stronger diagnosis merely because a
 //! downstream recovery action would be convenient.
@@ -427,7 +459,9 @@
 //! Errors caused by invalid configuration or invalid API input use the
 //! canonical resilience error contract owned by:
 //!
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! This parent module does not redefine those errors.
 //!
@@ -439,14 +473,16 @@
 //!
 //! The expected contract is conceptually:
 //!
-//!     detection
-//!         |
-//!         | DetectionSignal / DetectionOutput
-//!         v
-//!     diagnosis::classifier
-//!         |
-//!         v
-//!     diagnosis::diagnostician
+//! ```text
+//! detection
+//!     |
+//!     | DetectionSignal / DetectionOutput
+//!     v
+//! diagnosis::classifier
+//!     |
+//!     v
+//! diagnosis::diagnostician
+//! ```
 //!
 //! Diagnosis must not poll detectors, read hardware, or perform hidden I/O.
 //!
@@ -460,7 +496,9 @@
 //!
 //! Diagnosis may consume resilience model values from:
 //!
-//!     crate::quantum::resilience::model
+//! ```text
+//! crate::quantum::resilience::model
+//! ```
 //!
 //! including resource, fault, health, degradation, incident, severity, and
 //! confidence contracts where appropriate.
@@ -490,7 +528,9 @@
 //!
 //! Hardware remains owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! =============================================================================
 //! Integration with QEC
@@ -500,11 +540,13 @@
 //!
 //! Diagnosis can classify or correlate:
 //!
-//!     syndrome anomalies
-//!     decoder warnings
-//!     logical-error indicators
-//!     leakage indicators
-//!     erasure indicators
+//! ```text
+//! syndrome anomalies
+//! decoder warnings
+//! logical-error indicators
+//! leakage indicators
+//! erasure indicators
+//! ```
 //!
 //! but diagnosis must not become a QEC decoder.
 //!
@@ -518,15 +560,19 @@
 //!
 //! It may identify:
 //!
-//!     routing-related condition
-//!     scheduling-related condition
-//!     resource-localized degradation
+//! ```text
+//! routing-related condition
+//! scheduling-related condition
+//! resource-localized degradation
+//! ```
 //!
 //! Downstream adaptation is responsible for requesting:
 //!
-//!     rerouting
-//!     remapping
-//!     rescheduling
+//! ```text
+//! rerouting
+//! remapping
+//! rescheduling
+//! ```
 //!
 //! from the owning quantum subsystems.
 //!
@@ -542,16 +588,18 @@
 //!
 //! The intended direction is:
 //!
-//!     diagnosis
-//!         |
-//!         v
-//!     policy / planning
-//!         |
-//!         v
-//!     adaptation
-//!         |
-//!         +--> compiler
-//!         +--> optimization
+//! ```text
+//! diagnosis
+//!     |
+//!     v
+//! policy / planning
+//!     |
+//!     v
+//! adaptation
+//!     |
+//!     +--> compiler
+//!     +--> optimization
+//! ```
 //!
 //! =============================================================================
 //! Integration with policy
@@ -563,11 +611,13 @@
 //!
 //! Therefore diagnosis must never encode:
 //!
-//!     retry now
-//!     migrate now
-//!     abort now
-//!     increase QEC
-//!     change backend
+//! ```text
+//! retry now
+//! migrate now
+//! abort now
+//! increase QEC
+//! change backend
+//! ```
 //!
 //! Those are policy/planning decisions.
 //!
@@ -577,12 +627,14 @@
 //!
 //! Planning consumes diagnosis results together with:
 //!
-//!     constraints
-//!     objectives
-//!     budgets
-//!     capabilities
-//!     current state
-//!     policy
+//! ```text
+//! constraints
+//! objectives
+//! budgets
+//! capabilities
+//! current state
+//! policy
+//! ```
 //!
 //! to construct recovery/adaptation plans.
 //!
@@ -596,11 +648,13 @@
 //!
 //! Diagnosis must not:
 //!
-//!     retry execution
-//!     restart jobs
-//!     rollback checkpoints
-//!     migrate execution
-//!     resume execution
+//! ```text
+//! retry execution
+//! restart jobs
+//! rollback checkpoints
+//! migrate execution
+//! resume execution
+//! ```
 //!
 //! This keeps diagnosis side-effect free.
 //!
@@ -623,10 +677,12 @@
 //!
 //! History may retain diagnosis results for:
 //!
-//!     replay
-//!     statistics
-//!     future planning
-//!     reliability analysis
+//! ```text
+//! replay
+//! statistics
+//! future planning
+//! reliability analysis
+//! ```
 //!
 //! Diagnosis itself must not require a telemetry transport or persistent
 //! database.
@@ -639,10 +695,12 @@
 //!
 //! For example:
 //!
-//!     future_predictive.rs
-//!     temporal.rs
-//!     causal.rs
-//!     topology.rs
+//! ```text
+//! future_predictive.rs
+//! temporal.rs
+//! causal.rs
+//! topology.rs
+//! ```
 //!
 //! A future contributor should:
 //!
@@ -663,24 +721,28 @@
 //!
 //! The child modules are exposed through stable module-qualified paths:
 //!
-//!     quantum::resilience::diagnosis::classifier
-//!     quantum::resilience::diagnosis::correlation
-//!     quantum::resilience::diagnosis::confidence
-//!     quantum::resilience::diagnosis::diagnostician
-//!     quantum::resilience::diagnosis::localization
-//!     quantum::resilience::diagnosis::root_cause
+//! ```text
+//! quantum::resilience::diagnosis::classifier
+//! quantum::resilience::diagnosis::correlation
+//! quantum::resilience::diagnosis::confidence
+//! quantum::resilience::diagnosis::diagnostician
+//! quantum::resilience::diagnosis::localization
+//! quantum::resilience::diagnosis::root_cause
+//! ```
 //!
 //! Wildcard re-exports are intentionally avoided.
 //!
 //! This prevents accidental API collisions with common names such as:
 //!
-//!     Result
-//!     State
-//!     Context
-//!     Confidence
-//!     Resource
-//!     Event
-//!     Error
+//! ```text
+//! Result
+//! State
+//! Context
+//! Confidence
+//! Resource
+//! Event
+//! Error
+//! ```
 //!
 //! It also avoids creating unnecessary long-term compatibility obligations for
 //! implementation details.
@@ -694,65 +756,77 @@
 //!
 //! `classifier.rs`
 //!
-//!     Input:
-//!         detection::detector contracts
+//! ```text
+//! Input:
+//!     detection::detector contracts
 //!
-//!     Output:
-//!         diagnosis findings
+//! Output:
+//!     diagnosis findings
 //!
-//!     Must not depend on:
-//!         recovery, policy, routing, scheduling, hardware SDKs
+//! Must not depend on:
+//!     recovery, policy, routing, scheduling, hardware SDKs
+//! ```
 //!
 //! `correlation.rs`
 //!
-//!     Input:
-//!         normalized evidence/findings
+//! ```text
+//! Input:
+//!     normalized evidence/findings
 //!
-//!     Output:
-//!         correlated interpretation
+//! Output:
+//!     correlated interpretation
 //!
-//!     Must not execute actions.
+//! Must not execute actions.
+//! ```
 //!
 //! `localization.rs`
 //!
-//!     Input:
-//!         evidence and canonical resource information
+//! ```text
+//! Input:
+//!     evidence and canonical resource information
 //!
-//!     Output:
-//!         localized diagnosis scope
+//! Output:
+//!     localized diagnosis scope
 //!
-//!     Quantum identity:
-//!         quantum::ir::qubit
+//! Quantum identity:
+//!     quantum::ir::qubit
+//! ```
 //!
 //! `root_cause.rs`
 //!
-//!     Input:
-//!         correlated/localized evidence
+//! ```text
+//! Input:
+//!     correlated/localized evidence
 //!
-//!     Output:
-//!         causal hypotheses
+//! Output:
+//!     causal hypotheses
 //!
-//!     Must preserve uncertainty.
+//! Must preserve uncertainty.
+//! ```
 //!
 //! `confidence.rs`
 //!
-//!     Input:
-//!         evidentiary claims
+//! ```text
+//! Input:
+//!     evidentiary claims
 //!
-//!     Output:
-//!         explicit confidence analysis
+//! Output:
+//!     explicit confidence analysis
 //!
-//!     Must not introduce hidden thresholds.
+//! Must not introduce hidden thresholds.
+//! ```
 //!
 //! `diagnostician.rs`
 //!
-//!     Input:
-//!         detection evidence and contributor contracts
+//! ```text
+//! Input:
+//!     detection evidence and contributor contracts
 //!
-//!     Output:
-//!         immutable diagnosis
+//! Output:
+//!     immutable diagnosis
 //!
-//!     Must remain the composition/orchestration boundary.
+//! Must remain the composition/orchestration boundary.
+//! ```
 //!
 //! =============================================================================
 //! Production invariants
@@ -760,17 +834,19 @@
 //!
 //! This namespace must remain:
 //!
-//!     provider-neutral
-//!     backend-neutral
-//!     hardware-size-neutral
-//!     topology-neutral
-//!     qubit-count-neutral
-//!     deterministic when configured deterministically
-//!     side-effect free at the namespace level
-//!     free of unsafe Rust
-//!     free of hidden I/O
-//!     free of hidden randomness
-//!     free of global mutable state
+//! ```text
+//! provider-neutral
+//! backend-neutral
+//! hardware-size-neutral
+//! topology-neutral
+//! qubit-count-neutral
+//! deterministic when configured deterministically
+//! side-effect free at the namespace level
+//! free of unsafe Rust
+//! free of hidden I/O
+//! free of hidden randomness
+//! free of global mutable state
+//! ```
 //!
 //! The diagnosis namespace must never become an implicit execution engine.
 //!
@@ -780,12 +856,14 @@
 //!
 //! Target:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021 edition
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021 edition
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! The explicit lint policy below prevents accidental introduction of unsafe
 //! operations or common production-quality hazards into this module.
@@ -810,6 +888,7 @@
 ///
 /// Classification is semantic interpretation only. It does not establish
 /// causality and does not execute recovery.
+#[cfg(feature = "full")]
 pub mod classifier;
 
 /// Correlates multiple observations or diagnosis findings into higher-level
@@ -817,6 +896,7 @@ pub mod classifier;
 ///
 /// Correlation is especially important for large and distributed quantum
 /// systems where many observations may represent one underlying incident.
+#[cfg(feature = "full")]
 pub mod correlation;
 
 /// Evaluates and combines evidentiary confidence according to explicit
@@ -824,6 +904,7 @@ pub mod correlation;
 ///
 /// Confidence analysis does not authorize recovery and does not replace
 /// probability, fidelity, severity, or policy.
+#[cfg(feature = "full")]
 pub mod confidence;
 
 /// Stable diagnosis composition/orchestration contract.
@@ -831,18 +912,21 @@ pub mod confidence;
 /// This module owns the principal diagnosis request, contributor, finding,
 /// diagnosis, and identity contracts used by the surrounding resilience
 /// system.
+#[cfg(feature = "full")]
 pub mod diagnostician;
 
 /// Determines the resource or execution scope associated with diagnosis
 /// evidence.
 ///
 /// Quantum identities remain canonical in `crate::quantum::ir::qubit`.
+#[cfg(feature = "full")]
 pub mod localization;
 
 /// Represents causal hypotheses and supporting evidence.
 ///
 /// A hypothesis must not be presented as proven causality unless its evidence
 /// contract establishes that level of certainty.
+#[cfg(feature = "full")]
 pub mod root_cause;
 
 // =============================================================================

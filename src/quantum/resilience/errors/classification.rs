@@ -526,11 +526,9 @@ impl ResilienceErrorCategory {
     #[must_use]
     pub const fn is_state_related(self) -> bool {
         match self {
-            Self::State
-            | Self::Resource
-            | Self::Checkpoint
-            | Self::Recovery
-            | Self::Execution => true,
+            Self::State | Self::Resource | Self::Checkpoint | Self::Recovery | Self::Execution => {
+                true
+            }
 
             Self::Validation
             | Self::Detection
@@ -719,10 +717,7 @@ mod tests {
     fn unknown_string_values_are_rejected() {
         assert_eq!(ResilienceErrorCategory::from_str(""), None);
         assert_eq!(ResilienceErrorCategory::from_str("Hardware"), None);
-        assert_eq!(
-            ResilienceErrorCategory::from_str("hardware "),
-            None
-        );
+        assert_eq!(ResilienceErrorCategory::from_str("hardware "), None);
         assert_eq!(
             ResilienceErrorCategory::from_str("zamani.quantum.resilience.hardware"),
             None

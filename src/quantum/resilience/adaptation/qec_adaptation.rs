@@ -13,7 +13,9 @@
 //!
 //! This module translates the canonical resilience action:
 //!
-//!     ActionKind::AdaptQec
+//! ```text
+//! ActionKind::AdaptQec
+//! ```
 //!
 //! into a request to the authoritative Quantum Error Correction subsystem.
 //!
@@ -105,8 +107,10 @@
 //!
 //! The architectural boundary is:
 //!
-//!     resilience decides WHEN QEC adaptation is required;
-//!     QEC decides HOW the new QEC configuration is constructed and executed.
+//! ```text
+//! resilience decides WHEN QEC adaptation is required;
+//! QEC decides HOW the new QEC configuration is constructed and executed.
+//! ```
 //!
 //! ============================================================================
 //! Write once, scale everywhere
@@ -116,25 +120,29 @@
 //!
 //! In particular, this file contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_LOGICAL_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_ANCILLAS
-//!     MAX_CODE_DISTANCE
-//!     MAX_SYNDROME_ROUNDS
-//!     DEFAULT_DECODER
-//!     DEFAULT_BACKEND
-//!     FIXED_RETRY_COUNT
+//! ```text
+//! MAX_QUBITS
+//! MAX_LOGICAL_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_ANCILLAS
+//! MAX_CODE_DISTANCE
+//! MAX_SYNDROME_ROUNDS
+//! DEFAULT_DECODER
+//! DEFAULT_BACKEND
+//! FIXED_RETRY_COUNT
+//! ```
 //!
 //! Actual limits are supplied by authoritative subsystems:
 //!
-//!     quantum::error_correction
-//!     quantum::hardware
-//!     quantum::routing
-//!     quantum::scheduling
-//!     resilience::policy
-//!     resilience::limits
-//!     runtime/resource management
+//! ```text
+//! quantum::error_correction
+//! quantum::hardware
+//! quantum::routing
+//! quantum::scheduling
+//! resilience::policy
+//! resilience::limits
+//! runtime/resource management
+//! ```
 //!
 //! "Infinity" therefore means that this resilience adapter contributes no
 //! artificial finite upper bound. Every concrete execution remains bounded by
@@ -151,13 +159,17 @@
 //!
 //! When a concrete QEC implementation needs qubit identities, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and MUST NOT introduce another QubitId type.
 //!
 //! This keeps:
 //!
-//!     quantum::ir::qubit
+//! ```text
+//! quantum::ir::qubit
+//! ```
 //!
 //! as the canonical qubit identity boundary.
 //!
@@ -167,7 +179,9 @@
 //!
 //! The authoritative QEC subsystem is:
 //!
-//!     crate::quantum::error_correction
+//! ```text
+//! crate::quantum::error_correction
+//! ```
 //!
 //! It owns:
 //!
@@ -195,13 +209,15 @@
 //!
 //! The complete resilience acceptance condition remains:
 //!
-//!     semantic validity
-//!     + policy validity
-//!     + capability validity
-//!     + resource feasibility
-//!     + security authorization
-//!     + QEC compatibility
-//!     + verification validity
+//! ```text
+//! semantic validity
+//! + policy validity
+//! + capability validity
+//! + resource feasibility
+//! + security authorization
+//! + QEC compatibility
+//! + verification validity
+//! ```
 //!
 //! Only the surrounding resilience verification layer can finally accept the
 //! adapted execution.
@@ -223,19 +239,21 @@
 //! Transactional lifecycle
 //! ============================================================================
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation MUST NOT mutate the committed QEC execution state.
 //!
@@ -252,7 +270,9 @@
 //!
 //! Final program semantic verification remains owned by:
 //!
-//!     crate::quantum::resilience::verification
+//! ```text
+//! crate::quantum::resilience::verification
+//! ```
 //!
 //! ============================================================================
 //! Rust compatibility
@@ -434,14 +454,18 @@ impl fmt::Display for QecAdaptationCandidateId {
 ///
 /// The implementation should consume the existing:
 ///
-///     crate::quantum::error_correction
+/// ```text
+/// crate::quantum::error_correction
+/// ```
 ///
 /// contracts rather than creating a second QEC abstraction.
 ///
 /// Where physical or logical qubit identities are needed, implementations
 /// should use:
 ///
-///     crate::quantum::ir::qubit::QubitId
+/// ```text
+/// crate::quantum::ir::qubit::QubitId
+/// ```
 ///
 /// # Security
 ///

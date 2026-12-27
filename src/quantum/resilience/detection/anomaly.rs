@@ -308,8 +308,8 @@ use core::num::NonZeroU64;
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
-    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionPayload, DetectionSequence,
-    DetectionSignal, Detector, DetectorIdentity, ObservationPayload, SignalId,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
+    Detector, DetectorIdentity, ObservationPayload, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};

@@ -440,7 +440,10 @@ impl fmt::Display for TomographyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
-                write!(formatter, "tomography input contains a non-finite value: {context}")
+                write!(
+                    formatter,
+                    "tomography input contains a non-finite value: {context}"
+                )
             }
 
             Self::InvalidTolerance { value } => {
@@ -625,11 +628,17 @@ impl fmt::Display for TomographyError {
             }
 
             Self::EigenDecompositionFailed => {
-                write!(formatter, "tomography eigendecomposition failed to converge")
+                write!(
+                    formatter,
+                    "tomography eigendecomposition failed to converge"
+                )
             }
 
             Self::ZeroDenominator => {
-                write!(formatter, "tomography calculation encountered a zero denominator")
+                write!(
+                    formatter,
+                    "tomography calculation encountered a zero denominator"
+                )
             }
         }
     }
@@ -771,11 +780,7 @@ pub struct ComplexMatrix {
 
 impl ComplexMatrix {
     /// Creates a matrix after validating dimensions and data length.
-    pub fn new(
-        rows: usize,
-        columns: usize,
-        data: Vec<Complex64>,
-    ) -> TomographyResult<Self> {
+    pub fn new(rows: usize, columns: usize, data: Vec<Complex64>) -> TomographyResult<Self> {
         if rows == 0 || columns == 0 {
             return Err(TomographyError::InvalidMatrixDimension { rows, columns });
         }
@@ -870,12 +875,7 @@ impl ComplexMatrix {
     }
 
     /// Sets an element.
-    pub fn set(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: Complex64,
-    ) -> TomographyResult<()> {
+    pub fn set(&mut self, row: usize, column: usize, value: Complex64) -> TomographyResult<()> {
         if row >= self.rows || column >= self.columns {
             return Err(TomographyError::InvalidMatrixDimension {
                 rows: self.rows,
@@ -1060,10 +1060,7 @@ impl ComplexMatrix {
     }
 
     /// Validates positive semidefiniteness using a Hermitian Jacobi solver.
-    pub fn validate_positive_semidefinite(
-        &self,
-        tolerance: f64,
-    ) -> TomographyResult<f64> {
+    pub fn validate_positive_semidefinite(&self, tolerance: f64) -> TomographyResult<f64> {
         validate_tolerance(tolerance)?;
 
         if self.rows != self.columns {
@@ -1075,10 +1072,7 @@ impl ComplexMatrix {
 
         let eigenvalues = hermitian_eigenvalues(self, tolerance)?;
 
-        let minimum = eigenvalues
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min);
+        let minimum = eigenvalues.iter().copied().fold(f64::INFINITY, f64::min);
 
         if minimum < -tolerance {
             return Err(TomographyError::NotPositiveSemidefinite {
@@ -1400,10 +1394,7 @@ impl PauliMeasurement {
             return Err(TomographyError::ZeroShots);
         }
 
-        Ok(Self {
-            positive,
-            negative,
-        })
+        Ok(Self { positive, negative })
     }
 
     /// Total shots.
@@ -1469,10 +1460,7 @@ pub struct TomographyObservation {
 
 impl TomographyObservation {
     /// Creates an observation.
-    pub fn new(
-        setting: PauliString,
-        measurement: PauliMeasurement,
-    ) -> TomographyResult<Self> {
+    pub fn new(setting: PauliString, measurement: PauliMeasurement) -> TomographyResult<Self> {
         validate_pauli_setting(&setting)?;
 
         Ok(Self {
@@ -1691,18 +1679,16 @@ pub fn reconstruct_state(
     let mut matrix = zero_matrix(dimension)?;
 
     for (index, pauli) in basis.iter().enumerate() {
-        let coefficient = coefficients[index]
-            .ok_or(TomographyError::IncompleteStateReconstruction {
+        let coefficient =
+            coefficients[index].ok_or(TomographyError::IncompleteStateReconstruction {
                 expected: expected_non_identity,
                 supplied: supplied_non_identity,
             })?;
 
         let pauli_matrix = pauli.matrix()?;
 
-        matrix = matrix.add(&pauli_matrix.scale(Complex64::new(
-            coefficient / dimension as f64,
-            0.0,
-        )))?;
+        matrix =
+            matrix.add(&pauli_matrix.scale(Complex64::new(coefficient / dimension as f64, 0.0)))?;
     }
 
     matrix.validate_density_matrix(config.tolerance, config.tolerance)?;
@@ -1920,10 +1906,7 @@ pub fn reconstruct_process(
     let supplied = coefficients.iter().filter(|value| value.is_some()).count();
 
     if supplied != expected {
-        return Err(TomographyError::IncompleteProcessReconstruction {
-            expected,
-            supplied,
-        });
+        return Err(TomographyError::IncompleteProcessReconstruction { expected, supplied });
     }
 
     let dimension = checked_pow_usize(2, config.qubits)?;
@@ -1953,10 +1936,7 @@ pub fn reconstruct_process(
                 .ok_or(TomographyError::ArithmeticOverflow)?;
 
             let coefficient = coefficients[coefficient_index]
-                .ok_or(TomographyError::IncompleteProcessReconstruction {
-                    expected,
-                    supplied,
-                })?;
+                .ok_or(TomographyError::IncompleteProcessReconstruction { expected, supplied })?;
 
             let output_pauli = pauli_basis[output_index].matrix()?;
             let input_pauli = pauli_basis[input_index].matrix()?;
@@ -1972,10 +1952,7 @@ pub fn reconstruct_process(
     normalized_choi.validate_density_matrix(config.tolerance, config.tolerance)?;
 
     let minimum_eigenvalue = if config.validate_positivity {
-        Some(
-            normalized_choi
-                .validate_positive_semidefinite(config.tolerance)?,
-        )
+        Some(normalized_choi.validate_positive_semidefinite(config.tolerance)?)
     } else {
         None
     };
@@ -2140,11 +2117,7 @@ fn zero_matrix(dimension: usize) -> TomographyResult<ComplexMatrix> {
         .checked_mul(dimension)
         .ok_or(TomographyError::ArithmeticOverflow)?;
 
-    ComplexMatrix::new(
-        dimension,
-        dimension,
-        vec![Complex64::zero(); elements],
-    )
+    ComplexMatrix::new(dimension, dimension, vec![Complex64::zero(); elements])
 }
 
 fn transpose(matrix: &ComplexMatrix) -> TomographyResult<ComplexMatrix> {
@@ -2216,10 +2189,7 @@ fn kron(lhs: &ComplexMatrix, rhs: &ComplexMatrix) -> TomographyResult<ComplexMat
     ComplexMatrix::new(rows, columns, data)
 }
 
-fn matrix_add(
-    lhs: &ComplexMatrix,
-    rhs: &ComplexMatrix,
-) -> TomographyResult<ComplexMatrix> {
+fn matrix_add(lhs: &ComplexMatrix, rhs: &ComplexMatrix) -> TomographyResult<ComplexMatrix> {
     if lhs.rows() != rhs.rows() || lhs.columns() != rhs.columns() {
         return Err(TomographyError::MatrixDimensionMismatch {
             left_rows: lhs.rows(),
@@ -2363,10 +2333,7 @@ fn validate_trace_preserving(
 /// for diagnostic tomography matrices subject to the resource limits in this
 /// module, not as a claim that large-scale tomography should be computationally
 /// cheap.
-pub fn hermitian_eigenvalues(
-    matrix: &ComplexMatrix,
-    tolerance: f64,
-) -> TomographyResult<Vec<f64>> {
+pub fn hermitian_eigenvalues(matrix: &ComplexMatrix, tolerance: f64) -> TomographyResult<Vec<f64>> {
     validate_tolerance(tolerance)?;
 
     if matrix.rows() != matrix.columns() {
@@ -2496,13 +2463,9 @@ pub fn hermitian_eigenvalues(
             real[index(q, k)?] = new_kq;
         }
 
-        let new_app = cosine * cosine * app
-            - 2.0 * sine * cosine * apq
-            + sine * sine * aqq;
+        let new_app = cosine * cosine * app - 2.0 * sine * cosine * apq + sine * sine * aqq;
 
-        let new_aqq = sine * sine * app
-            + 2.0 * sine * cosine * apq
-            + cosine * cosine * aqq;
+        let new_aqq = sine * sine * app + 2.0 * sine * cosine * apq + cosine * cosine * aqq;
 
         real[index(p, p)?] = new_app;
         real[index(q, q)?] = new_aqq;
@@ -2516,10 +2479,7 @@ pub fn hermitian_eigenvalues(
         values.push(real[index(index_value, index_value)?]);
     }
 
-    values.sort_by(|lhs, rhs| {
-        lhs.partial_cmp(rhs)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    values.sort_by(|lhs, rhs| lhs.partial_cmp(rhs).unwrap_or(std::cmp::Ordering::Equal));
 
     Ok(values)
 }
@@ -2552,9 +2512,7 @@ fn validate_expectation(value: f64, tolerance: f64) -> TomographyResult<()> {
     Ok(())
 }
 
-fn checked_total_shots(
-    observations: &[TomographyObservation],
-) -> TomographyResult<u64> {
+fn checked_total_shots(observations: &[TomographyObservation]) -> TomographyResult<u64> {
     let mut total = 0u64;
 
     for observation in observations {
@@ -2566,9 +2524,7 @@ fn checked_total_shots(
     Ok(total)
 }
 
-fn checked_process_total_shots(
-    observations: &[ProcessPauliObservation],
-) -> TomographyResult<u64> {
+fn checked_process_total_shots(observations: &[ProcessPauliObservation]) -> TomographyResult<u64> {
     let mut total = 0u64;
 
     for observation in observations {
@@ -2696,9 +2652,7 @@ pub fn validate_normalized_choi(
 /// implementation. The caller can construct its canonical
 /// `benchmarking::metrics::fidelity::ComplexMatrix` from these values without
 /// making tomography depend on the fidelity module's internal representation.
-pub fn to_fidelity_matrix_data(
-    matrix: &ComplexMatrix,
-) -> (usize, usize, Vec<(f64, f64)>) {
+pub fn to_fidelity_matrix_data(matrix: &ComplexMatrix) -> (usize, usize, Vec<(f64, f64)>) {
     let data = matrix
         .data()
         .iter()
@@ -2720,11 +2674,7 @@ pub fn to_fidelity_matrix_data(
 ///
 /// `z` is the standard-normal critical value corresponding to the desired
 /// confidence level.
-pub fn wilson_interval(
-    successes: u64,
-    trials: u64,
-    z: f64,
-) -> TomographyResult<(f64, f64)> {
+pub fn wilson_interval(successes: u64, trials: u64, z: f64) -> TomographyResult<(f64, f64)> {
     if trials == 0 {
         return Err(TomographyError::ZeroShots);
     }
@@ -2755,8 +2705,7 @@ pub fn wilson_interval(
 
     let center = (p + z2 / (2.0 * n)) / denominator;
 
-    let half_width =
-        z * ((p * (1.0 - p) / n) + (z2 / (4.0 * n * n))).sqrt() / denominator;
+    let half_width = z * ((p * (1.0 - p) / n) + (z2 / (4.0 * n * n))).sqrt() / denominator;
 
     let lower = center - half_width;
     let upper = center + half_width;
@@ -2784,13 +2733,9 @@ pub fn expectation_confidence_interval(
 ) -> TomographyResult<(f64, f64)> {
     let shots = measurement.shots();
 
-    let (lower_probability, upper_probability) =
-        wilson_interval(measurement.positive, shots, z)?;
+    let (lower_probability, upper_probability) = wilson_interval(measurement.positive, shots, z)?;
 
-    Ok((
-        2.0 * lower_probability - 1.0,
-        2.0 * upper_probability - 1.0,
-    ))
+    Ok((2.0 * lower_probability - 1.0, 2.0 * upper_probability - 1.0))
 }
 
 // =============================================================================
@@ -2921,13 +2866,11 @@ mod tests {
     fn incomplete_state_tomography_is_rejected() {
         let config = StateTomographyConfig::default();
 
-        let observations = vec![
-            TomographyObservation::new(
-                PauliString::new(vec![Pauli::X]).unwrap(),
-                PauliMeasurement::new(50, 50).unwrap(),
-            )
-            .unwrap(),
-        ];
+        let observations = vec![TomographyObservation::new(
+            PauliString::new(vec![Pauli::X]).unwrap(),
+            PauliMeasurement::new(50, 50).unwrap(),
+        )
+        .unwrap()];
 
         assert!(matches!(
             reconstruct_state(&config, &observations),
@@ -2951,10 +2894,7 @@ mod tests {
 
         let result = validate_density_matrix(&matrix, 1.0e-10, false);
 
-        assert!(matches!(
-            result,
-            Err(TomographyError::InvalidTrace { .. })
-        ));
+        assert!(matches!(result, Err(TomographyError::InvalidTrace { .. })));
     }
 
     #[test]

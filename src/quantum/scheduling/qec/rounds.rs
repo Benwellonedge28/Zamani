@@ -705,9 +705,7 @@ impl RoundTiming {
     ///
     /// This does not determine whether the target can satisfy them.
     pub fn validate(&self) -> Result<(), RoundError> {
-        if let (Some(minimum), Some(maximum)) =
-            (self.minimum_duration, self.maximum_duration)
-        {
+        if let (Some(minimum), Some(maximum)) = (self.minimum_duration, self.maximum_duration) {
             if minimum > maximum {
                 return Err(RoundError::InvalidTiming {
                     reason: "minimum duration exceeds maximum duration",
@@ -842,11 +840,7 @@ impl RoundSpec {
     ///
     /// The caller subsequently adds participants, operations, and dependencies.
     #[must_use]
-    pub fn new(
-        id: RoundId,
-        ordinal: RoundOrdinal,
-        kind: RoundKind,
-    ) -> Self {
+    pub fn new(id: RoundId, ordinal: RoundOrdinal, kind: RoundKind) -> Self {
         Self {
             id,
             ordinal,
@@ -954,10 +948,7 @@ impl RoundSpec {
     /// Adds a logical qubit.
     ///
     /// Duplicate logical qubits are rejected immediately.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> Result<(), RoundError> {
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RoundError> {
         if self.logical_qubits.contains(&qubit) {
             return Err(RoundError::DuplicateLogicalQubit { qubit });
         }
@@ -969,10 +960,7 @@ impl RoundSpec {
     /// Adds a physical qubit.
     ///
     /// Duplicate physical qubits are rejected immediately.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> Result<(), RoundError> {
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RoundError> {
         if self.physical_qubits.contains(&qubit) {
             return Err(RoundError::DuplicatePhysicalQubit { qubit });
         }
@@ -984,10 +972,7 @@ impl RoundSpec {
     /// Adds a canonical IR operation.
     ///
     /// An operation may belong to only one position within this round.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Result<(), RoundError> {
+    pub fn add_operation(&mut self, operation: OperationId) -> Result<(), RoundError> {
         if self.operations.contains(&operation) {
             return Err(RoundError::DuplicateOperation { operation });
         }
@@ -999,10 +984,7 @@ impl RoundSpec {
     /// Adds an explicit predecessor dependency.
     ///
     /// Self-dependencies are rejected immediately.
-    pub fn add_dependency(
-        &mut self,
-        dependency: RoundDependency,
-    ) -> Result<(), RoundError> {
+    pub fn add_dependency(&mut self, dependency: RoundDependency) -> Result<(), RoundError> {
         if dependency.predecessor == self.id {
             return Err(RoundError::SelfDependency { round: self.id });
         }
@@ -1024,35 +1006,33 @@ impl RoundSpec {
 
         if let Some(repetition) = self.repetition {
             if repetition.checked_final_offset().is_none() {
-                return Err(RoundError::RepetitionOverflow {
-                    round: self.id,
-                });
+                return Err(RoundError::RepetitionOverflow { round: self.id });
             }
         }
 
-        validate_unique(&self.logical_qubits)
-            .map_err(|_| RoundError::DuplicateLogicalQubit {
-                qubit: self.logical_qubits
-                    .first()
-                    .copied()
-                    .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+        validate_unique(&self.logical_qubits).map_err(|_| RoundError::DuplicateLogicalQubit {
+            qubit: self
+                .logical_qubits
+                .first()
+                .copied()
+                .expect("duplicate validation cannot identify an empty collection"),
+        })?;
 
-        validate_unique(&self.physical_qubits)
-            .map_err(|_| RoundError::DuplicatePhysicalQubit {
-                qubit: self.physical_qubits
-                    .first()
-                    .copied()
-                    .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+        validate_unique(&self.physical_qubits).map_err(|_| RoundError::DuplicatePhysicalQubit {
+            qubit: self
+                .physical_qubits
+                .first()
+                .copied()
+                .expect("duplicate validation cannot identify an empty collection"),
+        })?;
 
-        validate_unique(&self.operations)
-            .map_err(|_| RoundError::DuplicateOperation {
-                operation: self.operations
-                    .first()
-                    .copied()
-                    .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+        validate_unique(&self.operations).map_err(|_| RoundError::DuplicateOperation {
+            operation: self
+                .operations
+                .first()
+                .copied()
+                .expect("duplicate validation cannot identify an empty collection"),
+        })?;
 
         let mut dependencies = HashSet::with_capacity(self.dependencies.len());
 
@@ -1344,20 +1324,14 @@ impl fmt::Display for RoundError {
                 write!(formatter, "QEC round cannot depend on itself: {round}")
             }
 
-            Self::DuplicateDependency {
-                predecessor,
-                kind,
-            } => {
+            Self::DuplicateDependency { predecessor, kind } => {
                 write!(
                     formatter,
                     "duplicate QEC round dependency from {predecessor} ({kind})"
                 )
             }
 
-            Self::UnknownPredecessor {
-                round,
-                predecessor,
-            } => {
+            Self::UnknownPredecessor { round, predecessor } => {
                 write!(
                     formatter,
                     "QEC round {round} depends on unknown predecessor {predecessor}"
@@ -1432,9 +1406,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoundError::SelfDependency {
-                round: RoundId(1)
-            })
+            Err(RoundError::SelfDependency { round: RoundId(1) })
         ));
     }
 
@@ -1529,8 +1501,7 @@ mod tests {
     fn plan_accepts_explicit_dependency() {
         let mut plan = RoundPlan::new();
 
-        plan.push(round(1, 0))
-            .expect("first round should be valid");
+        plan.push(round(1, 0)).expect("first round should be valid");
 
         let mut second = round(2, 1);
 
@@ -1541,8 +1512,7 @@ mod tests {
             ))
             .expect("dependency should be accepted");
 
-        plan.push(second)
-            .expect("second round should be valid");
+        plan.push(second).expect("second round should be valid");
 
         assert!(plan.validate().is_ok());
         assert_eq!(
@@ -1555,13 +1525,10 @@ mod tests {
     fn materialized_count_is_checked() {
         let mut plan = RoundPlan::new();
 
-        plan.push(
-            round(1, 0).with_repetition(RoundRepetition::new(10, 1)),
-        )
-        .expect("round should be valid");
-
-        plan.push(round(2, 10))
+        plan.push(round(1, 0).with_repetition(RoundRepetition::new(10, 1)))
             .expect("round should be valid");
+
+        plan.push(round(2, 10)).expect("round should be valid");
 
         assert_eq!(plan.materialized_round_count(), Some(11));
     }

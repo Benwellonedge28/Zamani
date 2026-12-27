@@ -2453,7 +2453,7 @@ The repository's canonical qubit module explicitly documents the "quantum::ir::q
 
 Any remaining legacy import such as:
 
-crate::quantum::ir::qubits::QubitId
+crate::quantum::ir::qubit::QubitId
 
 MUST be corrected at the owning file before that file is declared production-ready.
 

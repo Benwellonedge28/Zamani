@@ -684,6 +684,7 @@
 ///
 /// This is the semantic root of the fault subsystem. Specialized modules
 /// consume this representation rather than defining competing fault models.
+#[cfg(feature = "full")]
 pub mod fault;
 
 /// Canonical locations affected by a fault.
@@ -696,34 +697,40 @@ pub mod location;
 ///
 /// This module extends, but does not redefine, the canonical classification
 /// vocabulary owned by `fault.rs`.
+#[cfg(feature = "full")]
 pub mod classification;
 
 /// Arbitrary-cardinality correlated fault semantics.
 ///
 /// Correlation is data-driven; there is no fixed two-resource or N-resource
 /// architectural ceiling.
+#[cfg(feature = "full")]
 pub mod correlated;
 
 /// Specialized leakage-fault semantics.
 ///
 /// Leakage remains distinct from ordinary Pauli/error semantics.
+#[cfg(feature = "full")]
 pub mod leakage;
 
 /// Specialized erasure-fault semantics.
 ///
 /// Erasure remains distinct from loss and leakage.
+#[cfg(feature = "full")]
 pub mod erasure;
 
 /// Specialized loss-fault semantics.
 ///
 /// Loss represents resource/information disappearance and is not silently
 /// collapsed into erasure or leakage.
+#[cfg(feature = "full")]
 pub mod loss;
 
 /// Ordered materialized collections of realized faults.
 ///
 /// This module owns collection/resource-admission behavior, not individual
 /// fault semantics.
+#[cfg(feature = "full")]
 pub mod batch;
 
 // =============================================================================

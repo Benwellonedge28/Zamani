@@ -141,8 +141,7 @@
 // =============================================================================
 
 /// Stable schema identifier for the resilience error-code contract.
-pub const RESILIENCE_ERROR_CODE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.error_code";
+pub const RESILIENCE_ERROR_CODE_SCHEMA_ID: &str = "zamani.quantum.resilience.error_code";
 
 /// Semantic version of the resilience error-code schema.
 ///
@@ -215,7 +214,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // General / validation
     // -------------------------------------------------------------------------
-
     /// Generic invalid argument.
     InvalidArgument = 1,
 
@@ -243,7 +241,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Detection
     // -------------------------------------------------------------------------
-
     /// Fault or anomaly detection failed.
     DetectionFailed = 20,
 
@@ -265,7 +262,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Diagnosis
     // -------------------------------------------------------------------------
-
     /// Diagnosis failed.
     DiagnosisFailed = 30,
 
@@ -281,7 +277,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Policy
     // -------------------------------------------------------------------------
-
     /// Policy rejected an operation.
     PolicyRejected = 40,
 
@@ -300,7 +295,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Planning
     // -------------------------------------------------------------------------
-
     /// Recovery/adaptation planning failed.
     PlanningFailed = 50,
 
@@ -319,7 +313,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Adaptation
     // -------------------------------------------------------------------------
-
     /// Generic adaptation failure.
     AdaptationFailed = 60,
 
@@ -350,7 +343,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Recovery
     // -------------------------------------------------------------------------
-
     /// Generic recovery failure.
     RecoveryFailed = 70,
 
@@ -384,7 +376,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Mitigation
     // -------------------------------------------------------------------------
-
     /// Generic error-mitigation failure.
     MitigationFailed = 80,
 
@@ -403,7 +394,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Verification
     // -------------------------------------------------------------------------
-
     /// Generic verification failure.
     VerificationFailed = 90,
 
@@ -425,7 +415,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Resource / capability
     // -------------------------------------------------------------------------
-
     /// Required resource is unavailable.
     ResourceUnavailable = 100,
 
@@ -447,7 +436,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Hardware / backend
     // -------------------------------------------------------------------------
-
     /// Hardware reported a failure.
     HardwareFailure = 110,
 
@@ -478,7 +466,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // QEC / quantum fault semantics
     // -------------------------------------------------------------------------
-
     /// QEC integration failed.
     QecFailure = 120,
 
@@ -503,7 +490,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Checkpoint / persistence
     // -------------------------------------------------------------------------
-
     /// Checkpoint operation failed.
     CheckpointFailed = 130,
 
@@ -528,7 +514,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // State / concurrency
     // -------------------------------------------------------------------------
-
     /// Resilience state is inconsistent.
     StateInconsistent = 140,
 
@@ -550,7 +535,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Serialization / compatibility
     // -------------------------------------------------------------------------
-
     /// Serialization failed.
     SerializationFailed = 150,
 
@@ -569,7 +553,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Security / integrity
     // -------------------------------------------------------------------------
-
     /// Authentication failed.
     AuthenticationFailed = 160,
 
@@ -588,7 +571,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Time / execution
     // -------------------------------------------------------------------------
-
     /// Generic timeout.
     Timeout = 170,
 
@@ -604,7 +586,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Extensibility
     // -------------------------------------------------------------------------
-
     /// A registered resilience component failed.
     ComponentFailure = 180,
 
@@ -617,7 +598,6 @@ pub enum ResilienceErrorCode {
     // -------------------------------------------------------------------------
     // Generic fallback
     // -------------------------------------------------------------------------
-
     /// Internal resilience failure.
     InternalError = 190,
 
@@ -648,6 +628,10 @@ impl ResilienceErrorCode {
     /// QR191
     /// ```
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidArgument => "QR001",
@@ -790,6 +774,10 @@ impl ResilienceErrorCode {
     /// a newer producer must not accidentally masquerade as a known failure
     /// when communicating with an older consumer.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn from_u16(value: u16) -> Option<Self> {
         match value {
             1 => Some(Self::InvalidArgument),
@@ -1171,10 +1159,7 @@ impl ResilienceErrorCode {
     pub const fn is_execution_control(self) -> bool {
         matches!(
             self,
-            Self::Timeout
-                | Self::DeadlineExceeded
-                | Self::Cancelled
-                | Self::Interrupted
+            Self::Timeout | Self::DeadlineExceeded | Self::Cancelled | Self::Interrupted
         )
     }
 
@@ -1183,9 +1168,7 @@ impl ResilienceErrorCode {
     pub const fn is_component(self) -> bool {
         matches!(
             self,
-            Self::ComponentFailure
-                | Self::ComponentUnavailable
-                | Self::ComponentIncompatible
+            Self::ComponentFailure | Self::ComponentUnavailable | Self::ComponentIncompatible
         )
     }
 
@@ -1211,6 +1194,10 @@ impl ResilienceErrorCode {
     /// The returned value is NOT a replacement for matching on the enum
     /// variant.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn family_number(self) -> u16 {
         match self {
             Self::InvalidArgument
@@ -1332,14 +1319,9 @@ impl ResilienceErrorCode {
             | Self::UntrustedObservation
             | Self::SecurityPolicyRejected => 16,
 
-            Self::Timeout
-            | Self::DeadlineExceeded
-            | Self::Cancelled
-            | Self::Interrupted => 17,
+            Self::Timeout | Self::DeadlineExceeded | Self::Cancelled | Self::Interrupted => 17,
 
-            Self::ComponentFailure
-            | Self::ComponentUnavailable
-            | Self::ComponentIncompatible => 18,
+            Self::ComponentFailure | Self::ComponentUnavailable | Self::ComponentIncompatible => 18,
 
             Self::InternalError | Self::Unknown => 19,
         }
@@ -1420,6 +1402,10 @@ impl ResilienceErrorCode {
     /// - fuzzing;
     /// - serialization tests.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn all() -> &'static [Self] {
         &[
             Self::InvalidArgument,
@@ -1430,31 +1416,26 @@ impl ResilienceErrorCode {
             Self::InvalidState,
             Self::ArithmeticOverflow,
             Self::RepresentationOverflow,
-
             Self::DetectionFailed,
             Self::InvalidDetectionInput,
             Self::DetectionInconsistent,
             Self::DetectionDataUnavailable,
             Self::DetectionDataStale,
             Self::DetectionInconclusive,
-
             Self::DiagnosisFailed,
             Self::RootCauseUnknown,
             Self::DiagnosisConflict,
             Self::InsufficientEvidence,
-
             Self::PolicyRejected,
             Self::SafetyPolicyRejected,
             Self::ResourcePolicyRejected,
             Self::BudgetExceeded,
             Self::EscalationRequired,
-
             Self::PlanningFailed,
             Self::NoFeasiblePlan,
             Self::InvalidPlan,
             Self::PlanStale,
             Self::PlanSelectionFailed,
-
             Self::AdaptationFailed,
             Self::RemappingFailed,
             Self::ReroutingFailed,
@@ -1464,7 +1445,6 @@ impl ResilienceErrorCode {
             Self::QecAdaptationFailed,
             Self::BackendSelectionFailed,
             Self::SemanticAdaptationViolation,
-
             Self::RecoveryFailed,
             Self::RetryFailed,
             Self::RestartFailed,
@@ -1475,27 +1455,23 @@ impl ResilienceErrorCode {
             Self::RecoveryPreconditionFailed,
             Self::RecoveryVerificationFailed,
             Self::RecoveryAborted,
-
             Self::MitigationFailed,
             Self::NoMitigationAvailable,
             Self::MitigationCapabilityUnavailable,
             Self::MitigationBudgetExceeded,
             Self::MitigationInvariantViolation,
-
             Self::VerificationFailed,
             Self::SemanticVerificationFailed,
             Self::ResultVerificationFailed,
             Self::VerificationInconclusive,
             Self::ProvenanceVerificationFailed,
             Self::ResultRejected,
-
             Self::ResourceUnavailable,
             Self::ResourceLost,
             Self::CapabilityUnavailable,
             Self::CapabilityChanged,
             Self::ResourceStateChanged,
             Self::ResourceOwnershipConflict,
-
             Self::HardwareFailure,
             Self::BackendFailure,
             Self::BackendRejected,
@@ -1505,7 +1481,6 @@ impl ResilienceErrorCode {
             Self::InvalidBackendResponse,
             Self::CalibrationUnavailable,
             Self::HardwareStateChanged,
-
             Self::QecFailure,
             Self::QecCapabilityUnavailable,
             Self::InvalidSyndrome,
@@ -1513,7 +1488,6 @@ impl ResilienceErrorCode {
             Self::LogicalErrorUncorrectable,
             Self::FaultCorrelationFailed,
             Self::FaultLocalizationFailed,
-
             Self::CheckpointFailed,
             Self::InvalidCheckpoint,
             Self::CheckpointIncompatible,
@@ -1521,35 +1495,29 @@ impl ResilienceErrorCode {
             Self::CheckpointIntegrityFailed,
             Self::CheckpointSchemaUnsupported,
             Self::CheckpointStorageUnavailable,
-
             Self::StateInconsistent,
             Self::ConcurrencyConflict,
             Self::SynchronizationFailed,
             Self::SynchronizationTimeout,
             Self::LeaseExpired,
             Self::CoordinationFailed,
-
             Self::SerializationFailed,
             Self::DeserializationFailed,
             Self::InvalidSerializedData,
             Self::UnsupportedSchemaVersion,
             Self::CompatibilityFailure,
-
             Self::AuthenticationFailed,
             Self::AuthorizationFailed,
             Self::IntegrityFailure,
             Self::UntrustedObservation,
             Self::SecurityPolicyRejected,
-
             Self::Timeout,
             Self::DeadlineExceeded,
             Self::Cancelled,
             Self::Interrupted,
-
             Self::ComponentFailure,
             Self::ComponentUnavailable,
             Self::ComponentIncompatible,
-
             Self::InternalError,
             Self::Unknown,
         ]
@@ -1723,14 +1691,8 @@ mod tests {
 
     #[test]
     fn textual_display_is_stable_identifier_only() {
-        assert_eq!(
-            ResilienceErrorCode::InvalidArgument.to_string(),
-            "QR001"
-        );
-        assert_eq!(
-            ResilienceErrorCode::Unknown.to_string(),
-            "QR191"
-        );
+        assert_eq!(ResilienceErrorCode::InvalidArgument.to_string(), "QR001");
+        assert_eq!(ResilienceErrorCode::Unknown.to_string(), "QR191");
     }
 
     #[test]

@@ -287,6 +287,10 @@ impl TraceId {
     ///
     /// Empty and whitespace-only identifiers are rejected because they cannot
     /// reliably identify a trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceIdError`] in these cases: the supplied identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, TraceIdError> {
         let value = value.into();
 
@@ -335,6 +339,10 @@ pub struct SpanId(Arc<str>);
 
 impl SpanId {
     /// Creates an explicit span identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanIdError`] in these cases: the identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, SpanIdError> {
         let value = value.into();
 
@@ -699,6 +707,10 @@ pub enum TraceResource {
 
 impl TraceResource {
     /// Creates a generic resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceResourceError`] in these cases: generic resource ID was empty.
     pub fn resource(value: impl Into<Arc<str>>) -> Result<Self, TraceResourceError> {
         let value = value.into();
 
@@ -750,7 +762,11 @@ pub struct SpanLink {
 impl SpanLink {
     /// Creates a span link.
     #[must_use]
-    pub fn new(trace_id: TraceId, span_id: SpanId, relationship: SpanLinkRelationship) -> Self {
+    pub const fn new(
+        trace_id: TraceId,
+        span_id: SpanId,
+        relationship: SpanLinkRelationship,
+    ) -> Self {
         Self {
             trace_id,
             span_id,
@@ -760,13 +776,13 @@ impl SpanLink {
 
     /// Returns the linked trace.
     #[must_use]
-    pub fn trace_id(&self) -> &TraceId {
+    pub const fn trace_id(&self) -> &TraceId {
         &self.trace_id
     }
 
     /// Returns the linked span.
     #[must_use]
-    pub fn span_id(&self) -> &SpanId {
+    pub const fn span_id(&self) -> &SpanId {
         &self.span_id
     }
 
@@ -807,6 +823,10 @@ pub enum SpanLinkRelationship {
 /// Spans are constructed through [`SpanBuilder`] and should then be treated as
 /// immutable telemetry facts.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct Span {
     trace_id: TraceId,
     span_id: SpanId,
@@ -838,19 +858,19 @@ impl Span {
 
     /// Returns the trace identifier.
     #[must_use]
-    pub fn trace_id(&self) -> &TraceId {
+    pub const fn trace_id(&self) -> &TraceId {
         &self.trace_id
     }
 
     /// Returns the span identifier.
     #[must_use]
-    pub fn span_id(&self) -> &SpanId {
+    pub const fn span_id(&self) -> &SpanId {
         &self.span_id
     }
 
     /// Returns the optional parent span.
     #[must_use]
-    pub fn parent_span_id(&self) -> Option<&SpanId> {
+    pub const fn parent_span_id(&self) -> Option<&SpanId> {
         self.parent_span_id.as_ref()
     }
 
@@ -910,7 +930,7 @@ impl Span {
 
     /// Returns deterministic attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, TraceAttributeValue> {
+    pub const fn attributes(&self) -> &BTreeMap<String, TraceAttributeValue> {
         &self.attributes
     }
 
@@ -1015,21 +1035,21 @@ impl SpanBuilder {
 
     /// Sets the final span status.
     #[must_use]
-    pub fn status(mut self, status: SpanStatus) -> Self {
+    pub const fn status(mut self, status: SpanStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Sets the explicit producer sequence.
     #[must_use]
-    pub fn sequence(mut self, sequence: u64) -> Self {
+    pub const fn sequence(mut self, sequence: u64) -> Self {
         self.sequence = Some(sequence);
         self
     }
 
     /// Sets the end timestamp.
     #[must_use]
-    pub fn ended_at(mut self, timestamp: EventTimestamp) -> Self {
+    pub const fn ended_at(mut self, timestamp: EventTimestamp) -> Self {
         self.ended_at = Some(timestamp);
         self
     }
@@ -1049,6 +1069,10 @@ impl SpanBuilder {
     }
 
     /// Adds a generic resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceResourceError`] when `resource` fails.
     pub fn resource(mut self, resource: impl Into<Arc<str>>) -> Result<Self, TraceResourceError> {
         self.resources.push(TraceResource::resource(resource)?);
         Ok(self)
@@ -1071,6 +1095,10 @@ impl SpanBuilder {
     /// Adds or replaces an attribute.
     ///
     /// `BTreeMap` guarantees deterministic key ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceAttributeError`] when `validate_attribute_key` fails.
     pub fn attribute(
         mut self,
         key: impl Into<String>,
@@ -1083,6 +1111,10 @@ impl SpanBuilder {
     }
 
     /// Adds a string attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceAttributeError`] when the input violates this function's preconditions.
     pub fn string_attribute(
         self,
         key: impl Into<String>,
@@ -1092,6 +1124,10 @@ impl SpanBuilder {
     }
 
     /// Builds the immutable span.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] in these cases: span is marked running but has an end timestamp; span is completed but has no end timestamp; end timestamp precedes start timestamp; a span cannot be its own parent; or when `validate_span_name` fails.
     pub fn build(self) -> Result<Span, SpanError> {
         validate_span_name(&self.name)?;
 
@@ -1144,6 +1180,10 @@ impl SpanBuilder {
 /// The trace does not require a tree: distributed systems can contain
 /// cross-links between spans.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct Trace {
     trace_id: TraceId,
     root_span_id: Option<SpanId>,
@@ -1168,13 +1208,13 @@ impl Trace {
 
     /// Returns the trace identifier.
     #[must_use]
-    pub fn trace_id(&self) -> &TraceId {
+    pub const fn trace_id(&self) -> &TraceId {
         &self.trace_id
     }
 
     /// Returns the root span identifier.
     #[must_use]
-    pub fn root_span_id(&self) -> Option<&SpanId> {
+    pub const fn root_span_id(&self) -> Option<&SpanId> {
         self.root_span_id.as_ref()
     }
 
@@ -1213,7 +1253,7 @@ impl Trace {
 
     /// Returns deterministic trace attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, TraceAttributeValue> {
+    pub const fn attributes(&self) -> &BTreeMap<String, TraceAttributeValue> {
         &self.attributes
     }
 
@@ -1300,14 +1340,14 @@ impl TraceBuilder {
 
     /// Sets the final trace status.
     #[must_use]
-    pub fn status(mut self, status: TraceStatus) -> Self {
+    pub const fn status(mut self, status: TraceStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Sets the trace end timestamp.
     #[must_use]
-    pub fn ended_at(mut self, timestamp: EventTimestamp) -> Self {
+    pub const fn ended_at(mut self, timestamp: EventTimestamp) -> Self {
         self.ended_at = Some(timestamp);
         self
     }
@@ -1315,6 +1355,10 @@ impl TraceBuilder {
     /// Adds a completed/immutable span to the trace.
     ///
     /// The span must belong to this trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] in these cases: span belongs to another trace; two different spans use the same identifier.
     pub fn span(mut self, span: Span) -> Result<Self, TraceError> {
         if span.trace_id() != &self.trace_id {
             return Err(TraceError::SpanBelongsToDifferentTrace);
@@ -1337,6 +1381,10 @@ impl TraceBuilder {
     }
 
     /// Adds or replaces a trace attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceAttributeError`] when `validate_attribute_key` fails.
     pub fn attribute(
         mut self,
         key: impl Into<String>,
@@ -1349,6 +1397,10 @@ impl TraceBuilder {
     }
 
     /// Builds the immutable trace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] in these cases: running trace has an end timestamp; completed trace has no end timestamp; trace end precedes start; declared root span was not added to the trace; root span cannot itself have a parent; or when `validate_trace_name` fails.
     pub fn build(self) -> Result<Trace, TraceError> {
         validate_trace_name(&self.name)?;
 
@@ -1779,7 +1831,7 @@ mod tests {
 
         let result = Trace::builder(trace_id(), "program", timestamp(100, 0)).span(span);
 
-        assert_eq!(result, Err(TraceError::SpanBelongsToDifferentTrace));
+        assert_eq!(result.err(), Some(TraceError::SpanBelongsToDifferentTrace));
     }
 
     #[test]
@@ -1893,7 +1945,7 @@ mod tests {
             .expect("first span")
             .span(second);
 
-        assert_eq!(result, Err(TraceError::DuplicateSpanId));
+        assert_eq!(result.err(), Some(TraceError::DuplicateSpanId));
     }
 
     #[test]
@@ -1928,7 +1980,7 @@ mod tests {
         )
         .attribute("bad\nkey", true);
 
-        assert_eq!(result, Err(TraceAttributeError::ControlCharacter));
+        assert_eq!(result.err(), Some(TraceAttributeError::ControlCharacter));
     }
 
     #[test]
@@ -1972,7 +2024,7 @@ mod tests {
         )
         .resource("");
 
-        assert_eq!(result, Err(TraceResourceError::EmptyResource));
+        assert_eq!(result.err(), Some(TraceResourceError::EmptyResource));
     }
 
     #[test]
@@ -2024,7 +2076,7 @@ mod tests {
             .build()
             .expect("valid running trace");
 
-        assert!(trace.is_ended() == false);
+        assert!(!trace.is_ended());
         assert!(trace.ended_at().is_none());
     }
 

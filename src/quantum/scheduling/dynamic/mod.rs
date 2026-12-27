@@ -941,6 +941,7 @@ pub mod classical;
 ///
 /// This module owns the scheduler-facing representation of conditional
 /// eligibility while consuming canonical IR condition semantics.
+#[cfg(feature = "full")]
 pub mod conditional;
 
 /// Measurement/classical feedback scheduling metadata.
@@ -953,6 +954,7 @@ pub mod feedback;
 ///
 /// This module owns runtime events, dynamic readiness, and execution-time
 /// scheduling state without executing the runtime or contacting hardware.
+#[cfg(feature = "full")]
 pub mod runtime;
 
 // ============================================================================

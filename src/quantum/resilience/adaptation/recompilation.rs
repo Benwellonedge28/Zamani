@@ -137,23 +137,31 @@
 //!
 //! The semantic source of truth remains:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular, this module MUST NOT define another:
 //!
-//!     QuantumCircuit
-//!     QuantumOperation
-//!     Gate
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QuantumCircuit
+//! QuantumOperation
+//! Gate
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! When a concrete compiler integration needs qubit identities, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where the compiler's target representation requires it:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No scheduler-local or resilience-local qubit identity is introduced here.
 //!
@@ -163,11 +171,15 @@
 //!
 //! The canonical action remains:
 //!
-//!     crate::quantum::resilience::planning::action::ActionKind::Recompile
+//! ```text
+//! crate::quantum::resilience::planning::action::ActionKind::Recompile
+//! ```
 //!
 //! and:
 //!
-//!     ActionPayload::Recompile { scope }
+//! ```text
+//! ActionPayload::Recompile { scope }
+//! ```
 //!
 //! This module must not introduce a competing `RecompileAction` enum.
 //!
@@ -177,23 +189,27 @@
 //!
 //! The generic adaptation lifecycle is owned by:
 //!
-//!     crate::quantum::resilience::adaptation::adapter
+//! ```text
+//! crate::quantum::resilience::adaptation::adapter
+//! ```
 //!
 //! This file implements the recompilation-specific mechanism behind that
 //! contract.
 //!
 //! The generic lifecycle is:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Recompilation should normally be prepared before it is committed so that a
 //! newly compiled candidate cannot silently replace the current execution.
@@ -237,12 +253,14 @@
 //!
 //! The distinction is:
 //!
-//!     Recompile
-//!         = produce a new target-valid executable representation
+//! ```text
+//! Recompile
+//!     = produce a new target-valid executable representation
 //!
-//!     Reoptimize
-//!         = request additional target-aware optimization of an already
-//!           compilable representation.
+//! Reoptimize
+//!     = request additional target-aware optimization of an already
+//!       compilable representation.
+//! ```
 //!
 //! A compiler implementation may internally run optimization passes while
 //! recompiling. Resilience must not duplicate those passes.
@@ -258,23 +276,27 @@
 //!
 //! The intended pipeline remains:
 //!
-//!     canonical IR
-//!          |
-//!          v
-//!     optimization
-//!          |
-//!          v
-//!     routing
-//!          |
-//!          v
-//!     scheduling
-//!          |
-//!          v
-//!     hardware
+//! ```text
+//! canonical IR
+//!      |
+//!      v
+//! optimization
+//!      |
+//!      v
+//! routing
+//!      |
+//!      v
+//! scheduling
+//!      |
+//!      v
+//! hardware
+//! ```
 //!
 //! If a target change invalidates routing, the resilience planner may compose:
 //!
-//!     Recompile -> Remap/Reroute -> Reschedule
+//! ```text
+//! Recompile -> Remap/Reroute -> Reschedule
+//! ```
 //!
 //! rather than making this module perform all three operations.
 //!
@@ -337,15 +359,17 @@
 //!
 //! Therefore:
 //!
-//!     prepare()
-//!         -> constructs candidate
+//! ```text
+//! prepare()
+//!     -> constructs candidate
 //!
-//!     commit()
-//!         -> makes candidate authoritative
+//! commit()
+//!     -> makes candidate authoritative
 //!
-//!     verify()
-//!         -> establishes that the committed candidate satisfies the required
-//!            adaptation contract
+//! verify()
+//!     -> establishes that the committed candidate satisfies the required
+//!        adaptation contract
+//! ```
 //!
 //! A successfully compiled candidate is NOT automatically a successfully
 //! adapted execution.
@@ -358,7 +382,9 @@
 //!
 //! When an integration needs individual qubit identities, use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This avoids inventing a resilience-specific qubit representation.
 //!

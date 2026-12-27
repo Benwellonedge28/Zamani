@@ -281,8 +281,7 @@ pub const THRESHOLD_BENCHMARK_ID: &str = "qec_threshold";
 pub const THRESHOLD_SCHEMA_VERSION: u32 = 1;
 
 /// Stable estimator implementation identifier.
-pub const THRESHOLD_ESTIMATOR_VERSION: &str =
-    "qec-threshold-1.0";
+pub const THRESHOLD_ESTIMATOR_VERSION: &str = "qec-threshold-1.0";
 
 /// Default confidence level for Wilson intervals.
 pub const DEFAULT_CONFIDENCE_LEVEL: f64 = 0.95;
@@ -366,27 +365,16 @@ pub enum ThresholdError {
     },
 
     /// A floating-point input is NaN or infinity.
-    NonFinite {
-        field: &'static str,
-        value: f64,
-    },
+    NonFinite { field: &'static str, value: f64 },
 
     /// A probability is outside `[0, 1]`.
-    ProbabilityOutOfRange {
-        field: &'static str,
-        value: f64,
-    },
+    ProbabilityOutOfRange { field: &'static str, value: f64 },
 
     /// An error count exceeds the trial count.
-    ErrorsExceedTrials {
-        errors: u64,
-        trials: u64,
-    },
+    ErrorsExceedTrials { errors: u64, trials: u64 },
 
     /// A distance is invalid.
-    InvalidDistance {
-        distance: u64,
-    },
+    InvalidDistance { distance: u64 },
 
     /// A curve has no observations.
     EmptyCurve,
@@ -399,28 +387,16 @@ pub enum ThresholdError {
     },
 
     /// More curves were supplied than the bounded analyzer permits.
-    TooManyCurves {
-        count: usize,
-        maximum: usize,
-    },
+    TooManyCurves { count: usize, maximum: usize },
 
     /// More points were supplied than the bounded analyzer permits.
-    TooManyPoints {
-        count: usize,
-        maximum: usize,
-    },
+    TooManyPoints { count: usize, maximum: usize },
 
     /// Total observation count exceeds the global bound.
-    TotalPointLimitExceeded {
-        count: usize,
-        maximum: usize,
-    },
+    TotalPointLimitExceeded { count: usize, maximum: usize },
 
     /// Physical-error points are not strictly increasing.
-    UnsortedOrDuplicatePhysicalError {
-        previous: f64,
-        current: f64,
-    },
+    UnsortedOrDuplicatePhysicalError { previous: f64, current: f64 },
 
     /// A finite-size scaling fit cannot be constructed.
     ScalingFitUnavailable,
@@ -429,20 +405,13 @@ pub enum ThresholdError {
     SingularRegression,
 
     /// A calculated statistic is non-finite.
-    NonFiniteStatistic {
-        statistic: &'static str,
-    },
+    NonFiniteStatistic { statistic: &'static str },
 
     /// An interpolation denominator is effectively zero.
-    DegenerateInterpolation {
-        x1: f64,
-        x2: f64,
-    },
+    DegenerateInterpolation { x1: f64, x2: f64 },
 
     /// A threshold could not be identified from the supplied data.
-    ThresholdNotIdentifiable {
-        reason: &'static str,
-    },
+    ThresholdNotIdentifiable { reason: &'static str },
 }
 
 impl fmt::Display for ThresholdError {
@@ -460,24 +429,15 @@ impl fmt::Display for ThresholdError {
             }
 
             Self::ProbabilityOutOfRange { field, value } => {
-                write!(
-                    formatter,
-                    "{field} must be in [0, 1], got {value}"
-                )
+                write!(formatter, "{field} must be in [0, 1], got {value}")
             }
 
             Self::ErrorsExceedTrials { errors, trials } => {
-                write!(
-                    formatter,
-                    "logical errors {errors} exceed trials {trials}"
-                )
+                write!(formatter, "logical errors {errors} exceed trials {trials}")
             }
 
             Self::InvalidDistance { distance } => {
-                write!(
-                    formatter,
-                    "code distance must be positive, got {distance}"
-                )
+                write!(formatter, "code distance must be positive, got {distance}")
             }
 
             Self::EmptyCurve => {
@@ -542,10 +502,7 @@ impl fmt::Display for ThresholdError {
             }
 
             Self::NonFiniteStatistic { statistic } => {
-                write!(
-                    formatter,
-                    "threshold statistic `{statistic}` is non-finite"
-                )
+                write!(formatter, "threshold statistic `{statistic}` is non-finite")
             }
 
             Self::DegenerateInterpolation { x1, x2 } => {
@@ -557,10 +514,7 @@ impl fmt::Display for ThresholdError {
             }
 
             Self::ThresholdNotIdentifiable { reason } => {
-                write!(
-                    formatter,
-                    "threshold is not identifiable: {reason}"
-                )
+                write!(formatter, "threshold is not identifiable: {reason}")
             }
         }
     }
@@ -749,11 +703,7 @@ pub struct ThresholdPoint {
 
 impl ThresholdPoint {
     /// Creates a validated point.
-    pub fn new(
-        distance: u64,
-        logical_errors: u64,
-        trials: u64,
-    ) -> ThresholdResult<Self> {
+    pub fn new(distance: u64, logical_errors: u64, trials: u64) -> ThresholdResult<Self> {
         if distance == 0 {
             return Err(ThresholdError::InvalidDistance { distance });
         }
@@ -791,11 +741,7 @@ impl ThresholdPoint {
         &self,
         confidence_level: f64,
     ) -> ThresholdResult<ConfidenceInterval> {
-        wilson_interval(
-            self.logical_errors,
-            self.trials,
-            confidence_level,
-        )
+        wilson_interval(self.logical_errors, self.trials, confidence_level)
     }
 }
 
@@ -820,18 +766,11 @@ impl ThresholdObservation {
         logical_errors: u64,
         trials: u64,
     ) -> ThresholdResult<Self> {
-        validate_probability(
-            physical_error_rate,
-            "physical_error_rate",
-        )?;
+        validate_probability(physical_error_rate, "physical_error_rate")?;
 
         Ok(Self {
             physical_error_rate,
-            point: ThresholdPoint::new(
-                distance,
-                logical_errors,
-                trials,
-            )?,
+            point: ThresholdPoint::new(distance, logical_errors, trials)?,
         })
     }
 
@@ -913,12 +852,7 @@ impl ThresholdCurve {
             let current = pair[1].physical_error_rate;
 
             if current <= previous + X_ORDER_EPSILON {
-                return Err(
-                    ThresholdError::UnsortedOrDuplicatePhysicalError {
-                        previous,
-                        current,
-                    },
-                );
+                return Err(ThresholdError::UnsortedOrDuplicatePhysicalError { previous, current });
             }
         }
 
@@ -929,10 +863,7 @@ impl ThresholdCurve {
     }
 
     /// Appends one observation while preserving ordering invariants.
-    pub fn push(
-        &mut self,
-        observation: ThresholdObservation,
-    ) -> ThresholdResult<()> {
+    pub fn push(&mut self, observation: ThresholdObservation) -> ThresholdResult<()> {
         if observation.point.distance != self.distance {
             return Err(ThresholdError::InvalidConfiguration {
                 field: "distance",
@@ -948,15 +879,11 @@ impl ThresholdCurve {
         }
 
         if let Some(last) = self.observations.last() {
-            if observation.physical_error_rate
-                <= last.physical_error_rate + X_ORDER_EPSILON
-            {
-                return Err(
-                    ThresholdError::UnsortedOrDuplicatePhysicalError {
-                        previous: last.physical_error_rate,
-                        current: observation.physical_error_rate,
-                    },
-                );
+            if observation.physical_error_rate <= last.physical_error_rate + X_ORDER_EPSILON {
+                return Err(ThresholdError::UnsortedOrDuplicatePhysicalError {
+                    previous: last.physical_error_rate,
+                    current: observation.physical_error_rate,
+                });
             }
         }
 
@@ -990,43 +917,28 @@ impl ThresholdCurve {
         let first = self.observations.first()?;
         let last = self.observations.last()?;
 
-        Some((
-            first.physical_error_rate,
-            last.physical_error_rate,
-        ))
+        Some((first.physical_error_rate, last.physical_error_rate))
     }
 
     /// Returns an interpolated logical error rate at `physical_error_rate`.
     ///
     /// Exact observations are returned exactly. Values outside the measured
     /// domain are rejected rather than extrapolated.
-    pub fn interpolate(
-        &self,
-        physical_error_rate: f64,
-    ) -> ThresholdResult<f64> {
-        validate_probability(
-            physical_error_rate,
-            "physical_error_rate",
-        )?;
+    pub fn interpolate(&self, physical_error_rate: f64) -> ThresholdResult<f64> {
+        validate_probability(physical_error_rate, "physical_error_rate")?;
 
         if self.observations.is_empty() {
             return Err(ThresholdError::EmptyCurve);
         }
 
         if let Some(first) = self.observations.first() {
-            if approx_equal(
-                physical_error_rate,
-                first.physical_error_rate,
-            ) {
+            if approx_equal(physical_error_rate, first.physical_error_rate) {
                 return Ok(first.logical_error_rate());
             }
         }
 
         if let Some(last) = self.observations.last() {
-            if approx_equal(
-                physical_error_rate,
-                last.physical_error_rate,
-            ) {
+            if approx_equal(physical_error_rate, last.physical_error_rate) {
                 return Ok(last.logical_error_rate());
             }
         }
@@ -1055,10 +967,7 @@ impl ThresholdCurve {
     }
 
     /// Finds all crossings against a supplied baseline function.
-    pub fn crossings_against<F>(
-        &self,
-        baseline: F,
-    ) -> ThresholdResult<Vec<f64>>
+    pub fn crossings_against<F>(&self, baseline: F) -> ThresholdResult<Vec<f64>>
     where
         F: Fn(f64) -> f64,
     {
@@ -1072,22 +981,12 @@ impl ThresholdCurve {
             let left = pair[0];
             let right = pair[1];
 
-            let left_difference =
-                left.logical_error_rate()
-                    - baseline(left.physical_error_rate);
+            let left_difference = left.logical_error_rate() - baseline(left.physical_error_rate);
 
-            let right_difference =
-                right.logical_error_rate()
-                    - baseline(right.physical_error_rate);
+            let right_difference = right.logical_error_rate() - baseline(right.physical_error_rate);
 
-            validate_finite(
-                left_difference,
-                "baseline_left_difference",
-            )?;
-            validate_finite(
-                right_difference,
-                "baseline_right_difference",
-            )?;
+            validate_finite(left_difference, "baseline_left_difference")?;
+            validate_finite(right_difference, "baseline_right_difference")?;
 
             if approx_zero(left_difference) {
                 crossings.push(left.physical_error_rate);
@@ -1099,9 +998,7 @@ impl ThresholdCurve {
                 continue;
             }
 
-            if left_difference.signum()
-                != right_difference.signum()
-            {
+            if left_difference.signum() != right_difference.signum() {
                 let x = interpolate_linear(
                     left.physical_error_rate,
                     left_difference,
@@ -1176,9 +1073,7 @@ impl Baseline {
 
             Self::Constant(value) => value,
 
-            Self::Affine { intercept, slope } => {
-                intercept + slope * physical_error_rate
-            }
+            Self::Affine { intercept, slope } => intercept + slope * physical_error_rate,
         }
     }
 }
@@ -1272,11 +1167,9 @@ impl Default for ThresholdConfig {
             estimator: ThresholdEstimatorMethod::Combined,
             confidence_level: DEFAULT_CONFIDENCE_LEVEL,
             minimum_distances: DEFAULT_MIN_DISTANCES,
-            minimum_points_per_curve:
-                DEFAULT_MIN_POINTS_PER_CURVE,
+            minimum_points_per_curve: DEFAULT_MIN_POINTS_PER_CURVE,
             minimum_crossing_curves: 2,
-            threshold_grid_points:
-                DEFAULT_THRESHOLD_GRID_POINTS,
+            threshold_grid_points: DEFAULT_THRESHOLD_GRID_POINTS,
             nu_grid_points: DEFAULT_NU_GRID_POINTS,
             nu_min: DEFAULT_NU_MIN,
             nu_max: DEFAULT_NU_MAX,
@@ -1312,8 +1205,7 @@ impl ThresholdConfig {
             });
         }
 
-        if self.threshold_grid_points < 3
-            || self.threshold_grid_points > MAX_THRESHOLD_GRID_POINTS
+        if self.threshold_grid_points < 3 || self.threshold_grid_points > MAX_THRESHOLD_GRID_POINTS
         {
             return Err(ThresholdError::InvalidConfiguration {
                 field: "threshold_grid_points",
@@ -1321,9 +1213,7 @@ impl ThresholdConfig {
             });
         }
 
-        if self.nu_grid_points < 3
-            || self.nu_grid_points > MAX_NU_GRID_POINTS
-        {
+        if self.nu_grid_points < 3 || self.nu_grid_points > MAX_NU_GRID_POINTS {
             return Err(ThresholdError::InvalidConfiguration {
                 field: "nu_grid_points",
                 reason: "must be between 3 and MAX_NU_GRID_POINTS",
@@ -1426,10 +1316,7 @@ impl CrossingAnalysis {
     /// Returns the crossing spread.
     #[must_use]
     pub fn spread(&self) -> Option<f64> {
-        match (
-            self.minimum_threshold,
-            self.maximum_threshold,
-        ) {
+        match (self.minimum_threshold, self.maximum_threshold) {
             (Some(minimum), Some(maximum)) => Some(maximum - minimum),
             _ => None,
         }
@@ -1613,8 +1500,7 @@ impl ThresholdEstimate {
     /// Returns whether the threshold lies within the measured domain.
     #[must_use]
     pub fn is_in_domain(&self) -> bool {
-        self.threshold >= self.physical_error_min
-            && self.threshold <= self.physical_error_max
+        self.threshold >= self.physical_error_min && self.threshold <= self.physical_error_max
     }
 }
 
@@ -1704,9 +1590,7 @@ pub struct ThresholdAnalyzer {
 
 impl ThresholdAnalyzer {
     /// Creates a validated analyzer.
-    pub fn new(
-        configuration: ThresholdConfig,
-    ) -> ThresholdResult<Self> {
+    pub fn new(configuration: ThresholdConfig) -> ThresholdResult<Self> {
         configuration.validate()?;
 
         Ok(Self { configuration })
@@ -1726,10 +1610,7 @@ impl ThresholdAnalyzer {
     ) -> ThresholdResult<ThresholdAnalysis> {
         context.validate()?;
 
-        validate_curves(
-            curves,
-            &self.configuration,
-        )?;
+        validate_curves(curves, &self.configuration)?;
 
         let distances = sorted_unique_distances(curves)?;
 
@@ -1741,24 +1622,17 @@ impl ThresholdAnalyzer {
             });
         }
 
-        let crossing_analysis =
-            analyze_pairwise_crossings(curves)?;
+        let crossing_analysis = analyze_pairwise_crossings(curves)?;
 
         let scaling_fit = match self.configuration.estimator {
             ThresholdEstimatorMethod::PairwiseCrossing => None,
 
-            ThresholdEstimatorMethod::FiniteSizeScaling
-            | ThresholdEstimatorMethod::Combined => {
-                finite_size_scaling(
-                    curves,
-                    &self.configuration,
-                )
-                .ok()
+            ThresholdEstimatorMethod::FiniteSizeScaling | ThresholdEstimatorMethod::Combined => {
+                finite_size_scaling(curves, &self.configuration).ok()
             }
         };
 
-        let crossing_estimate =
-            crossing_analysis.median_threshold;
+        let crossing_estimate = crossing_analysis.median_threshold;
 
         let primary_estimate = select_primary_estimate(
             self.configuration.estimator,
@@ -1771,11 +1645,9 @@ impl ThresholdAnalyzer {
             scaling_fit.as_ref(),
         )?;
 
-        let pseudothresholds =
-            pseudothresholds(curves, Baseline::default())?;
+        let pseudothresholds = pseudothresholds(curves, Baseline::default())?;
 
-        let physical_range =
-            global_physical_error_range(curves)?;
+        let physical_range = global_physical_error_range(curves)?;
 
         Ok(ThresholdAnalysis {
             schema_version: THRESHOLD_SCHEMA_VERSION,
@@ -1791,10 +1663,7 @@ impl ThresholdAnalyzer {
             classification: None,
             classification_physical_error_rate: None,
             curve_count: curves.len(),
-            observation_count: curves
-                .iter()
-                .map(ThresholdCurve::len)
-                .sum(),
+            observation_count: curves.iter().map(ThresholdCurve::len).sum(),
         })
     }
 
@@ -1805,19 +1674,14 @@ impl ThresholdAnalyzer {
         curves: &[ThresholdCurve],
         physical_error_rate: f64,
     ) -> ThresholdResult<ThresholdAnalysis> {
-        validate_probability(
-            physical_error_rate,
-            "classification_physical_error_rate",
-        )?;
+        validate_probability(physical_error_rate, "classification_physical_error_rate")?;
 
         let mut analysis = self.analyze(context, curves)?;
 
-        let classification =
-            classify_at_physical_error(curves, physical_error_rate)?;
+        let classification = classify_at_physical_error(curves, physical_error_rate)?;
 
         analysis.classification = Some(classification);
-        analysis.classification_physical_error_rate =
-            Some(physical_error_rate);
+        analysis.classification_physical_error_rate = Some(physical_error_rate);
 
         Ok(analysis)
     }
@@ -1830,17 +1694,17 @@ impl ThresholdAnalyzer {
     ) -> ThresholdResult<Option<PseudothresholdEstimate>> {
         baseline.validate()?;
 
-        let mut estimates =
-            pseudo_thresholds_for_curve(curve, baseline)?;
+        let mut estimates = pseudo_thresholds_for_curve(curve, baseline)?;
 
-        Ok(estimates.drain(..).next().map(|physical_error_rate| {
-            PseudothresholdEstimate {
+        Ok(estimates
+            .drain(..)
+            .next()
+            .map(|physical_error_rate| PseudothresholdEstimate {
                 distance: curve.distance,
                 physical_error_rate,
                 baseline,
                 interpolated: true,
-            }
-        }))
+            }))
     }
 }
 
@@ -1874,9 +1738,7 @@ fn validate_curves(
             return Err(ThresholdError::EmptyCurve);
         }
 
-        if curve.len()
-            < configuration.minimum_points_per_curve
-        {
+        if curve.len() < configuration.minimum_points_per_curve {
             return Err(ThresholdError::InsufficientData {
                 requirement: "points per distance curve",
                 observed: curve.len(),
@@ -1884,29 +1746,25 @@ fn validate_curves(
             });
         }
 
-        total_points = total_points
-            .checked_add(curve.len())
-            .ok_or(ThresholdError::TotalPointLimitExceeded {
+        total_points = total_points.checked_add(curve.len()).ok_or(
+            ThresholdError::TotalPointLimitExceeded {
                 count: usize::MAX,
                 maximum: MAX_TOTAL_POINTS,
-            })?;
+            },
+        )?;
 
         if total_points > MAX_TOTAL_POINTS {
-            return Err(
-                ThresholdError::TotalPointLimitExceeded {
-                    count: total_points,
-                    maximum: MAX_TOTAL_POINTS,
-                },
-            );
+            return Err(ThresholdError::TotalPointLimitExceeded {
+                count: total_points,
+                maximum: MAX_TOTAL_POINTS,
+            });
         }
     }
 
     Ok(())
 }
 
-fn sorted_unique_distances(
-    curves: &[ThresholdCurve],
-) -> ThresholdResult<Vec<u64>> {
+fn sorted_unique_distances(curves: &[ThresholdCurve]) -> ThresholdResult<Vec<u64>> {
     let mut distances = Vec::with_capacity(curves.len());
 
     for curve in curves {
@@ -1920,17 +1778,13 @@ fn sorted_unique_distances(
     Ok(distances)
 }
 
-fn global_physical_error_range(
-    curves: &[ThresholdCurve],
-) -> ThresholdResult<(f64, f64)> {
+fn global_physical_error_range(curves: &[ThresholdCurve]) -> ThresholdResult<(f64, f64)> {
     let mut minimum = 1.0;
     let mut maximum = 0.0;
     let mut found = false;
 
     for curve in curves {
-        if let Some((curve_min, curve_max)) =
-            curve.physical_error_range()
-        {
+        if let Some((curve_min, curve_max)) = curve.physical_error_range() {
             minimum = minimum.min(curve_min);
             maximum = maximum.max(curve_max);
             found = true;
@@ -1948,26 +1802,19 @@ fn global_physical_error_range(
 // Pairwise crossing analysis
 // ============================================================================
 
-fn analyze_pairwise_crossings(
-    curves: &[ThresholdCurve],
-) -> ThresholdResult<CrossingAnalysis> {
-    let mut sorted_curves: Vec<&ThresholdCurve> =
-        curves.iter().collect();
+fn analyze_pairwise_crossings(curves: &[ThresholdCurve]) -> ThresholdResult<CrossingAnalysis> {
+    let mut sorted_curves: Vec<&ThresholdCurve> = curves.iter().collect();
 
     sorted_curves.sort_unstable_by_key(|curve| curve.distance);
 
     let mut crossings = Vec::new();
 
     for left_index in 0..sorted_curves.len() {
-        for right_index in
-            (left_index + 1)..sorted_curves.len()
-        {
+        for right_index in (left_index + 1)..sorted_curves.len() {
             let lower = sorted_curves[left_index];
             let upper = sorted_curves[right_index];
 
-            crossings.extend(
-                pairwise_curve_crossings(lower, upper)?,
-            );
+            crossings.extend(pairwise_curve_crossings(lower, upper)?);
         }
     }
 
@@ -1985,8 +1832,7 @@ fn analyze_pairwise_crossings(
     let minimum_threshold = values.first().copied();
     let maximum_threshold = values.last().copied();
 
-    let median_absolute_deviation =
-        median_absolute_deviation(&values);
+    let median_absolute_deviation = median_absolute_deviation(&values);
 
     Ok(CrossingAnalysis {
         crossings,
@@ -2010,9 +1856,7 @@ fn pairwise_curve_crossings(
 
         if upper
             .physical_error_range()
-            .map_or(false, |(min, max)| {
-                x >= min && x <= max
-            })
+            .map_or(false, |(min, max)| x >= min && x <= max)
         {
             common_x.push(x);
         }
@@ -2023,9 +1867,7 @@ fn pairwise_curve_crossings(
 
         if lower
             .physical_error_range()
-            .map_or(false, |(min, max)| {
-                x >= min && x <= max
-            })
+            .map_or(false, |(min, max)| x >= min && x <= max)
         {
             common_x.push(x);
         }
@@ -2074,13 +1916,7 @@ fn pairwise_curve_crossings(
         }
 
         if d1.signum() != d2.signum() {
-            let x = interpolate_linear(
-                x1,
-                d1,
-                x2,
-                d2,
-                0.0,
-            )?;
+            let x = interpolate_linear(x1, d1, x2, d2, 0.0)?;
 
             let lower_value = lower.interpolate(x)?;
             let upper_value = upper.interpolate(x)?;
@@ -2111,8 +1947,7 @@ fn select_primary_estimate(
     crossing_analysis: &CrossingAnalysis,
     scaling_fit: Option<&ScalingFit>,
 ) -> ThresholdResult<Option<ThresholdEstimate>> {
-    let (physical_min, physical_max) =
-        global_physical_error_range(curves)?;
+    let (physical_min, physical_max) = global_physical_error_range(curves)?;
 
     let candidate = match method {
         ThresholdEstimatorMethod::PairwiseCrossing => crossing,
@@ -2126,10 +1961,7 @@ fn select_primary_estimate(
                 // disagree substantially, return the crossing estimate because
                 // it remains directly observable and expose the discrepancy
                 // through the result fields.
-                let tolerance =
-                    0.10 * (physical_max - physical_min).max(
-                        DENOMINATOR_EPSILON,
-                    );
+                let tolerance = 0.10 * (physical_max - physical_min).max(DENOMINATOR_EPSILON);
 
                 if (crossing - scaling).abs() <= tolerance {
                     Some((crossing + scaling) / 2.0)
@@ -2152,10 +1984,7 @@ fn select_primary_estimate(
 
     validate_probability(threshold, "threshold")?;
 
-    if require_domain
-        && (threshold < physical_min
-            || threshold > physical_max)
-    {
+    if require_domain && (threshold < physical_min || threshold > physical_max) {
         return Err(ThresholdError::ThresholdNotIdentifiable {
             reason: "estimated threshold lies outside the measured \
                      physical-error domain",
@@ -2183,52 +2012,37 @@ fn finite_size_scaling(
     curves: &[ThresholdCurve],
     configuration: &ThresholdConfig,
 ) -> ThresholdResult<ScalingFit> {
-    let (physical_min, physical_max) =
-        global_physical_error_range(curves)?;
+    let (physical_min, physical_max) = global_physical_error_range(curves)?;
 
     if physical_max <= physical_min {
         return Err(ThresholdError::ScalingFitUnavailable);
     }
 
-    let (window_min, window_max) =
-        scaling_window(
-            physical_min,
-            physical_max,
-            configuration.scaling_window_fraction,
-        );
+    let (window_min, window_max) = scaling_window(
+        physical_min,
+        physical_max,
+        configuration.scaling_window_fraction,
+    );
 
     let threshold_points =
-        evenly_spaced_grid(
-            window_min,
-            window_max,
-            configuration.threshold_grid_points,
-        )?;
+        evenly_spaced_grid(window_min, window_max, configuration.threshold_grid_points)?;
 
-    let nu_points =
-        evenly_spaced_grid(
-            configuration.nu_min,
-            configuration.nu_max,
-            configuration.nu_grid_points,
-        )?;
+    let nu_points = evenly_spaced_grid(
+        configuration.nu_min,
+        configuration.nu_max,
+        configuration.nu_grid_points,
+    )?;
 
     let mut best: Option<ScalingFit> = None;
 
     for threshold in threshold_points {
         for nu in &nu_points {
-            let fit = fit_scaling_at(
-                curves,
-                threshold,
-                *nu,
-                window_min,
-                window_max,
-            )?;
+            let fit = fit_scaling_at(curves, threshold, *nu, window_min, window_max)?;
 
             let replace = match &best {
                 None => true,
 
-                Some(previous) => {
-                    fit.weighted_sse < previous.weighted_sse
-                }
+                Some(previous) => fit.weighted_sse < previous.weighted_sse,
             };
 
             if replace {
@@ -2240,18 +2054,13 @@ fn finite_size_scaling(
     best.ok_or(ThresholdError::ScalingFitUnavailable)
 }
 
-fn scaling_window(
-    minimum: f64,
-    maximum: f64,
-    fraction: f64,
-) -> (f64, f64) {
+fn scaling_window(minimum: f64, maximum: f64, fraction: f64) -> (f64, f64) {
     if fraction >= 1.0 {
         return (minimum, maximum);
     }
 
     let center = (minimum + maximum) / 2.0;
-    let half_width =
-        (maximum - minimum) * fraction / 2.0;
+    let half_width = (maximum - minimum) * fraction / 2.0;
 
     (
         (center - half_width).max(0.0),
@@ -2280,8 +2089,7 @@ fn fit_scaling_at(
             });
         }
 
-        let distance_scale =
-            distance.powf(1.0 / nu);
+        let distance_scale = distance.powf(1.0 / nu);
 
         for observation in curve.observations() {
             let p = observation.physical_error_rate;
@@ -2292,13 +2100,9 @@ fn fit_scaling_at(
 
             let y = observation.logical_error_rate();
 
-            let variance = binomial_variance(
-                y,
-                observation.point.trials,
-            )?;
+            let variance = binomial_variance(y, observation.point.trials)?;
 
-            let weight =
-                1.0 / variance.max(MIN_VARIANCE);
+            let weight = 1.0 / variance.max(MIN_VARIANCE);
 
             let x = (p - threshold) * distance_scale;
 
@@ -2306,20 +2110,13 @@ fn fit_scaling_at(
 
             for row in 0..3 {
                 for column in 0..3 {
-                    matrix[row][column] +=
-                        weight
-                            * features[row]
-                            * features[column];
+                    matrix[row][column] += weight * features[row] * features[column];
                 }
 
                 vector[row] += weight * features[row] * y;
             }
 
-            observations.push((
-                y,
-                weight,
-                features,
-            ));
+            observations.push((y, weight, features));
         }
     }
 
@@ -2331,8 +2128,7 @@ fn fit_scaling_at(
         });
     }
 
-    let coefficients =
-        solve_3x3(matrix, vector)?;
+    let coefficients = solve_3x3(matrix, vector)?;
 
     let mut weighted_sse = 0.0;
     let mut weighted_total = 0.0;
@@ -2353,10 +2149,9 @@ fn fit_scaling_at(
     };
 
     for (y, weight, features) in &observations {
-        let predicted =
-            coefficients[0] * features[0]
-                + coefficients[1] * features[1]
-                + coefficients[2] * features[2];
+        let predicted = coefficients[0] * features[0]
+            + coefficients[1] * features[1]
+            + coefficients[2] * features[2];
 
         let residual = y - predicted;
 
@@ -2366,20 +2161,15 @@ fn fit_scaling_at(
         weighted_total += weight * centered * centered;
     }
 
-    validate_finite(
-        weighted_sse,
-        "weighted_scaling_sse",
-    )?;
+    validate_finite(weighted_sse, "weighted_scaling_sse")?;
 
-    let weighted_rmse =
-        (weighted_sse / observations.len() as f64).sqrt();
+    let weighted_rmse = (weighted_sse / observations.len() as f64).sqrt();
 
-    let r_squared =
-        if weighted_total > DENOMINATOR_EPSILON {
-            Some(1.0 - weighted_sse / weighted_total)
-        } else {
-            None
-        };
+    let r_squared = if weighted_total > DENOMINATOR_EPSILON {
+        Some(1.0 - weighted_sse / weighted_total)
+    } else {
+        None
+    };
 
     Ok(ScalingFit {
         threshold,
@@ -2411,8 +2201,7 @@ pub fn pseudothresholds(
     let mut result = Vec::new();
 
     for curve in curves {
-        let estimates =
-            pseudo_thresholds_for_curve(curve, baseline)?;
+        let estimates = pseudo_thresholds_for_curve(curve, baseline)?;
 
         if let Some(first) = estimates.first() {
             result.push(PseudothresholdEstimate {
@@ -2444,12 +2233,10 @@ fn pseudo_thresholds_for_curve(
         let right = pair[1];
 
         let left_difference =
-            left.logical_error_rate()
-                - baseline.evaluate(left.physical_error_rate);
+            left.logical_error_rate() - baseline.evaluate(left.physical_error_rate);
 
         let right_difference =
-            right.logical_error_rate()
-                - baseline.evaluate(right.physical_error_rate);
+            right.logical_error_rate() - baseline.evaluate(right.physical_error_rate);
 
         if approx_zero(left_difference) {
             crossings.push(left.physical_error_rate);
@@ -2461,9 +2248,7 @@ fn pseudo_thresholds_for_curve(
             continue;
         }
 
-        if left_difference.signum()
-            != right_difference.signum()
-        {
+        if left_difference.signum() != right_difference.signum() {
             let crossing = interpolate_linear(
                 left.physical_error_rate,
                 left_difference,
@@ -2499,10 +2284,7 @@ pub fn classify_at_physical_error(
     curves: &[ThresholdCurve],
     physical_error_rate: f64,
 ) -> ThresholdResult<ThresholdClassification> {
-    validate_probability(
-        physical_error_rate,
-        "physical_error_rate",
-    )?;
+    validate_probability(physical_error_rate, "physical_error_rate")?;
 
     if curves.len() < 2 {
         return Err(ThresholdError::InsufficientData {
@@ -2512,8 +2294,7 @@ pub fn classify_at_physical_error(
         });
     }
 
-    let mut ordered: Vec<&ThresholdCurve> =
-        curves.iter().collect();
+    let mut ordered: Vec<&ThresholdCurve> = curves.iter().collect();
 
     ordered.sort_unstable_by_key(|curve| curve.distance);
 
@@ -2524,15 +2305,11 @@ pub fn classify_at_physical_error(
         let left = pair[0];
         let right = pair[1];
 
-        let Some((left_min, left_max)) =
-            left.physical_error_range()
-        else {
+        let Some((left_min, left_max)) = left.physical_error_range() else {
             continue;
         };
 
-        let Some((right_min, right_max)) =
-            right.physical_error_range()
-        else {
+        let Some((right_min, right_max)) = right.physical_error_range() else {
             continue;
         };
 
@@ -2544,19 +2321,13 @@ pub fn classify_at_physical_error(
             continue;
         }
 
-        let left_error =
-            left.interpolate(physical_error_rate)?;
+        let left_error = left.interpolate(physical_error_rate)?;
 
-        let right_error =
-            right.interpolate(physical_error_rate)?;
+        let right_error = right.interpolate(physical_error_rate)?;
 
-        if right_error + PROBABILITY_EPSILON
-            < left_error
-        {
+        if right_error + PROBABILITY_EPSILON < left_error {
             improvements += 1;
-        } else if right_error
-            > left_error + PROBABILITY_EPSILON
-        {
+        } else if right_error > left_error + PROBABILITY_EPSILON {
             degradations += 1;
         }
     }
@@ -2607,8 +2378,7 @@ pub fn wilson_interval(
 
     let alpha = 1.0 - confidence_level;
 
-    let z =
-        standard_normal_quantile(1.0 - alpha / 2.0)?;
+    let z = standard_normal_quantile(1.0 - alpha / 2.0)?;
 
     let n = trials as f64;
     let z2 = z * z;
@@ -2621,15 +2391,9 @@ pub fn wilson_interval(
         });
     }
 
-    let center =
-        (p + z2 / (2.0 * n)) / denominator;
+    let center = (p + z2 / (2.0 * n)) / denominator;
 
-    let margin =
-        z
-            * ((p * (1.0 - p) / n)
-                + z2 / (4.0 * n * n))
-                .sqrt()
-            / denominator;
+    let margin = z * ((p * (1.0 - p) / n) + z2 / (4.0 * n * n)).sqrt() / denominator;
 
     let lower = (center - margin).max(0.0);
     let upper = (center + margin).min(1.0);
@@ -2655,54 +2419,32 @@ pub fn wilson_interval(
 // Numerical helpers
 // ============================================================================
 
-fn validate_probability(
-    value: f64,
-    field: &'static str,
-) -> ThresholdResult<f64> {
+fn validate_probability(value: f64, field: &'static str) -> ThresholdResult<f64> {
     if !value.is_finite() {
-        return Err(ThresholdError::NonFinite {
-            field,
-            value,
-        });
+        return Err(ThresholdError::NonFinite { field, value });
     }
 
-    if value < -PROBABILITY_EPSILON
-        || value > 1.0 + PROBABILITY_EPSILON
-    {
-        return Err(ThresholdError::ProbabilityOutOfRange {
-            field,
-            value,
-        });
+    if value < -PROBABILITY_EPSILON || value > 1.0 + PROBABILITY_EPSILON {
+        return Err(ThresholdError::ProbabilityOutOfRange { field, value });
     }
 
     Ok(value.max(0.0).min(1.0))
 }
 
-fn validate_confidence_level(
-    value: f64,
-) -> ThresholdResult<()> {
-    if !value.is_finite()
-        || value < MIN_CONFIDENCE_LEVEL
-        || value > MAX_CONFIDENCE_LEVEL
-    {
+fn validate_confidence_level(value: f64) -> ThresholdResult<()> {
+    if !value.is_finite() || value < MIN_CONFIDENCE_LEVEL || value > MAX_CONFIDENCE_LEVEL {
         return Err(ThresholdError::InvalidConfiguration {
             field: "confidence_level",
-            reason:
-                "must be finite and within the supported confidence range",
+            reason: "must be finite and within the supported confidence range",
         });
     }
 
     Ok(())
 }
 
-fn validate_finite(
-    value: f64,
-    statistic: &'static str,
-) -> ThresholdResult<()> {
+fn validate_finite(value: f64, statistic: &'static str) -> ThresholdResult<()> {
     if !value.is_finite() {
-        return Err(ThresholdError::NonFiniteStatistic {
-            statistic,
-        });
+        return Err(ThresholdError::NonFiniteStatistic { statistic });
     }
 
     Ok(())
@@ -2716,26 +2458,14 @@ fn approx_equal(left: f64, right: f64) -> bool {
     (left - right).abs() <= X_ORDER_EPSILON
 }
 
-fn interpolate_linear(
-    x1: f64,
-    y1: f64,
-    x2: f64,
-    y2: f64,
-    target_y: f64,
-) -> ThresholdResult<f64> {
+fn interpolate_linear(x1: f64, y1: f64, x2: f64, y2: f64, target_y: f64) -> ThresholdResult<f64> {
     let denominator = y2 - y1;
 
     if denominator.abs() <= DENOMINATOR_EPSILON {
-        return Err(
-            ThresholdError::DegenerateInterpolation {
-                x1,
-                x2,
-            },
-        );
+        return Err(ThresholdError::DegenerateInterpolation { x1, x2 });
     }
 
-    let fraction =
-        (target_y - y1) / denominator;
+    let fraction = (target_y - y1) / denominator;
 
     let x = x1 + fraction * (x2 - x1);
 
@@ -2744,14 +2474,8 @@ fn interpolate_linear(
     Ok(x)
 }
 
-fn binomial_variance(
-    probability: f64,
-    trials: u64,
-) -> ThresholdResult<f64> {
-    validate_probability(
-        probability,
-        "logical_error_probability",
-    )?;
+fn binomial_variance(probability: f64, trials: u64) -> ThresholdResult<f64> {
+    validate_probability(probability, "logical_error_probability")?;
 
     if trials == 0 {
         return Err(ThresholdError::InsufficientData {
@@ -2763,13 +2487,9 @@ fn binomial_variance(
 
     let n = trials as f64;
 
-    let variance =
-        probability * (1.0 - probability) / n;
+    let variance = probability * (1.0 - probability) / n;
 
-    validate_finite(
-        variance,
-        "binomial_variance",
-    )?;
+    validate_finite(variance, "binomial_variance")?;
 
     Ok(variance)
 }
@@ -2778,18 +2498,13 @@ fn binomial_variance(
 // 3x3 regression solver
 // ============================================================================
 
-fn solve_3x3(
-    mut matrix: [[f64; 3]; 3],
-    mut vector: [f64; 3],
-) -> ThresholdResult<[f64; 3]> {
+fn solve_3x3(mut matrix: [[f64; 3]; 3], mut vector: [f64; 3]) -> ThresholdResult<[f64; 3]> {
     for pivot in 0..3 {
         let mut pivot_row = pivot;
-        let mut pivot_abs =
-            matrix[pivot][pivot].abs();
+        let mut pivot_abs = matrix[pivot][pivot].abs();
 
         for row in (pivot + 1)..3 {
-            let candidate =
-                matrix[row][pivot].abs();
+            let candidate = matrix[row][pivot].abs();
 
             if candidate > pivot_abs {
                 pivot_abs = candidate;
@@ -2807,17 +2522,13 @@ fn solve_3x3(
         }
 
         for row in (pivot + 1)..3 {
-            let factor =
-                matrix[row][pivot]
-                    / matrix[pivot][pivot];
+            let factor = matrix[row][pivot] / matrix[pivot][pivot];
 
             for column in pivot..3 {
-                matrix[row][column] -=
-                    factor * matrix[pivot][column];
+                matrix[row][column] -= factor * matrix[pivot][column];
             }
 
-            vector[row] -=
-                factor * vector[pivot];
+            vector[row] -= factor * vector[pivot];
         }
     }
 
@@ -2827,27 +2538,18 @@ fn solve_3x3(
         let mut value = vector[row];
 
         for column in (row + 1)..3 {
-            value -=
-                matrix[row][column]
-                    * solution[column];
+            value -= matrix[row][column] * solution[column];
         }
 
-        let denominator =
-            matrix[row][row];
+        let denominator = matrix[row][row];
 
-        if denominator.abs()
-            <= DENOMINATOR_EPSILON
-        {
+        if denominator.abs() <= DENOMINATOR_EPSILON {
             return Err(ThresholdError::SingularRegression);
         }
 
-        solution[row] =
-            value / denominator;
+        solution[row] = value / denominator;
 
-        validate_finite(
-            solution[row],
-            "regression_coefficient",
-        )?;
+        validate_finite(solution[row], "regression_coefficient")?;
     }
 
     Ok(solution)
@@ -2857,11 +2559,7 @@ fn solve_3x3(
 // Deterministic grid generation
 // ============================================================================
 
-fn evenly_spaced_grid(
-    minimum: f64,
-    maximum: f64,
-    count: usize,
-) -> ThresholdResult<Vec<f64>> {
+fn evenly_spaced_grid(minimum: f64, maximum: f64, count: usize) -> ThresholdResult<Vec<f64>> {
     if count < 2 {
         return Err(ThresholdError::InvalidConfiguration {
             field: "grid_points",
@@ -2879,18 +2577,14 @@ fn evenly_spaced_grid(
         });
     }
 
-    let denominator =
-        (count - 1) as f64;
+    let denominator = (count - 1) as f64;
 
-    let step =
-        (maximum - minimum) / denominator;
+    let step = (maximum - minimum) / denominator;
 
-    let mut values =
-        Vec::with_capacity(count);
+    let mut values = Vec::with_capacity(count);
 
     for index in 0..count {
-        let value =
-            minimum + step * index as f64;
+        let value = minimum + step * index as f64;
 
         validate_finite(value, "grid_value")?;
 
@@ -2909,34 +2603,23 @@ fn median(values: &[f64]) -> Option<f64> {
         return None;
     }
 
-    let mut sorted =
-        values.to_vec();
+    let mut sorted = values.to_vec();
 
     sorted.sort_unstable_by(f64::total_cmp);
 
-    let middle =
-        sorted.len() / 2;
+    let middle = sorted.len() / 2;
 
     if sorted.len() % 2 == 0 {
-        Some(
-            (sorted[middle - 1] + sorted[middle])
-                / 2.0,
-        )
+        Some((sorted[middle - 1] + sorted[middle]) / 2.0)
     } else {
         Some(sorted[middle])
     }
 }
 
-fn median_absolute_deviation(
-    values: &[f64],
-) -> Option<f64> {
+fn median_absolute_deviation(values: &[f64]) -> Option<f64> {
     let center = median(values)?;
 
-    let deviations: Vec<f64> =
-        values
-            .iter()
-            .map(|value| (value - center).abs())
-            .collect();
+    let deviations: Vec<f64> = values.iter().map(|value| (value - center).abs()).collect();
 
     median(&deviations)
 }
@@ -2949,11 +2632,9 @@ fn deduplicate_sorted(values: &mut Vec<f64>) {
     let mut write_index = 1usize;
 
     for read_index in 1..values.len() {
-        let previous =
-            values[write_index - 1];
+        let previous = values[write_index - 1];
 
-        let current =
-            values[read_index];
+        let current = values[read_index];
 
         if !approx_equal(previous, current) {
             values[write_index] = current;
@@ -2975,13 +2656,8 @@ fn deduplicate_sorted(values: &mut Vec<f64>) {
 /// confidence interval.
 ///
 /// The implementation is deterministic and validated at the public boundary.
-fn standard_normal_quantile(
-    probability: f64,
-) -> ThresholdResult<f64> {
-    if !probability.is_finite()
-        || probability <= 0.0
-        || probability >= 1.0
-    {
+fn standard_normal_quantile(probability: f64) -> ThresholdResult<f64> {
+    if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(ThresholdError::InvalidConfiguration {
             field: "normal_quantile_probability",
             reason: "must be finite and strictly between zero and one",
@@ -3028,67 +2704,25 @@ fn standard_normal_quantile(
     let result;
 
     if probability < LOW {
-        let q =
-            (-2.0 * probability.ln()).sqrt();
+        let q = (-2.0 * probability.ln()).sqrt();
 
-        result =
-            (((((C[0] * q + C[1]) * q + C[2])
-                * q
-                + C[3])
-                * q
-                + C[4])
-                * q
-                + C[5])
-                / ((((D[0] * q + D[1]) * q + D[2])
-                    * q
-                    + D[3])
-                    * q
-                    + 1.0);
+        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     } else if probability <= HIGH {
-        let q =
-            probability - 0.5;
+        let q = probability - 0.5;
 
         let r = q * q;
 
-        result =
-            (((((A[0] * r + A[1]) * r + A[2])
-                * r
-                + A[3])
-                * r
-                + A[4])
-                * r
-                + A[5])
-                * q
-                / (((((B[0] * r + B[1]) * r + B[2])
-                    * r
-                    + B[3])
-                    * r
-                    + B[4])
-                    * r
-                    + 1.0);
+        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
+            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
     } else {
-        let q =
-            (-2.0 * (1.0 - probability).ln()).sqrt();
+        let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        result =
-            -(((((C[0] * q + C[1]) * q + C[2])
-                * q
-                + C[3])
-                * q
-                + C[4])
-                * q
-                + C[5])
-                / ((((D[0] * q + D[1]) * q + D[2])
-                    * q
-                    + D[3])
-                    * q
-                    + 1.0);
+        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
+            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
     }
 
-    validate_finite(
-        result,
-        "standard_normal_quantile",
-    )?;
+    validate_finite(result, "standard_normal_quantile")?;
 
     Ok(result)
 }
@@ -3106,16 +2740,11 @@ fn standard_normal_quantile(
 /// ```
 pub fn curve_from_counts(
     distance: u64,
-    observations: &[
-        (f64, u64, u64),
-    ],
+    observations: &[(f64, u64, u64)],
 ) -> ThresholdResult<ThresholdCurve> {
-    let mut curve =
-        ThresholdCurve::new(distance)?;
+    let mut curve = ThresholdCurve::new(distance)?;
 
-    for &(physical_error_rate, logical_errors, trials)
-        in observations
-    {
+    for &(physical_error_rate, logical_errors, trials) in observations {
         curve.push(ThresholdObservation::new(
             physical_error_rate,
             distance,
@@ -3132,10 +2761,7 @@ pub fn analyze_threshold(
     context: ThresholdContext,
     curves: &[ThresholdCurve],
 ) -> ThresholdResult<ThresholdAnalysis> {
-    ThresholdAnalyzer::new(
-        ThresholdConfig::default(),
-    )?
-    .analyze(context, curves)
+    ThresholdAnalyzer::new(ThresholdConfig::default())?.analyze(context, curves)
 }
 
 /// Performs a complete threshold analysis at a specified physical error rate.
@@ -3144,10 +2770,7 @@ pub fn analyze_threshold_at(
     curves: &[ThresholdCurve],
     physical_error_rate: f64,
 ) -> ThresholdResult<ThresholdAnalysis> {
-    ThresholdAnalyzer::new(
-        ThresholdConfig::default(),
-    )?
-    .analyze_at_physical_error(
+    ThresholdAnalyzer::new(ThresholdConfig::default())?.analyze_at_physical_error(
         context,
         curves,
         physical_error_rate,
@@ -3175,32 +2798,22 @@ mod tests {
         .expect("valid test context")
     }
 
-    fn sample_curve(
-        distance: u64,
-        rates: &[(f64, u64, u64)],
-    ) -> ThresholdCurve {
-        curve_from_counts(distance, rates)
-            .expect("valid test curve")
+    fn sample_curve(distance: u64, rates: &[(f64, u64, u64)]) -> ThresholdCurve {
+        curve_from_counts(distance, rates).expect("valid test curve")
     }
 
     #[test]
     fn validates_threshold_point() {
         assert!(ThresholdPoint::new(3, 10, 100).is_ok());
 
-        assert!(
-            ThresholdPoint::new(0, 10, 100).is_err()
-        );
+        assert!(ThresholdPoint::new(0, 10, 100).is_err());
 
-        assert!(
-            ThresholdPoint::new(3, 101, 100).is_err()
-        );
+        assert!(ThresholdPoint::new(3, 101, 100).is_err());
     }
 
     #[test]
     fn wilson_interval_is_valid() {
-        let interval =
-            wilson_interval(50, 100, 0.95)
-                .expect("valid Wilson interval");
+        let interval = wilson_interval(50, 100, 0.95).expect("valid Wilson interval");
 
         assert!(interval.is_valid());
         assert!(interval.lower < 0.5);
@@ -3209,9 +2822,7 @@ mod tests {
 
     #[test]
     fn wilson_interval_handles_zero_errors() {
-        let interval =
-            wilson_interval(0, 100, 0.95)
-                .expect("valid Wilson interval");
+        let interval = wilson_interval(0, 100, 0.95).expect("valid Wilson interval");
 
         assert_eq!(interval.estimate, 0.0);
         assert_eq!(interval.lower, 0.0);
@@ -3220,9 +2831,7 @@ mod tests {
 
     #[test]
     fn wilson_interval_handles_all_errors() {
-        let interval =
-            wilson_interval(100, 100, 0.95)
-                .expect("valid Wilson interval");
+        let interval = wilson_interval(100, 100, 0.95).expect("valid Wilson interval");
 
         assert_eq!(interval.estimate, 1.0);
         assert_eq!(interval.upper, 1.0);
@@ -3231,50 +2840,27 @@ mod tests {
 
     #[test]
     fn curve_requires_strictly_increasing_x() {
-        let result = curve_from_counts(
-            3,
-            &[
-                (0.01, 10, 100),
-                (0.01, 20, 100),
-            ],
-        );
+        let result = curve_from_counts(3, &[(0.01, 10, 100), (0.01, 20, 100)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn curve_interpolation_is_deterministic() {
-        let curve = sample_curve(
-            3,
-            &[
-                (0.01, 10, 100),
-                (0.02, 20, 100),
-            ],
-        );
+        let curve = sample_curve(3, &[(0.01, 10, 100), (0.02, 20, 100)]);
 
-        let result =
-            curve.interpolate(0.015)
-                .expect("interpolation should succeed");
+        let result = curve
+            .interpolate(0.015)
+            .expect("interpolation should succeed");
 
         assert!((result - 0.15).abs() < 1.0e-12);
     }
 
     #[test]
     fn pseudo_threshold_matches_physical_baseline() {
-        let curve = sample_curve(
-            3,
-            &[
-                (0.01, 2, 1000),
-                (0.02, 25, 1000),
-                (0.03, 40, 1000),
-            ],
-        );
+        let curve = sample_curve(3, &[(0.01, 2, 1000), (0.02, 25, 1000), (0.03, 40, 1000)]);
 
-        let values =
-            pseudo_thresholds_for_curve(
-                &curve,
-                Baseline::PhysicalErrorRate,
-            )
+        let values = pseudo_thresholds_for_curve(&curve, Baseline::PhysicalErrorRate)
             .expect("pseudo threshold analysis");
 
         assert_eq!(values.len(), 2);
@@ -3284,33 +2870,15 @@ mod tests {
 
     #[test]
     fn pairwise_crossing_detects_transition() {
-        let lower = sample_curve(
-            3,
-            &[
-                (0.01, 50, 1000),
-                (0.02, 80, 1000),
-                (0.03, 120, 1000),
-            ],
-        );
+        let lower = sample_curve(3, &[(0.01, 50, 1000), (0.02, 80, 1000), (0.03, 120, 1000)]);
 
-        let upper = sample_curve(
-            5,
-            &[
-                (0.01, 20, 1000),
-                (0.02, 60, 1000),
-                (0.03, 160, 1000),
-            ],
-        );
+        let upper = sample_curve(5, &[(0.01, 20, 1000), (0.02, 60, 1000), (0.03, 160, 1000)]);
 
-        let analysis =
-            analyze_pairwise_crossings(&[lower, upper])
-                .expect("crossing analysis");
+        let analysis = analyze_pairwise_crossings(&[lower, upper]).expect("crossing analysis");
 
         assert_eq!(analysis.crossing_count(), 1);
 
-        let threshold =
-            analysis.median_threshold
-                .expect("crossing exists");
+        let threshold = analysis.median_threshold.expect("crossing exists");
 
         assert!(threshold > 0.02);
         assert!(threshold < 0.03);
@@ -3319,124 +2887,40 @@ mod tests {
     #[test]
     fn classification_below_threshold_when_larger_distance_is_better() {
         let curves = vec![
-            sample_curve(
-                3,
-                &[
-                    (0.01, 20, 1000),
-                    (0.02, 40, 1000),
-                    (0.03, 70, 1000),
-                ],
-            ),
-            sample_curve(
-                5,
-                &[
-                    (0.01, 10, 1000),
-                    (0.02, 20, 1000),
-                    (0.03, 40, 1000),
-                ],
-            ),
-            sample_curve(
-                7,
-                &[
-                    (0.01, 5, 1000),
-                    (0.02, 10, 1000),
-                    (0.03, 20, 1000),
-                ],
-            ),
+            sample_curve(3, &[(0.01, 20, 1000), (0.02, 40, 1000), (0.03, 70, 1000)]),
+            sample_curve(5, &[(0.01, 10, 1000), (0.02, 20, 1000), (0.03, 40, 1000)]),
+            sample_curve(7, &[(0.01, 5, 1000), (0.02, 10, 1000), (0.03, 20, 1000)]),
         ];
 
-        let classification =
-            classify_at_physical_error(
-                &curves,
-                0.02,
-            )
-            .expect("classification");
+        let classification = classify_at_physical_error(&curves, 0.02).expect("classification");
 
-        assert_eq!(
-            classification,
-            ThresholdClassification::BelowThreshold
-        );
+        assert_eq!(classification, ThresholdClassification::BelowThreshold);
     }
 
     #[test]
     fn classification_above_threshold_when_larger_distance_is_worse() {
         let curves = vec![
-            sample_curve(
-                3,
-                &[
-                    (0.01, 5, 1000),
-                    (0.02, 10, 1000),
-                    (0.03, 20, 1000),
-                ],
-            ),
-            sample_curve(
-                5,
-                &[
-                    (0.01, 10, 1000),
-                    (0.02, 20, 1000),
-                    (0.03, 40, 1000),
-                ],
-            ),
-            sample_curve(
-                7,
-                &[
-                    (0.01, 20, 1000),
-                    (0.02, 40, 1000),
-                    (0.03, 80, 1000),
-                ],
-            ),
+            sample_curve(3, &[(0.01, 5, 1000), (0.02, 10, 1000), (0.03, 20, 1000)]),
+            sample_curve(5, &[(0.01, 10, 1000), (0.02, 20, 1000), (0.03, 40, 1000)]),
+            sample_curve(7, &[(0.01, 20, 1000), (0.02, 40, 1000), (0.03, 80, 1000)]),
         ];
 
-        let classification =
-            classify_at_physical_error(
-                &curves,
-                0.02,
-            )
-            .expect("classification");
+        let classification = classify_at_physical_error(&curves, 0.02).expect("classification");
 
-        assert_eq!(
-            classification,
-            ThresholdClassification::AboveThreshold
-        );
+        assert_eq!(classification, ThresholdClassification::AboveThreshold);
     }
 
     #[test]
     fn classification_detects_mixed_scaling() {
         let curves = vec![
-            sample_curve(
-                3,
-                &[
-                    (0.01, 10, 1000),
-                    (0.02, 30, 1000),
-                ],
-            ),
-            sample_curve(
-                5,
-                &[
-                    (0.01, 5, 1000),
-                    (0.02, 40, 1000),
-                ],
-            ),
-            sample_curve(
-                7,
-                &[
-                    (0.01, 20, 1000),
-                    (0.02, 20, 1000),
-                ],
-            ),
+            sample_curve(3, &[(0.01, 10, 1000), (0.02, 30, 1000)]),
+            sample_curve(5, &[(0.01, 5, 1000), (0.02, 40, 1000)]),
+            sample_curve(7, &[(0.01, 20, 1000), (0.02, 20, 1000)]),
         ];
 
-        let classification =
-            classify_at_physical_error(
-                &curves,
-                0.02,
-            )
-            .expect("classification");
+        let classification = classify_at_physical_error(&curves, 0.02).expect("classification");
 
-        assert_eq!(
-            classification,
-            ThresholdClassification::NonMonotonic
-        );
+        assert_eq!(classification, ThresholdClassification::NonMonotonic);
     }
 
     #[test]
@@ -3446,24 +2930,11 @@ mod tests {
             ..ThresholdConfig::default()
         };
 
-        let analyzer =
-            ThresholdAnalyzer::new(configuration)
-                .expect("valid configuration");
+        let analyzer = ThresholdAnalyzer::new(configuration).expect("valid configuration");
 
-        let curve = sample_curve(
-            3,
-            &[
-                (0.01, 10, 1000),
-                (0.02, 20, 1000),
-                (0.03, 40, 1000),
-            ],
-        );
+        let curve = sample_curve(3, &[(0.01, 10, 1000), (0.02, 20, 1000), (0.03, 40, 1000)]);
 
-        assert!(
-            analyzer
-                .analyze(context(), &[curve])
-                .is_err()
-        );
+        assert!(analyzer.analyze(context(), &[curve]).is_err());
     }
 
     #[test]
@@ -3502,25 +2973,19 @@ mod tests {
         ];
 
         let configuration = ThresholdConfig {
-            estimator:
-                ThresholdEstimatorMethod::FiniteSizeScaling,
+            estimator: ThresholdEstimatorMethod::FiniteSizeScaling,
             threshold_grid_points: 21,
             nu_grid_points: 11,
             ..ThresholdConfig::default()
         };
 
-        let analyzer =
-            ThresholdAnalyzer::new(configuration)
-                .expect("valid analyzer");
+        let analyzer = ThresholdAnalyzer::new(configuration).expect("valid analyzer");
 
-        let analysis =
-            analyzer
-                .analyze(context(), &curves)
-                .expect("analysis should succeed");
+        let analysis = analyzer
+            .analyze(context(), &curves)
+            .expect("analysis should succeed");
 
-        let fit =
-            analysis.scaling_fit
-                .expect("scaling fit should exist");
+        let fit = analysis.scaling_fit.expect("scaling fit should exist");
 
         assert!(fit.is_valid());
         assert!(fit.threshold >= 0.005);
@@ -3563,71 +3028,48 @@ mod tests {
             ),
         ];
 
-        let analyzer =
-            ThresholdAnalyzer::new(
-                ThresholdConfig {
-                    threshold_grid_points: 31,
-                    nu_grid_points: 15,
-                    ..ThresholdConfig::default()
-                },
-            )
-            .expect("valid analyzer");
+        let analyzer = ThresholdAnalyzer::new(ThresholdConfig {
+            threshold_grid_points: 31,
+            nu_grid_points: 15,
+            ..ThresholdConfig::default()
+        })
+        .expect("valid analyzer");
 
-        let first =
-            analyzer
-                .analyze(context(), &curves)
-                .expect("first analysis");
+        let first = analyzer
+            .analyze(context(), &curves)
+            .expect("first analysis");
 
-        let second =
-            analyzer
-                .analyze(context(), &curves)
-                .expect("second analysis");
+        let second = analyzer
+            .analyze(context(), &curves)
+            .expect("second analysis");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn default_baseline_is_physical_error_rate() {
-        assert_eq!(
-            Baseline::default(),
-            Baseline::PhysicalErrorRate
-        );
+        assert_eq!(Baseline::default(), Baseline::PhysicalErrorRate);
     }
 
     #[test]
     fn standard_normal_quantile_is_reasonable() {
-        let q =
-            standard_normal_quantile(0.975)
-                .expect("quantile");
+        let q = standard_normal_quantile(0.975).expect("quantile");
 
         assert!((q - 1.959963).abs() < 1.0e-4);
     }
 
     #[test]
     fn grid_generation_is_deterministic() {
-        let grid =
-            evenly_spaced_grid(0.0, 1.0, 5)
-                .expect("grid");
+        let grid = evenly_spaced_grid(0.0, 1.0, 5).expect("grid");
 
-        assert_eq!(
-            grid,
-            vec![0.0, 0.25, 0.5, 0.75, 1.0]
-        );
+        assert_eq!(grid, vec![0.0, 0.25, 0.5, 0.75, 1.0]);
     }
 
     #[test]
     fn context_rejects_empty_fields() {
-        assert!(
-            ThresholdContext::new(
-                "",
-                "circuit",
-                "noise",
-                "decoder",
-                "z",
-                "physical",
-                "logical",
-            )
-            .is_err()
-        );
+        assert!(ThresholdContext::new(
+            "", "circuit", "noise", "decoder", "z", "physical", "logical",
+        )
+        .is_err());
     }
 }

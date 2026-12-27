@@ -88,7 +88,9 @@
 //!
 //! Two unitary circuits may satisfy:
 //!
-//!     U = exp(i * phi) V
+//! ```text
+//! U = exp(i * phi) V
+//! ```
 //!
 //! while having different matrix elements.
 //!

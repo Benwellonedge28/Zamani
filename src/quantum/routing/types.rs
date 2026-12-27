@@ -423,6 +423,79 @@ impl QubitInteraction {
 }
 
 // =============================================================================
+// Quantum operation to route
+// =============================================================================
+
+/// One gate to route, applied to logical qubits in semantic order.
+///
+/// Routing reads only the gate's identity and its logical operands. How the
+/// gate decomposes belongs to synthesis and hardware lowering.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct QuantumOperation {
+    gate: GateIdentity,
+    logical_operands: Vec<LogicalQubitId>,
+}
+
+impl QuantumOperation {
+    /// Creates an operation from its gate and logical operands.
+    #[must_use]
+    pub const fn new(gate: GateIdentity, logical_operands: Vec<LogicalQubitId>) -> Self {
+        Self {
+            gate,
+            logical_operands,
+        }
+    }
+
+    /// Returns the gate identity.
+    #[must_use]
+    pub const fn gate(&self) -> &GateIdentity {
+        &self.gate
+    }
+
+    /// Returns the gate's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.gate.name()
+    }
+
+    /// Returns the logical operands in semantic order.
+    #[must_use]
+    pub fn logical_operands(&self) -> &[LogicalQubitId] {
+        &self.logical_operands
+    }
+
+    /// Returns how many qubits the operation acts on.
+    #[must_use]
+    pub fn arity(&self) -> usize {
+        self.logical_operands.len()
+    }
+
+    /// Returns whether the operation acts on no qubits.
+    #[must_use]
+    pub fn is_zero_qubit(&self) -> bool {
+        self.logical_operands.is_empty()
+    }
+
+    /// Returns whether the operation acts on exactly one qubit.
+    #[must_use]
+    pub fn is_single_qubit(&self) -> bool {
+        self.logical_operands.len() == 1
+    }
+
+    /// Returns whether the operation acts on exactly two qubits.
+    #[must_use]
+    pub fn is_two_qubit(&self) -> bool {
+        self.logical_operands.len() == 2
+    }
+
+    /// Returns the operation as a routing interaction.
+    #[must_use]
+    pub fn interaction(&self) -> QubitInteraction {
+        QubitInteraction::from_slice(&self.logical_operands, self.gate.clone())
+    }
+}
+
+// =============================================================================
 // Gate identity
 // =============================================================================
 
@@ -1966,3 +2039,9 @@ mod tests {
         assert!(!VerificationLevel::Standard.is_strict());
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::routing::algorithms::RoutingAlgorithmCapabilities;
+
+/// Routing input, also reachable from `routing::types`.
+pub use super::result::RoutingInput;

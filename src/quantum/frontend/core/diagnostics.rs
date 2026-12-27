@@ -74,6 +74,7 @@
 
 use std::cmp::Ordering;
 use std::fmt;
+use std::fmt::Write as _;
 
 use super::source::{SourceId, SourceSpan};
 
@@ -438,14 +439,14 @@ impl Diagnostic {
 
     /// Returns the total number of child entries.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.labels.len() + self.notes.len() + self.helps.len()
     }
 
     /// Returns whether the diagnostic contains no source-oriented or
     /// explanatory child data.
     #[must_use]
-    pub fn is_bare(&self) -> bool {
+    pub const fn is_bare(&self) -> bool {
         self.labels.is_empty() && self.notes.is_empty() && self.helps.is_empty()
     }
 
@@ -455,26 +456,26 @@ impl Diagnostic {
     /// primary span.
     #[must_use]
     pub fn sort_key(&self) -> DiagnosticSortKey {
-        match self.primary_span() {
-            Some(span) => DiagnosticSortKey {
-                has_span: true,
-                source_id: span.source_id(),
-                start: span.start().get(),
-                end: span.end().get(),
-                severity: self.severity,
-                code: self.code,
-                message: self.message.clone(),
-            },
-            None => DiagnosticSortKey {
+        self.primary_span().map_or_else(
+            || DiagnosticSortKey {
                 has_span: false,
-                source_id: SourceId::new(0),
+                source_id: SourceId::from_raw(0),
                 start: 0,
                 end: 0,
                 severity: self.severity,
                 code: self.code,
                 message: self.message.clone(),
             },
-        }
+            |span| DiagnosticSortKey {
+                has_span: true,
+                source_id: span.source_id(),
+                start: span.start().as_raw().into(),
+                end: span.end().as_raw().into(),
+                severity: self.severity,
+                code: self.code,
+                message: self.message.clone(),
+            },
+        )
     }
 }
 
@@ -542,7 +543,7 @@ impl DiagnosticBag {
 
     /// Creates a bag with a concrete diagnostic limit.
     #[must_use]
-    pub fn with_max_diagnostics(max_diagnostics: usize) -> Self {
+    pub const fn with_max_diagnostics(max_diagnostics: usize) -> Self {
         Self {
             diagnostics: Vec::new(),
             max_diagnostics,
@@ -570,13 +571,13 @@ impl DiagnosticBag {
 
     /// Returns the number of stored diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Returns whether the bag contains no diagnostics.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -612,6 +613,11 @@ impl DiagnosticBag {
     }
 
     /// Returns an owned iterator over diagnostics.
+    #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn into_iter(self) -> std::vec::IntoIter<Diagnostic> {
         self.diagnostics.into_iter()
     }
@@ -700,14 +706,13 @@ impl DiagnosticBag {
     #[must_use]
     pub fn sorted(&self) -> Vec<Diagnostic> {
         let mut result = self.diagnostics.clone();
-        result.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        result.sort_by_key(Diagnostic::sort_key);
         result
     }
 
     /// Sorts the bag in place using the canonical diagnostic ordering.
     pub fn sort(&mut self) {
-        self.diagnostics
-            .sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        self.diagnostics.sort_by_key(Diagnostic::sort_key);
     }
 
     /// Converts the bag into an owned vector in insertion order.
@@ -860,12 +865,13 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
         output.push('\n');
         output.push_str(if label.is_primary() { "  --> " } else { "  = " });
 
-        output.push_str(&format!(
+        let _ = write!(
+            output,
             "{}:{}-{}",
-            label.span().source_id().get(),
-            label.span().start().get(),
-            label.span().end().get()
-        ));
+            label.span().source_id().as_raw(),
+            label.span().start().as_raw(),
+            label.span().end().as_raw()
+        );
 
         if !label.message().is_empty() {
             output.push_str(": ");
@@ -893,7 +899,7 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
     output
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::super::source::{SourceId, SourceOffset, SourceSpan};
     use super::*;

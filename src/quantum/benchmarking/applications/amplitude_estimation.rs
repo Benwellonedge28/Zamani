@@ -307,16 +307,11 @@ use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 use crate::quantum::ir::{
@@ -332,30 +327,25 @@ use crate::quantum::ir::{
 // =============================================================================
 
 /// Stable benchmark identifier.
-pub const AMPLITUDE_ESTIMATION_BENCHMARK_ID: &str =
-    "amplitude_estimation";
+pub const AMPLITUDE_ESTIMATION_BENCHMARK_ID: &str = "amplitude_estimation";
 
 /// Stable application identifier.
-pub const AMPLITUDE_ESTIMATION_APPLICATION_ID: &str =
-    "amplitude_estimation";
+pub const AMPLITUDE_ESTIMATION_APPLICATION_ID: &str = "amplitude_estimation";
 
 /// Generator implementation version.
-pub const AMPLITUDE_ESTIMATION_GENERATOR_VERSION: &str =
-    "1.0.0";
+pub const AMPLITUDE_ESTIMATION_GENERATOR_VERSION: &str = "1.0.0";
 
 /// Generator semantic/reproducibility revision.
 pub const AMPLITUDE_ESTIMATION_GENERATOR_REVISION: u32 = 1;
 
 /// Human-readable benchmark name.
-pub const AMPLITUDE_ESTIMATION_NAME: &str =
-    "Quantum Amplitude Estimation";
+pub const AMPLITUDE_ESTIMATION_NAME: &str = "Quantum Amplitude Estimation";
 
 /// Generator metadata schema version.
 pub const AMPLITUDE_ESTIMATION_SCHEMA_VERSION: u16 = 1;
 
 /// Canonical algorithm identifier.
-pub const AMPLITUDE_ESTIMATION_METHOD: &str =
-    "canonical_qae";
+pub const AMPLITUDE_ESTIMATION_METHOD: &str = "canonical_qae";
 
 // =============================================================================
 // Production resource limits
@@ -371,8 +361,7 @@ pub const MIN_EVALUATION_QUBITS: usize = 1;
 pub const MAX_EVALUATION_QUBITS: usize = 10;
 
 /// Maximum number of controlled-Grover applications.
-pub const MAX_CONTROLLED_GROVER_APPLICATIONS: usize =
-    (1usize << MAX_EVALUATION_QUBITS) - 1;
+pub const MAX_CONTROLLED_GROVER_APPLICATIONS: usize = (1usize << MAX_EVALUATION_QUBITS) - 1;
 
 /// Maximum encoded parameter length.
 pub const MAX_PARAMETER_VALUE_BYTES: usize = 128;
@@ -409,10 +398,7 @@ pub struct AmplitudeEstimationConfiguration {
 
 impl AmplitudeEstimationConfiguration {
     /// Creates a validated canonical-QAE configuration.
-    pub fn new(
-        evaluation_qubits: usize,
-        amplitude: f64,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(evaluation_qubits: usize, amplitude: f64) -> BenchmarkResult<Self> {
         let configuration = Self {
             evaluation_qubits,
             amplitude,
@@ -447,21 +433,16 @@ impl AmplitudeEstimationConfiguration {
             ));
         }
 
-        if self.amplitude <= MIN_AMPLITUDE
-            || self.amplitude >= MAX_AMPLITUDE
-        {
+        if self.amplitude <= MIN_AMPLITUDE || self.amplitude >= MAX_AMPLITUDE {
             return Err(invalid_configuration(
                 "amplitude",
                 "canonical QAE benchmark amplitude must be strictly between 0 and 1",
             ));
         }
 
-        let controlled_grover_applications =
-            self.controlled_grover_application_count()?;
+        let controlled_grover_applications = self.controlled_grover_application_count()?;
 
-        if controlled_grover_applications
-            > MAX_CONTROLLED_GROVER_APPLICATIONS
-        {
+        if controlled_grover_applications > MAX_CONTROLLED_GROVER_APPLICATIONS {
             return Err(invalid_configuration(
                 "problem_size",
                 "canonical QAE controlled-Grover workload exceeds the production resource limit",
@@ -470,10 +451,7 @@ impl AmplitudeEstimationConfiguration {
 
         let theta = self.state_preparation_angle();
 
-        if !theta.is_finite()
-            || theta <= 0.0
-            || theta >= std::f64::consts::PI
-        {
+        if !theta.is_finite() || theta <= 0.0 || theta >= std::f64::consts::PI {
             return Err(invalid_configuration(
                 "amplitude",
                 "state-preparation angle is outside the supported finite range",
@@ -528,21 +506,17 @@ impl AmplitudeEstimationConfiguration {
     /// `phi = asin(sqrt(a)) / pi`.
     #[must_use]
     pub fn ideal_phase_fraction(&self) -> f64 {
-        self.amplitude.sqrt().asin()
-            / std::f64::consts::PI
+        self.amplitude.sqrt().asin() / std::f64::consts::PI
     }
 
     /// Returns the nearest canonical phase-grid index.
     pub fn ideal_grid_index(&self) -> BenchmarkResult<usize> {
         let grid = self.phase_grid_size()?;
 
-        let raw =
-            (self.ideal_phase_fraction() * grid as f64).round();
+        let raw = (self.ideal_phase_fraction() * grid as f64).round();
 
         if !raw.is_finite() || raw < 0.0 {
-            return Err(numerical_overflow(
-                "QAE ideal phase-grid index",
-            ));
+            return Err(numerical_overflow("QAE ideal phase-grid index"));
         }
 
         let mut index = raw as usize;
@@ -559,17 +533,12 @@ impl AmplitudeEstimationConfiguration {
         let grid = self.phase_grid_size()?;
         let index = self.ideal_grid_index()?;
 
-        let phase =
-            std::f64::consts::PI * index as f64 / grid as f64;
+        let phase = std::f64::consts::PI * index as f64 / grid as f64;
 
         let amplitude = phase.sin().powi(2);
 
-        if !amplitude.is_finite()
-            || !(0.0..=1.0).contains(&amplitude)
-        {
-            return Err(numerical_overflow(
-                "QAE ideal grid amplitude",
-            ));
+        if !amplitude.is_finite() || !(0.0..=1.0).contains(&amplitude) {
+            return Err(numerical_overflow("QAE ideal grid amplitude"));
         }
 
         Ok(amplitude)
@@ -583,9 +552,7 @@ impl AmplitudeEstimationConfiguration {
         let error = (grid_amplitude - self.amplitude).abs();
 
         if !error.is_finite() {
-            return Err(numerical_overflow(
-                "QAE ideal grid amplitude error",
-            ));
+            return Err(numerical_overflow("QAE ideal grid amplitude error"));
         }
 
         Ok(error)
@@ -594,51 +561,29 @@ impl AmplitudeEstimationConfiguration {
     /// Returns the total number of controlled-Grover applications.
     ///
     /// `1 + 2 + ... + 2^(m-1) = 2^m - 1`.
-    pub fn controlled_grover_application_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
+    pub fn controlled_grover_application_count(&self) -> BenchmarkResult<usize> {
         self.phase_grid_size()?
             .checked_sub(1)
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE controlled-Grover application count",
-                )
-            })
+            .ok_or_else(|| numerical_overflow("QAE controlled-Grover application count"))
     }
 
     /// Returns the number of logical operations used by controlled-Q
     /// applications.
-    pub fn controlled_grover_gate_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
+    pub fn controlled_grover_gate_count(&self) -> BenchmarkResult<usize> {
         self.controlled_grover_application_count()?
             .checked_mul(5)
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE controlled-Grover gate count",
-                )
-            })
+            .ok_or_else(|| numerical_overflow("QAE controlled-Grover gate count"))
     }
 
     /// Returns the number of inverse-QFT controlled-phase operations.
-    pub fn inverse_qft_controlled_phase_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
+    pub fn inverse_qft_controlled_phase_count(&self) -> BenchmarkResult<usize> {
         self.evaluation_qubits
             .checked_mul(
                 self.evaluation_qubits
                     .checked_sub(1)
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "QAE inverse-QFT phase count",
-                        )
-                    })?,
+                    .ok_or_else(|| numerical_overflow("QAE inverse-QFT phase count"))?,
             )
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE inverse-QFT phase multiplication",
-                )
-            })
+            .ok_or_else(|| numerical_overflow("QAE inverse-QFT phase multiplication"))
             .map(|value| value / 2)
     }
 
@@ -648,25 +593,18 @@ impl AmplitudeEstimationConfiguration {
 
         let initial_a = 1usize;
 
-        let controlled_grover =
-            self.controlled_grover_gate_count()?;
+        let controlled_grover = self.controlled_grover_gate_count()?;
 
-        let inverse_qft_hadamards =
-            self.evaluation_qubits;
+        let inverse_qft_hadamards = self.evaluation_qubits;
 
-        let inverse_qft_controlled =
-            self.inverse_qft_controlled_phase_count()?;
+        let inverse_qft_controlled = self.inverse_qft_controlled_phase_count()?;
 
         let swaps = self.evaluation_qubits / 2;
 
         let measurements = if self.measure_objective {
             self.evaluation_qubits
                 .checked_add(1)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAE measurement count",
-                    )
-                })?
+                .ok_or_else(|| numerical_overflow("QAE measurement count"))?
         } else {
             self.evaluation_qubits
         };
@@ -678,39 +616,24 @@ impl AmplitudeEstimationConfiguration {
             .and_then(|v| v.checked_add(inverse_qft_controlled))
             .and_then(|v| v.checked_add(swaps))
             .and_then(|v| v.checked_add(measurements))
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE logical operation count",
-                )
-            })
+            .ok_or_else(|| numerical_overflow("QAE logical operation count"))
     }
 
     /// Returns the logical two-qubit gate count.
-    pub fn logical_two_qubit_gate_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
-        let controlled_grover =
-            self.controlled_grover_application_count()?
-                .checked_mul(2)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAE controlled-Grover two-qubit count",
-                    )
-                })?;
+    pub fn logical_two_qubit_gate_count(&self) -> BenchmarkResult<usize> {
+        let controlled_grover = self
+            .controlled_grover_application_count()?
+            .checked_mul(2)
+            .ok_or_else(|| numerical_overflow("QAE controlled-Grover two-qubit count"))?;
 
-        let inverse_qft =
-            self.inverse_qft_controlled_phase_count()?;
+        let inverse_qft = self.inverse_qft_controlled_phase_count()?;
 
         let swaps = self.evaluation_qubits / 2;
 
         controlled_grover
             .checked_add(inverse_qft)
             .and_then(|v| v.checked_add(swaps))
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE two-qubit gate count",
-                )
-            })
+            .ok_or_else(|| numerical_overflow("QAE two-qubit gate count"))
     }
 }
 
@@ -782,29 +705,18 @@ impl AmplitudeEstimationWorkloadDescription {
             total_qubits: configuration.total_qubits()?,
             objective_qubit: configuration.objective_qubit(),
             amplitude: configuration.amplitude,
-            state_preparation_angle:
-                configuration.state_preparation_angle(),
-            ideal_phase_fraction:
-                configuration.ideal_phase_fraction(),
-            phase_grid_size:
-                configuration.phase_grid_size()?,
-            ideal_grid_index:
-                configuration.ideal_grid_index()?,
-            ideal_grid_amplitude:
-                configuration.ideal_grid_amplitude()?,
-            ideal_grid_absolute_error:
-                configuration.ideal_grid_absolute_error()?,
-            controlled_grover_applications:
-                configuration.controlled_grover_application_count()?,
-            logical_operation_count:
-                configuration.logical_operation_count()?,
-            logical_two_qubit_gate_count:
-                configuration.logical_two_qubit_gate_count()?,
+            state_preparation_angle: configuration.state_preparation_angle(),
+            ideal_phase_fraction: configuration.ideal_phase_fraction(),
+            phase_grid_size: configuration.phase_grid_size()?,
+            ideal_grid_index: configuration.ideal_grid_index()?,
+            ideal_grid_amplitude: configuration.ideal_grid_amplitude()?,
+            ideal_grid_absolute_error: configuration.ideal_grid_absolute_error()?,
+            controlled_grover_applications: configuration.controlled_grover_application_count()?,
+            logical_operation_count: configuration.logical_operation_count()?,
+            logical_two_qubit_gate_count: configuration.logical_two_qubit_gate_count()?,
             measure_objective: configuration.measure_objective,
-            measurement_convention:
-                "phase_bits_0_to_m_minus_1_objective_bit_m",
-            phase_convention:
-                "canonical_qae_y=min(raw_y,2^m-raw_y)",
+            measurement_convention: "phase_bits_0_to_m_minus_1_objective_bit_m",
+            phase_convention: "canonical_qae_y=min(raw_y,2^m-raw_y)",
         })
     }
 }
@@ -824,32 +736,29 @@ pub struct AmplitudeEstimationBenchmarkGenerator {
 impl AmplitudeEstimationBenchmarkGenerator {
     /// Creates the canonical QAE generator.
     pub fn new() -> BenchmarkResult<Self> {
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                AMPLITUDE_ESTIMATION_BENCHMARK_ID,
-                AMPLITUDE_ESTIMATION_APPLICATION_ID,
-                AMPLITUDE_ESTIMATION_GENERATOR_VERSION,
-                "Production canonical Quantum Amplitude Estimation application benchmark generator",
-            )?
-            .with_capabilities([
-                ApplicationGeneratorCapability::GeneratesCircuit,
-                ApplicationGeneratorCapability::Deterministic,
-                ApplicationGeneratorCapability::Parameterized,
-                ApplicationGeneratorCapability::ScalableProblemSize,
-                ApplicationGeneratorCapability::ExactSmallInstanceReference,
-                ApplicationGeneratorCapability::ClassicallyVerifiable,
-                ApplicationGeneratorCapability::ResourceEstimation,
-                ApplicationGeneratorCapability::HardwareExecutable,
-            ]);
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            AMPLITUDE_ESTIMATION_BENCHMARK_ID,
+            AMPLITUDE_ESTIMATION_APPLICATION_ID,
+            AMPLITUDE_ESTIMATION_GENERATOR_VERSION,
+            "Production canonical Quantum Amplitude Estimation application benchmark generator",
+        )?
+        .with_capabilities([
+            ApplicationGeneratorCapability::GeneratesCircuit,
+            ApplicationGeneratorCapability::Deterministic,
+            ApplicationGeneratorCapability::Parameterized,
+            ApplicationGeneratorCapability::ScalableProblemSize,
+            ApplicationGeneratorCapability::ExactSmallInstanceReference,
+            ApplicationGeneratorCapability::ClassicallyVerifiable,
+            ApplicationGeneratorCapability::ResourceEstimation,
+            ApplicationGeneratorCapability::HardwareExecutable,
+        ]);
 
         Ok(Self { descriptor })
     }
 
     /// Returns the generator descriptor.
     #[must_use]
-    pub fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    pub fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -869,39 +778,27 @@ impl AmplitudeEstimationBenchmarkGenerator {
     pub fn configuration_from_request(
         &self,
         request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<
-        AmplitudeEstimationConfiguration,
-    > {
+    ) -> BenchmarkResult<AmplitudeEstimationConfiguration> {
         request.validate()?;
 
-        if request.application_id()
-            != AMPLITUDE_ESTIMATION_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first: "request.application_id".to_owned(),
-                    second:
-                        "amplitude_estimation.application_id"
-                            .to_owned(),
-                    reason:
-                        "amplitude estimation generator requires application_id `amplitude_estimation`"
-                            .to_owned(),
-                },
-            );
+        if request.application_id() != AMPLITUDE_ESTIMATION_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "amplitude_estimation.application_id".to_owned(),
+                reason:
+                    "amplitude estimation generator requires application_id `amplitude_estimation`"
+                        .to_owned(),
+            });
         }
 
-        if request.problem_size()
-            < MIN_EVALUATION_QUBITS
-        {
+        if request.problem_size() < MIN_EVALUATION_QUBITS {
             return Err(invalid_configuration(
                 "problem_size",
                 "amplitude estimation requires at least one evaluation qubit",
             ));
         }
 
-        if request.problem_size()
-            > MAX_EVALUATION_QUBITS
-        {
+        if request.problem_size() > MAX_EVALUATION_QUBITS {
             return Err(invalid_configuration(
                 "problem_size",
                 "amplitude estimation exceeds the production evaluation-qubit limit",
@@ -909,14 +806,11 @@ impl AmplitudeEstimationBenchmarkGenerator {
         }
 
         let mut amplitude: Option<f64> = None;
-        let mut measure_objective: Option<bool> =
-            None;
+        let mut measure_objective: Option<bool> = None;
         let mut method: Option<String> = None;
 
         for parameter in request.parameters() {
-            if parameter.value().len()
-                > MAX_PARAMETER_VALUE_BYTES
-            {
+            if parameter.value().len() > MAX_PARAMETER_VALUE_BYTES {
                 return Err(invalid_configuration(
                     "application_parameter",
                     "amplitude estimation parameter value is too large",
@@ -932,15 +826,12 @@ impl AmplitudeEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    let parsed =
-                        parameter.value().parse::<f64>().map_err(
-                            |_| {
-                                invalid_configuration(
-                                    "amplitude",
-                                    "amplitude must be a finite floating-point value",
-                                )
-                            },
-                        )?;
+                    let parsed = parameter.value().parse::<f64>().map_err(|_| {
+                        invalid_configuration(
+                            "amplitude",
+                            "amplitude must be a finite floating-point value",
+                        )
+                    })?;
 
                     if !parsed.is_finite() {
                         return Err(invalid_configuration(
@@ -960,12 +851,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    measure_objective = Some(
-                        parse_bool(
-                            parameter.value(),
-                            "measure_objective",
-                        )?,
-                    );
+                    measure_objective = Some(parse_bool(parameter.value(), "measure_objective")?);
                 }
 
                 "method" => {
@@ -976,17 +862,14 @@ impl AmplitudeEstimationBenchmarkGenerator {
                         ));
                     }
 
-                    if parameter.value()
-                        != AMPLITUDE_ESTIMATION_METHOD
-                    {
+                    if parameter.value() != AMPLITUDE_ESTIMATION_METHOD {
                         return Err(invalid_configuration(
                             "method",
                             "only `canonical_qae` is implemented by this generator",
                         ));
                     }
 
-                    method =
-                        Some(parameter.value().to_owned());
+                    method = Some(parameter.value().to_owned());
                 }
 
                 _ => {
@@ -998,13 +881,11 @@ impl AmplitudeEstimationBenchmarkGenerator {
             }
         }
 
-        let configuration =
-            AmplitudeEstimationConfiguration {
-                evaluation_qubits: request.problem_size(),
-                amplitude: amplitude.unwrap_or(0.25),
-                measure_objective:
-                    measure_objective.unwrap_or(true),
-            };
+        let configuration = AmplitudeEstimationConfiguration {
+            evaluation_qubits: request.problem_size(),
+            amplitude: amplitude.unwrap_or(0.25),
+            measure_objective: measure_objective.unwrap_or(true),
+        };
 
         let _ = method;
 
@@ -1017,15 +898,10 @@ impl AmplitudeEstimationBenchmarkGenerator {
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<
-        AmplitudeEstimationWorkloadDescription,
-    > {
-        let configuration =
-            self.configuration_from_request(request)?;
+    ) -> BenchmarkResult<AmplitudeEstimationWorkloadDescription> {
+        let configuration = self.configuration_from_request(request)?;
 
-        AmplitudeEstimationWorkloadDescription::from_configuration(
-            configuration,
-        )
+        AmplitudeEstimationWorkloadDescription::from_configuration(configuration)
     }
 
     /// Generates the complete canonical-QAE Quantum IR circuit.
@@ -1033,28 +909,19 @@ impl AmplitudeEstimationBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
-        let configuration =
-            self.configuration_from_request(request)?;
+        let configuration = self.configuration_from_request(request)?;
 
         let description =
-            AmplitudeEstimationWorkloadDescription::from_configuration(
-                configuration,
-            )?;
+            AmplitudeEstimationWorkloadDescription::from_configuration(configuration)?;
 
-        let total_qubits =
-            configuration.total_qubits()?;
+        let total_qubits = configuration.total_qubits()?;
 
-        let mut circuit =
-            QuantumCircuit::new(
-                total_qubits,
-                total_qubits,
+        let mut circuit = QuantumCircuit::new(total_qubits, total_qubits).map_err(|error| {
+            circuit_error(
+                "unable to construct amplitude-estimation Quantum IR circuit",
+                error,
             )
-            .map_err(|error| {
-                circuit_error(
-                    "unable to construct amplitude-estimation Quantum IR circuit",
-                    error,
-                )
-            })?;
+        })?;
 
         circuit
             .set_name(Some(format!(
@@ -1062,16 +929,12 @@ impl AmplitudeEstimationBenchmarkGenerator {
                 request.instance_id().as_str()
             )))
             .map_err(|error| {
-                circuit_error(
-                    "unable to assign amplitude-estimation circuit name",
-                    error,
-                )
+                circuit_error("unable to assign amplitude-estimation circuit name", error)
             })?;
 
         circuit
             .set_source(Some(
-                "zamani.quantum.benchmarking.applications.amplitude_estimation"
-                    .to_owned(),
+                "zamani.quantum.benchmarking.applications.amplitude_estimation".to_owned(),
             ))
             .map_err(|error| {
                 circuit_error(
@@ -1107,10 +970,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
 
         for phase_qubit in 0..configuration.evaluation_qubits {
             circuit
-                .push(single_qubit_gate(
-                    GateKind::H,
-                    phase_qubit,
-                )?)
+                .push(single_qubit_gate(GateKind::H, phase_qubit)?)
                 .map_err(|error| {
                     circuit_error(
                         "unable to append amplitude-estimation phase-register Hadamard",
@@ -1124,13 +984,9 @@ impl AmplitudeEstimationBenchmarkGenerator {
         // =====================================================================
 
         for phase_qubit in 0..configuration.evaluation_qubits {
-            let repetitions = 1usize
-                .checked_shl(phase_qubit as u32)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "amplitude-estimation controlled-Grover power",
-                    )
-                })?;
+            let repetitions = 1usize.checked_shl(phase_qubit as u32).ok_or_else(|| {
+                numerical_overflow("amplitude-estimation controlled-Grover power")
+            })?;
 
             for _ in 0..repetitions {
                 append_controlled_grover(
@@ -1146,10 +1002,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
         // Inverse QFT on the phase register
         // =====================================================================
 
-        append_inverse_qft(
-            &mut circuit,
-            configuration.evaluation_qubits,
-        )?;
+        append_inverse_qft(&mut circuit, configuration.evaluation_qubits)?;
 
         // =====================================================================
         // Measurements
@@ -1163,14 +1016,9 @@ impl AmplitudeEstimationBenchmarkGenerator {
         // diagnostics possible without changing the canonical phase-register
         // interpretation.
 
-        for phase_qubit in
-            0..configuration.evaluation_qubits
-        {
+        for phase_qubit in 0..configuration.evaluation_qubits {
             circuit
-                .push(measurement_gate(
-                    phase_qubit,
-                    phase_qubit,
-                )?)
+                .push(measurement_gate(phase_qubit, phase_qubit)?)
                 .map_err(|error| {
                     circuit_error(
                         "unable to append amplitude-estimation phase measurement",
@@ -1202,14 +1050,12 @@ impl AmplitudeEstimationBenchmarkGenerator {
         // Final IR validation
         // =====================================================================
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                circuit_error(
-                    "generated amplitude-estimation circuit failed final validation",
-                    error,
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            circuit_error(
+                "generated amplitude-estimation circuit failed final validation",
+                error,
+            )
+        })?;
 
         Ok(circuit)
     }
@@ -1219,42 +1065,35 @@ impl AmplitudeEstimationBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let configuration =
-            self.configuration_from_request(request)?;
+        let configuration = self.configuration_from_request(request)?;
 
         let description =
-            AmplitudeEstimationWorkloadDescription::from_configuration(
-                configuration,
-            )?;
+            AmplitudeEstimationWorkloadDescription::from_configuration(configuration)?;
 
-        let circuit =
-            self.generate_circuit(request)?;
+        let circuit = self.generate_circuit(request)?;
 
         let circuit_workload =
-            CircuitWorkload::from_circuit(
-                circuit,
-                request.instance_id().clone(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create amplitude-estimation circuit workload",
-                    error,
-                )
-            })?;
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone()).map_err(
+                |error| {
+                    workload_error(
+                        "unable to create amplitude-estimation circuit workload",
+                        error,
+                    )
+                },
+            )?;
 
-        let mut workload =
-            ApplicationWorkload::new(
-                AMPLITUDE_ESTIMATION_APPLICATION_ID,
-                request.instance_id().clone(),
-                request.problem_size(),
+        let mut workload = ApplicationWorkload::new(
+            AMPLITUDE_ESTIMATION_APPLICATION_ID,
+            request.instance_id().clone(),
+            request.problem_size(),
+        )
+        .map_err(|error| {
+            workload_error(
+                "unable to create amplitude-estimation application workload",
+                error,
             )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create amplitude-estimation application workload",
-                    error,
-                )
-            })?
-            .with_circuit(circuit_workload);
+        })?
+        .with_circuit(circuit_workload);
 
         // =====================================================================
         // Stable semantic metadata
@@ -1266,11 +1105,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
             AMPLITUDE_ESTIMATION_APPLICATION_ID,
         )?;
 
-        add_parameter(
-            &mut workload,
-            "method",
-            AMPLITUDE_ESTIMATION_METHOD,
-        )?;
+        add_parameter(&mut workload, "method", AMPLITUDE_ESTIMATION_METHOD)?;
 
         add_parameter(
             &mut workload,
@@ -1287,8 +1122,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "generator_revision",
-            &AMPLITUDE_ESTIMATION_GENERATOR_REVISION
-                .to_string(),
+            &AMPLITUDE_ESTIMATION_GENERATOR_REVISION.to_string(),
         )?;
 
         add_parameter(
@@ -1318,19 +1152,13 @@ impl AmplitudeEstimationBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "state_preparation_angle",
-            &format!(
-                "{:.17}",
-                description.state_preparation_angle
-            ),
+            &format!("{:.17}", description.state_preparation_angle),
         )?;
 
         add_parameter(
             &mut workload,
             "ideal_phase_fraction",
-            &format!(
-                "{:.17}",
-                description.ideal_phase_fraction
-            ),
+            &format!("{:.17}", description.ideal_phase_fraction),
         )?;
 
         add_parameter(
@@ -1348,43 +1176,31 @@ impl AmplitudeEstimationBenchmarkGenerator {
         add_parameter(
             &mut workload,
             "ideal_grid_amplitude",
-            &format!(
-                "{:.17}",
-                description.ideal_grid_amplitude
-            ),
+            &format!("{:.17}", description.ideal_grid_amplitude),
         )?;
 
         add_parameter(
             &mut workload,
             "ideal_grid_absolute_error",
-            &format!(
-                "{:.17}",
-                description.ideal_grid_absolute_error
-            ),
+            &format!("{:.17}", description.ideal_grid_absolute_error),
         )?;
 
         add_parameter(
             &mut workload,
             "controlled_grover_applications",
-            &description
-                .controlled_grover_applications
-                .to_string(),
+            &description.controlled_grover_applications.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "logical_operation_count",
-            &description
-                .logical_operation_count
-                .to_string(),
+            &description.logical_operation_count.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "logical_two_qubit_gate_count",
-            &description
-                .logical_two_qubit_gate_count
-                .to_string(),
+            &description.logical_two_qubit_gate_count.to_string(),
         )?;
 
         add_parameter(
@@ -1415,29 +1231,13 @@ impl AmplitudeEstimationBenchmarkGenerator {
             "ry_2_asin_sqrt_amplitude",
         )?;
 
-        add_parameter(
-            &mut workload,
-            "good_state",
-            "computational_basis_1",
-        )?;
+        add_parameter(&mut workload, "good_state", "computational_basis_1")?;
 
-        add_parameter(
-            &mut workload,
-            "grover_operator",
-            "-A_S0_A_dagger_Sf",
-        )?;
+        add_parameter(&mut workload, "grover_operator", "-A_S0_A_dagger_Sf")?;
 
-        add_parameter(
-            &mut workload,
-            "s0_reflection",
-            "Z_objective",
-        )?;
+        add_parameter(&mut workload, "s0_reflection", "Z_objective")?;
 
-        add_parameter(
-            &mut workload,
-            "good_state_reflection",
-            "Z_objective",
-        )?;
+        add_parameter(&mut workload, "good_state_reflection", "Z_objective")?;
 
         add_parameter(
             &mut workload,
@@ -1445,11 +1245,7 @@ impl AmplitudeEstimationBenchmarkGenerator {
             "CRY_CZ_CRY_inverse_CZ_Z_control",
         )?;
 
-        add_parameter(
-            &mut workload,
-            "phase_grid_formula",
-            "sin2_pi_y_over_2_to_m",
-        )?;
+        add_parameter(&mut workload, "phase_grid_formula", "sin2_pi_y_over_2_to_m")?;
 
         add_parameter(
             &mut workload,
@@ -1461,39 +1257,25 @@ impl AmplitudeEstimationBenchmarkGenerator {
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for AmplitudeEstimationBenchmarkGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for AmplitudeEstimationBenchmarkGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if request.application_id()
-            != AMPLITUDE_ESTIMATION_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first: "request.application_id".to_owned(),
-                    second:
-                        "amplitude_estimation.application_id"
-                            .to_owned(),
-                    reason:
-                        "amplitude estimation generator requires application_id `amplitude_estimation`"
-                            .to_owned(),
-                },
-            );
+        if request.application_id() != AMPLITUDE_ESTIMATION_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "amplitude_estimation.application_id".to_owned(),
+                reason:
+                    "amplitude estimation generator requires application_id `amplitude_estimation`"
+                        .to_owned(),
+            });
         }
 
-        let _ =
-            self.configuration_from_request(request)?;
+        let _ = self.configuration_from_request(request)?;
 
         Ok(())
     }
@@ -1576,17 +1358,8 @@ fn append_controlled_grover(
 
     // Controlled S0.
     circuit
-        .push(two_qubit_gate(
-            GateKind::CZ,
-            control,
-            objective,
-        )?)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append controlled S0 reflection",
-                error,
-            )
-        })?;
+        .push(two_qubit_gate(GateKind::CZ, control, objective)?)
+        .map_err(|error| circuit_error("unable to append controlled S0 reflection", error))?;
 
     // Controlled A†.
     circuit
@@ -1605,24 +1378,14 @@ fn append_controlled_grover(
 
     // Controlled Sf.
     circuit
-        .push(two_qubit_gate(
-            GateKind::CZ,
-            control,
-            objective,
-        )?)
+        .push(two_qubit_gate(GateKind::CZ, control, objective)?)
         .map_err(|error| {
-            circuit_error(
-                "unable to append controlled good-state reflection",
-                error,
-            )
+            circuit_error("unable to append controlled good-state reflection", error)
         })?;
 
     // Canonical minus sign in Q.
     circuit
-        .push(single_qubit_gate(
-            GateKind::Z,
-            control,
-        )?)
+        .push(single_qubit_gate(GateKind::Z, control)?)
         .map_err(|error| {
             circuit_error(
                 "unable to append controlled-Grover global-phase correction",
@@ -1648,10 +1411,7 @@ fn append_controlled_grover(
 /// 4. apply Hadamards.
 ///
 /// The phase register is independent of the objective qubit.
-fn append_inverse_qft(
-    circuit: &mut QuantumCircuit,
-    qubits: usize,
-) -> BenchmarkResult<()> {
+fn append_inverse_qft(circuit: &mut QuantumCircuit, qubits: usize) -> BenchmarkResult<()> {
     if qubits == 0 {
         return Err(invalid_configuration(
             "qae",
@@ -1666,20 +1426,11 @@ fn append_inverse_qft(
         for control in (0..target).rev() {
             let distance = target
                 .checked_sub(control)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAE inverse-QFT qubit distance",
-                    )
-                })?;
+                .ok_or_else(|| numerical_overflow("QAE inverse-QFT qubit distance"))?;
 
-            let angle =
-                phase_angle(distance)?
-                    .checked_neg()
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "QAE inverse-QFT phase angle",
-                        )
-                    })?;
+            let angle = phase_angle(distance)?
+                .checked_neg()
+                .ok_or_else(|| numerical_overflow("QAE inverse-QFT phase angle"))?;
 
             circuit
                 .push(parameterized_two_qubit_gate(
@@ -1689,43 +1440,25 @@ fn append_inverse_qft(
                     angle,
                 )?)
                 .map_err(|error| {
-                    circuit_error(
-                        "unable to append QAE inverse-QFT controlled phase",
-                        error,
-                    )
+                    circuit_error("unable to append QAE inverse-QFT controlled phase", error)
                 })?;
         }
 
         circuit
-            .push(single_qubit_gate(
-                GateKind::H,
-                target,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append QAE inverse-QFT Hadamard",
-                    error,
-                )
-            })?;
+            .push(single_qubit_gate(GateKind::H, target)?)
+            .map_err(|error| circuit_error("unable to append QAE inverse-QFT Hadamard", error))?;
     }
 
     Ok(())
 }
 
 /// Appends the QFT bit-reversal permutation.
-fn append_bit_reversal_swaps(
-    circuit: &mut QuantumCircuit,
-    qubits: usize,
-) -> BenchmarkResult<()> {
+fn append_bit_reversal_swaps(circuit: &mut QuantumCircuit, qubits: usize) -> BenchmarkResult<()> {
     for index in 0..(qubits / 2) {
         let opposite = qubits
             .checked_sub(1)
             .and_then(|value| value.checked_sub(index))
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAE inverse-QFT bit-reversal index",
-                )
-            })?;
+            .ok_or_else(|| numerical_overflow("QAE inverse-QFT bit-reversal index"))?;
 
         if index == opposite {
             return Err(invalid_configuration(
@@ -1735,17 +1468,8 @@ fn append_bit_reversal_swaps(
         }
 
         circuit
-            .push(two_qubit_gate(
-                GateKind::SWAP,
-                index,
-                opposite,
-            )?)
-            .map_err(|error| {
-                circuit_error(
-                    "unable to append QAE inverse-QFT SWAP",
-                    error,
-                )
-            })?;
+            .push(two_qubit_gate(GateKind::SWAP, index, opposite)?)
+            .map_err(|error| circuit_error("unable to append QAE inverse-QFT SWAP", error))?;
     }
 
     Ok(())
@@ -1756,9 +1480,7 @@ fn append_bit_reversal_swaps(
 /// ```text
 /// theta = pi / 2^distance
 /// ```
-fn phase_angle(
-    distance: usize,
-) -> BenchmarkResult<f64> {
+fn phase_angle(distance: usize) -> BenchmarkResult<f64> {
     if distance == 0 {
         return Err(invalid_configuration(
             "qae",
@@ -1773,16 +1495,12 @@ fn phase_angle(
         ));
     }
 
-    let denominator =
-        2f64.powi(distance as i32);
+    let denominator = 2f64.powi(distance as i32);
 
-    let angle =
-        std::f64::consts::PI / denominator;
+    let angle = std::f64::consts::PI / denominator;
 
     if !angle.is_finite() || angle <= 0.0 {
-        return Err(numerical_overflow(
-            "QAE inverse-QFT phase angle",
-        ));
+        return Err(numerical_overflow("QAE inverse-QFT phase angle"));
     }
 
     Ok(angle)
@@ -1793,23 +1511,9 @@ fn phase_angle(
 // =============================================================================
 
 /// Creates an unparameterized single-qubit gate.
-fn single_qubit_gate(
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<Gate> {
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
-        invalid_workload(
-            "generated invalid QAE single-qubit gate",
-            error,
-        )
-    })
+fn single_qubit_gate(kind: GateKind, qubit: usize) -> BenchmarkResult<Gate> {
+    Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None)
+        .map_err(|error| invalid_workload("generated invalid QAE single-qubit gate", error))
 }
 
 /// Creates a parameterized single-qubit gate.
@@ -1825,23 +1529,10 @@ fn parameterized_single_qubit_gate(
         ));
     }
 
-    let parameter =
-        Parameter::constant(value)
-            .map_err(|error| {
-                invalid_workload(
-                    "generated invalid QAE single-qubit parameter",
-                    error,
-                )
-            })?;
+    let parameter = Parameter::constant(value)
+        .map_err(|error| invalid_workload("generated invalid QAE single-qubit parameter", error))?;
 
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        vec![parameter],
-        None,
-        None,
-    )
-    .map_err(|error| {
+    Gate::new(kind, vec![QubitId::new(qubit)], vec![parameter], None, None).map_err(|error| {
         invalid_workload(
             "generated invalid QAE parameterized single-qubit gate",
             error,
@@ -1870,39 +1561,21 @@ fn parameterized_two_qubit_gate(
         ));
     }
 
-    let parameter =
-        Parameter::constant(value)
-            .map_err(|error| {
-                invalid_workload(
-                    "generated invalid QAE two-qubit parameter",
-                    error,
-                )
-            })?;
+    let parameter = Parameter::constant(value)
+        .map_err(|error| invalid_workload("generated invalid QAE two-qubit parameter", error))?;
 
     Gate::new(
         kind,
-        vec![
-            QubitId::new(first),
-            QubitId::new(second),
-        ],
+        vec![QubitId::new(first), QubitId::new(second)],
         vec![parameter],
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "generated invalid QAE parameterized two-qubit gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("generated invalid QAE parameterized two-qubit gate", error))
 }
 
 /// Creates an unparameterized two-qubit gate.
-fn two_qubit_gate(
-    kind: GateKind,
-    first: usize,
-    second: usize,
-) -> BenchmarkResult<Gate> {
+fn two_qubit_gate(kind: GateKind, first: usize, second: usize) -> BenchmarkResult<Gate> {
     if first == second {
         return Err(invalid_configuration(
             "qae",
@@ -1912,27 +1585,16 @@ fn two_qubit_gate(
 
     Gate::new(
         kind,
-        vec![
-            QubitId::new(first),
-            QubitId::new(second),
-        ],
+        vec![QubitId::new(first), QubitId::new(second)],
         Vec::new(),
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "generated invalid QAE two-qubit gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("generated invalid QAE two-qubit gate", error))
 }
 
 /// Creates a computational-basis measurement gate.
-fn measurement_gate(
-    qubit: usize,
-    classical_bit: usize,
-) -> BenchmarkResult<Gate> {
+fn measurement_gate(qubit: usize, classical_bit: usize) -> BenchmarkResult<Gate> {
     Gate::new(
         GateKind::Measure,
         vec![QubitId::new(qubit)],
@@ -1943,12 +1605,7 @@ fn measurement_gate(
             ClassicalBitId::new(classical_bit),
         )),
     )
-    .map_err(|error| {
-        invalid_workload(
-            "generated invalid QAE measurement gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("generated invalid QAE measurement gate", error))
 }
 
 // =============================================================================
@@ -1961,23 +1618,12 @@ fn add_parameter(
     name: &str,
     value: &str,
 ) -> BenchmarkResult<()> {
-    let parameter =
-        ApplicationParameter::new(name, value)
-            .map_err(|error| {
-                workload_error(
-                    "unable to encode QAE application metadata",
-                    error,
-                )
-            })?;
+    let parameter = ApplicationParameter::new(name, value)
+        .map_err(|error| workload_error("unable to encode QAE application metadata", error))?;
 
     workload
         .add_parameter(parameter)
-        .map_err(|error| {
-            workload_error(
-                "unable to attach QAE application metadata",
-                error,
-            )
-        })
+        .map_err(|error| workload_error("unable to attach QAE application metadata", error))
 }
 
 // =============================================================================
@@ -1985,10 +1631,7 @@ fn add_parameter(
 // =============================================================================
 
 /// Parses the intentionally strict benchmark boolean syntax.
-fn parse_bool(
-    value: &str,
-    field: &'static str,
-) -> BenchmarkResult<bool> {
+fn parse_bool(value: &str, field: &'static str) -> BenchmarkResult<bool> {
     match value {
         "true" => Ok(true),
         "false" => Ok(false),
@@ -2004,10 +1647,7 @@ fn parse_bool(
 // =============================================================================
 
 /// Creates a canonical invalid-configuration error.
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -2015,48 +1655,31 @@ fn invalid_configuration(
 }
 
 /// Converts a workload error into the benchmark error boundary.
-fn workload_error(
-    reason: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            AMPLITUDE_ESTIMATION_APPLICATION_ID
-                .to_owned(),
+        workload: AMPLITUDE_ESTIMATION_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
     }
 }
 
 /// Converts a generated-IR error into the benchmark boundary.
-fn invalid_workload(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            AMPLITUDE_ESTIMATION_APPLICATION_ID
-                .to_owned(),
+        workload: AMPLITUDE_ESTIMATION_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
     }
 }
 
 /// Converts a circuit construction/validation error.
-fn circuit_error(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn circuit_error(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            AMPLITUDE_ESTIMATION_APPLICATION_ID
-                .to_owned(),
+        workload: AMPLITUDE_ESTIMATION_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
     }
 }
 
 /// Creates a canonical numerical-overflow error.
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
         operation: operation.to_owned(),
         value: None,
@@ -2071,24 +1694,17 @@ fn numerical_overflow(
 mod tests {
     use super::*;
 
-    use super::super::super::core::workload::{
-        WorkloadId,
-    };
+    use super::super::super::core::workload::WorkloadId;
 
-    fn request(
-        problem_size: usize,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             AMPLITUDE_ESTIMATION_APPLICATION_ID,
-            WorkloadId::new("instance_0")
-                .expect("test workload ID must be valid"),
+            WorkloadId::new("instance_0").expect("test workload ID must be valid"),
             problem_size,
             42,
         )
         .expect("test request must be valid")
-        .with_generator_revision(
-            AMPLITUDE_ESTIMATION_GENERATOR_REVISION,
-        )
+        .with_generator_revision(AMPLITUDE_ESTIMATION_GENERATOR_REVISION)
     }
 
     fn request_with_parameters(
@@ -2100,17 +1716,9 @@ mod tests {
         for (name, value) in parameters {
             request = request
                 .with_parameter(
-                    ApplicationParameter::new(
-                        name,
-                        value,
-                    )
-                    .expect(
-                        "test parameter must be valid",
-                    ),
+                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
                 )
-                .expect(
-                    "test parameter must be accepted",
-                );
+                .expect("test parameter must be accepted");
         }
 
         request
@@ -2118,111 +1726,54 @@ mod tests {
 
     #[test]
     fn default_configuration_is_valid() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let configuration =
-            generator
-                .configuration_from_request(
-                    &request(3),
-                )
-                .expect("configuration");
+        let configuration = generator
+            .configuration_from_request(&request(3))
+            .expect("configuration");
 
-        assert_eq!(
-            configuration.evaluation_qubits,
-            3
-        );
+        assert_eq!(configuration.evaluation_qubits, 3);
 
-        assert_eq!(
-            configuration.amplitude,
-            0.25
-        );
+        assert_eq!(configuration.amplitude, 0.25);
 
         assert!(configuration.measure_objective);
     }
 
     #[test]
     fn state_preparation_angle_matches_known_amplitude() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(4, 0.25).expect("configuration");
 
-        let expected =
-            std::f64::consts::PI / 3.0;
+        let expected = std::f64::consts::PI / 3.0;
 
-        assert!(
-            (configuration.state_preparation_angle()
-                - expected)
-                .abs()
-                < 1.0e-14
-        );
+        assert!((configuration.state_preparation_angle() - expected).abs() < 1.0e-14);
     }
 
     #[test]
     fn phase_fraction_matches_known_amplitude() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(4, 0.25).expect("configuration");
 
         let expected = 1.0 / 6.0;
 
-        assert!(
-            (configuration.ideal_phase_fraction()
-                - expected)
-                .abs()
-                < 1.0e-14
-        );
+        assert!((configuration.ideal_phase_fraction() - expected).abs() < 1.0e-14);
     }
 
     #[test]
     fn grid_size_is_power_of_two() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                8,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(8, 0.25).expect("configuration");
 
-        assert_eq!(
-            configuration
-                .phase_grid_size()
-                .expect("grid"),
-            256
-        );
+        assert_eq!(configuration.phase_grid_size().expect("grid"), 256);
     }
 
     #[test]
     fn grid_index_uses_canonical_conjugate_phase() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                8,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(8, 0.25).expect("configuration");
 
-        assert_eq!(
-            configuration
-                .ideal_grid_index()
-                .expect("index"),
-            43
-        );
+        assert_eq!(configuration.ideal_grid_index().expect("index"), 43);
     }
 
     #[test]
     fn controlled_grover_count_is_two_to_m_minus_one() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                5,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(5, 0.25).expect("configuration");
 
         assert_eq!(
             configuration
@@ -2234,311 +1785,172 @@ mod tests {
 
     #[test]
     fn zero_amplitude_is_rejected() {
-        let result =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                0.0,
-            );
+        let result = AmplitudeEstimationConfiguration::new(4, 0.0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn unit_amplitude_is_rejected() {
-        let result =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                1.0,
-            );
+        let result = AmplitudeEstimationConfiguration::new(4, 1.0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn non_finite_amplitude_is_rejected() {
-        let result =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                f64::NAN,
-            );
+        let result = AmplitudeEstimationConfiguration::new(4, f64::NAN);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn excessive_precision_is_rejected() {
-        let result =
-            AmplitudeEstimationConfiguration::new(
-                MAX_EVALUATION_QUBITS + 1,
-                0.25,
-            );
+        let result = AmplitudeEstimationConfiguration::new(MAX_EVALUATION_QUBITS + 1, 0.25);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn unknown_parameter_is_rejected() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[("unknown", "value")],
-            );
+        let request = request_with_parameters(4, &[("unknown", "value")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn duplicate_amplitude_is_rejected() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[
-                    ("amplitude", "0.25"),
-                    ("amplitude", "0.5"),
-                ],
-            );
+        let request = request_with_parameters(4, &[("amplitude", "0.25"), ("amplitude", "0.5")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn invalid_method_is_rejected() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[("method", "iterative")],
-            );
+        let request = request_with_parameters(4, &[("method", "iterative")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn circuit_generation_succeeds_for_small_instance() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let circuit =
-            generator
-                .generate_circuit(&request(2))
-                .expect("QAE circuit");
+        let circuit = generator
+            .generate_circuit(&request(2))
+            .expect("QAE circuit");
 
-        circuit
-            .validate()
-            .expect("generated circuit must validate");
+        circuit.validate().expect("generated circuit must validate");
     }
 
     #[test]
     fn circuit_has_expected_total_qubits() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let circuit =
-            generator
-                .generate_circuit(&request(3))
-                .expect("QAE circuit");
+        let circuit = generator
+            .generate_circuit(&request(3))
+            .expect("QAE circuit");
 
-        assert_eq!(
-            circuit.qubit_count(),
-            4
-        );
+        assert_eq!(circuit.qubit_count(), 4);
     }
 
     #[test]
     fn workload_generation_succeeds() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let workload =
-            generator
-                .generate_application_workload(
-                    &request(3),
-                )
-                .expect("QAE workload");
+        let workload = generator
+            .generate_application_workload(&request(3))
+            .expect("QAE workload");
 
         assert_eq!(
             workload.application_id(),
             AMPLITUDE_ESTIMATION_APPLICATION_ID
         );
 
-        assert_eq!(
-            workload.problem_size(),
-            3
-        );
+        assert_eq!(workload.problem_size(), 3);
     }
 
     #[test]
     fn custom_amplitude_is_preserved_in_workload() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                4,
-                &[("amplitude", "0.37")],
-            );
+        let request = request_with_parameters(4, &[("amplitude", "0.37")]);
 
-        let description =
-            generator
-                .describe(&request)
-                .expect("description");
+        let description = generator.describe(&request).expect("description");
 
-        assert!(
-            (description.amplitude - 0.37).abs()
-                < 1.0e-15
-        );
+        assert!((description.amplitude - 0.37).abs() < 1.0e-15);
     }
 
     #[test]
-    fn_objective_measurement_can_be_disabled() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+    fn objective_measurement_can_be_disabled() {
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                3,
-                &[("measure_objective", "false")],
-            );
+        let request = request_with_parameters(3, &[("measure_objective", "false")]);
 
-        let description =
-            generator
-                .describe(&request)
-                .expect("description");
+        let description = generator.describe(&request).expect("description");
 
         assert!(!description.measure_objective);
     }
 
     #[test]
     fn strict_boolean_parsing_is_enforced() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            request_with_parameters(
-                3,
-                &[("measure_objective", "TRUE")],
-            );
+        let request = request_with_parameters(3, &[("measure_objective", "TRUE")]);
 
-        assert!(
-            generator
-                .configuration_from_request(
-                    &request,
-                )
-                .is_err()
-        );
+        assert!(generator.configuration_from_request(&request,).is_err());
     }
 
     #[test]
     fn generator_is_deterministic() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let first =
-            generator
-                .generate_circuit(&request(3))
-                .expect("first circuit");
+        let first = generator
+            .generate_circuit(&request(3))
+            .expect("first circuit");
 
-        let second =
-            generator
-                .generate_circuit(&request(3))
-                .expect("second circuit");
+        let second = generator
+            .generate_circuit(&request(3))
+            .expect("second circuit");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn generator_descriptor_has_required_capabilities() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let descriptor =
-            generator.descriptor();
+        let descriptor = generator.descriptor();
 
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit
-            )
-        );
+        assert!(descriptor.supports(ApplicationGeneratorCapability::GeneratesCircuit));
 
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::Deterministic
-            )
-        );
+        assert!(descriptor.supports(ApplicationGeneratorCapability::Deterministic));
 
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::ResourceEstimation
-            )
-        );
+        assert!(descriptor.supports(ApplicationGeneratorCapability::ResourceEstimation));
 
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::HardwareExecutable
-            )
-        );
+        assert!(descriptor.supports(ApplicationGeneratorCapability::HardwareExecutable));
     }
 
     #[test]
     fn generated_workload_contains_canonical_method() {
-        let generator =
-            AmplitudeEstimationBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = AmplitudeEstimationBenchmarkGenerator::new().expect("generator");
 
-        let workload =
-            generator
-                .generate_application_workload(
-                    &request(3),
-                )
-                .expect("workload");
+        let workload = generator
+            .generate_application_workload(&request(3))
+            .expect("workload");
 
         let _ = workload;
     }
 
     #[test]
     fn qae_resource_bound_is_safe() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                MAX_EVALUATION_QUBITS,
-                0.25,
-            )
+        let configuration = AmplitudeEstimationConfiguration::new(MAX_EVALUATION_QUBITS, 0.25)
             .expect("maximum bounded configuration");
 
         assert_eq!(
@@ -2551,12 +1963,7 @@ mod tests {
 
     #[test]
     fn inverse_qft_phase_count_is_correct() {
-        let configuration =
-            AmplitudeEstimationConfiguration::new(
-                4,
-                0.25,
-            )
-            .expect("configuration");
+        let configuration = AmplitudeEstimationConfiguration::new(4, 0.25).expect("configuration");
 
         assert_eq!(
             configuration

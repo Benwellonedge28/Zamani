@@ -11,39 +11,41 @@
 //! ARCHITECTURAL POSITION
 //! ============================================================================
 //!
-//!     Execution
-//!         |
-//!         v
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planning
-//!         |
-//!         v
-//!     RecoveryAction::Compensate
-//!         |
-//!         v
-//!     CompensationExecutor          <-- this module
-//!         |
-//!         +--> canonical quantum IR
-//!         +--> execution/runtime provider
-//!         +--> capability validation
-//!         +--> authorization
-//!         +--> semantic validation
-//!         |
-//!         v
-//!     Verification
-//!         |
-//!         +--> ACCEPT
-//!         +--> REJECT
-//!         +--> REPLAN
-//!         +--> ESCALATE
+//! ```text
+//! Execution
+//!     |
+//!     v
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planning
+//!     |
+//!     v
+//! RecoveryAction::Compensate
+//!     |
+//!     v
+//! CompensationExecutor          <-- this module
+//!     |
+//!     +--> canonical quantum IR
+//!     +--> execution/runtime provider
+//!     +--> capability validation
+//!     +--> authorization
+//!     +--> semantic validation
+//!     |
+//!     v
+//! Verification
+//!     |
+//!     +--> ACCEPT
+//!     +--> REJECT
+//!     +--> REPLAN
+//!     +--> ESCALATE
+//! ```
 //!
 //! ============================================================================
 //! RESPONSIBILITY
@@ -98,7 +100,9 @@
 //!
 //! A classical system can sometimes perform:
 //!
-//!     operation -> inverse(operation)
+//! ```text
+//! operation -> inverse(operation)
+//! ```
 //!
 //! Quantum execution requires considerably stronger conditions.
 //!
@@ -108,11 +112,15 @@
 //!
 //! This module therefore NEVER assumes that:
 //!
-//!     "operation B happened after operation A"
+//! ```text
+//! "operation B happened after operation A"
+//! ```
 //!
 //! implies:
 //!
-//!     "B^-1 restores the previous quantum state."
+//! ```text
+//! "B^-1 restores the previous quantum state."
+//! ```
 //!
 //! In particular, this module must not:
 //!
@@ -189,18 +197,22 @@
 //!
 //! If a concrete implementation needs qubit identity, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and MUST NOT introduce a resilience-local QubitId.
 //!
 //! This keeps quantum identity canonical across:
 //!
-//!     IR
-//!     optimization
-//!     routing
-//!     scheduling
-//!     QEC
-//!     recovery
+//! ```text
+//! IR
+//! optimization
+//! routing
+//! scheduling
+//! QEC
+//! recovery
+//! ```
 //!
 //! ============================================================================
 //! INTEGRATION CONTRACT
@@ -294,8 +306,7 @@ use std::sync::Arc;
 // ============================================================================
 
 /// Stable schema identifier for compensation requests/results.
-pub const COMPENSATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.compensation";
+pub const COMPENSATION_SCHEMA_ID: &str = "zamani.quantum.resilience.compensation";
 
 /// Current semantic schema version.
 pub const COMPENSATION_SCHEMA_VERSION: u16 = 1;
@@ -310,6 +321,10 @@ pub struct ExecutionId(Arc<str>);
 
 impl ExecutionId {
     /// Creates a validated execution identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -341,6 +356,10 @@ pub struct CompensationId(Arc<str>);
 
 impl CompensationId {
     /// Creates a validated compensation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -372,6 +391,10 @@ pub struct OperationId(Arc<str>);
 
 impl OperationId {
     /// Creates a validated operation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -405,6 +428,10 @@ pub struct AuthorizationRef(Arc<str>);
 
 impl AuthorizationRef {
     /// Creates a validated authorization reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -440,6 +467,10 @@ pub struct ProgramIdentity(Arc<str>);
 
 impl ProgramIdentity {
     /// Creates a program identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -471,6 +502,10 @@ pub struct IrIdentity(Arc<str>);
 
 impl IrIdentity {
     /// Creates an IR identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -710,6 +745,10 @@ pub struct ResourceRequirement {
 
 impl ResourceRequirement {
     /// Creates a resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(
         resource_class: impl Into<Arc<str>>,
         quantity: u64,
@@ -768,6 +807,10 @@ impl ResourceRequirement {
 ///
 /// This module stores identity and semantic metadata only.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct CompensationOperation {
     /// Identity of the original operation.
     source_operation: OperationId,
@@ -793,6 +836,10 @@ pub struct CompensationOperation {
 
 impl CompensationOperation {
     /// Creates a compensation operation reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty; the requested compensation is mathematically invalid.
     pub fn new(
         source_operation: OperationId,
         compensation_operation: OperationId,
@@ -827,19 +874,19 @@ impl CompensationOperation {
 
     /// Returns the source operation.
     #[must_use]
-    pub fn source_operation(&self) -> &OperationId {
+    pub const fn source_operation(&self) -> &OperationId {
         &self.source_operation
     }
 
     /// Returns the compensation operation.
     #[must_use]
-    pub fn compensation_operation(&self) -> &OperationId {
+    pub const fn compensation_operation(&self) -> &OperationId {
         &self.compensation_operation
     }
 
     /// Returns the IR identity.
     #[must_use]
-    pub fn ir_identity(&self) -> &IrIdentity {
+    pub const fn ir_identity(&self) -> &IrIdentity {
         &self.ir_identity
     }
 
@@ -888,6 +935,14 @@ pub struct CompensationRequest {
 
 impl CompensationRequest {
     /// Creates a compensation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: mathematical validity was not established; resource requirement was malformed.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         compensation_id: CompensationId,
         execution_id: ExecutionId,
@@ -904,8 +959,7 @@ impl CompensationRequest {
         }
 
         if resource_requirements.iter().any(|requirement| {
-            requirement.resource_class().is_empty()
-                || requirement.unit().is_empty()
+            requirement.resource_class().is_empty() || requirement.unit().is_empty()
         }) {
             return Err(CompensationError::InvalidResourceRequirement);
         }
@@ -925,25 +979,25 @@ impl CompensationRequest {
 
     /// Returns the compensation identity.
     #[must_use]
-    pub fn compensation_id(&self) -> &CompensationId {
+    pub const fn compensation_id(&self) -> &CompensationId {
         &self.compensation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the program identity.
     #[must_use]
-    pub fn program_identity(&self) -> &ProgramIdentity {
+    pub const fn program_identity(&self) -> &ProgramIdentity {
         &self.program_identity
     }
 
     /// Returns the operation reference.
     #[must_use]
-    pub fn operation(&self) -> &CompensationOperation {
+    pub const fn operation(&self) -> &CompensationOperation {
         &self.operation
     }
 
@@ -955,7 +1009,7 @@ impl CompensationRequest {
 
     /// Returns the authorization reference.
     #[must_use]
-    pub fn authorization(&self) -> &AuthorizationRef {
+    pub const fn authorization(&self) -> &AuthorizationRef {
         &self.authorization
     }
 
@@ -993,6 +1047,10 @@ pub struct CapabilityAssessment {
 
 impl CapabilityAssessment {
     /// Creates a capability assessment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty; capability assessment was internally contradictory.
     pub fn new(
         compatible: bool,
         capability_identity: impl Into<Arc<str>>,
@@ -1131,6 +1189,10 @@ pub struct CompensationExecutionHandle(Arc<str>);
 
 impl CompensationExecutionHandle {
     /// Creates a handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CompensationError> {
         let value = value.into();
 
@@ -1158,9 +1220,7 @@ impl CompensationExecutionHandle {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompensationVerification {
     /// Semantic correctness established.
-    Accepted {
-        confidence_basis: Arc<str>,
-    },
+    Accepted { confidence_basis: Arc<str> },
 
     /// Semantics are preserved but operation is degraded.
     AcceptedDegraded {
@@ -1169,24 +1229,17 @@ pub enum CompensationVerification {
     },
 
     /// Compensation must be replanned.
-    NeedsReplan {
-        reason: Arc<str>,
-    },
+    NeedsReplan { reason: Arc<str> },
 
     /// Compensation cannot be accepted.
-    Rejected {
-        reason: Arc<str>,
-    },
+    Rejected { reason: Arc<str> },
 }
 
 impl CompensationVerification {
     /// Returns whether the compensation can be accepted.
     #[must_use]
     pub const fn accepted(&self) -> bool {
-        matches!(
-            self,
-            Self::Accepted { .. } | Self::AcceptedDegraded { .. }
-        )
+        matches!(self, Self::Accepted { .. } | Self::AcceptedDegraded { .. })
     }
 
     /// Returns whether the result is degraded.
@@ -1218,6 +1271,7 @@ pub struct CompensationProvenance {
 
 impl CompensationProvenance {
     /// Creates provenance from a request and capability assessment.
+    #[must_use]
     pub fn from_request(
         request: &CompensationRequest,
         capabilities: &CapabilityAssessment,
@@ -1228,10 +1282,7 @@ impl CompensationProvenance {
             program_identity: request.program_identity().clone(),
             ir_identity: request.operation().ir_identity().clone(),
             source_operation: request.operation().source_operation().clone(),
-            compensation_operation: request
-                .operation()
-                .compensation_operation()
-                .clone(),
+            compensation_operation: request.operation().compensation_operation().clone(),
             compensation_kind: request.kind(),
             boundary: request.operation().boundary(),
             mathematical_validity: request.operation().mathematical_validity(),
@@ -1242,25 +1293,25 @@ impl CompensationProvenance {
 
     /// Returns the compensation identity.
     #[must_use]
-    pub fn compensation_id(&self) -> &CompensationId {
+    pub const fn compensation_id(&self) -> &CompensationId {
         &self.compensation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
     /// Returns the program identity.
     #[must_use]
-    pub fn program_identity(&self) -> &ProgramIdentity {
+    pub const fn program_identity(&self) -> &ProgramIdentity {
         &self.program_identity
     }
 
     /// Returns the IR identity.
     #[must_use]
-    pub fn ir_identity(&self) -> &IrIdentity {
+    pub const fn ir_identity(&self) -> &IrIdentity {
         &self.ir_identity
     }
 
@@ -1302,23 +1353,20 @@ impl CompensationResult {
             state,
             execution,
             verification,
-            provenance: CompensationProvenance::from_request(
-                request,
-                capabilities,
-            ),
+            provenance: CompensationProvenance::from_request(request, capabilities),
             degraded: capabilities.degraded(),
         }
     }
 
     /// Returns the compensation identity.
     #[must_use]
-    pub fn compensation_id(&self) -> &CompensationId {
+    pub const fn compensation_id(&self) -> &CompensationId {
         &self.compensation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
@@ -1330,19 +1378,19 @@ impl CompensationResult {
 
     /// Returns the execution handle, if one was created.
     #[must_use]
-    pub fn execution(&self) -> Option<&CompensationExecutionHandle> {
+    pub const fn execution(&self) -> Option<&CompensationExecutionHandle> {
         self.execution.as_ref()
     }
 
     /// Returns verification.
     #[must_use]
-    pub fn verification(&self) -> Option<&CompensationVerification> {
+    pub const fn verification(&self) -> Option<&CompensationVerification> {
         self.verification.as_ref()
     }
 
     /// Returns provenance.
     #[must_use]
-    pub fn provenance(&self) -> &CompensationProvenance {
+    pub const fn provenance(&self) -> &CompensationProvenance {
         &self.provenance
     }
 
@@ -1371,6 +1419,10 @@ impl CompensationResult {
 /// Implemented by the hardware/runtime integration layer.
 pub trait CompensationCapabilityProvider: Send + Sync {
     /// Checks whether the current target can execute the compensation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when the input violates this function's preconditions.
     fn assess(
         &self,
         request: &CompensationRequest,
@@ -1382,6 +1434,10 @@ pub trait CompensationCapabilityProvider: Send + Sync {
 /// Implemented by policy/security/coordination integration.
 pub trait CompensationAuthorizer: Send + Sync {
     /// Authorizes the requested compensation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when the input violates this function's preconditions.
     fn authorize(
         &self,
         request: &CompensationRequest,
@@ -1398,22 +1454,28 @@ pub trait CompensationAuthorizer: Send + Sync {
 /// duplicate compensation operations.
 pub trait CompensationRuntime: Send + Sync {
     /// Prepares the compensation.
-    fn prepare(
-        &self,
-        request: &CompensationRequest,
-    ) -> Result<(), CompensationError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when the input violates this function's preconditions.
+    fn prepare(&self, request: &CompensationRequest) -> Result<(), CompensationError>;
 
     /// Executes the canonical compensation transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         request: &CompensationRequest,
     ) -> Result<CompensationExecutionHandle, CompensationError>;
 
     /// Performs provider/runtime cleanup when execution did not complete.
-    fn abort(
-        &self,
-        request: &CompensationRequest,
-    ) -> Result<(), CompensationError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when the input violates this function's preconditions.
+    fn abort(&self, request: &CompensationRequest) -> Result<(), CompensationError>;
 }
 
 /// Semantic verifier.
@@ -1421,6 +1483,10 @@ pub trait CompensationRuntime: Send + Sync {
 /// Implemented by `quantum::resilience::verification`.
 pub trait CompensationVerifier: Send + Sync {
     /// Verifies the result of compensation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] when verification fails.
     fn verify(
         &self,
         request: &CompensationRequest,
@@ -1433,11 +1499,7 @@ pub trait CompensationVerifier: Send + Sync {
 /// Telemetry/history implementations can consume these events.
 pub trait CompensationObserver: Send + Sync {
     /// Called whenever compensation changes lifecycle state.
-    fn state_changed(
-        &self,
-        compensation_id: &CompensationId,
-        state: CompensationState,
-    );
+    fn state_changed(&self, compensation_id: &CompensationId, state: CompensationState);
 }
 
 /// Cancellation source.
@@ -1468,12 +1530,7 @@ impl CompensationCancellation for NeverCancelled {
 pub struct NoopCompensationObserver;
 
 impl CompensationObserver for NoopCompensationObserver {
-    fn state_changed(
-        &self,
-        _compensation_id: &CompensationId,
-        _state: CompensationState,
-    ) {
-    }
+    fn state_changed(&self, _compensation_id: &CompensationId, _state: CompensationState) {}
 }
 
 // ============================================================================
@@ -1526,24 +1583,36 @@ impl CompensationExecutor {
     ///
     /// The lifecycle is intentionally linear:
     ///
-    ///     validate
-    ///       -> authorize
-    ///       -> capabilities
-    ///       -> prepare
-    ///       -> execute
-    ///       -> verify
-    ///       -> accept/reject
+    /// ```text
+    /// validate
+    ///   -> authorize
+    ///   -> capabilities
+    ///   -> prepare
+    ///   -> execute
+    ///   -> verify
+    ///   -> accept/reject
+    /// ```
     ///
     /// There is no implicit retry loop.
     ///
     /// Retry decisions belong to:
     ///
-    ///     policy/retry.rs
-    ///     planning/planner.rs
-    ///     recovery/recoverer.rs
+    /// ```text
+    /// policy/retry.rs
+    /// planning/planner.rs
+    /// recovery/recoverer.rs
+    /// ```
     ///
     /// This method never accepts compensation solely because the runtime
     /// reported successful execution. Semantic verification is mandatory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompensationError`] in these cases: authorization denied the operation; target does not support the compensation; execution failed and cleanup also failed; verification failed and cleanup also failed; verification requires another recovery plan; or when `validate_request`, `check_cancellation`, `authorize` or `assess` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn execute(
         &self,
         request: &CompensationRequest,
@@ -1567,10 +1636,7 @@ impl CompensationExecutor {
 
         self.check_cancellation()?;
 
-        self.transition(
-            request,
-            CompensationState::CheckingCapabilities,
-        );
+        self.transition(request, CompensationState::CheckingCapabilities);
 
         let capabilities = self.capabilities.assess(request)?;
 
@@ -1670,9 +1736,7 @@ impl CompensationExecutor {
 
                 if let Err(cleanup_error) = cleanup {
                     return Err(CompensationError::VerificationAndCleanupFailed {
-                        verification: Box::new(
-                            CompensationError::VerificationRequiresReplan,
-                        ),
+                        verification: Box::new(CompensationError::VerificationRequiresReplan),
                         cleanup: Box::new(cleanup_error),
                     });
                 }
@@ -1693,9 +1757,7 @@ impl CompensationExecutor {
 
                 if let Err(cleanup_error) = cleanup {
                     return Err(CompensationError::VerificationAndCleanupFailed {
-                        verification: Box::new(
-                            CompensationError::VerificationRejected,
-                        ),
+                        verification: Box::new(CompensationError::VerificationRejected),
                         cleanup: Box::new(cleanup_error),
                     });
                 }
@@ -1711,10 +1773,11 @@ impl CompensationExecutor {
         }
     }
 
-    fn validate_request(
-        &self,
-        request: &CompensationRequest,
-    ) -> Result<(), CompensationError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_request(&self, request: &CompensationRequest) -> Result<(), CompensationError> {
         if request.compensation_id().as_str().is_empty() {
             return Err(CompensationError::InvalidIdentifier {
                 field: "compensation_id",
@@ -1739,15 +1802,11 @@ impl CompensationExecutor {
             });
         }
 
-        if request.operation().mathematical_validity()
-            == MathematicalValidity::Invalid
-        {
+        if request.operation().mathematical_validity() == MathematicalValidity::Invalid {
             return Err(CompensationError::MathematicallyInvalid);
         }
 
-        if request.operation().mathematical_validity()
-            == MathematicalValidity::Unknown
-        {
+        if request.operation().mathematical_validity() == MathematicalValidity::Unknown {
             return Err(CompensationError::MathematicalValidityUnavailable);
         }
 
@@ -1755,7 +1814,7 @@ impl CompensationExecutor {
             return Err(CompensationError::MissingProofReference);
         }
 
-        if request.verification_requirement().requires_semantic() == false {
+        if !request.verification_requirement().requires_semantic() {
             return Err(CompensationError::SemanticVerificationRequired);
         }
 
@@ -1770,11 +1829,7 @@ impl CompensationExecutor {
         Ok(())
     }
 
-    fn transition(
-        &self,
-        request: &CompensationRequest,
-        state: CompensationState,
-    ) {
+    fn transition(&self, request: &CompensationRequest, state: CompensationState) {
         self.observer
             .state_changed(request.compensation_id(), state);
     }
@@ -1868,15 +1923,11 @@ impl fmt::Display for CompensationError {
             }
 
             Self::MathematicalValidityUnavailable => {
-                formatter.write_str(
-                    "mathematical validity of compensation is unavailable",
-                )
+                formatter.write_str("mathematical validity of compensation is unavailable")
             }
 
             Self::MissingProofReference => {
-                formatter.write_str(
-                    "compensation proof/reference is missing",
-                )
+                formatter.write_str("compensation proof/reference is missing")
             }
 
             Self::InvalidResourceRequirement => {
@@ -1884,9 +1935,7 @@ impl fmt::Display for CompensationError {
             }
 
             Self::CapabilityAssessmentContradiction => {
-                formatter.write_str(
-                    "capability assessment contains contradictory values",
-                )
+                formatter.write_str("capability assessment contains contradictory values")
             }
 
             Self::CapabilityUnavailable { missing } => {
@@ -1896,46 +1945,30 @@ impl fmt::Display for CompensationError {
                 )
             }
 
-            Self::AuthorizationDenied => {
-                formatter.write_str("compensation authorization denied")
-            }
+            Self::AuthorizationDenied => formatter.write_str("compensation authorization denied"),
 
             Self::SemanticVerificationRequired => {
-                formatter.write_str(
-                    "semantic verification is required for compensation",
-                )
+                formatter.write_str("semantic verification is required for compensation")
             }
 
-            Self::Cancelled => {
-                formatter.write_str("compensation was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("compensation was cancelled"),
 
-            Self::ExecutionFailed => {
-                formatter.write_str("compensation execution failed")
-            }
+            Self::ExecutionFailed => formatter.write_str("compensation execution failed"),
 
             Self::ExecutionAndCleanupFailed { .. } => {
-                formatter.write_str(
-                    "compensation execution and cleanup both failed",
-                )
+                formatter.write_str("compensation execution and cleanup both failed")
             }
 
             Self::VerificationAndCleanupFailed { .. } => {
-                formatter.write_str(
-                    "compensation verification and cleanup both failed",
-                )
+                formatter.write_str("compensation verification and cleanup both failed")
             }
 
             Self::VerificationRejected => {
-                formatter.write_str(
-                    "compensation was rejected by verification",
-                )
+                formatter.write_str("compensation was rejected by verification")
             }
 
             Self::VerificationRequiresReplan => {
-                formatter.write_str(
-                    "compensation verification requires replanning",
-                )
+                formatter.write_str("compensation verification requires replanning")
             }
         }
     }
@@ -1965,8 +1998,7 @@ mod tests {
             ExecutionId::new("exec-1").expect("valid execution id"),
             ProgramIdentity::new("program-1").expect("valid program id"),
             OperationId::new("operation-1").expect("valid source operation"),
-            OperationId::new("operation-1-inverse")
-                .expect("valid compensation operation"),
+            OperationId::new("operation-1-inverse").expect("valid compensation operation"),
             IrIdentity::new("ir-1").expect("valid ir identity"),
             AuthorizationRef::new("auth-1").expect("valid authorization"),
         )
@@ -2036,10 +2068,7 @@ mod tests {
     struct TestRuntime;
 
     impl CompensationRuntime for TestRuntime {
-        fn prepare(
-            &self,
-            _request: &CompensationRequest,
-        ) -> Result<(), CompensationError> {
+        fn prepare(&self, _request: &CompensationRequest) -> Result<(), CompensationError> {
             Ok(())
         }
 
@@ -2050,10 +2079,7 @@ mod tests {
             CompensationExecutionHandle::new("execution-result-1")
         }
 
-        fn abort(
-            &self,
-            _request: &CompensationRequest,
-        ) -> Result<(), CompensationError> {
+        fn abort(&self, _request: &CompensationRequest) -> Result<(), CompensationError> {
             Ok(())
         }
     }
@@ -2245,8 +2271,7 @@ mod tests {
         .expect("valid operation");
 
         let requirement =
-            ResourceRequirement::new("logical_resource", 128, "units")
-                .expect("valid resource");
+            ResourceRequirement::new("logical_resource", 128, "units").expect("valid resource");
 
         let request = CompensationRequest::new(
             compensation_id,
@@ -2262,9 +2287,6 @@ mod tests {
         .expect("valid request");
 
         assert_eq!(request.resource_requirements().len(), 1);
-        assert_eq!(
-            request.resource_requirements()[0].quantity(),
-            128
-        );
+        assert_eq!(request.resource_requirements()[0].quantity(), 128);
     }
 }

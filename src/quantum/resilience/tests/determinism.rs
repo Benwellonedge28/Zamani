@@ -9,28 +9,30 @@
 //!
 //! Architectural position:
 //!
-//!     canonical IR
-//!          |
-//!          v
-//!     execution context
-//!          |
-//!          v
-//!     capabilities / resources
-//!          |
-//!          v
-//!     observations
-//!          |
-//!          v
-//!     policy
-//!          |
-//!          v
-//!     planning / ranking
-//!          |
-//!          v
-//!     adaptation / recovery
-//!          |
-//!          v
-//!     verification
+//! ```text
+//! canonical IR
+//!      |
+//!      v
+//! execution context
+//!      |
+//!      v
+//! capabilities / resources
+//!      |
+//!      v
+//! observations
+//!      |
+//!      v
+//! policy
+//!      |
+//!      v
+//! planning / ranking
+//!      |
+//!      v
+//! adaptation / recovery
+//!      |
+//!      v
+//! verification
+//! ```
 //!
 //! This file verifies the determinism properties required by the complete
 //! resilience subsystem without taking ownership of those subsystems.
@@ -62,7 +64,9 @@
 //!
 //! This file is intended to be included by the resilience test module:
 //!
-//!     mod determinism;
+//! ```text
+//! mod determinism;
+//! ```
 //!
 //! It deliberately uses `crate::quantum::...` paths so that the tests verify
 //! the same module graph used by production code.

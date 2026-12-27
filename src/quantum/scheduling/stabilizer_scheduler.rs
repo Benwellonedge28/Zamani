@@ -505,6 +505,10 @@ impl StabilizerScheduler {
     /// - scheduling feasibility.
     ///
     /// Those belong to the corresponding subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerSchedulerConfigError`] in these cases: the patch name is empty; the patch name contains a prohibited NUL byte; the caller supplied a distance of zero.
     pub fn validate(&self) -> StabilizerSchedulerConfigResult<()> {
         if self.patch_name.is_empty() {
             return Err(StabilizerSchedulerConfigError::EmptyPatchName);

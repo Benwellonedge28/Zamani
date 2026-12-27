@@ -23,26 +23,28 @@
 //!
 //! Architectural ownership:
 //!
-//!     quantum::ir::qubit
-//!         └── owns canonical logical/physical qubit identities
+//! ```text
+//! quantum::ir::qubit
+//!     └── owns canonical logical/physical qubit identities
 //!
-//!     quantum::hardware
-//!         └── owns target capabilities and hardware limits
+//! quantum::hardware
+//!     └── owns target capabilities and hardware limits
 //!
-//!     quantum::resilience::policy
-//!         └── owns operational policy and budgets
+//! quantum::resilience::policy
+//!     └── owns operational policy and budgets
 //!
-//!     quantum::resilience::limits
-//!         └── represents/evaluates explicit resilience limits
+//! quantum::resilience::limits
+//!     └── represents/evaluates explicit resilience limits
 //!
-//!     quantum::resilience::planning
-//!         └── consumes limits when constructing plans
+//! quantum::resilience::planning
+//!     └── consumes limits when constructing plans
 //!
-//!     quantum::resilience::recovery
-//!         └── consumes limits when executing recovery actions
+//! quantum::resilience::recovery
+//!     └── consumes limits when executing recovery actions
 //!
-//!     quantum::resilience::telemetry
-//!         └── may use limits for bounded collection/resource usage
+//! quantum::resilience::telemetry
+//!     └── may use limits for bounded collection/resource usage
+//! ```
 //!
 //! This module deliberately does not perform routing, scheduling, QEC,
 //! optimization, hardware discovery, or recovery itself.
@@ -74,20 +76,26 @@
 //!
 //! "Infinity" in Zamani means:
 //!
-//!     no artificial ceiling imposed by this module.
+//! ```text
+//! no artificial ceiling imposed by this module.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     physically infinite hardware
+//! ```text
+//! physically infinite hardware
+//! ```
 //!
 //! A workload can therefore scale according to the intersection of:
 //!
-//!     requested workload
-//!     ∩ target capability
-//!     ∩ caller policy
-//!     ∩ execution budget
-//!     ∩ security policy
-//!     ∩ available runtime resources
+//! ```text
+//! requested workload
+//! ∩ target capability
+//! ∩ caller policy
+//! ∩ execution budget
+//! ∩ security policy
+//! ∩ available runtime resources
+//! ```
 //!
 //! No quantity in this module is tied to a particular QPU size.
 //!
@@ -126,11 +134,15 @@
 //! When a future limit/resource API needs to identify a quantum resource, it
 //! MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! for logical identity and:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! for physical identity.
 //!
@@ -242,9 +254,11 @@ impl Limit {
     ///
     /// Examples:
     ///
-    ///     policy limit = 100
-    ///     runtime limit = 80
-    ///     effective limit = 80
+    /// ```text
+    /// policy limit = 100
+    /// runtime limit = 80
+    /// effective limit = 80
+    /// ```
     ///
     /// If either side is unlimited, the bounded side wins.
     #[must_use]
@@ -824,11 +838,13 @@ const fn check(resource: ResourceKind, limit: Limit, requested: u64) -> Result<(
 ///
 /// This helper exists so callers do not need to duplicate the semantics:
 ///
-///     target capability
-///         ∩ deployment resource policy
-///         ∩ caller policy
-///         ∩ security policy
-///         ∩ runtime budget
+/// ```text
+/// target capability
+///     ∩ deployment resource policy
+///     ∩ caller policy
+///     ∩ security policy
+///     ∩ runtime budget
+/// ```
 ///
 /// No source is considered authoritative for all dimensions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1351,8 +1367,10 @@ where
 ///
 /// Therefore:
 ///
-///     policy <= capability       valid
-///     policy > capability        invalid
+/// ```text
+/// policy <= capability       valid
+/// policy > capability        invalid
+/// ```
 ///
 /// `Unlimited` capability permits any explicit policy limit, but does not mean
 /// that the hardware is physically infinite; it means that this capability

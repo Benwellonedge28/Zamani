@@ -36,11 +36,15 @@
 //!
 //! The canonical gate representation remains:
 //!
-//!     crate::quantum::ir::gate::Gate
+//! ```text
+//! crate::quantum::ir::gate::Gate
+//! ```
 //!
 //! The canonical logical-qubit representation remains:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! ZQN attaches physical uncertainty/noise semantics to those canonical
 //! representations without creating a second quantum IR.
@@ -136,8 +140,10 @@
 //!
 //! This is essential for operations such as:
 //!
-//!     CX(control, target)
-//!     CRX(control, target)
+//! ```text
+//! CX(control, target)
+//! CRX(control, target)
+//! ```
 //!
 //! Noise attached to an ordered gate must observe the same ordering.
 //!

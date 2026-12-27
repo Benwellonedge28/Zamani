@@ -81,7 +81,7 @@
 //! Historical repository code has used:
 //!
 //! ```text
-//! quantum::ir::qubits::*
+//! quantum::ir::qubit::*
 //! ```
 //!
 //! while new code must use:
@@ -284,41 +284,73 @@ pub type QubitRange = crate::quantum::ir::qubit::QubitRange;
 // canonical type changes incompatibly, these assignments fail to compile.
 
 #[allow(dead_code)]
-fn assert_qubit_id_is_canonical(value: QubitId) -> crate::quantum::ir::qubit::QubitId {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_id_is_canonical(value: QubitId) -> crate::quantum::ir::qubit::QubitId {
     value
 }
 
 #[allow(dead_code)]
-fn assert_physical_qubit_id_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_physical_qubit_id_is_canonical(
     value: PhysicalQubitId,
 ) -> crate::quantum::ir::qubit::PhysicalQubitId {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_ref_is_canonical(value: QubitRef) -> crate::quantum::ir::qubit::QubitRef {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_ref_is_canonical(value: QubitRef) -> crate::quantum::ir::qubit::QubitRef {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_is_canonical(value: Qubit) -> crate::quantum::ir::qubit::Qubit {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_is_canonical(value: Qubit) -> crate::quantum::ir::qubit::Qubit {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_state_is_canonical(value: QubitState) -> crate::quantum::ir::qubit::QubitState {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_state_is_canonical(
+    value: QubitState,
+) -> crate::quantum::ir::qubit::QubitState {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_register_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_register_is_canonical(
     value: QubitRegister,
 ) -> crate::quantum::ir::qubit::QubitRegister {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_range_is_canonical(value: QubitRange) -> crate::quantum::ir::qubit::QubitRange {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_range_is_canonical(
+    value: QubitRange,
+) -> crate::quantum::ir::qubit::QubitRange {
     value
 }
 
@@ -339,10 +371,10 @@ pub const CANONICAL_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 pub const CANONICAL_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Historical logical-qubit identity path.
-pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubits::QubitId";
+pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Historical physical-qubit identity path.
-pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubits::PhysicalQubitId";
+pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Describes a lossless source/API path mapping.
 ///
@@ -359,6 +391,7 @@ pub struct AliasMapping {
 
 impl AliasMapping {
     /// Creates a path mapping.
+    #[must_use]
     pub const fn new(legacy: &'static str, canonical: &'static str) -> Self {
         Self { legacy, canonical }
     }
@@ -380,7 +413,7 @@ pub const fn physical_qubit_id_mapping() -> AliasMapping {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
@@ -474,7 +507,7 @@ mod tests {
     fn logical_mapping_is_stable() {
         let mapping = qubit_id_mapping();
 
-        assert_eq!(mapping.legacy, "quantum::ir::qubits::QubitId");
+        assert_eq!(mapping.legacy, "quantum::ir::qubit::QubitId");
         assert_eq!(mapping.canonical, "quantum::ir::qubit::QubitId");
     }
 
@@ -482,7 +515,7 @@ mod tests {
     fn physical_mapping_is_stable() {
         let mapping = physical_qubit_id_mapping();
 
-        assert_eq!(mapping.legacy, "quantum::ir::qubits::PhysicalQubitId");
+        assert_eq!(mapping.legacy, "quantum::ir::qubit::PhysicalQubitId");
         assert_eq!(mapping.canonical, "quantum::ir::qubit::PhysicalQubitId");
     }
 

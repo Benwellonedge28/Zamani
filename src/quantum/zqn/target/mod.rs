@@ -638,18 +638,21 @@
 ///
 /// This module answers what a computation requires from an eventual target.
 /// It does not discover or select targets.
+#[cfg(feature = "full")]
 pub mod requirements;
 
 /// Target capability declarations and capability-profile operations.
 ///
 /// This module answers what a target declares that it can provide. It does not
 /// perform hardware discovery or execute anything.
+#[cfg(feature = "full")]
 pub mod capabilities;
 
 /// Requirement/capability compatibility evaluation.
 ///
 /// This module determines whether target requirements can be satisfied by a
 /// capability profile under an explicit policy.
+#[cfg(feature = "full")]
 pub mod compatibility;
 
 /// Target-independent to target-supported lowering contracts.
@@ -657,10 +660,12 @@ pub mod compatibility;
 /// This module defines how an already-accepted abstract ZQN representation may
 /// be lowered toward a target realization. It does not communicate with
 /// hardware.
+#[cfg(feature = "full")]
 pub mod lowering;
 
 /// Final target-facing structural and semantic validation.
 ///
 /// This module validates target-facing descriptions before runtime/hardware
 /// execution. It does not execute or authorize hardware access.
+#[cfg(feature = "full")]
 pub mod validation;

@@ -120,11 +120,13 @@
 //!
 //! This module:
 //!
-//!     resilience/adaptation/rescheduling.rs
-//!         |
-//!         | requests schedule reconstruction
-//!         v
-//!     quantum/scheduling
+//! ```text
+//! resilience/adaptation/rescheduling.rs
+//!     |
+//!     | requests schedule reconstruction
+//!     v
+//! quantum/scheduling
+//! ```
 //!
 //! The scheduling subsystem owns:
 //!
@@ -166,8 +168,10 @@
 //!
 //! Canonical quantum identity remains:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file does not redefine either type.
 //!
@@ -176,11 +180,15 @@
 //!
 //! Canonical scheduling input remains:
 //!
-//!     crate::quantum::scheduling::context::SchedulingContext
+//! ```text
+//! crate::quantum::scheduling::context::SchedulingContext
+//! ```
 //!
 //! Canonical schedule output remains owned by:
 //!
-//!     crate::quantum::scheduling
+//! ```text
+//! crate::quantum::scheduling
+//! ```
 //!
 //! The concrete scheduler is deliberately injected through `ReschedulingEngine`
 //! so this resilience layer does not become coupled to one scheduling
@@ -192,11 +200,15 @@
 //!
 //! The canonical action is:
 //!
-//!     ActionKind::Reschedule
+//! ```text
+//! ActionKind::Reschedule
+//! ```
 //!
 //! from:
 //!
-//!     crate::quantum::resilience::planning::action
+//! ```text
+//! crate::quantum::resilience::planning::action
+//! ```
 //!
 //! No second rescheduling action enum is introduced.
 //!
@@ -206,29 +218,37 @@
 //!
 //! All failures use:
 //!
-//!     crate::quantum::resilience::errors::ResilienceResult
+//! ```text
+//! crate::quantum::resilience::errors::ResilienceResult
+//! ```
 //!
 //! with:
 //!
-//!     ResilienceError
-//!     ResilienceErrorCode
+//! ```text
+//! ResilienceError
+//! ResilienceErrorCode
+//! ```
 //!
 //! Rescheduling-specific failures use the canonical:
 //!
-//!     ResilienceErrorCode::ReschedulingFailed
+//! ```text
+//! ResilienceErrorCode::ReschedulingFailed
+//! ```
 //!
 //! Other canonical resilience errors are used where appropriate, for example:
 //!
-//!     InvalidArgument
-//!     InvalidState
-//!     MissingInformation
-//!     PlanStale
-//!     CapabilityUnavailable
-//!     CompatibilityFailure
-//!     SemanticAdaptationViolation
-//!     ResourceStateChanged
-//!     HardwareStateChanged
-//!     SynchronizationFailed
+//! ```text
+//! InvalidArgument
+//! InvalidState
+//! MissingInformation
+//! PlanStale
+//! CapabilityUnavailable
+//! CompatibilityFailure
+//! SemanticAdaptationViolation
+//! ResourceStateChanged
+//! HardwareStateChanged
+//! SynchronizationFailed
+//! ```
 //!
 //! No second resilience error hierarchy is created here.
 //!
@@ -238,26 +258,30 @@
 //!
 //! Rescheduling is explicitly transactional:
 //!
-//!     preflight
-//!         |
-//!         v
-//!     prepare
-//!         |
-//!         v
-//!     candidate
-//!         |
-//!         v
-//!     commit
-//!         |
-//!         v
-//!     verify
+//! ```text
+//! preflight
+//!     |
+//!     v
+//! prepare
+//!     |
+//!     v
+//! candidate
+//!     |
+//!     v
+//! commit
+//!     |
+//!     v
+//! verify
+//! ```
 //!
 //! `prepare` MUST NOT be treated as a committed schedule.
 //!
 //! A prepared candidate belongs to the exact:
 //!
-//!     execution generation
-//!     semantic revision
+//! ```text
+//! execution generation
+//! semantic revision
+//! ```
 //!
 //! against which it was created.
 //!
@@ -285,16 +309,18 @@
 //!
 //! Example:
 //!
-//!     target snapshot A
-//!         |
-//!         v
-//!     prepare schedule
-//!         |
-//!         v
-//!     calibration changes
-//!         |
-//!         v
-//!     target snapshot B
+//! ```text
+//! target snapshot A
+//!     |
+//!     v
+//! prepare schedule
+//!     |
+//!     v
+//! calibration changes
+//!     |
+//!     v
+//! target snapshot B
+//! ```
 //!
 //! A candidate generated against A MUST NOT be committed against B unless the
 //! scheduling engine explicitly establishes compatibility.
@@ -324,13 +350,15 @@
 //!
 //! There is intentionally no:
 //!
-//!     MAX_QUBITS
-//!     MAX_OPERATIONS
-//!     MAX_DEPTH
-//!     MAX_RESCHEDULES
-//!     MAX_RESOURCES
-//!     FIXED_TIME_WINDOW
-//!     DEFAULT_HARDWARE_SIZE
+//! ```text
+//! MAX_QUBITS
+//! MAX_OPERATIONS
+//! MAX_DEPTH
+//! MAX_RESCHEDULES
+//! MAX_RESOURCES
+//! FIXED_TIME_WINDOW
+//! DEFAULT_HARDWARE_SIZE
+//! ```
 //!
 //! All such constraints belong to:
 //!

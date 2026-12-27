@@ -597,21 +597,16 @@ impl Default for MetadataLimits {
 ///
 /// This distinction is important for deterministic identity and reproducible
 /// execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MetadataClass {
     /// Metadata that describes semantic configuration and may participate in
     /// semantic identity when the consumer's policy includes it.
+    #[default]
     Semantic,
 
     /// Metadata that records observations but does not inherently change the
     /// semantic artifact.
     Observational,
-}
-
-impl Default for MetadataClass {
-    fn default() -> Self {
-        Self::Semantic
-    }
 }
 
 // =============================================================================
@@ -677,7 +672,7 @@ impl MetadataValue {
 
     /// Creates an ordered metadata map.
     #[must_use]
-    pub fn map() -> BTreeMap<String, Self> {
+    pub const fn map() -> BTreeMap<String, Self> {
         BTreeMap::new()
     }
 
@@ -719,6 +714,10 @@ impl MetadataValue {
     }
 
     /// Validates this value against the supplied resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when validation finds a violated invariant.
     pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
         let mut entries = 0u64;
 
@@ -840,7 +839,7 @@ impl MetadataValue {
 
     /// Returns an immutable byte slice when this is a byte value.
     #[must_use]
-    pub fn as_bytes(&self) -> Option<&[u8]> {
+    pub const fn as_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Bytes(value) => Some(value.as_slice()),
             _ => None,
@@ -849,7 +848,7 @@ impl MetadataValue {
 
     /// Returns an immutable list when this is a list.
     #[must_use]
-    pub fn as_list(&self) -> Option<&[Self]> {
+    pub const fn as_list(&self) -> Option<&[Self]> {
         match self {
             Self::List(value) => Some(value.as_slice()),
             _ => None,
@@ -858,7 +857,7 @@ impl MetadataValue {
 
     /// Returns an immutable map when this is a map.
     #[must_use]
-    pub fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(value) => Some(value),
             _ => None,
@@ -918,6 +917,10 @@ impl MetadataEntry {
     }
 
     /// Validates this entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when validation finds a violated invariant.
     pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
         self.value.validate(limits)
     }
@@ -948,6 +951,10 @@ pub struct MetadataNamespace(String);
 
 impl MetadataNamespace {
     /// Creates and validates a metadata namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>, limits: &MetadataLimits) -> Result<Self, MetadataError> {
         let value = value.into();
 
@@ -1011,6 +1018,10 @@ pub struct Metadata {
 
 impl Metadata {
     /// Creates an empty metadata collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         limits: &MetadataLimits,
@@ -1022,13 +1033,17 @@ impl Metadata {
     }
 
     /// Creates an empty metadata collection with the canonical ZQN namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the input violates this function's preconditions.
     pub fn zqn(limits: &MetadataLimits) -> Result<Self, MetadataError> {
         Self::new("zqn", limits)
     }
 
     /// Returns the metadata namespace.
     #[must_use]
-    pub fn namespace(&self) -> &MetadataNamespace {
+    pub const fn namespace(&self) -> &MetadataNamespace {
         &self.namespace
     }
 
@@ -1046,7 +1061,7 @@ impl Metadata {
 
     /// Returns all top-level entries in deterministic key order.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, MetadataEntry> {
+    pub const fn entries(&self) -> &BTreeMap<String, MetadataEntry> {
         &self.entries
     }
 
@@ -1071,6 +1086,10 @@ impl Metadata {
     /// Inserts or replaces an entry.
     ///
     /// The key is validated before insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_metadata_key` or `validate` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1087,6 +1106,10 @@ impl Metadata {
     }
 
     /// Inserts a semantic value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_semantic(
         &mut self,
         key: impl Into<String>,
@@ -1097,6 +1120,10 @@ impl Metadata {
     }
 
     /// Inserts an observational value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_observational(
         &mut self,
         key: impl Into<String>,
@@ -1135,6 +1162,10 @@ impl Metadata {
     ///
     /// The namespaces must match. Metadata from unrelated namespaces must not
     /// be silently merged because doing so could create semantic ambiguity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: two metadata values could not be merged according to the selected merge policy; or when `insert` fails.
     pub fn merge(
         &mut self,
         other: &Self,
@@ -1176,6 +1207,10 @@ impl Metadata {
     }
 
     /// Validates the entire metadata collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_metadata_key` or `validate_at` fails.
     pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
         validate_metadata_key(limits, "namespace", self.namespace.as_str())?;
 
@@ -1232,7 +1267,10 @@ impl Default for Metadata {
 // Helper validation functions
 // =============================================================================
 
-fn increment_entry_count(limits: &MetadataLimits, entries: &mut u64) -> Result<(), MetadataError> {
+const fn increment_entry_count(
+    limits: &MetadataLimits,
+    entries: &mut u64,
+) -> Result<(), MetadataError> {
     *entries = entries.saturating_add(1);
 
     if let Some(maximum) = limits.max_entries {

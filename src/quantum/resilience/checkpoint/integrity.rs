@@ -79,18 +79,22 @@
 //!
 //! It does NOT prove:
 //!
-//!     - that the producer was trustworthy;
-//!     - that the checkpoint is semantically correct;
-//!     - that the quantum state is physically reconstructible;
-//!     - that the target can restore the checkpoint;
-//!     - that the checkpoint represents the intended program.
+//! ```text
+//! - that the producer was trustworthy;
+//! - that the checkpoint is semantically correct;
+//! - that the quantum state is physically reconstructible;
+//! - that the target can restore the checkpoint;
+//! - that the checkpoint represents the intended program.
+//! ```
 //!
 //! Therefore integrity verification MUST remain separate from:
 //!
-//!     semantic verification
-//!     checkpoint compatibility
-//!     recovery authorization
-//!     result acceptance
+//! ```text
+//! semantic verification
+//! checkpoint compatibility
+//! recovery authorization
+//! result acceptance
+//! ```
 //!
 //! ============================================================================
 //! Quantum-state safety
@@ -112,14 +116,16 @@
 //!
 //! This module has NO architectural limits on:
 //!
-//!     qubits
-//!     logical qubits
-//!     physical qubits
-//!     operations
-//!     artifacts
-//!     checkpoints
-//!     payload size
-//!     number of chunks
+//! ```text
+//! qubits
+//! logical qubits
+//! physical qubits
+//! operations
+//! artifacts
+//! checkpoints
+//! payload size
+//! number of chunks
+//! ```
 //!
 //! Large checkpoint artifacts MUST be processed incrementally through the
 //! streaming interfaces rather than materialized in memory.
@@ -135,12 +141,16 @@
 //!
 //! Built-in digest algorithms:
 //!
-//!     SHA-256
-//!     SHA3-256
+//! ```text
+//! SHA-256
+//! SHA3-256
+//! ```
 //!
 //! Built-in signature algorithm:
 //!
-//!     Ed25519
+//! ```text
+//! Ed25519
+//! ```
 //!
 //! These are concrete algorithms supported by this implementation, while the
 //! integrity model itself remains algorithm-explicit and versionable.
@@ -161,13 +171,15 @@
 //!
 //! This module:
 //!
-//!     - does not read the clock;
-//!     - does not generate identifiers;
-//!     - does not access the filesystem;
-//!     - does not access the network;
-//!     - does not access environment variables;
-//!     - does not use randomness;
-//!     - does not access global mutable state.
+//! ```text
+//! - does not read the clock;
+//! - does not generate identifiers;
+//! - does not access the filesystem;
+//! - does not access the network;
+//! - does not access environment variables;
+//! - does not use randomness;
+//! - does not access global mutable state.
+//! ```
 //!
 //! Timestamps and identities are supplied by higher layers.
 //!
@@ -179,12 +191,14 @@
 //!
 //! Invalid:
 //!
-//!     algorithms
-//!     digest lengths
-//!     signatures
-//!     public keys
-//!     integrity records
-//!     policy requirements
+//! ```text
+//! algorithms
+//! digest lengths
+//! signatures
+//! public keys
+//! integrity records
+//! policy requirements
+//! ```
 //!
 //! are errors, never silently downgraded to "unverified" success.
 //!
@@ -202,11 +216,13 @@
 //! Rust contract
 //! ============================================================================
 //!
-//!     Rust 1.97 / 1.97.1
-//!     Rust 2021
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97 / 1.97.1
+//! Rust 2021
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! ============================================================================
 

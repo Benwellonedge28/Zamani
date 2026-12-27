@@ -164,10 +164,7 @@ impl fmt::Display for LimitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroValue { resource } => {
-                write!(
-                    f,
-                    "benchmark limit '{resource}' requires a non-zero value"
-                )
+                write!(f, "benchmark limit '{resource}' requires a non-zero value")
             }
 
             Self::Exceeded {
@@ -308,25 +305,16 @@ impl BenchmarkLimits {
         self.require_positive(self.max_qubits, "max_qubits")?;
         self.require_positive(self.max_circuit_depth, "max_circuit_depth")?;
         self.require_positive(self.max_gate_count, "max_gate_count")?;
-        self.require_positive(
-            self.max_two_qubit_gates,
-            "max_two_qubit_gates",
-        )?;
+        self.require_positive(self.max_two_qubit_gates, "max_two_qubit_gates")?;
         self.require_positive(self.max_shots, "max_shots")?;
         self.require_positive(self.max_circuits, "max_circuits")?;
         self.require_positive(self.max_experiments, "max_experiments")?;
         self.require_positive(self.max_random_seeds, "max_random_seeds")?;
         self.require_positive(self.max_observations, "max_observations")?;
         self.require_positive(self.max_result_bytes, "max_result_bytes")?;
-        self.require_positive(
-            self.max_observation_bytes,
-            "max_observation_bytes",
-        )?;
+        self.require_positive(self.max_observation_bytes, "max_observation_bytes")?;
         self.require_positive(self.max_report_bytes, "max_report_bytes")?;
-        self.require_positive(
-            self.max_bootstrap_samples,
-            "max_bootstrap_samples",
-        )?;
+        self.require_positive(self.max_bootstrap_samples, "max_bootstrap_samples")?;
         self.require_positive(
             self.max_statistical_iterations,
             "max_statistical_iterations",
@@ -358,35 +346,18 @@ impl BenchmarkLimits {
     }
 
     /// Validates a requested circuit depth.
-    pub fn check_circuit_depth(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_circuit_depth,
-            "circuit_depth",
-        )
+    pub fn check_circuit_depth(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_circuit_depth, "circuit_depth")
     }
 
     /// Validates a requested total gate count.
-    pub fn check_gate_count(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
+    pub fn check_gate_count(&self, requested: usize) -> Result<(), LimitError> {
         self.check_usize(requested, self.max_gate_count, "gate_count")
     }
 
     /// Validates a requested two-qubit gate count.
-    pub fn check_two_qubit_gates(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_two_qubit_gates,
-            "two_qubit_gates",
-        )
+    pub fn check_two_qubit_gates(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_two_qubit_gates, "two_qubit_gates")
     }
 
     /// Validates a requested shot count.
@@ -395,102 +366,47 @@ impl BenchmarkLimits {
     }
 
     /// Validates a requested circuit count.
-    pub fn check_circuits(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
+    pub fn check_circuits(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(requested, self.max_circuits, "circuits")
     }
 
     /// Validates a requested experiment count.
-    pub fn check_experiments(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_experiments,
-            "experiments",
-        )
+    pub fn check_experiments(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_experiments, "experiments")
     }
 
     /// Validates a requested random-seed count.
-    pub fn check_random_seeds(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_random_seeds,
-            "random_seeds",
-        )
+    pub fn check_random_seeds(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_random_seeds, "random_seeds")
     }
 
     /// Validates a requested observation count.
-    pub fn check_observations(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_observations,
-            "observations",
-        )
+    pub fn check_observations(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_observations, "observations")
     }
 
     /// Validates a requested serialized/raw result size.
-    pub fn check_result_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_result_bytes,
-            "result_bytes",
-        )
+    pub fn check_result_bytes(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_result_bytes, "result_bytes")
     }
 
     /// Validates a requested observation payload size.
-    pub fn check_observation_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_observation_bytes,
-            "observation_bytes",
-        )
+    pub fn check_observation_bytes(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_observation_bytes, "observation_bytes")
     }
 
     /// Validates a requested report size.
-    pub fn check_report_bytes(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_report_bytes,
-            "report_bytes",
-        )
+    pub fn check_report_bytes(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_report_bytes, "report_bytes")
     }
 
     /// Validates bootstrap/resampling iterations.
-    pub fn check_bootstrap_samples(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
-        self.check_u64(
-            requested,
-            self.max_bootstrap_samples,
-            "bootstrap_samples",
-        )
+    pub fn check_bootstrap_samples(&self, requested: u64) -> Result<(), LimitError> {
+        self.check_u64(requested, self.max_bootstrap_samples, "bootstrap_samples")
     }
 
     /// Validates statistical fitting/optimization iterations.
-    pub fn check_statistical_iterations(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
+    pub fn check_statistical_iterations(&self, requested: u64) -> Result<(), LimitError> {
         self.check_u64(
             requested,
             self.max_statistical_iterations,
@@ -499,22 +415,12 @@ impl BenchmarkLimits {
     }
 
     /// Validates requested concurrency.
-    pub fn check_parallelism(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_parallelism,
-            "parallelism",
-        )
+    pub fn check_parallelism(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_parallelism, "parallelism")
     }
 
     /// Validates an execution timeout in milliseconds.
-    pub fn check_timeout_ms(
-        &self,
-        requested: u64,
-    ) -> Result<(), LimitError> {
+    pub fn check_timeout_ms(&self, requested: u64) -> Result<(), LimitError> {
         if requested == 0 {
             return Err(LimitError::ZeroValue {
                 resource: "timeout_ms",
@@ -552,39 +458,18 @@ impl BenchmarkLimits {
     }
 
     /// Validates the number of result dimensions.
-    pub fn check_dimensions(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_dimensions,
-            "dimensions",
-        )
+    pub fn check_dimensions(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_dimensions, "dimensions")
     }
 
     /// Validates the number of metrics.
-    pub fn check_metrics(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_metrics,
-            "metrics",
-        )
+    pub fn check_metrics(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_metrics, "metrics")
     }
 
     /// Validates the number of retained diagnostics.
-    pub fn check_diagnostics(
-        &self,
-        requested: usize,
-    ) -> Result<(), LimitError> {
-        self.check_usize(
-            requested,
-            self.max_diagnostics,
-            "diagnostics",
-        )
+    pub fn check_diagnostics(&self, requested: usize) -> Result<(), LimitError> {
+        self.check_usize(requested, self.max_diagnostics, "diagnostics")
     }
 
     /// Performs an overflow-safe multiplication.
@@ -594,9 +479,8 @@ impl BenchmarkLimits {
         left: u64,
         right: u64,
     ) -> Result<u64, LimitError> {
-        left.checked_mul(right).ok_or(
-            LimitError::ArithmeticOverflow { resource },
-        )
+        left.checked_mul(right)
+            .ok_or(LimitError::ArithmeticOverflow { resource })
     }
 
     /// Performs an overflow-safe multiplication and checks the result
@@ -630,11 +514,7 @@ impl BenchmarkLimits {
         self.check_circuits(circuits)?;
         self.check_shots(shots_per_circuit)?;
 
-        self.checked_product(
-            "total_shots",
-            circuits,
-            shots_per_circuit,
-        )
+        self.checked_product("total_shots", circuits, shots_per_circuit)
     }
 
     /// Validates the basic resource envelope of a circuit.
@@ -679,11 +559,7 @@ impl BenchmarkLimits {
         requested > 0 && requested <= self.max_circuits
     }
 
-    fn require_positive<T>(
-        &self,
-        value: T,
-        resource: &'static str,
-    ) -> Result<(), LimitError>
+    fn require_positive<T>(&self, value: T, resource: &'static str) -> Result<(), LimitError>
     where
         T: Into<u64> + Copy,
     {
@@ -748,10 +624,7 @@ mod tests {
 
     #[test]
     fn default_equals_production() {
-        assert_eq!(
-            BenchmarkLimits::default(),
-            BenchmarkLimits::production()
-        );
+        assert_eq!(BenchmarkLimits::default(), BenchmarkLimits::production());
     }
 
     #[test]
@@ -760,16 +633,12 @@ mod tests {
 
         assert!(matches!(
             limits.check_qubits(0),
-            Err(LimitError::ZeroValue {
-                resource: "qubits"
-            })
+            Err(LimitError::ZeroValue { resource: "qubits" })
         ));
 
         assert!(matches!(
             limits.check_shots(0),
-            Err(LimitError::ZeroValue {
-                resource: "shots"
-            })
+            Err(LimitError::ZeroValue { resource: "shots" })
         ));
 
         assert!(matches!(
@@ -806,9 +675,7 @@ mod tests {
         let limits = BenchmarkLimits::production();
 
         assert_eq!(
-            limits
-                .timeout()
-                .expect("production timeout is valid"),
+            limits.timeout().expect("production timeout is valid"),
             Duration::from_millis(DEFAULT_TIMEOUT_MS)
         );
 
@@ -825,11 +692,7 @@ mod tests {
     fn retries_are_bounded() {
         let limits = BenchmarkLimits::production();
 
-        assert!(
-            limits
-                .check_retries(DEFAULT_MAX_RETRIES)
-                .is_ok()
-        );
+        assert!(limits.check_retries(DEFAULT_MAX_RETRIES).is_ok());
 
         assert!(matches!(
             limits.check_retries(DEFAULT_MAX_RETRIES + 1),
@@ -845,11 +708,7 @@ mod tests {
         let limits = BenchmarkLimits::production();
 
         assert!(matches!(
-            limits.checked_product(
-                "total_shots",
-                u64::MAX,
-                2
-            ),
+            limits.checked_product("total_shots", u64::MAX, 2),
             Err(LimitError::ArithmeticOverflow {
                 resource: "total_shots"
             })
@@ -861,24 +720,12 @@ mod tests {
         let limits = BenchmarkLimits::production();
 
         assert_eq!(
-            limits
-                .check_product(
-                    "total_shots",
-                    10,
-                    20,
-                    100
-                )
-                .unwrap(),
+            limits.check_product("total_shots", 10, 20, 100).unwrap(),
             100
         );
 
         assert!(matches!(
-            limits.check_product(
-                "total_shots",
-                11,
-                10,
-                100
-            ),
+            limits.check_product("total_shots", 11, 10, 100),
             Err(LimitError::Exceeded {
                 resource: "total_shots",
                 requested: 110,
@@ -891,18 +738,10 @@ mod tests {
     fn total_shots_checks_each_dimension() {
         let limits = BenchmarkLimits::production();
 
-        assert_eq!(
-            limits
-                .check_total_shots(100, 1_000)
-                .unwrap(),
-            100_000
-        );
+        assert_eq!(limits.check_total_shots(100, 1_000).unwrap(), 100_000);
 
         assert!(matches!(
-            limits.check_total_shots(
-                DEFAULT_MAX_CIRCUITS + 1,
-                1
-            ),
+            limits.check_total_shots(DEFAULT_MAX_CIRCUITS + 1, 1),
             Err(LimitError::Exceeded {
                 resource: "circuits",
                 ..
@@ -915,12 +754,7 @@ mod tests {
         let limits = BenchmarkLimits::production();
 
         assert!(matches!(
-            limits.check_circuit(
-                10,
-                20,
-                5,
-                6
-            ),
+            limits.check_circuit(10, 20, 5, 6),
             Err(LimitError::Exceeded {
                 resource: "two_qubit_gates_vs_gate_count",
                 requested: 6,
@@ -936,14 +770,10 @@ mod tests {
         assert!(limits.allows_qubits(1));
         assert!(limits.allows_qubits(DEFAULT_MAX_QUBITS));
         assert!(!limits.allows_qubits(0));
-        assert!(!limits.allows_qubits(
-            DEFAULT_MAX_QUBITS + 1
-        ));
+        assert!(!limits.allows_qubits(DEFAULT_MAX_QUBITS + 1));
 
         assert!(limits.allows_shots(1));
         assert!(!limits.allows_shots(0));
-        assert!(!limits.allows_shots(
-            DEFAULT_MAX_SHOTS + 1
-        ));
+        assert!(!limits.allows_shots(DEFAULT_MAX_SHOTS + 1));
     }
 }

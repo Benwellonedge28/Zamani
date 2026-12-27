@@ -34,11 +34,15 @@
 //!
 //! Recommended CI:
 //!
-//!     cargo test
+//! ```text
+//! cargo test
+//! ```
 //!
 //! Extended scalability:
 //!
-//!     cargo test -- --ignored scalability
+//! ```text
+//! cargo test -- --ignored scalability
+//! ```
 //!
 //! Production benchmark environments should additionally record:
 //!

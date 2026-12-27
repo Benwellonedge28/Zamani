@@ -330,10 +330,7 @@ impl fmt::Display for WorkloadError {
                 field,
                 length,
                 maximum,
-            } => write!(
-                f,
-                "{field} is {length} bytes; maximum is {maximum} bytes"
-            ),
+            } => write!(f, "{field} is {length} bytes; maximum is {maximum} bytes"),
 
             Self::InvalidIdentifierCharacter {
                 field,
@@ -344,10 +341,9 @@ impl fmt::Display for WorkloadError {
                 "invalid byte 0x{byte:02x} at position {position} in {field}"
             ),
 
-            Self::InvalidIdentifierStart { field } => write!(
-                f,
-                "{field} must begin with a lowercase ASCII letter"
-            ),
+            Self::InvalidIdentifierStart { field } => {
+                write!(f, "{field} must begin with a lowercase ASCII letter")
+            }
 
             Self::ZeroValue { field } => {
                 write!(f, "{field} must be greater than zero")
@@ -365,15 +361,13 @@ impl fmt::Display for WorkloadError {
                 write!(f, "arithmetic overflow while calculating {calculation}")
             }
 
-            Self::TooManyTags { count, maximum } => write!(
-                f,
-                "workload contains {count} tags; maximum is {maximum}"
-            ),
+            Self::TooManyTags { count, maximum } => {
+                write!(f, "workload contains {count} tags; maximum is {maximum}")
+            }
 
-            Self::TagTooLong { length, maximum } => write!(
-                f,
-                "workload tag is {length} bytes; maximum is {maximum}"
-            ),
+            Self::TagTooLong { length, maximum } => {
+                write!(f, "workload tag is {length} bytes; maximum is {maximum}")
+            }
 
             Self::TooManyApplicationParameters { count, maximum } => write!(
                 f,
@@ -396,9 +390,7 @@ impl fmt::Display for WorkloadError {
                 )
             }
 
-            Self::InvalidCombination { message } => {
-                f.write_str(message)
-            }
+            Self::InvalidCombination { message } => f.write_str(message),
         }
     }
 }
@@ -437,11 +429,7 @@ impl WorkloadId {
     pub fn new<S: Into<String>>(value: S) -> Result<Self, WorkloadError> {
         let value = value.into();
 
-        validate_identifier(
-            "workload_id",
-            &value,
-            MAX_WORKLOAD_ID_BYTES,
-        )?;
+        validate_identifier("workload_id", &value, MAX_WORKLOAD_ID_BYTES)?;
 
         Ok(Self(value))
     }
@@ -736,10 +724,7 @@ pub struct ApplicationParameter {
 
 impl ApplicationParameter {
     /// Creates a validated application parameter.
-    pub fn new<N: Into<String>, V: Into<String>>(
-        name: N,
-        value: V,
-    ) -> Result<Self, WorkloadError> {
+    pub fn new<N: Into<String>, V: Into<String>>(name: N, value: V) -> Result<Self, WorkloadError> {
         let name = name.into();
         let value = value.into();
 
@@ -750,12 +735,10 @@ impl ApplicationParameter {
         )?;
 
         if value.len() > MAX_APPLICATION_PARAMETER_VALUE_BYTES {
-            return Err(
-                WorkloadError::ApplicationParameterValueTooLong {
-                    length: value.len(),
-                    maximum: MAX_APPLICATION_PARAMETER_VALUE_BYTES,
-                },
-            );
+            return Err(WorkloadError::ApplicationParameterValueTooLong {
+                length: value.len(),
+                maximum: MAX_APPLICATION_PARAMETER_VALUE_BYTES,
+            });
         }
 
         Ok(Self { name, value })
@@ -818,11 +801,7 @@ impl ApplicationWorkload {
     ) -> Result<Self, WorkloadError> {
         let application_id = application_id.into();
 
-        validate_identifier(
-            "application_id",
-            &application_id,
-            MAX_APPLICATION_ID_BYTES,
-        )?;
+        validate_identifier("application_id", &application_id, MAX_APPLICATION_ID_BYTES)?;
 
         if problem_size == 0 {
             return Err(WorkloadError::ZeroValue {
@@ -847,17 +826,12 @@ impl ApplicationWorkload {
     }
 
     /// Adds an application parameter.
-    pub fn add_parameter(
-        &mut self,
-        parameter: ApplicationParameter,
-    ) -> Result<(), WorkloadError> {
+    pub fn add_parameter(&mut self, parameter: ApplicationParameter) -> Result<(), WorkloadError> {
         if self.parameters.len() >= MAX_APPLICATION_PARAMETERS {
-            return Err(
-                WorkloadError::TooManyApplicationParameters {
-                    count: self.parameters.len() + 1,
-                    maximum: MAX_APPLICATION_PARAMETERS,
-                },
-            );
+            return Err(WorkloadError::TooManyApplicationParameters {
+                count: self.parameters.len() + 1,
+                maximum: MAX_APPLICATION_PARAMETERS,
+            });
         }
 
         self.parameters.push(parameter);
@@ -912,10 +886,7 @@ pub struct HybridExecutionProfile {
 
 impl HybridExecutionProfile {
     /// Creates a validated hybrid execution profile.
-    pub fn new(
-        max_iterations: usize,
-        convergence_required: bool,
-    ) -> Result<Self, WorkloadError> {
+    pub fn new(max_iterations: usize, convergence_required: bool) -> Result<Self, WorkloadError> {
         if max_iterations == 0 {
             return Err(WorkloadError::ZeroValue {
                 field: "hybrid max_iterations",
@@ -941,10 +912,7 @@ pub struct HybridWorkload {
 
 impl HybridWorkload {
     /// Creates a hybrid workload.
-    pub fn new(
-        application: ApplicationWorkload,
-        profile: HybridExecutionProfile,
-    ) -> Self {
+    pub fn new(application: ApplicationWorkload, profile: HybridExecutionProfile) -> Self {
         Self {
             application,
             profile,
@@ -997,11 +965,7 @@ impl ErrorCorrectionWorkload {
     ) -> Result<Self, WorkloadError> {
         let code_id = code_id.into();
 
-        validate_identifier(
-            "qec_code_id",
-            &code_id,
-            MAX_QEC_CODE_ID_BYTES,
-        )?;
+        validate_identifier("qec_code_id", &code_id, MAX_QEC_CODE_ID_BYTES)?;
 
         if distance == 0 {
             return Err(WorkloadError::ZeroValue {
@@ -1131,8 +1095,7 @@ impl LogicalWorkload {
 
         if physical_qubits < logical_qubits {
             return Err(WorkloadError::InvalidCombination {
-                message:
-                    "logical workload physical_qubits cannot be smaller than logical_qubits",
+                message: "logical workload physical_qubits cannot be smaller than logical_qubits",
             });
         }
 
@@ -1203,11 +1166,7 @@ impl AnalogWorkload {
     ) -> Result<Self, WorkloadError> {
         let model_id = model_id.into();
 
-        validate_identifier(
-            "analog_model_id",
-            &model_id,
-            MAX_ANALOG_MODEL_ID_BYTES,
-        )?;
+        validate_identifier("analog_model_id", &model_id, MAX_ANALOG_MODEL_ID_BYTES)?;
 
         if system_size == 0 {
             return Err(WorkloadError::ZeroValue {
@@ -1370,11 +1329,7 @@ impl SamplingWorkload {
     ) -> Result<Self, WorkloadError> {
         let model_id = model_id.into();
 
-        validate_identifier(
-            "sampling_model_id",
-            &model_id,
-            MAX_SAMPLING_MODEL_ID_BYTES,
-        )?;
+        validate_identifier("sampling_model_id", &model_id, MAX_SAMPLING_MODEL_ID_BYTES)?;
 
         if sample_width == 0 {
             return Err(WorkloadError::ZeroValue {
@@ -1485,10 +1440,7 @@ pub struct WorkloadDimension {
 
 impl WorkloadDimension {
     /// Creates a validated workload dimension.
-    pub fn new<N: Into<String>>(
-        name: N,
-        value: f64,
-    ) -> Result<Self, WorkloadError> {
+    pub fn new<N: Into<String>>(name: N, value: f64) -> Result<Self, WorkloadError> {
         let name = name.into();
 
         validate_identifier(
@@ -1533,14 +1485,10 @@ pub struct CustomWorkload {
 
 impl CustomWorkload {
     /// Creates a custom workload.
-    pub fn new(
-        kind: WorkloadKind,
-        instance_id: WorkloadId,
-    ) -> Result<Self, WorkloadError> {
+    pub fn new(kind: WorkloadKind, instance_id: WorkloadId) -> Result<Self, WorkloadError> {
         if !kind.is_custom() {
             return Err(WorkloadError::InvalidCombination {
-                message:
-                    "CustomWorkload requires WorkloadKind::Custom",
+                message: "CustomWorkload requires WorkloadKind::Custom",
             });
         }
 
@@ -1552,10 +1500,7 @@ impl CustomWorkload {
     }
 
     /// Adds a custom dimension.
-    pub fn add_dimension(
-        &mut self,
-        dimension: WorkloadDimension,
-    ) -> Result<(), WorkloadError> {
+    pub fn add_dimension(&mut self, dimension: WorkloadDimension) -> Result<(), WorkloadError> {
         if self.dimensions.len() >= MAX_WORKLOAD_DIMENSIONS {
             return Err(WorkloadError::TooManyDimensions {
                 count: self.dimensions.len() + 1,
@@ -1649,9 +1594,7 @@ impl Workload {
     pub fn kind(&self) -> WorkloadKind {
         match self {
             Self::Circuit(_) => WorkloadKind::Circuit,
-            Self::DeterministicCircuit(_) => {
-                WorkloadKind::DeterministicCircuit
-            }
+            Self::DeterministicCircuit(_) => WorkloadKind::DeterministicCircuit,
             Self::RandomCircuit(_) => WorkloadKind::RandomCircuit,
             Self::Application(_) => WorkloadKind::Application,
             Self::Hybrid(_) => WorkloadKind::Hybrid,
@@ -1690,9 +1633,9 @@ impl Workload {
     #[must_use]
     pub fn execution_model(&self) -> ExecutionModel {
         match self {
-            Self::Circuit(_)
-            | Self::DeterministicCircuit(_)
-            | Self::RandomCircuit(_) => ExecutionModel::GateModel,
+            Self::Circuit(_) | Self::DeterministicCircuit(_) | Self::RandomCircuit(_) => {
+                ExecutionModel::GateModel
+            }
 
             Self::Application(application) => {
                 if application.circuit().is_some() {
@@ -1704,9 +1647,7 @@ impl Workload {
 
             Self::Hybrid(_) => ExecutionModel::Hybrid,
 
-            Self::ErrorCorrection(_) | Self::Logical(_) => {
-                ExecutionModel::Logical
-            }
+            Self::ErrorCorrection(_) | Self::Logical(_) => ExecutionModel::Logical,
 
             Self::Analog(_) => ExecutionModel::Analog,
 
@@ -1777,14 +1718,9 @@ impl Workload {
             | Self::DeterministicCircuit(value)
             | Self::RandomCircuit(value) => Some(value.circuit()),
 
-            Self::Application(value) => {
-                value.circuit().map(CircuitWorkload::circuit)
-            }
+            Self::Application(value) => value.circuit().map(CircuitWorkload::circuit),
 
-            Self::Hybrid(value) => value
-                .application()
-                .circuit()
-                .map(CircuitWorkload::circuit),
+            Self::Hybrid(value) => value.application().circuit().map(CircuitWorkload::circuit),
 
             Self::StatePreparation(_) => None,
 
@@ -1803,13 +1739,9 @@ impl Workload {
         match self {
             Self::Circuit(value)
             | Self::DeterministicCircuit(value)
-            | Self::RandomCircuit(value) => {
-                Some(value.shared_circuit())
-            }
+            | Self::RandomCircuit(value) => Some(value.shared_circuit()),
 
-            Self::Application(value) => {
-                value.circuit().map(CircuitWorkload::shared_circuit)
-            }
+            Self::Application(value) => value.circuit().map(CircuitWorkload::shared_circuit),
 
             Self::Hybrid(value) => value
                 .application()
@@ -1834,15 +1766,11 @@ impl Workload {
     #[must_use]
     pub fn logical_qubits(&self) -> Option<usize> {
         match self {
-            Self::ErrorCorrection(value) => {
-                Some(value.logical_qubits())
-            }
+            Self::ErrorCorrection(value) => Some(value.logical_qubits()),
 
             Self::Logical(value) => Some(value.logical_qubits()),
 
-            Self::Application(value) => value
-                .circuit()
-                .and_then(|_| None),
+            Self::Application(value) => value.circuit().and_then(|_| None),
 
             Self::Circuit(_)
             | Self::DeterministicCircuit(_)
@@ -1860,9 +1788,7 @@ impl Workload {
     #[must_use]
     pub fn physical_qubits(&self) -> Option<usize> {
         match self {
-            Self::ErrorCorrection(value) => {
-                Some(value.physical_qubits())
-            }
+            Self::ErrorCorrection(value) => Some(value.physical_qubits()),
 
             Self::Logical(value) => Some(value.physical_qubits()),
 
@@ -1924,9 +1850,7 @@ impl Workload {
             }
 
             Self::Analog(value) => {
-                if !value.evolution_time().is_finite()
-                    || value.evolution_time() <= 0.0
-                {
+                if !value.evolution_time().is_finite() || value.evolution_time() <= 0.0 {
                     return Err(WorkloadError::ValueOutOfRange {
                         field: "analog evolution_time",
                     });
@@ -1934,9 +1858,7 @@ impl Workload {
             }
 
             Self::Annealing(value) => {
-                if !value.anneal_time().is_finite()
-                    || value.anneal_time() <= 0.0
-                {
+                if !value.anneal_time().is_finite() || value.anneal_time() <= 0.0 {
                     return Err(WorkloadError::ValueOutOfRange {
                         field: "annealing anneal_time",
                     });
@@ -1962,8 +1884,7 @@ impl Workload {
             Self::Custom(value) => {
                 if !value.kind().is_custom() {
                     return Err(WorkloadError::InvalidCombination {
-                        message:
-                            "custom workload must use a custom workload kind",
+                        message: "custom workload must use a custom workload kind",
                     });
                 }
             }
@@ -2005,10 +1926,7 @@ impl WorkloadBuilder {
     }
 
     /// Sets a human-readable workload name.
-    pub fn name<S: Into<String>>(
-        mut self,
-        name: S,
-    ) -> Result<Self, WorkloadError> {
+    pub fn name<S: Into<String>>(mut self, name: S) -> Result<Self, WorkloadError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -2030,10 +1948,7 @@ impl WorkloadBuilder {
     }
 
     /// Sets a bounded workload description.
-    pub fn description<S: Into<String>>(
-        mut self,
-        description: S,
-    ) -> Result<Self, WorkloadError> {
+    pub fn description<S: Into<String>>(mut self, description: S) -> Result<Self, WorkloadError> {
         let description = description.into();
 
         if description.len() > MAX_WORKLOAD_DESCRIPTION_BYTES {
@@ -2049,10 +1964,7 @@ impl WorkloadBuilder {
     }
 
     /// Adds a bounded workload tag.
-    pub fn tag<S: Into<String>>(
-        mut self,
-        tag: S,
-    ) -> Result<Self, WorkloadError> {
+    pub fn tag<S: Into<String>>(mut self, tag: S) -> Result<Self, WorkloadError> {
         if self.tags.len() >= MAX_WORKLOAD_TAGS {
             return Err(WorkloadError::TooManyTags {
                 count: self.tags.len() + 1,
@@ -2080,10 +1992,7 @@ impl WorkloadBuilder {
     }
 
     /// Adds a workload dimension.
-    pub fn dimension(
-        mut self,
-        dimension: WorkloadDimension,
-    ) -> Result<Self, WorkloadError> {
+    pub fn dimension(mut self, dimension: WorkloadDimension) -> Result<Self, WorkloadError> {
         if self.dimensions.len() >= MAX_WORKLOAD_DIMENSIONS {
             return Err(WorkloadError::TooManyDimensions {
                 count: self.dimensions.len() + 1,
@@ -2153,10 +2062,7 @@ pub struct WorkloadMetadata {
 
 impl WorkloadMetadata {
     /// Creates metadata directly.
-    pub fn new(
-        id: WorkloadId,
-        kind: WorkloadKind,
-    ) -> Self {
+    pub fn new(id: WorkloadId, kind: WorkloadKind) -> Self {
         Self {
             id,
             kind,
@@ -2241,30 +2147,22 @@ pub struct WorkloadDescriptor {
 
 impl WorkloadDescriptor {
     /// Creates and validates a workload descriptor.
-    pub fn new(
-        metadata: WorkloadMetadata,
-        workload: Workload,
-    ) -> Result<Self, WorkloadError> {
+    pub fn new(metadata: WorkloadMetadata, workload: Workload) -> Result<Self, WorkloadError> {
         if metadata.id().as_str() != workload.instance_id().as_str() {
             return Err(WorkloadError::InvalidCombination {
-                message:
-                    "workload metadata id must equal workload instance_id",
+                message: "workload metadata id must equal workload instance_id",
             });
         }
 
         if metadata.kind() != &workload.kind() {
             return Err(WorkloadError::InvalidCombination {
-                message:
-                    "workload metadata kind must equal workload kind",
+                message: "workload metadata kind must equal workload kind",
             });
         }
 
         workload.validate()?;
 
-        Ok(Self {
-            metadata,
-            workload,
-        })
+        Ok(Self { metadata, workload })
     }
 
     /// Returns immutable metadata.
@@ -2344,10 +2242,7 @@ fn validate_identifier(
     }
 
     for (position, byte) in bytes.iter().copied().enumerate().skip(1) {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') {
             return Err(WorkloadError::InvalidIdentifierCharacter {
                 field,
                 position,
@@ -2417,47 +2312,28 @@ mod tests {
 
     #[test]
     fn custom_workload_kind_is_supported() {
-        let kind =
-            WorkloadKind::custom("quantum_machine_learning").unwrap();
+        let kind = WorkloadKind::custom("quantum_machine_learning").unwrap();
 
         assert!(kind.is_custom());
-        assert_eq!(
-            kind.id(),
-            "quantum_machine_learning"
-        );
+        assert_eq!(kind.id(), "quantum_machine_learning");
     }
 
     #[test]
     fn custom_workload_kind_rejects_invalid_identifier() {
-        assert!(
-            WorkloadKind::custom("QuantumML").is_err()
-        );
+        assert!(WorkloadKind::custom("QuantumML").is_err());
     }
 
     #[test]
     fn execution_models_are_stable() {
-        assert_eq!(
-            ExecutionModel::GateModel.id(),
-            "gate_model"
-        );
-        assert_eq!(
-            ExecutionModel::Analog.id(),
-            "analog"
-        );
-        assert_eq!(
-            ExecutionModel::Annealing.id(),
-            "annealing"
-        );
-        assert_eq!(
-            ExecutionModel::Logical.id(),
-            "logical"
-        );
+        assert_eq!(ExecutionModel::GateModel.id(), "gate_model");
+        assert_eq!(ExecutionModel::Analog.id(), "analog");
+        assert_eq!(ExecutionModel::Annealing.id(), "annealing");
+        assert_eq!(ExecutionModel::Logical.id(), "logical");
     }
 
     #[test]
     fn application_parameter_is_bounded() {
-        let parameter =
-            ApplicationParameter::new("problem_size", "32").unwrap();
+        let parameter = ApplicationParameter::new("problem_size", "32").unwrap();
 
         assert_eq!(parameter.name(), "problem_size");
         assert_eq!(parameter.value(), "32");
@@ -2465,33 +2341,15 @@ mod tests {
 
     #[test]
     fn application_parameter_rejects_invalid_name() {
-        assert!(
-            ApplicationParameter::new(
-                "problem-size",
-                "32"
-            )
-            .is_err()
-        );
+        assert!(ApplicationParameter::new("problem-size", "32").is_err());
     }
 
     #[test]
     fn application_workload_supports_parameters() {
-        let mut workload =
-            ApplicationWorkload::new(
-                "qaoa",
-                workload_id(),
-                20,
-            )
-            .unwrap();
+        let mut workload = ApplicationWorkload::new("qaoa", workload_id(), 20).unwrap();
 
         workload
-            .add_parameter(
-                ApplicationParameter::new(
-                    "layers",
-                    "4",
-                )
-                .unwrap(),
-            )
+            .add_parameter(ApplicationParameter::new("layers", "4").unwrap())
             .unwrap();
 
         assert_eq!(workload.application_id(), "qaoa");
@@ -2501,25 +2359,14 @@ mod tests {
 
     #[test]
     fn hybrid_profile_requires_positive_iterations() {
-        assert!(
-            HybridExecutionProfile::new(0, true).is_err()
-        );
+        assert!(HybridExecutionProfile::new(0, true).is_err());
 
-        assert!(
-            HybridExecutionProfile::new(100, true).is_ok()
-        );
+        assert!(HybridExecutionProfile::new(100, true).is_ok());
     }
 
     #[test]
     fn qec_workload_rejects_impossible_qubit_counts() {
-        let result = ErrorCorrectionWorkload::new(
-            "surface_code",
-            workload_id(),
-            3,
-            100,
-            10,
-            5,
-        );
+        let result = ErrorCorrectionWorkload::new("surface_code", workload_id(), 3, 100, 10, 5);
 
         assert!(matches!(
             result,
@@ -2530,98 +2377,41 @@ mod tests {
     #[test]
     fn qec_workload_calculates_logical_rounds_checked() {
         let workload =
-            ErrorCorrectionWorkload::new(
-                "surface_code",
-                workload_id(),
-                3,
-                100,
-                10,
-                100,
-            )
-            .unwrap();
+            ErrorCorrectionWorkload::new("surface_code", workload_id(), 3, 100, 10, 100).unwrap();
 
-        assert_eq!(
-            workload.logical_rounds().unwrap(),
-            1000
-        );
+        assert_eq!(workload.logical_rounds().unwrap(), 1000);
     }
 
     #[test]
     fn logical_workload_calculates_overhead() {
-        let workload =
-            LogicalWorkload::new(
-                workload_id(),
-                10,
-                100,
-                1000,
-            )
-            .unwrap();
+        let workload = LogicalWorkload::new(workload_id(), 10, 100, 1000).unwrap();
 
-        assert_eq!(
-            workload.qubit_overhead().unwrap(),
-            100.0
-        );
+        assert_eq!(workload.qubit_overhead().unwrap(), 100.0);
     }
 
     #[test]
     fn analog_workload_rejects_non_positive_evolution_time() {
-        assert!(
-            AnalogWorkload::new(
-                "hamiltonian",
-                workload_id(),
-                20,
-                0.0,
-                100,
-            )
-            .is_err()
-        );
+        assert!(AnalogWorkload::new("hamiltonian", workload_id(), 20, 0.0, 100,).is_err());
     }
 
     #[test]
     fn annealing_workload_rejects_non_finite_time() {
-        assert!(
-            AnnealingWorkload::new(
-                "ising",
-                workload_id(),
-                50,
-                f64::NAN,
-                100,
-            )
-            .is_err()
-        );
+        assert!(AnnealingWorkload::new("ising", workload_id(), 50, f64::NAN, 100,).is_err());
     }
 
     #[test]
     fn sampling_workload_requires_samples() {
-        assert!(
-            SamplingWorkload::new(
-                "random_sampling",
-                workload_id(),
-                32,
-                0,
-            )
-            .is_err()
-        );
+        assert!(SamplingWorkload::new("random_sampling", workload_id(), 32, 0,).is_err());
     }
 
     #[test]
     fn state_preparation_requires_dimension() {
-        assert!(
-            StatePreparationWorkload::new(
-                workload_id(),
-                0,
-                100,
-            )
-            .is_err()
-        );
+        assert!(StatePreparationWorkload::new(workload_id(), 0, 100,).is_err());
     }
 
     #[test]
     fn custom_workload_requires_custom_kind() {
-        let result = CustomWorkload::new(
-            WorkloadKind::Circuit,
-            workload_id(),
-        );
+        let result = CustomWorkload::new(WorkloadKind::Circuit, workload_id());
 
         assert!(matches!(
             result,
@@ -2631,127 +2421,65 @@ mod tests {
 
     #[test]
     fn custom_workload_accepts_custom_dimensions() {
-        let mut workload =
-            CustomWorkload::new(
-                WorkloadKind::custom("tensor_network")
-                    .unwrap(),
-                workload_id(),
-            )
-            .unwrap();
+        let mut workload = CustomWorkload::new(
+            WorkloadKind::custom("tensor_network").unwrap(),
+            workload_id(),
+        )
+        .unwrap();
 
         workload
-            .add_dimension(
-                WorkloadDimension::new(
-                    "bond_dimension",
-                    128.0,
-                )
-                .unwrap(),
-            )
+            .add_dimension(WorkloadDimension::new("bond_dimension", 128.0).unwrap())
             .unwrap();
 
-        assert_eq!(
-            workload.dimensions().len(),
-            1
-        );
-        assert_eq!(
-            workload.dimensions()[0].name(),
-            "bond_dimension"
-        );
+        assert_eq!(workload.dimensions().len(), 1);
+        assert_eq!(workload.dimensions()[0].name(), "bond_dimension");
     }
 
     #[test]
     fn workload_builder_is_bounded() {
-        let builder =
-            WorkloadBuilder::new(
-                workload_id(),
-                WorkloadKind::Application,
-            )
+        let builder = WorkloadBuilder::new(workload_id(), WorkloadKind::Application)
             .name("QAOA benchmark")
             .unwrap()
             .description("Production benchmark")
             .unwrap()
             .tag("optimization")
             .unwrap()
-            .dimension(
-                WorkloadDimension::new(
-                    "problem_size",
-                    32.0,
-                )
-                .unwrap(),
-            )
+            .dimension(WorkloadDimension::new("problem_size", 32.0).unwrap())
             .unwrap();
 
-        assert_eq!(
-            builder.configured_name(),
-            Some("QAOA benchmark")
-        );
-        assert_eq!(
-            builder.tags(),
-            &["optimization".to_owned()]
-        );
-        assert_eq!(
-            builder.dimensions().len(),
-            1
-        );
+        assert_eq!(builder.configured_name(), Some("QAOA benchmark"));
+        assert_eq!(builder.tags(), &["optimization".to_owned()]);
+        assert_eq!(builder.dimensions().len(), 1);
     }
 
     #[test]
     fn metadata_preserves_builder_information() {
-        let builder =
-            WorkloadBuilder::new(
-                workload_id(),
-                WorkloadKind::Application,
-            )
+        let builder = WorkloadBuilder::new(workload_id(), WorkloadKind::Application)
             .name("QAOA")
             .unwrap()
             .tag("optimization")
             .unwrap();
 
-        let metadata =
-            WorkloadMetadata::from_builder(builder);
+        let metadata = WorkloadMetadata::from_builder(builder);
 
-        assert_eq!(
-            metadata.id().as_str(),
-            "example_workload"
-        );
-        assert_eq!(
-            metadata.kind_id(),
-            "application"
-        );
-        assert_eq!(
-            metadata.name(),
-            Some("QAOA")
-        );
-        assert_eq!(
-            metadata.tags(),
-            &["optimization".to_owned()]
-        );
+        assert_eq!(metadata.id().as_str(), "example_workload");
+        assert_eq!(metadata.kind_id(), "application");
+        assert_eq!(metadata.name(), Some("QAOA"));
+        assert_eq!(metadata.tags(), &["optimization".to_owned()]);
     }
 
     #[test]
     fn descriptor_rejects_metadata_identity_mismatch() {
         let workload = Workload::Sampling(
-            SamplingWorkload::new(
-                "random_sampling",
-                workload_id(),
-                32,
-                1000,
-            )
-            .unwrap(),
+            SamplingWorkload::new("random_sampling", workload_id(), 32, 1000).unwrap(),
         );
 
-        let metadata =
-            WorkloadMetadata::new(
-                WorkloadId::new("different_workload")
-                    .unwrap(),
-                WorkloadKind::Sampling,
-            );
+        let metadata = WorkloadMetadata::new(
+            WorkloadId::new("different_workload").unwrap(),
+            WorkloadKind::Sampling,
+        );
 
-        let result =
-            WorkloadDescriptor::new(
-                metadata,
-                workload,
-            );
+        let result = WorkloadDescriptor::new(metadata, workload);
 
         assert!(matches!(
             result,
@@ -2762,26 +2490,12 @@ mod tests {
     #[test]
     fn descriptor_rejects_kind_mismatch() {
         let workload = Workload::Sampling(
-            SamplingWorkload::new(
-                "random_sampling",
-                workload_id(),
-                32,
-                1000,
-            )
-            .unwrap(),
+            SamplingWorkload::new("random_sampling", workload_id(), 32, 1000).unwrap(),
         );
 
-        let metadata =
-            WorkloadMetadata::new(
-                workload_id(),
-                WorkloadKind::Circuit,
-            );
+        let metadata = WorkloadMetadata::new(workload_id(), WorkloadKind::Circuit);
 
-        let result =
-            WorkloadDescriptor::new(
-                metadata,
-                workload,
-            );
+        let result = WorkloadDescriptor::new(metadata, workload);
 
         assert!(matches!(
             result,
@@ -2792,42 +2506,20 @@ mod tests {
     #[test]
     fn workload_kind_is_correct() {
         let workload = Workload::Sampling(
-            SamplingWorkload::new(
-                "random_sampling",
-                workload_id(),
-                32,
-                1000,
-            )
-            .unwrap(),
+            SamplingWorkload::new("random_sampling", workload_id(), 32, 1000).unwrap(),
         );
 
-        assert_eq!(
-            workload.kind(),
-            WorkloadKind::Sampling
-        );
+        assert_eq!(workload.kind(), WorkloadKind::Sampling);
 
-        assert_eq!(
-            workload.kind_id(),
-            "sampling"
-        );
+        assert_eq!(workload.kind_id(), "sampling");
 
-        assert_eq!(
-            workload.execution_model(),
-            ExecutionModel::Sampling
-        );
+        assert_eq!(workload.execution_model(), ExecutionModel::Sampling);
     }
 
     #[test]
     fn workload_validation_is_idempotent() {
         let workload = Workload::Annealing(
-            AnnealingWorkload::new(
-                "ising",
-                workload_id(),
-                100,
-                20.0,
-                1000,
-            )
-            .unwrap(),
+            AnnealingWorkload::new("ising", workload_id(), 100, 20.0, 1000).unwrap(),
         );
 
         assert!(workload.validate().is_ok());
@@ -2837,21 +2529,11 @@ mod tests {
     #[test]
     fn workload_does_not_require_a_circuit_for_analog_execution() {
         let workload = Workload::Analog(
-            AnalogWorkload::new(
-                "rydberg",
-                workload_id(),
-                100,
-                10.0,
-                1000,
-            )
-            .unwrap(),
+            AnalogWorkload::new("rydberg", workload_id(), 100, 10.0, 1000).unwrap(),
         );
 
         assert!(!workload.has_circuit());
         assert!(workload.circuit().is_none());
-        assert_eq!(
-            workload.execution_model(),
-            ExecutionModel::Analog
-        );
+        assert_eq!(workload.execution_model(), ExecutionModel::Analog);
     }
 }

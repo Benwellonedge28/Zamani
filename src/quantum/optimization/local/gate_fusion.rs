@@ -1339,8 +1339,9 @@ mod tests {
     fn gate(kind: GateKind, qubit: usize, parameters: Vec<Parameter>) -> Gate {
         Gate::new(
             kind,
-            vec![crate::quantum::ir::qubits::QubitId::new(qubit)
-                .expect("test qubit should be valid")],
+            vec![
+                crate::quantum::ir::qubit::QubitId::new(qubit).expect("test qubit should be valid")
+            ],
             parameters,
             None,
             None,
@@ -1449,8 +1450,8 @@ mod tests {
         let first = Gate::new(
             GateKind::CX,
             vec![
-                crate::quantum::ir::qubits::QubitId::new(0).expect("test qubit"),
-                crate::quantum::ir::qubits::QubitId::new(1).expect("test qubit"),
+                crate::quantum::ir::qubit::QubitId::new(0).expect("test qubit"),
+                crate::quantum::ir::qubit::QubitId::new(1).expect("test qubit"),
             ],
             vec![],
             None,

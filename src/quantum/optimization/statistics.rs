@@ -123,6 +123,10 @@ impl PassId {
     /// Creates a pass identifier.
     ///
     /// Empty identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, StatisticsError> {
         let value = value.into();
 
@@ -141,6 +145,7 @@ impl PassId {
     /// Zamani's own implementation.
     ///
     /// The caller must guarantee that the value is non-empty.
+    #[must_use]
     pub fn from_static(value: &'static str) -> Self {
         debug_assert!(!value.trim().is_empty());
         Self(value.to_owned())
@@ -171,6 +176,10 @@ pub struct RuleId(String);
 
 impl RuleId {
     /// Creates a validated rule identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, StatisticsError> {
         let value = value.into();
 
@@ -184,6 +193,7 @@ impl RuleId {
     }
 
     /// Creates a rule identifier from a trusted static value.
+    #[must_use]
     pub fn from_static(value: &'static str) -> Self {
         debug_assert!(!value.trim().is_empty());
         Self(value.to_owned())
@@ -214,6 +224,10 @@ pub struct StatisticsId(String);
 
 impl StatisticsId {
     /// Creates a statistics identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: an identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, StatisticsError> {
         let value = value.into();
 
@@ -227,6 +241,7 @@ impl StatisticsId {
     }
 
     /// Creates an identifier from a trusted static value.
+    #[must_use]
     pub fn from_static(value: &'static str) -> Self {
         debug_assert!(!value.trim().is_empty());
         Self(value.to_owned())
@@ -380,25 +395,22 @@ impl SaturatingCounter {
     }
 
     /// Adds a value using saturating semantics.
-    pub fn add(&mut self, amount: u128) {
-        match self.value.checked_add(amount) {
-            Some(value) => {
-                self.value = value;
-            }
-            None => {
-                self.value = u128::MAX;
-                self.saturated = true;
-            }
+    pub const fn add(&mut self, amount: u128) {
+        if let Some(value) = self.value.checked_add(amount) {
+            self.value = value;
+        } else {
+            self.value = u128::MAX;
+            self.saturated = true;
         }
     }
 
     /// Increments the counter.
-    pub fn increment(&mut self) {
+    pub const fn increment(&mut self) {
         self.add(1);
     }
 
     /// Adds another counter using saturating semantics.
-    pub fn merge(&mut self, other: Self) {
+    pub const fn merge(&mut self, other: Self) {
         self.add(other.value);
 
         if other.saturated {
@@ -408,6 +420,10 @@ impl SaturatingCounter {
     }
 
     /// Performs strict checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: a checked arithmetic operation overflowed.
     pub fn checked_add(&self, amount: u128) -> StatisticsResult<Self> {
         let value = self
             .value
@@ -577,7 +593,7 @@ pub struct OperationStatistics {
 
 impl OperationStatistics {
     /// Records an operation.
-    pub fn record_operation(&mut self, arity: usize, unitary: bool, parameterized: bool) {
+    pub const fn record_operation(&mut self, arity: usize, unitary: bool, parameterized: bool) {
         self.operations.increment();
 
         match arity {
@@ -598,34 +614,34 @@ impl OperationStatistics {
     }
 
     /// Records a measurement.
-    pub fn record_measurement(&mut self) {
+    pub const fn record_measurement(&mut self) {
         self.measurement_operations.increment();
         self.non_unitary_operations.increment();
         self.operations.increment();
     }
 
     /// Records a reset.
-    pub fn record_reset(&mut self) {
+    pub const fn record_reset(&mut self) {
         self.reset_operations.increment();
         self.non_unitary_operations.increment();
         self.operations.increment();
     }
 
     /// Records a barrier.
-    pub fn record_barrier(&mut self) {
+    pub const fn record_barrier(&mut self) {
         self.barrier_operations.increment();
         self.non_unitary_operations.increment();
         self.operations.increment();
     }
 
     /// Records an identity.
-    pub fn record_identity(&mut self) {
+    pub const fn record_identity(&mut self) {
         self.identity_operations.increment();
         self.operations.increment();
     }
 
     /// Merges another operation-statistics value.
-    pub fn merge(&mut self, other: &Self) {
+    pub const fn merge(&mut self, other: &Self) {
         self.operations.merge(other.operations);
         self.single_qubit_operations
             .merge(other.single_qubit_operations);
@@ -694,44 +710,44 @@ pub struct TransformationStatistics {
 
 impl TransformationStatistics {
     /// Records a removed operation.
-    pub fn record_removed(&mut self, count: u128) {
+    pub const fn record_removed(&mut self, count: u128) {
         self.operations_removed.add(count);
     }
 
     /// Records an inserted operation.
-    pub fn record_added(&mut self, count: u128) {
+    pub const fn record_added(&mut self, count: u128) {
         self.operations_added.add(count);
     }
 
     /// Records a replacement.
-    pub fn record_replacement(&mut self, count: u128) {
+    pub const fn record_replacement(&mut self, count: u128) {
         self.operations_replaced.add(count);
     }
 
     /// Records a moved operation.
-    pub fn record_moved(&mut self, count: u128) {
+    pub const fn record_moved(&mut self, count: u128) {
         self.operations_moved.add(count);
     }
 
     /// Records gate fusion.
-    pub fn record_fusion(&mut self, count: u128) {
+    pub const fn record_fusion(&mut self, count: u128) {
         self.operations_fused.add(count);
     }
 
     /// Records decomposition.
-    pub fn record_decomposition(&mut self, count: u128) {
+    pub const fn record_decomposition(&mut self, count: u128) {
         self.operations_decomposed.add(count);
         self.decompositions.add(count);
     }
 
     /// Records identity removal.
-    pub fn record_identity_removal(&mut self, count: u128) {
+    pub const fn record_identity_removal(&mut self, count: u128) {
         self.identities_removed.add(count);
         self.operations_removed.add(count);
     }
 
     /// Records inverse cancellation.
-    pub fn record_inverse_cancellation(&mut self, pairs: u128) {
+    pub const fn record_inverse_cancellation(&mut self, pairs: u128) {
         self.inverse_pairs_cancelled.add(pairs);
 
         let removed = pairs.saturating_mul(2);
@@ -739,28 +755,28 @@ impl TransformationStatistics {
     }
 
     /// Records rotation combination.
-    pub fn record_rotation_combination(&mut self) {
+    pub const fn record_rotation_combination(&mut self) {
         self.rotations_combined.increment();
         self.operations_replaced.increment();
     }
 
     /// Records a template rewrite.
-    pub fn record_template_rewrite(&mut self) {
+    pub const fn record_template_rewrite(&mut self) {
         self.template_rewrites.increment();
     }
 
     /// Records a commutation transformation.
-    pub fn record_commutation(&mut self) {
+    pub const fn record_commutation(&mut self) {
         self.commutations.increment();
     }
 
     /// Records synthesis.
-    pub fn record_synthesis(&mut self) {
+    pub const fn record_synthesis(&mut self) {
         self.synthesis_operations.increment();
     }
 
     /// Merges another transformation statistics value.
-    pub fn merge(&mut self, other: &Self) {
+    pub const fn merge(&mut self, other: &Self) {
         self.operations_removed.merge(other.operations_removed);
         self.operations_added.merge(other.operations_added);
         self.operations_replaced.merge(other.operations_replaced);
@@ -843,7 +859,7 @@ pub struct ResourceStatistics {
 
 impl ResourceStatistics {
     /// Merges another resource statistics value.
-    pub fn merge(&mut self, other: &Self) {
+    pub const fn merge(&mut self, other: &Self) {
         self.logical_qubits.merge(other.logical_qubits);
         self.ancillas.merge(other.ancillas);
         self.peak_live_qubits.merge(other.peak_live_qubits);
@@ -896,6 +912,7 @@ pub struct RewriteStatistics {
 
 impl RewriteStatistics {
     /// Creates statistics for a rule.
+    #[must_use]
     pub fn new(rule_id: RuleId) -> Self {
         Self {
             rule_id,
@@ -908,17 +925,17 @@ impl RewriteStatistics {
     }
 
     /// Records a match.
-    pub fn record_match(&mut self) {
+    pub const fn record_match(&mut self) {
         self.matches.increment();
     }
 
     /// Records a rejected match.
-    pub fn record_rejected_match(&mut self) {
+    pub const fn record_rejected_match(&mut self) {
         self.rejected_matches.increment();
     }
 
     /// Records an application.
-    pub fn record_application(&mut self, removed: u128, added: u128) {
+    pub const fn record_application(&mut self, removed: u128, added: u128) {
         self.applications.increment();
         self.operations_removed.add(removed);
         self.operations_added.add(added);
@@ -1034,7 +1051,7 @@ impl Default for VerificationStatistics {
 
 impl VerificationStatistics {
     /// Records a verification event.
-    pub fn record(
+    pub const fn record(
         &mut self,
         method: VerificationMethod,
         outcome: VerificationOutcome,
@@ -1068,7 +1085,7 @@ impl VerificationStatistics {
     ///
     /// The last method/outcome from `other` become the last method/outcome when
     /// `other` contains at least one check.
-    pub fn merge(&mut self, other: &Self) {
+    pub const fn merge(&mut self, other: &Self) {
         self.checks.merge(other.checks);
         self.passed.merge(other.passed);
         self.failed.merge(other.failed);
@@ -1143,6 +1160,7 @@ pub struct PassStatistics {
 
 impl PassStatistics {
     /// Creates empty statistics for a pass.
+    #[must_use]
     pub fn new(pass_id: PassId, phase: OptimizationPhase) -> Self {
         Self {
             pass_id,
@@ -1164,32 +1182,32 @@ impl PassStatistics {
     }
 
     /// Records one rewrite attempt.
-    pub fn record_rewrite_attempt(&mut self) {
+    pub const fn record_rewrite_attempt(&mut self) {
         self.rewrite_attempts.increment();
     }
 
     /// Records one successful rewrite.
-    pub fn record_rewrite(&mut self) {
+    pub const fn record_rewrite(&mut self) {
         self.rewrites.increment();
     }
 
     /// Records an analysis request.
-    pub fn record_analysis_request(&mut self) {
+    pub const fn record_analysis_request(&mut self) {
         self.analysis_requests.increment();
     }
 
     /// Records an iteration.
-    pub fn record_iteration(&mut self) {
+    pub const fn record_iteration(&mut self) {
         self.iterations.increment();
     }
 
     /// Records a fixed-point round.
-    pub fn record_fixed_point_round(&mut self) {
+    pub const fn record_fixed_point_round(&mut self) {
         self.fixed_point_rounds.increment();
     }
 
     /// Records elapsed time.
-    pub fn add_elapsed_nanos(&mut self, nanos: u128) {
+    pub const fn add_elapsed_nanos(&mut self, nanos: u128) {
         self.elapsed_nanos.add(nanos);
     }
 
@@ -1213,7 +1231,7 @@ impl PassStatistics {
 
     /// Returns true when the pass changed the operation count.
     #[must_use]
-    pub fn operation_count_changed(&self) -> bool {
+    pub const fn operation_count_changed(&self) -> bool {
         self.operations_before.value() != self.operations_after.value()
     }
 
@@ -1402,6 +1420,7 @@ impl OptimizationStatistics {
     }
 
     /// Creates aggregate statistics with an explicit identifier.
+    #[must_use]
     pub fn with_id(id: StatisticsId) -> Self {
         let mut statistics = Self::new();
         statistics.id = Some(id);
@@ -1409,7 +1428,7 @@ impl OptimizationStatistics {
     }
 
     /// Records that one circuit was processed.
-    pub fn record_circuit(&mut self) {
+    pub const fn record_circuit(&mut self) {
         self.circuits_processed.increment();
     }
 
@@ -1453,7 +1472,7 @@ impl OptimizationStatistics {
     }
 
     /// Records total elapsed optimization time.
-    pub fn add_elapsed_nanos(&mut self, nanos: u128) {
+    pub const fn add_elapsed_nanos(&mut self, nanos: u128) {
         self.elapsed_nanos.add(nanos);
     }
 
@@ -1505,6 +1524,10 @@ impl OptimizationStatistics {
     /// This is intended only for presentation/reporting. It must not be used
     /// for semantic decisions.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn elapsed_seconds(&self) -> f64 {
         self.elapsed_nanos.value() as f64 / 1_000_000_000.0
     }
@@ -1688,7 +1711,7 @@ pub struct StatisticsSnapshot {
 impl OptimizationStatistics {
     /// Produces a compact immutable snapshot.
     #[must_use]
-    pub fn snapshot(&self) -> StatisticsSnapshot {
+    pub const fn snapshot(&self) -> StatisticsSnapshot {
         StatisticsSnapshot {
             circuits_processed: self.circuits_processed(),
             passes_run: self.passes_run(),
@@ -1830,6 +1853,7 @@ pub struct PassStatisticsBuilder {
 
 impl PassStatisticsBuilder {
     /// Creates a builder.
+    #[must_use]
     pub fn new(pass_id: PassId, phase: OptimizationPhase) -> Self {
         Self {
             statistics: PassStatistics::new(pass_id, phase),
@@ -1838,27 +1862,31 @@ impl PassStatisticsBuilder {
 
     /// Sets the pass outcome.
     #[must_use]
-    pub fn outcome(mut self, outcome: PassOutcome) -> Self {
+    pub const fn outcome(mut self, outcome: PassOutcome) -> Self {
         self.statistics.outcome = outcome;
         self
     }
 
     /// Sets the operation count before optimization.
     #[must_use]
-    pub fn operations_before(mut self, count: u128) -> Self {
+    pub const fn operations_before(mut self, count: u128) -> Self {
         self.statistics.operations_before = SaturatingCounter::from_value(count);
         self
     }
 
     /// Sets the operation count after optimization.
     #[must_use]
-    pub fn operations_after(mut self, count: u128) -> Self {
+    pub const fn operations_after(mut self, count: u128) -> Self {
         self.statistics.operations_after = SaturatingCounter::from_value(count);
         self
     }
 
     /// Records an iteration.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn iteration(mut self) -> Self {
         self.statistics.record_iteration();
         self
@@ -1866,6 +1894,10 @@ impl PassStatisticsBuilder {
 
     /// Records a rewrite attempt.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rewrite_attempt(mut self) -> Self {
         self.statistics.record_rewrite_attempt();
         self
@@ -1873,6 +1905,10 @@ impl PassStatisticsBuilder {
 
     /// Records a successful rewrite.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn rewrite(mut self) -> Self {
         self.statistics.record_rewrite();
         self
@@ -1880,7 +1916,7 @@ impl PassStatisticsBuilder {
 
     /// Records elapsed nanoseconds.
     #[must_use]
-    pub fn elapsed_nanos(mut self, nanos: u128) -> Self {
+    pub const fn elapsed_nanos(mut self, nanos: u128) -> Self {
         self.statistics.add_elapsed_nanos(nanos);
         self
     }

@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/ir/tests/mod.rs
+//! ```text
+//! src/quantum/ir/tests/mod.rs
+//! ```
 //!
 //! # Purpose
 //!

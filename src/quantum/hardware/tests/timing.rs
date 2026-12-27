@@ -865,7 +865,7 @@ fn monotonic_clock_domains_support_elapsed_difference() {
 }
 
 #[test]
-fn_wall_clock_domain_is_not_treated_as_intrinsically_elapsed_safe() {
+fn wall_clock_domain_is_not_treated_as_intrinsically_elapsed_safe() {
     assert!(!ClockDomain::HostWallClock.supports_elapsed_difference());
 }
 

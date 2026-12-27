@@ -9,22 +9,24 @@
 //!
 //! Architectural position:
 //!
-//!     policy/retry.rs
-//!          |
-//!          v
-//!     planning/action.rs
-//!          |
-//!          v
-//!     planning/plan.rs
-//!          |
-//!          v
-//!     recovery/retry.rs       <-- THIS MODULE
-//!          |
-//!          v
-//!     quantum execution boundary
-//!          |
-//!          v
-//!     verification/*
+//! ```text
+//! policy/retry.rs
+//!      |
+//!      v
+//! planning/action.rs
+//!      |
+//!      v
+//! planning/plan.rs
+//!      |
+//!      v
+//! recovery/retry.rs       <-- THIS MODULE
+//!      |
+//!      v
+//! quantum execution boundary
+//!      |
+//!      v
+//! verification/*
+//! ```
 //!
 //! This module owns RETRY EXECUTION only.
 //!
@@ -58,18 +60,22 @@
 //!
 //! A retry is NOT:
 //!
-//!     "the previous attempt failed, therefore submit again."
+//! ```text
+//! "the previous attempt failed, therefore submit again."
+//! ```
 //!
 //! A retry is valid only when the execution boundary has established that
 //! another attempt is semantically and operationally safe.
 //!
 //! In particular, the executor MUST distinguish:
 //!
-//!     NotSubmitted
-//!     SubmittedAndFailed
-//!     SubmittedAndSucceeded
-//!     SubmissionOutcomeUnknown
-//!     PartiallyExecuted
+//! ```text
+//! NotSubmitted
+//! SubmittedAndFailed
+//! SubmittedAndSucceeded
+//! SubmissionOutcomeUnknown
+//! PartiallyExecuted
+//! ```
 //!
 //! These states are not interchangeable.
 //!
@@ -86,12 +92,14 @@
 //!
 //! This module contains no:
 //!
-//!     MAX_RETRIES
-//!     MAX_ATTEMPTS
-//!     MAX_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_SHOTS
-//!     MAX_EXECUTION_TIME
+//! ```text
+//! MAX_RETRIES
+//! MAX_ATTEMPTS
+//! MAX_QUBITS
+//! MAX_BACKENDS
+//! MAX_SHOTS
+//! MAX_EXECUTION_TIME
+//! ```
 //!
 //! Retry count, deadline, budgets and resource availability are supplied by
 //! callers and authoritative policy systems.
@@ -99,16 +107,18 @@
 //! "Infinite" scalability means that this implementation introduces no
 //! artificial machine-size ceiling. Actual execution remains bounded by:
 //!
-//!     - available memory;
-//!     - `usize` addressability;
-//!     - execution resources;
-//!     - hardware capabilities;
-//!     - runtime capacity;
-//!     - configured policy;
-//!     - deadlines;
-//!     - budgets;
-//!     - security controls;
-//!     - the physical quantum system itself.
+//! ```text
+//! - available memory;
+//! - `usize` addressability;
+//! - execution resources;
+//! - hardware capabilities;
+//! - runtime capacity;
+//! - configured policy;
+//! - deadlines;
+//! - budgets;
+//! - security controls;
+//! - the physical quantum system itself.
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Quantum correctness
@@ -121,9 +131,11 @@
 //!
 //! Therefore:
 //!
-//!     retry != rollback
-//!     retry != resume
-//!     retry != checkpoint restore
+//! ```text
+//! retry != rollback
+//! retry != resume
+//! retry != checkpoint restore
+//! ```
 //!
 //! A retry is only valid at an execution boundary where repeating the operation
 //! has been declared semantically valid.
@@ -187,7 +199,9 @@
 //! If resource-specific retry evidence is required in the future, it MUST use
 //! the canonical IR identity types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! No resilience-specific QubitId type is introduced here.
 //!
@@ -248,12 +262,14 @@
 //!
 //! The retry engine does not know whether execution is provided by:
 //!
-//!     - a real QPU;
-//!     - a simulator;
-//!     - an emulator;
-//!     - a remote service;
-//!     - a distributed quantum system;
-//!     - a future quantum architecture.
+//! ```text
+//! - a real QPU;
+//! - a simulator;
+//! - an emulator;
+//! - a remote service;
+//! - a distributed quantum system;
+//! - a future quantum architecture.
+//! ```
 //!
 //! The execution boundary supplies the implementation.
 //!

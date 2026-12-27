@@ -669,12 +669,14 @@
 ///
 /// Selects among supported scheduling strategies according to explicit
 /// scheduling context/problem characteristics.
+#[cfg(feature = "full")]
 pub mod adaptive;
 
 /// As-Late-As-Possible scheduling algorithm.
 pub mod alap;
 
 /// As-Soon-As-Possible scheduling algorithm.
+#[cfg(feature = "full")]
 pub mod asap;
 
 /// Critical-path-oriented scheduling algorithm.

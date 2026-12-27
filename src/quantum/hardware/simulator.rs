@@ -2567,7 +2567,7 @@ mod tests {
     use super::*;
 
     use super::super::super::ir::gate::GateKind;
-    use super::super::super::ir::qubits::QubitId;
+    use super::super::super::ir::qubit::QubitId;
 
     fn circuit_with_gate(
         num_qubits: usize,

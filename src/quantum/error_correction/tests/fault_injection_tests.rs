@@ -2,16 +2,18 @@
 //!
 //! These tests verify the boundary between:
 //!
-//!     physical fault
-//!          |
-//!          v
-//!     fault validation
-//!          |
-//!          v
-//!     FaultBatch
-//!          |
-//!          v
-//!     QEC / syndrome / decoder pipeline
+//! ```text
+//! physical fault
+//!      |
+//!      v
+//! fault validation
+//!      |
+//!      v
+//! FaultBatch
+//!      |
+//!      v
+//! QEC / syndrome / decoder pipeline
+//! ```
 //!
 //! This file intentionally uses deterministic fault injection.
 //! Randomized threshold experiments belong in `simulation.rs` and

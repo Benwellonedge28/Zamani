@@ -320,7 +320,7 @@
 #![forbid(unsafe_code)]
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::QuantumCircuit;
 
 use super::super::context::OptimizationContext;

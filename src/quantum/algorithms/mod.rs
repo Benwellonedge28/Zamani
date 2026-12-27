@@ -182,15 +182,19 @@
 pub mod error;
 
 /// Stable shared algorithm data contracts.
+#[cfg(feature = "full")]
 pub mod types;
 
 /// Backend-independent quantum execution boundary.
+#[cfg(feature = "full")]
 pub mod execution;
 
 /// Objective-function abstractions.
+#[cfg(feature = "full")]
 pub mod objective;
 
 /// Optimizer abstractions and implementations.
+#[cfg(feature = "full")]
 pub mod optimizer;
 
 // ============================================================================
@@ -198,12 +202,15 @@ pub mod optimizer;
 // ============================================================================
 
 /// Generic variational-algorithm orchestration.
+#[cfg(feature = "full")]
 pub mod variational;
 
 /// Variational Quantum Eigensolver.
+#[cfg(feature = "full")]
 pub mod vqe;
 
 /// Quantum Approximate Optimization Algorithm.
+#[cfg(feature = "full")]
 pub mod qaoa;
 
 // ============================================================================
@@ -211,12 +218,15 @@ pub mod qaoa;
 // ============================================================================
 
 /// Grover search.
+#[cfg(feature = "full")]
 pub mod grover;
 
 /// Amplitude amplification and amplitude estimation.
+#[cfg(feature = "full")]
 pub mod amplitude;
 
 /// Quantum Phase Estimation.
+#[cfg(feature = "full")]
 pub mod phase_estimation;
 
 // ============================================================================
@@ -234,4 +244,5 @@ pub use error::{AlgorithmError, Result};
 ///
 /// These are shared across all algorithm implementations and therefore are
 /// safe to expose at the subsystem boundary.
+#[cfg(feature = "full")]
 pub use types::{AlgorithmId, AlgorithmMetadata, AlgorithmVersion};

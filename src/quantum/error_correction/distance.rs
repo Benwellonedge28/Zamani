@@ -2,7 +2,9 @@
 //!
 //! The distance of a stabilizer code is
 //!
-//!     d = min { wt(P) | P ∈ N(S) \ S }
+//! ```text
+//! d = min { wt(P) | P ∈ N(S) \ S }
+//! ```
 //!
 //! This module owns the verification/search of that quantity.
 //!

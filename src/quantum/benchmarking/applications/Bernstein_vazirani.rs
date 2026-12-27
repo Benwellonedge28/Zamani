@@ -264,29 +264,15 @@
 //! Those transformations belong to the compiler/backend pipeline and should be
 //! recorded in benchmark provenance rather than changing this logical workload.
 
+use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadId,
 };
 use super::super::generators::application::{
-    circuit_application_descriptor,
-    make_application_workload,
-    ApplicationBenchmarkGenerator,
-    ApplicationGenerationRequest,
-    ApplicationGeneratorDescriptor,
+    circuit_application_descriptor, make_application_workload, ApplicationBenchmarkGenerator,
+    ApplicationGenerationRequest, ApplicationGeneratorDescriptor,
 };
-use super::super::core::errors::{
-    BenchmarkError,
-    BenchmarkResult,
-};
-use crate::quantum::ir::{
-    Gate,
-    Measurement,
-    QubitId,
-    QuantumCircuit,
-};
+use crate::quantum::ir::{Gate, Measurement, QuantumCircuit, QubitId};
 
 // =============================================================================
 // Stable benchmark identity/version
@@ -353,18 +339,13 @@ pub struct BernsteinVaziraniInstance {
 
 impl BernsteinVaziraniInstance {
     /// Creates and validates an instance from an explicit secret.
-    pub fn from_secret<S: Into<String>>(
-        secret: S,
-    ) -> BenchmarkResult<Self> {
+    pub fn from_secret<S: Into<String>>(secret: S) -> BenchmarkResult<Self> {
         let secret = secret.into();
 
         validate_secret(&secret)?;
 
         let problem_size = secret.len();
-        let hamming_weight = secret
-            .bytes()
-            .filter(|byte| *byte == b'1')
-            .count();
+        let hamming_weight = secret.bytes().filter(|byte| *byte == b'1').count();
 
         Ok(Self {
             secret,
@@ -383,17 +364,9 @@ impl BernsteinVaziraniInstance {
     ) -> BenchmarkResult<Self> {
         validate_problem_size(problem_size)?;
 
-        let secret = derive_secret(
-            problem_size,
-            seed,
-            sequence_index,
-            generator_revision,
-        )?;
+        let secret = derive_secret(problem_size, seed, sequence_index, generator_revision)?;
 
-        let hamming_weight = secret
-            .bytes()
-            .filter(|byte| *byte == b'1')
-            .count();
+        let hamming_weight = secret.bytes().filter(|byte| *byte == b'1').count();
 
         Ok(Self {
             secret,
@@ -551,22 +524,15 @@ impl BernsteinVaziraniGenerator {
         &self,
         problem_size: usize,
         seed: u64,
-    ) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration>
-    {
-        let instance_id = WorkloadId::new(format!(
-            "{APPLICATION_ID}_{problem_size}_{seed}"
-        ))
-        .map_err(|error| BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: error.to_string(),
-        })?;
+    ) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
+        let instance_id = WorkloadId::new(format!("{APPLICATION_ID}_{problem_size}_{seed}"))
+            .map_err(|error| BenchmarkError::InvalidWorkload {
+                workload: APPLICATION_ID.to_owned(),
+                reason: error.to_string(),
+            })?;
 
-        let request = ApplicationGenerationRequest::new(
-            APPLICATION_ID,
-            instance_id,
-            problem_size,
-            seed,
-        )?;
+        let request =
+            ApplicationGenerationRequest::new(APPLICATION_ID, instance_id, problem_size, seed)?;
 
         self.generate(&request)
     }
@@ -580,39 +546,27 @@ impl BernsteinVaziraniGenerator {
         problem_size: usize,
         seed: u64,
         secret: S,
-    ) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration>
-    {
+    ) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
         let secret = secret.into();
 
-        validate_secret_for_problem_size(
-            &secret,
-            problem_size,
-        )?;
+        validate_secret_for_problem_size(&secret, problem_size)?;
 
-        let instance_id = WorkloadId::new(format!(
-            "{APPLICATION_ID}_{problem_size}_explicit"
-        ))
-        .map_err(|error| BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: error.to_string(),
-        })?;
-
-        let request = ApplicationGenerationRequest::new(
-            APPLICATION_ID,
-            instance_id,
-            problem_size,
-            seed,
-        )?
-        .with_parameter(
-            ApplicationParameter::new(
-                SECRET_PARAMETER_NAME,
-                secret,
-            )
+        let instance_id = WorkloadId::new(format!("{APPLICATION_ID}_{problem_size}_explicit"))
             .map_err(|error| BenchmarkError::InvalidWorkload {
                 workload: APPLICATION_ID.to_owned(),
                 reason: error.to_string(),
-            })?,
-        )?;
+            })?;
+
+        let request =
+            ApplicationGenerationRequest::new(APPLICATION_ID, instance_id, problem_size, seed)?
+                .with_parameter(
+                    ApplicationParameter::new(SECRET_PARAMETER_NAME, secret).map_err(|error| {
+                        BenchmarkError::InvalidWorkload {
+                            workload: APPLICATION_ID.to_owned(),
+                            reason: error.to_string(),
+                        }
+                    })?,
+                )?;
 
         self.generate(&request)
     }
@@ -624,13 +578,8 @@ impl BernsteinVaziraniGenerator {
     ) -> BenchmarkResult<BernsteinVaziraniInstance> {
         validate_request(request)?;
 
-        if let Some(secret) =
-            find_parameter(request, SECRET_PARAMETER_NAME)
-        {
-            validate_secret_for_problem_size(
-                secret,
-                request.problem_size(),
-            )?;
+        if let Some(secret) = find_parameter(request, SECRET_PARAMETER_NAME) {
+            validate_secret_for_problem_size(secret, request.problem_size())?;
 
             BernsteinVaziraniInstance::from_secret(secret)
         } else {
@@ -638,9 +587,7 @@ impl BernsteinVaziraniGenerator {
                 request.problem_size(),
                 request.metadata().seed(),
                 request.metadata().sequence_index(),
-                request
-                    .metadata()
-                    .generator_revision(),
+                request.metadata().generator_revision(),
             )
         }
     }
@@ -648,39 +595,24 @@ impl BernsteinVaziraniGenerator {
 
 impl Default for BernsteinVaziraniGenerator {
     fn default() -> Self {
-        Self::new()
-            .expect("canonical Bernstein-Vazirani generator descriptor must be valid")
+        Self::new().expect("canonical Bernstein-Vazirani generator descriptor must be valid")
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for BernsteinVaziraniGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for BernsteinVaziraniGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         validate_request(request)?;
 
-        if self.descriptor.application_id()
-            != request.application_id()
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first: "bernstein_vazirani.generator.application_id"
-                        .to_owned(),
-                    second: "bernstein_vazirani.request.application_id"
-                        .to_owned(),
-                    reason: "application identifiers must match"
-                        .to_owned(),
-                },
-            );
+        if self.descriptor.application_id() != request.application_id() {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "bernstein_vazirani.generator.application_id".to_owned(),
+                second: "bernstein_vazirani.request.application_id".to_owned(),
+                reason: "application identifiers must match".to_owned(),
+            });
         }
 
         // Validate the optional secret before circuit construction.
@@ -697,14 +629,13 @@ impl ApplicationBenchmarkGenerator
 
         let circuit = build_circuit(&instance)?;
 
-        let circuit_workload = CircuitWorkload::from_circuit(
-            circuit,
-            request.instance_id().clone(),
-        )
-        .map_err(|error| BenchmarkError::InvalidWorkload {
-            workload: APPLICATION_ID.to_owned(),
-            reason: error.to_string(),
-        })?;
+        let circuit_workload =
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone()).map_err(
+                |error| BenchmarkError::InvalidWorkload {
+                    workload: APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
+                },
+            )?;
 
         let mut workload = make_application_workload(request)?;
 
@@ -744,8 +675,7 @@ impl ApplicationBenchmarkGenerator
 ///
 /// This helper is useful for registry construction without instantiating the
 /// generator itself.
-pub fn bernstein_vazirani_descriptor(
-) -> BenchmarkResult<ApplicationGeneratorDescriptor> {
+pub fn bernstein_vazirani_descriptor() -> BenchmarkResult<ApplicationGeneratorDescriptor> {
     circuit_application_descriptor(
         GENERATOR_ID,
         APPLICATION_ID,
@@ -762,16 +692,13 @@ pub fn bernstein_vazirani_descriptor(
 pub fn generate_workload(
     request: &ApplicationGenerationRequest,
 ) -> BenchmarkResult<ApplicationWorkload> {
-    BernsteinVaziraniGenerator::default()
-        .generate_workload(request)
+    BernsteinVaziraniGenerator::default().generate_workload(request)
 }
 
 /// Generates one complete Bernstein–Vazirani application benchmark instance.
 pub fn generate(
     request: &ApplicationGenerationRequest,
-) -> BenchmarkResult<
-    super::super::generators::application::ApplicationGeneration,
-> {
+) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
     BernsteinVaziraniGenerator::default().generate(request)
 }
 
@@ -779,11 +706,8 @@ pub fn generate(
 pub fn generate_for_size(
     problem_size: usize,
     seed: u64,
-) -> BenchmarkResult<
-    super::super::generators::application::ApplicationGeneration,
-> {
-    BernsteinVaziraniGenerator::default()
-        .generate_for_size(problem_size, seed)
+) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
+    BernsteinVaziraniGenerator::default().generate_for_size(problem_size, seed)
 }
 
 /// Generates a Bernstein–Vazirani instance using an explicit secret.
@@ -791,11 +715,8 @@ pub fn generate_with_secret<S: Into<String>>(
     problem_size: usize,
     seed: u64,
     secret: S,
-) -> BenchmarkResult<
-    super::super::generators::application::ApplicationGeneration,
-> {
-    BernsteinVaziraniGenerator::default()
-        .generate_with_secret(problem_size, seed, secret)
+) -> BenchmarkResult<super::super::generators::application::ApplicationGeneration> {
+    BernsteinVaziraniGenerator::default().generate_with_secret(problem_size, seed, secret)
 }
 
 // =============================================================================
@@ -819,9 +740,7 @@ pub fn generate_with_secret<S: Into<String>>(
 ///
 /// The input register is then transformed by Hadamards and measured in the
 /// computational basis.
-fn build_circuit(
-    instance: &BernsteinVaziraniInstance,
-) -> BenchmarkResult<QuantumCircuit> {
+fn build_circuit(instance: &BernsteinVaziraniInstance) -> BenchmarkResult<QuantumCircuit> {
     let problem_size = instance.problem_size();
 
     let total_qubits = instance.logical_qubits()?;
@@ -831,23 +750,20 @@ fn build_circuit(
      * constructor is fallible and applies the repository's canonical
      * production resource policy.
      */
-    let mut circuit = QuantumCircuit::new(
-        total_qubits,
-        instance.classical_bits(),
-    )
-    .map_err(|error| BenchmarkError::InvalidCircuit {
-        circuit: APPLICATION_ID.to_owned(),
-        reason: error.to_string(),
-    })?;
+    let mut circuit =
+        QuantumCircuit::new(total_qubits, instance.classical_bits()).map_err(|error| {
+            BenchmarkError::InvalidCircuit {
+                circuit: APPLICATION_ID.to_owned(),
+                reason: error.to_string(),
+            }
+        })?;
 
     /*
      * Give the circuit stable logical provenance. These metadata fields belong
      * to Quantum IR and contain no hardware information.
      */
     circuit
-        .set_name(Some(
-            "bernstein_vazirani".to_owned(),
-        ))
+        .set_name(Some("bernstein_vazirani".to_owned()))
         .map_err(|error| BenchmarkError::InvalidCircuit {
             circuit: APPLICATION_ID.to_owned(),
             reason: error.to_string(),
@@ -855,8 +771,7 @@ fn build_circuit(
 
     circuit
         .set_source(Some(
-            "zamani.quantum.benchmarking.applications.bernstein_vazirani"
-                .to_owned(),
+            "zamani.quantum.benchmarking.applications.bernstein_vazirani".to_owned(),
         ))
         .map_err(|error| BenchmarkError::InvalidCircuit {
             circuit: APPLICATION_ID.to_owned(),
@@ -873,11 +788,9 @@ fn build_circuit(
 
         circuit
             .push(
-                Gate::h(qubit).map_err(|error| {
-                    BenchmarkError::InvalidCircuit {
-                        circuit: APPLICATION_ID.to_owned(),
-                        reason: error.to_string(),
-                    }
+                Gate::h(qubit).map_err(|error| BenchmarkError::InvalidCircuit {
+                    circuit: APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 })?,
             )
             .map_err(|error| BenchmarkError::InvalidCircuit {
@@ -895,11 +808,9 @@ fn build_circuit(
 
     circuit
         .push(
-            Gate::x(ancilla).map_err(|error| {
-                BenchmarkError::InvalidCircuit {
-                    circuit: APPLICATION_ID.to_owned(),
-                    reason: error.to_string(),
-                }
+            Gate::x(ancilla).map_err(|error| BenchmarkError::InvalidCircuit {
+                circuit: APPLICATION_ID.to_owned(),
+                reason: error.to_string(),
             })?,
         )
         .map_err(|error| BenchmarkError::InvalidCircuit {
@@ -909,11 +820,9 @@ fn build_circuit(
 
     circuit
         .push(
-            Gate::h(ancilla).map_err(|error| {
-                BenchmarkError::InvalidCircuit {
-                    circuit: APPLICATION_ID.to_owned(),
-                    reason: error.to_string(),
-                }
+            Gate::h(ancilla).map_err(|error| BenchmarkError::InvalidCircuit {
+                circuit: APPLICATION_ID.to_owned(),
+                reason: error.to_string(),
             })?,
         )
         .map_err(|error| BenchmarkError::InvalidCircuit {
@@ -934,12 +843,10 @@ fn build_circuit(
 
             circuit
                 .push(
-                    Gate::cx(input, ancilla).map_err(
-                        |error| BenchmarkError::InvalidCircuit {
-                            circuit: APPLICATION_ID.to_owned(),
-                            reason: error.to_string(),
-                        },
-                    )?,
+                    Gate::cx(input, ancilla).map_err(|error| BenchmarkError::InvalidCircuit {
+                        circuit: APPLICATION_ID.to_owned(),
+                        reason: error.to_string(),
+                    })?,
                 )
                 .map_err(|error| BenchmarkError::InvalidCircuit {
                     circuit: APPLICATION_ID.to_owned(),
@@ -958,11 +865,9 @@ fn build_circuit(
 
         circuit
             .push(
-                Gate::h(qubit).map_err(|error| {
-                    BenchmarkError::InvalidCircuit {
-                        circuit: APPLICATION_ID.to_owned(),
-                        reason: error.to_string(),
-                    }
+                Gate::h(qubit).map_err(|error| BenchmarkError::InvalidCircuit {
+                    circuit: APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 })?,
             )
             .map_err(|error| BenchmarkError::InvalidCircuit {
@@ -980,25 +885,15 @@ fn build_circuit(
     for index in 0..problem_size {
         let qubit = QubitId::new(index);
 
-        let measurement = Measurement::new(
-            qubit,
-            index.into(),
-        );
+        let measurement = Measurement::new(qubit, index.into());
 
         circuit
-            .push(
-                Gate::measure(
-                    qubit,
-                    index,
-                    measurement,
-                )
-                .map_err(|error| {
-                    BenchmarkError::InvalidCircuit {
-                        circuit: APPLICATION_ID.to_owned(),
-                        reason: error.to_string(),
-                    }
-                })?,
-            )
+            .push(Gate::measure(qubit, index, measurement).map_err(|error| {
+                BenchmarkError::InvalidCircuit {
+                    circuit: APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
+                }
+            })?)
             .map_err(|error| BenchmarkError::InvalidCircuit {
                 circuit: APPLICATION_ID.to_owned(),
                 reason: error.to_string(),
@@ -1022,10 +917,7 @@ fn build_circuit(
      * instance description. This protects against accidental future changes to
      * the circuit construction sequence.
      */
-    verify_generated_circuit_shape(
-        &circuit,
-        instance,
-    )?;
+    verify_generated_circuit_shape(&circuit, instance)?;
 
     Ok(circuit)
 }
@@ -1049,9 +941,7 @@ fn verify_generated_circuit_shape(
         });
     }
 
-    if circuit.num_classical_bits()
-        != expected_classical_bits
-    {
+    if circuit.num_classical_bits() != expected_classical_bits {
         return Err(BenchmarkError::InvalidCircuit {
             circuit: APPLICATION_ID.to_owned(),
             reason: format!(
@@ -1083,50 +973,42 @@ fn verify_generated_circuit_shape(
     for operation in circuit.operations() {
         match operation.kind() {
             crate::quantum::ir::GateKind::H => {
-                hadamards = hadamards.checked_add(1).ok_or_else(
-                    || BenchmarkError::NumericalOverflow {
-                        operation:
-                            "Bernstein-Vazirani Hadamard verification"
-                                .to_owned(),
-                        value: Some(hadamards.to_string()),
-                    },
-                )?;
+                hadamards =
+                    hadamards
+                        .checked_add(1)
+                        .ok_or_else(|| BenchmarkError::NumericalOverflow {
+                            operation: "Bernstein-Vazirani Hadamard verification".to_owned(),
+                            value: Some(hadamards.to_string()),
+                        })?;
             }
 
             crate::quantum::ir::GateKind::CX => {
-                cnot_count = cnot_count.checked_add(1).ok_or_else(
-                    || BenchmarkError::NumericalOverflow {
-                        operation:
-                            "Bernstein-Vazirani CNOT verification"
-                                .to_owned(),
-                        value: Some(cnot_count.to_string()),
-                    },
-                )?;
+                cnot_count =
+                    cnot_count
+                        .checked_add(1)
+                        .ok_or_else(|| BenchmarkError::NumericalOverflow {
+                            operation: "Bernstein-Vazirani CNOT verification".to_owned(),
+                            value: Some(cnot_count.to_string()),
+                        })?;
             }
 
             crate::quantum::ir::GateKind::Measure => {
-                measurements =
-                    measurements.checked_add(1).ok_or_else(
-                        || BenchmarkError::NumericalOverflow {
-                            operation:
-                                "Bernstein-Vazirani measurement verification"
-                                    .to_owned(),
-                            value: Some(
-                                measurements.to_string(),
-                            ),
-                        },
-                    )?;
+                measurements = measurements.checked_add(1).ok_or_else(|| {
+                    BenchmarkError::NumericalOverflow {
+                        operation: "Bernstein-Vazirani measurement verification".to_owned(),
+                        value: Some(measurements.to_string()),
+                    }
+                })?;
             }
 
             crate::quantum::ir::GateKind::X => {
-                ancilla_x = ancilla_x.checked_add(1).ok_or_else(
-                    || BenchmarkError::NumericalOverflow {
-                        operation:
-                            "Bernstein-Vazirani ancilla verification"
-                                .to_owned(),
-                        value: Some(ancilla_x.to_string()),
-                    },
-                )?;
+                ancilla_x =
+                    ancilla_x
+                        .checked_add(1)
+                        .ok_or_else(|| BenchmarkError::NumericalOverflow {
+                            operation: "Bernstein-Vazirani ancilla verification".to_owned(),
+                            value: Some(ancilla_x.to_string()),
+                        })?;
             }
 
             _ => {}
@@ -1168,9 +1050,7 @@ fn verify_generated_circuit_shape(
     if ancilla_x != 1 {
         return Err(BenchmarkError::InvalidCircuit {
             circuit: APPLICATION_ID.to_owned(),
-            reason: format!(
-                "expected exactly one ancilla X gate but generated {ancilla_x}"
-            ),
+            reason: format!("expected exactly one ancilla X gate but generated {ancilla_x}"),
         });
     }
 
@@ -1182,9 +1062,7 @@ fn verify_generated_circuit_shape(
 // =============================================================================
 
 /// Validates a Bernstein–Vazirani generation request.
-fn validate_request(
-    request: &ApplicationGenerationRequest,
-) -> BenchmarkResult<()> {
+fn validate_request(request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
     request.validate()?;
 
     if request.application_id() != APPLICATION_ID {
@@ -1206,9 +1084,7 @@ fn validate_request(
 }
 
 /// Validates the application-local problem-size bound.
-fn validate_problem_size(
-    problem_size: usize,
-) -> BenchmarkResult<()> {
+fn validate_problem_size(problem_size: usize) -> BenchmarkResult<()> {
     if problem_size == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "bernstein_vazirani.problem_size".to_owned(),
@@ -1233,8 +1109,7 @@ fn validate_problem_size(
      */
     if problem_size > MAX_DERIVED_SECRET_BYTES {
         return Err(BenchmarkError::ResourceLimitExceeded {
-            resource: "bernstein_vazirani_secret_bytes"
-                .to_owned(),
+            resource: "bernstein_vazirani_secret_bytes".to_owned(),
             requested: problem_size as u64,
             maximum: MAX_DERIVED_SECRET_BYTES as u64,
         });
@@ -1255,27 +1130,21 @@ fn validate_secret_parameter_cardinality(
 
     for parameter in request.parameters() {
         if parameter.name() == SECRET_PARAMETER_NAME {
-            count = count.checked_add(1).ok_or_else(|| {
-                BenchmarkError::NumericalOverflow {
-                    operation:
-                        "Bernstein-Vazirani secret parameter count"
-                            .to_owned(),
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| BenchmarkError::NumericalOverflow {
+                    operation: "Bernstein-Vazirani secret parameter count".to_owned(),
                     value: Some(count.to_string()),
-                }
-            })?;
+                })?;
         }
     }
 
     if count > 1 {
-        return Err(
-            BenchmarkError::InconsistentConfiguration {
-                first: "bernstein_vazirani.secret[0]".to_owned(),
-                second: "bernstein_vazirani.secret[1]".to_owned(),
-                reason:
-                    "exactly zero or one secret parameter is permitted"
-                        .to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InconsistentConfiguration {
+            first: "bernstein_vazirani.secret[0]".to_owned(),
+            second: "bernstein_vazirani.secret[1]".to_owned(),
+            reason: "exactly zero or one secret parameter is permitted".to_owned(),
+        });
     }
 
     Ok(())
@@ -1285,10 +1154,7 @@ fn validate_secret_parameter_cardinality(
 ///
 /// `validate_secret_parameter_cardinality` must be called before this helper
 /// when uniqueness is required.
-fn find_parameter<'a>(
-    request: &'a ApplicationGenerationRequest,
-    name: &str,
-) -> Option<&'a str> {
+fn find_parameter<'a>(request: &'a ApplicationGenerationRequest, name: &str) -> Option<&'a str> {
     request
         .parameters()
         .iter()
@@ -1301,32 +1167,25 @@ fn find_parameter<'a>(
 // =============================================================================
 
 /// Validates a hidden BV secret.
-fn validate_secret(
-    secret: &str,
-) -> BenchmarkResult<()> {
+fn validate_secret(secret: &str) -> BenchmarkResult<()> {
     if secret.is_empty() {
         return Err(BenchmarkError::InvalidRange {
             field: "bernstein_vazirani.secret".to_owned(),
             value: "0".to_owned(),
             minimum: Some("1".to_owned()),
-            maximum: Some(
-                MAX_DERIVED_SECRET_BYTES.to_string(),
-            ),
+            maximum: Some(MAX_DERIVED_SECRET_BYTES.to_string()),
         });
     }
 
     if secret.len() > MAX_DERIVED_SECRET_BYTES {
         return Err(BenchmarkError::ResourceLimitExceeded {
-            resource: "bernstein_vazirani_secret_bytes"
-                .to_owned(),
+            resource: "bernstein_vazirani_secret_bytes".to_owned(),
             requested: secret.len() as u64,
             maximum: MAX_DERIVED_SECRET_BYTES as u64,
         });
     }
 
-    if !secret.bytes().all(|byte| {
-        byte == b'0' || byte == b'1'
-    }) {
+    if !secret.bytes().all(|byte| byte == b'0' || byte == b'1') {
         return Err(BenchmarkError::InvalidIdentifier {
             field: SECRET_PARAMETER_NAME.to_owned(),
             value: secret.to_owned(),
@@ -1337,10 +1196,7 @@ fn validate_secret(
 }
 
 /// Validates a secret against a requested problem size.
-fn validate_secret_for_problem_size(
-    secret: &str,
-    problem_size: usize,
-) -> BenchmarkResult<()> {
+fn validate_secret_for_problem_size(secret: &str, problem_size: usize) -> BenchmarkResult<()> {
     validate_problem_size(problem_size)?;
     validate_secret(secret)?;
 
@@ -1376,15 +1232,13 @@ fn derive_secret(
 
     let mut result = String::new();
 
-    result.try_reserve(problem_size).map_err(|_| {
-        BenchmarkError::ResourceLimitExceeded {
-            resource:
-                "bernstein_vazirani_secret_allocation"
-                    .to_owned(),
+    result
+        .try_reserve(problem_size)
+        .map_err(|_| BenchmarkError::ResourceLimitExceeded {
+            resource: "bernstein_vazirani_secret_allocation".to_owned(),
             requested: problem_size as u64,
             maximum: MAX_DERIVED_SECRET_BYTES as u64,
-        }
-    })?;
+        })?;
 
     /*
      * Domain-separated initial state.
@@ -1393,8 +1247,7 @@ fn derive_secret(
      */
     let mut state = seed
         ^ 0x4256_5A41_4D41_4E49_u64
-        ^ ((problem_size as u64)
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15))
+        ^ ((problem_size as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15))
         ^ sequence_index.rotate_left(17)
         ^ (generator_revision as u64).rotate_left(31);
 
@@ -1405,11 +1258,7 @@ fn derive_secret(
          * Taking the low bit is sufficient for deterministic construction.
          * No statistical quality is claimed or required here.
          */
-        let bit = if state & 1 == 0 {
-            b'0'
-        } else {
-            b'1'
-        };
+        let bit = if state & 1 == 0 { b'0' } else { b'1' };
 
         result.push(bit as char);
 
@@ -1417,8 +1266,7 @@ fn derive_secret(
          * Domain-separate each position so that changing the generation
          * sequence cannot accidentally collapse positions into one state.
          */
-        state ^= (index as u64)
-            .wrapping_mul(0xD6E8_FEB8_6659_FD93);
+        state ^= (index as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93);
     }
 
     Ok(result)
@@ -1428,20 +1276,14 @@ fn derive_secret(
 ///
 /// This is intentionally private. It is an instance derivation mechanism, not
 /// a public random-number API.
-fn splitmix64_next(
-    state: &mut u64,
-) -> u64 {
-    *state = state.wrapping_add(
-        0x9E37_79B9_7F4A_7C15,
-    );
+fn splitmix64_next(state: &mut u64) -> u64 {
+    *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut value = *state;
 
-    value = (value ^ (value >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    value = (value ^ (value >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     value ^ (value >> 31)
 }
@@ -1454,16 +1296,11 @@ fn splitmix64_next(
 mod tests {
     use super::*;
 
-    fn request(
-        problem_size: usize,
-        seed: u64,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize, seed: u64) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             APPLICATION_ID,
-            WorkloadId::new(format!(
-                "bv_test_{problem_size}_{seed}"
-            ))
-            .expect("test workload ID must be valid"),
+            WorkloadId::new(format!("bv_test_{problem_size}_{seed}"))
+                .expect("test workload ID must be valid"),
             problem_size,
             seed,
         )
@@ -1472,115 +1309,55 @@ mod tests {
 
     #[test]
     fn descriptor_has_stable_identity() {
-        let generator =
-            BernsteinVaziraniGenerator::new()
-                .expect("descriptor must be valid");
+        let generator = BernsteinVaziraniGenerator::new().expect("descriptor must be valid");
 
-        assert_eq!(
-            generator.descriptor().application_id(),
-            APPLICATION_ID
-        );
+        assert_eq!(generator.descriptor().application_id(), APPLICATION_ID);
 
-        assert_eq!(
-            generator.descriptor().generator_id(),
-            GENERATOR_ID
-        );
+        assert_eq!(generator.descriptor().generator_id(), GENERATOR_ID);
 
-        assert_eq!(
-            generator.descriptor().version(),
-            GENERATOR_VERSION
-        );
+        assert_eq!(generator.descriptor().version(), GENERATOR_VERSION);
     }
 
     #[test]
     fn explicit_secret_is_validated() {
         let instance =
-            BernsteinVaziraniInstance::from_secret(
-                "010101",
-            )
-            .expect("secret must be valid");
+            BernsteinVaziraniInstance::from_secret("010101").expect("secret must be valid");
 
-        assert_eq!(
-            instance.problem_size(),
-            6
-        );
+        assert_eq!(instance.problem_size(), 6);
 
-        assert_eq!(
-            instance.hamming_weight(),
-            3
-        );
+        assert_eq!(instance.hamming_weight(), 3);
 
-        assert_eq!(
-            instance.logical_qubits()
-                .expect("qubit count must fit"),
-            7
-        );
+        assert_eq!(instance.logical_qubits().expect("qubit count must fit"), 7);
 
-        assert_eq!(
-            instance.classical_bits(),
-            6
-        );
+        assert_eq!(instance.classical_bits(), 6);
 
-        assert_eq!(
-            instance.oracle_cnot_count(),
-            3
-        );
+        assert_eq!(instance.oracle_cnot_count(), 3);
 
-        assert_eq!(
-            instance.gate_count()
-                .expect("gate count must fit"),
-            23
-        );
+        assert_eq!(instance.gate_count().expect("gate count must fit"), 23);
     }
 
     #[test]
     fn invalid_secret_characters_are_rejected() {
-        assert!(
-            BernsteinVaziraniInstance::from_secret(
-                "010201"
-            )
-            .is_err()
-        );
+        assert!(BernsteinVaziraniInstance::from_secret("010201").is_err());
     }
 
     #[test]
     fn empty_secret_is_rejected() {
-        assert!(
-            BernsteinVaziraniInstance::from_secret("")
-                .is_err()
-        );
+        assert!(BernsteinVaziraniInstance::from_secret("").is_err());
     }
 
     #[test]
     fn explicit_secret_length_must_match_problem_size() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
-        assert!(
-            generator
-                .generate_with_secret(
-                    4,
-                    7,
-                    "010"
-                )
-                .is_err()
-        );
+        assert!(generator.generate_with_secret(4, 7, "010").is_err());
 
-        assert!(
-            generator
-                .generate_with_secret(
-                    4,
-                    7,
-                    "01010"
-                )
-                .is_err()
-        );
+        assert!(generator.generate_with_secret(4, 7, "01010").is_err());
     }
 
     #[test]
     fn same_seed_and_size_are_reproducible() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let first = generator
             .generate_for_size(8, 42)
@@ -1603,33 +1380,21 @@ mod tests {
             .expect("BV workload must contain a circuit")
             .circuit();
 
-        assert_eq!(
-            first_circuit,
-            second_circuit
-        );
+        assert_eq!(first_circuit, second_circuit);
     }
 
     #[test]
     fn sequence_index_changes_generated_instance_deterministically() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let base = request(16, 1234);
 
         let first = generator
-            .generate(
-                &base
-                    .clone()
-                    .with_sequence_index(0),
-            )
+            .generate(&base.clone().with_sequence_index(0))
             .expect("first generation must succeed");
 
         let second = generator
-            .generate(
-                &base
-                    .clone()
-                    .with_sequence_index(1),
-            )
+            .generate(&base.clone().with_sequence_index(1))
             .expect("second generation must succeed");
 
         let first_circuit = first
@@ -1651,10 +1416,7 @@ mod tests {
          * and deterministic repeatability instead.
          */
         let second_again = generator
-            .generate(
-                &base
-                    .with_sequence_index(1),
-            )
+            .generate(&base.with_sequence_index(1))
             .expect("repeat generation must succeed");
 
         let second_again_circuit = second_again
@@ -1663,68 +1425,41 @@ mod tests {
             .expect("repeat circuit must exist")
             .circuit();
 
-        assert_eq!(
-            second_circuit,
-            second_again_circuit
-        );
+        assert_eq!(second_circuit, second_again_circuit);
 
         /*
          * Ensure the first generated object remains valid and independent.
          */
-        assert_eq!(
-            first_circuit.num_qubits(),
-            17
-        );
-        assert_eq!(
-            second_circuit.num_qubits(),
-            17
-        );
+        assert_eq!(first_circuit.num_qubits(), 17);
+        assert_eq!(second_circuit.num_qubits(), 17);
     }
 
     #[test]
     fn explicit_secret_is_preserved_in_workload_parameters() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
-            .generate_with_secret(
-                5,
-                99,
-                "10101",
-            )
+            .generate_with_secret(5, 99, "10101")
             .expect("generation must succeed");
 
         let workload = generation.workload();
 
-        assert_eq!(
-            workload.application_id(),
-            APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), APPLICATION_ID);
 
-        assert_eq!(
-            workload.problem_size(),
-            5
-        );
+        assert_eq!(workload.problem_size(), 5);
 
         let secret = workload
             .parameters()
             .iter()
-            .find(|parameter| {
-                parameter.name()
-                    == SECRET_PARAMETER_NAME
-            })
+            .find(|parameter| parameter.name() == SECRET_PARAMETER_NAME)
             .expect("explicit secret must be retained");
 
-        assert_eq!(
-            secret.value(),
-            "10101"
-        );
+        assert_eq!(secret.value(), "10101");
     }
 
     #[test]
     fn generated_workload_contains_canonical_circuit() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
             .generate_for_size(4, 42)
@@ -1737,42 +1472,24 @@ mod tests {
 
         let circuit = circuit_workload.circuit();
 
-        assert_eq!(
-            circuit.num_qubits(),
-            5
-        );
+        assert_eq!(circuit.num_qubits(), 5);
 
-        assert_eq!(
-            circuit.num_classical_bits(),
-            4
-        );
+        assert_eq!(circuit.num_classical_bits(), 4);
 
-        assert!(
-            circuit.len() >= 4
-        );
+        assert!(circuit.len() >= 4);
 
-        assert!(
-            circuit
-                .operations()
-                .iter()
-                .any(|operation| {
-                    operation.kind()
-                        == crate::quantum::ir::GateKind::Measure
-                })
-        );
+        assert!(circuit
+            .operations()
+            .iter()
+            .any(|operation| { operation.kind() == crate::quantum::ir::GateKind::Measure }));
     }
 
     #[test]
     fn explicit_zero_secret_generates_no_oracle_cnot() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
-            .generate_with_secret(
-                6,
-                1,
-                "000000",
-            )
+            .generate_with_secret(6, 1, "000000")
             .expect("generation must succeed");
 
         let circuit = generation
@@ -1784,29 +1501,18 @@ mod tests {
         let cnot_count = circuit
             .operations()
             .iter()
-            .filter(|operation| {
-                operation.kind()
-                    == crate::quantum::ir::GateKind::CX
-            })
+            .filter(|operation| operation.kind() == crate::quantum::ir::GateKind::CX)
             .count();
 
-        assert_eq!(
-            cnot_count,
-            0
-        );
+        assert_eq!(cnot_count, 0);
     }
 
     #[test]
     fn explicit_all_one_secret_generates_n_cnot_oracle() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
-            .generate_with_secret(
-                6,
-                1,
-                "111111",
-            )
+            .generate_with_secret(6, 1, "111111")
             .expect("generation must succeed");
 
         let circuit = generation
@@ -1818,178 +1524,108 @@ mod tests {
         let cnot_count = circuit
             .operations()
             .iter()
-            .filter(|operation| {
-                operation.kind()
-                    == crate::quantum::ir::GateKind::CX
-            })
+            .filter(|operation| operation.kind() == crate::quantum::ir::GateKind::CX)
             .count();
 
-        assert_eq!(
-            cnot_count,
-            6
-        );
+        assert_eq!(cnot_count, 6);
     }
 
     #[test]
     fn circuit_shape_matches_instance() {
         let instance =
-            BernsteinVaziraniInstance::from_secret(
-                "10110",
-            )
-            .expect("instance must be valid");
+            BernsteinVaziraniInstance::from_secret("10110").expect("instance must be valid");
 
-        let circuit = build_circuit(&instance)
-            .expect("circuit must be valid");
+        let circuit = build_circuit(&instance).expect("circuit must be valid");
 
-        verify_generated_circuit_shape(
-            &circuit,
-            &instance,
-        )
-        .expect("circuit shape must match");
+        verify_generated_circuit_shape(&circuit, &instance).expect("circuit shape must match");
     }
 
     #[test]
     fn ideal_output_is_secret() {
         let instance =
-            BernsteinVaziraniInstance::from_secret(
-                "100101",
-            )
-            .expect("instance must be valid");
+            BernsteinVaziraniInstance::from_secret("100101").expect("instance must be valid");
 
-        assert_eq!(
-            instance.ideal_output(),
-            "100101"
-        );
+        assert_eq!(instance.ideal_output(), "100101");
     }
 
     #[test]
     fn duplicate_secret_parameters_are_rejected() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let request = request(4, 1)
             .with_parameter(
-                ApplicationParameter::new(
-                    SECRET_PARAMETER_NAME,
-                    "0101",
-                )
-                .expect("parameter must be valid"),
+                ApplicationParameter::new(SECRET_PARAMETER_NAME, "0101")
+                    .expect("parameter must be valid"),
             )
             .expect("first parameter must be accepted")
             .with_parameter(
-                ApplicationParameter::new(
-                    SECRET_PARAMETER_NAME,
-                    "1010",
-                )
-                .expect("parameter must be valid"),
+                ApplicationParameter::new(SECRET_PARAMETER_NAME, "1010")
+                    .expect("parameter must be valid"),
             )
             .expect("second parameter must be accepted");
 
-        assert!(
-            generator.generate(&request).is_err()
-        );
+        assert!(generator.generate(&request).is_err());
     }
 
     #[test]
     fn wrong_application_id_is_rejected() {
         let request = ApplicationGenerationRequest::new(
             "grover",
-            WorkloadId::new("wrong_application")
-                .expect("test ID must be valid"),
+            WorkloadId::new("wrong_application").expect("test ID must be valid"),
             4,
             1,
         )
         .expect("request construction must succeed");
 
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
-        assert!(
-            generator.generate(&request).is_err()
-        );
+        assert!(generator.generate(&request).is_err());
     }
 
     #[test]
     fn generated_secret_contains_only_binary_digits() {
         let instance =
-            BernsteinVaziraniInstance::derive(
-                128,
-                0x1234_5678_9ABC_DEF0,
-                3,
-                GENERATOR_REVISION,
-            )
-            .expect("derived instance must be valid");
+            BernsteinVaziraniInstance::derive(128, 0x1234_5678_9ABC_DEF0, 3, GENERATOR_REVISION)
+                .expect("derived instance must be valid");
 
-        assert_eq!(
-            instance.secret().len(),
-            128
-        );
+        assert_eq!(instance.secret().len(), 128);
 
-        assert!(
-            instance
-                .secret()
-                .bytes()
-                .all(|byte| {
-                    byte == b'0'
-                        || byte == b'1'
-                })
-        );
+        assert!(instance
+            .secret()
+            .bytes()
+            .all(|byte| { byte == b'0' || byte == b'1' }));
     }
 
     #[test]
     fn generated_secret_is_stable() {
-        let first =
-            BernsteinVaziraniInstance::derive(
-                64,
-                42,
-                7,
-                GENERATOR_REVISION,
-            )
+        let first = BernsteinVaziraniInstance::derive(64, 42, 7, GENERATOR_REVISION)
             .expect("first derivation must succeed");
 
-        let second =
-            BernsteinVaziraniInstance::derive(
-                64,
-                42,
-                7,
-                GENERATOR_REVISION,
-            )
+        let second = BernsteinVaziraniInstance::derive(64, 42, 7, GENERATOR_REVISION)
             .expect("second derivation must succeed");
 
-        assert_eq!(
-            first.secret(),
-            second.secret()
-        );
+        assert_eq!(first.secret(), second.secret());
     }
 
     #[test]
     fn generated_gate_formula_is_consistent() {
         for problem_size in 1usize..=32usize {
-            let instance =
-                BernsteinVaziraniInstance::derive(
-                    problem_size,
-                    9876,
-                    problem_size as u64,
-                    GENERATOR_REVISION,
-                )
-                .expect("instance must be valid");
+            let instance = BernsteinVaziraniInstance::derive(
+                problem_size,
+                9876,
+                problem_size as u64,
+                GENERATOR_REVISION,
+            )
+            .expect("instance must be valid");
 
             let expected = problem_size
                 .checked_mul(3)
-                .and_then(|value| {
-                    value.checked_add(
-                        instance.hamming_weight(),
-                    )
-                })
-                .and_then(|value| {
-                    value.checked_add(2)
-                })
+                .and_then(|value| value.checked_add(instance.hamming_weight()))
+                .and_then(|value| value.checked_add(2))
                 .expect("test formula must fit");
 
             assert_eq!(
-                instance
-                    .gate_count()
-                    .expect("gate count must fit"),
+                instance.gate_count().expect("gate count must fit"),
                 expected
             );
         }
@@ -1997,15 +1633,10 @@ mod tests {
 
     #[test]
     fn ancilla_is_not_measured() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
-            .generate_with_secret(
-                4,
-                7,
-                "1010",
-            )
+            .generate_with_secret(4, 7, "1010")
             .expect("generation must succeed");
 
         let circuit = generation
@@ -2020,35 +1651,23 @@ mod tests {
             .operations()
             .iter()
             .filter(|operation| {
-                operation.kind()
-                    == crate::quantum::ir::GateKind::Measure
+                operation.kind() == crate::quantum::ir::GateKind::Measure
                     && operation
                         .qubit()
-                        .map(|qubit| {
-                            qubit.index()
-                                == ancilla_index
-                        })
+                        .map(|qubit| qubit.index() == ancilla_index)
                         .unwrap_or(false)
             })
             .count();
 
-        assert_eq!(
-            ancilla_measurements,
-            0
-        );
+        assert_eq!(ancilla_measurements, 0);
     }
 
     #[test]
     fn every_measurement_targets_matching_classical_bit() {
-        let generator =
-            BernsteinVaziraniGenerator::default();
+        let generator = BernsteinVaziraniGenerator::default();
 
         let generation = generator
-            .generate_with_secret(
-                8,
-                7,
-                "10110011",
-            )
+            .generate_with_secret(8, 7, "10110011")
             .expect("generation must succeed");
 
         let circuit = generation
@@ -2058,25 +1677,14 @@ mod tests {
             .circuit();
 
         for operation in circuit.operations() {
-            if operation.kind()
-                == crate::quantum::ir::GateKind::Measure
-            {
-                let qubit =
-                    operation
-                        .qubit()
-                        .expect("measurement has qubit");
+            if operation.kind() == crate::quantum::ir::GateKind::Measure {
+                let qubit = operation.qubit().expect("measurement has qubit");
 
-                let classical =
-                    operation
-                        .classical_target()
-                        .expect(
-                            "measurement has classical target",
-                        );
+                let classical = operation
+                    .classical_target()
+                    .expect("measurement has classical target");
 
-                assert_eq!(
-                    qubit.index(),
-                    classical
-                );
+                assert_eq!(qubit.index(), classical);
             }
         }
     }

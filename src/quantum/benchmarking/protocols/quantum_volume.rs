@@ -111,10 +111,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use super::super::volume_estimator::{
-    QuantumVolumeConfig,
-    QuantumVolumeError,
-    QuantumVolumeResult,
-    DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+    QuantumVolumeConfig, QuantumVolumeError, QuantumVolumeResult, DEFAULT_HEAVY_OUTPUT_THRESHOLD,
 };
 
 // =============================================================================
@@ -191,34 +188,19 @@ pub enum QuantumVolumeProtocolError {
     EmptyWidthSet,
 
     /// Width/depth relationship is invalid.
-    InvalidWidthDepth {
-        width: usize,
-        depth: usize,
-    },
+    InvalidWidthDepth { width: usize, depth: usize },
 
     /// Too many widths were requested.
-    WidthLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    WidthLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many trials were requested.
-    TrialLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    TrialLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many shots were requested.
-    ShotLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ShotLimitExceeded { requested: usize, maximum: usize },
 
     /// A trial contains an invalid measurement count.
-    InvalidTrialSamples {
-        trial: usize,
-        samples: usize,
-    },
+    InvalidTrialSamples { trial: usize, samples: usize },
 
     /// Heavy-output count exceeds total samples.
     HeavyOutputsExceedSamples {
@@ -228,21 +210,13 @@ pub enum QuantumVolumeProtocolError {
     },
 
     /// Invalid ideal probability.
-    InvalidIdealProbability {
-        trial: usize,
-        probability: f64,
-    },
+    InvalidIdealProbability { trial: usize, probability: f64 },
 
     /// Invalid measured probability.
-    InvalidMeasuredProbability {
-        trial: usize,
-        probability: f64,
-    },
+    InvalidMeasuredProbability { trial: usize, probability: f64 },
 
     /// The ideal distribution was empty.
-    EmptyIdealDistribution {
-        trial: usize,
-    },
+    EmptyIdealDistribution { trial: usize },
 
     /// Ideal probabilities did not form a valid probability distribution.
     InvalidIdealDistribution {
@@ -254,10 +228,7 @@ pub enum QuantumVolumeProtocolError {
     InvalidBitstring(String),
 
     /// A generated circuit has inconsistent width.
-    CircuitWidthMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    CircuitWidthMismatch { expected: usize, actual: usize },
 
     /// Circuit generation failed.
     Generation(String),
@@ -320,30 +291,21 @@ impl fmt::Display for QuantumVolumeProtocolError {
                 )
             }
 
-            Self::WidthLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::WidthLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "requested {requested} Quantum Volume widths, maximum is {maximum}"
                 )
             }
 
-            Self::TrialLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::TrialLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "requested {requested} trials per width, maximum is {maximum}"
                 )
             }
 
-            Self::ShotLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ShotLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "requested {requested} shots per circuit, maximum is {maximum}"
@@ -369,20 +331,14 @@ impl fmt::Display for QuantumVolumeProtocolError {
                 )
             }
 
-            Self::InvalidIdealProbability {
-                trial,
-                probability,
-            } => {
+            Self::InvalidIdealProbability { trial, probability } => {
                 write!(
                     f,
                     "Quantum Volume trial {trial} contains invalid ideal probability {probability}"
                 )
             }
 
-            Self::InvalidMeasuredProbability {
-                trial,
-                probability,
-            } => {
+            Self::InvalidMeasuredProbability { trial, probability } => {
                 write!(
                     f,
                     "Quantum Volume trial {trial} contains invalid measured probability {probability}"
@@ -407,10 +363,7 @@ impl fmt::Display for QuantumVolumeProtocolError {
             }
 
             Self::InvalidBitstring(bitstring) => {
-                write!(
-                    f,
-                    "invalid Quantum Volume output bitstring '{bitstring}'"
-                )
+                write!(f, "invalid Quantum Volume output bitstring '{bitstring}'")
             }
 
             Self::CircuitWidthMismatch { expected, actual } => {
@@ -429,10 +382,7 @@ impl fmt::Display for QuantumVolumeProtocolError {
             }
 
             Self::UnsupportedBackend(message) => {
-                write!(
-                    f,
-                    "backend does not support Quantum Volume: {message}"
-                )
+                write!(f, "backend does not support Quantum Volume: {message}")
             }
 
             Self::NoCompletedTrials => {
@@ -498,10 +448,7 @@ pub struct QuantumVolumePoint {
 
 impl QuantumVolumePoint {
     /// Creates a width/depth point.
-    pub fn new(
-        width: usize,
-        depth: usize,
-    ) -> Result<Self, QuantumVolumeProtocolError> {
+    pub fn new(width: usize, depth: usize) -> Result<Self, QuantumVolumeProtocolError> {
         if width == 0 {
             return Err(QuantumVolumeProtocolError::InvalidWidth);
         }
@@ -604,62 +551,42 @@ impl QuantumVolumeProtocolConfig {
     }
 
     /// Creates a single-point square Quantum Volume configuration.
-    pub fn single(
-        width: usize,
-    ) -> Result<Self, QuantumVolumeProtocolError> {
+    pub fn single(width: usize) -> Result<Self, QuantumVolumeProtocolError> {
         Self::square([width])
     }
 
     /// Replaces the points.
-    pub fn with_points(
-        mut self,
-        points: Vec<QuantumVolumePoint>,
-    ) -> Self {
+    pub fn with_points(mut self, points: Vec<QuantumVolumePoint>) -> Self {
         self.points = points;
         self
     }
 
     /// Sets trials per point.
-    pub fn with_trials(
-        mut self,
-        trials: usize,
-    ) -> Self {
+    pub fn with_trials(mut self, trials: usize) -> Self {
         self.trials_per_point = trials;
         self
     }
 
     /// Sets shots per circuit.
-    pub fn with_shots(
-        mut self,
-        shots: usize,
-    ) -> Self {
+    pub fn with_shots(mut self, shots: usize) -> Self {
         self.shots_per_circuit = shots;
         self
     }
 
     /// Sets deterministic seed.
-    pub fn with_seed(
-        mut self,
-        seed: u64,
-    ) -> Self {
+    pub fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// Sets confidence level.
-    pub fn with_confidence(
-        mut self,
-        confidence_level: f64,
-    ) -> Self {
+    pub fn with_confidence(mut self, confidence_level: f64) -> Self {
         self.confidence_level = confidence_level;
         self
     }
 
     /// Sets the heavy-output threshold.
-    pub fn with_threshold(
-        mut self,
-        threshold: f64,
-    ) -> Self {
+    pub fn with_threshold(mut self, threshold: f64) -> Self {
         self.heavy_output_threshold = threshold;
         self
     }
@@ -678,85 +605,61 @@ impl QuantumVolumeProtocolConfig {
         }
 
         if self.trials_per_point == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "trials_per_point must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "trials_per_point must be greater than zero".to_owned(),
+            ));
         }
 
         if self.trials_per_point > self.max_trials_per_point {
-            return Err(
-                QuantumVolumeProtocolError::TrialLimitExceeded {
-                    requested: self.trials_per_point,
-                    maximum: self.max_trials_per_point,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::TrialLimitExceeded {
+                requested: self.trials_per_point,
+                maximum: self.max_trials_per_point,
+            });
         }
 
         if self.shots_per_circuit == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "shots_per_circuit must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "shots_per_circuit must be greater than zero".to_owned(),
+            ));
         }
 
         if self.shots_per_circuit > self.max_shots_per_circuit {
-            return Err(
-                QuantumVolumeProtocolError::ShotLimitExceeded {
-                    requested: self.shots_per_circuit,
-                    maximum: self.max_shots_per_circuit,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::ShotLimitExceeded {
+                requested: self.shots_per_circuit,
+                maximum: self.max_shots_per_circuit,
+            });
         }
 
         if !self.heavy_output_threshold.is_finite()
             || !(0.0..=1.0).contains(&self.heavy_output_threshold)
         {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "heavy_output_threshold must be finite and in [0, 1]"
-                        .to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "heavy_output_threshold must be finite and in [0, 1]".to_owned(),
+            ));
         }
 
-        if !self.confidence_level.is_finite()
-            || !(0.0..1.0).contains(&self.confidence_level)
-        {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "confidence_level must be finite and strictly between 0 and 1"
-                        .to_owned(),
-                ),
-            );
+        if !self.confidence_level.is_finite() || !(0.0..1.0).contains(&self.confidence_level) {
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "confidence_level must be finite and strictly between 0 and 1".to_owned(),
+            ));
         }
 
         if self.max_points == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "max_points must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "max_points must be greater than zero".to_owned(),
+            ));
         }
 
         if self.max_trials_per_point == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "max_trials_per_point must be greater than zero"
-                        .to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "max_trials_per_point must be greater than zero".to_owned(),
+            ));
         }
 
         if self.max_shots_per_circuit == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "max_shots_per_circuit must be greater than zero"
-                        .to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "max_shots_per_circuit must be greater than zero".to_owned(),
+            ));
         }
 
         for point in &self.points {
@@ -769,12 +672,10 @@ impl QuantumVolumeProtocolConfig {
             }
 
             if point.width != point.depth {
-                return Err(
-                    QuantumVolumeProtocolError::InvalidWidthDepth {
-                        width: point.width,
-                        depth: point.depth,
-                    },
-                );
+                return Err(QuantumVolumeProtocolError::InvalidWidthDepth {
+                    width: point.width,
+                    depth: point.depth,
+                });
             }
         }
 
@@ -844,11 +745,7 @@ impl QuantumVolumeTrialId {
     ///
     /// This uses a fixed integer-mixing function rather than a process-global
     /// random generator.
-    pub fn derive(
-        master_seed: u64,
-        point: QuantumVolumePoint,
-        trial: usize,
-    ) -> Self {
+    pub fn derive(master_seed: u64, point: QuantumVolumePoint, trial: usize) -> Self {
         let mut value = master_seed;
 
         value ^= (point.width as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
@@ -898,9 +795,7 @@ pub struct QuantumVolumeCircuit {
 
 impl QuantumVolumeCircuit {
     /// Creates a circuit descriptor.
-    pub fn new(
-        id: QuantumVolumeTrialId,
-    ) -> Result<Self, QuantumVolumeProtocolError> {
+    pub fn new(id: QuantumVolumeTrialId) -> Result<Self, QuantumVolumeProtocolError> {
         if id.width == 0 {
             return Err(QuantumVolumeProtocolError::InvalidWidth);
         }
@@ -918,10 +813,7 @@ impl QuantumVolumeCircuit {
     }
 
     /// Adds a generator-provided fingerprint.
-    pub fn with_fingerprint(
-        mut self,
-        fingerprint: impl Into<String>,
-    ) -> Self {
+    pub fn with_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.fingerprint = Some(fingerprint.into());
         self
     }
@@ -933,10 +825,7 @@ pub trait QuantumVolumeCircuitGenerator {
     type Error: std::error::Error + Send + Sync + 'static;
 
     /// Generates one deterministic QV model circuit.
-    fn generate(
-        &self,
-        trial: QuantumVolumeTrialId,
-    ) -> Result<QuantumVolumeCircuit, Self::Error>;
+    fn generate(&self, trial: QuantumVolumeTrialId) -> Result<QuantumVolumeCircuit, Self::Error>;
 }
 
 // =============================================================================
@@ -957,15 +846,9 @@ pub struct QuantumVolumeIdealDistribution {
 
 impl QuantumVolumeIdealDistribution {
     /// Creates and validates an ideal distribution.
-    pub fn new(
-        probabilities: BTreeMap<String, f64>,
-    ) -> Result<Self, QuantumVolumeProtocolError> {
+    pub fn new(probabilities: BTreeMap<String, f64>) -> Result<Self, QuantumVolumeProtocolError> {
         if probabilities.is_empty() {
-            return Err(
-                QuantumVolumeProtocolError::EmptyIdealDistribution {
-                    trial: 0,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::EmptyIdealDistribution { trial: 0 });
         }
 
         let mut total = 0.0_f64;
@@ -973,28 +856,21 @@ impl QuantumVolumeIdealDistribution {
         for (bitstring, probability) in &probabilities {
             validate_bitstring(bitstring)?;
 
-            if !probability.is_finite()
-                || *probability < 0.0
-                || *probability > 1.0
-            {
-                return Err(
-                    QuantumVolumeProtocolError::InvalidIdealProbability {
-                        trial: 0,
-                        probability: *probability,
-                    },
-                );
+            if !probability.is_finite() || *probability < 0.0 || *probability > 1.0 {
+                return Err(QuantumVolumeProtocolError::InvalidIdealProbability {
+                    trial: 0,
+                    probability: *probability,
+                });
             }
 
             total += *probability;
         }
 
         if !total.is_finite() || total <= 0.0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidIdealDistribution {
-                    trial: 0,
-                    total_probability: total,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::InvalidIdealDistribution {
+                trial: 0,
+                total_probability: total,
+            });
         }
 
         /*
@@ -1005,20 +881,15 @@ impl QuantumVolumeIdealDistribution {
         const NORMALIZATION_TOLERANCE: f64 = 1.0e-9;
 
         if (total - 1.0).abs() > NORMALIZATION_TOLERANCE {
-            return Err(
-                QuantumVolumeProtocolError::InvalidIdealDistribution {
-                    trial: 0,
-                    total_probability: total,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::InvalidIdealDistribution {
+                trial: 0,
+                total_probability: total,
+            });
         }
 
-        let mut values: Vec<f64> =
-            probabilities.values().copied().collect();
+        let mut values: Vec<f64> = probabilities.values().copied().collect();
 
-        values.sort_by(|a, b| {
-            a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
-        });
+        values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
         let median_probability = median_sorted(&values);
 
@@ -1029,14 +900,10 @@ impl QuantumVolumeIdealDistribution {
     }
 
     /// Returns whether an output is a heavy output.
-    pub fn is_heavy(
-        &self,
-        output: &str,
-    ) -> Result<bool, QuantumVolumeProtocolError> {
+    pub fn is_heavy(&self, output: &str) -> Result<bool, QuantumVolumeProtocolError> {
         validate_bitstring(output)?;
 
-        let probability =
-            self.probabilities.get(output).copied().unwrap_or(0.0);
+        let probability = self.probabilities.get(output).copied().unwrap_or(0.0);
 
         /*
          * The definition is strictly greater than the median.
@@ -1082,19 +949,15 @@ impl QuantumVolumeExecution {
         counts: BTreeMap<String, usize>,
     ) -> Result<Self, QuantumVolumeProtocolError> {
         if backend_id.into().is_empty() {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "backend_id cannot be empty".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "backend_id cannot be empty".to_owned(),
+            ));
         }
 
         if shots == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "execution shots must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "execution shots must be greater than zero".to_owned(),
+            ));
         }
 
         let mut total = 0usize;
@@ -1110,13 +973,9 @@ impl QuantumVolumeExecution {
         }
 
         if total != shots {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    format!(
-                        "execution count total {total} does not equal declared shots {shots}"
-                    ),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(format!(
+                "execution count total {total} does not equal declared shots {shots}"
+            )));
         }
 
         /*
@@ -1137,19 +996,15 @@ impl QuantumVolumeExecution {
         let backend_id = backend_id.into();
 
         if backend_id.trim().is_empty() {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "backend_id cannot be empty".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "backend_id cannot be empty".to_owned(),
+            ));
         }
 
         if shots == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "execution shots must be greater than zero".to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "execution shots must be greater than zero".to_owned(),
+            ));
         }
 
         let mut total = 0usize;
@@ -1165,13 +1020,9 @@ impl QuantumVolumeExecution {
         }
 
         if total != shots {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    format!(
-                        "execution count total {total} does not equal declared shots {shots}"
-                    ),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(format!(
+                "execution count total {total} does not equal declared shots {shots}"
+            )));
         }
 
         Ok(Self {
@@ -1273,12 +1124,10 @@ impl QuantumVolumeTrialResult {
         execution: &QuantumVolumeExecution,
     ) -> Result<Self, QuantumVolumeProtocolError> {
         if circuit.width != circuit.id.width {
-            return Err(
-                QuantumVolumeProtocolError::CircuitWidthMismatch {
-                    expected: circuit.id.width,
-                    actual: circuit.width,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::CircuitWidthMismatch {
+                expected: circuit.id.width,
+                actual: circuit.width,
+            });
         }
 
         if circuit.width == 0 {
@@ -1290,12 +1139,10 @@ impl QuantumVolumeTrialResult {
         }
 
         if execution.shots == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidTrialSamples {
-                    trial: circuit.id.trial,
-                    samples: execution.shots,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::InvalidTrialSamples {
+                trial: circuit.id.trial,
+                samples: execution.shots,
+            });
         }
 
         let mut heavy_outputs = 0usize;
@@ -1304,32 +1151,25 @@ impl QuantumVolumeTrialResult {
             if ideal.is_heavy(bitstring)? {
                 heavy_outputs = heavy_outputs
                     .checked_add(*count)
-                    .ok_or(
-                        QuantumVolumeProtocolError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(QuantumVolumeProtocolError::ArithmeticOverflow)?;
             }
         }
 
         if heavy_outputs > execution.shots {
-            return Err(
-                QuantumVolumeProtocolError::HeavyOutputsExceedSamples {
-                    trial: circuit.id.trial,
-                    heavy_outputs,
-                    samples: execution.shots,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::HeavyOutputsExceedSamples {
+                trial: circuit.id.trial,
+                heavy_outputs,
+                samples: execution.shots,
+            });
         }
 
-        let probability =
-            heavy_outputs as f64 / execution.shots as f64;
+        let probability = heavy_outputs as f64 / execution.shots as f64;
 
         if !probability.is_finite() {
-            return Err(
-                QuantumVolumeProtocolError::InvalidMeasuredProbability {
-                    trial: circuit.id.trial,
-                    probability,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::InvalidMeasuredProbability {
+                trial: circuit.id.trial,
+                probability,
+            });
         }
 
         Ok(Self {
@@ -1404,12 +1244,9 @@ impl QuantumVolumePointResult {
         }
 
         if trials.len() > requested_trials {
-            return Err(
-                QuantumVolumeProtocolError::InvalidConfiguration(
-                    "completed trial count cannot exceed requested trials"
-                        .to_owned(),
-                ),
-            );
+            return Err(QuantumVolumeProtocolError::InvalidConfiguration(
+                "completed trial count cannot exceed requested trials".to_owned(),
+            ));
         }
 
         let mut total_samples = 0usize;
@@ -1426,26 +1263,21 @@ impl QuantumVolumePointResult {
         }
 
         if total_samples == 0 {
-            return Err(
-                QuantumVolumeProtocolError::InvalidTrialSamples {
-                    trial: 0,
-                    samples: 0,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::InvalidTrialSamples {
+                trial: 0,
+                samples: 0,
+            });
         }
 
         if total_heavy_outputs > total_samples {
-            return Err(
-                QuantumVolumeProtocolError::HeavyOutputsExceedSamples {
-                    trial: 0,
-                    heavy_outputs: total_heavy_outputs,
-                    samples: total_samples,
-                },
-            );
+            return Err(QuantumVolumeProtocolError::HeavyOutputsExceedSamples {
+                trial: 0,
+                heavy_outputs: total_heavy_outputs,
+                samples: total_samples,
+            });
         }
 
-        let probability =
-            total_heavy_outputs as f64 / total_samples as f64;
+        let probability = total_heavy_outputs as f64 / total_samples as f64;
 
         let estimator_config = config.estimator_config(point)?;
 
@@ -1463,20 +1295,18 @@ impl QuantumVolumePointResult {
          * 95% estimator default.
          */
         let passed = trials.len() == requested_trials
-            && estimator_result.confidence_lower
-                > config.heavy_output_threshold;
+            && estimator_result.confidence_lower > config.heavy_output_threshold;
 
-        let quantum_volume = if passed {
-            Some(estimator_result.quantum_volume.ok_or(
-                QuantumVolumeProtocolError::Estimator(
-                    QuantumVolumeError::ExponentOverflow {
+        let quantum_volume =
+            if passed {
+                Some(estimator_result.quantum_volume.ok_or(
+                    QuantumVolumeProtocolError::Estimator(QuantumVolumeError::ExponentOverflow {
                         exponent: point.width,
-                    },
-                ),
-            )?)
-        } else {
-            None
-        };
+                    }),
+                )?)
+            } else {
+                None
+            };
 
         Ok(Self {
             point,
@@ -1580,15 +1410,12 @@ impl QuantumVolumeBenchmarkResult {
             if point.passed {
                 successful_exponent = Some(
                     successful_exponent
-                        .map_or(point.point.width, |current| {
-                            current.max(point.point.width)
-                        }),
+                        .map_or(point.point.width, |current| current.max(point.point.width)),
                 );
             }
         }
 
-        let quantum_volume =
-            successful_exponent.map(quantum_volume_from_exponent);
+        let quantum_volume = successful_exponent.map(quantum_volume_from_exponent);
 
         let passed = successful_exponent.is_some();
 
@@ -1657,8 +1484,7 @@ impl QuantumVolumeProtocol {
     pub const ID: &'static str = QUANTUM_VOLUME_BENCHMARK_ID;
 
     /// Protocol version.
-    pub const VERSION: &'static str =
-        QUANTUM_VOLUME_PROTOCOL_VERSION;
+    pub const VERSION: &'static str = QUANTUM_VOLUME_PROTOCOL_VERSION;
 
     /// Returns a default protocol.
     pub const fn new() -> Self {
@@ -1702,11 +1528,7 @@ impl QuantumVolumeProtocol {
 
         for point in &config.points {
             for trial in 0..config.trials_per_point {
-                plan.push(QuantumVolumeTrialId::derive(
-                    config.seed,
-                    *point,
-                    trial,
-                ));
+                plan.push(QuantumVolumeTrialId::derive(config.seed, *point, trial));
             }
         }
 
@@ -1730,24 +1552,17 @@ impl QuantumVolumeProtocol {
             return Err(QuantumVolumeProtocolError::NoCompletedTrials);
         }
 
-        let mut grouped: BTreeMap<
-            QuantumVolumePoint,
-            Vec<QuantumVolumeTrialResult>,
-        > = BTreeMap::new();
+        let mut grouped: BTreeMap<QuantumVolumePoint, Vec<QuantumVolumeTrialResult>> =
+            BTreeMap::new();
 
         for trial in trials {
-            let point =
-                QuantumVolumePoint::new(trial.id.width, trial.id.depth)?;
+            let point = QuantumVolumePoint::new(trial.id.width, trial.id.depth)?;
 
             if !config.points.contains(&point) {
-                return Err(
-                    QuantumVolumeProtocolError::InvalidConfiguration(
-                        format!(
-                            "trial refers to unconfigured point {}x{}",
-                            point.width, point.depth
-                        ),
-                    ),
-                );
+                return Err(QuantumVolumeProtocolError::InvalidConfiguration(format!(
+                    "trial refers to unconfigured point {}x{}",
+                    point.width, point.depth
+                )));
             }
 
             grouped.entry(point).or_default().push(trial);
@@ -1799,66 +1614,42 @@ impl QuantumVolumeProtocol {
             let mut point_trials = Vec::with_capacity(config.trials_per_point);
 
             for trial in 0..config.trials_per_point {
-                let id =
-                    QuantumVolumeTrialId::derive(config.seed, point, trial);
+                let id = QuantumVolumeTrialId::derive(config.seed, point, trial);
 
                 let circuit = generator
                     .generate(id)
-                    .map_err(|error| {
-                        QuantumVolumeProtocolError::Generation(
-                            error.to_string(),
-                        )
-                    })?;
+                    .map_err(|error| QuantumVolumeProtocolError::Generation(error.to_string()))?;
 
                 if circuit.width != point.width {
-                    return Err(
-                        QuantumVolumeProtocolError::CircuitWidthMismatch {
-                            expected: point.width,
-                            actual: circuit.width,
-                        },
-                    );
+                    return Err(QuantumVolumeProtocolError::CircuitWidthMismatch {
+                        expected: point.width,
+                        actual: circuit.width,
+                    });
                 }
 
                 if circuit.depth != point.depth {
-                    return Err(
-                        QuantumVolumeProtocolError::InvalidWidthDepth {
-                            width: circuit.width,
-                            depth: circuit.depth,
-                        },
-                    );
+                    return Err(QuantumVolumeProtocolError::InvalidWidthDepth {
+                        width: circuit.width,
+                        depth: circuit.depth,
+                    });
                 }
 
                 let ideal = ideal_provider
                     .ideal_distribution(&circuit)
-                    .map_err(|error| {
-                        QuantumVolumeProtocolError::Generation(
-                            error.to_string(),
-                        )
-                    })?;
+                    .map_err(|error| QuantumVolumeProtocolError::Generation(error.to_string()))?;
 
                 let execution = executor
                     .execute(&circuit, config.shots_per_circuit)
-                    .map_err(|error| {
-                        QuantumVolumeProtocolError::Execution(
-                            error.to_string(),
-                        )
-                    })?;
+                    .map_err(|error| QuantumVolumeProtocolError::Execution(error.to_string()))?;
 
                 if execution.shots != config.shots_per_circuit {
-                    return Err(
-                        QuantumVolumeProtocolError::InvalidTrialSamples {
-                            trial,
-                            samples: execution.shots,
-                        },
-                    );
+                    return Err(QuantumVolumeProtocolError::InvalidTrialSamples {
+                        trial,
+                        samples: execution.shots,
+                    });
                 }
 
-                let analyzed =
-                    QuantumVolumeTrialResult::analyze(
-                        &circuit,
-                        &ideal,
-                        &execution,
-                    )?;
+                let analyzed = QuantumVolumeTrialResult::analyze(&circuit, &ideal, &execution)?;
 
                 point_trials.push(analyzed);
             }
@@ -1888,11 +1679,9 @@ fn splitmix64(mut value: u64) -> u64 {
 
     let mut z = value;
 
-    z = (z ^ (z >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    z = (z ^ (z >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     z ^ (z >> 31)
 }
@@ -1930,17 +1719,11 @@ fn median_sorted(values: &[f64]) -> f64 {
 /// QV output strings are intentionally restricted to binary strings here.
 /// The executor is responsible for normalizing provider-specific output
 /// formats before handing them to the protocol.
-fn validate_bitstring(
-    bitstring: &str,
-) -> Result<(), QuantumVolumeProtocolError> {
-    if bitstring.is_empty()
-        || !bitstring.bytes().all(|byte| byte == b'0' || byte == b'1')
-    {
-        return Err(
-            QuantumVolumeProtocolError::InvalidBitstring(
-                bitstring.to_owned(),
-            ),
-        );
+fn validate_bitstring(bitstring: &str) -> Result<(), QuantumVolumeProtocolError> {
+    if bitstring.is_empty() || !bitstring.bytes().all(|byte| byte == b'0' || byte == b'1') {
+        return Err(QuantumVolumeProtocolError::InvalidBitstring(
+            bitstring.to_owned(),
+        ));
     }
 
     Ok(())
@@ -1956,32 +1739,21 @@ mod tests {
 
     #[test]
     fn protocol_has_stable_identity() {
-        assert_eq!(
-            QuantumVolumeProtocol::ID,
-            "quantum_volume"
-        );
+        assert_eq!(QuantumVolumeProtocol::ID, "quantum_volume");
 
-        assert_eq!(
-            QuantumVolumeProtocol::VERSION,
-            "1.0.0"
-        );
+        assert_eq!(QuantumVolumeProtocol::VERSION, "1.0.0");
     }
 
     #[test]
     fn default_confidence_represents_two_sigma_one_sided_target() {
-        assert!(
-            DEFAULT_TWO_SIGMA_CONFIDENCE > 0.977
-        );
+        assert!(DEFAULT_TWO_SIGMA_CONFIDENCE > 0.977);
 
-        assert!(
-            DEFAULT_TWO_SIGMA_CONFIDENCE < 0.978
-        );
+        assert!(DEFAULT_TWO_SIGMA_CONFIDENCE < 0.978);
     }
 
     #[test]
     fn square_point_is_valid() {
-        let point =
-            QuantumVolumePoint::square(5).unwrap();
+        let point = QuantumVolumePoint::square(5).unwrap();
 
         assert_eq!(point.width, 5);
         assert_eq!(point.depth, 5);
@@ -1989,21 +1761,18 @@ mod tests {
 
     #[test]
     fn non_square_point_is_rejected() {
-        let result =
-            QuantumVolumePoint::new(5, 4);
+        let result = QuantumVolumePoint::new(5, 4);
 
         assert!(result.is_ok());
 
-        let config = QuantumVolumeProtocolConfig::default()
-            .with_points(vec![result.unwrap()]);
+        let config = QuantumVolumeProtocolConfig::default().with_points(vec![result.unwrap()]);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn configuration_requires_points() {
-        let config =
-            QuantumVolumeProtocolConfig::default();
+        let config = QuantumVolumeProtocolConfig::default();
 
         assert!(matches!(
             config.validate(),
@@ -2013,16 +1782,13 @@ mod tests {
 
     #[test]
     fn configuration_normalizes_points() {
-        let config =
-            QuantumVolumeProtocolConfig::default()
-                .with_points(vec![
-                    QuantumVolumePoint::square(4).unwrap(),
-                    QuantumVolumePoint::square(2).unwrap(),
-                    QuantumVolumePoint::square(4).unwrap(),
-                ]);
+        let config = QuantumVolumeProtocolConfig::default().with_points(vec![
+            QuantumVolumePoint::square(4).unwrap(),
+            QuantumVolumePoint::square(2).unwrap(),
+            QuantumVolumePoint::square(4).unwrap(),
+        ]);
 
-        let normalized =
-            config.normalized().unwrap();
+        let normalized = config.normalized().unwrap();
 
         assert_eq!(normalized.points.len(), 2);
         assert_eq!(normalized.points[0].width, 2);
@@ -2031,47 +1797,36 @@ mod tests {
 
     #[test]
     fn trial_ids_are_deterministic() {
-        let point =
-            QuantumVolumePoint::square(5).unwrap();
+        let point = QuantumVolumePoint::square(5).unwrap();
 
-        let first =
-            QuantumVolumeTrialId::derive(42, point, 7);
+        let first = QuantumVolumeTrialId::derive(42, point, 7);
 
-        let second =
-            QuantumVolumeTrialId::derive(42, point, 7);
+        let second = QuantumVolumeTrialId::derive(42, point, 7);
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_trials_have_different_ids() {
-        let point =
-            QuantumVolumePoint::square(5).unwrap();
+        let point = QuantumVolumePoint::square(5).unwrap();
 
-        let first =
-            QuantumVolumeTrialId::derive(42, point, 0);
+        let first = QuantumVolumeTrialId::derive(42, point, 0);
 
-        let second =
-            QuantumVolumeTrialId::derive(42, point, 1);
+        let second = QuantumVolumeTrialId::derive(42, point, 1);
 
         assert_ne!(first.seed, second.seed);
     }
 
     #[test]
     fn ideal_distribution_identifies_heavy_outputs() {
-        let distribution =
-            BTreeMap::from([
-                ("00".to_owned(), 0.1),
-                ("01".to_owned(), 0.2),
-                ("10".to_owned(), 0.3),
-                ("11".to_owned(), 0.4),
-            ]);
+        let distribution = BTreeMap::from([
+            ("00".to_owned(), 0.1),
+            ("01".to_owned(), 0.2),
+            ("10".to_owned(), 0.3),
+            ("11".to_owned(), 0.4),
+        ]);
 
-        let ideal =
-            QuantumVolumeIdealDistribution::new(
-                distribution,
-            )
-            .unwrap();
+        let ideal = QuantumVolumeIdealDistribution::new(distribution).unwrap();
 
         assert!(!ideal.is_heavy("00").unwrap());
         assert!(!ideal.is_heavy("01").unwrap());
@@ -2081,321 +1836,176 @@ mod tests {
 
     #[test]
     fn ideal_distribution_rejects_bad_normalization() {
-        let distribution =
-            BTreeMap::from([
-                ("00".to_owned(), 0.1),
-                ("01".to_owned(), 0.1),
-            ]);
+        let distribution = BTreeMap::from([("00".to_owned(), 0.1), ("01".to_owned(), 0.1)]);
 
-        assert!(
-            QuantumVolumeIdealDistribution::new(
-                distribution
-            )
-            .is_err()
-        );
+        assert!(QuantumVolumeIdealDistribution::new(distribution).is_err());
     }
 
     #[test]
     fn execution_requires_exact_shot_count() {
-        let counts =
-            BTreeMap::from([
-                ("00".to_owned(), 5usize),
-                ("01".to_owned(), 5usize),
-            ]);
+        let counts = BTreeMap::from([("00".to_owned(), 5usize), ("01".to_owned(), 5usize)]);
 
-        let execution =
-            QuantumVolumeExecution::with_backend_id(
-                "test",
-                10,
-                counts,
-            )
-            .unwrap();
+        let execution = QuantumVolumeExecution::with_backend_id("test", 10, counts).unwrap();
 
         assert_eq!(execution.shots, 10);
     }
 
     #[test]
     fn execution_rejects_count_mismatch() {
-        let counts =
-            BTreeMap::from([
-                ("00".to_owned(), 5usize),
-            ]);
+        let counts = BTreeMap::from([("00".to_owned(), 5usize)]);
 
-        let execution =
-            QuantumVolumeExecution::with_backend_id(
-                "test",
-                10,
-                counts,
-            );
+        let execution = QuantumVolumeExecution::with_backend_id("test", 10, counts);
 
         assert!(execution.is_err());
     }
 
     #[test]
     fn execution_rejects_invalid_bitstrings() {
-        let counts =
-            BTreeMap::from([
-                ("xyz".to_owned(), 10usize),
-            ]);
+        let counts = BTreeMap::from([("xyz".to_owned(), 10usize)]);
 
-        let execution =
-            QuantumVolumeExecution::with_backend_id(
-                "test",
-                10,
-                counts,
-            );
+        let execution = QuantumVolumeExecution::with_backend_id("test", 10, counts);
 
         assert!(matches!(
             execution,
-            Err(
-                QuantumVolumeProtocolError::InvalidBitstring(_)
-            )
+            Err(QuantumVolumeProtocolError::InvalidBitstring(_))
         ));
     }
 
     #[test]
     fn trial_analysis_counts_only_ideal_heavy_outputs() {
-        let point =
-            QuantumVolumePoint::square(2).unwrap();
+        let point = QuantumVolumePoint::square(2).unwrap();
 
-        let id =
-            QuantumVolumeTrialId::derive(
-                42,
-                point,
-                0,
-            );
+        let id = QuantumVolumeTrialId::derive(42, point, 0);
 
-        let circuit =
-            QuantumVolumeCircuit::new(id)
-                .unwrap();
+        let circuit = QuantumVolumeCircuit::new(id).unwrap();
 
-        let ideal =
-            QuantumVolumeIdealDistribution::new(
-                BTreeMap::from([
-                    ("00".to_owned(), 0.1),
-                    ("01".to_owned(), 0.2),
-                    ("10".to_owned(), 0.3),
-                    ("11".to_owned(), 0.4),
-                ]),
-            )
-            .unwrap();
+        let ideal = QuantumVolumeIdealDistribution::new(BTreeMap::from([
+            ("00".to_owned(), 0.1),
+            ("01".to_owned(), 0.2),
+            ("10".to_owned(), 0.3),
+            ("11".to_owned(), 0.4),
+        ]))
+        .unwrap();
 
-        let execution =
-            QuantumVolumeExecution::with_backend_id(
-                "simulator",
-                100,
-                BTreeMap::from([
-                    ("00".to_owned(), 20usize),
-                    ("01".to_owned(), 20usize),
-                    ("10".to_owned(), 30usize),
-                    ("11".to_owned(), 30usize),
-                ]),
-            )
-            .unwrap();
+        let execution = QuantumVolumeExecution::with_backend_id(
+            "simulator",
+            100,
+            BTreeMap::from([
+                ("00".to_owned(), 20usize),
+                ("01".to_owned(), 20usize),
+                ("10".to_owned(), 30usize),
+                ("11".to_owned(), 30usize),
+            ]),
+        )
+        .unwrap();
 
-        let result =
-            QuantumVolumeTrialResult::analyze(
-                &circuit,
-                &ideal,
-                &execution,
-            )
-            .unwrap();
+        let result = QuantumVolumeTrialResult::analyze(&circuit, &ideal, &execution).unwrap();
 
-        assert_eq!(
-            result.heavy_outputs,
-            60
-        );
+        assert_eq!(result.heavy_outputs, 60);
 
-        assert_eq!(
-            result.samples,
-            100
-        );
+        assert_eq!(result.samples, 100);
 
-        assert!(
-            (result.heavy_output_probability - 0.60).abs()
-                < 1.0e-12
-        );
+        assert!((result.heavy_output_probability - 0.60).abs() < 1.0e-12);
     }
 
     #[test]
     fn point_result_requires_trials() {
-        let config =
-            QuantumVolumeProtocolConfig::single(2)
-                .unwrap();
+        let config = QuantumVolumeProtocolConfig::single(2).unwrap();
 
-        let point =
-            QuantumVolumePoint::square(2)
-                .unwrap();
+        let point = QuantumVolumePoint::square(2).unwrap();
 
-        let result =
-            QuantumVolumePointResult::from_trials(
-                point,
-                1,
-                Vec::new(),
-                &config,
-            );
+        let result = QuantumVolumePointResult::from_trials(point, 1, Vec::new(), &config);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn point_result_can_pass_with_strong_data() {
-        let config =
-            QuantumVolumeProtocolConfig::single(2)
-                .unwrap()
-                .with_trials(10)
-                .with_shots(1000);
+        let config = QuantumVolumeProtocolConfig::single(2)
+            .unwrap()
+            .with_trials(10)
+            .with_shots(1000);
 
-        let point =
-            QuantumVolumePoint::square(2)
-                .unwrap();
+        let point = QuantumVolumePoint::square(2).unwrap();
 
         let mut trials = Vec::new();
 
         for trial in 0..10 {
-            let id =
-                QuantumVolumeTrialId::derive(
-                    config.seed,
-                    point,
-                    trial,
-                );
+            let id = QuantumVolumeTrialId::derive(config.seed, point, trial);
 
-            trials.push(
-                QuantumVolumeTrialResult {
-                    id,
-                    backend_id:
-                        "simulator".to_owned(),
-                    samples: 1000,
-                    heavy_outputs: 900,
-                    heavy_output_probability:
-                        0.9,
-                    ideal_median_probability:
-                        0.01,
-                    ideal_output_count: 4,
-                    ideal_heavy_output_count: 2,
-                    circuit_fingerprint:
-                        None,
-                },
-            );
+            trials.push(QuantumVolumeTrialResult {
+                id,
+                backend_id: "simulator".to_owned(),
+                samples: 1000,
+                heavy_outputs: 900,
+                heavy_output_probability: 0.9,
+                ideal_median_probability: 0.01,
+                ideal_output_count: 4,
+                ideal_heavy_output_count: 2,
+                circuit_fingerprint: None,
+            });
         }
 
-        let result =
-            QuantumVolumePointResult::from_trials(
-                point,
-                10,
-                trials,
-                &config,
-            )
-            .unwrap();
+        let result = QuantumVolumePointResult::from_trials(point, 10, trials, &config).unwrap();
 
         assert!(result.passed);
-        assert_eq!(
-            result.quantum_volume,
-            Some(4)
-        );
+        assert_eq!(result.quantum_volume, Some(4));
     }
 
     #[test]
     fn benchmark_result_selects_largest_successful_width() {
-        let config =
-            QuantumVolumeProtocolConfig {
-                points: vec![
-                    QuantumVolumePoint::square(2)
-                        .unwrap(),
-                    QuantumVolumePoint::square(4)
-                        .unwrap(),
-                ],
-                trials_per_point: 1,
-                shots_per_circuit: 1000,
-                ..QuantumVolumeProtocolConfig::default()
-            };
+        let config = QuantumVolumeProtocolConfig {
+            points: vec![
+                QuantumVolumePoint::square(2).unwrap(),
+                QuantumVolumePoint::square(4).unwrap(),
+            ],
+            trials_per_point: 1,
+            shots_per_circuit: 1000,
+            ..QuantumVolumeProtocolConfig::default()
+        };
 
         let mut point_results = Vec::new();
 
         for width in [2usize, 4usize] {
-            let point =
-                QuantumVolumePoint::square(width)
-                    .unwrap();
+            let point = QuantumVolumePoint::square(width).unwrap();
 
-            let id =
-                QuantumVolumeTrialId::derive(
-                    config.seed,
-                    point,
-                    0,
-                );
+            let id = QuantumVolumeTrialId::derive(config.seed, point, 0);
 
-            let trial =
-                QuantumVolumeTrialResult {
-                    id,
-                    backend_id:
-                        "simulator".to_owned(),
-                    samples: 1000,
-                    heavy_outputs:
-                        if width == 2 {
-                            900
-                        } else {
-                            100
-                        },
-                    heavy_output_probability:
-                        if width == 2 {
-                            0.9
-                        } else {
-                            0.1
-                        },
-                    ideal_median_probability:
-                        0.01,
-                    ideal_output_count: 4,
-                    ideal_heavy_output_count: 2,
-                    circuit_fingerprint:
-                        None,
-                };
+            let trial = QuantumVolumeTrialResult {
+                id,
+                backend_id: "simulator".to_owned(),
+                samples: 1000,
+                heavy_outputs: if width == 2 { 900 } else { 100 },
+                heavy_output_probability: if width == 2 { 0.9 } else { 0.1 },
+                ideal_median_probability: 0.01,
+                ideal_output_count: 4,
+                ideal_heavy_output_count: 2,
+                circuit_fingerprint: None,
+            };
 
             point_results.push(
-                QuantumVolumePointResult::from_trials(
-                    point,
-                    1,
-                    vec![trial],
-                    &config,
-                )
-                .unwrap(),
+                QuantumVolumePointResult::from_trials(point, 1, vec![trial], &config).unwrap(),
             );
         }
 
-        let result =
-            QuantumVolumeBenchmarkResult::new(
-                &config,
-                point_results,
-            )
-            .unwrap();
+        let result = QuantumVolumeBenchmarkResult::new(&config, point_results).unwrap();
 
-        assert_eq!(
-            result.successful_exponent,
-            Some(2)
-        );
+        assert_eq!(result.successful_exponent, Some(2));
 
-        assert_eq!(
-            result.quantum_volume,
-            Some(4)
-        );
+        assert_eq!(result.quantum_volume, Some(4));
     }
 
     #[test]
     fn protocol_plan_is_deterministic() {
-        let config =
-            QuantumVolumeProtocolConfig::square(
-                [2, 3],
-            )
+        let config = QuantumVolumeProtocolConfig::square([2, 3])
             .unwrap()
             .with_trials(3);
 
-        let protocol =
-            QuantumVolumeProtocol::new();
+        let protocol = QuantumVolumeProtocol::new();
 
-        let first =
-            protocol.plan(&config).unwrap();
+        let first = protocol.plan(&config).unwrap();
 
-        let second =
-            protocol.plan(&config).unwrap();
+        let second = protocol.plan(&config).unwrap();
 
         assert_eq!(first, second);
         assert_eq!(first.len(), 6);

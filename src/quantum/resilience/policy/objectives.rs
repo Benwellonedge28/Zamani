@@ -11,20 +11,22 @@
 //!     This module describes WHAT the resilience planner should prefer when
 //!     multiple otherwise-valid execution/recovery alternatives exist.
 //!
-//!     It does NOT:
-//!       - execute quantum programs;
-//!       - execute recovery actions;
-//!       - perform routing;
-//!       - perform scheduling;
-//!       - perform optimization passes;
-//!       - implement QEC;
-//!       - implement error mitigation;
-//!       - discover hardware;
-//!       - inspect provider SDKs;
-//!       - define canonical quantum IR;
-//!       - define fault semantics;
-//!       - enforce hard semantic/security constraints;
-//!       - impose machine-size limits.
+//! ```text
+//! It does NOT:
+//!   - execute quantum programs;
+//!   - execute recovery actions;
+//!   - perform routing;
+//!   - perform scheduling;
+//!   - perform optimization passes;
+//!   - implement QEC;
+//!   - implement error mitigation;
+//!   - discover hardware;
+//!   - inspect provider SDKs;
+//!   - define canonical quantum IR;
+//!   - define fault semantics;
+//!   - enforce hard semantic/security constraints;
+//!   - impose machine-size limits.
+//! ```
 //!
 //! Those responsibilities belong to their authoritative subsystems.
 //!
@@ -34,18 +36,22 @@
 //!
 //! A candidate execution/recovery plan must first satisfy:
 //!
-//!     semantic constraints
-//!     + capability constraints
-//!     + security constraints
-//!     + policy constraints
-//!     + resource/budget constraints
-//!     + verification requirements
+//! ```text
+//! semantic constraints
+//! + capability constraints
+//! + security constraints
+//! + policy constraints
+//! + resource/budget constraints
+//! + verification requirements
+//! ```
 //!
 //! Only then may objectives be used to rank feasible alternatives.
 //!
 //! Therefore:
 //!
-//!     "better availability"
+//! ```text
+//! "better availability"
+//! ```
 //!
 //! MUST NEVER make an otherwise unsafe or semantically invalid action valid.
 //!
@@ -53,26 +59,30 @@
 //!
 //! No objective contains:
 //!
-//!     - a fixed qubit count;
-//!     - a fixed topology;
-//!     - a fixed backend;
-//!     - a provider name;
-//!     - a fixed retry count;
-//!     - a fixed fidelity threshold;
-//!     - a fixed execution time;
-//!     - a fixed resource limit.
+//! ```text
+//! - a fixed qubit count;
+//! - a fixed topology;
+//! - a fixed backend;
+//! - a provider name;
+//! - a fixed retry count;
+//! - a fixed fidelity threshold;
+//! - a fixed execution time;
+//! - a fixed resource limit.
+//! ```
 //!
 //! All quantitative values are supplied by the caller, planner, capability
 //! model, runtime observations, or another authoritative subsystem.
 //!
 //! This permits the same policy representation to operate over:
 //!
-//!     one qubit
-//!     -> small QPU
-//!     -> large QPU
-//!     -> logical/fault-tolerant machine
-//!     -> multiple QPUs
-//!     -> heterogeneous distributed quantum execution.
+//! ```text
+//! one qubit
+//! -> small QPU
+//! -> large QPU
+//! -> logical/fault-tolerant machine
+//! -> multiple QPUs
+//! -> heterogeneous distributed quantum execution.
+//! ```
 //!
 //! "Infinity" therefore means that this module imposes no artificial finite
 //! machine-size ceiling. Actual execution remains bounded by discovered and
@@ -84,13 +94,15 @@
 //!
 //! The module:
 //!
-//!     - performs no I/O;
-//!     - reads no environment variables;
-//!     - reads no clock;
-//!     - owns no global mutable state;
-//!     - performs no hidden concurrency;
-//!     - performs no random sampling;
-//!     - does not depend on hash-map iteration order.
+//! ```text
+//! - performs no I/O;
+//! - reads no environment variables;
+//! - reads no clock;
+//! - owns no global mutable state;
+//! - performs no hidden concurrency;
+//! - performs no random sampling;
+//! - does not depend on hash-map iteration order.
+//! ```
 //!
 //! Ordered collections are used where collection ordering is observable.
 //!
@@ -115,8 +127,10 @@
 //! If a future objective needs to associate evidence with a quantum resource,
 //! it MUST use the canonical types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No competing resilience-specific qubit identifier may be introduced.
 //!
@@ -207,8 +221,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable schema identifier for resilience objective policies.
-pub const RESILIENCE_OBJECTIVES_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.objectives";
+pub const RESILIENCE_OBJECTIVES_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.objectives";
 
 /// Semantic version of the objective contract.
 ///
@@ -554,9 +567,7 @@ impl ObjectiveValue {
     /// Checked multiplication by a scalar weight.
     pub fn checked_mul_f64(self, multiplier: f64) -> Result<Self, ObjectiveError> {
         if !multiplier.is_finite() {
-            return Err(ObjectiveError::NonFiniteWeight {
-                weight: multiplier,
-            });
+            return Err(ObjectiveError::NonFiniteWeight { weight: multiplier });
         }
 
         let value = self.0 * multiplier;
@@ -761,11 +772,7 @@ impl ObjectiveValueSet {
     }
 
     /// Inserts or replaces a measurement.
-    pub fn insert(
-        &mut self,
-        kind: ObjectiveKind,
-        value: ObjectiveValue,
-    ) -> Option<ObjectiveValue> {
+    pub fn insert(&mut self, kind: ObjectiveKind, value: ObjectiveValue) -> Option<ObjectiveValue> {
         self.values.insert(kind, value)
     }
 
@@ -868,17 +875,12 @@ impl ObjectiveScore {
     }
 
     /// Returns the contribution of an objective.
-    pub fn contribution(
-        &self,
-        kind: &ObjectiveKind,
-    ) -> Option<&ObjectiveContribution> {
+    pub fn contribution(&self, kind: &ObjectiveKind) -> Option<&ObjectiveContribution> {
         self.contributions.get(kind)
     }
 
     /// Returns all contributions in deterministic order.
-    pub fn contributions(
-        &self,
-    ) -> impl Iterator<Item = (&ObjectiveKind, &ObjectiveContribution)> {
+    pub fn contributions(&self) -> impl Iterator<Item = (&ObjectiveKind, &ObjectiveContribution)> {
         self.contributions.iter()
     }
 
@@ -976,7 +978,9 @@ impl ObjectiveSet {
 
     /// Returns whether at least one objective has non-zero weight.
     pub fn has_active_objective(&self) -> bool {
-        self.objectives.values().any(|spec| !spec.weight().is_zero())
+        self.objectives
+            .values()
+            .any(|spec| !spec.weight().is_zero())
     }
 
     /// Evaluates all configured objectives against candidate measurements.
@@ -985,10 +989,7 @@ impl ObjectiveSet {
     ///
     /// This deliberate strictness prevents missing data from silently becoming
     /// an apparently favorable zero.
-    pub fn evaluate(
-        &self,
-        values: &ObjectiveValueSet,
-    ) -> Result<ObjectiveScore, ObjectiveError> {
+    pub fn evaluate(&self, values: &ObjectiveValueSet) -> Result<ObjectiveScore, ObjectiveError> {
         let mut total = ObjectiveValue::zero();
         let mut contributions = BTreeMap::new();
 
@@ -1003,10 +1004,7 @@ impl ObjectiveSet {
 
             total = total.checked_add(utility)?;
 
-            contributions.insert(
-                kind.clone(),
-                ObjectiveContribution::new(value, utility),
-            );
+            contributions.insert(kind.clone(), ObjectiveContribution::new(value, utility));
         }
 
         Ok(ObjectiveScore::new(total, contributions))
@@ -1103,9 +1101,11 @@ impl ObjectiveSet {
 ///
 /// Returns:
 ///
-///     Greater -> left candidate is preferred
-///     Equal   -> no preference
-///     Less    -> right candidate is preferred
+/// ```text
+/// Greater -> left candidate is preferred
+/// Equal   -> no preference
+/// Less    -> right candidate is preferred
+/// ```
 ///
 /// This comparison is deterministic.
 ///
@@ -1122,10 +1122,7 @@ pub fn compare_scores(left: &ObjectiveScore, right: &ObjectiveScore) -> Ordering
     }
 }
 
-fn compare_contributions(
-    left: &ObjectiveScore,
-    right: &ObjectiveScore,
-) -> Ordering {
+fn compare_contributions(left: &ObjectiveScore, right: &ObjectiveScore) -> Ordering {
     let mut left_iter = left.contributions.iter();
     let mut right_iter = right.contributions.iter();
 
@@ -1136,12 +1133,10 @@ fn compare_contributions(
             (None, Some(_)) => return Ordering::Less,
             (Some((left_kind, left_value)), Some((right_kind, right_value))) => {
                 match left_kind.cmp(right_kind) {
-                    Ordering::Equal => {
-                        match left_value.utility.cmp(&right_value.utility) {
-                            Ordering::Equal => continue,
-                            ordering => return ordering,
-                        }
-                    }
+                    Ordering::Equal => match left_value.utility.cmp(&right_value.utility) {
+                        Ordering::Equal => continue,
+                        ordering => return ordering,
+                    },
                     ordering => return ordering,
                 }
             }
@@ -1157,9 +1152,7 @@ fn compare_contributions(
 ///
 /// This is intentionally separate from policy constraints. It checks the
 /// objective representation itself, not whether a quantum execution is safe.
-pub fn validate_objectives(
-    objectives: &ObjectiveSet,
-) -> Result<(), ObjectiveError> {
+pub fn validate_objectives(objectives: &ObjectiveSet) -> Result<(), ObjectiveError> {
     for (kind, spec) in objectives.iter() {
         validate_objective_name(kind.as_str())?;
 
@@ -1233,9 +1226,7 @@ pub enum ObjectiveError {
 impl fmt::Display for ObjectiveError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyObjectiveName => {
-                formatter.write_str("objective name must not be empty")
-            }
+            Self::EmptyObjectiveName => formatter.write_str("objective name must not be empty"),
             Self::InvalidObjectiveName => {
                 formatter.write_str("objective name contains a control character")
             }
@@ -1249,10 +1240,7 @@ impl fmt::Display for ObjectiveError {
                 write!(formatter, "objective weight must not be negative: {weight}")
             }
             Self::MissingValue { objective } => {
-                write!(
-                    formatter,
-                    "objective measurement is missing: {objective}"
-                )
+                write!(formatter, "objective measurement is missing: {objective}")
             }
             Self::ArithmeticOverflow => {
                 formatter.write_str("objective arithmetic produced a non-finite value")
@@ -1275,40 +1263,28 @@ mod tests {
     fn objective_value_rejects_nan() {
         let result = ObjectiveValue::new(f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_value_rejects_positive_infinity() {
         let result = ObjectiveValue::new(f64::INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_value_rejects_negative_infinity() {
         let result = ObjectiveValue::new(f64::NEG_INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_weight_rejects_negative_values() {
         let result = ObjectiveWeight::new(-1.0);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NegativeWeight { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NegativeWeight { .. })));
     }
 
     #[test]
@@ -1335,20 +1311,14 @@ mod tests {
     fn custom_objective_rejects_empty_name() {
         let result = ObjectiveKind::custom("");
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::EmptyObjectiveName)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::EmptyObjectiveName)));
     }
 
     #[test]
     fn custom_objective_rejects_control_characters() {
         let result = ObjectiveKind::custom("latency\nattack");
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::InvalidObjectiveName)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::InvalidObjectiveName)));
     }
 
     #[test]
@@ -1619,10 +1589,7 @@ mod tests {
             "recovery_success_probability"
         );
 
-        assert_eq!(
-            ObjectiveKind::MigrationCost.as_str(),
-            "migration_cost"
-        );
+        assert_eq!(ObjectiveKind::MigrationCost.as_str(), "migration_cost");
     }
 
     #[test]
@@ -1698,10 +1665,7 @@ mod tests {
 
         let result = huge.checked_mul_f64(2.0);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::ArithmeticOverflow)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::ArithmeticOverflow)));
     }
 
     #[test]

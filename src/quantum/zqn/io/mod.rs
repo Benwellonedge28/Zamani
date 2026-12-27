@@ -703,6 +703,7 @@
 /// schema-level invariants.
 ///
 /// Does not own byte encoding or migrations.
+#[cfg(feature = "full")]
 pub mod schema;
 
 // -----------------------------------------------------------------------------
@@ -716,6 +717,7 @@ pub mod schema;
 /// serialization errors.
 ///
 /// Does not own schema migration.
+#[cfg(feature = "full")]
 pub mod serialization;
 
 // -----------------------------------------------------------------------------
@@ -728,6 +730,7 @@ pub mod serialization;
 /// deserialization errors.
 ///
 /// It delegates schema compatibility/migration to `compatibility`.
+#[cfg(feature = "full")]
 pub mod deserialization;
 
 // -----------------------------------------------------------------------------
@@ -750,4 +753,5 @@ pub mod canonical;
 /// Owns compatibility decisions and migration paths.
 ///
 /// Does not own byte parsing or semantic model definitions.
+#[cfg(feature = "full")]
 pub mod compatibility;

@@ -10,11 +10,15 @@
 //!
 //! It answers:
 //!
-//!     "What kind of entity/value does this IR node represent?"
+//! ```text
+//! "What kind of entity/value does this IR node represent?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Which hardware implements it?"
+//! ```text
+//! "Which hardware implements it?"
+//! ```
 //!
 //! Hardware capabilities, topology, routing, calibration, scheduling,
 //! execution, simulation and backend-specific representations belong outside
@@ -44,12 +48,16 @@
 //!
 //! The canonical qubit identities are imported from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Specifically:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! This file intentionally does not define another qubit identifier.
 //!
@@ -76,11 +84,13 @@
 //!
 //! There is intentionally no:
 //!
-//!     MAX_QUBITS
-//!     MAX_CLASSICAL_BITS
-//!     MAX_ARRAY_LENGTH
-//!     MAX_TUPLE_ARITY
-//!     MAX_TYPE_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_CLASSICAL_BITS
+//! MAX_ARRAY_LENGTH
+//! MAX_TUPLE_ARITY
+//! MAX_TYPE_DEPTH
+//! ```
 //!
 //! in this module.
 //!
@@ -89,9 +99,11 @@
 //!
 //! A type can therefore describe:
 //!
-//!     qubit[N]
-//!     bit[N]
-//!     array<T, N>
+//! ```text
+//! qubit[N]
+//! bit[N]
+//! array<T, N>
+//! ```
 //!
 //! without making N a hardware limit.
 //!
@@ -118,15 +130,19 @@
 //!
 //! Supported:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! ```
 //!
 //! Requirements:
 //!
-//!     no nightly features
-//!     no external dependencies
-//!     no unsafe code
+//! ```text
+//! no nightly features
+//! no external dependencies
+//! no unsafe code
+//! ```
 //!
 //! `#![forbid(unsafe_code)]` makes the no-unsafe requirement compiler enforced.
 //!
@@ -134,26 +150,30 @@
 //!
 //! Upstream:
 //!
-//!     quantum::ir::identity::TypeId
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::identity::TypeId
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Downstream consumers may include:
 //!
-//!     core::value
-//!     core::parameter
-//!     program::operand
-//!     program::result
-//!     program::operation
-//!     quantum::gate
-//!     quantum::measurement
-//!     classical::*
-//!     control::*
-//!     pulse::*
-//!     models::*
-//!     validation::*
-//!     serialization::*
-//!     analysis::*
+//! ```text
+//! core::value
+//! core::parameter
+//! program::operand
+//! program::result
+//! program::operation
+//! quantum::gate
+//! quantum::measurement
+//! classical::*
+//! control::*
+//! pulse::*
+//! models::*
+//! validation::*
+//! serialization::*
+//! analysis::*
+//! ```
 //!
 //! None of those modules are required to compile this file.
 //!
@@ -163,40 +183,44 @@
 //!
 //! This file owns:
 //!
-//!     semantic scalar types
-//!     integer widths
-//!     floating-point widths
-//!     complex types
-//!     bit types
-//!     angle types
-//!     duration/frequency/amplitude/phase semantic types
-//!     quantum resource types
-//!     arrays
-//!     tuples
-//!     structs
-//!     option/result
-//!     function types
-//!     unit/never
-//!     named/opaque types
-//!     type qualifiers
-//!     type classification
-//!     structural type compatibility
+//! ```text
+//! semantic scalar types
+//! integer widths
+//! floating-point widths
+//! complex types
+//! bit types
+//! angle types
+//! duration/frequency/amplitude/phase semantic types
+//! quantum resource types
+//! arrays
+//! tuples
+//! structs
+//! option/result
+//! function types
+//! unit/never
+//! named/opaque types
+//! type qualifiers
+//! type classification
+//! structural type compatibility
+//! ```
 //!
 //! This file does NOT own:
 //!
-//!     runtime values
-//!     expressions
-//!     symbolic evaluation
-//!     gate definitions
-//!     measurement definitions
-//!     pulse definitions
-//!     hardware capabilities
-//!     hardware topology
-//!     routing
-//!     scheduling
-//!     calibration data
-//!     simulation state
-//!     source-language AST
+//! ```text
+//! runtime values
+//! expressions
+//! symbolic evaluation
+//! gate definitions
+//! measurement definitions
+//! pulse definitions
+//! hardware capabilities
+//! hardware topology
+//! routing
+//! scheduling
+//! calibration data
+//! simulation state
+//! source-language AST
+//! ```
 //!
 //! Those responsibilities remain elsewhere.
 //!
@@ -218,7 +242,7 @@ use super::super::qubit::{PhysicalQubitId, QubitId};
 // =============================================================================
 
 /// Signed integer representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SignedIntegerType {
     /// Platform-sized signed integer.
     ///
@@ -236,6 +260,7 @@ pub enum SignedIntegerType {
     I32,
 
     /// 64-bit signed integer.
+    #[default]
     I64,
 
     /// 128-bit signed integer.
@@ -269,12 +294,6 @@ impl SignedIntegerType {
     }
 }
 
-impl Default for SignedIntegerType {
-    fn default() -> Self {
-        Self::I64
-    }
-}
-
 impl fmt::Display for SignedIntegerType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -290,7 +309,7 @@ impl fmt::Display for SignedIntegerType {
 }
 
 /// Unsigned integer representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum UnsignedIntegerType {
     /// Platform-sized unsigned integer.
     Size,
@@ -305,6 +324,7 @@ pub enum UnsignedIntegerType {
     U32,
 
     /// 64-bit unsigned integer.
+    #[default]
     U64,
 
     /// 128-bit unsigned integer.
@@ -336,12 +356,6 @@ impl UnsignedIntegerType {
     }
 }
 
-impl Default for UnsignedIntegerType {
-    fn default() -> Self {
-        Self::U64
-    }
-}
-
 impl fmt::Display for UnsignedIntegerType {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -361,7 +375,7 @@ impl fmt::Display for UnsignedIntegerType {
 // =============================================================================
 
 /// Floating-point representation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FloatType {
     /// IEEE-754 binary16.
     F16,
@@ -370,6 +384,7 @@ pub enum FloatType {
     F32,
 
     /// IEEE-754 binary64.
+    #[default]
     F64,
 
     /// IEEE-754 binary128 semantic representation.
@@ -396,12 +411,6 @@ impl FloatType {
     #[must_use]
     pub const fn is_arbitrary(self) -> bool {
         matches!(self, Self::Arbitrary(_))
-    }
-}
-
-impl Default for FloatType {
-    fn default() -> Self {
-        Self::F64
     }
 }
 
@@ -559,19 +568,14 @@ impl fmt::Display for QuantumType {
 ///
 /// Angles are kept distinct from generic floating-point numbers so that
 /// parameterized quantum operations can preserve their mathematical meaning.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum AngleType {
     /// Exact mathematical angle.
+    #[default]
     Exact,
 
     /// Angle represented using a floating-point precision.
     Float(FloatType),
-}
-
-impl Default for AngleType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for AngleType {
@@ -587,19 +591,14 @@ impl fmt::Display for AngleType {
 ///
 /// The numeric representation of an actual duration belongs to the value
 /// system. This type only identifies the semantic quantity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DurationType {
     /// Exact semantic duration.
+    #[default]
     Exact,
 
     /// Duration represented using a floating-point quantity.
     Float(FloatType),
-}
-
-impl Default for DurationType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for DurationType {
@@ -612,19 +611,14 @@ impl fmt::Display for DurationType {
 }
 
 /// Semantic frequency type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FrequencyType {
     /// Exact frequency.
+    #[default]
     Exact,
 
     /// Floating-point frequency.
     Float(FloatType),
-}
-
-impl Default for FrequencyType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for FrequencyType {
@@ -640,19 +634,14 @@ impl fmt::Display for FrequencyType {
 ///
 /// Amplitude is deliberately not defined as a vendor-specific DAC code or
 /// normalized hardware voltage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum AmplitudeType {
     /// Exact semantic amplitude.
+    #[default]
     Exact,
 
     /// Floating-point amplitude.
     Float(FloatType),
-}
-
-impl Default for AmplitudeType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for AmplitudeType {
@@ -665,19 +654,14 @@ impl fmt::Display for AmplitudeType {
 }
 
 /// Semantic phase type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PhaseType {
     /// Exact phase.
+    #[default]
     Exact,
 
     /// Floating-point phase.
     Float(FloatType),
-}
-
-impl Default for PhaseType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for PhaseType {
@@ -699,9 +683,11 @@ impl fmt::Display for PhaseType {
 ///
 /// A dimension may be:
 ///
-///     concrete
-///     symbolic
-///     dynamic
+/// ```text
+/// concrete
+/// symbolic
+/// dynamic
+/// ```
 ///
 /// A compiler can resolve a symbolic/dynamic dimension later without changing
 /// the type representation.
@@ -848,7 +834,7 @@ pub struct TupleType {
 impl TupleType {
     /// Creates a tuple type.
     #[must_use]
-    pub fn new(elements: Vec<IrType>) -> Self {
+    pub const fn new(elements: Vec<IrType>) -> Self {
         Self { elements }
     }
 
@@ -868,13 +854,13 @@ impl TupleType {
 
     /// Returns the number of tuple elements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the tuple is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -927,6 +913,10 @@ impl StructField {
     ///
     /// Field names must be non-empty and must contain only characters
     /// permitted by the canonical IR identifier policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeError`] when `validate_identifier` fails.
     pub fn new(name: impl Into<String>, ty: IrType) -> Result<Self, TypeError> {
         let name = name.into();
 
@@ -943,7 +933,7 @@ impl StructField {
 
     /// Returns the field type.
     #[must_use]
-    pub fn ty(&self) -> &IrType {
+    pub const fn ty(&self) -> &IrType {
         &self.ty
     }
 }
@@ -960,6 +950,10 @@ pub struct StructType {
 
 impl StructType {
     /// Creates a struct after validating field names and duplicate names.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeError`] in these cases: a struct contains duplicate field names.
     pub fn new(fields: Vec<StructField>) -> Result<Self, TypeError> {
         for (index, field) in fields.iter().enumerate() {
             for other in fields.iter().skip(index + 1) {
@@ -980,13 +974,13 @@ impl StructType {
 
     /// Returns the number of fields.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the struct contains no fields.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
 
@@ -1086,9 +1080,10 @@ impl fmt::Display for ResultType {
 // =============================================================================
 
 /// Function calling convention.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FunctionCallingConvention {
     /// Canonical Zamani IR convention.
+    #[default]
     Canonical,
 
     /// External function whose ABI is defined outside this IR.
@@ -1096,12 +1091,6 @@ pub enum FunctionCallingConvention {
 
     /// Target/backend-defined ABI.
     Custom,
-}
-
-impl Default for FunctionCallingConvention {
-    fn default() -> Self {
-        Self::Canonical
-    }
 }
 
 /// Function type.
@@ -1118,7 +1107,7 @@ pub struct FunctionType {
 impl FunctionType {
     /// Creates a canonical function type.
     #[must_use]
-    pub fn new(parameters: Vec<IrType>, results: Vec<IrType>) -> Self {
+    pub const fn new(parameters: Vec<IrType>, results: Vec<IrType>) -> Self {
         Self {
             parameters,
             results,
@@ -1128,7 +1117,7 @@ impl FunctionType {
 
     /// Creates a function type with an explicit calling convention.
     #[must_use]
-    pub fn with_convention(
+    pub const fn with_convention(
         parameters: Vec<IrType>,
         results: Vec<IrType>,
         convention: FunctionCallingConvention,
@@ -1160,13 +1149,13 @@ impl FunctionType {
 
     /// Returns parameter arity.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns result arity.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 }
@@ -1265,9 +1254,10 @@ impl fmt::Display for OpaqueType {
 ///
 /// Qualifiers describe usage/ownership semantics without changing the
 /// underlying type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TypeQualifier {
     /// Ordinary value/resource.
+    #[default]
     Plain,
 
     /// Value is read-only.
@@ -1284,12 +1274,6 @@ pub enum TypeQualifier {
 
     /// Value participates in compile-time symbolic computation.
     Symbolic,
-}
-
-impl Default for TypeQualifier {
-    fn default() -> Self {
-        Self::Plain
-    }
 }
 
 impl TypeQualifier {
@@ -1501,7 +1485,7 @@ impl IrType {
 
     /// Creates a tuple type.
     #[must_use]
-    pub fn tuple(elements: Vec<Self>) -> Self {
+    pub const fn tuple(elements: Vec<Self>) -> Self {
         Self::Tuple(TupleType::new(elements))
     }
 
@@ -1519,7 +1503,7 @@ impl IrType {
 
     /// Creates a canonical function type.
     #[must_use]
-    pub fn function(parameters: Vec<Self>, results: Vec<Self>) -> Self {
+    pub const fn function(parameters: Vec<Self>, results: Vec<Self>) -> Self {
         Self::Function(FunctionType::new(parameters, results))
     }
 
@@ -1591,16 +1575,15 @@ impl IrType {
     /// Returns whether this is a classical type.
     #[must_use]
     pub const fn is_classical(&self) -> bool {
-        match self {
+        !matches!(
+            self,
             Self::Qubit
-            | Self::PhysicalQubit
-            | Self::QubitRef(_)
-            | Self::PhysicalQubitRef(_)
-            | Self::QubitArray(_)
-            | Self::PhysicalQubitArray(_) => false,
-
-            _ => true,
-        }
+                | Self::PhysicalQubit
+                | Self::QubitRef(_)
+                | Self::PhysicalQubitRef(_)
+                | Self::QubitArray(_)
+                | Self::PhysicalQubitArray(_)
+        )
     }
 
     /// Returns whether this is a container.
@@ -1694,7 +1677,7 @@ impl IrType {
 
     /// Returns the array dimension if this is an array.
     #[must_use]
-    pub fn array_dimension(&self) -> Option<&Dimension> {
+    pub const fn array_dimension(&self) -> Option<&Dimension> {
         match self {
             Self::Array(array) => Some(array.dimension()),
             Self::QubitArray(dimension) | Self::PhysicalQubitArray(dimension) => Some(dimension),
@@ -1722,7 +1705,7 @@ impl IrType {
 
     /// Returns function signature information.
     #[must_use]
-    pub fn function_signature(&self) -> Option<&FunctionType> {
+    pub const fn function_signature(&self) -> Option<&FunctionType> {
         match self {
             Self::Function(function) => Some(function),
             _ => None,
@@ -1749,12 +1732,18 @@ impl IrType {
     ///
     /// It does NOT validate:
     ///
-    ///     hardware existence
-    ///     hardware capacity
-    ///     routing
-    ///     topology
-    ///     calibration
-    ///     backend support
+    /// ```text
+    /// hardware existence
+    /// hardware capacity
+    /// routing
+    /// topology
+    /// calibration
+    /// backend support
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeError`] when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), TypeError> {
         match self {
             Self::Array(array) => {
@@ -1830,16 +1819,10 @@ impl IrType {
             return true;
         }
 
-        match (self, target) {
-            (Self::QubitRef(_), Self::Qubit) | (Self::PhysicalQubitRef(_), Self::PhysicalQubit) => {
-                true
-            }
-
-            (Self::QubitArray(_), Self::Qubit)
-            | (Self::PhysicalQubitArray(_), Self::PhysicalQubit) => false,
-
-            _ => false,
-        }
+        matches!(
+            (self, target),
+            (Self::QubitRef(_), Self::Qubit) | (Self::PhysicalQubitRef(_), Self::PhysicalQubit)
+        )
     }
 
     /// Returns whether an explicit conversion can preserve semantic meaning.
@@ -1851,18 +1834,16 @@ impl IrType {
             return true;
         }
 
-        match (self, target) {
+        matches!(
+            (self, target),
             (Self::SignedInteger(_), Self::SignedInteger(_))
-            | (Self::UnsignedInteger(_), Self::UnsignedInteger(_))
-            | (Self::Float(_), Self::Float(_))
-            | (Self::Complex(_), Self::Complex(_)) => true,
-
-            (Self::SignedInteger(_), Self::Float(_))
-            | (Self::UnsignedInteger(_), Self::Float(_))
-            | (Self::Float(_), Self::Complex(_)) => true,
-
-            _ => false,
-        }
+                | (Self::UnsignedInteger(_), Self::UnsignedInteger(_))
+                | (
+                    Self::Float(_) | Self::SignedInteger(_) | Self::UnsignedInteger(_),
+                    Self::Float(_)
+                )
+                | (Self::Complex(_) | Self::Float(_), Self::Complex(_))
+        )
     }
 
     /// Returns a deterministic semantic fingerprint string.
@@ -2033,11 +2014,13 @@ impl std::error::Error for TypeError {}
 // =============================================================================
 
 /// Validates a semantic dimension.
-fn validate_dimension(dimension: &Dimension) -> Result<(), TypeError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_dimension(dimension: &Dimension) -> Result<(), TypeError> {
     match dimension {
-        Dimension::Static(_) => Ok(()),
-        Dimension::Symbol(_) => Ok(()),
-        Dimension::Dynamic => Ok(()),
+        Dimension::Static(_) | Dimension::Symbol(_) | Dimension::Dynamic => Ok(()),
     }
 }
 
@@ -2045,17 +2028,18 @@ fn validate_dimension(dimension: &Dimension) -> Result<(), TypeError> {
 ///
 /// This deliberately uses a small language-independent identifier policy:
 ///
-///     first character: ASCII letter or `_`
-///     subsequent: ASCII letter, digit, `_`
+/// ```text
+/// first character: ASCII letter or `_`
+/// subsequent: ASCII letter, digit, `_`
+/// ```
 ///
 /// Unicode/source-language names can be preserved in frontend metadata or
 /// symbol layers without changing this core structural identifier contract.
 fn validate_identifier(name: &str) -> Result<(), TypeError> {
     let mut characters = name.chars();
 
-    let first = match characters.next() {
-        Some(character) => character,
-        None => return Err(TypeError::EmptyName),
+    let Some(first) = characters.next() else {
+        return Err(TypeError::EmptyName);
     };
 
     if !(first == '_' || first.is_ascii_alphabetic()) {
@@ -2269,13 +2253,14 @@ mod tests {
 
     // Small convenience extension used only by this test module.
     trait TestTypeExt {
+        #[allow(non_snake_case, reason = "method name mirrors the type name it builds")]
         fn I64() -> IrType;
     }
 
     impl TestTypeExt for IrType {
         #[allow(non_snake_case)]
         fn I64() -> IrType {
-            IrType::SignedInteger(SignedIntegerType::I64)
+            Self::SignedInteger(SignedIntegerType::I64)
         }
     }
 }

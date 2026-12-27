@@ -298,13 +298,9 @@ impl EncodeLimits {
             }
         }
 
-        if let (
-            Some(max_payload_bytes),
-            Some(max_field_bytes),
-        ) = (
-            self.max_payload_bytes,
-            self.max_field_bytes,
-        ) {
+        if let (Some(max_payload_bytes), Some(max_field_bytes)) =
+            (self.max_payload_bytes, self.max_field_bytes)
+        {
             if max_field_bytes > max_payload_bytes {
                 return Err(SerializationError::InvalidDecodeLimits {
                     field: "max_field_bytes",
@@ -364,9 +360,7 @@ impl Encoder {
     }
 
     /// Creates an encoder using an explicit resource policy.
-    pub fn with_limits(
-        limits: EncodeLimits,
-    ) -> Result<Self, SerializationError> {
+    pub fn with_limits(limits: EncodeLimits) -> Result<Self, SerializationError> {
         limits.validate()?;
 
         Ok(Self {
@@ -380,13 +374,8 @@ impl Encoder {
     /// The hint is not a semantic limit and does not affect the wire format.
     ///
     /// Allocation is still performed through fallible reservation.
-    pub fn with_capacity(
-        capacity: usize,
-    ) -> Result<Self, SerializationError> {
-        Self::with_capacity_and_limits(
-            capacity,
-            EncodeLimits::unlimited(),
-        )
+    pub fn with_capacity(capacity: usize) -> Result<Self, SerializationError> {
+        Self::with_capacity_and_limits(capacity, EncodeLimits::unlimited())
     }
 
     /// Creates an encoder with an allocation hint and explicit policy.
@@ -397,38 +386,29 @@ impl Encoder {
         limits.validate()?;
 
         let capacity_u64 =
-            u64::try_from(capacity).map_err(|_| {
-                SerializationError::LengthOverflow {
-                    context: "encoder capacity",
-                    value: u64::MAX,
-                }
+            u64::try_from(capacity).map_err(|_| SerializationError::LengthOverflow {
+                context: "encoder capacity",
+                value: u64::MAX,
             })?;
 
         if let Some(maximum) = limits.max_payload_bytes {
             if capacity_u64 > maximum {
-                return Err(
-                    SerializationError::PayloadTooLarge {
-                        size: capacity_u64,
-                        maximum,
-                    },
-                );
+                return Err(SerializationError::PayloadTooLarge {
+                    size: capacity_u64,
+                    maximum,
+                });
             }
         }
 
         let mut bytes = Vec::new();
 
-        bytes.try_reserve_exact(capacity).map_err(|error| {
-            SerializationError::Codec {
-                message: format!(
-                    "unable to reserve {capacity} bytes for encoder: {error}"
-                ),
-            }
-        })?;
+        bytes
+            .try_reserve_exact(capacity)
+            .map_err(|error| SerializationError::Codec {
+                message: format!("unable to reserve {capacity} bytes for encoder: {error}"),
+            })?;
 
-        Ok(Self {
-            bytes,
-            limits,
-        })
+        Ok(Self { bytes, limits })
     }
 
     // =========================================================================
@@ -476,36 +456,30 @@ impl Encoder {
         context: &'static str,
     ) -> Result<(), SerializationError> {
         let current =
-            u64::try_from(self.bytes.len()).map_err(|_| {
-                SerializationError::LengthOverflow {
-                    context: "encoder current length",
-                    value: u64::MAX,
-                }
+            u64::try_from(self.bytes.len()).map_err(|_| SerializationError::LengthOverflow {
+                context: "encoder current length",
+                value: u64::MAX,
             })?;
 
         let additional_u64 =
-            u64::try_from(additional).map_err(|_| {
-                SerializationError::LengthOverflow {
-                    context,
-                    value: u64::MAX,
-                }
+            u64::try_from(additional).map_err(|_| SerializationError::LengthOverflow {
+                context,
+                value: u64::MAX,
             })?;
 
         let requested =
-            current.checked_add(additional_u64).ok_or(
-                SerializationError::ArithmeticOverflow {
+            current
+                .checked_add(additional_u64)
+                .ok_or(SerializationError::ArithmeticOverflow {
                     context: "encoder payload length",
-                },
-            )?;
+                })?;
 
         if let Some(maximum) = self.limits.max_payload_bytes {
             if requested > maximum {
-                return Err(
-                    SerializationError::PayloadTooLarge {
-                        size: requested,
-                        maximum,
-                    },
-                );
+                return Err(SerializationError::PayloadTooLarge {
+                    size: requested,
+                    maximum,
+                });
             }
         }
 
@@ -527,18 +501,12 @@ impl Encoder {
         self.bytes
             .try_reserve(additional)
             .map_err(|error| SerializationError::Codec {
-                message: format!(
-                    "unable to reserve {additional} bytes for {context}: {error}"
-                ),
+                message: format!("unable to reserve {additional} bytes for {context}: {error}"),
             })
     }
 
     /// Appends raw bytes after applying the encoder's allocation policy.
-    fn write_raw(
-        &mut self,
-        bytes: &[u8],
-        context: &'static str,
-    ) -> Result<(), SerializationError> {
+    fn write_raw(&mut self, bytes: &[u8], context: &'static str) -> Result<(), SerializationError> {
         self.reserve(bytes.len(), context)?;
         self.bytes.extend_from_slice(bytes);
         Ok(())
@@ -549,14 +517,8 @@ impl Encoder {
     // =========================================================================
 
     /// Writes one byte.
-    pub fn write_u8(
-        &mut self,
-        value: u8,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &[value],
-            "u8",
-        )
+    pub fn write_u8(&mut self, value: u8) -> Result<(), SerializationError> {
+        self.write_raw(&[value], "u8")
     }
 
     /// Writes a canonical boolean.
@@ -564,113 +526,59 @@ impl Encoder {
     /// `false` = `0`
     ///
     /// `true` = `1`
-    pub fn write_bool(
-        &mut self,
-        value: bool,
-    ) -> Result<(), SerializationError> {
+    pub fn write_bool(&mut self, value: bool) -> Result<(), SerializationError> {
         self.write_u8(if value { 1 } else { 0 })
     }
 
     /// Writes a little-endian unsigned 16-bit integer.
-    pub fn write_u16(
-        &mut self,
-        value: u16,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "u16",
-        )
+    pub fn write_u16(&mut self, value: u16) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "u16")
     }
 
     /// Writes a little-endian unsigned 32-bit integer.
-    pub fn write_u32(
-        &mut self,
-        value: u32,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "u32",
-        )
+    pub fn write_u32(&mut self, value: u32) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "u32")
     }
 
     /// Writes a little-endian unsigned 64-bit integer.
-    pub fn write_u64(
-        &mut self,
-        value: u64,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "u64",
-        )
+    pub fn write_u64(&mut self, value: u64) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "u64")
     }
 
     /// Writes a little-endian signed 8-bit integer.
-    pub fn write_i8(
-        &mut self,
-        value: i8,
-    ) -> Result<(), SerializationError> {
+    pub fn write_i8(&mut self, value: i8) -> Result<(), SerializationError> {
         self.write_u8(value as u8)
     }
 
     /// Writes a little-endian signed 16-bit integer.
-    pub fn write_i16(
-        &mut self,
-        value: i16,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "i16",
-        )
+    pub fn write_i16(&mut self, value: i16) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "i16")
     }
 
     /// Writes a little-endian signed 32-bit integer.
-    pub fn write_i32(
-        &mut self,
-        value: i32,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "i32",
-        )
+    pub fn write_i32(&mut self, value: i32) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "i32")
     }
 
     /// Writes a little-endian signed 64-bit integer.
-    pub fn write_i64(
-        &mut self,
-        value: i64,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "i64",
-        )
+    pub fn write_i64(&mut self, value: i64) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "i64")
     }
 
     /// Writes a little-endian signed 128-bit integer.
     ///
     /// This is useful for the canonical IR value system, which uses `i128`
     /// semantic integers.
-    pub fn write_i128(
-        &mut self,
-        value: i128,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "i128",
-        )
+    pub fn write_i128(&mut self, value: i128) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "i128")
     }
 
     /// Writes a little-endian unsigned 128-bit integer.
     ///
     /// This is useful for the canonical IR value system, which uses `u128`
     /// semantic integers.
-    pub fn write_u128(
-        &mut self,
-        value: u128,
-    ) -> Result<(), SerializationError> {
-        self.write_raw(
-            &value.to_le_bytes(),
-            "u128",
-        )
+    pub fn write_u128(&mut self, value: u128) -> Result<(), SerializationError> {
+        self.write_raw(&value.to_le_bytes(), "u128")
     }
 
     // =========================================================================
@@ -681,10 +589,7 @@ impl Encoder {
     ///
     /// Non-finite values are rejected because the canonical Zamani semantic
     /// value layer uses finite floating-point values.
-    pub fn write_f32(
-        &mut self,
-        value: f32,
-    ) -> Result<(), SerializationError> {
+    pub fn write_f32(&mut self, value: f32) -> Result<(), SerializationError> {
         if !value.is_finite() {
             return Err(SerializationError::InvalidObject {
                 message: "non-finite f32 values are not canonical IR values",
@@ -701,10 +606,7 @@ impl Encoder {
     /// Rejecting NaN is important because otherwise multiple NaN bit patterns
     /// could represent semantically equivalent "not-a-number" values while
     /// producing different canonical byte sequences.
-    pub fn write_f64(
-        &mut self,
-        value: f64,
-    ) -> Result<(), SerializationError> {
+    pub fn write_f64(&mut self, value: f64) -> Result<(), SerializationError> {
         if !value.is_finite() {
             return Err(SerializationError::InvalidObject {
                 message: "non-finite f64 values are not canonical IR values",
@@ -722,30 +624,20 @@ impl Encoder {
     ///
     /// `usize` is never emitted directly because its width is platform
     /// dependent.
-    pub fn write_usize(
-        &mut self,
-        value: usize,
-    ) -> Result<(), SerializationError> {
-        let value = u64::try_from(value).map_err(|_| {
-            SerializationError::LengthOverflow {
-                context: "usize",
-                value: u64::MAX,
-            }
+    pub fn write_usize(&mut self, value: usize) -> Result<(), SerializationError> {
+        let value = u64::try_from(value).map_err(|_| SerializationError::LengthOverflow {
+            context: "usize",
+            value: u64::MAX,
         })?;
 
         self.write_u64(value)
     }
 
     /// Writes a platform `isize` as a stable wire-format `i64`.
-    pub fn write_isize(
-        &mut self,
-        value: isize,
-    ) -> Result<(), SerializationError> {
-        let value = i64::try_from(value).map_err(|_| {
-            SerializationError::LengthOverflow {
-                context: "isize",
-                value: i64::MAX as u64,
-            }
+    pub fn write_isize(&mut self, value: isize) -> Result<(), SerializationError> {
+        let value = i64::try_from(value).map_err(|_| SerializationError::LengthOverflow {
+            context: "isize",
+            value: i64::MAX as u64,
         })?;
 
         self.write_i64(value)
@@ -761,17 +653,12 @@ impl Encoder {
         length: usize,
         context: &'static str,
     ) -> Result<(), SerializationError> {
-        let length = u64::try_from(length).map_err(|_| {
-            SerializationError::LengthOverflow {
-                context,
-                value: u64::MAX,
-            }
+        let length = u64::try_from(length).map_err(|_| SerializationError::LengthOverflow {
+            context,
+            value: u64::MAX,
         })?;
 
-        self.check_collection_length(
-            length,
-            context,
-        )?;
+        self.check_collection_length(length, context)?;
 
         self.write_u64(length)
     }
@@ -782,10 +669,7 @@ impl Encoder {
         length: u64,
         context: &'static str,
     ) -> Result<(), SerializationError> {
-        self.check_collection_length(
-            length,
-            context,
-        )?;
+        self.check_collection_length(length, context)?;
 
         self.write_u64(length)
     }
@@ -796,17 +680,13 @@ impl Encoder {
         length: u64,
         context: &'static str,
     ) -> Result<(), SerializationError> {
-        if let Some(maximum) =
-            self.limits.max_collection_elements
-        {
+        if let Some(maximum) = self.limits.max_collection_elements {
             if length > maximum {
-                return Err(
-                    SerializationError::CollectionLimitExceeded {
-                        context,
-                        requested: length,
-                        maximum,
-                    },
-                );
+                return Err(SerializationError::CollectionLimitExceeded {
+                    context,
+                    requested: length,
+                    maximum,
+                });
             }
         }
 
@@ -819,24 +699,18 @@ impl Encoder {
         length: usize,
         context: &'static str,
     ) -> Result<u64, SerializationError> {
-        let length = u64::try_from(length).map_err(|_| {
-            SerializationError::LengthOverflow {
-                context,
-                value: u64::MAX,
-            }
+        let length = u64::try_from(length).map_err(|_| SerializationError::LengthOverflow {
+            context,
+            value: u64::MAX,
         })?;
 
-        if let Some(maximum) =
-            self.limits.max_field_bytes
-        {
+        if let Some(maximum) = self.limits.max_field_bytes {
             if length > maximum {
-                return Err(
-                    SerializationError::FieldLimitExceeded {
-                        context,
-                        requested: length,
-                        maximum,
-                    },
-                );
+                return Err(SerializationError::FieldLimitExceeded {
+                    context,
+                    requested: length,
+                    maximum,
+                });
             }
         }
 
@@ -855,31 +729,18 @@ impl Encoder {
     /// u64 byte_length
     /// [byte_length bytes]
     /// ```
-    pub fn write_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), SerializationError> {
-        let length =
-            self.check_field_length(
-                bytes.len(),
-                "byte field",
-            )?;
+    pub fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), SerializationError> {
+        let length = self.check_field_length(bytes.len(), "byte field")?;
 
         self.write_u64(length)?;
-        self.write_raw(
-            bytes,
-            "byte field contents",
-        )
+        self.write_raw(bytes, "byte field contents")
     }
 
     /// Writes a canonical UTF-8 string.
     ///
     /// Rust `str` is already guaranteed to contain valid UTF-8, so no
     /// additional encoding transformation is performed.
-    pub fn write_string(
-        &mut self,
-        value: &str,
-    ) -> Result<(), SerializationError> {
+    pub fn write_string(&mut self, value: &str) -> Result<(), SerializationError> {
         self.write_bytes(value.as_bytes())
     }
 
@@ -894,10 +755,7 @@ impl Encoder {
     /// `quantum::ir::qubit::QubitId`
     ///
     /// It is encoded as its stable numeric index in `u64` wire form.
-    pub fn write_qubit_id(
-        &mut self,
-        qubit: QubitId,
-    ) -> Result<(), SerializationError> {
+    pub fn write_qubit_id(&mut self, qubit: QubitId) -> Result<(), SerializationError> {
         self.write_usize(qubit.index())
     }
 
@@ -923,10 +781,7 @@ impl Encoder {
     ///
     /// The serialization framing version is owned by the parent serialization
     /// layer and MUST NOT be emitted here.
-    pub fn write_ir_version(
-        &mut self,
-        version: IrVersion,
-    ) -> Result<(), SerializationError> {
+    pub fn write_ir_version(&mut self, version: IrVersion) -> Result<(), SerializationError> {
         self.write_u16(version.major())?;
         self.write_u16(version.minor())?;
         self.write_u16(version.patch())
@@ -939,10 +794,7 @@ impl Encoder {
     /// Writes a canonical `u64` discriminant.
     ///
     /// Enum semantics remain owned by the calling IR type.
-    pub fn write_discriminant(
-        &mut self,
-        value: u64,
-    ) -> Result<(), SerializationError> {
+    pub fn write_discriminant(&mut self, value: u64) -> Result<(), SerializationError> {
         self.write_u64(value)
     }
 
@@ -950,10 +802,7 @@ impl Encoder {
     ///
     /// This is useful for compact closed enums whose wire contract explicitly
     /// assigns one-byte discriminants.
-    pub fn write_discriminant_u8(
-        &mut self,
-        value: u8,
-    ) -> Result<(), SerializationError> {
+    pub fn write_discriminant_u8(&mut self, value: u8) -> Result<(), SerializationError> {
         self.write_u8(value)
     }
 
@@ -972,15 +821,9 @@ impl Encoder {
         mut encode: F,
     ) -> Result<(), SerializationError>
     where
-        F: FnMut(
-            &mut Self,
-            &T,
-        ) -> Result<(), SerializationError>,
+        F: FnMut(&mut Self, &T) -> Result<(), SerializationError>,
     {
-        self.write_length(
-            values.len(),
-            "sequence",
-        )?;
+        self.write_length(values.len(), "sequence")?;
 
         for value in values {
             encode(self, value)?;
@@ -1004,44 +847,32 @@ impl Encoder {
     ) -> Result<(), SerializationError>
     where
         I: IntoIterator<Item = T>,
-        F: FnMut(
-            &mut Self,
-            &T,
-        ) -> Result<(), SerializationError>,
+        F: FnMut(&mut Self, &T) -> Result<(), SerializationError>,
     {
-        self.write_length(
-            length,
-            "iterator sequence",
-        )?;
+        self.write_length(length, "iterator sequence")?;
 
         let mut count = 0usize;
 
         for value in values {
             if count >= length {
-                return Err(
-                    SerializationError::InvalidObject {
-                        message:
-                            "iterator produced more elements than its declared length",
-                    },
-                );
+                return Err(SerializationError::InvalidObject {
+                    message: "iterator produced more elements than its declared length",
+                });
             }
 
             encode(self, &value)?;
 
-            count = count.checked_add(1).ok_or(
-                SerializationError::ArithmeticOverflow {
+            count = count
+                .checked_add(1)
+                .ok_or(SerializationError::ArithmeticOverflow {
                     context: "iterator sequence count",
-                },
-            )?;
+                })?;
         }
 
         if count != length {
-            return Err(
-                SerializationError::InvalidObject {
-                    message:
-                        "iterator produced fewer elements than its declared length",
-                },
-            );
+            return Err(SerializationError::InvalidObject {
+                message: "iterator produced fewer elements than its declared length",
+            });
         }
 
         Ok(())
@@ -1062,23 +893,12 @@ impl Encoder {
         mut encode: F,
     ) -> Result<(), SerializationError>
     where
-        F: FnMut(
-            &mut Self,
-            &K,
-            &V,
-        ) -> Result<(), SerializationError>,
+        F: FnMut(&mut Self, &K, &V) -> Result<(), SerializationError>,
     {
-        self.write_length(
-            entries.len(),
-            "entry collection",
-        )?;
+        self.write_length(entries.len(), "entry collection")?;
 
         for (key, value) in entries {
-            encode(
-                self,
-                key,
-                value,
-            )?;
+            encode(self, key, value)?;
         }
 
         Ok(())
@@ -1100,10 +920,7 @@ impl Encoder {
         mut encode: F,
     ) -> Result<(), SerializationError>
     where
-        F: FnMut(
-            &mut Self,
-            &T,
-        ) -> Result<(), SerializationError>,
+        F: FnMut(&mut Self, &T) -> Result<(), SerializationError>,
     {
         match value {
             None => self.write_u8(0),
@@ -1129,10 +946,7 @@ impl Encoder {
         &mut self,
         value: &[u8; N],
     ) -> Result<(), SerializationError> {
-        self.write_raw(
-            value,
-            "fixed-width field",
-        )
+        self.write_raw(value, "fixed-width field")
     }
 
     // =========================================================================
@@ -1145,21 +959,14 @@ impl Encoder {
     /// to encode semantic information.
     ///
     /// `alignment == 0` is rejected.
-    pub fn write_alignment_padding(
-        &mut self,
-        alignment: usize,
-    ) -> Result<(), SerializationError> {
+    pub fn write_alignment_padding(&mut self, alignment: usize) -> Result<(), SerializationError> {
         if alignment == 0 {
-            return Err(
-                SerializationError::InvalidObject {
-                    message:
-                        "serialization alignment must be greater than zero",
-                },
-            );
+            return Err(SerializationError::InvalidObject {
+                message: "serialization alignment must be greater than zero",
+            });
         }
 
-        let remainder =
-            self.bytes.len() % alignment;
+        let remainder = self.bytes.len() % alignment;
 
         if remainder == 0 {
             return Ok(());
@@ -1168,25 +975,18 @@ impl Encoder {
         let padding =
             alignment
                 .checked_sub(remainder)
-                .ok_or(
-                    SerializationError::ArithmeticOverflow {
-                        context:
-                            "serialization alignment padding",
-                    },
-                )?;
+                .ok_or(SerializationError::ArithmeticOverflow {
+                    context: "serialization alignment padding",
+                })?;
 
-        let zeros =
-            [0u8; 64];
+        let zeros = [0u8; 64];
 
         let mut remaining = padding;
 
         while remaining > 0 {
             let chunk = remaining.min(zeros.len());
 
-            self.write_raw(
-                &zeros[..chunk],
-                "alignment padding",
-            )?;
+            self.write_raw(&zeros[..chunk], "alignment padding")?;
 
             remaining -= chunk;
         }
@@ -1215,13 +1015,9 @@ mod tests {
     fn primitive_integer_encoding_is_little_endian() {
         let mut encoder = Encoder::new();
 
-        encoder
-            .write_u16(0x1234)
-            .expect("u16 encoding");
+        encoder.write_u16(0x1234).expect("u16 encoding");
 
-        encoder
-            .write_u32(0x1234_5678)
-            .expect("u32 encoding");
+        encoder.write_u32(0x1234_5678).expect("u32 encoding");
 
         encoder
             .write_u64(0x0123_4567_89ab_cdef)
@@ -1229,22 +1025,7 @@ mod tests {
 
         assert_eq!(
             encoder.as_bytes(),
-            &[
-                0x34,
-                0x12,
-                0x78,
-                0x56,
-                0x34,
-                0x12,
-                0xef,
-                0xcd,
-                0xab,
-                0x89,
-                0x67,
-                0x45,
-                0x23,
-                0x01,
-            ]
+            &[0x34, 0x12, 0x78, 0x56, 0x34, 0x12, 0xef, 0xcd, 0xab, 0x89, 0x67, 0x45, 0x23, 0x01,]
         );
     }
 
@@ -1252,54 +1033,35 @@ mod tests {
     fn booleans_are_canonical() {
         let mut encoder = Encoder::new();
 
-        encoder
-            .write_bool(false)
-            .expect("false encoding");
+        encoder.write_bool(false).expect("false encoding");
 
-        encoder
-            .write_bool(true)
-            .expect("true encoding");
+        encoder.write_bool(true).expect("true encoding");
 
-        assert_eq!(
-            encoder.as_bytes(),
-            &[0, 1]
-        );
+        assert_eq!(encoder.as_bytes(), &[0, 1]);
     }
 
     #[test]
     fn strings_are_length_prefixed() {
         let mut encoder = Encoder::new();
 
-        encoder
-            .write_string("Zamani")
-            .expect("string encoding");
+        encoder.write_string("Zamani").expect("string encoding");
 
         let bytes = encoder.as_bytes();
 
-        assert_eq!(
-            &bytes[..8],
-            &(6u64).to_le_bytes()
-        );
+        assert_eq!(&bytes[..8], &(6u64).to_le_bytes());
 
-        assert_eq!(
-            &bytes[8..],
-            b"Zamani"
-        );
+        assert_eq!(&bytes[8..], b"Zamani");
     }
 
     #[test]
     fn qubit_ids_use_canonical_qubit_module() {
         let mut encoder = Encoder::new();
 
-        let logical =
-            QubitId::new(17);
+        let logical = QubitId::new(17);
 
-        let physical =
-            PhysicalQubitId::new(29);
+        let physical = PhysicalQubitId::new(29);
 
-        encoder
-            .write_qubit_id(logical)
-            .expect("logical qubit");
+        encoder.write_qubit_id(logical).expect("logical qubit");
 
         encoder
             .write_physical_qubit_id(physical)
@@ -1307,10 +1069,7 @@ mod tests {
 
         assert_eq!(
             encoder.as_bytes(),
-            &[
-                17, 0, 0, 0, 0, 0, 0, 0,
-                29, 0, 0, 0, 0, 0, 0, 0,
-            ]
+            &[17, 0, 0, 0, 0, 0, 0, 0, 29, 0, 0, 0, 0, 0, 0, 0,]
         );
     }
 
@@ -1318,25 +1077,11 @@ mod tests {
     fn ir_version_is_encoded_without_framing_version() {
         let mut encoder = Encoder::new();
 
-        let version =
-            IrVersion::new(
-                1,
-                2,
-                3,
-            );
+        let version = IrVersion::new(1, 2, 3);
 
-        encoder
-            .write_ir_version(version)
-            .expect("IR version");
+        encoder.write_ir_version(version).expect("IR version");
 
-        assert_eq!(
-            encoder.as_bytes(),
-            &[
-                1, 0,
-                2, 0,
-                3, 0,
-            ]
-        );
+        assert_eq!(encoder.as_bytes(), &[1, 0, 2, 0, 3, 0,]);
     }
 
     #[test]
@@ -1344,49 +1089,27 @@ mod tests {
         let mut encoder = Encoder::new();
 
         encoder
-            .write_sequence(
-                &[3u64, 1, 2],
-                |encoder, value| {
-                    encoder.write_u64(*value)
-                },
-            )
+            .write_sequence(&[3u64, 1, 2], |encoder, value| encoder.write_u64(*value))
             .expect("sequence encoding");
 
         let bytes = encoder.as_bytes();
 
-        assert_eq!(
-            &bytes[..8],
-            &(3u64).to_le_bytes()
-        );
+        assert_eq!(&bytes[..8], &(3u64).to_le_bytes());
 
-        assert_eq!(
-            &bytes[8..16],
-            &(3u64).to_le_bytes()
-        );
+        assert_eq!(&bytes[8..16], &(3u64).to_le_bytes());
 
-        assert_eq!(
-            &bytes[16..24],
-            &(1u64).to_le_bytes()
-        );
+        assert_eq!(&bytes[16..24], &(1u64).to_le_bytes());
 
-        assert_eq!(
-            &bytes[24..32],
-            &(2u64).to_le_bytes()
-        );
+        assert_eq!(&bytes[24..32], &(2u64).to_le_bytes());
     }
 
     #[test]
     fn iterator_requires_exact_declared_length() {
         let mut encoder = Encoder::new();
 
-        let result =
-            encoder.write_iter(
-                2,
-                vec![1u64, 2, 3],
-                |encoder, value| {
-                    encoder.write_u64(*value)
-                },
-            );
+        let result = encoder.write_iter(2, vec![1u64, 2, 3], |encoder, value| {
+            encoder.write_u64(*value)
+        });
 
         assert!(matches!(
             result,
@@ -1399,13 +1122,7 @@ mod tests {
         let mut encoder = Encoder::new();
 
         let result =
-            encoder.write_iter(
-                3,
-                vec![1u64, 2],
-                |encoder, value| {
-                    encoder.write_u64(*value)
-                },
-            );
+            encoder.write_iter(3, vec![1u64, 2], |encoder, value| encoder.write_u64(*value));
 
         assert!(matches!(
             result,
@@ -1419,25 +1136,17 @@ mod tests {
 
         assert!(matches!(
             encoder.write_f64(f64::NAN),
-            Err(
-                SerializationError::InvalidObject { .. }
-            )
+            Err(SerializationError::InvalidObject { .. })
         ));
 
         assert!(matches!(
             encoder.write_f64(f64::INFINITY),
-            Err(
-                SerializationError::InvalidObject { .. }
-            )
+            Err(SerializationError::InvalidObject { .. })
         ));
 
         assert!(matches!(
-            encoder.write_f64(
-                f64::NEG_INFINITY
-            ),
-            Err(
-                SerializationError::InvalidObject { .. }
-            )
+            encoder.write_f64(f64::NEG_INFINITY),
+            Err(SerializationError::InvalidObject { .. })
         ));
     }
 
@@ -1446,102 +1155,52 @@ mod tests {
         let mut first = Encoder::new();
         let mut second = Encoder::new();
 
-        first
-            .write_f64(0.25)
-            .expect("first f64");
+        first.write_f64(0.25).expect("first f64");
 
-        second
-            .write_f64(0.25)
-            .expect("second f64");
+        second.write_f64(0.25).expect("second f64");
 
-        assert_eq!(
-            first.as_bytes(),
-            second.as_bytes()
-        );
+        assert_eq!(first.as_bytes(), second.as_bytes());
     }
 
     #[test]
     fn payload_limit_is_enforced() {
-        let limits =
-            EncodeLimits::new(
-                Some(8),
-                None,
-                None,
-            );
+        let limits = EncodeLimits::new(Some(8), None, None);
 
-        let mut encoder =
-            Encoder::with_limits(limits)
-                .expect("valid limits");
+        let mut encoder = Encoder::with_limits(limits).expect("valid limits");
 
-        assert!(
-            encoder
-                .write_u64(1)
-                .is_ok()
-        );
+        assert!(encoder.write_u64(1).is_ok());
 
         assert!(matches!(
             encoder.write_u8(1),
-            Err(
-                SerializationError::PayloadTooLarge {
-                    ..
-                }
-            )
+            Err(SerializationError::PayloadTooLarge { .. })
         ));
     }
 
     #[test]
     fn field_limit_is_enforced_before_payload_write() {
-        let limits =
-            EncodeLimits::new(
-                None,
-                Some(4),
-                None,
-            );
+        let limits = EncodeLimits::new(None, Some(4), None);
 
-        let mut encoder =
-            Encoder::with_limits(limits)
-                .expect("valid limits");
+        let mut encoder = Encoder::with_limits(limits).expect("valid limits");
 
         assert!(matches!(
             encoder.write_string("Zamani"),
-            Err(
-                SerializationError::FieldLimitExceeded {
-                    ..
-                }
-            )
+            Err(SerializationError::FieldLimitExceeded { .. })
         ));
 
-        assert!(
-            encoder.is_empty(),
-            "failed field must not partially encode"
-        );
+        assert!(encoder.is_empty(), "failed field must not partially encode");
     }
 
     #[test]
     fn collection_limit_is_enforced_before_elements() {
-        let limits =
-            EncodeLimits::new(
-                None,
-                None,
-                Some(2),
-            );
+        let limits = EncodeLimits::new(None, None, Some(2));
 
-        let mut encoder =
-            Encoder::with_limits(limits)
-                .expect("valid limits");
+        let mut encoder = Encoder::with_limits(limits).expect("valid limits");
 
         assert!(matches!(
-            encoder.write_sequence(
-                &[1u64, 2, 3],
-                |encoder, value| {
-                    encoder.write_u64(*value)
-                },
-            ),
-            Err(
-                SerializationError::CollectionLimitExceeded {
-                    ..
-                }
-            )
+            encoder.write_sequence(&[1u64, 2, 3], |encoder, value| {
+                encoder.write_u64(*value)
+            },),
+            Err(SerializationError::CollectionLimitExceeded { .. })
         ));
 
         assert!(
@@ -1554,27 +1213,11 @@ mod tests {
     fn alignment_padding_is_zero_filled() {
         let mut encoder = Encoder::new();
 
-        encoder
-            .write_u8(0xaa)
-            .expect("byte");
+        encoder.write_u8(0xaa).expect("byte");
 
-        encoder
-            .write_alignment_padding(8)
-            .expect("padding");
+        encoder.write_alignment_padding(8).expect("padding");
 
-        assert_eq!(
-            encoder.as_bytes(),
-            &[
-                0xaa,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-            ]
-        );
+        assert_eq!(encoder.as_bytes(), &[0xaa, 0, 0, 0, 0, 0, 0, 0,]);
     }
 
     #[test]
@@ -1583,55 +1226,31 @@ mod tests {
 
         assert!(matches!(
             encoder.write_alignment_padding(0),
-            Err(
-                SerializationError::InvalidObject {
-                    ..
-                }
-            )
+            Err(SerializationError::InvalidObject { .. })
         ));
     }
 
     #[test]
     fn unlimited_policy_has_no_application_payload_limit() {
-        let limits =
-            EncodeLimits::unlimited();
+        let limits = EncodeLimits::unlimited();
 
-        assert_eq!(
-            limits.max_payload_bytes,
-            None
-        );
+        assert_eq!(limits.max_payload_bytes, None);
 
-        assert_eq!(
-            limits.max_field_bytes,
-            None
-        );
+        assert_eq!(limits.max_field_bytes, None);
 
-        assert_eq!(
-            limits.max_collection_elements,
-            None
-        );
+        assert_eq!(limits.max_collection_elements, None);
     }
 
     #[test]
     fn capacity_hint_does_not_change_wire_bytes() {
-        let mut first =
-            Encoder::new();
+        let mut first = Encoder::new();
 
-        let mut second =
-            Encoder::with_capacity(1024)
-                .expect("capacity");
+        let mut second = Encoder::with_capacity(1024).expect("capacity");
 
-        first
-            .write_string("Zamani")
-            .expect("first");
+        first.write_string("Zamani").expect("first");
 
-        second
-            .write_string("Zamani")
-            .expect("second");
+        second.write_string("Zamani").expect("second");
 
-        assert_eq!(
-            first.as_bytes(),
-            second.as_bytes()
-        );
+        assert_eq!(first.as_bytes(), second.as_bytes());
     }
 }

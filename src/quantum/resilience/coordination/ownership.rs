@@ -21,21 +21,23 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani Program
-//!          |
-//!          v
-//!     Canonical Quantum IR
-//!          |
-//!          v
-//!     Resilience Controller
-//!          |
-//!          v
-//!     coordination::coordinator
-//!          |
-//!          +----> ownership.rs   <-- this file
-//!          +----> lease.rs
-//!          +----> distributed.rs
-//!          +----> consensus.rs
+//! ```text
+//! Zamani Program
+//!      |
+//!      v
+//! Canonical Quantum IR
+//!      |
+//!      v
+//! Resilience Controller
+//!      |
+//!      v
+//! coordination::coordinator
+//!      |
+//!      +----> ownership.rs   <-- this file
+//!      +----> lease.rs
+//!      +----> distributed.rs
+//!      +----> consensus.rs
+//! ```
 //!
 //! Production requirements:
 //!
@@ -73,8 +75,10 @@
 //! This module intentionally does not define QubitId or PhysicalQubitId.
 //! If a concrete ownership implementation needs qubit identity it must use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Generic coordination continues to use CoordinationResourceId. This keeps
 //! logical and physical identities separate and prevents ownership from

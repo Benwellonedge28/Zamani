@@ -14,32 +14,36 @@
 //!
 //! The response records:
 //!
-//!     request identity
-//!     cycle identity
-//!     lifecycle outcome
-//!     execution status
-//!     verification status
-//!     degradation state
-//!     adaptation/recovery/mitigation summary
-//!     affected canonical logical/physical resources
-//!     execution artifact
-//!     verification artifact
-//!     provenance artifact
+//! ```text
+//! request identity
+//! cycle identity
+//! lifecycle outcome
+//! execution status
+//! verification status
+//! degradation state
+//! adaptation/recovery/mitigation summary
+//! affected canonical logical/physical resources
+//! execution artifact
+//! verification artifact
+//! provenance artifact
+//! ```
 //!
 //! The response does NOT implement:
 //!
-//!     detection
-//!     diagnosis
-//!     policy
-//!     planning
-//!     routing
-//!     scheduling
-//!     optimization
-//!     QEC
-//!     recovery
-//!     mitigation
-//!     verification
-//!     hardware execution
+//! ```text
+//! detection
+//! diagnosis
+//! policy
+//! planning
+//! routing
+//! scheduling
+//! optimization
+//! QEC
+//! recovery
+//! mitigation
+//! verification
+//! hardware execution
+//! ```
 //!
 //! Those responsibilities remain in their authoritative subsystems.
 //!
@@ -77,14 +81,16 @@
 //!
 //! This module intentionally contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_RECOVERY_ATTEMPTS
-//!     DEFAULT_RETRY_COUNT
-//!     DEFAULT_FIDELITY_THRESHOLD
-//!     provider-specific device IDs
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_RECOVERY_ATTEMPTS
+//! DEFAULT_RETRY_COUNT
+//! DEFAULT_FIDELITY_THRESHOLD
+//! provider-specific device IDs
+//! ```
 //!
 //! Resource cardinalities are observations supplied by the execution and
 //! resilience subsystems. The response merely records them.
@@ -97,8 +103,10 @@
 //!
 //! Logical and physical qubit identities MUST use the canonical IR types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module never converts either identity into an untyped integer.
 //!
@@ -116,9 +124,11 @@
 //!
 //! The response therefore distinguishes:
 //!
-//!     execution status
-//!     verification status
-//!     final resilience decision
+//! ```text
+//! execution status
+//! verification status
+//! final resilience decision
+//! ```
 //!
 //! A caller MUST inspect the final decision and verification state before
 //! treating an execution result as semantically accepted.
@@ -127,11 +137,13 @@
 //!
 //! This module does not:
 //!
-//!     read the clock
-//!     generate randomness
-//!     access environment variables
-//!     access global mutable state
-//!     perform I/O
+//! ```text
+//! read the clock
+//! generate randomness
+//! access environment variables
+//! access global mutable state
+//! perform I/O
+//! ```
 //!
 //! Timestamps, trace identifiers, hashes and other provenance values must be
 //! supplied by the orchestration context.

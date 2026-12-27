@@ -628,24 +628,28 @@
 ///
 /// This verifier is responsible for structural correctness and optimizer
 /// boundary invariants, not arbitrary semantic equivalence.
+#[cfg(feature = "full")]
 pub mod structural;
 
 /// Semantic-preservation verification.
 ///
 /// This module provides the compiler-facing semantic verification policy and
 /// delegates equivalence algorithms to `optimization::equivalence`.
+#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Deterministic exhaustive semantic verification.
 ///
 /// This verifier is appropriate when complete computational-basis checking is
 /// feasible under the configured resource limits.
+#[cfg(feature = "full")]
 pub mod exhaustive;
 
 /// Randomized/differential verification.
 ///
 /// This verifier can discover counterexamples and provide probabilistic
 /// evidence but MUST NOT be interpreted as an unconditional exact proof.
+#[cfg(feature = "full")]
 pub mod randomized;
 
 /// Deterministic verification certificates.

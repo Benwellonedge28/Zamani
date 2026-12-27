@@ -407,6 +407,14 @@ impl ParameterBindings {
     /// Creates bindings from an iterator.
     ///
     /// Values are validated as finite during insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `insert` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I, K>(iter: I) -> ParameterResult<Self>
     where
         I: IntoIterator<Item = (K, f64)>,
@@ -422,6 +430,10 @@ impl ParameterBindings {
     }
 
     /// Inserts or replaces one binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate_symbol_name` or `ensure_finite` fails.
     pub fn insert<K: Into<String>>(&mut self, name: K, value: f64) -> ParameterResult<Option<f64>> {
         let name = name.into();
 
@@ -462,7 +474,6 @@ impl ParameterBindings {
     }
 
     /// Returns deterministic bindings.
-    #[must_use]
     pub fn iter(&self) -> impl Iterator<Item = (&str, f64)> {
         self.values
             .iter()
@@ -471,7 +482,7 @@ impl ParameterBindings {
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<String, f64> {
+    pub const fn as_map(&self) -> &BTreeMap<String, f64> {
         &self.values
     }
 }
@@ -499,12 +510,20 @@ pub enum Parameter {
 
 impl Parameter {
     /// Creates a finite constant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `ensure_finite` fails.
     pub fn constant(value: f64) -> ParameterResult<Self> {
         ensure_finite(value, "parameter constant")?;
         Ok(Self::Constant(value))
     }
 
     /// Creates a symbolic parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate_symbol_name` fails.
     pub fn symbol<S: Into<String>>(name: S) -> ParameterResult<Self> {
         let name = name.into();
         validate_symbol_name(&name)?;
@@ -512,12 +531,20 @@ impl Parameter {
     }
 
     /// Creates an expression after unrestricted structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate` fails.
     pub fn expression(expression: ParameterExpression) -> ParameterResult<Self> {
         expression.validate()?;
         Ok(Self::Expression(Box::new(expression)))
     }
 
     /// Creates an expression using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate_with_policy` fails.
     pub fn expression_with_policy(
         expression: ParameterExpression,
         policy: ParameterValidationPolicy,
@@ -588,14 +615,22 @@ impl Parameter {
     }
 
     /// Validates this parameter without imposing a resource-size limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ParameterResult<()> {
         self.validate_with_policy(ParameterValidationPolicy::default())
     }
 
     /// Validates this parameter under an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when validation finds a violated invariant.
     pub fn validate_with_policy(&self, policy: ParameterValidationPolicy) -> ParameterResult<()> {
         match self {
-            Self::Constant(value) => ensure_finite(*value, "parameter constant"),
+            Self::Constant(value) => ensure_finite(*value, "parameter constant").map(|_| ()),
 
             Self::Symbol(name) => validate_symbol_name_with_policy(name, policy.max_symbol_bytes),
 
@@ -604,6 +639,10 @@ impl Parameter {
     }
 
     /// Evaluates the parameter using explicit bindings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, bindings: &ParameterBindings) -> ParameterResult<f64> {
         self.evaluate_with_resolver(&|name| bindings.get(name))
     }
@@ -611,6 +650,10 @@ impl Parameter {
     /// Evaluates the parameter using an explicit resolver.
     ///
     /// No global state is consulted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the input violates this function's preconditions.
     pub fn evaluate_with_resolver<F>(&self, resolver: &F) -> ParameterResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
@@ -625,6 +668,10 @@ impl Parameter {
     }
 
     /// Compatibility name for parameter binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the binding is rejected.
     pub fn bind(&self, bindings: &ParameterBindings) -> ParameterResult<f64> {
         self.evaluate(bindings)
     }
@@ -642,14 +689,17 @@ impl Parameter {
     /// ```text
     /// pi/2 + phi
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the binding is rejected.
     pub fn partially_bind(&self, bindings: &ParameterBindings) -> ParameterResult<Self> {
         match self {
             Self::Constant(value) => Self::constant(*value),
 
-            Self::Symbol(name) => match bindings.get(name) {
-                Some(value) => Self::constant(value),
-                None => Self::symbol(name.clone()),
-            },
+            Self::Symbol(name) => bindings
+                .get(name)
+                .map_or_else(|| Self::symbol(name.clone()), Self::constant),
 
             Self::Expression(expression) => expression.partially_bind(bindings),
         }
@@ -658,9 +708,13 @@ impl Parameter {
     /// Substitutes symbols using a symbolic parameter resolver.
     ///
     /// Unlike numerical binding, substitution preserves symbolic expressions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate` fails.
     pub fn substitute<F>(&self, resolver: &F) -> ParameterResult<Self>
     where
-        F: Fn(&str) -> Option<Parameter>,
+        F: Fn(&str) -> Option<Self>,
     {
         match self {
             Self::Constant(value) => Self::constant(*value),
@@ -678,6 +732,7 @@ impl Parameter {
     }
 
     /// Returns the number of AST nodes.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         match self {
             Self::Constant(_) | Self::Symbol(_) => 1,
@@ -686,6 +741,7 @@ impl Parameter {
     }
 
     /// Returns expression depth.
+    #[must_use]
     pub fn depth(&self) -> usize {
         match self {
             Self::Constant(_) | Self::Symbol(_) => 0,
@@ -719,6 +775,10 @@ impl Parameter {
     }
 
     /// Simplifies the parameter without numerical bindings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the input violates this function's preconditions.
     pub fn simplify(&self) -> ParameterResult<Self> {
         match self {
             Self::Constant(value) => Self::constant(*value),
@@ -762,35 +822,43 @@ pub enum ParameterExpression {
     Symbol(String),
 
     /// Addition.
-    Add(Box<ParameterExpression>, Box<ParameterExpression>),
+    Add(Box<Self>, Box<Self>),
 
     /// Subtraction.
-    Subtract(Box<ParameterExpression>, Box<ParameterExpression>),
+    Subtract(Box<Self>, Box<Self>),
 
     /// Multiplication.
-    Multiply(Box<ParameterExpression>, Box<ParameterExpression>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// Division.
-    Divide(Box<ParameterExpression>, Box<ParameterExpression>),
+    Divide(Box<Self>, Box<Self>),
 
     /// Unary negation.
-    Negate(Box<ParameterExpression>),
+    Negate(Box<Self>),
 
     /// Mathematical function.
     Function {
         function: ParameterFunction,
-        argument: Box<ParameterExpression>,
+        argument: Box<Self>,
     },
 }
 
 impl ParameterExpression {
     /// Creates a finite constant expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `ensure_finite` fails.
     pub fn constant(value: f64) -> ParameterResult<Self> {
         ensure_finite(value, "expression constant")?;
         Ok(Self::Constant(value))
     }
 
     /// Creates a symbol expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate_symbol_name` fails.
     pub fn symbol<S: Into<String>>(name: S) -> ParameterResult<Self> {
         let name = name.into();
         validate_symbol_name(&name)?;
@@ -798,31 +866,41 @@ impl ParameterExpression {
     }
 
     /// Creates addition.
+    #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
 
     /// Creates subtraction.
+    #[must_use]
     pub fn subtract(lhs: Self, rhs: Self) -> Self {
         Self::Subtract(Box::new(lhs), Box::new(rhs))
     }
 
     /// Creates multiplication.
+    #[must_use]
     pub fn multiply(lhs: Self, rhs: Self) -> Self {
         Self::Multiply(Box::new(lhs), Box::new(rhs))
     }
 
     /// Creates division.
+    #[must_use]
     pub fn divide(lhs: Self, rhs: Self) -> Self {
         Self::Divide(Box::new(lhs), Box::new(rhs))
     }
 
     /// Creates negation.
+    #[must_use]
     pub fn negate(value: Self) -> Self {
         Self::Negate(Box::new(value))
     }
 
     /// Creates a mathematical function.
+    #[must_use]
     pub fn function(function: ParameterFunction, argument: Self) -> Self {
         Self::Function {
             function,
@@ -862,6 +940,10 @@ impl ParameterExpression {
     }
 
     /// Validates without an artificial resource ceiling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ParameterResult<()> {
         self.validate_with_policy(ParameterValidationPolicy::default())
     }
@@ -870,18 +952,22 @@ impl ParameterExpression {
     ///
     /// Traversal is iterative so validation does not recursively consume the
     /// Rust call stack as expression size grows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: expression node count exceeds an explicit policy; expression depth exceeds an explicit policy; distinct symbol count exceeds an explicit policy; or when `ensure_finite` or `validate_symbol_name_with_policy` fails.
     pub fn validate_with_policy(&self, policy: ParameterValidationPolicy) -> ParameterResult<()> {
-        let mut stack: Vec<(&ParameterExpression, usize)> = vec![(self, 0)];
+        let mut stack: Vec<(&Self, usize)> = vec![(self, 0)];
         let mut nodes = 0usize;
         let mut symbols = BTreeSet::<String>::new();
 
         while let Some((node, depth)) = stack.pop() {
-            nodes = nodes
-                .checked_add(1)
-                .ok_or(ParameterError::ExpressionNodeCountExceeded {
+            nodes = nodes.checked_add(1).ok_or_else(|| {
+                ParameterError::ExpressionNodeCountExceeded {
                     nodes: usize::MAX,
                     limit: policy.max_expression_nodes.unwrap_or(usize::MAX),
-                })?;
+                }
+            })?;
 
             if let Some(limit) = policy.max_expression_nodes {
                 if nodes > limit {
@@ -941,6 +1027,7 @@ impl ParameterExpression {
     /// Returns the number of expression nodes.
     ///
     /// Saturates at `usize::MAX` rather than wrapping.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         let mut count = 0usize;
         let mut stack = vec![self];
@@ -972,6 +1059,7 @@ impl ParameterExpression {
     }
 
     /// Returns maximum expression depth.
+    #[must_use]
     pub fn depth(&self) -> usize {
         let mut maximum = 0usize;
         let mut stack = vec![(self, 0usize)];
@@ -1045,6 +1133,10 @@ impl ParameterExpression {
     ///
     /// Evaluation is iterative and therefore does not recursively call
     /// through the expression tree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a parameter structure was malformed; or when `ensure_finite`, `resolve_symbol`, `pop` or `evaluate` fails.
     pub fn evaluate<F>(&self, resolver: &F) -> ParameterResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
@@ -1156,6 +1248,10 @@ impl ParameterExpression {
     /// Partially binds numerical values.
     ///
     /// Constant subexpressions are folded immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the binding is rejected.
     pub fn partially_bind(&self, bindings: &ParameterBindings) -> ParameterResult<Parameter> {
         self.substitute(&|name| {
             bindings
@@ -1165,6 +1261,10 @@ impl ParameterExpression {
     }
 
     /// Substitutes symbolic parameters with other parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a parameter structure was malformed; or when `ensure_finite`, `validate`, `pop` or `expression` fails.
     pub fn substitute<F>(&self, resolver: &F) -> ParameterResult<Parameter>
     where
         F: Fn(&str) -> Option<Parameter>,
@@ -1177,7 +1277,7 @@ impl ParameterExpression {
         }
 
         let mut work = vec![Work::Visit(self)];
-        let mut values: Vec<ParameterExpression> = Vec::new();
+        let mut values: Vec<Self> = Vec::new();
 
         while let Some(item) = work.pop() {
             match item {
@@ -1293,6 +1393,10 @@ impl ParameterExpression {
     /// Performs algebraically safe local simplification and constant folding.
     ///
     /// The simplifier does not use floating-point approximate equality.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a parameter structure was malformed; or when `ensure_finite`, `validate_symbol_name`, `pop` or `simplify_binary` fails.
     pub fn simplify(&self) -> ParameterResult<Parameter> {
         enum Work<'a> {
             Visit(&'a ParameterExpression),
@@ -1302,7 +1406,7 @@ impl ParameterExpression {
         }
 
         let mut work = vec![Work::Visit(self)];
-        let mut values: Vec<ParameterExpression> = Vec::new();
+        let mut values: Vec<Self> = Vec::new();
 
         while let Some(item) = work.pop() {
             match item {
@@ -1471,6 +1575,10 @@ impl ParameterFunction {
     }
 
     /// Evaluates the function with checked finite-result semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a mathematical function received an invalid input; or when `ensure_finite` fails.
     pub fn evaluate(self, value: f64) -> ParameterResult<f64> {
         ensure_finite(value, "function argument")?;
 
@@ -1553,7 +1661,7 @@ impl BinaryOperation {
         }
     }
 
-    fn name(self) -> &'static str {
+    const fn name(self) -> &'static str {
         match self {
             Self::Add => "add",
             Self::Subtract => "subtract",
@@ -1581,64 +1689,60 @@ fn simplify_binary(
     lhs: ParameterExpression,
     rhs: ParameterExpression,
 ) -> ParameterResult<ParameterExpression> {
-    match (&lhs, &rhs) {
-        (ParameterExpression::Constant(a), ParameterExpression::Constant(b)) => {
-            Ok(ParameterExpression::Constant(operation.apply(*a, *b)?))
-        }
-
-        _ => {
-            match operation {
-                BinaryOperation::Add => {
-                    if is_zero(&rhs) {
-                        return Ok(lhs);
-                    }
-
-                    if is_zero(&lhs) {
-                        return Ok(rhs);
-                    }
+    if let (ParameterExpression::Constant(a), ParameterExpression::Constant(b)) = (&lhs, &rhs) {
+        Ok(ParameterExpression::Constant(operation.apply(*a, *b)?))
+    } else {
+        match operation {
+            BinaryOperation::Add => {
+                if is_zero(&rhs) {
+                    return Ok(lhs);
                 }
 
-                BinaryOperation::Subtract => {
-                    if is_zero(&rhs) {
-                        return Ok(lhs);
-                    }
-                }
-
-                BinaryOperation::Multiply => {
-                    if is_zero(&lhs) || is_zero(&rhs) {
-                        return Ok(ParameterExpression::Constant(0.0));
-                    }
-
-                    if is_one(&lhs) {
-                        return Ok(rhs);
-                    }
-
-                    if is_one(&rhs) {
-                        return Ok(lhs);
-                    }
-                }
-
-                BinaryOperation::Divide => {
-                    if is_zero(&lhs) {
-                        if is_zero(&rhs) {
-                            return Err(ParameterError::DivisionByZero);
-                        }
-
-                        return Ok(ParameterExpression::Constant(0.0));
-                    }
-
-                    if is_one(&rhs) {
-                        return Ok(lhs);
-                    }
-
-                    if is_zero(&rhs) {
-                        return Err(ParameterError::DivisionByZero);
-                    }
+                if is_zero(&lhs) {
+                    return Ok(rhs);
                 }
             }
 
-            Ok(operation.construct(lhs, rhs))
+            BinaryOperation::Subtract => {
+                if is_zero(&rhs) {
+                    return Ok(lhs);
+                }
+            }
+
+            BinaryOperation::Multiply => {
+                if is_zero(&lhs) || is_zero(&rhs) {
+                    return Ok(ParameterExpression::Constant(0.0));
+                }
+
+                if is_one(&lhs) {
+                    return Ok(rhs);
+                }
+
+                if is_one(&rhs) {
+                    return Ok(lhs);
+                }
+            }
+
+            BinaryOperation::Divide => {
+                if is_zero(&lhs) {
+                    if is_zero(&rhs) {
+                        return Err(ParameterError::DivisionByZero);
+                    }
+
+                    return Ok(ParameterExpression::Constant(0.0));
+                }
+
+                if is_one(&rhs) {
+                    return Ok(lhs);
+                }
+
+                if is_zero(&rhs) {
+                    return Err(ParameterError::DivisionByZero);
+                }
+            }
         }
+
+        Ok(operation.construct(lhs, rhs))
     }
 }
 
@@ -1679,6 +1783,10 @@ fn is_zero(expression: &ParameterExpression) -> bool {
     )
 }
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_one(expression: &ParameterExpression) -> bool {
     matches!(
         expression,
@@ -1718,25 +1826,29 @@ pub enum GateParameter {
 impl GateParameter {
     /// Constructs a one-parameter gate parameter.
     #[must_use]
-    pub fn angle(parameter: Parameter) -> Self {
+    pub const fn angle(parameter: Parameter) -> Self {
         Self::Angle(parameter)
     }
 
     /// Constructs a two-parameter gate parameter.
     #[must_use]
-    pub fn two_angles(first: Parameter, second: Parameter) -> Self {
+    pub const fn two_angles(first: Parameter, second: Parameter) -> Self {
         Self::TwoAngles(first, second)
     }
 
     /// Constructs a three-parameter gate parameter.
     #[must_use]
-    pub fn three_angles(first: Parameter, second: Parameter, third: Parameter) -> Self {
+    pub const fn three_angles(first: Parameter, second: Parameter, third: Parameter) -> Self {
         Self::ThreeAngles(first, second, third)
     }
 
     /// Constructs an arbitrary parameter list.
     ///
     /// This is deliberately not limited to a fixed number of parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate` fails.
     pub fn many(parameters: Vec<Parameter>) -> ParameterResult<Self> {
         for parameter in &parameters {
             parameter.validate()?;
@@ -1747,7 +1859,7 @@ impl GateParameter {
 
     /// Returns the number of scalar parameters.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         match self {
             Self::Angle(_) => 1,
             Self::TwoAngles(_, _) => 2,
@@ -1758,13 +1870,13 @@ impl GateParameter {
 
     /// Returns whether there are no parameters.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Returns all parameters in canonical order.
     #[must_use]
-    pub fn as_slice(&self) -> &[Parameter] {
+    pub const fn as_slice(&self) -> &[Parameter] {
         match self {
             Self::Angle(parameter) => std::slice::from_ref(parameter),
             Self::TwoAngles(first, second) => {
@@ -1792,7 +1904,12 @@ impl GateParameter {
     }
 
     /// Iterates over all parameters without exposing representation details.
-    pub fn iter(&self) -> GateParameterIter<'_> {
+    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
+    pub const fn iter(&self) -> GateParameterIter<'_> {
         match self {
             Self::Angle(parameter) => GateParameterIter {
                 first: Some(parameter),
@@ -1829,6 +1946,10 @@ impl GateParameter {
     }
 
     /// Validates all contained parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate` fails.
     pub fn validate(&self) -> ParameterResult<()> {
         for parameter in self.iter() {
             parameter.validate()?;
@@ -1838,6 +1959,10 @@ impl GateParameter {
     }
 
     /// Evaluates all parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, bindings: &ParameterBindings) -> ParameterResult<Vec<f64>> {
         self.iter()
             .map(|parameter| parameter.evaluate(bindings))
@@ -1845,6 +1970,10 @@ impl GateParameter {
     }
 
     /// Partially binds all parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `partially_bind` fails.
     pub fn partially_bind(&self, bindings: &ParameterBindings) -> ParameterResult<Self> {
         match self {
             Self::Angle(parameter) => Ok(Self::Angle(parameter.partially_bind(bindings)?)),
@@ -1962,14 +2091,14 @@ impl<'a> Iterator for GateParameterIter<'a> {
 
         let remaining = match self.index {
             0 => {
-                self.first.is_some() as usize
-                    + self.second.is_some() as usize
-                    + self.third.is_some() as usize
+                usize::from(self.first.is_some())
+                    + usize::from(self.second.is_some())
+                    + usize::from(self.third.is_some())
             }
 
-            1 => self.second.is_some() as usize + self.third.is_some() as usize,
+            1 => usize::from(self.second.is_some()) + usize::from(self.third.is_some()),
 
-            2 => self.third.is_some() as usize,
+            2 => usize::from(self.third.is_some()),
 
             _ => 0,
         };
@@ -1978,7 +2107,7 @@ impl<'a> Iterator for GateParameterIter<'a> {
     }
 }
 
-impl<'a> ExactSizeIterator for GateParameterIter<'a> {}
+impl ExactSizeIterator for GateParameterIter<'_> {}
 
 // =============================================================================
 // Bound gate parameters
@@ -2005,6 +2134,10 @@ pub enum BoundGateParameter {
 
 impl BoundGateParameter {
     /// Binds a canonical gate parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `evaluate` fails.
     pub fn bind(parameter: &GateParameter, bindings: &ParameterBindings) -> ParameterResult<Self> {
         let values = parameter.evaluate(bindings)?;
 
@@ -2018,7 +2151,7 @@ impl BoundGateParameter {
 
     /// Returns the number of values.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         match self {
             Self::Angle(_) => 1,
             Self::TwoAngles(_, _) => 2,
@@ -2029,12 +2162,17 @@ impl BoundGateParameter {
 
     /// Returns whether no values exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Iterates over values.
-    pub fn iter(&self) -> BoundGateParameterIter<'_> {
+    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
+    pub const fn iter(&self) -> BoundGateParameterIter<'_> {
         match self {
             Self::Angle(value) => BoundGateParameterIter {
                 first: Some(value),
@@ -2138,10 +2276,10 @@ impl From<ParameterExpression> for Parameter {
 }
 
 impl Add for Parameter {
-    type Output = Parameter;
+    type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
-        Parameter::Expression(Box::new(ParameterExpression::Add(
+        Self::Expression(Box::new(ParameterExpression::Add(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
         )))
@@ -2149,10 +2287,10 @@ impl Add for Parameter {
 }
 
 impl Sub for Parameter {
-    type Output = Parameter;
+    type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
-        Parameter::Expression(Box::new(ParameterExpression::Subtract(
+        Self::Expression(Box::new(ParameterExpression::Subtract(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
         )))
@@ -2160,10 +2298,10 @@ impl Sub for Parameter {
 }
 
 impl Mul for Parameter {
-    type Output = Parameter;
+    type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
-        Parameter::Expression(Box::new(ParameterExpression::Multiply(
+        Self::Expression(Box::new(ParameterExpression::Multiply(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
         )))
@@ -2171,10 +2309,10 @@ impl Mul for Parameter {
 }
 
 impl Div for Parameter {
-    type Output = Parameter;
+    type Output = Self;
 
     fn div(self, rhs: Self) -> Self::Output {
-        Parameter::Expression(Box::new(ParameterExpression::Divide(
+        Self::Expression(Box::new(ParameterExpression::Divide(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
         )))
@@ -2182,10 +2320,10 @@ impl Div for Parameter {
 }
 
 impl Neg for Parameter {
-    type Output = Parameter;
+    type Output = Self;
 
     fn neg(self) -> Self::Output {
-        Parameter::Expression(Box::new(ParameterExpression::Negate(Box::new(
+        Self::Expression(Box::new(ParameterExpression::Negate(Box::new(
             self.into_expression(),
         ))))
     }
@@ -2341,7 +2479,7 @@ fn canonical_float(value: f64) -> String {
 // Validation helpers
 // =============================================================================
 
-fn ensure_finite(value: f64, context: &'static str) -> ParameterResult<f64> {
+const fn ensure_finite(value: f64, context: &'static str) -> ParameterResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -2349,11 +2487,11 @@ fn ensure_finite(value: f64, context: &'static str) -> ParameterResult<f64> {
     }
 }
 
-fn validate_symbol_name(name: &str) -> ParameterResult<()> {
+const fn validate_symbol_name(name: &str) -> ParameterResult<()> {
     validate_symbol_name_with_policy(name, None)
 }
 
-fn validate_symbol_name_with_policy(
+const fn validate_symbol_name_with_policy(
     name: &str,
     maximum_bytes: Option<usize>,
 ) -> ParameterResult<()> {
@@ -2389,6 +2527,10 @@ where
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

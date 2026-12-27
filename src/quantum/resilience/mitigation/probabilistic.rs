@@ -71,30 +71,42 @@
 //!
 //! Actual execution belongs to:
 //!
-//!     mitigation/executor.rs
+//! ```text
+//! mitigation/executor.rs
+//! ```
 //!
 //! Circuit transformation belongs to the appropriate compiler/optimization
 //! subsystem.
 //!
 //! Hardware capability information belongs to:
 //!
-//!     quantum::hardware
+//! ```text
+//! quantum::hardware
+//! ```
 //!
 //! Fault/noise semantics belong to:
 //!
-//!     quantum::zqn
+//! ```text
+//! quantum::zqn
+//! ```
 //!
 //! Canonical quantum semantics belong to:
 //!
-//!     quantum::ir
+//! ```text
+//! quantum::ir
+//! ```
 //!
 //! Resilience policy belongs to:
 //!
-//!     quantum::resilience::policy
+//! ```text
+//! quantum::resilience::policy
+//! ```
 //!
 //! Strategy selection belongs to:
 //!
-//!     quantum::resilience::mitigation::selection
+//! ```text
+//! quantum::resilience::mitigation::selection
+//! ```
 //!
 //! =============================================================================
 //! Probabilistic error cancellation
@@ -103,32 +115,44 @@
 //! PEC represents a target operation/channel as a quasi-probability
 //! decomposition:
 //!
-//!     E^{-1} ~= sum_i c_i B_i
+//! ```text
+//! E^{-1} ~= sum_i c_i B_i
+//! ```
 //!
 //! where:
 //!
-//!     c_i ∈ R
+//! ```text
+//! c_i ∈ R
+//! ```
 //!
 //! and `B_i` are executable basis operations supplied by the execution layer.
 //!
 //! Unlike an ordinary probability distribution, coefficients may be negative.
 //! Therefore sampling is performed according to:
 //!
-//!     p_i = |c_i| / gamma
+//! ```text
+//! p_i = |c_i| / gamma
+//! ```
 //!
 //! where:
 //!
-//!     gamma = sum_i |c_i|
+//! ```text
+//! gamma = sum_i |c_i|
+//! ```
 //!
 //! and the sign:
 //!
-//!     sign_i = sign(c_i)
+//! ```text
+//! sign_i = sign(c_i)
+//! ```
 //!
 //! is carried into the estimator.
 //!
 //! For an observable `X`, the ideal PEC estimator has the form:
 //!
-//!     X_hat = gamma * mean(sign_i * X_i)
+//! ```text
+//! X_hat = gamma * mean(sign_i * X_i)
+//! ```
 //!
 //! This implementation deliberately keeps the execution of `B_i` outside this
 //! module. The executor maps the opaque basis-operation identifiers to actual
@@ -140,12 +164,14 @@
 //!
 //! There is intentionally no:
 //!
-//!     MAX_QUBITS
-//!     MAX_TERMS
-//!     MAX_SHOTS
-//!     MAX_GATES
-//!     DEFAULT_GAMMA
-//!     DEFAULT_RETRY_COUNT
+//! ```text
+//! MAX_QUBITS
+//! MAX_TERMS
+//! MAX_SHOTS
+//! MAX_GATES
+//! DEFAULT_GAMMA
+//! DEFAULT_RETRY_COUNT
+//! ```
 //!
 //! The representation is dynamically sized and uses caller-supplied resources.
 //!
@@ -160,7 +186,9 @@
 //! PEC can have substantial sampling overhead. In particular, the variance
 //! can scale with the square of the quasi-probability L1 norm:
 //!
-//!     gamma^2
+//! ```text
+//! gamma^2
+//! ```
 //!
 //! This module therefore:
 //!
@@ -203,7 +231,9 @@
 //! A PEC strategy may still be scoped through the canonical
 //! `MitigationScope::LogicalQubits(...)` defined by `strategy.rs`, which uses:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! No alternative qubit identifier is introduced here.
 //!
@@ -436,7 +466,9 @@ impl QuasiProbabilityTerm {
 ///
 /// The representation is normalized only for sampling:
 ///
-///     p_i = |c_i| / gamma
+/// ```text
+/// p_i = |c_i| / gamma
+/// ```
 ///
 /// The coefficients themselves are never modified.
 ///
@@ -576,7 +608,9 @@ impl QuasiProbabilityRepresentation {
     ///
     /// `random` must satisfy:
     ///
-    ///     0.0 <= random < 1.0
+    /// ```text
+    /// 0.0 <= random < 1.0
+    /// ```
     ///
     /// The method is deterministic and has no hidden random source.
     ///
@@ -966,7 +1000,9 @@ impl ProbabilisticEstimator {
     ///
     /// The estimator computes:
     ///
-    ///     gamma * mean(sign_i * observable_i)
+    /// ```text
+    /// gamma * mean(sign_i * observable_i)
+    /// ```
     ///
     /// where `gamma` is the representation L1 norm.
     ///

@@ -94,7 +94,7 @@
 //! The historical/inconsistent path:
 //!
 //! ```text
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! must not be introduced into optimization tests.

@@ -2,7 +2,9 @@
 //!
 //! Production integration tests for:
 //!
-//!     src/quantum/benchmarking/protocols/cycle_benchmarking.rs
+//! ```text
+//! src/quantum/benchmarking/protocols/cycle_benchmarking.rs
+//! ```
 //!
 //! # Purpose
 //!
@@ -217,7 +219,9 @@ fn test_rng() -> RandomStream {
 ///
 /// One qubit has exactly three non-identity Pauli operators:
 ///
-///     X, Y, Z
+/// ```text
+/// X, Y, Z
+/// ```
 ///
 /// Therefore `pauli_count = 3` gives an exhaustive non-identity Pauli basis.
 fn test_config() -> CycleBenchmarkConfig {

@@ -12,22 +12,24 @@
 //! production resilience algorithms. Instead, it verifies that the controller
 //! correctly composes:
 //!
-//!     ResilienceRequest
-//!          |
-//!          v
-//!     ResilienceController
-//!          |
-//!          +--> observe
-//!          +--> detect
-//!          +--> diagnose
-//!          +--> policy
-//!          +--> plan
-//!          +--> adapt
-//!          +--> recover
-//!          +--> mitigate
-//!          +--> verify
-//!          +--> decide
-//!          +--> response
+//! ```text
+//! ResilienceRequest
+//!      |
+//!      v
+//! ResilienceController
+//!      |
+//!      +--> observe
+//!      +--> detect
+//!      +--> diagnose
+//!      +--> policy
+//!      +--> plan
+//!      +--> adapt
+//!      +--> recover
+//!      +--> mitigate
+//!      +--> verify
+//!      +--> decide
+//!      +--> response
+//! ```
 //!
 //! Architectural guarantees tested here:
 //!
@@ -60,7 +62,9 @@
 //! `src/quantum/resilience/tests/mod.rs` should declare this file only when
 //! the file physically exists:
 //!
-//!     mod end_to_end;
+//! ```text
+//! mod end_to_end;
+//! ```
 //!
 //! If the resilience test module is public, `pub mod end_to_end;` may be used.
 //!
@@ -642,7 +646,9 @@ fn test_program(program_id: u64, root_region_id: u64) -> Arc<QuantumProgram> {
 ///
 /// Logical qubits are always created through:
 ///
-///     crate::quantum::ir::qubit::QubitId
+/// ```text
+/// crate::quantum::ir::qubit::QubitId
+/// ```
 ///
 /// No resilience-specific qubit identity is used.
 fn test_request(

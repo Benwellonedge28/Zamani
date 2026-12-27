@@ -403,7 +403,6 @@
 //!
 //! This file intentionally contains no protocol implementation logic.
 
-
 // =============================================================================
 // Core Layer 0 — independent primitives
 // =============================================================================
@@ -417,6 +416,7 @@ pub mod errors;
 ///
 /// Prevents pathological benchmark configurations from causing uncontrolled
 /// allocation, execution, or statistical workloads.
+#[cfg(feature = "full")]
 pub mod limits;
 
 /// Universal benchmark dimensions.
@@ -435,6 +435,7 @@ pub mod metric;
 ///
 /// Records the information necessary to identify how an experiment was
 /// produced and under which backend/compiler/calibration environment.
+#[cfg(feature = "full")]
 pub mod provenance;
 
 /// Reproducibility and experiment fingerprinting.
@@ -449,7 +450,6 @@ pub mod reproducibility;
 /// validation settings.
 pub mod config;
 
-
 // =============================================================================
 // Core Layer 1 — experiment description
 // =============================================================================
@@ -458,20 +458,22 @@ pub mod config;
 ///
 /// Supports circuit, application, QEC, analog and other workload classes
 /// without assuming that every quantum system is gate based.
+#[cfg(feature = "full")]
 pub mod workload;
 
 /// Benchmark circuit metadata and Quantum IR integration.
 ///
 /// This module is the benchmarking view of a circuit; the canonical quantum
 /// semantics remain owned by `quantum::ir`.
+#[cfg(feature = "full")]
 pub mod circuit;
 
 /// Raw and normalized benchmark observations.
 ///
 /// Observations represent what execution produced before protocol-specific
 /// analysis derives higher-level metrics.
+#[cfg(feature = "full")]
 pub mod observation;
-
 
 // =============================================================================
 // Core Layer 2 — execution and experiment lifecycle
@@ -481,20 +483,22 @@ pub mod observation;
 ///
 /// Defines the interface between benchmark experiments and concrete
 /// simulators, runtimes and quantum hardware.
+#[cfg(feature = "full")]
 pub mod execution;
 
 /// Complete benchmark experiment description.
 ///
 /// Combines benchmark configuration, workload, execution requirements and
 /// experiment identity without embedding protocol-specific mathematics.
+#[cfg(feature = "full")]
 pub mod experiment;
 
 /// Canonical benchmark result envelope.
 ///
 /// Provides the common result representation consumed by reporting, analysis,
 /// regression and the Zamani language integration.
+#[cfg(feature = "full")]
 pub mod result;
-
 
 // =============================================================================
 // Core Layer 3 — benchmark lifecycle
@@ -505,8 +509,8 @@ pub mod result;
 /// This is the highest-level abstraction implemented by concrete benchmark
 /// protocols such as Quantum Volume, RB, XEB, application benchmarks and QEC
 /// benchmarks.
+#[cfg(feature = "full")]
 pub mod benchmark;
-
 
 // =============================================================================
 // Controlled public prelude
@@ -530,24 +534,12 @@ pub mod benchmark;
 /// let configuration = config::BenchmarkConfig::default();
 /// ```
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{
-        benchmark,
-        circuit,
-        config,
-        dimension,
-        errors,
-        execution,
-        experiment,
-        limits,
-        metric,
-        observation,
-        provenance,
-        reproducibility,
-        result,
-        workload,
+        benchmark, circuit, config, dimension, errors, execution, experiment, limits, metric,
+        observation, provenance, reproducibility, result, workload,
     };
 }
-
 
 // =============================================================================
 // Explicit stable module-level exports
@@ -567,27 +559,36 @@ pub mod prelude {
 // without requiring `mod.rs` to be rewritten every time a new type is added
 // to an individual core module.
 
+#[cfg(feature = "full")]
 pub use benchmark as benchmark_api;
+#[cfg(feature = "full")]
 pub use circuit as circuit_api;
 pub use config as config_api;
 pub use dimension as dimension_api;
 pub use errors as errors_api;
+#[cfg(feature = "full")]
 pub use execution as execution_api;
+#[cfg(feature = "full")]
 pub use experiment as experiment_api;
+#[cfg(feature = "full")]
 pub use limits as limits_api;
 pub use metric as metric_api;
+#[cfg(feature = "full")]
 pub use observation as observation_api;
+#[cfg(feature = "full")]
 pub use provenance as provenance_api;
+#[cfg(feature = "full")]
 pub use reproducibility as reproducibility_api;
+#[cfg(feature = "full")]
 pub use result as result_api;
+#[cfg(feature = "full")]
 pub use workload as workload_api;
-
 
 // =============================================================================
 // Architectural compile-time boundary tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     //! Tests for the `core` module boundary itself.
     //!

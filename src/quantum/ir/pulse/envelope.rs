@@ -472,9 +472,7 @@ impl fmt::Display for EnvelopeError {
                 write!(formatter, "{field} must be finite")
             }
 
-            Self::InvalidParameter(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidParameter(message) => formatter.write_str(message),
 
             Self::UnboundParameter(name) => {
                 write!(formatter, "parameter `{name}` is unbound")
@@ -484,23 +482,15 @@ impl fmt::Display for EnvelopeError {
                 formatter.write_str("envelope numerical operation overflowed")
             }
 
-            Self::NumericalDomainError(message) => {
-                formatter.write_str(message)
-            }
+            Self::NumericalDomainError(message) => formatter.write_str(message),
 
             Self::CoordinateOutOfRange => {
-                formatter.write_str(
-                    "envelope coordinate must be within [0, 1]",
-                )
+                formatter.write_str("envelope coordinate must be within [0, 1]")
             }
 
-            Self::EmptySamples => {
-                formatter.write_str("sampled envelope cannot be empty")
-            }
+            Self::EmptySamples => formatter.write_str("sampled envelope cannot be empty"),
 
-            Self::SampleIndexOutOfRange => {
-                formatter.write_str("sample index is out of range")
-            }
+            Self::SampleIndexOutOfRange => formatter.write_str("sample index is out of range"),
 
             Self::SampleLimitExceeded { actual, maximum } => {
                 write!(
@@ -516,21 +506,13 @@ impl fmt::Display for EnvelopeError {
                 )
             }
 
-            Self::InvalidMetadata(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidMetadata(message) => formatter.write_str(message),
 
-            Self::InvalidPolicy(message) => {
-                formatter.write_str(message)
-            }
+            Self::InvalidPolicy(message) => formatter.write_str(message),
 
-            Self::InvalidWeight => {
-                formatter.write_str("composition weight must be finite")
-            }
+            Self::InvalidWeight => formatter.write_str("composition weight must be finite"),
 
-            Self::EmptyComposition => {
-                formatter.write_str("envelope composition cannot be empty")
-            }
+            Self::EmptyComposition => formatter.write_str("envelope composition cannot be empty"),
 
             Self::NonPositiveParameter { field } => {
                 write!(formatter, "{field} must be greater than zero")
@@ -675,10 +657,7 @@ impl EnvelopeValue {
     pub fn checked_scale(self, scalar: f64) -> EnvelopeResult<Self> {
         ensure_finite(scalar, "scale")?;
 
-        Self::new(
-            self.in_phase * scalar,
-            self.quadrature * scalar,
-        )
+        Self::new(self.in_phase * scalar, self.quadrature * scalar)
     }
 
     /// Validates the value.
@@ -737,10 +716,7 @@ pub struct LinearEnvelope {
 
 impl LinearEnvelope {
     /// Creates a linear envelope.
-    pub fn new(
-        start: EnvelopeValue,
-        end: EnvelopeValue,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(start: EnvelopeValue, end: EnvelopeValue) -> EnvelopeResult<Self> {
         start.validate()?;
         end.validate()?;
 
@@ -751,11 +727,9 @@ impl LinearEnvelope {
     pub fn evaluate(&self, t: f64) -> EnvelopeResult<EnvelopeValue> {
         validate_coordinate(t)?;
 
-        let i = self.start.in_phase()
-            + (self.end.in_phase() - self.start.in_phase()) * t;
+        let i = self.start.in_phase() + (self.end.in_phase() - self.start.in_phase()) * t;
 
-        let q = self.start.quadrature()
-            + (self.end.quadrature() - self.start.quadrature()) * t;
+        let q = self.start.quadrature() + (self.end.quadrature() - self.start.quadrature()) * t;
 
         EnvelopeValue::new(i, q)
     }
@@ -780,11 +754,7 @@ pub struct GaussianEnvelope {
 
 impl GaussianEnvelope {
     /// Creates a Gaussian envelope.
-    pub fn new(
-        amplitude: Parameter,
-        sigma: Parameter,
-        center: Parameter,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(amplitude: Parameter, sigma: Parameter, center: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&sigma)?;
         validate_parameter(&center)?;
@@ -801,11 +771,7 @@ impl GaussianEnvelope {
     }
 
     /// Evaluates using an explicit parameter resolver.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -899,11 +865,7 @@ impl DragEnvelope {
     ///
     /// This defines mathematical semantics only; target-specific calibration
     /// remains outside this module.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -968,11 +930,7 @@ pub struct CosineEnvelope {
 
 impl CosineEnvelope {
     /// Creates a cosine envelope.
-    pub fn new(
-        amplitude: Parameter,
-        phase: Parameter,
-        cycles: Parameter,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&phase)?;
         validate_parameter(&cycles)?;
@@ -985,11 +943,7 @@ impl CosineEnvelope {
     }
 
     /// Evaluates the cosine envelope.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -999,8 +953,7 @@ impl CosineEnvelope {
         let phase = bind_parameter(&self.phase, resolver)?;
         let cycles = bind_parameter(&self.cycles, resolver)?;
 
-        let argument =
-            std::f64::consts::TAU * cycles * t + phase;
+        let argument = std::f64::consts::TAU * cycles * t + phase;
 
         if !argument.is_finite() {
             return Err(EnvelopeError::NumericalOverflow);
@@ -1035,11 +988,7 @@ pub struct SineEnvelope {
 
 impl SineEnvelope {
     /// Creates a sine envelope.
-    pub fn new(
-        amplitude: Parameter,
-        phase: Parameter,
-        cycles: Parameter,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&phase)?;
         validate_parameter(&cycles)?;
@@ -1052,11 +1001,7 @@ impl SineEnvelope {
     }
 
     /// Evaluates the sine envelope.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -1066,8 +1011,7 @@ impl SineEnvelope {
         let phase = bind_parameter(&self.phase, resolver)?;
         let cycles = bind_parameter(&self.cycles, resolver)?;
 
-        let argument =
-            std::f64::consts::TAU * cycles * t + phase;
+        let argument = std::f64::consts::TAU * cycles * t + phase;
 
         if !argument.is_finite() {
             return Err(EnvelopeError::NumericalOverflow);
@@ -1175,10 +1119,7 @@ impl SampledEnvelope {
     }
 
     /// Validates using an explicit policy.
-    pub fn validate(
-        &self,
-        policy: EnvelopeValidationPolicy,
-    ) -> EnvelopeResult<()> {
+    pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
         if self.samples.is_empty() {
@@ -1218,10 +1159,7 @@ pub struct EnvelopeComponent {
 
 impl EnvelopeComponent {
     /// Creates a weighted component.
-    pub fn new(
-        envelope: Envelope,
-        weight: f64,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(envelope: Envelope, weight: f64) -> EnvelopeResult<Self> {
         ensure_finite(weight, "weight")?;
 
         Ok(Self {
@@ -1241,13 +1179,8 @@ pub struct CompositeEnvelope {
 
 impl CompositeEnvelope {
     /// Creates a composition.
-    pub fn new(
-        components: Vec<EnvelopeComponent>,
-    ) -> EnvelopeResult<Self> {
-        Self::new_with_policy(
-            components,
-            EnvelopeValidationPolicy::default(),
-        )
+    pub fn new(components: Vec<EnvelopeComponent>) -> EnvelopeResult<Self> {
+        Self::new_with_policy(components, EnvelopeValidationPolicy::default())
     }
 
     /// Creates a composition with explicit resource policy.
@@ -1268,20 +1201,19 @@ impl CompositeEnvelope {
 
             let child_nodes = component.envelope.node_count();
 
-            nodes = nodes.checked_add(child_nodes).ok_or(
-                EnvelopeError::CompositionLimitExceeded {
-                    actual: usize::MAX,
-                    maximum: policy.max_composition_nodes,
-                },
-            )?;
+            nodes =
+                nodes
+                    .checked_add(child_nodes)
+                    .ok_or(EnvelopeError::CompositionLimitExceeded {
+                        actual: usize::MAX,
+                        maximum: policy.max_composition_nodes,
+                    })?;
 
             if nodes > policy.max_composition_nodes {
-                return Err(
-                    EnvelopeError::CompositionLimitExceeded {
-                        actual: nodes,
-                        maximum: policy.max_composition_nodes,
-                    },
-                );
+                return Err(EnvelopeError::CompositionLimitExceeded {
+                    actual: nodes,
+                    maximum: policy.max_composition_nodes,
+                });
             }
         }
 
@@ -1307,11 +1239,7 @@ impl CompositeEnvelope {
     }
 
     /// Evaluates all components and adds their weighted values.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -1353,10 +1281,7 @@ impl CompositeEnvelope {
     }
 
     /// Validates this composition.
-    pub fn validate(
-        &self,
-        policy: EnvelopeValidationPolicy,
-    ) -> EnvelopeResult<()> {
+    pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
         if self.components.is_empty() {
@@ -1366,12 +1291,10 @@ impl CompositeEnvelope {
         let nodes = self.node_count();
 
         if nodes > policy.max_composition_nodes {
-            return Err(
-                EnvelopeError::CompositionLimitExceeded {
-                    actual: nodes,
-                    maximum: policy.max_composition_nodes,
-                },
-            );
+            return Err(EnvelopeError::CompositionLimitExceeded {
+                actual: nodes,
+                maximum: policy.max_composition_nodes,
+            });
         }
 
         for component in &self.components {
@@ -1432,10 +1355,7 @@ impl Envelope {
     }
 
     /// Creates a linear envelope.
-    pub fn linear(
-        start: EnvelopeValue,
-        end: EnvelopeValue,
-    ) -> EnvelopeResult<Self> {
+    pub fn linear(start: EnvelopeValue, end: EnvelopeValue) -> EnvelopeResult<Self> {
         Ok(Self::Linear(LinearEnvelope::new(start, end)?))
     }
 
@@ -1446,9 +1366,7 @@ impl Envelope {
         center: Parameter,
     ) -> EnvelopeResult<Self> {
         Ok(Self::Gaussian(GaussianEnvelope::new(
-            amplitude,
-            sigma,
-            center,
+            amplitude, sigma, center,
         )?))
     }
 
@@ -1460,10 +1378,7 @@ impl Envelope {
         beta: Parameter,
     ) -> EnvelopeResult<Self> {
         Ok(Self::Drag(DragEnvelope::new(
-            amplitude,
-            sigma,
-            center,
-            beta,
+            amplitude, sigma, center, beta,
         )?))
     }
 
@@ -1473,37 +1388,21 @@ impl Envelope {
         phase: Parameter,
         cycles: Parameter,
     ) -> EnvelopeResult<Self> {
-        Ok(Self::Cosine(CosineEnvelope::new(
-            amplitude,
-            phase,
-            cycles,
-        )?))
+        Ok(Self::Cosine(CosineEnvelope::new(amplitude, phase, cycles)?))
     }
 
     /// Creates a sine envelope.
-    pub fn sine(
-        amplitude: Parameter,
-        phase: Parameter,
-        cycles: Parameter,
-    ) -> EnvelopeResult<Self> {
-        Ok(Self::Sine(SineEnvelope::new(
-            amplitude,
-            phase,
-            cycles,
-        )?))
+    pub fn sine(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
+        Ok(Self::Sine(SineEnvelope::new(amplitude, phase, cycles)?))
     }
 
     /// Creates an explicit sampled envelope.
-    pub fn sampled(
-        samples: Vec<EnvelopeValue>,
-    ) -> EnvelopeResult<Self> {
+    pub fn sampled(samples: Vec<EnvelopeValue>) -> EnvelopeResult<Self> {
         Ok(Self::Sampled(SampledEnvelope::new(samples)?))
     }
 
     /// Creates an additive composition.
-    pub fn composite(
-        components: Vec<EnvelopeComponent>,
-    ) -> EnvelopeResult<Self> {
+    pub fn composite(components: Vec<EnvelopeComponent>) -> EnvelopeResult<Self> {
         Ok(Self::Composite(CompositeEnvelope::new(components)?))
     }
 
@@ -1511,11 +1410,7 @@ impl Envelope {
     ///
     /// Sampled envelopes intentionally return an error here because this method
     /// must not silently invent an interpolation policy.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -1524,32 +1419,20 @@ impl Envelope {
 
             Self::Linear(envelope) => envelope.evaluate(t),
 
-            Self::Gaussian(envelope) => {
-                envelope.evaluate(t, resolver)
-            }
+            Self::Gaussian(envelope) => envelope.evaluate(t, resolver),
 
-            Self::Drag(envelope) => {
-                envelope.evaluate(t, resolver)
-            }
+            Self::Drag(envelope) => envelope.evaluate(t, resolver),
 
-            Self::Cosine(envelope) => {
-                envelope.evaluate(t, resolver)
-            }
+            Self::Cosine(envelope) => envelope.evaluate(t, resolver),
 
-            Self::Sine(envelope) => {
-                envelope.evaluate(t, resolver)
-            }
+            Self::Sine(envelope) => envelope.evaluate(t, resolver),
 
-            Self::Sampled(_) => {
-                Err(EnvelopeError::NumericalDomainError(
-                    "sampled envelopes require explicit sample-index access; \
+            Self::Sampled(_) => Err(EnvelopeError::NumericalDomainError(
+                "sampled envelopes require explicit sample-index access; \
                      interpolation must be an explicit downstream operation",
-                ))
-            }
+            )),
 
-            Self::Composite(envelope) => {
-                envelope.evaluate(t, resolver)
-            }
+            Self::Composite(envelope) => envelope.evaluate(t, resolver),
         }
     }
 
@@ -1574,9 +1457,7 @@ impl Envelope {
     /// Returns whether this envelope contains symbolic parameters.
     pub fn is_symbolic(&self) -> bool {
         match self {
-            Self::Constant(_) |
-            Self::Linear(_) |
-            Self::Sampled(_) => false,
+            Self::Constant(_) | Self::Linear(_) | Self::Sampled(_) => false,
 
             Self::Gaussian(envelope) => {
                 parameter_is_symbolic(&envelope.amplitude)
@@ -1606,11 +1487,7 @@ impl Envelope {
             Self::Composite(composite) => composite
                 .components()
                 .iter()
-                .any(|component| {
-                    parameter_is_symbolic_envelope(
-                        component.envelope.as_ref(),
-                    )
-                }),
+                .any(|component| parameter_is_symbolic_envelope(component.envelope.as_ref())),
         }
     }
 
@@ -1620,10 +1497,7 @@ impl Envelope {
     }
 
     /// Validates with an explicit resource policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: EnvelopeValidationPolicy,
-    ) -> EnvelopeResult<()> {
+    pub fn validate_with_policy(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
         match self {
@@ -1644,9 +1518,7 @@ impl Envelope {
 
             Self::Sampled(envelope) => envelope.validate(policy),
 
-            Self::Composite(envelope) => {
-                envelope.validate(policy)
-            }
+            Self::Composite(envelope) => envelope.validate(policy),
         }
     }
 }
@@ -1672,20 +1544,12 @@ impl EnvelopeMetadata {
     }
 
     /// Inserts metadata using the default policy.
-    pub fn insert<S1, S2>(
-        &mut self,
-        key: S1,
-        value: S2,
-    ) -> EnvelopeResult<Option<String>>
+    pub fn insert<S1, S2>(&mut self, key: S1, value: S2) -> EnvelopeResult<Option<String>>
     where
         S1: Into<String>,
         S2: Into<String>,
     {
-        self.insert_with_policy(
-            key,
-            value,
-            EnvelopeValidationPolicy::default(),
-        )
+        self.insert_with_policy(key, value, EnvelopeValidationPolicy::default())
     }
 
     /// Inserts metadata using an explicit policy.
@@ -1722,9 +1586,7 @@ impl EnvelopeMetadata {
             ));
         }
 
-        if !self.values.contains_key(&key)
-            && self.values.len() >= policy.max_metadata_fields
-        {
+        if !self.values.contains_key(&key) && self.values.len() >= policy.max_metadata_fields {
             return Err(EnvelopeError::InvalidMetadata(
                 "metadata field limit exceeded",
             ));
@@ -1758,10 +1620,7 @@ impl EnvelopeMetadata {
     }
 
     /// Validates metadata under a policy.
-    pub fn validate(
-        &self,
-        policy: EnvelopeValidationPolicy,
-    ) -> EnvelopeResult<()> {
+    pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
         if self.values.len() > policy.max_metadata_fields {
@@ -1815,10 +1674,7 @@ pub struct EnvelopeDefinition {
 
 impl EnvelopeDefinition {
     /// Creates an envelope definition.
-    pub fn new(
-        id: EnvelopeId,
-        envelope: Envelope,
-    ) -> EnvelopeResult<Self> {
+    pub fn new(id: EnvelopeId, envelope: Envelope) -> EnvelopeResult<Self> {
         envelope.validate()?;
 
         Ok(Self {
@@ -1845,21 +1701,14 @@ impl EnvelopeDefinition {
     }
 
     /// Validates the definition using an explicit policy.
-    pub fn validate(
-        &self,
-        policy: EnvelopeValidationPolicy,
-    ) -> EnvelopeResult<()> {
+    pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         self.envelope.validate_with_policy(policy)?;
         self.metadata.validate(policy)?;
         Ok(())
     }
 
     /// Evaluates the semantic envelope.
-    pub fn evaluate<F>(
-        &self,
-        t: f64,
-        resolver: &F,
-    ) -> EnvelopeResult<EnvelopeValue>
+    pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
     {
@@ -1871,10 +1720,7 @@ impl EnvelopeDefinition {
 // Helper functions
 // =============================================================================
 
-fn ensure_finite(
-    value: f64,
-    field: &'static str,
-) -> EnvelopeResult<()> {
+fn ensure_finite(value: f64, field: &'static str) -> EnvelopeResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1882,10 +1728,7 @@ fn ensure_finite(
     }
 }
 
-fn ensure_positive(
-    value: f64,
-    field: &'static str,
-) -> EnvelopeResult<()> {
+fn ensure_positive(value: f64, field: &'static str) -> EnvelopeResult<()> {
     ensure_finite(value, field)?;
 
     if value > 0.0 {
@@ -1905,20 +1748,13 @@ fn validate_coordinate(t: f64) -> EnvelopeResult<()> {
     }
 }
 
-fn validate_parameter(
-    parameter: &Parameter,
-) -> EnvelopeResult<()> {
+fn validate_parameter(parameter: &Parameter) -> EnvelopeResult<()> {
     parameter
         .validate()
-        .map_err(|_| EnvelopeError::InvalidParameter(
-            "invalid canonical quantum parameter",
-        ))
+        .map_err(|_| EnvelopeError::InvalidParameter("invalid canonical quantum parameter"))
 }
 
-fn bind_parameter<F>(
-    parameter: &Parameter,
-    resolver: &F,
-) -> EnvelopeResult<f64>
+fn bind_parameter<F>(parameter: &Parameter, resolver: &F) -> EnvelopeResult<f64>
 where
     F: Fn(&str) -> Option<f64>,
 {
@@ -1934,9 +1770,7 @@ where
             if let Some(name) = extract_parameter_name(&message) {
                 Err(EnvelopeError::UnboundParameter(name))
             } else {
-                Err(EnvelopeError::InvalidParameter(
-                    "parameter binding failed",
-                ))
+                Err(EnvelopeError::InvalidParameter("parameter binding failed"))
             }
         }
     }
@@ -1970,8 +1804,7 @@ mod tests {
     use super::*;
 
     fn constant(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("finite test parameter")
+        Parameter::constant(value).expect("finite test parameter")
     }
 
     #[test]
@@ -1980,49 +1813,36 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(EnvelopeError::NonFiniteValue {
-                field: "in_phase"
-            })
+            Err(EnvelopeError::NonFiniteValue { field: "in_phase" })
         ));
     }
 
     #[test]
     fn envelope_value_rejects_infinity() {
-        let result = EnvelopeValue::new(
-            f64::INFINITY,
-            0.0,
-        );
+        let result = EnvelopeValue::new(f64::INFINITY, 0.0);
 
         assert!(matches!(
             result,
-            Err(EnvelopeError::NonFiniteValue {
-                field: "in_phase"
-            })
+            Err(EnvelopeError::NonFiniteValue { field: "in_phase" })
         ));
     }
 
     #[test]
     fn constant_envelope_is_independent_of_coordinate() {
-        let envelope =
-            Envelope::constant_real(0.5).expect("valid envelope");
+        let envelope = Envelope::constant_real(0.5).expect("valid envelope");
 
         let resolver = |_name: &str| None;
 
-        let first = envelope
-            .evaluate(0.0, &resolver)
-            .expect("valid evaluation");
+        let first = envelope.evaluate(0.0, &resolver).expect("valid evaluation");
 
-        let last = envelope
-            .evaluate(1.0, &resolver)
-            .expect("valid evaluation");
+        let last = envelope.evaluate(1.0, &resolver).expect("valid evaluation");
 
         assert_eq!(first, last);
     }
 
     #[test]
     fn coordinate_must_be_normalized() {
-        let envelope =
-            Envelope::constant_real(1.0).expect("valid envelope");
+        let envelope = Envelope::constant_real(1.0).expect("valid envelope");
 
         let resolver = |_name: &str| None;
 
@@ -2039,25 +1859,17 @@ mod tests {
 
     #[test]
     fn linear_envelope_has_correct_endpoints() {
-        let start =
-            EnvelopeValue::real(0.0).expect("finite value");
+        let start = EnvelopeValue::real(0.0).expect("finite value");
 
-        let end =
-            EnvelopeValue::real(1.0).expect("finite value");
+        let end = EnvelopeValue::real(1.0).expect("finite value");
 
-        let envelope =
-            Envelope::linear(start, end)
-                .expect("valid linear envelope");
+        let envelope = Envelope::linear(start, end).expect("valid linear envelope");
 
         let resolver = |_name: &str| None;
 
-        let at_zero = envelope
-            .evaluate(0.0, &resolver)
-            .expect("evaluation");
+        let at_zero = envelope.evaluate(0.0, &resolver).expect("evaluation");
 
-        let at_one = envelope
-            .evaluate(1.0, &resolver)
-            .expect("evaluation");
+        let at_one = envelope.evaluate(1.0, &resolver).expect("evaluation");
 
         assert_eq!(at_zero.in_phase(), 0.0);
         assert_eq!(at_one.in_phase(), 1.0);
@@ -2065,25 +1877,13 @@ mod tests {
 
     #[test]
     fn gaussian_accepts_symbolic_parameters() {
-        let amplitude =
-            Parameter::symbol("amplitude")
-                .expect("valid symbol");
+        let amplitude = Parameter::symbol("amplitude").expect("valid symbol");
 
-        let sigma =
-            Parameter::symbol("sigma")
-                .expect("valid symbol");
+        let sigma = Parameter::symbol("sigma").expect("valid symbol");
 
-        let center =
-            Parameter::symbol("center")
-                .expect("valid symbol");
+        let center = Parameter::symbol("center").expect("valid symbol");
 
-        let envelope =
-            GaussianEnvelope::new(
-                amplitude,
-                sigma,
-                center,
-            )
-            .expect("valid gaussian");
+        let envelope = GaussianEnvelope::new(amplitude, sigma, center).expect("valid gaussian");
 
         assert!(envelope.amplitude.is_symbolic());
         assert!(envelope.sigma.is_symbolic());
@@ -2092,17 +1892,11 @@ mod tests {
 
     #[test]
     fn gaussian_rejects_zero_sigma() {
-        let result = GaussianEnvelope::new(
-            constant(1.0),
-            constant(0.0),
-            constant(0.5),
-        );
+        let result = GaussianEnvelope::new(constant(1.0), constant(0.0), constant(0.5));
 
         assert!(matches!(
             result,
-            Err(EnvelopeError::NonPositiveParameter {
-                field: "sigma"
-            })
+            Err(EnvelopeError::NonPositiveParameter { field: "sigma" })
         ));
     }
 
@@ -2122,9 +1916,7 @@ mod tests {
             _ => None,
         };
 
-        let value = envelope
-            .evaluate(0.5, &resolver)
-            .expect("bound gaussian");
+        let value = envelope.evaluate(0.5, &resolver).expect("bound gaussian");
 
         assert!(value.in_phase().is_finite());
         assert_eq!(value.quadrature(), 0.0);
@@ -2149,13 +1941,9 @@ mod tests {
 
     #[test]
     fn drag_produces_iq_value() {
-        let envelope = DragEnvelope::new(
-            constant(1.0),
-            constant(0.1),
-            constant(0.5),
-            constant(0.2),
-        )
-        .expect("valid drag");
+        let envelope =
+            DragEnvelope::new(constant(1.0), constant(0.1), constant(0.5), constant(0.2))
+                .expect("valid drag");
 
         let resolver = |_name: &str| None;
 
@@ -2175,25 +1963,19 @@ mod tests {
             EnvelopeValue::real(0.3).expect("sample"),
         ];
 
-        let envelope =
-            SampledEnvelope::new(samples.clone())
-                .expect("valid samples");
+        let envelope = SampledEnvelope::new(samples.clone()).expect("valid samples");
 
         assert_eq!(envelope.samples(), samples.as_slice());
-        assert_eq!(
-            envelope.sample(1).expect("sample").in_phase(),
-            0.2
-        );
+        assert_eq!(envelope.sample(1).expect("sample").in_phase(), 0.2);
     }
 
     #[test]
     fn sampled_envelope_does_not_implicitly_interpolate() {
-        let envelope =
-            Envelope::sampled(vec![
-                EnvelopeValue::real(0.0).expect("sample"),
-                EnvelopeValue::real(1.0).expect("sample"),
-            ])
-            .expect("valid sampled envelope");
+        let envelope = Envelope::sampled(vec![
+            EnvelopeValue::real(0.0).expect("sample"),
+            EnvelopeValue::real(1.0).expect("sample"),
+        ])
+        .expect("valid sampled envelope");
 
         let resolver = |_name: &str| None;
 
@@ -2205,50 +1987,35 @@ mod tests {
 
     #[test]
     fn composition_adds_components() {
-        let first =
-            Envelope::constant_real(0.25)
-                .expect("constant");
+        let first = Envelope::constant_real(0.25).expect("constant");
 
-        let second =
-            Envelope::constant_real(0.75)
-                .expect("constant");
+        let second = Envelope::constant_real(0.75).expect("constant");
 
-        let composite =
-            Envelope::composite(vec![
-                EnvelopeComponent::new(first, 1.0)
-                    .expect("component"),
-                EnvelopeComponent::new(second, 1.0)
-                    .expect("component"),
-            ])
-            .expect("composite");
+        let composite = Envelope::composite(vec![
+            EnvelopeComponent::new(first, 1.0).expect("component"),
+            EnvelopeComponent::new(second, 1.0).expect("component"),
+        ])
+        .expect("composite");
 
         let resolver = |_name: &str| None;
 
-        let result = composite
-            .evaluate(0.5, &resolver)
-            .expect("evaluation");
+        let result = composite.evaluate(0.5, &resolver).expect("evaluation");
 
         assert!((result.in_phase() - 1.0).abs() < f64::EPSILON);
     }
 
     #[test]
     fn composition_weight_is_not_implicitly_normalized() {
-        let envelope =
-            Envelope::constant_real(1.0)
-                .expect("constant");
+        let envelope = Envelope::constant_real(1.0).expect("constant");
 
-        let composite =
-            Envelope::composite(vec![
-                EnvelopeComponent::new(envelope, 2.0)
-                    .expect("component"),
-            ])
-            .expect("composite");
+        let composite = Envelope::composite(vec![
+            EnvelopeComponent::new(envelope, 2.0).expect("component")
+        ])
+        .expect("composite");
 
         let resolver = |_name: &str| None;
 
-        let result = composite
-            .evaluate(0.5, &resolver)
-            .expect("evaluation");
+        let result = composite.evaluate(0.5, &resolver).expect("evaluation");
 
         assert_eq!(result.in_phase(), 2.0);
     }
@@ -2257,24 +2024,13 @@ mod tests {
     fn metadata_is_deterministic() {
         let mut metadata = EnvelopeMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("metadata");
+        metadata.insert("z", "last").expect("metadata");
 
-        metadata
-            .insert("a", "first")
-            .expect("metadata");
+        metadata.insert("a", "first").expect("metadata");
 
-        let keys = metadata
-            .fields()
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
+        let keys = metadata.fields().keys().cloned().collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec!["a".to_owned(), "z".to_owned()]
-        );
+        assert_eq!(keys, vec!["a".to_owned(), "z".to_owned()]);
     }
 
     #[test]
@@ -2289,16 +2045,9 @@ mod tests {
 
     #[test]
     fn definition_validates() {
-        let envelope =
-            Envelope::constant_real(0.3)
-                .expect("constant");
+        let envelope = Envelope::constant_real(0.3).expect("constant");
 
-        let definition =
-            EnvelopeDefinition::new(
-                EnvelopeId::new(7),
-                envelope,
-            )
-            .expect("definition");
+        let definition = EnvelopeDefinition::new(EnvelopeId::new(7), envelope).expect("definition");
 
         definition
             .validate(EnvelopeValidationPolicy::default())
@@ -2307,56 +2056,39 @@ mod tests {
 
     #[test]
     fn symbolic_status_is_preserved() {
-        let envelope =
-            Envelope::gaussian(
-                Parameter::symbol("a")
-                    .expect("symbol"),
-                constant(0.1),
-                constant(0.5),
-            )
-            .expect("gaussian");
+        let envelope = Envelope::gaussian(
+            Parameter::symbol("a").expect("symbol"),
+            constant(0.1),
+            constant(0.5),
+        )
+        .expect("gaussian");
 
         assert!(envelope.is_symbolic());
     }
 
     #[test]
     fn node_count_is_finite_and_structural() {
-        let first =
-            Envelope::constant_real(1.0)
-                .expect("constant");
+        let first = Envelope::constant_real(1.0).expect("constant");
 
-        let second =
-            Envelope::constant_real(2.0)
-                .expect("constant");
+        let second = Envelope::constant_real(2.0).expect("constant");
 
-        let composite =
-            Envelope::composite(vec![
-                EnvelopeComponent::new(first, 1.0)
-                    .expect("component"),
-                EnvelopeComponent::new(second, 1.0)
-                    .expect("component"),
-            ])
-            .expect("composite");
+        let composite = Envelope::composite(vec![
+            EnvelopeComponent::new(first, 1.0).expect("component"),
+            EnvelopeComponent::new(second, 1.0).expect("component"),
+        ])
+        .expect("composite");
 
         assert_eq!(composite.node_count(), 3);
     }
 
     #[test]
     fn policy_can_be_smaller_than_default() {
-        let policy = EnvelopeValidationPolicy::new(
-            1,
-            8,
-            8,
-            32,
-            64,
-        );
+        let policy = EnvelopeValidationPolicy::new(1, 8, 8, 32, 64);
 
         let result = SampledEnvelope::new_with_policy(
             vec![
-                EnvelopeValue::real(0.0)
-                    .expect("sample"),
-                EnvelopeValue::real(1.0)
-                    .expect("sample"),
+                EnvelopeValue::real(0.0).expect("sample"),
+                EnvelopeValue::real(1.0).expect("sample"),
             ],
             policy,
         );

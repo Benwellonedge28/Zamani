@@ -597,24 +597,29 @@
 // =============================================================================
 
 /// Stable routing identifiers, vocabulary and routing-level value types.
+#[cfg(feature = "full")]
 pub mod types;
 
 /// Canonical routing errors and diagnostics.
 pub mod errors;
 
 /// Physical connectivity and gate-aware topology representation.
+#[cfg(feature = "full")]
 pub mod topology;
 
 /// Authoritative logical-to-physical mapping.
+#[cfg(feature = "full")]
 pub mod mapping;
 
 /// Routing objectives and cost models.
+#[cfg(feature = "full")]
 pub mod cost;
 
 /// Routing configuration and policy.
 pub mod config;
 
 /// Successful routing results, metrics and reproducibility metadata.
+#[cfg(feature = "full")]
 pub mod result;
 
 // =============================================================================
@@ -622,12 +627,15 @@ pub mod result;
 // =============================================================================
 
 /// Graph/path-finding primitives.
+#[cfg(feature = "full")]
 pub mod path;
 
 /// Routing candidate generation.
+#[cfg(feature = "full")]
 pub mod candidates;
 
 /// Initial logical-to-physical layout selection.
+#[cfg(feature = "full")]
 pub mod layout;
 
 // =============================================================================
@@ -639,6 +647,7 @@ pub mod layout;
 /// This child module is authoritative for concrete algorithm declarations.
 /// New algorithms added inside `algorithms/` should be wired through
 /// `algorithms/mod.rs`, not through this root module.
+#[cfg(feature = "full")]
 pub mod algorithms;
 
 // =============================================================================
@@ -646,6 +655,7 @@ pub mod algorithms;
 // =============================================================================
 //
 /// Semantic physical movement primitives.
+#[cfg(feature = "full")]
 pub mod moves;
 
 // =============================================================================
@@ -653,15 +663,19 @@ pub mod moves;
 // =============================================================================
 
 /// Routing/path/search caching infrastructure.
+#[cfg(feature = "full")]
 pub mod cache;
 
 /// Parallel routing trials and parallel search infrastructure.
+#[cfg(feature = "full")]
 pub mod parallel;
 
 /// Distributed and modular quantum routing support.
+#[cfg(feature = "full")]
 pub mod distributed;
 
 /// Explicit extension/plugin contracts for routing.
+#[cfg(feature = "full")]
 pub mod plugins;
 
 // =============================================================================
@@ -669,9 +683,11 @@ pub mod plugins;
 // =============================================================================
 
 /// High-level routing engine and algorithm orchestration.
+#[cfg(feature = "full")]
 pub mod router;
 
 /// Independent routing-result verification.
+#[cfg(feature = "full")]
 pub mod verification;
 
 // =============================================================================
@@ -682,6 +698,7 @@ pub mod verification;
 ///
 /// This is intentionally the only routing child that is permitted to depend
 /// directly on compiler IR implementation details.
+#[cfg(feature = "full")]
 pub mod transpiler;
 
 // =============================================================================
@@ -703,24 +720,31 @@ pub use config::RoutingConfig;
 pub use errors::RoutingError;
 
 /// Authoritative logical/physical mapping.
+#[cfg(feature = "full")]
 pub use mapping::QubitMapping;
 
 /// Canonical routing result.
+#[cfg(feature = "full")]
 pub use result::RoutingResult;
 
 /// Physical routing topology.
+#[cfg(feature = "full")]
 pub use topology::Topology;
 
 /// Stable logical-qubit identifier.
+#[cfg(feature = "full")]
 pub use types::LogicalQubitId;
 
 /// Stable physical-qubit identifier.
+#[cfg(feature = "full")]
 pub use types::PhysicalQubitId;
 
 /// Stable routing input contract.
+#[cfg(feature = "full")]
 pub use types::RoutingInput;
 
 /// Stable routing operation contract.
+#[cfg(feature = "full")]
 pub use types::RoutingOperation;
 
 // =============================================================================
@@ -746,7 +770,7 @@ pub use types::RoutingOperation;
 // Compile-time architectural checks
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod namespace_tests {
     use super::*;
 
@@ -797,50 +821,50 @@ mod namespace_tests {
 // The test files themselves are intentionally kept independent from this
 // namespace implementation. They consume the public routing contracts.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/basic.rs"]
 mod routing_test_basic;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/directed.rs"]
 mod routing_test_directed;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/end_to_end.rs"]
 mod routing_test_end_to_end;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/lookahead.rs"]
 mod routing_test_lookahead;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/mapping.rs"]
 mod routing_test_mapping;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/multi_qubit.rs"]
 mod routing_test_multi_qubit;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/noise_aware.rs"]
 mod routing_test_noise_aware;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/sabre.rs"]
 mod routing_test_sabre;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/shortest_path.rs"]
 mod routing_test_shortest_path;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/topology.rs"]
 mod routing_test_topology;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/transactional.rs"]
 mod routing_test_transactional;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 #[path = "tests/verification.rs"]
 mod routing_test_verification;

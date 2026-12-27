@@ -455,10 +455,14 @@
 // Child modules
 // =============================================================================
 
+#[cfg(feature = "full")]
 pub mod operation;
 
+#[cfg(feature = "full")]
 pub mod critical_path;
+#[cfg(feature = "full")]
 pub mod dependency;
+#[cfg(feature = "full")]
 pub mod graph;
 
 // =============================================================================
@@ -471,15 +475,16 @@ pub mod graph;
 // not shadowed or recreated here.
 
 // Operation model.
+#[cfg(feature = "full")]
 pub use operation::{
     ClassicalDependencyId, OperandRole, OperationClass, OperationMetadata, OperationProvenance,
     QubitOperand, SchedulingOperation,
 };
 
 // Dependency model.
+#[cfg(feature = "full")]
 pub use dependency::{
-    Dependency, DependencyAnalysis, DependencyAnalyzer, DependencyError, DependencyKind,
-    DependencyRef,
+    Dependency, DependencyAnalysis, DependencyError, DependencyKind, DependencyRef,
 };
 
 // Graph model.
@@ -493,6 +498,7 @@ pub use graph::{DependencyGraph, DependencyGraphError, DependencyGraphResult};
 //
 // `OperationCriticalPathInfo` is part of the current implementation's public
 // analysis vocabulary.
+#[cfg(feature = "full")]
 pub use critical_path::OperationCriticalPathInfo;
 
 // =============================================================================

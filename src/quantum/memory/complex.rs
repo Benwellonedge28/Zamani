@@ -364,6 +364,10 @@ pub trait ComplexScalar:
     fn i() -> Self;
 
     /// Constructs a complex value after validating finiteness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the arguments are invalid.
     fn try_new(real: Self::Real, imaginary: Self::Real) -> Result<Self, ComplexError>;
 
     /// Constructs a complex value without a runtime fallibility boundary.
@@ -383,6 +387,7 @@ pub trait ComplexScalar:
     fn imaginary(self) -> Self::Real;
 
     /// Returns the complex conjugate.
+    #[must_use]
     fn conjugate(self) -> Self;
 
     /// Returns the squared magnitude.
@@ -404,12 +409,24 @@ pub trait ComplexScalar:
     fn is_zero(self) -> bool;
 
     /// Checked reciprocal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     fn checked_recip(self) -> Result<Self, ComplexError>;
 
     /// Checked division.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     fn checked_div(self, rhs: Self) -> Result<Self, ComplexError>;
 
     /// Checked normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     fn checked_normalize(self) -> Result<Self, ComplexError>;
 
     /// Returns true when two values are approximately equal under the supplied
@@ -417,12 +434,21 @@ pub trait ComplexScalar:
     fn approx_eq(self, other: Self, abs_tolerance: Self::Real, rel_tolerance: Self::Real) -> bool;
 
     /// Creates a complex number from polar coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the conversion fails.
     fn try_from_polar(radius: Self::Real, angle: Self::Real) -> Result<Self, ComplexError>;
 
     /// Returns the real scalar corresponding to the supplied value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input is invalid.
     fn from_real(value: Self::Real) -> Result<Self, ComplexError>;
 
     /// Returns a zero-initialized complex value.
+    #[must_use]
     fn default_zero() -> Self {
         Self::zero()
     }
@@ -447,6 +473,10 @@ pub struct Complex32 {
 
 impl Complex32 {
     /// Creates a validated single-precision complex number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the arguments are invalid.
     pub fn try_new(real: f32, imaginary: f32) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_new(real, imaginary)
     }
@@ -456,6 +486,7 @@ impl Complex32 {
     /// # Panics
     ///
     /// Panics if either component is non-finite.
+    #[must_use]
     pub fn new(real: f32, imaginary: f32) -> Self {
         <Self as ComplexScalar>::new(real, imaginary)
     }
@@ -479,16 +510,19 @@ impl Complex32 {
     };
 
     /// Returns the real component.
+    #[must_use]
     pub const fn real(self) -> f32 {
         self.real
     }
 
     /// Returns the imaginary component.
+    #[must_use]
     pub const fn imaginary(self) -> f32 {
         self.imaginary
     }
 
     /// Returns the conjugate.
+    #[must_use]
     pub const fn conjugate(self) -> Self {
         Self {
             real: self.real,
@@ -497,67 +531,91 @@ impl Complex32 {
     }
 
     /// Returns squared magnitude.
+    #[must_use]
     pub fn norm_squared(self) -> f32 {
         self.real
             .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
+    #[must_use]
     pub fn magnitude(self) -> f32 {
         self.norm_squared().sqrt()
     }
 
     /// Returns phase in radians.
+    #[must_use]
     pub fn phase(self) -> f32 {
         self.imaginary.atan2(self.real)
     }
 
     /// Returns whether all components are finite.
-    pub fn is_finite(self) -> bool {
+    #[must_use]
+    pub const fn is_finite(self) -> bool {
         self.real.is_finite() && self.imaginary.is_finite()
     }
 
     /// Returns whether either component is NaN.
-    pub fn is_nan(self) -> bool {
+    #[must_use]
+    pub const fn is_nan(self) -> bool {
         self.real.is_nan() || self.imaginary.is_nan()
     }
 
     /// Returns whether the complex value is exactly zero.
+    #[must_use]
     pub fn is_zero(self) -> bool {
         self.real == 0.0 && self.imaginary == 0.0
     }
 
     /// Checked reciprocal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_recip(self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_recip(self)
     }
 
     /// Checked division.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_div(self, rhs: Self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_div(self, rhs)
     }
 
     /// Checked normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_normalize(self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_normalize(self)
     }
 
     /// Approximate equality.
+    #[must_use]
     pub fn approx_eq(self, other: Self, abs_tolerance: f32, rel_tolerance: f32) -> bool {
         <Self as ComplexScalar>::approx_eq(self, other, abs_tolerance, rel_tolerance)
     }
 
     /// Constructs a value from polar coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the conversion fails.
     pub fn try_from_polar(radius: f32, angle: f32) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_from_polar(radius, angle)
     }
 
     /// Converts this value to double precision without loss of the represented
     /// `f32` value.
+    #[must_use]
     pub fn to_complex64(self) -> Complex64 {
         Complex64 {
-            real: self.real as f64,
-            imaginary: self.imaginary as f64,
+            real: f64::from(self.real),
+            imaginary: f64::from(self.imaginary),
         }
     }
 }
@@ -587,6 +645,10 @@ pub struct Complex64 {
 
 impl Complex64 {
     /// Creates a validated double-precision complex number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the arguments are invalid.
     pub fn try_new(real: f64, imaginary: f64) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_new(real, imaginary)
     }
@@ -596,6 +658,7 @@ impl Complex64 {
     /// # Panics
     ///
     /// Panics if either component is non-finite.
+    #[must_use]
     pub fn new(real: f64, imaginary: f64) -> Self {
         <Self as ComplexScalar>::new(real, imaginary)
     }
@@ -619,16 +682,19 @@ impl Complex64 {
     };
 
     /// Returns the real component.
+    #[must_use]
     pub const fn real(self) -> f64 {
         self.real
     }
 
     /// Returns the imaginary component.
+    #[must_use]
     pub const fn imaginary(self) -> f64 {
         self.imaginary
     }
 
     /// Returns the conjugate.
+    #[must_use]
     pub const fn conjugate(self) -> Self {
         Self {
             real: self.real,
@@ -637,63 +703,94 @@ impl Complex64 {
     }
 
     /// Returns squared magnitude.
+    #[must_use]
     pub fn norm_squared(self) -> f64 {
         self.real
             .mul_add(self.real, self.imaginary * self.imaginary)
     }
 
     /// Returns magnitude.
+    #[must_use]
     pub fn magnitude(self) -> f64 {
         self.norm_squared().sqrt()
     }
 
     /// Returns phase in radians.
+    #[must_use]
     pub fn phase(self) -> f64 {
         self.imaginary.atan2(self.real)
     }
 
     /// Returns whether all components are finite.
-    pub fn is_finite(self) -> bool {
+    #[must_use]
+    pub const fn is_finite(self) -> bool {
         self.real.is_finite() && self.imaginary.is_finite()
     }
 
     /// Returns whether either component is NaN.
-    pub fn is_nan(self) -> bool {
+    #[must_use]
+    pub const fn is_nan(self) -> bool {
         self.real.is_nan() || self.imaginary.is_nan()
     }
 
     /// Returns whether the complex value is exactly zero.
+    #[must_use]
     pub fn is_zero(self) -> bool {
         self.real == 0.0 && self.imaginary == 0.0
     }
 
     /// Checked reciprocal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_recip(self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_recip(self)
     }
 
     /// Checked division.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_div(self, rhs: Self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_div(self, rhs)
     }
 
     /// Checked normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the input violates this function's preconditions.
     pub fn checked_normalize(self) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::checked_normalize(self)
     }
 
     /// Approximate equality.
+    #[must_use]
     pub fn approx_eq(self, other: Self, abs_tolerance: f64, rel_tolerance: f64) -> bool {
         <Self as ComplexScalar>::approx_eq(self, other, abs_tolerance, rel_tolerance)
     }
 
     /// Constructs a value from polar coordinates.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] when the conversion fails.
     pub fn try_from_polar(radius: f64, angle: f64) -> Result<Self, ComplexError> {
         <Self as ComplexScalar>::try_from_polar(radius, angle)
     }
 
     /// Converts this value to single precision after explicit validation.
-    pub fn try_to_complex32(self) -> Result<Complex32, ComplexError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ComplexError`] in these cases: at least one component was NaN or infinite; a finite source value cannot be represented by the destination precision without becoming non-finite.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub const fn try_to_complex32(self) -> Result<Complex32, ComplexError> {
         if !self.is_finite() {
             return Err(ComplexError::NonFinite);
         }
@@ -723,6 +820,10 @@ impl fmt::Display for Complex64 {
 // Shared implementation helpers
 // =============================================================================
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn approx_scalar_f32(lhs: f32, rhs: f32, abs_tolerance: f32, rel_tolerance: f32) -> bool {
     if !abs_tolerance.is_finite()
         || !rel_tolerance.is_finite()
@@ -747,6 +848,10 @@ fn approx_scalar_f32(lhs: f32, rhs: f32, abs_tolerance: f32, rel_tolerance: f32)
     difference <= rel_tolerance * scale
 }
 
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn approx_scalar_f64(lhs: f64, rhs: f64, abs_tolerance: f64, rel_tolerance: f64) -> bool {
     if !abs_tolerance.is_finite()
         || !rel_tolerance.is_finite()
@@ -878,9 +983,9 @@ impl ComplexScalar for Complex32 {
             return Err(ComplexError::DivisionByZero);
         }
 
-        let numerator_real = self.real * rhs.real + self.imaginary * rhs.imaginary;
+        let numerator_real = self.imaginary.mul_add(rhs.imaginary, self.real * rhs.real);
 
-        let numerator_imaginary = self.imaginary * rhs.real - self.real * rhs.imaginary;
+        let numerator_imaginary = self.real.mul_add(-rhs.imaginary, self.imaginary * rhs.real);
 
         let result = Self {
             real: numerator_real / denominator,
@@ -1060,9 +1165,9 @@ impl ComplexScalar for Complex64 {
             return Err(ComplexError::DivisionByZero);
         }
 
-        let numerator_real = self.real * rhs.real + self.imaginary * rhs.imaginary;
+        let numerator_real = self.imaginary.mul_add(rhs.imaginary, self.real * rhs.real);
 
-        let numerator_imaginary = self.imaginary * rhs.real - self.real * rhs.imaginary;
+        let numerator_imaginary = self.real.mul_add(-rhs.imaginary, self.imaginary * rhs.real);
 
         let result = Self {
             real: numerator_real / denominator,
@@ -1180,8 +1285,8 @@ impl Mul for Complex32 {
 
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
-            real: self.real * rhs.real - self.imaginary * rhs.imaginary,
-            imaginary: self.real * rhs.imaginary + self.imaginary * rhs.real,
+            real: self.imaginary.mul_add(-rhs.imaginary, self.real * rhs.real),
+            imaginary: self.imaginary.mul_add(rhs.real, self.real * rhs.imaginary),
         }
     }
 }
@@ -1199,8 +1304,8 @@ impl Div for Complex32 {
         let denominator = rhs.norm_squared();
 
         Self {
-            real: (self.real * rhs.real + self.imaginary * rhs.imaginary) / denominator,
-            imaginary: (self.imaginary * rhs.real - self.real * rhs.imaginary) / denominator,
+            real: self.imaginary.mul_add(rhs.imaginary, self.real * rhs.real) / denominator,
+            imaginary: self.real.mul_add(-rhs.imaginary, self.imaginary * rhs.real) / denominator,
         }
     }
 }
@@ -1263,8 +1368,8 @@ impl Mul for Complex64 {
 
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
-            real: self.real * rhs.real - self.imaginary * rhs.imaginary,
-            imaginary: self.real * rhs.imaginary + self.imaginary * rhs.real,
+            real: self.imaginary.mul_add(-rhs.imaginary, self.real * rhs.real),
+            imaginary: self.imaginary.mul_add(rhs.real, self.real * rhs.imaginary),
         }
     }
 }
@@ -1282,8 +1387,8 @@ impl Div for Complex64 {
         let denominator = rhs.norm_squared();
 
         Self {
-            real: (self.real * rhs.real + self.imaginary * rhs.imaginary) / denominator,
-            imaginary: (self.imaginary * rhs.real - self.real * rhs.imaginary) / denominator,
+            real: self.imaginary.mul_add(rhs.imaginary, self.real * rhs.real) / denominator,
+            imaginary: self.real.mul_add(-rhs.imaginary, self.imaginary * rhs.real) / denominator,
         }
     }
 }
@@ -1391,8 +1496,8 @@ impl Sum for Complex32 {
     }
 }
 
-impl<'a> Sum<&'a Complex32> for Complex32 {
-    fn sum<I: Iterator<Item = &'a Complex32>>(iter: I) -> Self {
+impl<'a> Sum<&'a Self> for Complex32 {
+    fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.fold(Self::ZERO, |accumulator, value| accumulator + *value)
     }
 }
@@ -1403,8 +1508,8 @@ impl Product for Complex32 {
     }
 }
 
-impl<'a> Product<&'a Complex32> for Complex32 {
-    fn product<I: Iterator<Item = &'a Complex32>>(iter: I) -> Self {
+impl<'a> Product<&'a Self> for Complex32 {
+    fn product<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.fold(Self::ONE, |accumulator, value| accumulator * *value)
     }
 }
@@ -1415,8 +1520,8 @@ impl Sum for Complex64 {
     }
 }
 
-impl<'a> Sum<&'a Complex64> for Complex64 {
-    fn sum<I: Iterator<Item = &'a Complex64>>(iter: I) -> Self {
+impl<'a> Sum<&'a Self> for Complex64 {
+    fn sum<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.fold(Self::ZERO, |accumulator, value| accumulator + *value)
     }
 }
@@ -1427,8 +1532,8 @@ impl Product for Complex64 {
     }
 }
 
-impl<'a> Product<&'a Complex64> for Complex64 {
-    fn product<I: Iterator<Item = &'a Complex64>>(iter: I) -> Self {
+impl<'a> Product<&'a Self> for Complex64 {
+    fn product<I: Iterator<Item = &'a Self>>(iter: I) -> Self {
         iter.fold(Self::ONE, |accumulator, value| accumulator * *value)
     }
 }
@@ -1500,6 +1605,10 @@ impl TryFrom<[f64; 2]> for Complex64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

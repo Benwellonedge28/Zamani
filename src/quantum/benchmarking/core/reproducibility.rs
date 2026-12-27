@@ -152,6 +152,7 @@ impl Fingerprint {
     /// This is primarily useful for deserialization or trusted internal
     /// boundaries. Callers performing hashing should normally use
     /// [`Fingerprint::from_bytes`] or one of the domain-specific constructors.
+    #[must_use]
     pub const fn from_array(bytes: [u8; FINGERPRINT_BYTES]) -> Self {
         Self(bytes)
     }
@@ -160,6 +161,7 @@ impl Fingerprint {
     ///
     /// This function performs no canonicalization. The caller owns the
     /// canonical serialization contract.
+    #[must_use]
     pub fn from_bytes(bytes: &[u8]) -> Self {
         let digest = Sha256::digest(bytes);
 
@@ -173,6 +175,7 @@ impl Fingerprint {
     ///
     /// Domain separation prevents identical payloads used for different
     /// semantic purposes from accidentally sharing the same identity space.
+    #[must_use]
     pub fn from_domain_and_bytes(domain: &[u8], bytes: &[u8]) -> Self {
         let mut hasher = Sha256::new();
 
@@ -191,6 +194,7 @@ impl Fingerprint {
     }
 
     /// Returns the raw 32-byte digest.
+    #[must_use]
     pub const fn as_bytes(&self) -> &[u8; FINGERPRINT_BYTES] {
         &self.0
     }
@@ -198,6 +202,7 @@ impl Fingerprint {
     /// Returns a lowercase hexadecimal representation.
     ///
     /// The representation is always exactly 64 ASCII characters.
+    #[must_use]
     pub fn hex(&self) -> String {
         let mut output = String::with_capacity(FINGERPRINT_HEX_LENGTH);
 
@@ -214,6 +219,7 @@ impl Fingerprint {
     /// Returns `true` when this fingerprint is all zeroes.
     ///
     /// This is useful for validating optional/uninitialized external data.
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         self.0.iter().all(|byte| *byte == 0)
     }
@@ -227,9 +233,7 @@ impl Default for Fingerprint {
 
 impl fmt::Debug for Fingerprint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_tuple("Fingerprint")
-            .field(&self.hex())
-            .finish()
+        f.debug_tuple("Fingerprint").field(&self.hex()).finish()
     }
 }
 
@@ -266,10 +270,7 @@ pub struct GeneratorDescriptor {
 
 impl GeneratorDescriptor {
     /// Creates a generator descriptor.
-    pub fn new(
-        id: impl Into<String>,
-        version: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: impl Into<String>, version: impl Into<String>) -> Self {
         Self {
             id: id.into(),
             version: version.into(),
@@ -278,15 +279,17 @@ impl GeneratorDescriptor {
     }
 
     /// Adds an explicit RNG algorithm identifier.
-    pub fn with_rng_algorithm(
-        mut self,
-        algorithm: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_rng_algorithm(mut self, algorithm: impl Into<String>) -> Self {
         self.rng_algorithm = Some(algorithm.into());
         self
     }
 
     /// Validates the descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ReproducibilityError> {
         validate_identifier("generator id", &self.id)?;
         validate_identifier("generator version", &self.version)?;
@@ -299,6 +302,7 @@ impl GeneratorDescriptor {
     }
 
     /// Returns the stable fingerprint of the generator descriptor.
+    #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let mut bytes = Vec::new();
 
@@ -326,11 +330,13 @@ pub struct BenchmarkSeed(u64);
 
 impl BenchmarkSeed {
     /// Creates a benchmark seed.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric seed.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -358,6 +364,10 @@ impl ExperimentIdentity {
     /// Creates an experiment identity from its canonical components.
     ///
     /// The caller must supply canonical bytes for the benchmark definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityError`] when `validate_identifier` or `validate` fails.
     pub fn from_canonical_bytes(
         benchmark_id: &str,
         benchmark_version: &str,
@@ -371,10 +381,7 @@ impl ExperimentIdentity {
 
         let mut bytes = Vec::new();
 
-        append_u16(
-            &mut bytes,
-            REPRODUCIBILITY_SCHEMA_VERSION,
-        );
+        append_u16(&mut bytes, REPRODUCIBILITY_SCHEMA_VERSION);
         append_string(&mut bytes, benchmark_id);
         append_string(&mut bytes, benchmark_version);
 
@@ -383,19 +390,18 @@ impl ExperimentIdentity {
         bytes.extend_from_slice(configuration.as_bytes());
 
         Ok(Self {
-            fingerprint: Fingerprint::from_domain_and_bytes(
-                EXPERIMENT_DOMAIN,
-                &bytes,
-            ),
+            fingerprint: Fingerprint::from_domain_and_bytes(EXPERIMENT_DOMAIN, &bytes),
         })
     }
 
     /// Returns the underlying fingerprint.
+    #[must_use]
     pub const fn fingerprint(&self) -> Fingerprint {
         self.fingerprint
     }
 
     /// Returns the canonical hexadecimal identity.
+    #[must_use]
     pub fn hex(&self) -> String {
         self.fingerprint.hex()
     }
@@ -416,6 +422,7 @@ pub struct ConfigurationFingerprint(Fingerprint);
 
 impl ConfigurationFingerprint {
     /// Computes a configuration fingerprint from canonical bytes.
+    #[must_use]
     pub fn from_canonical_bytes(bytes: &[u8]) -> Self {
         Self(Fingerprint::from_domain_and_bytes(
             CONFIGURATION_DOMAIN,
@@ -424,11 +431,13 @@ impl ConfigurationFingerprint {
     }
 
     /// Returns the underlying fingerprint.
+    #[must_use]
     pub const fn fingerprint(self) -> Fingerprint {
         self.0
     }
 
     /// Returns the hexadecimal representation.
+    #[must_use]
     pub fn hex(self) -> String {
         self.0.hex()
     }
@@ -444,19 +453,19 @@ pub struct CircuitFingerprint(Fingerprint);
 
 impl CircuitFingerprint {
     /// Computes a circuit fingerprint from canonical circuit bytes.
+    #[must_use]
     pub fn from_canonical_bytes(bytes: &[u8]) -> Self {
-        Self(Fingerprint::from_domain_and_bytes(
-            CIRCUIT_DOMAIN,
-            bytes,
-        ))
+        Self(Fingerprint::from_domain_and_bytes(CIRCUIT_DOMAIN, bytes))
     }
 
     /// Returns the underlying fingerprint.
+    #[must_use]
     pub const fn fingerprint(self) -> Fingerprint {
         self.0
     }
 
     /// Returns the hexadecimal representation.
+    #[must_use]
     pub fn hex(self) -> String {
         self.0.hex()
     }
@@ -472,19 +481,19 @@ pub struct ResultFingerprint(Fingerprint);
 
 impl ResultFingerprint {
     /// Computes a result fingerprint from canonical result bytes.
+    #[must_use]
     pub fn from_canonical_bytes(bytes: &[u8]) -> Self {
-        Self(Fingerprint::from_domain_and_bytes(
-            RESULT_DOMAIN,
-            bytes,
-        ))
+        Self(Fingerprint::from_domain_and_bytes(RESULT_DOMAIN, bytes))
     }
 
     /// Returns the underlying fingerprint.
+    #[must_use]
     pub const fn fingerprint(self) -> Fingerprint {
         self.0
     }
 
     /// Returns the hexadecimal representation.
+    #[must_use]
     pub fn hex(self) -> String {
         self.0.hex()
     }
@@ -522,6 +531,10 @@ pub struct ReproducibilityRecord {
 
 impl ReproducibilityRecord {
     /// Creates a reproducibility record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityError`] in these cases: no generated circuits were supplied when at least one was required; or when `validate` fails.
     pub fn new(
         experiment: ExperimentIdentity,
         generator: GeneratorDescriptor,
@@ -532,9 +545,7 @@ impl ReproducibilityRecord {
         generator.validate()?;
 
         if circuits.is_empty() {
-            return Err(
-                ReproducibilityError::EmptyCircuitSet,
-            );
+            return Err(ReproducibilityError::EmptyCircuitSet);
         }
 
         Ok(Self {
@@ -551,38 +562,28 @@ impl ReproducibilityRecord {
     ///
     /// This does not include wall-clock timestamps, machine identity,
     /// backend queue state, or execution results.
+    #[must_use]
     pub fn fingerprint(&self) -> Fingerprint {
         let mut bytes = Vec::new();
 
         append_u16(&mut bytes, self.schema_version);
-        bytes.extend_from_slice(
-            self.experiment.fingerprint().as_bytes(),
-        );
-        bytes.extend_from_slice(
-            self.generator.fingerprint().as_bytes(),
-        );
+        bytes.extend_from_slice(self.experiment.fingerprint().as_bytes());
+        bytes.extend_from_slice(self.generator.fingerprint().as_bytes());
         append_u64(&mut bytes, self.seed.value());
-        bytes.extend_from_slice(
-            self.configuration.fingerprint().as_bytes(),
-        );
+        bytes.extend_from_slice(self.configuration.fingerprint().as_bytes());
 
-        append_u64(
-            &mut bytes,
-            self.circuits.len() as u64,
-        );
+        append_u64(&mut bytes, self.circuits.len() as u64);
 
         for circuit in &self.circuits {
             bytes.extend_from_slice(circuit.fingerprint().as_bytes());
         }
 
-        Fingerprint::from_domain_and_bytes(
-            RECORD_DOMAIN,
-            &bytes,
-        )
+        Fingerprint::from_domain_and_bytes(RECORD_DOMAIN, &bytes)
     }
 
     /// Returns the number of circuits represented by the record.
-    pub fn circuit_count(&self) -> usize {
+    #[must_use]
+    pub const fn circuit_count(&self) -> usize {
         self.circuits.len()
     }
 }
@@ -591,41 +592,28 @@ impl ReproducibilityRecord {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReproducibilityError {
     /// An identifier was empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier contained a forbidden control character.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// No generated circuits were supplied when at least one was required.
     EmptyCircuitSet,
 }
 
 impl fmt::Display for ReproducibilityError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
                 write!(f, "{field} must not be empty")
             }
 
             Self::InvalidIdentifier { field } => {
-                write!(
-                    f,
-                    "{field} contains an invalid control character"
-                )
+                write!(f, "{field} contains an invalid control character")
             }
 
             Self::EmptyCircuitSet => {
-                write!(
-                    f,
-                    "a reproducibility record requires at least one circuit"
-                )
+                write!(f, "a reproducibility record requires at least one circuit")
             }
         }
     }
@@ -643,47 +631,32 @@ impl std::error::Error for ReproducibilityError {}
 /// versus:
 ///
 /// `["a", "bc"]`.
-fn append_bytes(
-    output: &mut Vec<u8>,
-    bytes: &[u8],
-) {
+fn append_bytes(output: &mut Vec<u8>, bytes: &[u8]) {
     append_u64(output, bytes.len() as u64);
     output.extend_from_slice(bytes);
 }
 
 /// Appends a UTF-8 string using the same canonical length-prefix scheme.
-fn append_string(
-    output: &mut Vec<u8>,
-    value: &str,
-) {
+fn append_string(output: &mut Vec<u8>, value: &str) {
     append_bytes(output, value.as_bytes());
 }
 
 /// Appends a big-endian `u16`.
 ///
 /// Explicit endianness is required for cross-platform reproducibility.
-fn append_u16(
-    output: &mut Vec<u8>,
-    value: u16,
-) {
+fn append_u16(output: &mut Vec<u8>, value: u16) {
     output.extend_from_slice(&value.to_be_bytes());
 }
 
 /// Appends a big-endian `u64`.
 ///
 /// Explicit endianness is required for cross-platform reproducibility.
-fn append_u64(
-    output: &mut Vec<u8>,
-    value: u64,
-) {
+fn append_u64(output: &mut Vec<u8>, value: u64) {
     output.extend_from_slice(&value.to_be_bytes());
 }
 
 /// Updates a SHA-256 hasher with one length-prefixed field.
-fn update_length_prefixed(
-    hasher: &mut Sha256,
-    bytes: &[u8],
-) {
+fn update_length_prefixed(hasher: &mut Sha256, bytes: &[u8]) {
     hasher.update((bytes.len() as u64).to_be_bytes());
     hasher.update(bytes);
 }
@@ -696,20 +669,13 @@ fn update_length_prefixed(
 ///
 /// Control characters are rejected because they are dangerous in logs,
 /// reports, configuration files, and text-based interchange formats.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ReproducibilityError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), ReproducibilityError> {
     if value.is_empty() {
-        return Err(
-            ReproducibilityError::EmptyIdentifier { field },
-        );
+        return Err(ReproducibilityError::EmptyIdentifier { field });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            ReproducibilityError::InvalidIdentifier { field },
-        );
+        return Err(ReproducibilityError::InvalidIdentifier { field });
     }
 
     Ok(())
@@ -726,27 +692,16 @@ mod tests {
 
         assert_eq!(first, second);
         assert!(!first.is_zero());
-        assert_eq!(
-            first.hex().len(),
-            FINGERPRINT_HEX_LENGTH
-        );
+        assert_eq!(first.hex().len(), FINGERPRINT_HEX_LENGTH);
     }
 
     #[test]
     fn different_domains_produce_different_fingerprints() {
         let payload = b"same payload";
 
-        let configuration =
-            Fingerprint::from_domain_and_bytes(
-                CONFIGURATION_DOMAIN,
-                payload,
-            );
+        let configuration = Fingerprint::from_domain_and_bytes(CONFIGURATION_DOMAIN, payload);
 
-        let circuit =
-            Fingerprint::from_domain_and_bytes(
-                CIRCUIT_DOMAIN,
-                payload,
-            );
+        let circuit = Fingerprint::from_domain_and_bytes(CIRCUIT_DOMAIN, payload);
 
         assert_ne!(configuration, circuit);
     }
@@ -769,72 +724,43 @@ mod tests {
 
     #[test]
     fn generator_descriptor_is_deterministic() {
-        let first = GeneratorDescriptor::new(
-            "qv",
-            "1.0.0",
-        )
-        .with_rng_algorithm("zamani-rng-v1");
+        let first = GeneratorDescriptor::new("qv", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
-        let second = GeneratorDescriptor::new(
-            "qv",
-            "1.0.0",
-        )
-        .with_rng_algorithm("zamani-rng-v1");
+        let second = GeneratorDescriptor::new("qv", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn generator_version_changes_identity() {
-        let first = GeneratorDescriptor::new(
-            "qv",
-            "1.0.0",
-        );
+        let first = GeneratorDescriptor::new("qv", "1.0.0");
 
-        let second = GeneratorDescriptor::new(
-            "qv",
-            "1.0.1",
-        );
+        let second = GeneratorDescriptor::new("qv", "1.0.1");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn generator_validation_rejects_empty_id() {
-        let generator =
-            GeneratorDescriptor::new("", "1.0.0");
+        let generator = GeneratorDescriptor::new("", "1.0.0");
 
         assert_eq!(
             generator.validate(),
-            Err(
-                ReproducibilityError::EmptyIdentifier {
-                    field: "generator id",
-                }
-            )
+            Err(ReproducibilityError::EmptyIdentifier {
+                field: "generator id",
+            })
         );
     }
 
     #[test]
     fn generator_validation_rejects_control_characters() {
-        let generator =
-            GeneratorDescriptor::new(
-                "qv\nmalicious",
-                "1.0.0",
-            );
+        let generator = GeneratorDescriptor::new("qv\nmalicious", "1.0.0");
 
         assert_eq!(
             generator.validate(),
-            Err(
-                ReproducibilityError::InvalidIdentifier {
-                    field: "generator id",
-                }
-            )
+            Err(ReproducibilityError::InvalidIdentifier {
+                field: "generator id",
+            })
         );
     }
 
@@ -848,45 +774,27 @@ mod tests {
 
     #[test]
     fn configuration_fingerprint_is_deterministic() {
-        let first =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"configuration-v1",
-            );
+        let first = ConfigurationFingerprint::from_canonical_bytes(b"configuration-v1");
 
-        let second =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"configuration-v1",
-            );
+        let second = ConfigurationFingerprint::from_canonical_bytes(b"configuration-v1");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn circuit_fingerprint_is_deterministic() {
-        let first =
-            CircuitFingerprint::from_canonical_bytes(
-                b"canonical-circuit",
-            );
+        let first = CircuitFingerprint::from_canonical_bytes(b"canonical-circuit");
 
-        let second =
-            CircuitFingerprint::from_canonical_bytes(
-                b"canonical-circuit",
-            );
+        let second = CircuitFingerprint::from_canonical_bytes(b"canonical-circuit");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn result_fingerprint_is_deterministic() {
-        let first =
-            ResultFingerprint::from_canonical_bytes(
-                b"canonical-result",
-            );
+        let first = ResultFingerprint::from_canonical_bytes(b"canonical-result");
 
-        let second =
-            ResultFingerprint::from_canonical_bytes(
-                b"canonical-result",
-            );
+        let second = ResultFingerprint::from_canonical_bytes(b"canonical-result");
 
         assert_eq!(first, second);
     }
@@ -894,16 +802,10 @@ mod tests {
     #[test]
     fn experiment_identity_is_deterministic() {
         let generator =
-            GeneratorDescriptor::new(
-                "quantum-volume",
-                "1.0.0",
-            )
-            .with_rng_algorithm("zamani-rng-v1");
+            GeneratorDescriptor::new("quantum-volume", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
         let configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"width=5;depth=5;shots=1000",
-            );
+            ConfigurationFingerprint::from_canonical_bytes(b"width=5;depth=5;shots=1000");
 
         let first = ExperimentIdentity::from_canonical_bytes(
             "quantum_volume",
@@ -928,16 +830,9 @@ mod tests {
 
     #[test]
     fn changing_seed_changes_experiment_identity() {
-        let generator =
-            GeneratorDescriptor::new(
-                "quantum-volume",
-                "1.0.0",
-            );
+        let generator = GeneratorDescriptor::new("quantum-volume", "1.0.0");
 
-        let configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"configuration",
-            );
+        let configuration = ConfigurationFingerprint::from_canonical_bytes(b"configuration");
 
         let first = ExperimentIdentity::from_canonical_bytes(
             "quantum_volume",
@@ -962,21 +857,11 @@ mod tests {
 
     #[test]
     fn changing_configuration_changes_experiment_identity() {
-        let generator =
-            GeneratorDescriptor::new(
-                "quantum-volume",
-                "1.0.0",
-            );
+        let generator = GeneratorDescriptor::new("quantum-volume", "1.0.0");
 
-        let first_configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"shots=100",
-            );
+        let first_configuration = ConfigurationFingerprint::from_canonical_bytes(b"shots=100");
 
-        let second_configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"shots=1000",
-            );
+        let second_configuration = ConfigurationFingerprint::from_canonical_bytes(b"shots=1000");
 
         let first = ExperimentIdentity::from_canonical_bytes(
             "quantum_volume",
@@ -1001,26 +886,18 @@ mod tests {
 
     #[test]
     fn reproducibility_record_requires_circuits() {
-        let generator =
-            GeneratorDescriptor::new(
-                "quantum-volume",
-                "1.0.0",
-            );
+        let generator = GeneratorDescriptor::new("quantum-volume", "1.0.0");
 
-        let configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"configuration",
-            );
+        let configuration = ConfigurationFingerprint::from_canonical_bytes(b"configuration");
 
-        let identity =
-            ExperimentIdentity::from_canonical_bytes(
-                "quantum_volume",
-                "1.0.0",
-                &generator,
-                BenchmarkSeed::new(42),
-                &configuration.fingerprint(),
-            )
-            .unwrap();
+        let identity = ExperimentIdentity::from_canonical_bytes(
+            "quantum_volume",
+            "1.0.0",
+            &generator,
+            BenchmarkSeed::new(42),
+            &configuration.fingerprint(),
+        )
+        .unwrap();
 
         let result = ReproducibilityRecord::new(
             identity,
@@ -1030,45 +907,29 @@ mod tests {
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(
-                ReproducibilityError::EmptyCircuitSet
-            )
-        );
+        assert_eq!(result, Err(ReproducibilityError::EmptyCircuitSet));
     }
 
     #[test]
     fn reproducibility_record_is_deterministic() {
         let generator =
-            GeneratorDescriptor::new(
-                "quantum-volume",
-                "1.0.0",
-            )
-            .with_rng_algorithm("zamani-rng-v1");
+            GeneratorDescriptor::new("quantum-volume", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
         let configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"width=5;depth=5;shots=1000",
-            );
+            ConfigurationFingerprint::from_canonical_bytes(b"width=5;depth=5;shots=1000");
 
-        let identity =
-            ExperimentIdentity::from_canonical_bytes(
-                "quantum_volume",
-                "1.0.0",
-                &generator,
-                BenchmarkSeed::new(42),
-                &configuration.fingerprint(),
-            )
-            .unwrap();
+        let identity = ExperimentIdentity::from_canonical_bytes(
+            "quantum_volume",
+            "1.0.0",
+            &generator,
+            BenchmarkSeed::new(42),
+            &configuration.fingerprint(),
+        )
+        .unwrap();
 
         let circuits = vec![
-            CircuitFingerprint::from_canonical_bytes(
-                b"circuit-1",
-            ),
-            CircuitFingerprint::from_canonical_bytes(
-                b"circuit-2",
-            ),
+            CircuitFingerprint::from_canonical_bytes(b"circuit-1"),
+            CircuitFingerprint::from_canonical_bytes(b"circuit-2"),
         ];
 
         let first = ReproducibilityRecord::new(
@@ -1089,45 +950,28 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
         assert_eq!(first.circuit_count(), 2);
     }
 
     #[test]
     fn circuit_order_is_semantically_significant() {
-        let generator =
-            GeneratorDescriptor::new(
-                "test-generator",
-                "1.0.0",
-            );
+        let generator = GeneratorDescriptor::new("test-generator", "1.0.0");
 
-        let configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"configuration",
-            );
+        let configuration = ConfigurationFingerprint::from_canonical_bytes(b"configuration");
 
-        let identity =
-            ExperimentIdentity::from_canonical_bytes(
-                "test",
-                "1.0.0",
-                &generator,
-                BenchmarkSeed::new(42),
-                &configuration.fingerprint(),
-            )
-            .unwrap();
+        let identity = ExperimentIdentity::from_canonical_bytes(
+            "test",
+            "1.0.0",
+            &generator,
+            BenchmarkSeed::new(42),
+            &configuration.fingerprint(),
+        )
+        .unwrap();
 
-        let circuit_a =
-            CircuitFingerprint::from_canonical_bytes(
-                b"a",
-            );
+        let circuit_a = CircuitFingerprint::from_canonical_bytes(b"a");
 
-        let circuit_b =
-            CircuitFingerprint::from_canonical_bytes(
-                b"b",
-            );
+        let circuit_b = CircuitFingerprint::from_canonical_bytes(b"b");
 
         let first = ReproducibilityRecord::new(
             identity.clone(),
@@ -1147,33 +991,22 @@ mod tests {
         )
         .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn fingerprint_display_is_lowercase_hex() {
-        let fingerprint =
-            Fingerprint::from_bytes(b"zamani");
+        let fingerprint = Fingerprint::from_bytes(b"zamani");
 
         let text = fingerprint.to_string();
 
-        assert_eq!(
-            text.len(),
-            FINGERPRINT_HEX_LENGTH
-        );
+        assert_eq!(text.len(), FINGERPRINT_HEX_LENGTH);
 
-        assert!(
-            text.chars()
-                .all(|character| character.is_ascii_hexdigit())
-        );
+        assert!(text.chars().all(|character| character.is_ascii_hexdigit()));
 
-        assert!(
-            text.chars()
-                .all(|character| !character.is_ascii_uppercase())
-        );
+        assert!(text
+            .chars()
+            .all(|character| !character.is_ascii_uppercase()));
     }
 
     #[test]

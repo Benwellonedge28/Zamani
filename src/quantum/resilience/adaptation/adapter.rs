@@ -98,12 +98,16 @@
 //!
 //! The canonical semantic IR is:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Canonical qubit identity is:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module does not define another qubit identity type.
 //!
@@ -116,13 +120,17 @@
 //!
 //! The canonical action contract is:
 //!
-//!     crate::quantum::resilience::planning::action
+//! ```text
+//! crate::quantum::resilience::planning::action
+//! ```
 //!
 //! In particular:
 //!
-//!     RecoveryAction
-//!     ActionKind
-//!     ActionPayload
+//! ```text
+//! RecoveryAction
+//! ActionKind
+//! ActionPayload
+//! ```
 //!
 //! An adapter MUST interpret those declarations rather than creating another
 //! adaptation-action enum.
@@ -133,12 +141,16 @@
 //!
 //! Fallible operations return:
 //!
-//!     crate::quantum::resilience::errors::ResilienceResult<T>
+//! ```text
+//! crate::quantum::resilience::errors::ResilienceResult<T>
+//! ```
 //!
 //! and use:
 //!
-//!     ResilienceError
-//!     ResilienceErrorCode
+//! ```text
+//! ResilienceError
+//! ResilienceErrorCode
+//! ```
 //!
 //! No second resilience error hierarchy is created here.
 //!
@@ -150,12 +162,14 @@
 //!
 //! Execution is permitted only after the surrounding system establishes:
 //!
-//!     policy validity
-//!     capability validity
-//!     feasibility
-//!     security authorization
-//!     semantic compatibility
-//!     execution preconditions
+//! ```text
+//! policy validity
+//! capability validity
+//! feasibility
+//! security authorization
+//! semantic compatibility
+//! execution preconditions
+//! ```
 //!
 //! The adapter MUST NOT silently override those decisions.
 //!
@@ -173,10 +187,12 @@
 //!
 //! The default contract requires deterministic behavior for equal:
 //!
-//!     adapter identity
-//!     action
-//!     request state
-//!     configuration
+//! ```text
+//! adapter identity
+//! action
+//! request state
+//! configuration
+//! ```
 //!
 //! ============================================================================
 //! Transactional semantics
@@ -186,11 +202,15 @@
 //!
 //! The adapter therefore distinguishes:
 //!
-//!     Prepare -> PreparedCandidate
+//! ```text
+//! Prepare -> PreparedCandidate
+//! ```
 //!
 //! from:
 //!
-//!     Commit -> committed AdaptationResult
+//! ```text
+//! Commit -> committed AdaptationResult
+//! ```
 //!
 //! An adapter MUST NOT claim that an adaptation was committed merely because a
 //! candidate was successfully prepared.
@@ -1205,6 +1225,12 @@ pub trait AdaptationAdapter: Send + Sync + fmt::Debug {
 /// The resilience registry can store these handles without knowing the
 /// concrete adapter type.
 pub type AdaptationAdapterHandle = Arc<dyn AdaptationAdapter>;
+
+/// Name used by the adaptation strategies for [`AdapterCapabilities`].
+pub type AdaptationCapabilities = AdapterCapabilities;
+
+/// Name used by the adaptation strategies for [`AdapterOperation`].
+pub type AdaptationOperation = AdapterOperation;
 
 // ============================================================================
 // Adapter collection

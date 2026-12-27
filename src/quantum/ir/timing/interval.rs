@@ -261,10 +261,7 @@ impl TimeInterval {
     /// Creates an interval from a start point and a duration.
     ///
     /// The end point is calculated using checked arithmetic.
-    pub fn from_start_and_duration(
-        start: TimePoint,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    pub fn from_start_and_duration(start: TimePoint, duration: Duration) -> TimingResult<Self> {
         let end = start
             .checked_add_duration(duration)
             .map_err(|_| TimingError::ArithmeticOverflow)?;
@@ -275,10 +272,7 @@ impl TimeInterval {
     /// Creates an interval from an end point and a duration.
     ///
     /// The start point is calculated using checked arithmetic.
-    pub fn from_end_and_duration(
-        end: TimePoint,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    pub fn from_end_and_duration(end: TimePoint, duration: Duration) -> TimingResult<Self> {
         let start = end
             .checked_sub_duration(duration)
             .map_err(|_| TimingError::ArithmeticOverflow)?;
@@ -838,10 +832,7 @@ impl IntervalRelation {
     pub const fn overlaps(self) -> bool {
         matches!(
             self,
-            Self::Equal
-                | Self::Overlapping
-                | Self::Contains
-                | Self::ContainedBy
+            Self::Equal | Self::Overlapping | Self::Contains | Self::ContainedBy
         )
     }
 
@@ -897,8 +888,7 @@ mod tests {
     }
 
     fn interval(start: u128, end: u128) -> TimeInterval {
-        TimeInterval::new(point(start), point(end))
-            .expect("test interval must be valid")
+        TimeInterval::new(point(start), point(end)).expect("test interval must be valid")
     }
 
     #[test]
@@ -925,10 +915,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(TimingError::InvalidInterval {
-                start: 20,
-                end: 10
-            })
+            Err(TimingError::InvalidInterval { start: 20, end: 10 })
         ));
     }
 
@@ -970,9 +957,7 @@ mod tests {
         assert_eq!(right.relation(left), IntervalRelation::After);
         assert!(left.gap_to(right).is_some());
         assert_eq!(
-            left.gap_to(right)
-                .expect("gap should exist")
-                .attoseconds(),
+            left.gap_to(right).expect("gap should exist").attoseconds(),
             10
         );
     }
@@ -1094,9 +1079,7 @@ mod tests {
     fn splits_at_boundary() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(20))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(20)).expect("split should succeed");
 
         assert_eq!(left, interval(10, 20));
         assert_eq!(right, interval(20, 30));
@@ -1106,9 +1089,7 @@ mod tests {
     fn split_at_start_is_valid() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(10))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(10)).expect("split should succeed");
 
         assert_eq!(left, TimeInterval::at(point(10)));
         assert_eq!(right, interval(10, 30));
@@ -1118,9 +1099,7 @@ mod tests {
     fn split_at_end_is_valid() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(30))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(30)).expect("split should succeed");
 
         assert_eq!(left, interval(10, 30));
         assert_eq!(right, TimeInterval::at(point(30)));
@@ -1194,20 +1173,16 @@ mod tests {
 
     #[test]
     fn interval_construction_from_duration() {
-        let value = TimeInterval::from_start_and_duration(
-            point(10),
-            duration(20),
-        )
-        .expect("construction should succeed");
+        let value = TimeInterval::from_start_and_duration(point(10), duration(20))
+            .expect("construction should succeed");
 
         assert_eq!(value, interval(10, 30));
     }
 
     #[test]
     fn interval_construction_from_end_and_duration() {
-        let value =
-            TimeInterval::from_end_and_duration(point(30), duration(20))
-                .expect("construction should succeed");
+        let value = TimeInterval::from_end_and_duration(point(30), duration(20))
+            .expect("construction should succeed");
 
         assert_eq!(value, interval(10, 30));
     }

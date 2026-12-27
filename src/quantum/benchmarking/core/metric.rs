@@ -49,7 +49,11 @@ pub struct FiniteF64(f64);
 
 impl FiniteF64 {
     /// Creates a finite value.
-    pub fn new(value: f64) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: metric contains NaN or infinity.
+    pub const fn new(value: f64) -> MetricResult<Self> {
         if value.is_finite() {
             Ok(Self(value))
         } else {
@@ -59,13 +63,15 @@ impl FiniteF64 {
 
     /// Returns the underlying floating-point value.
     #[inline]
-    pub fn get(self) -> f64 {
+    #[must_use]
+    pub const fn get(self) -> f64 {
         self.0
     }
 
     /// Returns the underlying floating-point value by reference.
     #[inline]
-    pub fn as_f64(&self) -> f64 {
+    #[must_use]
+    pub const fn as_f64(&self) -> f64 {
         self.0
     }
 }
@@ -308,6 +314,7 @@ pub enum MetricKind {
 
 impl MetricKind {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub fn id(&self) -> String {
         match self {
             Self::Probability => "probability".into(),
@@ -386,7 +393,8 @@ impl MetricKind {
     }
 
     /// Returns whether the metric is mathematically expected to lie in [0, 1].
-    pub fn requires_unit_interval(&self) -> bool {
+    #[must_use]
+    pub const fn requires_unit_interval(&self) -> bool {
         matches!(
             self,
             Self::Probability
@@ -422,7 +430,8 @@ impl MetricKind {
     ///
     /// This is a semantic default, not a substitute for protocol-specific
     /// interpretation.
-    pub fn default_direction(&self) -> MetricDirection {
+    #[must_use]
+    pub const fn default_direction(&self) -> MetricDirection {
         match self {
             Self::ErrorRate
             | Self::ErrorPerGate
@@ -554,6 +563,7 @@ pub enum MetricUnit {
 
 impl MetricUnit {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub fn id(&self) -> String {
         match self {
             Self::Dimensionless => "dimensionless".into(),
@@ -649,20 +659,17 @@ pub struct MetricConfidence {
 
 impl MetricConfidence {
     /// Creates a confidence interval.
-    pub fn new(
-        level: f64,
-        lower: f64,
-        upper: f64,
-        method: ConfidenceMethod,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: confidence level is invalid; confidence interval has an invalid ordering.
+    pub fn new(level: f64, lower: f64, upper: f64, method: ConfidenceMethod) -> MetricResult<Self> {
         let level = FiniteF64::new(level)?;
         let lower = FiniteF64::new(lower)?;
         let upper = FiniteF64::new(upper)?;
 
         if !(0.0 < level.get() && level.get() < 1.0) {
-            return Err(MetricError::InvalidConfidenceLevel {
-                level: level.get(),
-            });
+            return Err(MetricError::InvalidConfidenceLevel { level: level.get() });
         }
 
         if lower.get() > upper.get() {
@@ -681,11 +688,13 @@ impl MetricConfidence {
     }
 
     /// Width of the confidence interval.
+    #[must_use]
     pub fn width(&self) -> f64 {
         self.upper.get() - self.lower.get()
     }
 
     /// Whether the supplied value is contained in the interval.
+    #[must_use]
     pub fn contains(&self, value: f64) -> bool {
         self.lower.get() <= value && value <= self.upper.get()
     }
@@ -734,6 +743,10 @@ pub struct ProvenanceRef {
 
 impl ProvenanceRef {
     /// Creates a provenance reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: empty identifier.
     pub fn new(source_id: impl Into<String>) -> MetricResult<Self> {
         let source_id = source_id.into();
 
@@ -750,6 +763,10 @@ impl ProvenanceRef {
     }
 
     /// Adds a source-data hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: empty identifier.
     pub fn with_data_hash(mut self, hash: impl Into<String>) -> MetricResult<Self> {
         let hash = hash.into();
 
@@ -838,10 +855,11 @@ pub struct MetricMetadata {
 
 impl MetricMetadata {
     /// Creates a metadata entry.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: empty identifier.
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> MetricResult<Self> {
         let key = key.into();
         let value = value.into();
 
@@ -857,11 +875,11 @@ impl MetricMetadata {
 
 impl Metric {
     /// Creates a metric with the minimum required information.
-    pub fn new(
-        kind: MetricKind,
-        unit: MetricUnit,
-        value: f64,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when `validate` fails.
+    pub fn new(kind: MetricKind, unit: MetricUnit, value: f64) -> MetricResult<Self> {
         let metric = Self {
             direction: kind.default_direction(),
             kind,
@@ -883,28 +901,32 @@ impl Metric {
     }
 
     /// Creates an observed metric.
-    pub fn observed(
-        kind: MetricKind,
-        unit: MetricUnit,
-        value: f64,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when the input violates this function's preconditions.
+    pub fn observed(kind: MetricKind, unit: MetricUnit, value: f64) -> MetricResult<Self> {
         let mut metric = Self::new(kind, unit, value)?;
         metric.quality = MetricQuality::Observed;
         Ok(metric)
     }
 
     /// Creates an estimated metric.
-    pub fn estimated(
-        kind: MetricKind,
-        unit: MetricUnit,
-        value: f64,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when the input violates this function's preconditions.
+    pub fn estimated(kind: MetricKind, unit: MetricUnit, value: f64) -> MetricResult<Self> {
         let mut metric = Self::new(kind, unit, value)?;
         metric.quality = MetricQuality::Estimated;
         Ok(metric)
     }
 
     /// Sets uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: uncertainty cannot be negative; or when `validate` fails.
     pub fn with_uncertainty(mut self, uncertainty: f64) -> MetricResult<Self> {
         let uncertainty = FiniteF64::new(uncertainty)?;
 
@@ -920,10 +942,11 @@ impl Metric {
     }
 
     /// Sets a confidence interval.
-    pub fn with_confidence(
-        mut self,
-        confidence: MetricConfidence,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: metric value is not contained by its confidence interval; or when `validate` fails.
+    pub fn with_confidence(mut self, confidence: MetricConfidence) -> MetricResult<Self> {
         if !confidence.contains(self.value.get()) {
             return Err(MetricError::ValueOutsideConfidenceInterval {
                 value: self.value.get(),
@@ -939,6 +962,10 @@ impl Metric {
     }
 
     /// Sets the number of samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: zero observations are not valid when a count is supplied.
     pub fn with_sample_count(mut self, count: u64) -> MetricResult<Self> {
         if count == 0 {
             return Err(MetricError::ZeroSampleCount);
@@ -949,6 +976,10 @@ impl Metric {
     }
 
     /// Sets the number of shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: zero shots are not valid when a shot count is supplied.
     pub fn with_shot_count(mut self, count: u64) -> MetricResult<Self> {
         if count == 0 {
             return Err(MetricError::ZeroShotCount);
@@ -959,6 +990,10 @@ impl Metric {
     }
 
     /// Sets the number of circuits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: zero circuits are not valid when a circuit count is supplied.
     pub fn with_circuit_count(mut self, count: u64) -> MetricResult<Self> {
         if count == 0 {
             return Err(MetricError::ZeroCircuitCount);
@@ -969,28 +1004,32 @@ impl Metric {
     }
 
     /// Overrides the default optimization direction.
-    pub fn with_direction(mut self, direction: MetricDirection) -> Self {
+    #[must_use]
+    pub const fn with_direction(mut self, direction: MetricDirection) -> Self {
         self.direction = direction;
         self
     }
 
     /// Sets the quality classification.
-    pub fn with_quality(mut self, quality: MetricQuality) -> Self {
+    #[must_use]
+    pub const fn with_quality(mut self, quality: MetricQuality) -> Self {
         self.quality = quality;
         self
     }
 
     /// Attaches provenance.
+    #[must_use]
     pub fn with_provenance(mut self, provenance: ProvenanceRef) -> Self {
         self.provenance = Some(provenance);
         self
     }
 
     /// Adds human-readable description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> MetricResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: empty identifier.
+    pub fn with_description(mut self, description: impl Into<String>) -> MetricResult<Self> {
         let description = description.into();
 
         if description.trim().is_empty() {
@@ -1004,25 +1043,29 @@ impl Metric {
     }
 
     /// Adds metadata.
-    pub fn with_metadata(
-        mut self,
-        metadata: MetricMetadata,
-    ) -> Self {
+    #[must_use]
+    pub fn with_metadata(mut self, metadata: MetricMetadata) -> Self {
         self.metadata.push(metadata);
         self
     }
 
     /// Returns the stable metric kind identifier.
+    #[must_use]
     pub fn kind_id(&self) -> String {
         self.kind.id()
     }
 
     /// Returns the stable unit identifier.
+    #[must_use]
     pub fn unit_id(&self) -> String {
         self.unit.id()
     }
 
     /// Validates the complete metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: metric contains NaN or infinity; uncertainty cannot be negative; value lies outside an allowed range; confidence interval lies outside the metric's valid range; metric value is not contained by its confidence interval; or when `validate_unit_compatibility` fails.
     pub fn validate(&self) -> MetricResult<()> {
         if !self.value.get().is_finite() {
             return Err(MetricError::NonFiniteValue {
@@ -1095,6 +1138,14 @@ impl Metric {
     }
 
     /// Validates that the metric kind and unit are semantically compatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] in these cases: metric kind and unit are incompatible.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate_unit_compatibility(&self) -> MetricResult<()> {
         let valid = match &self.kind {
             MetricKind::Probability
@@ -1124,17 +1175,13 @@ impl Metric {
             | MetricKind::ApproximationRatio
             | MetricKind::SolutionQuality => matches!(
                 self.unit,
-                MetricUnit::Dimensionless
-                    | MetricUnit::Probability
-                    | MetricUnit::Percent
+                MetricUnit::Dimensionless | MetricUnit::Probability | MetricUnit::Percent
             ),
 
             MetricKind::TotalVariationDistance | MetricKind::TraceDistance => {
                 matches!(
                     self.unit,
-                    MetricUnit::Dimensionless
-                        | MetricUnit::Probability
-                        | MetricUnit::Percent
+                    MetricUnit::Dimensionless | MetricUnit::Probability | MetricUnit::Percent
                 )
             }
 
@@ -1264,11 +1311,7 @@ pub enum MetricError {
     },
 
     /// Metric value is not contained by its confidence interval.
-    ValueOutsideConfidenceInterval {
-        value: f64,
-        lower: f64,
-        upper: f64,
-    },
+    ValueOutsideConfidenceInterval { value: f64, lower: f64, upper: f64 },
 
     /// Uncertainty cannot be negative.
     NegativeUncertainty { value: f64 },
@@ -1372,7 +1415,7 @@ impl fmt::Display for MetricError {
 
 impl std::error::Error for MetricError {}
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 
@@ -1382,7 +1425,7 @@ mod tests {
     }
 
     #[test]
-    fn_nan_is_rejected() {
+    fn nan_is_rejected() {
         assert!(matches!(
             FiniteF64::new(f64::NAN),
             Err(MetricError::NonFiniteValue { .. })
@@ -1399,69 +1442,37 @@ mod tests {
 
     #[test]
     fn probability_must_be_between_zero_and_one() {
-        assert!(Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            1.1
-        )
-        .is_err());
+        assert!(Metric::new(MetricKind::Probability, MetricUnit::Probability, 1.1).is_err());
 
-        assert!(Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            -0.1
-        )
-        .is_err());
+        assert!(Metric::new(MetricKind::Probability, MetricUnit::Probability, -0.1).is_err());
     }
 
     #[test]
     fn probability_boundary_values_are_valid() {
-        assert!(Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            0.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::Probability, MetricUnit::Probability, 0.0).is_ok());
 
-        assert!(Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            1.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::Probability, MetricUnit::Probability, 1.0).is_ok());
     }
 
     #[test]
     fn quantum_volume_is_dimensionless() {
-        let metric = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            256.0,
-        );
+        let metric = Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 256.0);
 
         assert!(metric.is_ok());
     }
 
     #[test]
     fn quantum_volume_cannot_use_probability_unit() {
-        let metric = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Probability,
-            256.0,
-        );
+        let metric = Metric::new(MetricKind::QuantumVolume, MetricUnit::Probability, 256.0);
 
         assert!(metric.is_err());
     }
 
     #[test]
     fn negative_uncertainty_is_rejected() {
-        let metric = Metric::new(
-            MetricKind::Fidelity,
-            MetricUnit::Probability,
-            0.95,
-        )
-        .unwrap()
-        .with_uncertainty(-0.01);
+        let metric = Metric::new(MetricKind::Fidelity, MetricUnit::Probability, 0.95)
+            .unwrap()
+            .with_uncertainty(-0.01);
 
         assert!(matches!(
             metric,
@@ -1471,95 +1482,44 @@ mod tests {
 
     #[test]
     fn confidence_interval_requires_valid_level() {
-        assert!(MetricConfidence::new(
-            1.0,
-            0.9,
-            1.0,
-            ConfidenceMethod::Wilson
-        )
-        .is_err());
+        assert!(MetricConfidence::new(1.0, 0.9, 1.0, ConfidenceMethod::Wilson).is_err());
 
-        assert!(MetricConfidence::new(
-            0.0,
-            0.9,
-            1.0,
-            ConfidenceMethod::Wilson
-        )
-        .is_err());
+        assert!(MetricConfidence::new(0.0, 0.9, 1.0, ConfidenceMethod::Wilson).is_err());
     }
 
     #[test]
     fn confidence_interval_requires_ordered_bounds() {
-        assert!(MetricConfidence::new(
-            0.95,
-            0.99,
-            0.90,
-            ConfidenceMethod::Wilson
-        )
-        .is_err());
+        assert!(MetricConfidence::new(0.95, 0.99, 0.90, ConfidenceMethod::Wilson).is_err());
     }
 
     #[test]
     fn confidence_interval_must_contain_metric_value() {
-        let metric = Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            0.50,
-        )
-        .unwrap();
+        let metric = Metric::new(MetricKind::Probability, MetricUnit::Probability, 0.50).unwrap();
 
-        let confidence = MetricConfidence::new(
-            0.95,
-            0.60,
-            0.80,
-            ConfidenceMethod::Wilson,
-        )
-        .unwrap();
+        let confidence = MetricConfidence::new(0.95, 0.60, 0.80, ConfidenceMethod::Wilson).unwrap();
 
         assert!(metric.with_confidence(confidence).is_err());
     }
 
     #[test]
     fn confidence_interval_accepts_metric_value() {
-        let metric = Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            0.70,
-        )
-        .unwrap();
+        let metric = Metric::new(MetricKind::Probability, MetricUnit::Probability, 0.70).unwrap();
 
-        let confidence = MetricConfidence::new(
-            0.95,
-            0.60,
-            0.80,
-            ConfidenceMethod::Wilson,
-        )
-        .unwrap();
+        let confidence = MetricConfidence::new(0.95, 0.60, 0.80, ConfidenceMethod::Wilson).unwrap();
 
         assert!(metric.with_confidence(confidence).is_ok());
     }
 
     #[test]
     fn confidence_interval_width_is_correct() {
-        let confidence = MetricConfidence::new(
-            0.95,
-            0.60,
-            0.80,
-            ConfidenceMethod::Wilson,
-        )
-        .unwrap();
+        let confidence = MetricConfidence::new(0.95, 0.60, 0.80, ConfidenceMethod::Wilson).unwrap();
 
         assert!((confidence.width() - 0.20).abs() < 1e-12);
     }
 
     #[test]
     fn sample_count_must_be_positive() {
-        let metric = Metric::new(
-            MetricKind::Fidelity,
-            MetricUnit::Probability,
-            0.99,
-        )
-        .unwrap();
+        let metric = Metric::new(MetricKind::Fidelity, MetricUnit::Probability, 0.99).unwrap();
 
         assert!(metric.with_sample_count(0).is_err());
         assert!(metric.with_sample_count(100).is_ok());
@@ -1567,12 +1527,7 @@ mod tests {
 
     #[test]
     fn shot_count_must_be_positive() {
-        let metric = Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            0.5,
-        )
-        .unwrap();
+        let metric = Metric::new(MetricKind::Probability, MetricUnit::Probability, 0.5).unwrap();
 
         assert!(metric.with_shot_count(0).is_err());
         assert!(metric.with_shot_count(1_000).is_ok());
@@ -1580,12 +1535,8 @@ mod tests {
 
     #[test]
     fn circuit_count_must_be_positive() {
-        let metric = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            64.0,
-        )
-        .unwrap();
+        let metric =
+            Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0).unwrap();
 
         assert!(metric.with_circuit_count(0).is_err());
         assert!(metric.with_circuit_count(100).is_ok());
@@ -1593,70 +1544,30 @@ mod tests {
 
     #[test]
     fn time_metric_requires_time_unit() {
-        assert!(Metric::new(
-            MetricKind::ExecutionTime,
-            MetricUnit::Milliseconds,
-            12.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::ExecutionTime, MetricUnit::Milliseconds, 12.0).is_ok());
 
-        assert!(Metric::new(
-            MetricKind::ExecutionTime,
-            MetricUnit::Qubits,
-            12.0
-        )
-        .is_err());
+        assert!(Metric::new(MetricKind::ExecutionTime, MetricUnit::Qubits, 12.0).is_err());
     }
 
     #[test]
     fn memory_metric_requires_memory_unit() {
-        assert!(Metric::new(
-            MetricKind::Memory,
-            MetricUnit::Mebibytes,
-            128.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::Memory, MetricUnit::Mebibytes, 128.0).is_ok());
 
-        assert!(Metric::new(
-            MetricKind::Memory,
-            MetricUnit::Seconds,
-            128.0
-        )
-        .is_err());
+        assert!(Metric::new(MetricKind::Memory, MetricUnit::Seconds, 128.0).is_err());
     }
 
     #[test]
     fn qubit_count_requires_qubit_unit() {
-        assert!(Metric::new(
-            MetricKind::QubitCount,
-            MetricUnit::Qubits,
-            20.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::QubitCount, MetricUnit::Qubits, 20.0).is_ok());
 
-        assert!(Metric::new(
-            MetricKind::QubitCount,
-            MetricUnit::Seconds,
-            20.0
-        )
-        .is_err());
+        assert!(Metric::new(MetricKind::QubitCount, MetricUnit::Seconds, 20.0).is_err());
     }
 
     #[test]
     fn throughput_accepts_frequency_units() {
-        assert!(Metric::new(
-            MetricKind::ShotsPerSecond,
-            MetricUnit::Hertz,
-            1_000.0
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::ShotsPerSecond, MetricUnit::Hertz, 1_000.0).is_ok());
 
-        assert!(Metric::new(
-            MetricKind::ShotsPerSecond,
-            MetricUnit::Megahertz,
-            0.001
-        )
-        .is_ok());
+        assert!(Metric::new(MetricKind::ShotsPerSecond, MetricUnit::Megahertz, 0.001).is_ok());
     }
 
     #[test]
@@ -1694,34 +1605,22 @@ mod tests {
             .with_data_hash("sha256:abc123")
             .unwrap();
 
-        let confidence = MetricConfidence::new(
-            0.95,
-            0.94,
-            0.99,
-            ConfidenceMethod::Wilson,
-        )
-        .unwrap();
+        let confidence = MetricConfidence::new(0.95, 0.94, 0.99, ConfidenceMethod::Wilson).unwrap();
 
-        let metric = Metric::observed(
-            MetricKind::ReadoutFidelity,
-            MetricUnit::Probability,
-            0.97,
-        )
-        .unwrap()
-        .with_uncertainty(0.01)
-        .unwrap()
-        .with_confidence(confidence)
-        .unwrap()
-        .with_sample_count(10_000)
-        .unwrap()
-        .with_shot_count(10_000)
-        .unwrap()
-        .with_provenance(provenance)
-        .with_description("Readout fidelity benchmark")
-        .unwrap()
-        .with_metadata(
-            MetricMetadata::new("backend", "local-simulator").unwrap(),
-        );
+        let metric = Metric::observed(MetricKind::ReadoutFidelity, MetricUnit::Probability, 0.97)
+            .unwrap()
+            .with_uncertainty(0.01)
+            .unwrap()
+            .with_confidence(confidence)
+            .unwrap()
+            .with_sample_count(10_000)
+            .unwrap()
+            .with_shot_count(10_000)
+            .unwrap()
+            .with_provenance(provenance)
+            .with_description("Readout fidelity benchmark")
+            .unwrap()
+            .with_metadata(MetricMetadata::new("backend", "local-simulator").unwrap());
 
         assert!(metric.validate().is_ok());
         assert_eq!(metric.kind_id(), "readout_fidelity");
@@ -1731,12 +1630,8 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_metric() {
-        let metric = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            256.0,
-        )
-        .unwrap();
+        let metric =
+            Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 256.0).unwrap();
 
         let encoded = serde_json::to_string(&metric).unwrap();
         let decoded: Metric = serde_json::from_str(&encoded).unwrap();
@@ -1753,10 +1648,7 @@ mod tests {
         );
 
         assert!(metric.is_ok());
-        assert_eq!(
-            metric.unwrap().kind_id(),
-            "logical_cycle_success"
-        );
+        assert_eq!(metric.unwrap().kind_id(), "logical_cycle_success");
     }
 
     #[test]

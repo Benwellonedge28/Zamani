@@ -204,7 +204,7 @@ fn source_offset_from_usize_is_checked() {
 // ============================================================================
 
 #[test]
-fn_line_and_column_numbers_are_one_based() {
+fn line_and_column_numbers_are_one_based() {
     assert_eq!(LineNumber::FIRST.as_raw(), 1);
     assert_eq!(ColumnNumber::FIRST.as_raw(), 1);
 

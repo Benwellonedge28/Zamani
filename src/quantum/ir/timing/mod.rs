@@ -364,15 +364,9 @@ impl fmt::Display for TimingError {
                      maximum exact precision is {maximum}"
                 )
             }
-            Self::ArithmeticOverflow => {
-                f.write_str("timing arithmetic overflow")
-            }
-            Self::NegativeDuration => {
-                f.write_str("operation would produce a negative duration")
-            }
-            Self::DivisionByZero => {
-                f.write_str("timing division by zero")
-            }
+            Self::ArithmeticOverflow => f.write_str("timing arithmetic overflow"),
+            Self::NegativeDuration => f.write_str("operation would produce a negative duration"),
+            Self::DivisionByZero => f.write_str("timing division by zero"),
             Self::InvalidInterval { start, end } => {
                 write!(
                     f,
@@ -389,9 +383,7 @@ impl fmt::Display for TimingError {
                      represented exactly in the selected backend unit"
                 )
             }
-            Self::InvalidBackendScale => {
-                f.write_str("backend timing scale must be non-zero")
-            }
+            Self::InvalidBackendScale => f.write_str("backend timing scale must be non-zero"),
             Self::InvalidStretch { message } => {
                 write!(f, "invalid timing stretch: {message}")
             }
@@ -596,9 +588,7 @@ impl Duration {
 
         let split = trimmed
             .find(|character: char| {
-                character.is_ascii_alphabetic()
-                    || character == 'µ'
-                    || character == 'μ'
+                character.is_ascii_alphabetic() || character == 'µ' || character == 'μ'
             })
             .ok_or_else(|| TimingError::InvalidLiteral {
                 literal: literal.to_owned(),
@@ -618,10 +608,7 @@ impl Duration {
     }
 
     /// Parses an exact decimal magnitude in a supplied unit.
-    pub fn from_decimal(
-        value: &str,
-        unit: TimeUnit,
-    ) -> TimingResult<Self> {
+    pub fn from_decimal(value: &str, unit: TimeUnit) -> TimingResult<Self> {
         parse_decimal_duration(value, unit)
     }
 
@@ -676,9 +663,7 @@ impl Duration {
             return Err(TimingError::DivisionByZero);
         }
 
-        Ok(Self::from_attoseconds(
-            self.attoseconds / divisor,
-        ))
+        Ok(Self::from_attoseconds(self.attoseconds / divisor))
     }
 
     /// Returns the exact integer number of units.
@@ -704,10 +689,7 @@ impl Duration {
 
     /// Returns the remainder after extracting whole units.
     #[must_use]
-    pub const fn remainder_attoseconds(
-        self,
-        unit: TimeUnit,
-    ) -> u128 {
+    pub const fn remainder_attoseconds(self, unit: TimeUnit) -> u128 {
         self.attoseconds % unit.attoseconds()
     }
 
@@ -730,11 +712,7 @@ impl Duration {
 
         for unit in units {
             if self.attoseconds % unit.attoseconds() == 0 {
-                return format!(
-                    "{}{}",
-                    self.attoseconds / unit.attoseconds(),
-                    unit
-                );
+                return format!("{}{}", self.attoseconds / unit.attoseconds(), unit);
             }
         }
 
@@ -792,10 +770,7 @@ impl TimeOffset {
     ///
     /// Zero is canonicalized to positive zero.
     #[must_use]
-    pub const fn from_parts(
-        negative: bool,
-        magnitude: u128,
-    ) -> Self {
+    pub const fn from_parts(negative: bool, magnitude: u128) -> Self {
         if magnitude == 0 {
             Self::ZERO
         } else {
@@ -847,8 +822,8 @@ impl TimeOffset {
     /// This is intentionally fallible because the semantic offset domain is
     /// wider than `i128`.
     pub fn to_i128(self) -> TimingResult<i128> {
-        let magnitude = i128::try_from(self.magnitude)
-            .map_err(|_| TimingError::ArithmeticOverflow)?;
+        let magnitude =
+            i128::try_from(self.magnitude).map_err(|_| TimingError::ArithmeticOverflow)?;
 
         if self.negative {
             magnitude
@@ -862,13 +837,9 @@ impl TimeOffset {
     /// Applies this offset to a time point.
     pub fn apply(self, point: TimePoint) -> TimingResult<TimePoint> {
         if self.negative {
-            point.checked_sub(
-                Duration::from_attoseconds(self.magnitude),
-            )
+            point.checked_sub(Duration::from_attoseconds(self.magnitude))
         } else {
-            point.checked_add(
-                Duration::from_attoseconds(self.magnitude),
-            )
+            point.checked_add(Duration::from_attoseconds(self.magnitude))
         }
     }
 
@@ -906,16 +877,10 @@ impl TimeOffset {
                 Ok(Self::from_parts(true, magnitude))
             }
 
-            (false, true) => subtract_offsets(
-                self.magnitude,
-                other.magnitude,
-            ),
+            (false, true) => subtract_offsets(self.magnitude, other.magnitude),
 
             (true, false) => {
-                let result = subtract_offsets(
-                    other.magnitude,
-                    self.magnitude,
-                )?;
+                let result = subtract_offsets(other.magnitude, self.magnitude)?;
 
                 Ok(result.negated())
             }
@@ -935,19 +900,13 @@ impl Default for TimeOffset {
 }
 
 impl PartialOrd for TimeOffset {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for TimeOffset {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         match (self.negative, other.negative) {
             (false, true) => std::cmp::Ordering::Greater,
             (true, false) => std::cmp::Ordering::Less,
@@ -1021,10 +980,7 @@ impl TimePoint {
     }
 
     /// Adds a duration.
-    pub fn checked_add(
-        self,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    pub fn checked_add(self, duration: Duration) -> TimingResult<Self> {
         let value = self
             .attoseconds
             .checked_add(duration.attoseconds())
@@ -1034,10 +990,7 @@ impl TimePoint {
     }
 
     /// Subtracts a duration.
-    pub fn checked_sub(
-        self,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    pub fn checked_sub(self, duration: Duration) -> TimingResult<Self> {
         let value = self
             .attoseconds
             .checked_sub(duration.attoseconds())
@@ -1047,30 +1000,18 @@ impl TimePoint {
     }
 
     /// Applies a signed temporal offset.
-    pub fn checked_offset(
-        self,
-        offset: TimeOffset,
-    ) -> TimingResult<Self> {
+    pub fn checked_offset(self, offset: TimeOffset) -> TimingResult<Self> {
         offset.apply(self)
     }
 
     /// Returns the signed offset from another point.
     ///
     /// The result is representable across the entire `u128` point domain.
-    pub fn offset_from(
-        self,
-        other: Self,
-    ) -> TimeOffset {
+    pub fn offset_from(self, other: Self) -> TimeOffset {
         if self.attoseconds >= other.attoseconds {
-            TimeOffset::from_parts(
-                false,
-                self.attoseconds - other.attoseconds,
-            )
+            TimeOffset::from_parts(false, self.attoseconds - other.attoseconds)
         } else {
-            TimeOffset::from_parts(
-                true,
-                other.attoseconds - self.attoseconds,
-            )
+            TimeOffset::from_parts(true, other.attoseconds - self.attoseconds)
         }
     }
 
@@ -1112,10 +1053,7 @@ pub struct TimeInterval {
 
 impl TimeInterval {
     /// Creates `[start, end)`.
-    pub fn new(
-        start: TimePoint,
-        end: TimePoint,
-    ) -> TimingResult<Self> {
+    pub fn new(start: TimePoint, end: TimePoint) -> TimingResult<Self> {
         if start > end {
             return Err(TimingError::InvalidInterval {
                 start: start.attoseconds(),
@@ -1127,10 +1065,7 @@ impl TimeInterval {
     }
 
     /// Creates an interval from start plus duration.
-    pub fn from_start_duration(
-        start: TimePoint,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    pub fn from_start_duration(start: TimePoint, duration: Duration) -> TimingResult<Self> {
         let end = start.checked_add(duration)?;
         Self::new(start, end)
     }
@@ -1191,11 +1126,7 @@ impl TimeInterval {
     ///
     /// Returns `None` when the intervals are disjoint.
     pub fn union(self, other: Self) -> Option<Self> {
-        if !self.overlaps(other)
-            && !self.touches(other)
-            && !self.is_empty()
-            && !other.is_empty()
-        {
+        if !self.overlaps(other) && !self.touches(other) && !self.is_empty() && !other.is_empty() {
             return None;
         }
 
@@ -1232,9 +1163,7 @@ pub struct BackendTimeUnit {
 
 impl BackendTimeUnit {
     /// Creates a backend tick unit.
-    pub fn from_attoseconds_per_tick(
-        attoseconds_per_tick: u128,
-    ) -> TimingResult<Self> {
+    pub fn from_attoseconds_per_tick(attoseconds_per_tick: u128) -> TimingResult<Self> {
         if attoseconds_per_tick == 0 {
             return Err(TimingError::InvalidBackendScale);
         }
@@ -1251,14 +1180,8 @@ impl BackendTimeUnit {
     }
 
     /// Converts a semantic duration to exact backend ticks.
-    pub fn duration_to_ticks(
-        self,
-        duration: Duration,
-    ) -> TimingResult<u128> {
-        if duration.attoseconds()
-            % self.attoseconds_per_tick
-            != 0
-        {
+    pub fn duration_to_ticks(self, duration: Duration) -> TimingResult<u128> {
+        if duration.attoseconds() % self.attoseconds_per_tick != 0 {
             return Err(TimingError::InexactBackendConversion {
                 attoseconds: duration.attoseconds(),
             });
@@ -1268,10 +1191,7 @@ impl BackendTimeUnit {
     }
 
     /// Converts exact backend ticks to a semantic duration.
-    pub fn ticks_to_duration(
-        self,
-        ticks: u128,
-    ) -> TimingResult<Duration> {
+    pub fn ticks_to_duration(self, ticks: u128) -> TimingResult<Duration> {
         let attoseconds = ticks
             .checked_mul(self.attoseconds_per_tick)
             .ok_or(TimingError::ArithmeticOverflow)?;
@@ -1280,21 +1200,13 @@ impl BackendTimeUnit {
     }
 
     /// Converts a semantic time point to exact backend ticks.
-    pub fn time_point_to_ticks(
-        self,
-        point: TimePoint,
-    ) -> TimingResult<u128> {
+    pub fn time_point_to_ticks(self, point: TimePoint) -> TimingResult<u128> {
         self.duration_to_ticks(point.as_duration())
     }
 
     /// Converts exact backend ticks to a semantic time point.
-    pub fn ticks_to_time_point(
-        self,
-        ticks: u128,
-    ) -> TimingResult<TimePoint> {
-        Ok(TimePoint::from_duration(
-            self.ticks_to_duration(ticks)?,
-        ))
+    pub fn ticks_to_time_point(self, ticks: u128) -> TimingResult<TimePoint> {
+        Ok(TimePoint::from_duration(self.ticks_to_duration(ticks)?))
     }
 }
 
@@ -1349,16 +1261,11 @@ impl TimingBounds {
     }
 
     /// Creates explicit bounds.
-    pub fn new(
-        minimum: Option<Duration>,
-        maximum: Option<Duration>,
-    ) -> TimingResult<Self> {
+    pub fn new(minimum: Option<Duration>, maximum: Option<Duration>) -> TimingResult<Self> {
         if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
             if minimum > maximum {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "minimum duration exceeds maximum duration"
-                            .to_owned(),
+                    message: "minimum duration exceeds maximum duration".to_owned(),
                 });
             }
         }
@@ -1409,11 +1316,7 @@ impl TimingBounds {
     #[must_use]
     pub const fn exact_value(self) -> Option<Duration> {
         match (self.minimum, self.maximum) {
-            (Some(minimum), Some(maximum))
-                if minimum == maximum =>
-            {
-                Some(minimum)
-            }
+            (Some(minimum), Some(maximum)) if minimum == maximum => Some(minimum),
             _ => None,
         }
     }
@@ -1456,8 +1359,7 @@ impl TemporalRelation {
     #[must_use]
     pub const fn minimum_separation(self) -> Option<Duration> {
         match self {
-            Self::SeparatedByAtLeast(duration)
-            | Self::SeparatedByExactly(duration) => {
+            Self::SeparatedByAtLeast(duration) | Self::SeparatedByExactly(duration) => {
                 Some(duration)
             }
             Self::Before
@@ -1496,11 +1398,7 @@ pub struct TimingConstraint<Id> {
 impl<Id> TimingConstraint<Id> {
     /// Creates a timing constraint.
     #[must_use]
-    pub const fn new(
-        first: Id,
-        relation: TemporalRelation,
-        second: Id,
-    ) -> Self {
+    pub const fn new(first: Id, relation: TemporalRelation, second: Id) -> Self {
         Self {
             first,
             second,
@@ -1550,10 +1448,9 @@ impl<Id> TimingConstraint<Id> {
                 | TemporalRelation::SeparatedByAtMost(_)
                 | TemporalRelation::SeparatedByExactly(_) => {
                     return Err(TimingError::InvalidConstraint {
-                        message:
-                            "strict or separated timing relation \
+                        message: "strict or separated timing relation \
                              cannot target the same event"
-                                .to_owned(),
+                            .to_owned(),
                     });
                 }
                 TemporalRelation::BeforeOrAt
@@ -1581,10 +1478,7 @@ pub struct TemporalDependency<Id> {
 impl<Id> TemporalDependency<Id> {
     /// Creates a zero-separation dependency.
     #[must_use]
-    pub const fn new(
-        predecessor: Id,
-        successor: Id,
-    ) -> Self {
+    pub const fn new(predecessor: Id, successor: Id) -> Self {
         Self {
             predecessor,
             successor,
@@ -1629,13 +1523,9 @@ impl<Id> TemporalDependency<Id> {
     where
         Id: PartialEq,
     {
-        if self.predecessor == self.successor
-            && !self.minimum_separation.is_zero()
-        {
+        if self.predecessor == self.successor && !self.minimum_separation.is_zero() {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "a self-dependency cannot require positive separation"
-                        .to_owned(),
+                message: "a self-dependency cannot require positive separation".to_owned(),
             });
         }
 
@@ -1727,9 +1617,7 @@ pub struct SynchronizationPoint<Id> {
 impl<Id> SynchronizationPoint<Id> {
     /// Creates an unconstrained synchronization point.
     #[must_use]
-    pub const fn new(
-        scope: SynchronizationScope<Id>,
-    ) -> Self {
+    pub const fn new(scope: SynchronizationScope<Id>) -> Self {
         Self {
             scope,
             earliest: None,
@@ -1739,10 +1627,7 @@ impl<Id> SynchronizationPoint<Id> {
 
     /// Creates a synchronization point at an exact time.
     #[must_use]
-    pub const fn at(
-        scope: SynchronizationScope<Id>,
-        time: TimePoint,
-    ) -> Self {
+    pub const fn at(scope: SynchronizationScope<Id>, time: TimePoint) -> Self {
         Self {
             scope,
             earliest: Some(time),
@@ -1759,9 +1644,7 @@ impl<Id> SynchronizationPoint<Id> {
         if let (Some(earliest), Some(latest)) = (earliest, latest) {
             if earliest > latest {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "synchronization earliest time exceeds latest time"
-                            .to_owned(),
+                    message: "synchronization earliest time exceeds latest time".to_owned(),
                 });
             }
         }
@@ -1793,14 +1676,10 @@ impl<Id> SynchronizationPoint<Id> {
 
     /// Validates the synchronization point.
     pub fn validate(&self) -> TimingResult<()> {
-        if let (Some(earliest), Some(latest)) =
-            (self.earliest, self.latest)
-        {
+        if let (Some(earliest), Some(latest)) = (self.earliest, self.latest) {
             if earliest > latest {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "synchronization earliest time exceeds latest time"
-                            .to_owned(),
+                    message: "synchronization earliest time exceeds latest time".to_owned(),
                 });
             }
         }
@@ -1849,10 +1728,7 @@ pub struct Stretch {
 
 impl Stretch {
     /// Creates an unresolved stretch.
-    pub fn new<S>(
-        name: S,
-        bounds: TimingBounds,
-    ) -> TimingResult<Self>
+    pub fn new<S>(name: S, bounds: TimingBounds) -> TimingResult<Self>
     where
         S: Into<String>,
     {
@@ -1898,15 +1774,10 @@ impl Stretch {
     }
 
     /// Resolves the stretch.
-    pub fn resolve(
-        &mut self,
-        duration: Duration,
-    ) -> TimingResult<()> {
+    pub fn resolve(&mut self, duration: Duration) -> TimingResult<()> {
         if !self.bounds.contains(duration) {
             return Err(TimingError::InvalidStretch {
-                message: format!(
-                    "duration {duration} violates stretch bounds"
-                ),
+                message: format!("duration {duration} violates stretch bounds"),
             });
         }
 
@@ -2024,9 +1895,7 @@ impl DelaySpec {
 
             Self::Bounded(bounds) => validate_bounds(*bounds),
 
-            Self::Stretch(stretch) => {
-                validate_bounds(stretch.bounds)
-            }
+            Self::Stretch(stretch) => validate_bounds(stretch.bounds),
         }
     }
 }
@@ -2067,18 +1936,12 @@ impl TimingDomain {
     }
 
     /// Converts local time to enclosing/global semantic time.
-    pub fn to_global(
-        self,
-        local: TimePoint,
-    ) -> TimingResult<TimePoint> {
+    pub fn to_global(self, local: TimePoint) -> TimingResult<TimePoint> {
         self.origin.checked_add(local.as_duration())
     }
 
     /// Converts enclosing/global time to local time.
-    pub fn to_local(
-        self,
-        global: TimePoint,
-    ) -> TimingResult<TimePoint> {
+    pub fn to_local(self, global: TimePoint) -> TimingResult<TimePoint> {
         global.checked_sub(self.origin.as_duration())
     }
 }
@@ -2091,19 +1954,13 @@ impl TimingDomain {
 ///
 /// `Duration` itself is structurally valid for every `u128` value, so this
 /// function exists as the stable validation boundary for higher-level modules.
-pub const fn validate_duration(
-    _duration: Duration,
-) -> TimingResult<()> {
+pub const fn validate_duration(_duration: Duration) -> TimingResult<()> {
     Ok(())
 }
 
 /// Validates an interval.
-pub const fn validate_interval(
-    interval: TimeInterval,
-) -> TimingResult<()> {
-    if interval.start().attoseconds()
-        > interval.end().attoseconds()
-    {
+pub const fn validate_interval(interval: TimeInterval) -> TimingResult<()> {
+    if interval.start().attoseconds() > interval.end().attoseconds() {
         return Err(TimingError::InvalidInterval {
             start: interval.start().attoseconds(),
             end: interval.end().attoseconds(),
@@ -2114,16 +1971,11 @@ pub const fn validate_interval(
 }
 
 /// Validates timing bounds.
-pub const fn validate_bounds(
-    bounds: TimingBounds,
-) -> TimingResult<()> {
+pub const fn validate_bounds(bounds: TimingBounds) -> TimingResult<()> {
     match (bounds.minimum(), bounds.maximum()) {
-        (Some(minimum), Some(maximum))
-            if minimum > maximum =>
-        {
+        (Some(minimum), Some(maximum)) if minimum > maximum => {
             Err(TimingError::InvalidConstraint {
-                message: "minimum duration exceeds maximum duration"
-                    .to_owned(),
+                message: "minimum duration exceeds maximum duration".to_owned(),
             })
         }
 
@@ -2135,10 +1987,7 @@ pub const fn validate_bounds(
 // Decimal parser
 // =============================================================================
 
-fn parse_decimal_duration(
-    value: &str,
-    unit: TimeUnit,
-) -> TimingResult<Duration> {
+fn parse_decimal_duration(value: &str, unit: TimeUnit) -> TimingResult<Duration> {
     let value = value.trim();
 
     if value.is_empty() {
@@ -2159,8 +2008,7 @@ fn parse_decimal_duration(
 
     if value.starts_with('-') {
         return Err(TimingError::InvalidValue {
-            message:
-                "semantic Duration cannot be negative".to_owned(),
+            message: "semantic Duration cannot be negative".to_owned(),
         });
     }
 
@@ -2224,9 +2072,7 @@ fn parse_decimal_duration(
         .ok_or(TimingError::ArithmeticOverflow)?;
 
     if fractional_part.is_empty() {
-        return Ok(Duration::from_attoseconds(
-            integer_attoseconds,
-        ));
+        return Ok(Duration::from_attoseconds(integer_attoseconds));
     }
 
     let fractional_integer = fractional_part
@@ -2273,20 +2119,11 @@ fn pow10(digits: usize) -> TimingResult<u128> {
 // Internal offset arithmetic
 // =============================================================================
 
-fn subtract_offsets(
-    left: u128,
-    right: u128,
-) -> TimingResult<TimeOffset> {
+fn subtract_offsets(left: u128, right: u128) -> TimingResult<TimeOffset> {
     if left >= right {
-        Ok(TimeOffset::from_parts(
-            false,
-            left - right,
-        ))
+        Ok(TimeOffset::from_parts(false, left - right))
     } else {
-        Ok(TimeOffset::from_parts(
-            true,
-            right - left,
-        ))
+        Ok(TimeOffset::from_parts(true, right - left))
     }
 }
 
@@ -2294,94 +2131,76 @@ fn subtract_offsets(
 // Tests
 // =============================================================================
 
+/// Canonical, hardware-independent temporal constraints for the Zamani.
+#[cfg(feature = "full")]
+pub mod constraint;
+
+/// src/quantum/ir/timing/dependency.rs.
+pub mod dependency;
+
+/// src/quantum/ir/timing/duration.rs.
+pub mod duration;
+
+/// src/quantum/ir/timing/instant.rs.
+pub mod instant;
+
+/// This module defines the canonical semantic representation of a finite.
+#[cfg(feature = "full")]
+pub mod interval;
+
+/// Hardware-independent, deterministic and resource-safe symbolic timing.
+#[cfg(feature = "full")]
+pub mod timing_expr;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn units_are_exact() {
-        assert_eq!(
-            TimeUnit::Attosecond.attoseconds(),
-            1
-        );
+        assert_eq!(TimeUnit::Attosecond.attoseconds(), 1);
 
-        assert_eq!(
-            TimeUnit::Femtosecond.attoseconds(),
-            1_000
-        );
+        assert_eq!(TimeUnit::Femtosecond.attoseconds(), 1_000);
 
-        assert_eq!(
-            TimeUnit::Picosecond.attoseconds(),
-            1_000_000
-        );
+        assert_eq!(TimeUnit::Picosecond.attoseconds(), 1_000_000);
 
-        assert_eq!(
-            TimeUnit::Nanosecond.attoseconds(),
-            1_000_000_000
-        );
+        assert_eq!(TimeUnit::Nanosecond.attoseconds(), 1_000_000_000);
 
-        assert_eq!(
-            TimeUnit::Microsecond.attoseconds(),
-            1_000_000_000_000
-        );
+        assert_eq!(TimeUnit::Microsecond.attoseconds(), 1_000_000_000_000);
 
-        assert_eq!(
-            TimeUnit::Millisecond.attoseconds(),
-            1_000_000_000_000_000
-        );
+        assert_eq!(TimeUnit::Millisecond.attoseconds(), 1_000_000_000_000_000);
 
-        assert_eq!(
-            TimeUnit::Second.attoseconds(),
-            1_000_000_000_000_000_000
-        );
+        assert_eq!(TimeUnit::Second.attoseconds(), 1_000_000_000_000_000_000);
     }
 
     #[test]
     fn parses_integer_duration() {
         let duration = Duration::parse("20ns").unwrap();
 
-        assert_eq!(
-            duration.attoseconds(),
-            20_000_000_000
-        );
+        assert_eq!(duration.attoseconds(), 20_000_000_000);
     }
 
     #[test]
     fn parses_whitespace_duration() {
         let duration = Duration::parse("20 ns").unwrap();
 
-        assert_eq!(
-            duration,
-            Duration::nanoseconds(20).unwrap()
-        );
+        assert_eq!(duration, Duration::nanoseconds(20).unwrap());
     }
 
     #[test]
     fn parses_fractional_duration() {
         let duration = Duration::parse("1.5ns").unwrap();
 
-        assert_eq!(
-            duration.attoseconds(),
-            1_500_000_000
-        );
+        assert_eq!(duration.attoseconds(), 1_500_000_000);
     }
 
     #[test]
     fn parses_microsecond_aliases() {
-        assert_eq!(
-            TimeUnit::parse("us").unwrap(),
-            TimeUnit::Microsecond
-        );
+        assert_eq!(TimeUnit::parse("us").unwrap(), TimeUnit::Microsecond);
 
-        assert_eq!(
-            TimeUnit::parse("µs").unwrap(),
-            TimeUnit::Microsecond
-        );
+        assert_eq!(TimeUnit::parse("µs").unwrap(), TimeUnit::Microsecond);
 
-        assert_eq!(
-            TimeUnit::parse("μs").unwrap(),
-            TimeUnit::Microsecond
-        );
+        assert_eq!(TimeUnit::parse("μs").unwrap(), TimeUnit::Microsecond);
     }
 
     #[test]
@@ -2414,10 +2233,7 @@ mod tests {
     fn rejects_inexact_decimal_precision() {
         // One attosecond is 1e-18 seconds. Therefore this is not exactly
         // representable in nanoseconds.
-        assert!(
-            Duration::parse("0.000000000000000001ns")
-                .is_err()
-        );
+        assert!(Duration::parse("0.000000000000000001ns").is_err());
     }
 
     #[test]
@@ -2440,13 +2256,7 @@ mod tests {
 
     #[test]
     fn duration_overflow_is_rejected() {
-        assert!(
-            Duration::from_units(
-                u128::MAX,
-                TimeUnit::Second
-            )
-            .is_err()
-        );
+        assert!(Duration::from_units(u128::MAX, TimeUnit::Second).is_err());
     }
 
     #[test]
@@ -2456,15 +2266,9 @@ mod tests {
 
         let end = start.checked_add(duration).unwrap();
 
-        assert_eq!(
-            end.attoseconds(),
-            20_000_000_000
-        );
+        assert_eq!(end.attoseconds(), 20_000_000_000);
 
-        assert_eq!(
-            end.offset_from(start),
-            TimeOffset::positive(duration)
-        );
+        assert_eq!(end.offset_from(start), TimeOffset::positive(duration));
     }
 
     #[test]
@@ -2473,45 +2277,30 @@ mod tests {
         let offset = point.offset_from(TimePoint::ZERO);
 
         assert!(!offset.is_negative());
-        assert_eq!(
-            offset.magnitude(),
-            u128::MAX
-        );
+        assert_eq!(offset.magnitude(), u128::MAX);
 
         assert!(offset.to_i128().is_err());
     }
 
     #[test]
     fn negative_offset_applies() {
-        let point = TimePoint::from_duration(
-            Duration::nanoseconds(20).unwrap(),
-        );
+        let point = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let offset = TimeOffset::negative(
-            Duration::nanoseconds(5).unwrap(),
-        );
+        let offset = TimeOffset::negative(Duration::nanoseconds(5).unwrap());
 
         let result = point.checked_offset(offset).unwrap();
 
         assert_eq!(
             result,
-            TimePoint::from_duration(
-                Duration::nanoseconds(15).unwrap()
-            )
+            TimePoint::from_duration(Duration::nanoseconds(15).unwrap())
         );
     }
 
     #[test]
     fn negative_offset_underflow_is_rejected() {
-        let offset = TimeOffset::negative(
-            Duration::nanoseconds(1).unwrap(),
-        );
+        let offset = TimeOffset::negative(Duration::nanoseconds(1).unwrap());
 
-        assert!(
-            TimePoint::ZERO
-                .checked_offset(offset)
-                .is_err()
-        );
+        assert!(TimePoint::ZERO.checked_offset(offset).is_err());
     }
 
     #[test]
@@ -2526,12 +2315,9 @@ mod tests {
     fn interval_is_half_open() {
         let start = TimePoint::ZERO;
 
-        let end = TimePoint::from_duration(
-            Duration::nanoseconds(20).unwrap(),
-        );
+        let end = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let interval =
-            TimeInterval::new(start, end).unwrap();
+        let interval = TimeInterval::new(start, end).unwrap();
 
         assert!(interval.contains(start));
         assert!(!interval.contains(end));
@@ -2541,19 +2327,13 @@ mod tests {
     fn intervals_overlap_correctly() {
         let a = TimeInterval::new(
             TimePoint::ZERO,
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            ),
+            TimePoint::from_duration(Duration::nanoseconds(20).unwrap()),
         )
         .unwrap();
 
         let b = TimeInterval::new(
-            TimePoint::from_duration(
-                Duration::nanoseconds(10).unwrap(),
-            ),
-            TimePoint::from_duration(
-                Duration::nanoseconds(30).unwrap(),
-            ),
+            TimePoint::from_duration(Duration::nanoseconds(10).unwrap()),
+            TimePoint::from_duration(Duration::nanoseconds(30).unwrap()),
         )
         .unwrap();
 
@@ -2562,22 +2342,13 @@ mod tests {
 
     #[test]
     fn adjacent_intervals_touch_without_overlap() {
-        let boundary =
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            );
+        let boundary = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let a = TimeInterval::new(
-            TimePoint::ZERO,
-            boundary,
-        )
-        .unwrap();
+        let a = TimeInterval::new(TimePoint::ZERO, boundary).unwrap();
 
         let b = TimeInterval::new(
             boundary,
-            TimePoint::from_duration(
-                Duration::nanoseconds(40).unwrap(),
-            ),
+            TimePoint::from_duration(Duration::nanoseconds(40).unwrap()),
         )
         .unwrap();
 
@@ -2587,228 +2358,135 @@ mod tests {
 
     #[test]
     fn interval_union_works() {
-        let boundary =
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            );
+        let boundary = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let a = TimeInterval::new(
-            TimePoint::ZERO,
-            boundary,
-        )
-        .unwrap();
+        let a = TimeInterval::new(TimePoint::ZERO, boundary).unwrap();
 
         let b = TimeInterval::new(
             boundary,
-            TimePoint::from_duration(
-                Duration::nanoseconds(40).unwrap(),
-            ),
+            TimePoint::from_duration(Duration::nanoseconds(40).unwrap()),
         )
         .unwrap();
 
         let union = a.union(b).unwrap();
 
-        assert_eq!(
-            union.start(),
-            TimePoint::ZERO
-        );
+        assert_eq!(union.start(), TimePoint::ZERO);
 
         assert_eq!(
             union.end(),
-            TimePoint::from_duration(
-                Duration::nanoseconds(40).unwrap()
-            )
+            TimePoint::from_duration(Duration::nanoseconds(40).unwrap())
         );
     }
 
     #[test]
     fn backend_tick_conversion_is_exact() {
-        let dt =
-            BackendTimeUnit::from_attoseconds_per_tick(
-                ATTOSECONDS_PER_NANOSECOND,
-            )
-            .unwrap();
+        let dt = BackendTimeUnit::from_attoseconds_per_tick(ATTOSECONDS_PER_NANOSECOND).unwrap();
 
-        let duration =
-            Duration::nanoseconds(20).unwrap();
+        let duration = Duration::nanoseconds(20).unwrap();
 
-        assert_eq!(
-            dt.duration_to_ticks(duration).unwrap(),
-            20
-        );
+        assert_eq!(dt.duration_to_ticks(duration).unwrap(), 20);
 
-        assert_eq!(
-            dt.ticks_to_duration(20).unwrap(),
-            duration
-        );
+        assert_eq!(dt.ticks_to_duration(20).unwrap(), duration);
     }
 
     #[test]
     fn backend_inexact_conversion_is_rejected() {
-        let dt =
-            BackendTimeUnit::from_attoseconds_per_tick(
-                2_000_000_000,
-            )
-            .unwrap();
+        let dt = BackendTimeUnit::from_attoseconds_per_tick(2_000_000_000).unwrap();
 
-        let duration =
-            Duration::nanoseconds(1).unwrap();
+        let duration = Duration::nanoseconds(1).unwrap();
 
-        assert!(
-            dt.duration_to_ticks(duration).is_err()
-        );
+        assert!(dt.duration_to_ticks(duration).is_err());
     }
 
     #[test]
     fn backend_overflow_is_rejected() {
-        let dt =
-            BackendTimeUnit::from_attoseconds_per_tick(
-                u128::MAX,
-            )
-            .unwrap();
+        let dt = BackendTimeUnit::from_attoseconds_per_tick(u128::MAX).unwrap();
 
-        assert!(
-            dt.ticks_to_duration(2).is_err()
-        );
+        assert!(dt.ticks_to_duration(2).is_err());
     }
 
     #[test]
     fn bounds_work() {
-        let minimum =
-            Duration::nanoseconds(10).unwrap();
+        let minimum = Duration::nanoseconds(10).unwrap();
 
-        let maximum =
-            Duration::nanoseconds(20).unwrap();
+        let maximum = Duration::nanoseconds(20).unwrap();
 
-        let bounds =
-            TimingBounds::new(
-                Some(minimum),
-                Some(maximum),
-            )
-            .unwrap();
+        let bounds = TimingBounds::new(Some(minimum), Some(maximum)).unwrap();
 
-        assert!(
-            bounds.contains(
-                Duration::nanoseconds(15).unwrap()
-            )
-        );
+        assert!(bounds.contains(Duration::nanoseconds(15).unwrap()));
 
-        assert!(
-            !bounds.contains(
-                Duration::nanoseconds(25).unwrap()
-            )
-        );
+        assert!(!bounds.contains(Duration::nanoseconds(25).unwrap()));
     }
 
     #[test]
     fn exact_bounds_are_detected() {
-        let duration =
-            Duration::nanoseconds(20).unwrap();
+        let duration = Duration::nanoseconds(20).unwrap();
 
         let bounds = TimingBounds::exact(duration);
 
         assert!(bounds.is_exact());
-        assert_eq!(
-            bounds.exact_value(),
-            Some(duration)
-        );
+        assert_eq!(bounds.exact_value(), Some(duration));
     }
 
     #[test]
     fn invalid_bounds_are_rejected() {
-        let minimum =
-            Duration::nanoseconds(30).unwrap();
+        let minimum = Duration::nanoseconds(30).unwrap();
 
-        let maximum =
-            Duration::nanoseconds(20).unwrap();
+        let maximum = Duration::nanoseconds(20).unwrap();
 
-        assert!(
-            TimingBounds::new(
-                Some(minimum),
-                Some(maximum)
-            )
-            .is_err()
-        );
+        assert!(TimingBounds::new(Some(minimum), Some(maximum)).is_err());
     }
 
     #[test]
     fn self_constraint_validation_is_conservative() {
-        let constraint = TimingConstraint::new(
-            1u64,
-            TemporalRelation::Simultaneous,
-            1u64,
-        );
+        let constraint = TimingConstraint::new(1u64, TemporalRelation::Simultaneous, 1u64);
 
         assert!(constraint.validate().is_ok());
 
-        let invalid = TimingConstraint::new(
-            1u64,
-            TemporalRelation::Before,
-            1u64,
-        );
+        let invalid = TimingConstraint::new(1u64, TemporalRelation::Before, 1u64);
 
         assert!(invalid.validate().is_err());
     }
 
     #[test]
     fn temporal_dependency_validates() {
-        let dependency =
-            TemporalDependency::with_minimum_separation(
-                1u64,
-                2u64,
-                Duration::nanoseconds(5).unwrap(),
-            );
+        let dependency = TemporalDependency::with_minimum_separation(
+            1u64,
+            2u64,
+            Duration::nanoseconds(5).unwrap(),
+        );
 
         assert!(dependency.validate().is_ok());
     }
 
     #[test]
     fn synchronization_window_validates() {
-        let earliest =
-            TimePoint::from_duration(
-                Duration::nanoseconds(10).unwrap(),
-            );
+        let earliest = TimePoint::from_duration(Duration::nanoseconds(10).unwrap());
 
-        let latest =
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            );
+        let latest = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let point =
-            SynchronizationPoint::<u64>::within(
-                SynchronizationScope::explicit(
-                    [1u64, 2u64],
-                ),
-                Some(earliest),
-                Some(latest),
-            )
-            .unwrap();
+        let point = SynchronizationPoint::<u64>::within(
+            SynchronizationScope::explicit([1u64, 2u64]),
+            Some(earliest),
+            Some(latest),
+        )
+        .unwrap();
 
         assert!(point.validate().is_ok());
     }
 
     #[test]
     fn invalid_synchronization_window_is_rejected() {
-        let earliest =
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            );
+        let earliest = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let latest =
-            TimePoint::from_duration(
-                Duration::nanoseconds(10).unwrap(),
-            );
+        let latest = TimePoint::from_duration(Duration::nanoseconds(10).unwrap());
 
-        assert!(
-            SynchronizationPoint::<u64>::within(
-                SynchronizationScope::explicit(
-                    [1u64, 2u64],
-                ),
-                Some(earliest),
-                Some(latest),
-            )
-            .is_err()
-        );
+        assert!(SynchronizationPoint::<u64>::within(
+            SynchronizationScope::explicit([1u64, 2u64],),
+            Some(earliest),
+            Some(latest),
+        )
+        .is_err());
     }
 
     #[test]
@@ -2819,125 +2497,70 @@ mod tests {
         )
         .unwrap();
 
-        let mut stretch =
-            Stretch::new("echo_gap", bounds)
-                .unwrap();
+        let mut stretch = Stretch::new("echo_gap", bounds).unwrap();
 
         assert!(!stretch.is_resolved());
 
-        stretch
-            .resolve(
-                Duration::nanoseconds(20).unwrap()
-            )
-            .unwrap();
+        stretch.resolve(Duration::nanoseconds(20).unwrap()).unwrap();
 
-        assert_eq!(
-            stretch.resolved(),
-            Some(
-                Duration::nanoseconds(20).unwrap()
-            )
-        );
+        assert_eq!(stretch.resolved(), Some(Duration::nanoseconds(20).unwrap()));
     }
 
     #[test]
     fn stretch_rejects_out_of_bounds_resolution() {
-        let bounds =
-            TimingBounds::exact(
-                Duration::nanoseconds(20).unwrap()
-            );
+        let bounds = TimingBounds::exact(Duration::nanoseconds(20).unwrap());
 
-        let mut stretch =
-            Stretch::new("gap", bounds)
-                .unwrap();
+        let mut stretch = Stretch::new("gap", bounds).unwrap();
 
-        assert!(
-            stretch
-                .resolve(
-                    Duration::nanoseconds(10).unwrap()
-                )
-                .is_err()
-        );
+        assert!(stretch.resolve(Duration::nanoseconds(10).unwrap()).is_err());
     }
 
     #[test]
     fn delay_resolution_works() {
-        let fixed = DelaySpec::fixed(
-            Duration::nanoseconds(20).unwrap(),
-        );
+        let fixed = DelaySpec::fixed(Duration::nanoseconds(20).unwrap());
 
         assert!(fixed.is_resolved());
 
-        let bounded = DelaySpec::bounded(
-            TimingBounds::exact(
-                Duration::nanoseconds(20).unwrap(),
-            ),
-        );
+        let bounded = DelaySpec::bounded(TimingBounds::exact(Duration::nanoseconds(20).unwrap()));
 
         assert!(bounded.is_resolved());
     }
 
     #[test]
     fn timing_domain_round_trip() {
-        let origin =
-            TimePoint::from_duration(
-                Duration::nanoseconds(100).unwrap(),
-            );
+        let origin = TimePoint::from_duration(Duration::nanoseconds(100).unwrap());
 
         let domain = TimingDomain::at(origin);
 
-        let local =
-            TimePoint::from_duration(
-                Duration::nanoseconds(20).unwrap(),
-            );
+        let local = TimePoint::from_duration(Duration::nanoseconds(20).unwrap());
 
-        let global =
-            domain.to_global(local).unwrap();
+        let global = domain.to_global(local).unwrap();
 
         assert_eq!(
             global,
-            TimePoint::from_duration(
-                Duration::nanoseconds(120).unwrap(),
-            )
+            TimePoint::from_duration(Duration::nanoseconds(120).unwrap(),)
         );
 
-        assert_eq!(
-            domain.to_local(global).unwrap(),
-            local
-        );
+        assert_eq!(domain.to_local(global).unwrap(), local);
     }
 
     #[test]
     fn canonical_string_is_deterministic() {
         assert_eq!(
-            Duration::nanoseconds(20)
-                .unwrap()
-                .canonical_string(),
+            Duration::nanoseconds(20).unwrap().canonical_string(),
             "20ns"
         );
 
-        assert_eq!(
-            Duration::microseconds(2)
-                .unwrap()
-                .canonical_string(),
-            "2us"
-        );
+        assert_eq!(Duration::microseconds(2).unwrap().canonical_string(), "2us");
 
-        assert_eq!(
-            Duration::from_attoseconds(1)
-                .canonical_string(),
-            "1as"
-        );
+        assert_eq!(Duration::from_attoseconds(1).canonical_string(), "1as");
     }
 
     #[test]
     fn scheduled_time_distinguishes_unresolved() {
-        let unresolved =
-            ScheduledTime::unresolved();
+        let unresolved = ScheduledTime::unresolved();
 
-        let resolved =
-            ScheduledTime::resolved(
-                TimePoint::ZERO
-            );
+        let resolved = ScheduledTime::resolved(TimePoint::ZERO);
 
         assert!(!unresolved.is_resolved());
         assert!(resolved.is_resolved());

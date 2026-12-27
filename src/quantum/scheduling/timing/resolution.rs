@@ -317,24 +317,16 @@ impl fmt::Display for TimingResolutionError {
                 formatter.write_str("timing-resolution arithmetic overflow")
             }
 
-            Self::Unrepresentable => {
-                formatter.write_str(
-                    "timing value cannot be represented by the requested \
+            Self::Unrepresentable => formatter.write_str(
+                "timing value cannot be represented by the requested \
                      resolution",
-                )
-            }
+            ),
 
             Self::InexactConversion => {
-                formatter.write_str(
-                    "timing conversion would lose precision",
-                )
+                formatter.write_str("timing conversion would lose precision")
             }
 
-            Self::RoundingOverflow => {
-                formatter.write_str(
-                    "timing rounding operation overflowed",
-                )
-            }
+            Self::RoundingOverflow => formatter.write_str("timing rounding operation overflowed"),
         }
     }
 }
@@ -342,8 +334,7 @@ impl fmt::Display for TimingResolutionError {
 impl std::error::Error for TimingResolutionError {}
 
 /// Result type used by this module.
-pub type TimingResolutionResult<T> =
-    Result<T, TimingResolutionError>;
+pub type TimingResolutionResult<T> = Result<T, TimingResolutionError>;
 
 // =============================================================================
 // Resolution
@@ -407,9 +398,7 @@ impl TimingResolution {
     /// # Errors
     ///
     /// Returns `ZeroResolution` when `attoseconds == 0`.
-    pub const fn attoseconds(
-        attoseconds: u128,
-    ) -> TimingResolutionResult<Self> {
+    pub const fn attoseconds(attoseconds: u128) -> TimingResolutionResult<Self> {
         if attoseconds == 0 {
             return Err(TimingResolutionError::ZeroResolution);
         }
@@ -445,17 +434,13 @@ impl TimingResolution {
             return Err(TimingResolutionError::ZeroResolution);
         }
 
-        let divisor = gcd(
-            numerator_attoseconds,
-            denominator,
-        );
+        let divisor = gcd(numerator_attoseconds, denominator);
 
         let numerator = numerator_attoseconds / divisor;
         let denominator_value = denominator / divisor;
 
         let denominator =
-            NonZeroU128::new(denominator_value)
-                .ok_or(TimingResolutionError::ZeroResolution)?;
+            NonZeroU128::new(denominator_value).ok_or(TimingResolutionError::ZeroResolution)?;
 
         Ok(Self::Discrete {
             numerator_attoseconds: numerator,
@@ -508,9 +493,7 @@ impl TimingResolution {
     ///
     /// For continuous resolution this returns `None`.
     #[must_use]
-    pub const fn rational_parts(
-        self,
-    ) -> Option<(u128, NonZeroU128)> {
+    pub const fn rational_parts(self) -> Option<(u128, NonZeroU128)> {
         match self {
             Self::Continuous => None,
             Self::Discrete {
@@ -542,8 +525,7 @@ impl TimingResolution {
                 numerator_attoseconds,
                 denominator,
             } => {
-                let duration_attoseconds =
-                    duration.attoseconds();
+                let duration_attoseconds = duration.attoseconds();
 
                 /*
                  * duration / (numerator / denominator)
@@ -557,16 +539,11 @@ impl TimingResolution {
                  *
                  * Instead, perform exact divisibility using gcd reduction.
                  */
-                let gcd_left = gcd(
-                    duration_attoseconds,
-                    numerator_attoseconds,
-                );
+                let gcd_left = gcd(duration_attoseconds, numerator_attoseconds);
 
-                let reduced_duration =
-                    duration_attoseconds / gcd_left;
+                let reduced_duration = duration_attoseconds / gcd_left;
 
-                let reduced_numerator =
-                    numerator_attoseconds / gcd_left;
+                let reduced_numerator = numerator_attoseconds / gcd_left;
 
                 /*
                  * The condition is:
@@ -580,16 +557,11 @@ impl TimingResolution {
                  */
                 let denominator_value = denominator.get();
 
-                let gcd_right = gcd(
-                    denominator_value,
-                    reduced_numerator,
-                );
+                let gcd_right = gcd(denominator_value, reduced_numerator);
 
-                let reduced_denominator =
-                    denominator_value / gcd_right;
+                let reduced_denominator = denominator_value / gcd_right;
 
-                let remaining_numerator =
-                    reduced_numerator / gcd_right;
+                let remaining_numerator = reduced_numerator / gcd_right;
 
                 /*
                  * If the remaining numerator is one, alignment is exact.
@@ -609,12 +581,8 @@ impl TimingResolution {
                  * numerator only through multiplication. We use checked
                  * multiplication to avoid wraparound.
                  */
-                match reduced_duration.checked_mul(
-                    reduced_denominator,
-                ) {
-                    Some(product) => {
-                        product % remaining_numerator == 0
-                    }
+                match reduced_duration.checked_mul(reduced_denominator) {
+                    Some(product) => product % remaining_numerator == 0,
                     None => false,
                 }
             }
@@ -628,10 +596,7 @@ impl TimingResolution {
     /// this returns `None`.
     ///
     /// For discrete resolution, the returned value is exact.
-    pub fn exact_ticks(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<Option<u128>> {
+    pub fn exact_ticks(self, duration: Duration) -> TimingResolutionResult<Option<u128>> {
         match self {
             Self::Continuous => Ok(None),
 
@@ -639,8 +604,7 @@ impl TimingResolution {
                 numerator_attoseconds,
                 denominator,
             } => {
-                let duration_attoseconds =
-                    duration.attoseconds();
+                let duration_attoseconds = duration.attoseconds();
 
                 /*
                  * duration * denominator / numerator
@@ -649,44 +613,28 @@ impl TimingResolution {
                  * valid values are not rejected merely because an
                  * intermediate multiplication would overflow.
                  */
-                let left_gcd = gcd(
-                    duration_attoseconds,
-                    numerator_attoseconds,
-                );
+                let left_gcd = gcd(duration_attoseconds, numerator_attoseconds);
 
-                let reduced_duration =
-                    duration_attoseconds / left_gcd;
+                let reduced_duration = duration_attoseconds / left_gcd;
 
-                let reduced_numerator =
-                    numerator_attoseconds / left_gcd;
+                let reduced_numerator = numerator_attoseconds / left_gcd;
 
-                let right_gcd = gcd(
-                    denominator.get(),
-                    reduced_numerator,
-                );
+                let right_gcd = gcd(denominator.get(), reduced_numerator);
 
-                let reduced_denominator =
-                    denominator.get() / right_gcd;
+                let reduced_denominator = denominator.get() / right_gcd;
 
-                let final_numerator =
-                    reduced_numerator / right_gcd;
+                let final_numerator = reduced_numerator / right_gcd;
 
                 if final_numerator == 0 {
-                    return Err(
-                        TimingResolutionError::ZeroResolution
-                    );
+                    return Err(TimingResolutionError::ZeroResolution);
                 }
 
                 let scaled = reduced_duration
                     .checked_mul(reduced_denominator)
-                    .ok_or(
-                        TimingResolutionError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
                 if scaled % final_numerator != 0 {
-                    return Err(
-                        TimingResolutionError::InexactConversion,
-                    );
+                    return Err(TimingResolutionError::InexactConversion);
                 }
 
                 Ok(Some(scaled / final_numerator))
@@ -701,10 +649,7 @@ impl TimingResolution {
     /// Rounds a duration downward to the nearest representable grid point.
     ///
     /// For continuous resolution the input is returned unchanged.
-    pub fn floor(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<Duration> {
+    pub fn floor(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
 
@@ -714,11 +659,7 @@ impl TimingResolution {
             } => {
                 let ticks = self.floor_ticks(duration)?;
 
-                self.duration_from_ticks(
-                    ticks,
-                    numerator_attoseconds,
-                    denominator.get(),
-                )
+                self.duration_from_ticks(ticks, numerator_attoseconds, denominator.get())
             }
         }
     }
@@ -726,10 +667,7 @@ impl TimingResolution {
     /// Rounds a duration upward to the nearest representable grid point.
     ///
     /// The operation never silently wraps.
-    pub fn ceil(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<Duration> {
+    pub fn ceil(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
 
@@ -739,11 +677,7 @@ impl TimingResolution {
             } => {
                 let ticks = self.ceil_ticks(duration)?;
 
-                self.duration_from_ticks(
-                    ticks,
-                    numerator_attoseconds,
-                    denominator.get(),
-                )
+                self.duration_from_ticks(ticks, numerator_attoseconds, denominator.get())
             }
         }
     }
@@ -751,10 +685,7 @@ impl TimingResolution {
     /// Rounds a duration to the nearest representable grid point.
     ///
     /// Ties are resolved toward the larger grid point.
-    pub fn round(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<Duration> {
+    pub fn round(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
 
@@ -762,53 +693,34 @@ impl TimingResolution {
                 numerator_attoseconds,
                 denominator,
             } => {
-                let floor_ticks =
-                    self.floor_ticks(duration)?;
+                let floor_ticks = self.floor_ticks(duration)?;
 
-                let floor_duration =
-                    self.duration_from_ticks(
-                        floor_ticks,
-                        numerator_attoseconds,
-                        denominator.get(),
-                    )?;
+                let floor_duration = self.duration_from_ticks(
+                    floor_ticks,
+                    numerator_attoseconds,
+                    denominator.get(),
+                )?;
 
                 if floor_duration == duration {
                     return Ok(duration);
                 }
 
-                let ceil_ticks =
-                    floor_ticks
-                        .checked_add(1)
-                        .ok_or(
-                            TimingResolutionError::RoundingOverflow,
-                        )?;
+                let ceil_ticks = floor_ticks
+                    .checked_add(1)
+                    .ok_or(TimingResolutionError::RoundingOverflow)?;
 
                 let ceil_duration =
-                    self.duration_from_ticks(
-                        ceil_ticks,
-                        numerator_attoseconds,
-                        denominator.get(),
-                    )?;
+                    self.duration_from_ticks(ceil_ticks, numerator_attoseconds, denominator.get())?;
 
-                let distance_down =
-                    duration
-                        .attoseconds()
-                        .checked_sub(
-                            floor_duration.attoseconds(),
-                        )
-                        .ok_or(
-                            TimingResolutionError::ArithmeticOverflow,
-                        )?;
+                let distance_down = duration
+                    .attoseconds()
+                    .checked_sub(floor_duration.attoseconds())
+                    .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
-                let distance_up =
-                    ceil_duration
-                        .attoseconds()
-                        .checked_sub(
-                            duration.attoseconds(),
-                        )
-                        .ok_or(
-                            TimingResolutionError::ArithmeticOverflow,
-                        )?;
+                let distance_up = ceil_duration
+                    .attoseconds()
+                    .checked_sub(duration.attoseconds())
+                    .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
                 if distance_down < distance_up {
                     Ok(floor_duration)
@@ -820,14 +732,9 @@ impl TimingResolution {
     }
 
     /// Returns the number of complete resolution units at or below a duration.
-    pub fn floor_ticks(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<u128> {
+    pub fn floor_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
-            Self::Continuous => {
-                Err(TimingResolutionError::Unrepresentable)
-            }
+            Self::Continuous => Err(TimingResolutionError::Unrepresentable),
 
             Self::Discrete {
                 numerator_attoseconds,
@@ -843,36 +750,23 @@ impl TimingResolution {
                  *     duration * denominator / numerator
                  *   )
                  */
-                let duration_attoseconds =
-                    duration.attoseconds();
+                let duration_attoseconds = duration.attoseconds();
 
-                let gcd_left = gcd(
-                    duration_attoseconds,
-                    numerator_attoseconds,
-                );
+                let gcd_left = gcd(duration_attoseconds, numerator_attoseconds);
 
-                let reduced_duration =
-                    duration_attoseconds / gcd_left;
+                let reduced_duration = duration_attoseconds / gcd_left;
 
-                let reduced_numerator =
-                    numerator_attoseconds / gcd_left;
+                let reduced_numerator = numerator_attoseconds / gcd_left;
 
-                let gcd_right = gcd(
-                    denominator.get(),
-                    reduced_numerator,
-                );
+                let gcd_right = gcd(denominator.get(), reduced_numerator);
 
-                let reduced_denominator =
-                    denominator.get() / gcd_right;
+                let reduced_denominator = denominator.get() / gcd_right;
 
-                let final_numerator =
-                    reduced_numerator / gcd_right;
+                let final_numerator = reduced_numerator / gcd_right;
 
                 let scaled = reduced_duration
                     .checked_mul(reduced_denominator)
-                    .ok_or(
-                        TimingResolutionError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
                 Ok(scaled / final_numerator)
             }
@@ -880,24 +774,17 @@ impl TimingResolution {
     }
 
     /// Returns the number of resolution units at or above a duration.
-    pub fn ceil_ticks(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<u128> {
+    pub fn ceil_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
-            Self::Continuous => {
-                Err(TimingResolutionError::Unrepresentable)
-            }
+            Self::Continuous => Err(TimingResolutionError::Unrepresentable),
 
             Self::Discrete {
                 numerator_attoseconds,
                 denominator,
             } => {
-                let floor =
-                    self.floor_ticks(duration)?;
+                let floor = self.floor_ticks(duration)?;
 
-                let exact =
-                    self.exact_ticks(duration)?;
+                let exact = self.exact_ticks(duration)?;
 
                 if exact.is_some() {
                     return Ok(floor);
@@ -905,9 +792,7 @@ impl TimingResolution {
 
                 floor
                     .checked_add(1)
-                    .ok_or(
-                        TimingResolutionError::RoundingOverflow,
-                    )
+                    .ok_or(TimingResolutionError::RoundingOverflow)
             }
         }
     }
@@ -926,9 +811,7 @@ impl TimingResolution {
         numerator_attoseconds: u128,
         denominator: u128,
     ) -> TimingResolutionResult<Duration> {
-        if numerator_attoseconds == 0
-            || denominator == 0
-        {
+        if numerator_attoseconds == 0 || denominator == 0 {
             return Err(TimingResolutionError::ZeroResolution);
         }
 
@@ -939,60 +822,39 @@ impl TimingResolution {
          *
          * Cancel before multiplication to maximize the valid range.
          */
-        let gcd_value =
-            gcd(ticks, denominator);
+        let gcd_value = gcd(ticks, denominator);
 
-        let reduced_ticks =
-            ticks / gcd_value;
+        let reduced_ticks = ticks / gcd_value;
 
-        let reduced_denominator =
-            denominator / gcd_value;
+        let reduced_denominator = denominator / gcd_value;
 
-        let gcd_value =
-            gcd(
-                numerator_attoseconds,
-                reduced_denominator,
-            );
+        let gcd_value = gcd(numerator_attoseconds, reduced_denominator);
 
-        let reduced_numerator =
-            numerator_attoseconds / gcd_value;
+        let reduced_numerator = numerator_attoseconds / gcd_value;
 
-        let final_denominator =
-            reduced_denominator / gcd_value;
+        let final_denominator = reduced_denominator / gcd_value;
 
         if final_denominator == 1 {
-            let attoseconds =
-                reduced_ticks
-                    .checked_mul(reduced_numerator)
-                    .ok_or(
-                        TimingResolutionError::ArithmeticOverflow,
-                    )?;
+            let attoseconds = reduced_ticks
+                .checked_mul(reduced_numerator)
+                .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
-            return Ok(Duration::from_attoseconds(
-                attoseconds,
-            ));
+            return Ok(Duration::from_attoseconds(attoseconds));
         }
 
         /*
          * The semantic Duration representation is integral attoseconds.
          * If the rational result is not integral, do not silently round.
          */
-        let product =
-            reduced_ticks
-                .checked_mul(reduced_numerator)
-                .ok_or(
-                    TimingResolutionError::ArithmeticOverflow,
-                )?;
+        let product = reduced_ticks
+            .checked_mul(reduced_numerator)
+            .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
         if product % final_denominator != 0 {
-            return Err(
-                TimingResolutionError::Unrepresentable,
-            );
+            return Err(TimingResolutionError::Unrepresentable);
         }
 
-        Ok(Duration::from_attoseconds(
-            product / final_denominator,
-        ))
+        Ok(Duration::from_attoseconds(product / final_denominator))
     }
 
     // =========================================================================
@@ -1004,42 +866,27 @@ impl TimingResolution {
         denominator: u128,
         duration: Duration,
     ) -> TimingResolutionResult<u128> {
-        if numerator_attoseconds == 0
-            || denominator == 0
-        {
+        if numerator_attoseconds == 0 || denominator == 0 {
             return Err(TimingResolutionError::ZeroResolution);
         }
 
-        let duration_attoseconds =
-            duration.attoseconds();
+        let duration_attoseconds = duration.attoseconds();
 
-        let gcd_left = gcd(
-            duration_attoseconds,
-            numerator_attoseconds,
-        );
+        let gcd_left = gcd(duration_attoseconds, numerator_attoseconds);
 
-        let reduced_duration =
-            duration_attoseconds / gcd_left;
+        let reduced_duration = duration_attoseconds / gcd_left;
 
-        let reduced_numerator =
-            numerator_attoseconds / gcd_left;
+        let reduced_numerator = numerator_attoseconds / gcd_left;
 
-        let gcd_right = gcd(
-            denominator,
-            reduced_numerator,
-        );
+        let gcd_right = gcd(denominator, reduced_numerator);
 
-        let reduced_denominator =
-            denominator / gcd_right;
+        let reduced_denominator = denominator / gcd_right;
 
-        let final_numerator =
-            reduced_numerator / gcd_right;
+        let final_numerator = reduced_numerator / gcd_right;
 
         let scaled = reduced_duration
             .checked_mul(reduced_denominator)
-            .ok_or(
-                TimingResolutionError::ArithmeticOverflow,
-            )?;
+            .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
         Ok(scaled / final_numerator)
     }
@@ -1051,88 +898,52 @@ impl TimingResolution {
         denominator: u128,
         ticks: u128,
     ) -> TimingResolutionResult<Duration> {
-        if numerator_attoseconds == 0
-            || denominator == 0
-        {
+        if numerator_attoseconds == 0 || denominator == 0 {
             return Err(TimingResolutionError::ZeroResolution);
         }
 
-        let common =
-            gcd(ticks, denominator);
+        let common = gcd(ticks, denominator);
 
-        let ticks_reduced =
-            ticks / common;
+        let ticks_reduced = ticks / common;
 
-        let denominator_reduced =
-            denominator / common;
+        let denominator_reduced = denominator / common;
 
-        let common =
-            gcd(
-                numerator_attoseconds,
-                denominator_reduced,
-            );
+        let common = gcd(numerator_attoseconds, denominator_reduced);
 
-        let numerator_reduced =
-            numerator_attoseconds / common;
+        let numerator_reduced = numerator_attoseconds / common;
 
-        let denominator_reduced =
-            denominator_reduced / common;
+        let denominator_reduced = denominator_reduced / common;
 
-        let product =
-            ticks_reduced
-                .checked_mul(numerator_reduced)
-                .ok_or(
-                    TimingResolutionError::ArithmeticOverflow,
-                )?;
+        let product = ticks_reduced
+            .checked_mul(numerator_reduced)
+            .ok_or(TimingResolutionError::ArithmeticOverflow)?;
 
         if product % denominator_reduced != 0 {
-            return Err(
-                TimingResolutionError::Unrepresentable,
-            );
+            return Err(TimingResolutionError::Unrepresentable);
         }
 
-        Ok(Duration::from_attoseconds(
-            product / denominator_reduced,
-        ))
+        Ok(Duration::from_attoseconds(product / denominator_reduced))
     }
 
-    fn floor_ticks_internal(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<u128> {
+    fn floor_ticks_internal(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
-            Self::Continuous => {
-                Err(TimingResolutionError::Unrepresentable)
-            }
+            Self::Continuous => Err(TimingResolutionError::Unrepresentable),
 
             Self::Discrete {
                 numerator_attoseconds,
                 denominator,
-            } => Self::floor_ticks_for_discrete(
-                numerator_attoseconds,
-                denominator.get(),
-                duration,
-            ),
+            } => Self::floor_ticks_for_discrete(numerator_attoseconds, denominator.get(), duration),
         }
     }
 
-    fn duration_from_ticks_internal(
-        self,
-        ticks: u128,
-    ) -> TimingResolutionResult<Duration> {
+    fn duration_from_ticks_internal(self, ticks: u128) -> TimingResolutionResult<Duration> {
         match self {
-            Self::Continuous => {
-                Err(TimingResolutionError::Unrepresentable)
-            }
+            Self::Continuous => Err(TimingResolutionError::Unrepresentable),
 
             Self::Discrete {
                 numerator_attoseconds,
                 denominator,
-            } => Self::duration_from_tick_value(
-                numerator_attoseconds,
-                denominator.get(),
-                ticks,
-            ),
+            } => Self::duration_from_tick_value(numerator_attoseconds, denominator.get(), ticks),
         }
     }
 }
@@ -1142,10 +953,7 @@ impl TimingResolution {
 // =============================================================================
 
 impl TimingResolution {
-    fn floor_ticks(
-        self,
-        duration: Duration,
-    ) -> TimingResolutionResult<u128> {
+    fn floor_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
         self.floor_ticks_internal(duration)
     }
 
@@ -1155,11 +963,7 @@ impl TimingResolution {
         numerator_attoseconds: u128,
         denominator: u128,
     ) -> TimingResolutionResult<Duration> {
-        Self::duration_from_tick_value(
-            numerator_attoseconds,
-            denominator,
-            ticks,
-        )
+        Self::duration_from_tick_value(numerator_attoseconds, denominator, ticks)
     }
 }
 
@@ -1168,30 +972,18 @@ impl TimingResolution {
 // =============================================================================
 
 impl fmt::Display for TimingResolution {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Continuous => {
-                formatter.write_str("continuous")
-            }
+            Self::Continuous => formatter.write_str("continuous"),
 
             Self::Discrete {
                 numerator_attoseconds,
                 denominator,
             } => {
                 if denominator.get() == 1 {
-                    write!(
-                        formatter,
-                        "{numerator_attoseconds}as"
-                    )
+                    write!(formatter, "{numerator_attoseconds}as")
                 } else {
-                    write!(
-                        formatter,
-                        "{numerator_attoseconds}as/{}",
-                        denominator.get()
-                    )
+                    write!(formatter, "{numerator_attoseconds}as/{}", denominator.get())
                 }
             }
         }
@@ -1207,10 +999,7 @@ impl fmt::Display for TimingResolution {
 ///
 /// Iteration is used instead of recursion so extremely large integer values
 /// cannot consume the call stack.
-const fn gcd(
-    mut left: u128,
-    mut right: u128,
-) -> u128 {
+const fn gcd(mut left: u128, mut right: u128) -> u128 {
     while right != 0 {
         let remainder = left % right;
         left = right;
@@ -1234,58 +1023,34 @@ mod tests {
 
     #[test]
     fn continuous_accepts_every_duration() {
-        let resolution =
-            TimingResolution::continuous();
+        let resolution = TimingResolution::continuous();
 
         assert!(resolution.is_continuous());
-        assert!(resolution.is_aligned(
-            duration(0)
-        ));
-        assert!(resolution.is_aligned(
-            duration(u128::MAX)
-        ));
+        assert!(resolution.is_aligned(duration(0)));
+        assert!(resolution.is_aligned(duration(u128::MAX)));
     }
 
     #[test]
     fn integer_resolution_is_exact() {
-        let resolution =
-            TimingResolution::attoseconds(1_000)
-                .expect("non-zero resolution");
+        let resolution = TimingResolution::attoseconds(1_000).expect("non-zero resolution");
 
         assert!(resolution.is_discrete());
-        assert_eq!(
-            resolution.numerator_attoseconds(),
-            Some(1_000)
-        );
-        assert_eq!(
-            resolution
-                .denominator()
-                .expect("denominator")
-                .get(),
-            1
-        );
+        assert_eq!(resolution.numerator_attoseconds(), Some(1_000));
+        assert_eq!(resolution.denominator().expect("denominator").get(), 1);
     }
 
     #[test]
     fn aligned_integer_duration_is_detected() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
-        assert!(resolution.is_aligned(
-            duration(100)
-        ));
+        assert!(resolution.is_aligned(duration(100)));
 
-        assert!(!resolution.is_aligned(
-            duration(105)
-        ));
+        assert!(!resolution.is_aligned(duration(105)));
     }
 
     #[test]
     fn exact_ticks_are_calculated() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
             resolution
@@ -1298,23 +1063,17 @@ mod tests {
 
     #[test]
     fn inexact_ticks_are_rejected() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
             resolution.exact_ticks(duration(105)),
-            Err(
-                TimingResolutionError::InexactConversion
-            )
+            Err(TimingResolutionError::InexactConversion)
         );
     }
 
     #[test]
     fn floor_quantizes_down() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
             resolution
@@ -1327,24 +1086,17 @@ mod tests {
 
     #[test]
     fn ceil_quantizes_up() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
-            resolution
-                .ceil(duration(101))
-                .expect("ceil")
-                .attoseconds(),
+            resolution.ceil(duration(101)).expect("ceil").attoseconds(),
             110
         );
     }
 
     #[test]
     fn exact_value_is_not_rounded() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
             resolution
@@ -1357,9 +1109,7 @@ mod tests {
 
     #[test]
     fn nearest_rounding_uses_upper_on_tie() {
-        let resolution =
-            TimingResolution::attoseconds(10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(10).expect("valid resolution");
 
         assert_eq!(
             resolution
@@ -1372,17 +1122,11 @@ mod tests {
 
     #[test]
     fn rational_resolution_is_normalized() {
-        let resolution =
-            TimingResolution::rational(20, 10)
-                .expect("valid resolution");
+        let resolution = TimingResolution::rational(20, 10).expect("valid resolution");
 
         assert_eq!(
             resolution.rational_parts(),
-            Some((
-                2,
-                NonZeroU128::new(1)
-                    .expect("non-zero")
-            ))
+            Some((2, NonZeroU128::new(1).expect("non-zero")))
         );
     }
 
@@ -1398,9 +1142,7 @@ mod tests {
          *
          * 2 ticks = 3 attoseconds and is exactly representable.
          */
-        let resolution =
-            TimingResolution::rational(3, 2)
-                .expect("valid resolution");
+        let resolution = TimingResolution::rational(3, 2).expect("valid resolution");
 
         assert_eq!(
             resolution
@@ -1413,19 +1155,11 @@ mod tests {
 
     #[test]
     fn rational_resolution_rejects_unrepresentable_tick_duration() {
-        let resolution =
-            TimingResolution::rational(3, 2)
-                .expect("valid resolution");
+        let resolution = TimingResolution::rational(3, 2).expect("valid resolution");
 
         assert_eq!(
-            resolution.duration_from_ticks(
-                1,
-                3,
-                2,
-            ),
-            Err(
-                TimingResolutionError::Unrepresentable
-            )
+            resolution.duration_from_ticks(1, 3, 2,),
+            Err(TimingResolutionError::Unrepresentable)
         );
     }
 
@@ -1433,37 +1167,27 @@ mod tests {
     fn zero_resolution_is_rejected() {
         assert_eq!(
             TimingResolution::attoseconds(0),
-            Err(
-                TimingResolutionError::ZeroResolution
-            )
+            Err(TimingResolutionError::ZeroResolution)
         );
 
         assert_eq!(
             TimingResolution::rational(0, 1),
-            Err(
-                TimingResolutionError::ZeroResolution
-            )
+            Err(TimingResolutionError::ZeroResolution)
         );
 
         assert_eq!(
             TimingResolution::rational(1, 0),
-            Err(
-                TimingResolutionError::ZeroResolution
-            )
+            Err(TimingResolutionError::ZeroResolution)
         );
     }
 
     #[test]
     fn maximum_duration_does_not_require_fixed_machine_limits() {
-        let resolution =
-            TimingResolution::attoseconds(1)
-                .expect("valid resolution");
+        let resolution = TimingResolution::attoseconds(1).expect("valid resolution");
 
         assert_eq!(
             resolution
-                .exact_ticks(
-                    Duration::MAX
-                )
+                .exact_ticks(Duration::MAX)
                 .expect("exact")
                 .expect("discrete"),
             u128::MAX
@@ -1472,21 +1196,12 @@ mod tests {
 
     #[test]
     fn gcd_handles_large_values_iteratively() {
-        assert_eq!(
-            gcd(
-                u128::MAX - 1,
-                u128::MAX - 3
-            ),
-            2
-        );
+        assert_eq!(gcd(u128::MAX - 1, u128::MAX - 3), 2);
     }
 
     #[test]
     fn display_is_deterministic() {
-        assert_eq!(
-            TimingResolution::Continuous.to_string(),
-            "continuous"
-        );
+        assert_eq!(TimingResolution::Continuous.to_string(), "continuous");
 
         assert_eq!(
             TimingResolution::attoseconds(1_000)
@@ -1496,9 +1211,7 @@ mod tests {
         );
 
         assert_eq!(
-            TimingResolution::rational(3, 2)
-                .expect("valid")
-                .to_string(),
+            TimingResolution::rational(3, 2).expect("valid").to_string(),
             "3as/2"
         );
     }

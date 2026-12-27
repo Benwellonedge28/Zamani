@@ -727,15 +727,13 @@ impl QuantumNode {
     /// than changing the canonical representation.
     #[must_use]
     pub fn logical_qubit(&self, physical: PhysicalQubitId) -> Option<QubitId> {
-        self.placements
-            .iter()
-            .find_map(|(logical, mapped)| {
-                if *mapped == physical {
-                    Some(*logical)
-                } else {
-                    None
-                }
-            })
+        self.placements.iter().find_map(|(logical, mapped)| {
+            if *mapped == physical {
+                Some(*logical)
+            } else {
+                None
+            }
+        })
     }
 
     /// Returns the number of logical-to-physical placements.
@@ -936,8 +934,7 @@ impl fmt::Display for NodeError {
                 formatter,
                 "physical qubit {:?} is assigned to more than one logical qubit; \
                  conflicting logical qubit {:?}",
-                physical,
-                logical
+                physical, logical
             ),
         }
     }
@@ -962,8 +959,7 @@ mod tests {
     }
 
     fn physical_qubit(value: u64) -> PhysicalQubitId {
-        PhysicalQubitId::new(value as usize)
-            .expect("test physical qubit ID must be valid")
+        PhysicalQubitId::new(value as usize).expect("test physical qubit ID must be valid")
     }
 
     #[test]
@@ -1026,10 +1022,7 @@ mod tests {
 
         let ids: Vec<NodeResourceId> = node.resources().keys().copied().collect();
 
-        assert_eq!(
-            ids,
-            vec![NodeResourceId::new(2), NodeResourceId::new(10)]
-        );
+        assert_eq!(ids, vec![NodeResourceId::new(2), NodeResourceId::new(10)]);
     }
 
     #[test]
@@ -1048,14 +1041,8 @@ mod tests {
     #[test]
     fn duplicate_physical_placement_is_rejected() {
         let node = QuantumNode::new(node_id(1))
-            .placement(QubitPlacement::new(
-                logical_qubit(1),
-                physical_qubit(7),
-            ))
-            .placement(QubitPlacement::new(
-                logical_qubit(2),
-                physical_qubit(7),
-            ));
+            .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(7)))
+            .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(7)));
 
         assert!(matches!(
             node.validate(),
@@ -1075,14 +1062,8 @@ mod tests {
                 ResourceCapacity::finite(1),
                 true,
             ))
-            .placement(QubitPlacement::new(
-                logical_qubit(1),
-                physical_qubit(1),
-            ))
-            .placement(QubitPlacement::new(
-                logical_qubit(2),
-                physical_qubit(2),
-            ));
+            .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(1)))
+            .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(2)));
 
         assert!(node.validate().is_ok());
     }
@@ -1096,8 +1077,7 @@ mod tests {
 
     #[test]
     fn degraded_nodes_remain_schedulable() {
-        let node = QuantumNode::new(node_id(1))
-            .availability(NodeAvailability::Degraded);
+        let node = QuantumNode::new(node_id(1)).availability(NodeAvailability::Degraded);
 
         assert!(node.is_schedulable());
     }
@@ -1128,9 +1108,7 @@ mod tests {
 
         assert!(previous.is_some());
         assert_eq!(
-            nodes
-                .get(node_id(1))
-                .and_then(QuantumNode::label_ref),
+            nodes.get(node_id(1)).and_then(QuantumNode::label_ref),
             Some("replacement")
         );
     }
@@ -1141,18 +1119,12 @@ mod tests {
 
         nodes.insert(
             QuantumNode::new(node_id(1))
-                .placement(QubitPlacement::new(
-                    logical_qubit(1),
-                    physical_qubit(1),
-                )),
+                .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(1))),
         );
 
         nodes.insert(
             QuantumNode::new(node_id(2))
-                .placement(QubitPlacement::new(
-                    logical_qubit(2),
-                    physical_qubit(2),
-                )),
+                .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(2))),
         );
 
         assert!(nodes.validate().is_ok());

@@ -654,6 +654,10 @@ impl ResilienceErrorCode {
 
     /// Returns the stable machine-readable code.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidArgument => "QR001",
@@ -791,6 +795,10 @@ impl ResilienceErrorCode {
 
     /// Returns the semantic category of the error.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn category(self) -> ResilienceErrorCategory {
         match self {
             Self::InvalidArgument
@@ -1820,7 +1828,6 @@ impl ResilienceError {
     /// Returns all context values associated with `key`.
     ///
     /// This does not allocate and preserves insertion order.
-    #[must_use]
     pub fn context_values<'a>(&'a self, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
         self.context
             .iter()

@@ -443,12 +443,19 @@
 //!
 //! This prevents this facade from becoming a second implementation test suite.
 
+#[cfg(feature = "full")]
 mod ast;
+#[cfg(feature = "full")]
 mod exporter;
+#[cfg(feature = "full")]
 mod importer;
+#[cfg(feature = "full")]
 mod lexer;
+#[cfg(feature = "full")]
 mod parser;
+#[cfg(feature = "full")]
 mod stdgates;
+#[cfg(feature = "full")]
 mod validation;
 
 // -----------------------------------------------------------------------------
@@ -459,12 +466,14 @@ mod validation;
 ///
 /// The implementation remains format-local, while the importer itself is
 /// exposed as the stable entry point for OpenQASM input.
+#[cfg(feature = "full")]
 pub use importer::OpenQasmImporter;
 
 /// Production OpenQASM exporter.
 ///
 /// The implementation remains format-local, while the exporter itself is
 /// exposed as the stable entry point for OpenQASM output.
+#[cfg(feature = "full")]
 pub use exporter::OpenQasmExporter;
 
 /// Public semantic feature-policy configuration used by
@@ -472,6 +481,7 @@ pub use exporter::OpenQasmExporter;
 ///
 /// This re-export is required because `OpenQasmImporter::new` accepts a
 /// `ValidationConfig` and `OpenQasmImporter::validation_config` returns one.
+#[cfg(feature = "full")]
 pub use validation::ValidationConfig;
 
 // -----------------------------------------------------------------------------
@@ -479,28 +489,33 @@ pub use validation::ValidationConfig;
 // -----------------------------------------------------------------------------
 
 /// Canonical frontend format identifier.
+#[cfg(feature = "full")]
 pub use exporter::OPENQASM_FORMAT_ID;
 
 /// OpenQASM textual media type.
+#[cfg(feature = "full")]
 pub use exporter::OPENQASM_MEDIA_TYPE;
 
 /// OpenQASM 3.0 format version.
+#[cfg(feature = "full")]
 pub use exporter::OPENQASM_3_0;
 
 /// OpenQASM 3.1 format version.
+#[cfg(feature = "full")]
 pub use exporter::OPENQASM_3_1;
 
 /// OpenQASM standard-library include name.
 ///
 /// The value is the canonical include used by the OpenQASM standard-gate
 /// library.
+#[cfg(feature = "full")]
 pub use exporter::STANDARD_LIBRARY_INCLUDE;
 
 // -----------------------------------------------------------------------------
 // Public API smoke tests
 // -----------------------------------------------------------------------------
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

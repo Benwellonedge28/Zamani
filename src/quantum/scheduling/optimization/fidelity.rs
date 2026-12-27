@@ -475,6 +475,10 @@ impl Fidelity {
     pub const ZERO: Self = Self(0.0);
 
     /// Creates a validated fidelity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: a floating-point value is NaN or infinite; a fidelity value is outside its mathematical range.
     pub fn new(value: f64) -> FidelityResult<Self> {
         if !value.is_finite() {
             return Err(FidelityError::NonFinite {
@@ -497,6 +501,10 @@ impl Fidelity {
     }
 
     /// Returns the fidelity loss `1 - fidelity`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: an arithmetic operation overflowed or otherwise became non-finite.
     pub fn loss(self) -> FidelityResult<f64> {
         let loss = 1.0 - self.0;
 
@@ -511,6 +519,10 @@ impl Fidelity {
 
     /// Returns whether this is mathematically perfect fidelity.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub const fn is_perfect(self) -> bool {
         self.0 == 1.0
     }
@@ -561,6 +573,10 @@ pub struct Confidence(f64);
 
 impl Confidence {
     /// Creates validated confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: a floating-point value is NaN or infinite; a confidence value is invalid.
     pub fn new(value: f64) -> FidelityResult<Self> {
         if !value.is_finite() {
             return Err(FidelityError::NonFinite {
@@ -601,6 +617,10 @@ pub struct FidelityUncertainty(f64);
 
 impl FidelityUncertainty {
     /// Creates validated uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: a floating-point value is NaN or infinite; an uncertainty value is negative.
     pub fn new(value: f64) -> FidelityResult<Self> {
         if !value.is_finite() {
             return Err(FidelityError::NonFinite {
@@ -646,6 +666,10 @@ pub struct FidelityEstimate {
 
 impl FidelityEstimate {
     /// Creates an estimate with no uncertainty information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the input violates this function's preconditions.
     pub fn exact(value: f64) -> FidelityResult<Self> {
         Ok(Self {
             fidelity: Fidelity::new(value)?,
@@ -655,6 +679,10 @@ impl FidelityEstimate {
     }
 
     /// Creates an estimate with explicit confidence and uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the arguments are invalid.
     pub fn new(fidelity: f64, confidence: f64, uncertainty: f64) -> FidelityResult<Self> {
         Ok(Self {
             fidelity: Fidelity::new(fidelity)?,
@@ -664,7 +692,8 @@ impl FidelityEstimate {
     }
 
     /// Creates an estimate from validated components.
-    pub fn from_parts(
+    #[must_use]
+    pub const fn from_parts(
         fidelity: Fidelity,
         confidence: Confidence,
         uncertainty: FidelityUncertainty,
@@ -703,6 +732,10 @@ impl FidelityEstimate {
     /// Returns the conservative lower fidelity bound.
     ///
     /// The bound is clamped to zero because fidelity cannot be negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when lowering fails.
     pub fn lower_bound(self) -> FidelityResult<Fidelity> {
         let value = (self.value() - self.uncertainty.value()).max(0.0);
 
@@ -712,6 +745,10 @@ impl FidelityEstimate {
     /// Returns the conservative upper fidelity bound.
     ///
     /// The bound is clamped to one because fidelity cannot exceed one.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the input violates this function's preconditions.
     pub fn upper_bound(self) -> FidelityResult<Fidelity> {
         let value = (self.value() + self.uncertainty.value()).min(1.0);
 
@@ -719,6 +756,10 @@ impl FidelityEstimate {
     }
 
     /// Returns fidelity loss.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the input violates this function's preconditions.
     pub fn loss(self) -> FidelityResult<f64> {
         self.fidelity.loss()
     }
@@ -748,7 +789,7 @@ impl Default for FidelityEstimate {
 ///
 /// The scheduler must never silently select an aggregation model. The
 /// selected aggregation is part of the fidelity objective configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FidelityAggregation {
     /// Multiply independent fidelity contributions.
     ///
@@ -762,6 +803,7 @@ pub enum FidelityAggregation {
     ///
     /// This is an approximation and is only valid when the supplied model
     /// justifies independence.
+    #[default]
     IndependentProduct,
 
     /// Use the minimum contribution.
@@ -779,14 +821,9 @@ pub enum FidelityAggregation {
     ExternallyComposed,
 }
 
-impl Default for FidelityAggregation {
-    fn default() -> Self {
-        Self::IndependentProduct
-    }
-}
-
 impl FidelityAggregation {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::IndependentProduct => "independent_product",
@@ -820,6 +857,10 @@ impl FidelityComparison {
     /// Creates a comparison policy.
     ///
     /// `tolerance` must be finite and non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: tolerance is invalid.
     pub fn new(tolerance: f64) -> FidelityResult<Self> {
         if !tolerance.is_finite() || tolerance < 0.0 {
             return Err(FidelityError::InvalidTolerance { value: tolerance });
@@ -893,11 +934,16 @@ pub struct FidelityContribution {
 
 impl FidelityContribution {
     /// Creates a contribution.
-    pub fn new(estimate: FidelityEstimate) -> Self {
+    #[must_use]
+    pub const fn new(estimate: FidelityEstimate) -> Self {
         Self { estimate }
     }
 
     /// Creates an exact contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when `exact` fails.
     pub fn exact(value: f64) -> FidelityResult<Self> {
         Ok(Self::new(FidelityEstimate::exact(value)?))
     }
@@ -941,6 +987,10 @@ impl FidelityContribution {
 /// - return an error when required target information is unavailable.
 pub trait FidelityModel<ScheduleView> {
     /// Evaluates the complete schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the input violates this function's preconditions.
     fn evaluate(&self, schedule: &ScheduleView) -> FidelityResult<FidelityEstimate>;
 }
 
@@ -960,6 +1010,7 @@ pub struct FidelityObjective {
 
 impl FidelityObjective {
     /// Creates an objective using the specified aggregation and comparison.
+    #[must_use]
     pub const fn new(aggregation: FidelityAggregation, comparison: FidelityComparison) -> Self {
         Self {
             aggregation,
@@ -971,7 +1022,7 @@ impl FidelityObjective {
     ///
     /// This is convenient but remains explicit in the resulting value.
     #[must_use]
-    pub fn independent_product() -> Self {
+    pub const fn independent_product() -> Self {
         Self {
             aggregation: FidelityAggregation::IndependentProduct,
             comparison: FidelityComparison::exact(),
@@ -1042,6 +1093,10 @@ impl FidelityEvaluator {
     }
 
     /// Evaluates a schedule using the supplied model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when `evaluate` or `validate_estimate` fails.
     pub fn evaluate<ScheduleView, Model>(
         &self,
         model: &Model,
@@ -1063,6 +1118,10 @@ impl FidelityEvaluator {
     ///
     /// This permits streaming aggregation without requiring a collection
     /// proportional to the number of operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] when the input violates this function's preconditions.
     pub fn aggregate<I>(&self, contributions: I) -> FidelityResult<FidelityEstimate>
     where
         I: IntoIterator<Item = FidelityContribution>,
@@ -1105,6 +1164,10 @@ impl Default for FidelityEvaluator {
 ///
 /// This function is public so integration modules can use the same semantics
 /// without constructing a `FidelityEvaluator`.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: an invalid aggregation configuration was supplied.
 pub fn aggregate_estimates<I>(
     estimates: I,
     aggregation: FidelityAggregation,
@@ -1132,6 +1195,10 @@ where
 /// Uncertainty is conservatively accumulated by summing absolute
 /// uncertainties. This is intentionally conservative rather than pretending
 /// independent uncertainty propagation is universally valid.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: an arithmetic operation overflowed or otherwise became non-finite; an empty estimate collection was supplied where a value was required; or when `validate_estimate` fails.
 pub fn aggregate_independent_product<I>(estimates: I) -> FidelityResult<FidelityEstimate>
 where
     I: IntoIterator<Item = FidelityEstimate>,
@@ -1181,6 +1248,10 @@ where
 ///
 /// Confidence is the minimum confidence and uncertainty is the maximum
 /// uncertainty because the result is dominated by the weakest component.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: an empty estimate collection was supplied where a value was required; or when `validate_estimate` fails.
 pub fn aggregate_minimum<I>(estimates: I) -> FidelityResult<FidelityEstimate>
 where
     I: IntoIterator<Item = FidelityEstimate>,
@@ -1224,6 +1295,14 @@ where
 ///
 /// The result's confidence is the minimum confidence. Uncertainty is the
 /// arithmetic mean of the component uncertainties.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: an arithmetic operation overflowed or otherwise became non-finite; an empty estimate collection was supplied where a value was required; or when `validate_estimate` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn aggregate_arithmetic_mean<I>(estimates: I) -> FidelityResult<FidelityEstimate>
 where
     I: IntoIterator<Item = FidelityEstimate>,
@@ -1281,6 +1360,10 @@ where
 ///
 /// This function is intentionally public so adapters can validate external
 /// model output before it enters scheduling.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: a floating-point value is NaN or infinite; a fidelity value is outside its mathematical range; a confidence value is invalid; an uncertainty value is negative.
 pub fn validate_estimate(estimate: FidelityEstimate) -> FidelityResult<()> {
     let fidelity = estimate.value();
 
@@ -1361,6 +1444,10 @@ pub fn min_fidelity(left: FidelityEstimate, right: FidelityEstimate) -> Fidelity
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

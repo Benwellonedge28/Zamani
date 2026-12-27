@@ -608,39 +608,40 @@
 
 /// Canonical resource requirements.
 ///
-/// This is currently backed by [`crate::quantum::ir::resource`].
-///
 /// The underlying implementation remains the single owner of all resource
 /// requirement types and invariants.
-pub mod resource {
-    pub use super::super::resource::*;
-}
+pub mod resource;
 
 /// Canonical capability requirements.
 ///
-/// This is currently backed by [`crate::quantum::ir::capability`].
-///
 /// Capability semantics remain independent of hardware declarations.
-pub mod capability {
-    pub use super::super::capability::*;
-}
+#[cfg(feature = "full")]
+pub mod capability;
 
 /// Canonical logical-to-physical mapping.
 ///
-/// This is currently backed by [`crate::quantum::ir::mapping`].
-///
 /// Mapping is a representation of an association, not a routing algorithm.
-pub mod mapping {
-    pub use super::super::mapping::*;
-}
+pub mod mapping;
+
+/// Resource constraints between operations and qubits.
+pub mod constraint;
+
+/// Locality and neighbourhood requirements.
+#[cfg(feature = "full")]
+pub mod locality;
+
+/// Individual resource requirements.
+pub mod requirement;
+
+/// Abstract qubit-connectivity topology.
+pub mod topology;
 
 // =============================================================================
 // Canonical resource API
 // =============================================================================
 
-pub use super::resource::{
-    LogicalQubitResources, PhysicalQubitResources, QuantumResourceRequirements,
-    QubitResourceBinding, ResourceCapacity, ResourceError, ResourceKind, ResourceQuantity,
+pub use self::resource::{
+    QuantumResourceRequirements, ResourceCapacity, ResourceError, ResourceKind, ResourceQuantity,
     ResourceRange, ResourceRequirement,
 };
 
@@ -648,18 +649,13 @@ pub use super::resource::{
 // Canonical capability API
 // =============================================================================
 
-pub use super::capability::{
-    CapabilityCheckReport, CapabilityId, CapabilityKind, CapabilityRequirement,
-    CapabilityRequirementSet, QuantumCapability,
-};
+pub use self::capability::{CapabilityId, CapabilityRequirement, QuantumCapability};
 
 // =============================================================================
 // Canonical mapping API
 // =============================================================================
 
-pub use super::mapping::{
-    MappingDomain, MappingEntry, MappingError, QubitMapping, QubitMappingBuilder, QubitMappingView,
-};
+pub use self::mapping::{MappingDomain, MappingEntry, MappingError, QubitMapping};
 
 // =============================================================================
 // Canonical qubit identity API

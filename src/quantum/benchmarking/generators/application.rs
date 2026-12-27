@@ -168,10 +168,7 @@ use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadError,
-    WorkloadId,
+    ApplicationParameter, ApplicationWorkload, WorkloadError, WorkloadId,
 };
 
 // =============================================================================
@@ -338,23 +335,11 @@ impl ApplicationGeneratorDescriptor {
         let version = version.into();
         let description = description.into();
 
-        validate_identifier(
-            "generator_id",
-            &generator_id,
-            MAX_GENERATOR_ID_BYTES,
-        )?;
+        validate_identifier("generator_id", &generator_id, MAX_GENERATOR_ID_BYTES)?;
 
-        validate_identifier(
-            "application_id",
-            &application_id,
-            MAX_GENERATOR_ID_BYTES,
-        )?;
+        validate_identifier("application_id", &application_id, MAX_GENERATOR_ID_BYTES)?;
 
-        validate_identifier(
-            "generator_version",
-            &version,
-            MAX_GENERATOR_VERSION_BYTES,
-        )?;
+        validate_identifier("generator_version", &version, MAX_GENERATOR_VERSION_BYTES)?;
 
         validate_bounded_text(
             "generator_description",
@@ -375,10 +360,7 @@ impl ApplicationGeneratorDescriptor {
     ///
     /// Duplicate capabilities are ignored so that descriptor equality remains
     /// stable regardless of repeated registration attempts.
-    pub fn with_capability(
-        mut self,
-        capability: ApplicationGeneratorCapability,
-    ) -> Self {
+    pub fn with_capability(mut self, capability: ApplicationGeneratorCapability) -> Self {
         if !self.capabilities.contains(&capability) {
             self.capabilities.push(capability);
             self.capabilities.sort_unstable();
@@ -388,10 +370,7 @@ impl ApplicationGeneratorDescriptor {
     }
 
     /// Adds multiple capabilities.
-    pub fn with_capabilities<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    pub fn with_capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = ApplicationGeneratorCapability>,
     {
@@ -437,10 +416,7 @@ impl ApplicationGeneratorDescriptor {
 
     /// Returns whether the generator exposes a capability.
     #[must_use]
-    pub fn supports(
-        &self,
-        capability: ApplicationGeneratorCapability,
-    ) -> bool {
+    pub fn supports(&self, capability: ApplicationGeneratorCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 }
@@ -472,11 +448,7 @@ pub struct ApplicationGenerationMetadata {
 
 impl ApplicationGenerationMetadata {
     /// Creates generation metadata.
-    pub const fn new(
-        seed: u64,
-        sequence_index: u64,
-        generator_revision: u32,
-    ) -> Self {
+    pub const fn new(seed: u64, sequence_index: u64, generator_revision: u32) -> Self {
         Self {
             seed,
             sequence_index,
@@ -545,15 +517,9 @@ impl GenerationTag {
             });
         }
 
-        if !value
-            .bytes()
-            .all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || byte == b'_'
-                    || byte == b'-'
-            })
-        {
+        if !value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
+        }) {
             return Err(BenchmarkError::InvalidIdentifier {
                 field: "generation_tag".to_owned(),
                 value,
@@ -643,11 +609,7 @@ impl ApplicationGenerationRequest {
     {
         let application_id = application_id.into();
 
-        validate_identifier(
-            "application_id",
-            &application_id,
-            MAX_GENERATOR_ID_BYTES,
-        )?;
+        validate_identifier("application_id", &application_id, MAX_GENERATOR_ID_BYTES)?;
 
         validate_instance_id(&instance_id)?;
 
@@ -666,30 +628,20 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds one application parameter.
-    pub fn with_parameter(
-        mut self,
-        parameter: ApplicationParameter,
-    ) -> BenchmarkResult<Self> {
-        validate_parameter_count(
-            self.parameters.len().saturating_add(1),
-        )?;
+    pub fn with_parameter(mut self, parameter: ApplicationParameter) -> BenchmarkResult<Self> {
+        validate_parameter_count(self.parameters.len().saturating_add(1))?;
 
         self.parameters.push(parameter);
         Ok(self)
     }
 
     /// Adds multiple application parameters.
-    pub fn with_parameters<I>(
-        mut self,
-        parameters: I,
-    ) -> BenchmarkResult<Self>
+    pub fn with_parameters<I>(mut self, parameters: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = ApplicationParameter>,
     {
         for parameter in parameters {
-            validate_parameter_count(
-                self.parameters.len().saturating_add(1),
-            )?;
+            validate_parameter_count(self.parameters.len().saturating_add(1))?;
 
             self.parameters.push(parameter);
         }
@@ -698,10 +650,7 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds one generation tag.
-    pub fn with_tag(
-        mut self,
-        tag: GenerationTag,
-    ) -> BenchmarkResult<Self> {
+    pub fn with_tag(mut self, tag: GenerationTag) -> BenchmarkResult<Self> {
         if self.tags.len() >= MAX_GENERATION_TAGS {
             return Err(BenchmarkError::ResourceLimitExceeded {
                 resource: "application_generation_tags".to_owned(),
@@ -718,10 +667,7 @@ impl ApplicationGenerationRequest {
     }
 
     /// Adds multiple generation tags.
-    pub fn with_tags<I>(
-        mut self,
-        tags: I,
-    ) -> BenchmarkResult<Self>
+    pub fn with_tags<I>(mut self, tags: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = GenerationTag>,
     {
@@ -782,10 +728,7 @@ impl ApplicationGenerationRequest {
     ///
     /// This is useful for deterministic batch generation.
     #[must_use]
-    pub const fn with_sequence_index(
-        mut self,
-        sequence_index: u64,
-    ) -> Self {
+    pub const fn with_sequence_index(mut self, sequence_index: u64) -> Self {
         self.metadata = ApplicationGenerationMetadata::new(
             self.metadata.seed(),
             sequence_index,
@@ -796,10 +739,7 @@ impl ApplicationGenerationRequest {
 
     /// Returns a copy of this request with a different generator revision.
     #[must_use]
-    pub const fn with_generator_revision(
-        mut self,
-        generator_revision: u32,
-    ) -> Self {
+    pub const fn with_generator_revision(mut self, generator_revision: u32) -> Self {
         self.metadata = ApplicationGenerationMetadata::new(
             self.metadata.seed(),
             self.metadata.sequence_index(),
@@ -820,9 +760,7 @@ impl ApplicationGenerationRequest {
         validate_problem_size(self.problem_size)?;
         validate_parameter_count(self.parameters.len())?;
 
-        if self.metadata.schema_version()
-            != APPLICATION_GENERATOR_SCHEMA_VERSION
-        {
+        if self.metadata.schema_version() != APPLICATION_GENERATOR_SCHEMA_VERSION {
             return Err(BenchmarkError::ReproducibilityFailure {
                 component: "application_generator_schema".to_owned(),
                 expected: APPLICATION_GENERATOR_SCHEMA_VERSION.to_string(),
@@ -985,20 +923,14 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
     /// Performs generator-specific validation.
     ///
     /// The default implementation checks the common contract.
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if self.descriptor().application_id()
-            != request.application_id()
-        {
+        if self.descriptor().application_id() != request.application_id() {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "generator.application_id".to_owned(),
                 second: "request.application_id".to_owned(),
-                reason: "generator and request application identifiers must match"
-                    .to_owned(),
+                reason: "generator and request application identifiers must match".to_owned(),
             });
         }
 
@@ -1022,11 +954,7 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
 
         let workload = self.generate_workload(request)?;
 
-        ApplicationGeneration::new(
-            workload,
-            request,
-            self.descriptor(),
-        )
+        ApplicationGeneration::new(workload, request, self.descriptor())
     }
 
     /// Generates a deterministic sequence of application workloads.
@@ -1084,8 +1012,7 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
                     value: Some(offset.to_string()),
                 })?;
 
-            let request_for_instance =
-                request.clone().with_sequence_index(sequence_index);
+            let request_for_instance = request.clone().with_sequence_index(sequence_index);
 
             generated.push(self.generate(&request_for_instance)?);
         }
@@ -1107,11 +1034,7 @@ pub trait ApplicationBenchmarkGenerator: Send + Sync {
 /// `ApplicationBenchmarkGenerator::generate_workload`.
 pub struct FunctionApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     descriptor: ApplicationGeneratorDescriptor,
     generator: F,
@@ -1119,17 +1042,10 @@ where
 
 impl<F> FunctionApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     /// Creates a function-backed application generator.
-    pub fn new(
-        descriptor: ApplicationGeneratorDescriptor,
-        generator: F,
-    ) -> Self {
+    pub fn new(descriptor: ApplicationGeneratorDescriptor, generator: F) -> Self {
         Self {
             descriptor,
             generator,
@@ -1137,14 +1053,9 @@ where
     }
 }
 
-impl<F> ApplicationBenchmarkGenerator
-    for FunctionApplicationGenerator<F>
+impl<F> ApplicationBenchmarkGenerator for FunctionApplicationGenerator<F>
 where
-    F: Fn(
-            &ApplicationGenerationRequest,
-        ) -> BenchmarkResult<ApplicationWorkload>
-        + Send
-        + Sync,
+    F: Fn(&ApplicationGenerationRequest) -> BenchmarkResult<ApplicationWorkload> + Send + Sync,
 {
     fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
@@ -1173,11 +1084,7 @@ where
 /// Hyphens are allowed because application and generator identifiers are
 /// external registry identifiers. Internal Rust module names remain governed
 /// by Rust's identifier rules.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.is_empty() {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
@@ -1204,10 +1111,7 @@ fn validate_identifier(
     }
 
     if !bytes.iter().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || *byte == b'_'
-            || *byte == b'-'
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'-'
     }) {
         return Err(BenchmarkError::InvalidIdentifier {
             field: field.to_owned(),
@@ -1219,11 +1123,7 @@ fn validate_identifier(
 }
 
 /// Validates bounded descriptive text.
-fn validate_bounded_text(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_bounded_text(field: &'static str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.len() > maximum {
         return Err(BenchmarkError::InvalidRange {
             field: field.to_owned(),
@@ -1237,9 +1137,7 @@ fn validate_bounded_text(
 }
 
 /// Validates an application instance identifier.
-fn validate_instance_id(
-    instance_id: &WorkloadId,
-) -> BenchmarkResult<()> {
+fn validate_instance_id(instance_id: &WorkloadId) -> BenchmarkResult<()> {
     if instance_id.as_str().len() > MAX_INSTANCE_ID_BYTES {
         return Err(BenchmarkError::InvalidRange {
             field: "instance_id".to_owned(),
@@ -1253,9 +1151,7 @@ fn validate_instance_id(
 }
 
 /// Validates a problem size.
-fn validate_problem_size(
-    problem_size: usize,
-) -> BenchmarkResult<()> {
+fn validate_problem_size(problem_size: usize) -> BenchmarkResult<()> {
     if problem_size == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "problem_size".to_owned(),
@@ -1278,9 +1174,7 @@ fn validate_problem_size(
 }
 
 /// Validates the number of application parameters.
-fn validate_parameter_count(
-    count: usize,
-) -> BenchmarkResult<()> {
+fn validate_parameter_count(count: usize) -> BenchmarkResult<()> {
     if count > MAX_GENERATION_PARAMETERS {
         return Err(BenchmarkError::ResourceLimitExceeded {
             resource: "application_parameters".to_owned(),
@@ -1306,10 +1200,7 @@ fn validate_parameter_count(
 ///
 /// This adapter can be removed later if `core::workload` itself is migrated
 /// completely to `BenchmarkError`.
-fn workload_error(
-    application_id: &str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(application_id: &str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: application_id.to_owned(),
         reason: error.to_string(),
@@ -1331,21 +1222,17 @@ pub fn circuit_application_descriptor(
     version: impl Into<String>,
     description: impl Into<String>,
 ) -> BenchmarkResult<ApplicationGeneratorDescriptor> {
-    ApplicationGeneratorDescriptor::new(
-        generator_id,
-        application_id,
-        version,
-        description,
+    ApplicationGeneratorDescriptor::new(generator_id, application_id, version, description).map(
+        |descriptor| {
+            descriptor.with_capabilities([
+                ApplicationGeneratorCapability::GeneratesCircuit,
+                ApplicationGeneratorCapability::Deterministic,
+                ApplicationGeneratorCapability::Parameterized,
+                ApplicationGeneratorCapability::HardwareExecutable,
+                ApplicationGeneratorCapability::ScalableProblemSize,
+            ])
+        },
     )
-    .map(|descriptor| {
-        descriptor.with_capabilities([
-            ApplicationGeneratorCapability::GeneratesCircuit,
-            ApplicationGeneratorCapability::Deterministic,
-            ApplicationGeneratorCapability::Parameterized,
-            ApplicationGeneratorCapability::HardwareExecutable,
-            ApplicationGeneratorCapability::ScalableProblemSize,
-        ])
-    })
 }
 
 /// Creates the canonical descriptor for a hybrid application generator.
@@ -1358,22 +1245,18 @@ pub fn hybrid_application_descriptor(
     version: impl Into<String>,
     description: impl Into<String>,
 ) -> BenchmarkResult<ApplicationGeneratorDescriptor> {
-    ApplicationGeneratorDescriptor::new(
-        generator_id,
-        application_id,
-        version,
-        description,
+    ApplicationGeneratorDescriptor::new(generator_id, application_id, version, description).map(
+        |descriptor| {
+            descriptor.with_capabilities([
+                ApplicationGeneratorCapability::GeneratesCircuit,
+                ApplicationGeneratorCapability::Hybrid,
+                ApplicationGeneratorCapability::Deterministic,
+                ApplicationGeneratorCapability::Parameterized,
+                ApplicationGeneratorCapability::HardwareExecutable,
+                ApplicationGeneratorCapability::ScalableProblemSize,
+            ])
+        },
     )
-    .map(|descriptor| {
-        descriptor.with_capabilities([
-            ApplicationGeneratorCapability::GeneratesCircuit,
-            ApplicationGeneratorCapability::Hybrid,
-            ApplicationGeneratorCapability::Deterministic,
-            ApplicationGeneratorCapability::Parameterized,
-            ApplicationGeneratorCapability::HardwareExecutable,
-            ApplicationGeneratorCapability::ScalableProblemSize,
-        ])
-    })
 }
 
 /// Creates the canonical descriptor for a resource-estimation generator.
@@ -1386,21 +1269,17 @@ pub fn resource_estimation_descriptor(
     version: impl Into<String>,
     description: impl Into<String>,
 ) -> BenchmarkResult<ApplicationGeneratorDescriptor> {
-    ApplicationGeneratorDescriptor::new(
-        generator_id,
-        application_id,
-        version,
-        description,
+    ApplicationGeneratorDescriptor::new(generator_id, application_id, version, description).map(
+        |descriptor| {
+            descriptor.with_capabilities([
+                ApplicationGeneratorCapability::NonCircuit,
+                ApplicationGeneratorCapability::Deterministic,
+                ApplicationGeneratorCapability::Parameterized,
+                ApplicationGeneratorCapability::ResourceEstimation,
+                ApplicationGeneratorCapability::ScalableProblemSize,
+            ])
+        },
     )
-    .map(|descriptor| {
-        descriptor.with_capabilities([
-            ApplicationGeneratorCapability::NonCircuit,
-            ApplicationGeneratorCapability::Deterministic,
-            ApplicationGeneratorCapability::Parameterized,
-            ApplicationGeneratorCapability::ResourceEstimation,
-            ApplicationGeneratorCapability::ScalableProblemSize,
-        ])
-    })
 }
 
 // =============================================================================
@@ -1433,16 +1312,12 @@ pub fn make_application_workload(
         request.instance_id().clone(),
         request.problem_size(),
     )
-    .map_err(|error| {
-        workload_error(request.application_id(), error)
-    })?;
+    .map_err(|error| workload_error(request.application_id(), error))?;
 
     for parameter in request.parameters() {
         workload
             .add_parameter(parameter.clone())
-            .map_err(|error| {
-                workload_error(request.application_id(), error)
-            })?;
+            .map_err(|error| workload_error(request.application_id(), error))?;
     }
 
     Ok(workload)
@@ -1456,15 +1331,11 @@ pub fn make_application_workload(
 mod tests {
     use super::*;
 
-    fn test_workload_id(
-        value: &str,
-    ) -> WorkloadId {
+    fn test_workload_id(value: &str) -> WorkloadId {
         WorkloadId::new(value).expect("test workload ID must be valid")
     }
 
-    fn test_descriptor()
-        -> ApplicationGeneratorDescriptor
-    {
+    fn test_descriptor() -> ApplicationGeneratorDescriptor {
         circuit_application_descriptor(
             "test_generator",
             "test_application",
@@ -1487,9 +1358,7 @@ mod tests {
     }
 
     impl ApplicationBenchmarkGenerator for TestGenerator {
-        fn descriptor(
-            &self,
-        ) -> &ApplicationGeneratorDescriptor {
+        fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
             &self.descriptor
         }
 
@@ -1505,25 +1374,11 @@ mod tests {
     fn descriptor_validates_and_exposes_identity() {
         let descriptor = test_descriptor();
 
-        assert_eq!(
-            descriptor.generator_id(),
-            "test_generator"
-        );
-        assert_eq!(
-            descriptor.application_id(),
-            "test_application"
-        );
+        assert_eq!(descriptor.generator_id(), "test_generator");
+        assert_eq!(descriptor.application_id(), "test_application");
         assert_eq!(descriptor.version(), "1");
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::GeneratesCircuit
-            )
-        );
-        assert!(
-            descriptor.supports(
-                ApplicationGeneratorCapability::Deterministic
-            )
-        );
+        assert!(descriptor.supports(ApplicationGeneratorCapability::GeneratesCircuit));
+        assert!(descriptor.supports(ApplicationGeneratorCapability::Deterministic));
     }
 
     #[test]
@@ -1580,18 +1435,9 @@ mod tests {
         )
         .expect("request must be valid");
 
-        assert_eq!(
-            request_a.metadata(),
-            request_b.metadata()
-        );
-        assert_eq!(
-            request_a.application_id(),
-            request_b.application_id()
-        );
-        assert_eq!(
-            request_a.problem_size(),
-            request_b.problem_size()
-        );
+        assert_eq!(request_a.metadata(), request_b.metadata());
+        assert_eq!(request_a.application_id(), request_b.application_id());
+        assert_eq!(request_a.problem_size(), request_b.problem_size());
     }
 
     #[test]
@@ -1607,14 +1453,8 @@ mod tests {
         let next = request.clone().with_sequence_index(7);
 
         assert_eq!(next.metadata().seed(), 42);
-        assert_eq!(
-            next.metadata().sequence_index(),
-            7
-        );
-        assert_eq!(
-            request.metadata().sequence_index(),
-            0
-        );
+        assert_eq!(next.metadata().sequence_index(), 7);
+        assert_eq!(request.metadata().sequence_index(), 0);
     }
 
     #[test]
@@ -1633,18 +1473,9 @@ mod tests {
             .generate(&request)
             .expect("generation must succeed");
 
-        assert_eq!(
-            generated.workload().application_id(),
-            "test_application"
-        );
-        assert_eq!(
-            generated.workload().problem_size(),
-            16
-        );
-        assert_eq!(
-            generated.metadata().seed(),
-            42
-        );
+        assert_eq!(generated.workload().application_id(), "test_application");
+        assert_eq!(generated.workload().problem_size(), 16);
+        assert_eq!(generated.metadata().seed(), 42);
     }
 
     #[test]
@@ -1681,18 +1512,9 @@ mod tests {
             .expect("batch generation must succeed");
 
         assert_eq!(generated.len(), 3);
-        assert_eq!(
-            generated[0].metadata().sequence_index(),
-            0
-        );
-        assert_eq!(
-            generated[1].metadata().sequence_index(),
-            1
-        );
-        assert_eq!(
-            generated[2].metadata().sequence_index(),
-            2
-        );
+        assert_eq!(generated[0].metadata().sequence_index(), 0);
+        assert_eq!(generated[1].metadata().sequence_index(), 1);
+        assert_eq!(generated[2].metadata().sequence_index(), 2);
 
         assert_eq!(
             generated[0].metadata().seed(),
@@ -1706,11 +1528,8 @@ mod tests {
 
     #[test]
     fn parameterized_application_workload_preserves_parameters() {
-        let parameter = ApplicationParameter::new(
-            "vertices",
-            "16",
-        )
-        .expect("parameter must be valid");
+        let parameter =
+            ApplicationParameter::new("vertices", "16").expect("parameter must be valid");
 
         let request = ApplicationGenerationRequest::new(
             "test_application",
@@ -1728,14 +1547,8 @@ mod tests {
             .generate(&request)
             .expect("generation must succeed");
 
-        assert_eq!(
-            generated.workload().parameters().len(),
-            1
-        );
-        assert_eq!(
-            generated.workload().parameters()[0].name(),
-            "vertices"
-        );
+        assert_eq!(generated.workload().parameters().len(), 1);
+        assert_eq!(generated.workload().parameters()[0].name(), "vertices");
     }
 
     #[test]
@@ -1747,20 +1560,15 @@ mod tests {
             "description",
         )
         .expect("descriptor must be valid")
-        .with_capability(
-            ApplicationGeneratorCapability::Deterministic,
-        )
-        .with_capability(
-            ApplicationGeneratorCapability::Deterministic,
-        );
+        .with_capability(ApplicationGeneratorCapability::Deterministic)
+        .with_capability(ApplicationGeneratorCapability::Deterministic);
 
         assert_eq!(
             descriptor
                 .capabilities()
                 .iter()
                 .filter(|capability| {
-                    **capability
-                        == ApplicationGeneratorCapability::Deterministic
+                    **capability == ApplicationGeneratorCapability::Deterministic
                 })
                 .count(),
             1
@@ -1779,41 +1587,27 @@ mod tests {
         )
         .expect("request must be valid");
 
-        assert!(
-            generator.generate_batch(&request, 0).is_err()
-        );
+        assert!(generator.generate_batch(&request, 0).is_err());
     }
 
     #[test]
     fn generation_tags_are_bounded_and_validated() {
-        let tag = GenerationTag::new("small_instance")
-            .expect("tag must be valid");
+        let tag = GenerationTag::new("small_instance").expect("tag must be valid");
 
         assert_eq!(tag.as_str(), "small_instance");
     }
 
     #[test]
     fn invalid_generation_tag_is_rejected() {
-        assert!(
-            GenerationTag::new("Invalid Tag").is_err()
-        );
+        assert!(GenerationTag::new("Invalid Tag").is_err());
     }
 
     #[test]
     fn built_in_descriptor_helpers_expose_expected_capabilities() {
-        let hybrid = hybrid_application_descriptor(
-            "vqe_generator",
-            "vqe",
-            "1",
-            "VQE generator",
-        )
-        .expect("descriptor must be valid");
+        let hybrid = hybrid_application_descriptor("vqe_generator", "vqe", "1", "VQE generator")
+            .expect("descriptor must be valid");
 
-        assert!(
-            hybrid.supports(
-                ApplicationGeneratorCapability::Hybrid
-            )
-        );
+        assert!(hybrid.supports(ApplicationGeneratorCapability::Hybrid));
 
         let resource = resource_estimation_descriptor(
             "shor_resource_estimator",
@@ -1823,26 +1617,17 @@ mod tests {
         )
         .expect("descriptor must be valid");
 
-        assert!(
-            resource.supports(
-                ApplicationGeneratorCapability::ResourceEstimation
-            )
-        );
-        assert!(
-            resource.supports(
-                ApplicationGeneratorCapability::NonCircuit
-            )
-        );
+        assert!(resource.supports(ApplicationGeneratorCapability::ResourceEstimation));
+        assert!(resource.supports(ApplicationGeneratorCapability::NonCircuit));
     }
 
     #[test]
     fn function_generator_adapter_works() {
         let descriptor = test_descriptor();
 
-        let generator = FunctionApplicationGenerator::new(
-            descriptor,
-            |request| make_application_workload(request),
-        );
+        let generator = FunctionApplicationGenerator::new(descriptor, |request| {
+            make_application_workload(request)
+        });
 
         let request = ApplicationGenerationRequest::new(
             "test_application",
@@ -1856,9 +1641,6 @@ mod tests {
             .generate(&request)
             .expect("function generator must work");
 
-        assert_eq!(
-            result.workload().application_id(),
-            "test_application"
-        );
+        assert_eq!(result.workload().application_id(), "test_application");
     }
 }

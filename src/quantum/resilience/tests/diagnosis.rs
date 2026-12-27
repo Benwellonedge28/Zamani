@@ -10,20 +10,22 @@
 //!
 //! These tests verify the contracts between:
 //!
-//!     detection
-//!         |
-//!         v
-//!     classifier
-//!         |
-//!         +----------+-----------+
-//!         |          |           |
-//!         v          v           v
-//!     correlation localization root-cause
-//!         |          |           |
-//!         +----------+-----------+
-//!                    |
-//!                    v
-//!                diagnosis
+//! ```text
+//! detection
+//!     |
+//!     v
+//! classifier
+//!     |
+//!     +----------+-----------+
+//!     |          |           |
+//!     v          v           v
+//! correlation localization root-cause
+//!     |          |           |
+//!     +----------+-----------+
+//!                |
+//!                v
+//!            diagnosis
+//! ```
 //!
 //! The tests intentionally do NOT:
 //!
@@ -55,7 +57,9 @@
 //! When a quantum identity is required by future diagnosis contributors,
 //! the canonical type is:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This test module does not create a replacement identity type.
 //!
@@ -75,11 +79,15 @@
 //!
 //! This file is intended to be included from:
 //!
-//!     src/quantum/resilience/tests/mod.rs
+//! ```text
+//! src/quantum/resilience/tests/mod.rs
+//! ```
 //!
 //! through:
 //!
-//!     mod diagnosis;
+//! ```text
+//! mod diagnosis;
+//! ```
 //!
 //! The tests use crate-relative imports so they remain internal to the Zamani
 //! crate and do not depend on an installed external crate name.
@@ -305,7 +313,7 @@ fn no_condition_is_not_actionable() {
 }
 
 #[test]
-fn_actual_diagnosis_categories_are_actionable_candidates() {
+fn actual_diagnosis_categories_are_actionable_candidates() {
     let categories = [
         DiagnosisCategory::Anomaly,
         DiagnosisCategory::Fault,

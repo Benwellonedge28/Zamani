@@ -825,17 +825,20 @@
 ///
 /// This module owns makespan semantics and comparison but does not construct
 /// schedules or discover hardware.
+#[cfg(feature = "full")]
 pub mod makespan;
 
 /// Dependency-depth objective.
 ///
 /// This module measures dependency depth independently of physical timing and
 /// hardware topology.
+#[cfg(feature = "full")]
 pub mod depth;
 
 /// Resource idle-time measurement and retiming-candidate generation.
 ///
 /// This module does not commit retiming changes to the canonical schedule.
+#[cfg(feature = "full")]
 pub mod idle_time;
 
 /// Provider-neutral fidelity objective and fidelity-model contract.
@@ -849,7 +852,11 @@ pub mod fidelity;
 ///
 /// This module combines independently defined objective values and does not
 /// construct schedules.
+#[cfg(feature = "full")]
 pub mod multi_objective;
+
+/// src/quantum/scheduling/optimization/energy.rs.
+pub mod energy;
 
 // =============================================================================
 // Public API policy
@@ -878,7 +885,7 @@ pub mod multi_objective;
 // Compile-time namespace tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     /// Verifies that the optimization composition root exposes the intended
     /// independent modules without introducing implementation state.

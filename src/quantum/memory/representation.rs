@@ -117,10 +117,10 @@
 //! It does not depend on:
 //!
 //! - state.rs;
-//! - state_vector.rs;
-//! - density_matrix.rs;
+//! - `state_vector.rs`;
+//! - `density_matrix.rs`;
 //! - stabilizer.rs;
-//! - tensor_network.rs;
+//! - `tensor_network.rs`;
 //! - gpu.rs;
 //! - distributed.rs;
 //! - hardware implementations;
@@ -256,6 +256,7 @@ pub enum RepresentationFamily {
 
 impl RepresentationFamily {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PureState => "pure_state",
@@ -278,6 +279,7 @@ impl RepresentationFamily {
 
     /// Returns whether the family normally represents a conventional
     /// state-vector-like mathematical object.
+    #[must_use]
     pub const fn is_conventional_state(self) -> bool {
         matches!(
             self,
@@ -292,6 +294,7 @@ impl RepresentationFamily {
 
     /// Returns whether the family may be provider-managed rather than
     /// directly represented as host-readable amplitudes.
+    #[must_use]
     pub const fn is_provider_managed(self) -> bool {
         matches!(
             self,
@@ -393,6 +396,7 @@ pub enum StateRepresentation {
 
 impl StateRepresentation {
     /// Returns the representation's broad family.
+    #[must_use]
     pub const fn family(self) -> RepresentationFamily {
         match self {
             Self::StateVector => RepresentationFamily::PureState,
@@ -410,13 +414,13 @@ impl StateRepresentation {
             Self::AnalogHamiltonian => RepresentationFamily::Analog,
             Self::Annealing => RepresentationFamily::Annealing,
             Self::MeasurementBased => RepresentationFamily::MeasurementBased,
-            Self::BackendNative => RepresentationFamily::BackendNative,
-            Self::External => RepresentationFamily::BackendNative,
+            Self::BackendNative | Self::External => RepresentationFamily::BackendNative,
             Self::Custom => RepresentationFamily::Custom,
         }
     }
 
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::StateVector => "state_vector",
@@ -444,32 +448,38 @@ impl StateRepresentation {
 
     /// Returns whether the representation exposes a conventional pure-state
     /// amplitude vector.
+    #[must_use]
     pub const fn is_state_vector_like(self) -> bool {
         matches!(self, Self::StateVector | Self::QuditStateVector)
     }
 
     /// Returns whether the representation is a mixed-state representation.
+    #[must_use]
     pub const fn is_density_matrix_like(self) -> bool {
         matches!(self, Self::DensityMatrix | Self::QuditDensityMatrix)
     }
 
     /// Returns whether the representation is stabilizer-oriented.
+    #[must_use]
     pub const fn is_stabilizer_like(self) -> bool {
         matches!(self, Self::Stabilizer | Self::PauliFrame)
     }
 
     /// Returns whether the representation is tensor-network-based.
+    #[must_use]
     pub const fn is_tensor_network(self) -> bool {
         matches!(self, Self::Mps | Self::Mpo | Self::TensorNetwork)
     }
 
     /// Returns whether the representation is provider-native/opaque.
+    #[must_use]
     pub const fn is_backend_native(self) -> bool {
         matches!(self, Self::BackendNative | Self::External)
     }
 
     /// Returns whether the representation can naturally model non-qubit
     /// finite-dimensional systems.
+    #[must_use]
     pub const fn supports_non_binary_systems(self) -> bool {
         matches!(
             self,
@@ -490,6 +500,7 @@ impl StateRepresentation {
     ///
     /// `BackendNative` remains vendor-neutral at this layer because it
     /// contains no provider-specific type.
+    #[must_use]
     pub const fn is_provider_neutral(self) -> bool {
         true
     }
@@ -559,6 +570,7 @@ pub enum Precision {
 
 impl Precision {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bool => "bool",
@@ -581,23 +593,20 @@ impl Precision {
 
     /// Returns the known byte size of a scalar where it is fixed by the
     /// representation contract.
+    #[must_use]
     pub const fn byte_size(self) -> Option<u8> {
         match self {
-            Self::Bool => Some(1),
-            Self::U8 => Some(1),
-            Self::U16 => Some(2),
-            Self::U32 => Some(4),
-            Self::U64 => Some(8),
-            Self::F16 | Self::BF16 => Some(2),
-            Self::F32 => Some(4),
-            Self::F64 => Some(8),
-            Self::ComplexF32 => Some(8),
+            Self::Bool | Self::U8 => Some(1),
+            Self::U16 | Self::F16 | Self::BF16 => Some(2),
+            Self::U32 | Self::F32 => Some(4),
+            Self::U64 | Self::F64 | Self::ComplexF32 => Some(8),
             Self::ComplexF64 => Some(16),
             Self::Extended | Self::Arbitrary | Self::FixedPoint | Self::ProviderDefined => None,
         }
     }
 
     /// Returns whether the precision is floating-point based.
+    #[must_use]
     pub const fn is_floating_point(self) -> bool {
         matches!(
             self,
@@ -606,6 +615,7 @@ impl Precision {
     }
 
     /// Returns whether the precision can represent complex amplitudes.
+    #[must_use]
     pub const fn supports_complex_amplitudes(self) -> bool {
         matches!(
             self,
@@ -620,15 +630,15 @@ impl Precision {
     /// Returns an approximate ordering for known floating-point precision.
     ///
     /// This is intended for policy comparisons, not numerical computation.
+    #[must_use]
     pub const fn rank(self) -> u8 {
         match self {
             Self::Bool | Self::U8 => 1,
             Self::U16 | Self::F16 | Self::BF16 => 2,
-            Self::U32 | Self::F32 | Self::ComplexF32 => 3,
+            Self::U32 | Self::F32 | Self::ComplexF32 | Self::FixedPoint => 3,
             Self::U64 | Self::F64 | Self::ComplexF64 => 4,
             Self::Extended => 5,
             Self::Arbitrary => 6,
-            Self::FixedPoint => 3,
             Self::ProviderDefined => 0,
         }
     }
@@ -679,6 +689,7 @@ pub enum StorageLocation {
 
 impl StorageLocation {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -693,21 +704,25 @@ impl StorageLocation {
     }
 
     /// Returns whether ordinary host code may directly read the storage.
+    #[must_use]
     pub const fn is_host_accessible(self) -> bool {
         matches!(self, Self::Host | Self::PinnedHost | Self::Unified)
     }
 
     /// Returns whether the location represents accelerator memory.
+    #[must_use]
     pub const fn is_device(self) -> bool {
         matches!(self, Self::Device | Self::Unified)
     }
 
     /// Returns whether it can span multiple nodes.
+    #[must_use]
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
 
     /// Returns whether ownership is external to the memory core.
+    #[must_use]
     pub const fn is_external(self) -> bool {
         matches!(self, Self::Remote | Self::External | Self::Opaque)
     }
@@ -757,6 +772,7 @@ pub enum ExecutionMode {
 
 impl ExecutionMode {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Simulation => "simulation",
@@ -772,16 +788,19 @@ impl ExecutionMode {
     }
 
     /// Returns whether this mode represents physical quantum hardware.
+    #[must_use]
     pub const fn is_qpu(self) -> bool {
         matches!(self, Self::Qpu)
     }
 
     /// Returns whether this mode is classical simulation/emulation.
+    #[must_use]
     pub const fn is_simulation(self) -> bool {
         matches!(self, Self::Simulation | Self::Emulation)
     }
 
     /// Returns whether the mode is hybrid.
+    #[must_use]
     pub const fn is_hybrid(self) -> bool {
         matches!(self, Self::Hybrid)
     }
@@ -900,11 +919,13 @@ pub enum RepresentationCapability {
 
 impl RepresentationCapability {
     /// Returns the bit corresponding to this capability.
+    #[must_use]
     pub const fn bit(self) -> u64 {
         1u64 << (self as u8)
     }
 
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AmplitudeAccess => "amplitude_access",
@@ -970,66 +991,77 @@ impl CapabilitySet {
     ///
     /// This is intentionally public for stable serialization/deserialization
     /// and forward compatibility. Callers should normally use `insert`.
+    #[must_use]
     pub const fn from_bits(bits: u64) -> Self {
         Self(bits)
     }
 
     /// Returns the raw capability bits.
+    #[must_use]
     pub const fn bits(self) -> u64 {
         self.0
     }
 
     /// Creates a set containing one capability.
+    #[must_use]
     pub const fn single(capability: RepresentationCapability) -> Self {
         Self(capability.bit())
     }
 
     /// Inserts a capability.
+    #[must_use]
     pub const fn with(self, capability: RepresentationCapability) -> Self {
         Self(self.0 | capability.bit())
     }
 
     /// Inserts a capability in place.
-    pub fn insert(&mut self, capability: RepresentationCapability) {
+    pub const fn insert(&mut self, capability: RepresentationCapability) {
         self.0 |= capability.bit();
     }
 
     /// Removes a capability.
-    pub fn remove(&mut self, capability: RepresentationCapability) {
+    pub const fn remove(&mut self, capability: RepresentationCapability) {
         self.0 &= !capability.bit();
     }
 
     /// Returns whether the capability exists.
+    #[must_use]
     pub const fn contains(self, capability: RepresentationCapability) -> bool {
         self.0 & capability.bit() != 0
     }
 
     /// Returns whether all requested capabilities are present.
+    #[must_use]
     pub const fn contains_all(self, required: Self) -> bool {
         self.0 & required.0 == required.0
     }
 
     /// Returns whether at least one requested capability is present.
+    #[must_use]
     pub const fn contains_any(self, requested: Self) -> bool {
         self.0 & requested.0 != 0
     }
 
     /// Union of two capability sets.
+    #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 
     /// Intersection of two capability sets.
+    #[must_use]
     pub const fn intersection(self, other: Self) -> Self {
         Self(self.0 & other.0)
     }
 
     /// Returns whether the set is empty.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
 
     /// Returns the number of capabilities.
+    #[must_use]
     pub const fn count(self) -> u32 {
         self.0.count_ones()
     }
@@ -1068,6 +1100,7 @@ pub enum ScalingClass {
 
 impl ScalingClass {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Constant => "constant",
@@ -1109,6 +1142,10 @@ impl CustomRepresentationName {
     /// - bounded;
     /// - no leading/trailing whitespace;
     /// - no control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RepresentationValidationError`] in these cases: a representation name is empty; a representation name exceeds the permitted length; a representation name contains leading/trailing whitespace; a representation name contains a control character.
     pub fn new(value: impl Into<String>) -> Result<Self, RepresentationValidationError> {
         let value = value.into();
 
@@ -1135,6 +1172,7 @@ impl CustomRepresentationName {
     }
 
     /// Returns the name.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -1255,6 +1293,10 @@ impl std::error::Error for RepresentationValidationError {}
 /// - simulators;
 /// - representation registries.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RepresentationDescriptor {
     /// Built-in representation kind.
     representation: StateRepresentation,
@@ -1309,6 +1351,10 @@ pub struct RepresentationDescriptor {
 
 impl RepresentationDescriptor {
     /// Creates a descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RepresentationValidationError`] when `validate` fails.
     pub fn new(
         representation: StateRepresentation,
         precision: Precision,
@@ -1339,6 +1385,10 @@ impl RepresentationDescriptor {
     }
 
     /// Creates a descriptor for a custom representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RepresentationValidationError`] when `validate` fails.
     pub fn custom(
         name: CustomRepresentationName,
         family: RepresentationFamily,
@@ -1370,112 +1420,136 @@ impl RepresentationDescriptor {
     }
 
     /// Returns the representation kind.
+    #[must_use]
     pub const fn representation(&self) -> StateRepresentation {
         self.representation
     }
 
     /// Returns the custom representation name.
-    pub fn custom_name(&self) -> Option<&CustomRepresentationName> {
+    #[must_use]
+    pub const fn custom_name(&self) -> Option<&CustomRepresentationName> {
         self.custom_name.as_ref()
     }
 
     /// Returns the family.
+    #[must_use]
     pub const fn family(&self) -> RepresentationFamily {
         self.family
     }
 
     /// Returns the precision.
+    #[must_use]
     pub const fn precision(&self) -> Precision {
         self.precision
     }
 
     /// Returns the storage location.
+    #[must_use]
     pub const fn storage(&self) -> StorageLocation {
         self.storage
     }
 
     /// Returns the execution mode.
+    #[must_use]
     pub const fn execution(&self) -> ExecutionMode {
         self.execution
     }
 
     /// Returns capabilities.
+    #[must_use]
     pub const fn capabilities(&self) -> CapabilitySet {
         self.capabilities
     }
 
     /// Returns scaling class.
+    #[must_use]
     pub const fn scaling(&self) -> ScalingClass {
         self.scaling
     }
 
     /// Returns whether the implementation is deterministic.
+    #[must_use]
     pub const fn deterministic(&self) -> bool {
         self.deterministic
     }
 
     /// Returns whether mathematical guarantees are exact within precision.
+    #[must_use]
     pub const fn exact_within_precision(&self) -> bool {
         self.exact_within_precision
     }
 
     /// Returns whether the memory layer can serialize it directly.
+    #[must_use]
     pub const fn directly_serializable(&self) -> bool {
         self.directly_serializable
     }
 
     /// Returns whether host-side inspection is supported.
+    #[must_use]
     pub const fn host_inspectable(&self) -> bool {
         self.host_inspectable
     }
 
     /// Returns the maximum qubit count, if constrained.
+    #[must_use]
     pub const fn maximum_qubits(&self) -> Option<u64> {
         self.maximum_qubits
     }
 
     /// Returns the finite system dimension, if applicable.
+    #[must_use]
     pub const fn system_dimension(&self) -> Option<u32> {
         self.system_dimension
     }
 
     /// Sets deterministic behavior metadata.
+    #[must_use]
     pub const fn with_deterministic(mut self, value: bool) -> Self {
         self.deterministic = value;
         self
     }
 
     /// Sets precision-exactness metadata.
+    #[must_use]
     pub const fn with_exact_within_precision(mut self, value: bool) -> Self {
         self.exact_within_precision = value;
         self
     }
 
     /// Sets direct serialization support.
+    #[must_use]
     pub const fn with_direct_serialization(mut self, value: bool) -> Self {
         self.directly_serializable = value;
         self
     }
 
     /// Sets host inspectability.
+    #[must_use]
     pub const fn with_host_inspectable(mut self, value: bool) -> Self {
         self.host_inspectable = value;
         self
     }
 
     /// Sets an implementation maximum qubit count.
+    #[must_use]
     pub const fn with_maximum_qubits(mut self, value: Option<u64>) -> Self {
         self.maximum_qubits = value;
         self
     }
 
     /// Sets a finite system dimension.
+    #[must_use]
     pub const fn with_system_dimension(mut self, value: Option<u32>) -> Self {
         self.system_dimension = value;
         self
     }
 
     /// Validates the complete descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RepresentationValidationError`] in these cases: a custom representation is missing its custom identifier; a built-in representation was incorrectly paired with a custom name; a maximum qubit count is zero when a nonzero limit is required; a dimension is invalid; a descriptor contains an impossible combination of fields.
     pub fn validate(&self) -> Result<(), RepresentationValidationError> {
         if self.representation == StateRepresentation::Custom {
             if self.custom_name.is_none() {
@@ -1572,21 +1646,24 @@ impl RepresentationDescriptor {
     }
 
     /// Returns whether this descriptor satisfies all required capabilities.
+    #[must_use]
     pub const fn supports_all(&self, required: CapabilitySet) -> bool {
         self.capabilities.contains_all(required)
     }
 
     /// Returns whether the representation supports a capability.
+    #[must_use]
     pub const fn supports(&self, capability: RepresentationCapability) -> bool {
         self.capabilities.contains(capability)
     }
 
     /// Returns a stable representation identifier.
+    #[must_use]
     pub fn identifier(&self) -> String {
-        match &self.custom_name {
-            Some(name) => name.as_str().to_owned(),
-            None => self.representation.as_str().to_owned(),
-        }
+        self.custom_name.as_ref().map_or_else(
+            || self.representation.as_str().to_owned(),
+            |name| name.as_str().to_owned(),
+        )
     }
 }
 
@@ -1599,6 +1676,10 @@ impl RepresentationDescriptor {
 /// This type is intentionally declarative. It does not choose a simulator or
 /// hardware provider.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RepresentationRequirements {
     /// Required representation family, if any.
     family: Option<RepresentationFamily>,
@@ -1658,6 +1739,7 @@ impl Default for RepresentationRequirements {
 
 impl RepresentationRequirements {
     /// Creates empty requirements.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             family: None,
@@ -1676,78 +1758,91 @@ impl RepresentationRequirements {
     }
 
     /// Requires a representation family.
+    #[must_use]
     pub const fn with_family(mut self, family: RepresentationFamily) -> Self {
         self.family = Some(family);
         self
     }
 
     /// Requires a concrete representation.
+    #[must_use]
     pub const fn with_representation(mut self, representation: StateRepresentation) -> Self {
         self.representation = Some(representation);
         self
     }
 
     /// Requires a minimum precision.
+    #[must_use]
     pub const fn with_minimum_precision(mut self, precision: Precision) -> Self {
         self.minimum_precision = Some(precision);
         self
     }
 
     /// Requires a storage location.
+    #[must_use]
     pub const fn with_storage(mut self, storage: StorageLocation) -> Self {
         self.storage = Some(storage);
         self
     }
 
     /// Requires an execution mode.
+    #[must_use]
     pub const fn with_execution(mut self, execution: ExecutionMode) -> Self {
         self.execution = Some(execution);
         self
     }
 
     /// Requires capabilities.
+    #[must_use]
     pub const fn with_capabilities(mut self, capabilities: CapabilitySet) -> Self {
         self.capabilities = capabilities;
         self
     }
 
     /// Requires a minimum qubit count.
+    #[must_use]
     pub const fn with_minimum_qubits(mut self, qubits: u64) -> Self {
         self.minimum_qubits = Some(qubits);
         self
     }
 
     /// Sets the maximum permitted memory footprint.
+    #[must_use]
     pub const fn with_maximum_bytes(mut self, bytes: u64) -> Self {
         self.maximum_bytes = Some(bytes);
         self
     }
 
     /// Controls whether backend-native representations are allowed.
+    #[must_use]
     pub const fn with_backend_native(mut self, allowed: bool) -> Self {
         self.allow_backend_native = allowed;
         self
     }
 
     /// Requires host inspection.
+    #[must_use]
     pub const fn requiring_host_inspection(mut self, required: bool) -> Self {
         self.require_host_inspection = required;
         self
     }
 
     /// Requires exact cloning.
+    #[must_use]
     pub const fn requiring_exact_clone(mut self, required: bool) -> Self {
         self.require_exact_clone = required;
         self
     }
 
     /// Requires serialization.
+    #[must_use]
     pub const fn requiring_serialization(mut self, required: bool) -> Self {
         self.require_serialization = required;
         self
     }
 
     /// Returns whether a descriptor satisfies these requirements.
+    #[must_use]
     pub fn matches(&self, descriptor: &RepresentationDescriptor) -> bool {
         if let Some(family) = self.family {
             if descriptor.family() != family {
@@ -1815,6 +1910,7 @@ impl RepresentationRequirements {
     ///
     /// `maximum_bytes` is an admission constraint. Actual memory estimation
     /// belongs to `limits.rs` and the concrete representation.
+    #[must_use]
     pub const fn maximum_bytes(&self) -> Option<u64> {
         self.maximum_bytes
     }
@@ -1830,6 +1926,7 @@ impl RepresentationRequirements {
 /// provides a deterministic representation-selection contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum RepresentationPolicy {
     /// Require one exact representation.
     Forced(StateRepresentation),
@@ -1838,6 +1935,7 @@ pub enum RepresentationPolicy {
     BackendNative,
 
     /// Automatically choose from available candidates.
+    #[default]
     Automatic,
 
     /// Prefer a state-vector representation.
@@ -1856,19 +1954,15 @@ pub enum RepresentationPolicy {
     PreferTensorNetwork,
 }
 
-impl Default for RepresentationPolicy {
-    fn default() -> Self {
-        Self::Automatic
-    }
-}
-
 impl RepresentationPolicy {
     /// Returns whether the policy forces a single representation.
+    #[must_use]
     pub const fn is_forced(self) -> bool {
         matches!(self, Self::Forced(_))
     }
 
     /// Returns the forced representation, if any.
+    #[must_use]
     pub const fn forced(self) -> Option<StateRepresentation> {
         match self {
             Self::Forced(value) => Some(value),
@@ -1913,6 +2007,7 @@ pub struct RepresentationSelectionContext {
 
 impl RepresentationSelectionContext {
     /// Creates a selection context.
+    #[must_use]
     pub const fn new(
         requirements: RepresentationRequirements,
         policy: RepresentationPolicy,
@@ -1931,71 +2026,84 @@ impl RepresentationSelectionContext {
     }
 
     /// Sets known host memory.
+    #[must_use]
     pub const fn with_host_memory(mut self, bytes: Option<u64>) -> Self {
         self.available_host_bytes = bytes;
         self
     }
 
     /// Sets known device memory.
+    #[must_use]
     pub const fn with_device_memory(mut self, bytes: Option<u64>) -> Self {
         self.available_device_bytes = bytes;
         self
     }
 
     /// Sets distributed availability.
+    #[must_use]
     pub const fn with_distributed(mut self, available: bool) -> Self {
         self.distributed_available = available;
         self
     }
 
     /// Sets device availability.
+    #[must_use]
     pub const fn with_device(mut self, available: bool) -> Self {
         self.device_available = available;
         self
     }
 
     /// Sets QPU requirement.
+    #[must_use]
     pub const fn with_qpu(mut self, requested: bool) -> Self {
         self.qpu_requested = requested;
         self
     }
 
     /// Returns requirements.
+    #[must_use]
     pub const fn requirements(&self) -> &RepresentationRequirements {
         &self.requirements
     }
 
     /// Returns policy.
+    #[must_use]
     pub const fn policy(&self) -> RepresentationPolicy {
         self.policy
     }
 
     /// Returns qubit count.
+    #[must_use]
     pub const fn qubits(&self) -> u64 {
         self.qubits
     }
 
     /// Returns known host memory.
+    #[must_use]
     pub const fn available_host_bytes(&self) -> Option<u64> {
         self.available_host_bytes
     }
 
     /// Returns known device memory.
+    #[must_use]
     pub const fn available_device_bytes(&self) -> Option<u64> {
         self.available_device_bytes
     }
 
     /// Returns whether distributed execution is available.
+    #[must_use]
     pub const fn distributed_available(&self) -> bool {
         self.distributed_available
     }
 
     /// Returns whether device execution is available.
+    #[must_use]
     pub const fn device_available(&self) -> bool {
         self.device_available
     }
 
     /// Returns whether QPU execution is requested.
+    #[must_use]
     pub const fn qpu_requested(&self) -> bool {
         self.qpu_requested
     }
@@ -2023,6 +2131,7 @@ pub struct RepresentationScore {
 
 impl RepresentationScore {
     /// Creates a score.
+    #[must_use]
     pub const fn new(value: i64, representation_rank: u16) -> Self {
         Self {
             value,
@@ -2031,11 +2140,13 @@ impl RepresentationScore {
     }
 
     /// Returns the score value.
+    #[must_use]
     pub const fn value(self) -> i64 {
         self.value
     }
 
     /// Returns the deterministic tie-break rank.
+    #[must_use]
     pub const fn representation_rank(self) -> u16 {
         self.representation_rank
     }
@@ -2054,16 +2165,19 @@ pub struct RepresentationCandidate {
 
 impl RepresentationCandidate {
     /// Creates a candidate.
-    pub fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
+    #[must_use]
+    pub const fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
         Self { descriptor, score }
     }
 
     /// Returns the descriptor.
+    #[must_use]
     pub const fn descriptor(&self) -> &RepresentationDescriptor {
         &self.descriptor
     }
 
     /// Returns the score.
+    #[must_use]
     pub const fn score(&self) -> RepresentationScore {
         self.score
     }
@@ -2082,21 +2196,25 @@ pub struct RepresentationSelection {
 
 impl RepresentationSelection {
     /// Creates a selection result.
-    pub fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
+    #[must_use]
+    pub const fn new(descriptor: RepresentationDescriptor, score: RepresentationScore) -> Self {
         Self { descriptor, score }
     }
 
     /// Returns the selected descriptor.
+    #[must_use]
     pub const fn descriptor(&self) -> &RepresentationDescriptor {
         &self.descriptor
     }
 
     /// Returns the selected representation.
+    #[must_use]
     pub const fn representation(&self) -> StateRepresentation {
         self.descriptor.representation()
     }
 
     /// Returns the score.
+    #[must_use]
     pub const fn score(&self) -> RepresentationScore {
         self.score
     }
@@ -2109,6 +2227,10 @@ impl RepresentationSelection {
 /// Returns the canonical descriptor for dense state-vector simulation.
 ///
 /// This function contains metadata only; it never allocates state memory.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn state_vector_descriptor(
     precision: Precision,
     storage: StorageLocation,
@@ -2144,6 +2266,10 @@ pub fn state_vector_descriptor(
 }
 
 /// Returns the canonical descriptor for density-matrix simulation.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn density_matrix_descriptor(
     precision: Precision,
     storage: StorageLocation,
@@ -2181,6 +2307,10 @@ pub fn density_matrix_descriptor(
 }
 
 /// Returns the canonical descriptor for stabilizer simulation.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn stabilizer_descriptor(
     storage: StorageLocation,
     execution: ExecutionMode,
@@ -2208,6 +2338,10 @@ pub fn stabilizer_descriptor(
 }
 
 /// Returns the canonical descriptor for sparse-state simulation.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn sparse_descriptor(
     precision: Precision,
     storage: StorageLocation,
@@ -2241,6 +2375,10 @@ pub fn sparse_descriptor(
 }
 
 /// Returns the canonical descriptor for MPS/tensor-network simulation.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn tensor_network_descriptor(
     precision: Precision,
     storage: StorageLocation,
@@ -2277,6 +2415,10 @@ pub fn tensor_network_descriptor(
 /// Returns the canonical descriptor for provider-native quantum hardware.
 ///
 /// This descriptor deliberately exposes no amplitude access by default.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
 pub fn backend_native_descriptor(
     storage: StorageLocation,
     execution: ExecutionMode,
@@ -2302,6 +2444,14 @@ pub fn backend_native_descriptor(
 }
 
 /// Returns the canonical descriptor for qudit state-vector simulation.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] when the input violates this function's preconditions.
+///
+/// # Panics
+///
+/// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
 pub fn qudit_state_vector_descriptor(
     precision: Precision,
     storage: StorageLocation,
@@ -2338,7 +2488,7 @@ pub fn qudit_state_vector_descriptor(
     )?
     .with_system_dimension(Some(dimension))
     .validate()
-    .map(|_| {
+    .map(|()| {
         RepresentationDescriptor::new(
             StateRepresentation::QuditStateVector,
             precision,
@@ -2367,6 +2517,10 @@ pub fn qudit_state_vector_descriptor(
 /// 5. representation rank is the final deterministic tie-breaker.
 ///
 /// No randomness, global state, backend I/O, or benchmarking is involved.
+///
+/// # Errors
+///
+/// Returns a [`RepresentationValidationError`] in these cases: a policy has no usable candidates.
 pub fn select_representation(
     context: &RepresentationSelectionContext,
     candidates: &[RepresentationDescriptor],
@@ -2423,10 +2577,9 @@ pub fn select_representation(
 
         let selection = RepresentationSelection::new(descriptor.clone(), score);
 
-        let replace = match &best {
-            None => true,
-            Some(current) => selection.score() > current.score(),
-        };
+        let replace = best
+            .as_ref()
+            .is_none_or(|current| selection.score() > current.score());
 
         if replace {
             best = Some(selection);

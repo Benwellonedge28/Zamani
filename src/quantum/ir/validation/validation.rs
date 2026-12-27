@@ -174,12 +174,7 @@
 use std::collections::BTreeSet;
 
 use super::super::circuit::QuantumCircuit;
-use super::super::errors::{
-    IrError,
-    IrGateError,
-    IrIdentifierError,
-    IrResult,
-};
+use super::super::errors::{IrError, IrGateError, IrIdentifierError, IrResult};
 use super::super::gate::Gate;
 use super::super::limits::QuantumIrLimits;
 use super::super::qubit::QubitId;
@@ -357,11 +352,8 @@ pub fn validate_circuit_with_config(
 ) -> IrResult<()> {
     validate_limits(&config.limits)?;
 
-    let context = ValidationContext::new(
-        config,
-        circuit.num_qubits(),
-        circuit.num_classical_bits(),
-    );
+    let context =
+        ValidationContext::new(config, circuit.num_qubits(), circuit.num_classical_bits());
 
     validate_namespace(&context)?;
     validate_empty_policy(&context, circuit)?;
@@ -425,10 +417,7 @@ fn validate_empty_policy(
 // Operation count
 // =============================================================================
 
-fn validate_operation_count(
-    context: &ValidationContext<'_>,
-    count: usize,
-) -> IrResult<()> {
+fn validate_operation_count(context: &ValidationContext<'_>, count: usize) -> IrResult<()> {
     context
         .limits()
         .check_operations(count)
@@ -439,10 +428,7 @@ fn validate_operation_count(
 // Operation traversal
 // =============================================================================
 
-fn validate_operations(
-    context: &ValidationContext<'_>,
-    circuit: &QuantumCircuit,
-) -> IrResult<()> {
+fn validate_operations(context: &ValidationContext<'_>, circuit: &QuantumCircuit) -> IrResult<()> {
     /*
      * This traversal deliberately uses the circuit's existing ordered
      * operation storage.
@@ -453,11 +439,7 @@ fn validate_operations(
      * required by the operations being inspected.
      */
     for (operation_index, gate) in circuit.operations().iter().enumerate() {
-        validate_operation_at(
-            context,
-            gate,
-            operation_index,
-        )?;
+        validate_operation_at(context, gate, operation_index)?;
     }
 
     Ok(())
@@ -486,19 +468,11 @@ pub fn validate_operation(
 ) -> IrResult<()> {
     validate_limits(&config.limits)?;
 
-    let context = ValidationContext::new(
-        config,
-        num_qubits,
-        num_classical_bits,
-    );
+    let context = ValidationContext::new(config, num_qubits, num_classical_bits);
 
     validate_namespace(&context)?;
 
-    validate_operation_at(
-        &context,
-        gate,
-        0,
-    )
+    validate_operation_at(&context, gate, 0)
 }
 
 /// Explicit gate-oriented alias.
@@ -511,12 +485,7 @@ pub fn validate_gate(
     num_classical_bits: usize,
     config: &ValidationConfig,
 ) -> IrResult<()> {
-    validate_operation(
-        gate,
-        num_qubits,
-        num_classical_bits,
-        config,
-    )
+    validate_operation(gate, num_qubits, num_classical_bits, config)
 }
 
 // =============================================================================
@@ -528,11 +497,7 @@ fn validate_operation_at(
     gate: &Gate,
     operation_index: usize,
 ) -> IrResult<()> {
-    consume_validation_work(
-        context,
-        operation_index,
-        1,
-    )?;
+    consume_validation_work(context, operation_index, 1)?;
 
     validate_gate_structure(gate)?;
     validate_gate_operands(context, gate)?;
@@ -558,13 +523,11 @@ fn validate_gate_structure(gate: &Gate) -> IrResult<()> {
     let actual_operands = gate.qubits().len();
 
     if !expected_operands.accepts(actual_operands) {
-        return Err(IrError::Gate(
-            IrGateError::InvalidOperandCount {
-                gate: kind,
-                expected: expected_operands,
-                actual: actual_operands,
-            },
-        ));
+        return Err(IrError::Gate(IrGateError::InvalidOperandCount {
+            gate: kind,
+            expected: expected_operands,
+            actual: actual_operands,
+        }));
     }
 
     /*
@@ -578,13 +541,11 @@ fn validate_gate_structure(gate: &Gate) -> IrResult<()> {
     let actual_parameters = gate.parameter_count();
 
     if expected_parameters != actual_parameters {
-        return Err(IrError::Gate(
-            IrGateError::InvalidParameterCount {
-                gate: kind,
-                expected: expected_parameters,
-                actual: actual_parameters,
-            },
-        ));
+        return Err(IrError::Gate(IrGateError::InvalidParameterCount {
+            gate: kind,
+            expected: expected_parameters,
+            actual: actual_parameters,
+        }));
     }
 
     /*
@@ -619,10 +580,7 @@ fn validate_duplicate_qubits(gate: &Gate) -> IrResult<()> {
 // Qubit namespace
 // =============================================================================
 
-fn validate_gate_operands(
-    context: &ValidationContext<'_>,
-    gate: &Gate,
-) -> IrResult<()> {
+fn validate_gate_operands(context: &ValidationContext<'_>, gate: &Gate) -> IrResult<()> {
     let operand_count = gate.qubits().len();
 
     context
@@ -634,12 +592,10 @@ fn validate_gate_operands(
         let index = qubit.index();
 
         if index >= context.num_qubits {
-            return Err(IrError::Identifier(
-                IrIdentifierError::QubitOutOfRange {
-                    index,
-                    count: context.num_qubits,
-                },
-            ));
+            return Err(IrError::Identifier(IrIdentifierError::QubitOutOfRange {
+                index,
+                count: context.num_qubits,
+            }));
         }
     }
 
@@ -650,10 +606,7 @@ fn validate_gate_operands(
 // Parameter validation
 // =============================================================================
 
-fn validate_gate_parameters(
-    context: &ValidationContext<'_>,
-    gate: &Gate,
-) -> IrResult<()> {
+fn validate_gate_parameters(context: &ValidationContext<'_>, gate: &Gate) -> IrResult<()> {
     let count = gate.parameter_count();
 
     context
@@ -686,19 +639,14 @@ fn validate_gate_parameters(
 // Classical destination validation
 // =============================================================================
 
-fn validate_classical_target(
-    context: &ValidationContext<'_>,
-    gate: &Gate,
-) -> IrResult<()> {
+fn validate_classical_target(context: &ValidationContext<'_>, gate: &Gate) -> IrResult<()> {
     match gate.classical_target() {
         Some(target) => {
             if !gate.kind().requires_classical_target() {
-                return Err(IrError::Gate(
-                    IrGateError::UnexpectedClassicalTarget {
-                        gate: gate.kind(),
-                        target,
-                    },
-                ));
+                return Err(IrError::Gate(IrGateError::UnexpectedClassicalTarget {
+                    gate: gate.kind(),
+                    target,
+                }));
             }
 
             if target >= context.num_classical_bits {
@@ -712,9 +660,7 @@ fn validate_classical_target(
         }
 
         None if gate.kind().requires_classical_target() => {
-            return Err(IrError::Gate(
-                IrGateError::MissingClassicalTarget,
-            ));
+            return Err(IrError::Gate(IrGateError::MissingClassicalTarget));
         }
 
         None => {}
@@ -727,22 +673,16 @@ fn validate_classical_target(
 // Measurement representation
 // =============================================================================
 
-fn validate_measurement_representation(
-    gate: &Gate,
-) -> IrResult<()> {
+fn validate_measurement_representation(gate: &Gate) -> IrResult<()> {
     let has_measurement = gate.measurement().is_some();
     let is_measurement = gate.kind().is_measurement();
 
     match (is_measurement, has_measurement) {
-        (true, false) => Err(IrError::Gate(
-            IrGateError::MissingMeasurement,
-        )),
+        (true, false) => Err(IrError::Gate(IrGateError::MissingMeasurement)),
 
-        (false, true) => Err(IrError::Gate(
-            IrGateError::UnexpectedMeasurement {
-                gate: gate.kind(),
-            },
-        )),
+        (false, true) => Err(IrError::Gate(IrGateError::UnexpectedMeasurement {
+            gate: gate.kind(),
+        })),
 
         _ => Ok(()),
     }
@@ -752,10 +692,7 @@ fn validate_measurement_representation(
 // Semantic gate validation
 // =============================================================================
 
-fn validate_gate_semantics(
-    _context: &ValidationContext<'_>,
-    gate: &Gate,
-) -> IrResult<()> {
+fn validate_gate_semantics(_context: &ValidationContext<'_>, gate: &Gate) -> IrResult<()> {
     let kind = gate.kind();
 
     /*
@@ -766,30 +703,22 @@ fn validate_gate_semantics(
      */
 
     if kind.is_barrier() && gate.qubits().is_empty() {
-        return Err(IrError::Gate(
-            IrGateError::EmptyBarrier,
-        ));
+        return Err(IrError::Gate(IrGateError::EmptyBarrier));
     }
 
     if kind.is_reset() && gate.qubits().len() != 1 {
-        return Err(IrError::Gate(
-            IrGateError::InvalidResetOperandCount {
-                actual: gate.qubits().len(),
-            },
-        ));
+        return Err(IrError::Gate(IrGateError::InvalidResetOperandCount {
+            actual: gate.qubits().len(),
+        }));
     }
 
     if kind.is_measurement() {
         if gate.measurement().is_none() {
-            return Err(IrError::Gate(
-                IrGateError::MissingMeasurement,
-            ));
+            return Err(IrError::Gate(IrGateError::MissingMeasurement));
         }
 
         if gate.classical_target().is_none() {
-            return Err(IrError::Gate(
-                IrGateError::MissingClassicalTarget,
-            ));
+            return Err(IrError::Gate(IrGateError::MissingClassicalTarget));
         }
     }
 
@@ -799,19 +728,13 @@ fn validate_gate_semantics(
      * layer because external/deserialized IR can violate constructor-level
      * invariants.
      */
-    if !kind.permits_classical_target()
-        && gate.classical_target().is_some()
-    {
-        let target = gate
-            .classical_target()
-            .expect("checked is_some above");
+    if !kind.permits_classical_target() && gate.classical_target().is_some() {
+        let target = gate.classical_target().expect("checked is_some above");
 
-        return Err(IrError::Gate(
-            IrGateError::UnexpectedClassicalTarget {
-                gate: kind,
-                target,
-            },
-        ));
+        return Err(IrError::Gate(IrGateError::UnexpectedClassicalTarget {
+            gate: kind,
+            target,
+        }));
     }
 
     Ok(())
@@ -847,16 +770,11 @@ fn validate_measurement_namespace(
             continue;
         }
 
-        measurement_count = measurement_count
-            .checked_add(1)
-            .ok_or_else(|| {
-                IrError::from(
-                    super::super::limits::LimitsError::ArithmeticOverflow {
-                        resource:
-                            super::super::limits::ResourceKind::Measurements,
-                    },
-                )
-            })?;
+        measurement_count = measurement_count.checked_add(1).ok_or_else(|| {
+            IrError::from(super::super::limits::LimitsError::ArithmeticOverflow {
+                resource: super::super::limits::ResourceKind::Measurements,
+            })
+        })?;
 
         if let Some(target) = gate.classical_target() {
             /*
@@ -870,9 +788,7 @@ fn validate_measurement_namespace(
              */
             if !classical_targets.insert(target) {
                 return Err(IrError::Measurement(
-                    super::super::errors::IrMeasurementError::DuplicateClassicalTarget {
-                        target,
-                    },
+                    super::super::errors::IrMeasurementError::DuplicateClassicalTarget { target },
                 ));
             }
         }
@@ -907,8 +823,7 @@ fn validate_circuit_depth_policy(
      * The map/set therefore scales with the number of qubits actually touched
      * by the circuit.
      */
-    let mut depth_by_qubit =
-        std::collections::BTreeMap::<QubitId, usize>::new();
+    let mut depth_by_qubit = std::collections::BTreeMap::<QubitId, usize>::new();
 
     let mut circuit_depth = 0usize;
 
@@ -920,24 +835,16 @@ fn validate_circuit_depth_policy(
         let mut operation_depth = 0usize;
 
         for &qubit in gate.qubits() {
-            let current = depth_by_qubit
-                .get(&qubit)
-                .copied()
-                .unwrap_or(0);
+            let current = depth_by_qubit.get(&qubit).copied().unwrap_or(0);
 
             operation_depth = operation_depth.max(current);
         }
 
-        let next_depth = operation_depth
-            .checked_add(1)
-            .ok_or_else(|| {
-                IrError::from(
-                    super::super::limits::LimitsError::ArithmeticOverflow {
-                        resource:
-                            super::super::limits::ResourceKind::CircuitDepth,
-                    },
-                )
-            })?;
+        let next_depth = operation_depth.checked_add(1).ok_or_else(|| {
+            IrError::from(super::super::limits::LimitsError::ArithmeticOverflow {
+                resource: super::super::limits::ResourceKind::CircuitDepth,
+            })
+        })?;
 
         for &qubit in gate.qubits() {
             depth_by_qubit.insert(qubit, next_depth);
@@ -970,16 +877,11 @@ fn consume_validation_work(
      *
      * The accounting itself uses checked arithmetic.
      */
-    let operation_work = operation_index
-        .checked_add(base_work)
-        .ok_or_else(|| {
-            IrError::from(
-                super::super::limits::LimitsError::ArithmeticOverflow {
-                    resource:
-                        super::super::limits::ResourceKind::ValidationSteps,
-                },
-            )
-        })?;
+    let operation_work = operation_index.checked_add(base_work).ok_or_else(|| {
+        IrError::from(super::super::limits::LimitsError::ArithmeticOverflow {
+            resource: super::super::limits::ResourceKind::ValidationSteps,
+        })
+    })?;
 
     context
         .limits()
@@ -1010,10 +912,7 @@ mod tests {
 
     #[test]
     fn permissive_configuration_disables_optional_semantics() {
-        let config =
-            ValidationConfig::permissive(
-                QuantumIrLimits::production(),
-            );
+        let config = ValidationConfig::permissive(QuantumIrLimits::production());
 
         assert!(!config.strict);
         assert!(!config.semantic_checks);

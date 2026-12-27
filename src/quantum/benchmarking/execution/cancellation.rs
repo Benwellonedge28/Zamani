@@ -199,10 +199,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::super::core::execution::{
-    CancellationToken,
-    ExecutionError,
-};
+use super::super::core::execution::{CancellationToken, ExecutionError};
 
 // =============================================================================
 // Version
@@ -413,10 +410,7 @@ impl CancellationState {
     /// Returns whether the cancellation state is terminal from the execution
     /// layer's perspective.
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Acknowledged | Self::Unconfirmed | Self::TooLate
-        )
+        matches!(self, Self::Acknowledged | Self::Unconfirmed | Self::TooLate)
     }
 }
 
@@ -576,8 +570,7 @@ impl CancellationPolicy {
             && self.require_cooperative_acknowledgement
         {
             return Err(CancellationError::InvalidPolicy {
-                message:
-                    "backend propagation with mandatory acknowledgement \
+                message: "backend propagation with mandatory acknowledgement \
                      requires cancellation checkpoints",
             });
         }
@@ -662,9 +655,7 @@ impl Default for CancellationObservation {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CancellationError {
     /// The cancellation policy is internally inconsistent.
-    InvalidPolicy {
-        message: &'static str,
-    },
+    InvalidPolicy { message: &'static str },
 
     /// The execution has already been cancelled.
     AlreadyCancelled,
@@ -709,9 +700,7 @@ impl fmt::Display for CancellationError {
                 write!(f, "invalid cancellation policy: {message}")
             }
 
-            Self::AlreadyCancelled => {
-                f.write_str("execution has already been cancelled")
-            }
+            Self::AlreadyCancelled => f.write_str("execution has already been cancelled"),
 
             Self::TooLate => {
                 f.write_str("cancellation was requested after execution became terminal")
@@ -722,29 +711,20 @@ impl fmt::Display for CancellationError {
             }
 
             Self::RemoteCancellationUnconfirmed => {
-                f.write_str(
-                    "remote cancellation was requested but could not be confirmed",
-                )
+                f.write_str("remote cancellation was requested but could not be confirmed")
             }
 
             Self::Cancelled { source, reason } => {
-                write!(
-                    f,
-                    "execution cancelled by {source}: {reason}"
-                )
+                write!(f, "execution cancelled by {source}: {reason}")
             }
 
             Self::InvalidCheckpointInterval => {
                 f.write_str("cancellation checkpoint interval must be greater than zero")
             }
 
-            Self::DeadlineExceeded => {
-                f.write_str("cancellation deadline exceeded")
-            }
+            Self::DeadlineExceeded => f.write_str("cancellation deadline exceeded"),
 
-            Self::ParentCancelled => {
-                f.write_str("parent execution was cancelled")
-            }
+            Self::ParentCancelled => f.write_str("parent execution was cancelled"),
 
             Self::InvalidTransition { from, to } => {
                 write!(
@@ -770,17 +750,13 @@ impl From<CancellationError> for ExecutionError {
             | CancellationError::ParentCancelled
             | CancellationError::DeadlineExceeded => ExecutionError::Cancelled,
 
-            CancellationError::TooLate => {
-                ExecutionError::Cancelled
-            }
+            CancellationError::TooLate => ExecutionError::Cancelled,
 
             CancellationError::InvalidPolicy { .. }
             | CancellationError::UnsupportedByBackend
             | CancellationError::RemoteCancellationUnconfirmed
             | CancellationError::InvalidCheckpointInterval
-            | CancellationError::InvalidTransition { .. } => {
-                ExecutionError::Cancelled
-            }
+            | CancellationError::InvalidTransition { .. } => ExecutionError::Cancelled,
         }
     }
 }
@@ -839,9 +815,7 @@ impl CancellationController {
     }
 
     /// Creates a controller with an explicit policy.
-    pub fn with_policy(
-        policy: CancellationPolicy,
-    ) -> Result<Self, CancellationError> {
+    pub fn with_policy(policy: CancellationPolicy) -> Result<Self, CancellationError> {
         policy.validate()?;
 
         Ok(Self {
@@ -897,11 +871,7 @@ impl CancellationController {
     /// This operation is monotonic.
     ///
     /// It does not forcefully terminate provider execution.
-    pub fn cancel(
-        &self,
-        source: CancellationSource,
-        reason: CancellationReason,
-    ) {
+    pub fn cancel(&self, source: CancellationSource, reason: CancellationReason) {
         self.token.cancel();
 
         // The canonical token deliberately owns only the boolean state.
@@ -916,10 +886,7 @@ impl CancellationController {
 
     /// Requests ordinary user cancellation.
     pub fn cancel_user(&self) {
-        self.cancel(
-            CancellationSource::User,
-            CancellationReason::UserRequested,
-        );
+        self.cancel(CancellationSource::User, CancellationReason::UserRequested);
     }
 
     /// Requests timeout-driven cancellation.
@@ -974,9 +941,7 @@ impl CancellationController {
 
     /// Performs a checkpoint and converts the result directly into the
     /// canonical execution error.
-    pub fn check_execution(
-        &self,
-    ) -> Result<(), ExecutionError> {
+    pub fn check_execution(&self) -> Result<(), ExecutionError> {
         self.token.check()
     }
 
@@ -1004,10 +969,7 @@ impl CancellationController {
     /// The checkpoint can be passed into inner execution loops without
     /// exposing the complete controller.
     pub fn checkpoint_handle(&self) -> CancellationCheckpoint {
-        CancellationCheckpoint::new(
-            self.token.clone(),
-            self.policy,
-        )
+        CancellationCheckpoint::new(self.token.clone(), self.policy)
     }
 }
 
@@ -1035,10 +997,7 @@ pub struct CancellationCheckpoint {
 
 impl CancellationCheckpoint {
     /// Creates a checkpoint.
-    pub fn new(
-        token: CancellationToken,
-        policy: CancellationPolicy,
-    ) -> Self {
+    pub fn new(token: CancellationToken, policy: CancellationPolicy) -> Self {
         Self {
             token,
             policy,
@@ -1272,9 +1231,7 @@ pub fn child_from_parent(
 // =============================================================================
 
 /// Validates that a cancellation policy is safe for production use.
-pub fn validate_policy(
-    policy: CancellationPolicy,
-) -> Result<(), CancellationError> {
+pub fn validate_policy(policy: CancellationPolicy) -> Result<(), CancellationError> {
     policy.validate()
 }
 
@@ -1282,15 +1239,11 @@ pub fn validate_policy(
 ///
 /// This is useful for execution adapters that already receive the token from
 /// `ExecutionRequest`.
-pub fn check_token(
-    token: &CancellationToken,
-) -> Result<(), CancellationError> {
-    token
-        .check()
-        .map_err(|_| CancellationError::Cancelled {
-            source: CancellationSource::Unknown,
-            reason: CancellationReason::Unknown,
-        })
+pub fn check_token(token: &CancellationToken) -> Result<(), CancellationError> {
+    token.check().map_err(|_| CancellationError::Cancelled {
+        source: CancellationSource::Unknown,
+        reason: CancellationReason::Unknown,
+    })
 }
 
 /// Converts a cancellation-layer error into the canonical execution error.
@@ -1312,29 +1265,17 @@ mod tests {
 
     #[test]
     fn production_policy_is_valid() {
-        assert!(
-            CancellationPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(CancellationPolicy::production().validate().is_ok());
     }
 
     #[test]
     fn strict_policy_is_valid() {
-        assert!(
-            CancellationPolicy::strict()
-                .validate()
-                .is_ok()
-        );
+        assert!(CancellationPolicy::strict().validate().is_ok());
     }
 
     #[test]
     fn permissive_policy_is_valid() {
-        assert!(
-            CancellationPolicy::permissive()
-                .validate()
-                .is_ok()
-        );
+        assert!(CancellationPolicy::permissive().validate().is_ok());
     }
 
     #[test]
@@ -1355,10 +1296,7 @@ mod tests {
         let controller = CancellationController::new();
 
         assert!(!controller.is_cancelled());
-        assert_eq!(
-            controller.observation().state,
-            CancellationState::Active
-        );
+        assert_eq!(controller.observation().state, CancellationState::Active);
     }
 
     #[test]
@@ -1420,20 +1358,14 @@ mod tests {
             ..CancellationPolicy::production()
         };
 
-        let mut checkpoint =
-            CancellationCheckpoint::new(controller.token(), policy);
+        let mut checkpoint = CancellationCheckpoint::new(controller.token(), policy);
 
-        assert_eq!(
-            checkpoint.check_if_due().unwrap(),
-            false
-        );
+        assert_eq!(checkpoint.check_if_due().unwrap(), false);
     }
 
     #[test]
     fn deadline_expires() {
-        let deadline =
-            CancellationDeadline::after(Duration::from_millis(1))
-                .unwrap();
+        let deadline = CancellationDeadline::after(Duration::from_millis(1)).unwrap();
 
         std::thread::sleep(Duration::from_millis(2));
 
@@ -1443,9 +1375,7 @@ mod tests {
 
     #[test]
     fn deadline_remaining_never_goes_negative() {
-        let deadline =
-            CancellationDeadline::after(Duration::from_millis(1))
-                .unwrap();
+        let deadline = CancellationDeadline::after(Duration::from_millis(1)).unwrap();
 
         std::thread::sleep(Duration::from_millis(2));
 
@@ -1468,11 +1398,7 @@ mod tests {
     fn child_controller_shares_parent_token() {
         let parent = CancellationController::new();
 
-        let child = child_from_parent(
-            &parent,
-            CancellationPolicy::production(),
-        )
-        .unwrap();
+        let child = child_from_parent(&parent, CancellationPolicy::production()).unwrap();
 
         assert!(!child.is_cancelled());
 
@@ -1483,22 +1409,19 @@ mod tests {
 
     #[test]
     fn cancellation_capabilities_are_explicit() {
-        let cooperative =
-            CancellationCapability::cooperative_only();
+        let cooperative = CancellationCapability::cooperative_only();
 
         assert!(cooperative.cooperative);
         assert!(!cooperative.remote_request);
         assert!(!cooperative.remote_confirmation);
 
-        let fully =
-            CancellationCapability::fully_cancellable();
+        let fully = CancellationCapability::fully_cancellable();
 
         assert!(fully.cooperative);
         assert!(fully.remote_request);
         assert!(fully.remote_confirmation);
 
-        let none =
-            CancellationCapability::non_cancellable();
+        let none = CancellationCapability::non_cancellable();
 
         assert!(!none.cooperative);
         assert!(!none.remote_request);
@@ -1514,10 +1437,7 @@ mod tests {
 
         let execution_error: ExecutionError = error.into();
 
-        assert!(matches!(
-            execution_error,
-            ExecutionError::Cancelled
-        ));
+        assert!(matches!(execution_error, ExecutionError::Cancelled));
     }
 
     #[test]
@@ -1535,15 +1455,9 @@ mod tests {
 
     #[test]
     fn cancellation_source_display_is_stable() {
-        assert_eq!(
-            CancellationSource::User.to_string(),
-            "user"
-        );
+        assert_eq!(CancellationSource::User.to_string(), "user");
 
-        assert_eq!(
-            CancellationSource::Timeout.to_string(),
-            "timeout"
-        );
+        assert_eq!(CancellationSource::Timeout.to_string(), "timeout");
     }
 
     #[test]
@@ -1552,20 +1466,14 @@ mod tests {
 
         let active = controller.observation();
 
-        assert_eq!(
-            active.state,
-            CancellationState::Active
-        );
+        assert_eq!(active.state, CancellationState::Active);
         assert!(!active.token_cancelled);
 
         controller.cancel_user();
 
         let cancelled = controller.observation();
 
-        assert_eq!(
-            cancelled.state,
-            CancellationState::Requested
-        );
+        assert_eq!(cancelled.state, CancellationState::Requested);
         assert!(cancelled.token_cancelled);
     }
 
@@ -1573,11 +1481,9 @@ mod tests {
     fn controller_can_be_created_from_existing_token() {
         let token = CancellationToken::new();
 
-        let controller = CancellationController::from_token(
-            token.clone(),
-            CancellationPolicy::production(),
-        )
-        .unwrap();
+        let controller =
+            CancellationController::from_token(token.clone(), CancellationPolicy::production())
+                .unwrap();
 
         assert!(!controller.is_cancelled());
 

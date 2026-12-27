@@ -440,52 +440,76 @@
 //
 // refer to exactly the same Rust type.
 
-/// Canonical logical and physical qubit identity.
-///
-/// The implementation remains owned by `quantum::ir::qubit`.
-pub use super::qubit;
-
 /// Canonical logical/physical qubit types.
 ///
 /// This explicit re-export makes the most important quantum identity types
 /// directly available from `quantum::ir::quantum`.
-pub use super::qubit::{
+pub use self::qubit::{
     validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
     QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
 
-/// Canonical mathematical/logical gate semantics.
-pub use super::gate;
-
 /// Canonical gate API.
-pub use super::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
-
-/// Canonical measurement semantics.
-pub use super::measurement;
+#[cfg(feature = "full")]
+pub use self::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 /// Canonical measurement API.
-pub use super::measurement::{
+#[cfg(feature = "full")]
+pub use self::measurement::{
     measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
     MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
 };
-
-/// Canonical abstract control-channel semantics.
-pub use super::channel;
 
 /// Canonical pulse semantics.
 pub use super::pulse;
 
 /// Canonical frame semantics.
-pub use super::frame;
+#[cfg(feature = "full")]
+pub use super::pulse::frame;
 
 /// Canonical waveform semantics.
-pub use super::waveform;
+#[cfg(feature = "full")]
+pub use super::pulse::waveform;
 
 // =============================================================================
 // Integration tests
 // =============================================================================
 
-#[cfg(test)]
+/// Canonical, hardware-independent representation of quantum-control, acquisition, measurement,
+/// optical, microwave, analog, synchronization, communication, and future architecture-defined
+/// channels.
+#[cfg(feature = "full")]
+pub mod channel;
+
+/// This module defines the canonical, hardware-independent representation of standard logical
+/// quantum gates.
+#[cfg(feature = "full")]
+pub mod gate;
+
+/// Canonical, hardware-independent representation of quantum initialization.
+#[cfg(feature = "full")]
+pub mod initialization;
+
+/// This module defines the canonical instruction-level semantic vocabulary for Zamani Quantum
+/// IR.
+#[cfg(feature = "full")]
+pub mod instruction;
+
+/// Canonical, hardware-independent representation of quantum measurement.
+#[cfg(feature = "full")]
+pub mod measurement;
+
+/// This module owns the canonical logical/physical qubit identity vocabulary.
+pub mod qubit;
+
+/// This module owns the *container semantics* for logical qubits.
+#[cfg(feature = "full")]
+pub mod register;
+
+/// Canonical, hardware-independent representation of quantum reset.
+pub mod reset;
+
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

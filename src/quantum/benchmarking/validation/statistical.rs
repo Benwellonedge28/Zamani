@@ -151,10 +151,7 @@
 //! No nightly features are required.
 //! No additional dependencies are required.
 
-use super::super::core::errors::{
-    BenchmarkError,
-    BenchmarkResult,
-};
+use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 
 // =============================================================================
 // Public component identity
@@ -300,6 +297,10 @@ impl StatisticalValidationPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite_with_limit`, `validate_non_negative_finite` or `validate_confidence_level_with_bounds` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.max_observations == 0 {
             return Err(invalid_configuration(
@@ -430,47 +431,43 @@ impl StatisticalValidator {
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     pub fn validate_policy(&self) -> BenchmarkResult<()> {
         self.policy.validate()
     }
 
     /// Validates a finite scalar.
-    pub fn finite(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_finite_with_limit(
-            field,
-            value,
-            self.policy.max_finite_magnitude,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_finite_with_limit` fails.
+    pub fn finite(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_finite_with_limit(field, value, self.policy.max_finite_magnitude)?;
 
         Ok(value)
     }
 
     /// Validates a probability.
-    pub fn probability(
-        &self,
-        field: &str,
-        probability: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_probability_with_tolerance(
-            field,
-            probability,
-            self.policy.probability_tolerance,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn probability(&self, field: &str, probability: f64) -> BenchmarkResult<f64> {
+        validate_probability_with_tolerance(field, probability, self.policy.probability_tolerance)
     }
 
     /// Validates a strict probability.
     ///
     /// Strict probabilities must be inside `(0, 1)`, rather than including
     /// the endpoints.
-    pub fn strict_probability(
-        &self,
-        field: &str,
-        probability: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `probability` fails.
+    pub fn strict_probability(&self, field: &str, probability: f64) -> BenchmarkResult<f64> {
         let value = self.probability(field, probability)?;
 
         if value <= 0.0 || value >= 1.0 {
@@ -484,32 +481,27 @@ impl StatisticalValidator {
     }
 
     /// Validates a confidence level.
-    pub fn confidence_level(
-        &self,
-        field: &str,
-        level: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn confidence_level(&self, field: &str, level: f64) -> BenchmarkResult<f64> {
         validate_confidence_level_with_bounds(
             level,
             self.policy.min_confidence_level,
             self.policy.max_confidence_level,
         )
-        .map_err(|error| {
-            error.with_context(format!(
-                "statistical confidence level '{}'",
-                field
-            ))
-        })?;
+        .map_err(|error| error.with_context(format!("statistical confidence level '{field}'")))?;
 
         Ok(level)
     }
 
     /// Validates a positive integer sample count.
-    pub fn samples(
-        &self,
-        field: &str,
-        samples: usize,
-    ) -> BenchmarkResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_count` fails.
+    pub fn samples(&self, field: &str, samples: usize) -> BenchmarkResult<usize> {
         validate_positive_count(field, samples)?;
 
         if samples > self.policy.max_observations {
@@ -524,11 +516,11 @@ impl StatisticalValidator {
     }
 
     /// Validates a non-zero resampling count.
-    pub fn resamples(
-        &self,
-        field: &str,
-        resamples: usize,
-    ) -> BenchmarkResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_count` fails.
+    pub fn resamples(&self, field: &str, resamples: usize) -> BenchmarkResult<usize> {
         validate_positive_count(field, resamples)?;
 
         if resamples > self.policy.max_resamples {
@@ -543,17 +535,18 @@ impl StatisticalValidator {
     }
 
     /// Validates a success/failure count pair.
-    pub fn binomial_counts(
-        &self,
-        successes: usize,
-        failures: usize,
-    ) -> BenchmarkResult<usize> {
-        let samples = successes.checked_add(failures).ok_or_else(|| {
-            BenchmarkError::NumericalOverflow {
-                operation: "successes + failures".to_owned(),
-                value: None,
-            }
-        })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `samples` fails.
+    pub fn binomial_counts(&self, successes: usize, failures: usize) -> BenchmarkResult<usize> {
+        let samples =
+            successes
+                .checked_add(failures)
+                .ok_or_else(|| BenchmarkError::NumericalOverflow {
+                    operation: "successes + failures".to_owned(),
+                    value: None,
+                })?;
 
         self.samples("samples", samples)?;
 
@@ -561,11 +554,11 @@ impl StatisticalValidator {
     }
 
     /// Validates a success count against a supplied sample count.
-    pub fn success_count(
-        &self,
-        successes: usize,
-        samples: usize,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `samples` fails.
+    pub fn success_count(&self, successes: usize, samples: usize) -> BenchmarkResult<()> {
         self.samples("samples", samples)?;
 
         if successes > samples {
@@ -580,11 +573,11 @@ impl StatisticalValidator {
     }
 
     /// Validates an observation vector.
-    pub fn observations(
-        &self,
-        field: &str,
-        values: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_vector_size` or `finite` fails.
+    pub fn observations(&self, field: &str, values: &[f64]) -> BenchmarkResult<()> {
         self.validate_vector_size(field, values.len())?;
 
         if values.is_empty() {
@@ -596,21 +589,18 @@ impl StatisticalValidator {
         }
 
         for (index, &value) in values.iter().enumerate() {
-            self.finite(
-                &format!("{}[{}]", field, index),
-                value,
-            )?;
+            self.finite(&format!("{field}[{index}]"), value)?;
         }
 
         Ok(())
     }
 
     /// Validates an observation vector requiring at least two observations.
-    pub fn observations_for_variance(
-        &self,
-        field: &str,
-        values: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `observations` fails.
+    pub fn observations_for_variance(&self, field: &str, values: &[f64]) -> BenchmarkResult<()> {
         self.observations(field, values)?;
 
         if values.len() < MIN_VARIANCE_SAMPLES {
@@ -625,6 +615,10 @@ impl StatisticalValidator {
     }
 
     /// Validates paired observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `observations` fails.
     pub fn paired_observations(
         &self,
         x_field: &str,
@@ -651,11 +645,11 @@ impl StatisticalValidator {
     }
 
     /// Validates a vector and checks its cardinality.
-    pub fn validate_vector_size(
-        &self,
-        field: &str,
-        length: usize,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+    pub fn validate_vector_size(&self, field: &str, length: usize) -> BenchmarkResult<()> {
         if length > self.policy.max_observations {
             return Err(BenchmarkError::ResourceLimitExceeded {
                 resource: field.to_owned(),
@@ -668,6 +662,10 @@ impl StatisticalValidator {
     }
 
     /// Validates a probability distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `probability` fails.
     pub fn probability_distribution(
         &self,
         field: &str,
@@ -677,13 +675,13 @@ impl StatisticalValidator {
             return Err(BenchmarkError::InsufficientSamples {
                 required: 1,
                 actual: 0,
-                context: format!("probability distribution '{}'", field),
+                context: format!("probability distribution '{field}'"),
             });
         }
 
         if probabilities.len() > self.policy.max_categories {
             return Err(BenchmarkError::ResourceLimitExceeded {
-                resource: format!("{}.categories", field),
+                resource: format!("{field}.categories"),
                 requested: probabilities.len() as u64,
                 maximum: self.policy.max_categories as u64,
             });
@@ -692,16 +690,13 @@ impl StatisticalValidator {
         let mut sum = 0.0f64;
 
         for (index, &probability) in probabilities.iter().enumerate() {
-            let value = self.probability(
-                &format!("{}[{}]", field, index),
-                probability,
-            )?;
+            let value = self.probability(&format!("{field}[{index}]"), probability)?;
 
             sum += value;
 
             if !sum.is_finite() {
                 return Err(BenchmarkError::NonFiniteValue {
-                    field: format!("{}.sum", field),
+                    field: format!("{field}.sum"),
                     value: sum.to_string(),
                 });
             }
@@ -709,11 +704,10 @@ impl StatisticalValidator {
 
         if (sum - 1.0).abs() > self.policy.distribution_sum_tolerance {
             return Err(BenchmarkError::ValidationFailed {
-                invariant: format!("{}.sum_to_one", field),
+                invariant: format!("{field}.sum_to_one"),
                 reason: format!(
                     "probability distribution sums to {:.17}, expected 1.0 ± {:.3e}",
-                    sum,
-                    self.policy.distribution_sum_tolerance
+                    sum, self.policy.distribution_sum_tolerance
                 ),
             });
         }
@@ -722,11 +716,11 @@ impl StatisticalValidator {
     }
 
     /// Validates non-negative weights.
-    pub fn weights(
-        &self,
-        field: &str,
-        weights: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_vector_size` or `validate_non_negative_finite` fails.
+    pub fn weights(&self, field: &str, weights: &[f64]) -> BenchmarkResult<()> {
         if weights.is_empty() {
             return Err(BenchmarkError::InsufficientSamples {
                 required: 1,
@@ -740,16 +734,13 @@ impl StatisticalValidator {
         let mut total = 0.0f64;
 
         for (index, &weight) in weights.iter().enumerate() {
-            validate_non_negative_finite(
-                &format!("{}[{}]", field, index),
-                weight,
-            )?;
+            validate_non_negative_finite(&format!("{field}[{index}]"), weight)?;
 
             total += weight;
 
             if !total.is_finite() {
                 return Err(BenchmarkError::NonFiniteValue {
-                    field: format!("{}.sum", field),
+                    field: format!("{field}.sum"),
                     value: total.to_string(),
                 });
             }
@@ -757,7 +748,7 @@ impl StatisticalValidator {
 
         if total <= 0.0 {
             return Err(BenchmarkError::ValidationFailed {
-                invariant: format!("{}.positive_total", field),
+                invariant: format!("{field}.positive_total"),
                 reason: "at least one weight must be strictly positive".to_owned(),
             });
         }
@@ -766,6 +757,10 @@ impl StatisticalValidator {
     }
 
     /// Validates weighted observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `observations` or `weights` fails.
     pub fn weighted_observations(
         &self,
         values_field: &str,
@@ -792,11 +787,11 @@ impl StatisticalValidator {
     }
 
     /// Validates a monotonically increasing independent-variable vector.
-    pub fn strictly_increasing(
-        &self,
-        field: &str,
-        values: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `observations` fails.
+    pub fn strictly_increasing(&self, field: &str, values: &[f64]) -> BenchmarkResult<()> {
         self.observations(field, values)?;
 
         for index in 1..values.len() {
@@ -810,9 +805,7 @@ impl StatisticalValidator {
                         index,
                         index - 1
                     ),
-                    minimum: Some(
-                        "strictly increasing values".to_owned()
-                    ),
+                    minimum: Some("strictly increasing values".to_owned()),
                     maximum: None,
                 });
             }
@@ -822,11 +815,11 @@ impl StatisticalValidator {
     }
 
     /// Validates a non-decreasing sequence.
-    pub fn non_decreasing(
-        &self,
-        field: &str,
-        values: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `observations` fails.
+    pub fn non_decreasing(&self, field: &str, values: &[f64]) -> BenchmarkResult<()> {
         self.observations(field, values)?;
 
         for index in 1..values.len() {
@@ -840,9 +833,7 @@ impl StatisticalValidator {
                         index,
                         index - 1
                     ),
-                    minimum: Some(
-                        "non-decreasing values".to_owned()
-                    ),
+                    minimum: Some("non-decreasing values".to_owned()),
                     maximum: None,
                 });
             }
@@ -854,6 +845,10 @@ impl StatisticalValidator {
     /// Validates an ordinary regression input set.
     ///
     /// This checks the data requirements but does not fit a model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `paired_observations` fails.
     pub fn regression_inputs(
         &self,
         x_field: &str,
@@ -902,11 +897,11 @@ impl StatisticalValidator {
     }
 
     /// Validates regression output parameters.
-    pub fn regression_parameters(
-        &self,
-        field: &str,
-        parameters: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `finite` fails.
+    pub fn regression_parameters(&self, field: &str, parameters: &[f64]) -> BenchmarkResult<()> {
         if parameters.is_empty() {
             return Err(BenchmarkError::InvalidStatisticalModel {
                 model: "regression".to_owned(),
@@ -916,37 +911,34 @@ impl StatisticalValidator {
 
         if parameters.len() > self.policy.max_parameters {
             return Err(BenchmarkError::ResourceLimitExceeded {
-                resource: format!("{}.parameters", field),
+                resource: format!("{field}.parameters"),
                 requested: parameters.len() as u64,
                 maximum: self.policy.max_parameters as u64,
             });
         }
 
         for (index, &parameter) in parameters.iter().enumerate() {
-            self.finite(
-                &format!("{}[{}]", field, index),
-                parameter,
-            )?;
+            self.finite(&format!("{field}[{index}]"), parameter)?;
         }
 
         Ok(())
     }
 
     /// Validates residuals.
-    pub fn residuals(
-        &self,
-        field: &str,
-        residuals: &[f64],
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn residuals(&self, field: &str, residuals: &[f64]) -> BenchmarkResult<()> {
         self.observations(field, residuals)
     }
 
     /// Validates a coefficient-of-determination-like value.
-    pub fn coefficient_of_determination(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn coefficient_of_determination(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         if !value.is_finite() {
             return Err(BenchmarkError::NonFiniteValue {
                 field: field.to_owned(),
@@ -968,80 +960,63 @@ impl StatisticalValidator {
     }
 
     /// Validates variance.
-    pub fn variance(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_non_negative_finite(
-            field,
-            value,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative_finite` fails.
+    pub fn variance(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_non_negative_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates standard deviation.
-    pub fn standard_deviation(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_non_negative_finite(
-            field,
-            value,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative_finite` fails.
+    pub fn standard_deviation(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_non_negative_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates a strictly positive standard error.
-    pub fn standard_error(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_finite` fails.
+    pub fn standard_error(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         validate_positive_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates a non-negative uncertainty.
-    pub fn uncertainty(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative_finite` fails.
+    pub fn uncertainty(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         validate_non_negative_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates confidence bounds.
-    pub fn confidence_bounds(
-        &self,
-        field: &str,
-        lower: f64,
-        upper: f64,
-    ) -> BenchmarkResult<()> {
-        self.probability(
-            &format!("{}.lower", field),
-            lower,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `probability` fails.
+    pub fn confidence_bounds(&self, field: &str, lower: f64, upper: f64) -> BenchmarkResult<()> {
+        self.probability(&format!("{field}.lower"), lower)?;
 
-        self.probability(
-            &format!("{}.upper", field),
-            upper,
-        )?;
+        self.probability(&format!("{field}.upper"), upper)?;
 
         if lower > upper {
             return Err(BenchmarkError::ValidationFailed {
-                invariant: format!("{}.ordered", field),
-                reason: format!(
-                    "lower bound {} exceeds upper bound {}",
-                    lower,
-                    upper
-                ),
+                invariant: format!("{field}.ordered"),
+                reason: format!("lower bound {lower} exceeds upper bound {upper}"),
             });
         }
 
@@ -1049,6 +1024,10 @@ impl StatisticalValidator {
     }
 
     /// Validates a bounded interval without assuming a probability domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `finite` fails.
     pub fn bounded_interval(
         &self,
         field: &str,
@@ -1057,34 +1036,18 @@ impl StatisticalValidator {
         minimum: f64,
         maximum: f64,
     ) -> BenchmarkResult<()> {
-        self.finite(
-            &format!("{}.lower", field),
-            lower,
-        )?;
+        self.finite(&format!("{field}.lower"), lower)?;
 
-        self.finite(
-            &format!("{}.upper", field),
-            upper,
-        )?;
+        self.finite(&format!("{field}.upper"), upper)?;
 
-        self.finite(
-            &format!("{}.minimum", field),
-            minimum,
-        )?;
+        self.finite(&format!("{field}.minimum"), minimum)?;
 
-        self.finite(
-            &format!("{}.maximum", field),
-            maximum,
-        )?;
+        self.finite(&format!("{field}.maximum"), maximum)?;
 
         if minimum > maximum {
             return Err(BenchmarkError::InvalidRange {
                 field: field.to_owned(),
-                value: format!(
-                    "minimum {} > maximum {}",
-                    minimum,
-                    maximum
-                ),
+                value: format!("minimum {minimum} > maximum {maximum}"),
                 minimum: None,
                 maximum: None,
             });
@@ -1092,13 +1055,9 @@ impl StatisticalValidator {
 
         if lower < minimum || upper > maximum || lower > upper {
             return Err(BenchmarkError::ValidationFailed {
-                invariant: format!("{}.bounds", field),
+                invariant: format!("{field}.bounds"),
                 reason: format!(
-                    "interval [{}, {}] must lie within [{}, {}]",
-                    lower,
-                    upper,
-                    minimum,
-                    maximum
+                    "interval [{lower}, {upper}] must lie within [{minimum}, {maximum}]"
                 ),
             });
         }
@@ -1107,15 +1066,19 @@ impl StatisticalValidator {
     }
 
     /// Validates an effect size.
-    pub fn effect_size(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn effect_size(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         self.finite(field, value)
     }
 
     /// Validates a finite difference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `finite` fails.
     pub fn finite_difference(
         &self,
         x_field: &str,
@@ -1125,25 +1088,13 @@ impl StatisticalValidator {
         y1: f64,
         y2: f64,
     ) -> BenchmarkResult<f64> {
-        self.finite(
-            &format!("{}.1", x_field),
-            x1,
-        )?;
+        self.finite(&format!("{x_field}.1"), x1)?;
 
-        self.finite(
-            &format!("{}.2", x_field),
-            x2,
-        )?;
+        self.finite(&format!("{x_field}.2"), x2)?;
 
-        self.finite(
-            &format!("{}.1", y_field),
-            y1,
-        )?;
+        self.finite(&format!("{y_field}.1"), y1)?;
 
-        self.finite(
-            &format!("{}.2", y_field),
-            y2,
-        )?;
+        self.finite(&format!("{y_field}.2"), y2)?;
 
         let denominator = x2 - x1;
 
@@ -1158,20 +1109,17 @@ impl StatisticalValidator {
 
         let result = numerator / denominator;
 
-        self.finite(
-            "finite_difference.result",
-            result,
-        )?;
+        self.finite("finite_difference.result", result)?;
 
         Ok(result)
     }
 
     /// Validates bootstrap configuration.
-    pub fn bootstrap_configuration(
-        &self,
-        samples: usize,
-        resamples: usize,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `samples`, `resamples` or `checked_product` fails.
+    pub fn bootstrap_configuration(&self, samples: usize, resamples: usize) -> BenchmarkResult<()> {
         self.samples("bootstrap.samples", samples)?;
         self.resamples("bootstrap.resamples", resamples)?;
 
@@ -1185,14 +1133,12 @@ impl StatisticalValidator {
     }
 
     /// Validates a multiple-comparison hypothesis count.
-    pub fn hypothesis_count(
-        &self,
-        hypotheses: usize,
-    ) -> BenchmarkResult<usize> {
-        validate_positive_count(
-            "hypotheses",
-            hypotheses,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_count` fails.
+    pub fn hypothesis_count(&self, hypotheses: usize) -> BenchmarkResult<usize> {
+        validate_positive_count("hypotheses", hypotheses)?;
 
         if hypotheses > self.policy.max_hypotheses {
             return Err(BenchmarkError::ResourceLimitExceeded {
@@ -1206,11 +1152,11 @@ impl StatisticalValidator {
     }
 
     /// Validates degrees of freedom.
-    pub fn degrees_of_freedom(
-        &self,
-        field: &str,
-        degrees: usize,
-    ) -> BenchmarkResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn degrees_of_freedom(&self, field: &str, degrees: usize) -> BenchmarkResult<usize> {
         if degrees == 0 {
             return Err(BenchmarkError::InvalidStatisticalModel {
                 model: field.to_owned(),
@@ -1222,15 +1168,24 @@ impl StatisticalValidator {
     }
 
     /// Validates an effective sample size.
-    pub fn effective_sample_size(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_positive_finite(
-            field,
-            value,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_finite` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn effective_sample_size(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_positive_finite(field, value)?;
 
         if value > self.policy.max_observations as f64 {
             return Err(BenchmarkError::ResourceLimitExceeded {
@@ -1244,6 +1199,10 @@ impl StatisticalValidator {
     }
 
     /// Validates a statistical estimate together with its uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `finite` or `uncertainty` fails.
     pub fn estimate_with_uncertainty(
         &self,
         estimate_field: &str,
@@ -1251,71 +1210,59 @@ impl StatisticalValidator {
         uncertainty_field: &str,
         uncertainty: f64,
     ) -> BenchmarkResult<()> {
-        self.finite(
-            estimate_field,
-            estimate,
-        )?;
+        self.finite(estimate_field, estimate)?;
 
-        self.uncertainty(
-            uncertainty_field,
-            uncertainty,
-        )?;
+        self.uncertainty(uncertainty_field, uncertainty)?;
 
         Ok(())
     }
 
     /// Validates a metric whose natural domain is [0,1].
-    pub fn unit_interval_metric(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn unit_interval_metric(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         self.probability(field, value)
     }
 
     /// Validates a non-negative rate.
-    pub fn non_negative_rate(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_non_negative_finite(
-            field,
-            value,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_non_negative_finite` fails.
+    pub fn non_negative_rate(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_non_negative_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates a strictly positive rate.
-    pub fn positive_rate(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
-        validate_positive_finite(
-            field,
-            value,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_positive_finite` fails.
+    pub fn positive_rate(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
+        validate_positive_finite(field, value)?;
 
         Ok(value)
     }
 
     /// Validates a p-value.
-    pub fn p_value(
-        &self,
-        field: &str,
-        value: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn p_value(&self, field: &str, value: f64) -> BenchmarkResult<f64> {
         self.probability(field, value)
     }
 
     /// Validates a significance level.
-    pub fn significance_level(
-        &self,
-        field: &str,
-        alpha: f64,
-    ) -> BenchmarkResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn significance_level(&self, field: &str, alpha: f64) -> BenchmarkResult<f64> {
         if !alpha.is_finite() {
             return Err(BenchmarkError::NonFiniteValue {
                 field: field.to_owned(),
@@ -1341,18 +1288,19 @@ impl StatisticalValidator {
 // =============================================================================
 
 /// Validates a finite value without a custom policy.
-pub fn validate_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite_with_limit(
-        field,
-        value,
-        DEFAULT_MAX_FINITE_MAGNITUDE,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_finite(field: &str, value: f64) -> BenchmarkResult<f64> {
+    validate_finite_with_limit(field, value, DEFAULT_MAX_FINITE_MAGNITUDE)
 }
 
 /// Validates a finite value and rejects numerically pathological magnitudes.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_finite_with_limit(
     field: &str,
     value: f64,
@@ -1374,7 +1322,7 @@ pub fn validate_finite_with_limit(
 
     if value.abs() > maximum_magnitude {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.magnitude", field),
+            invariant: format!("{field}.magnitude"),
             reason: format!(
                 "absolute value {} exceeds permitted magnitude {}",
                 value.abs(),
@@ -1387,27 +1335,25 @@ pub fn validate_finite_with_limit(
 }
 
 /// Validates a probability using the production tolerance.
-pub fn validate_probability(
-    field: &str,
-    probability: f64,
-) -> BenchmarkResult<f64> {
-    validate_probability_with_tolerance(
-        field,
-        probability,
-        DEFAULT_PROBABILITY_TOLERANCE,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_probability(field: &str, probability: f64) -> BenchmarkResult<f64> {
+    validate_probability_with_tolerance(field, probability, DEFAULT_PROBABILITY_TOLERANCE)
 }
 
 /// Validates a probability with an explicit tolerance.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_non_negative_finite` fails.
 pub fn validate_probability_with_tolerance(
     field: &str,
     probability: f64,
     tolerance: f64,
 ) -> BenchmarkResult<f64> {
-    validate_non_negative_finite(
-        "probability.tolerance",
-        tolerance,
-    )?;
+    validate_non_negative_finite("probability.tolerance", tolerance)?;
 
     if !probability.is_finite() {
         return Err(BenchmarkError::InvalidProbability {
@@ -1430,10 +1376,11 @@ pub fn validate_probability_with_tolerance(
 }
 
 /// Validates a confidence level against explicit production bounds.
-pub fn validate_confidence_level(
-    field: &str,
-    level: f64,
-) -> BenchmarkResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_confidence_level(field: &str, level: f64) -> BenchmarkResult<f64> {
     validate_confidence_level_with_bounds(
         level,
         DEFAULT_MIN_CONFIDENCE_LEVEL,
@@ -1443,6 +1390,10 @@ pub fn validate_confidence_level(
 }
 
 /// Validates a confidence level with explicit bounds.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_confidence_level_with_bounds(
     level: f64,
     minimum: f64,
@@ -1478,10 +1429,11 @@ pub fn validate_confidence_level_with_bounds(
 }
 
 /// Validates a positive integer count.
-pub fn validate_positive_count(
-    field: &str,
-    count: usize,
-) -> BenchmarkResult<usize> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_positive_count(field: &str, count: usize) -> BenchmarkResult<usize> {
     if count == 0 {
         return Err(BenchmarkError::InvalidCount {
             field: field.to_owned(),
@@ -1494,10 +1446,11 @@ pub fn validate_positive_count(
 }
 
 /// Validates a non-negative finite number.
-pub fn validate_non_negative_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_non_negative_finite(field: &str, value: f64) -> BenchmarkResult<f64> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
             field: field.to_owned(),
@@ -1507,8 +1460,8 @@ pub fn validate_non_negative_finite(
 
     if value < 0.0 {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.non_negative", field),
-            reason: format!("value {} is negative", value),
+            invariant: format!("{field}.non_negative"),
+            reason: format!("value {value} is negative"),
         });
     }
 
@@ -1516,10 +1469,11 @@ pub fn validate_non_negative_finite(
 }
 
 /// Validates a strictly positive finite number.
-pub fn validate_positive_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_positive_finite(field: &str, value: f64) -> BenchmarkResult<f64> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
             field: field.to_owned(),
@@ -1529,8 +1483,8 @@ pub fn validate_positive_finite(
 
     if value <= 0.0 {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.positive", field),
-            reason: format!("value {} must be strictly positive", value),
+            invariant: format!("{field}.positive"),
+            reason: format!("value {value} must be strictly positive"),
         });
     }
 
@@ -1538,51 +1492,47 @@ pub fn validate_positive_finite(
 }
 
 /// Validates that a count can safely be multiplied by another count.
-pub fn checked_product(
-    first: usize,
-    second: usize,
-    operation: &str,
-) -> BenchmarkResult<usize> {
-    first.checked_mul(second).ok_or_else(|| {
-        BenchmarkError::NumericalOverflow {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+pub fn checked_product(first: usize, second: usize, operation: &str) -> BenchmarkResult<usize> {
+    first
+        .checked_mul(second)
+        .ok_or_else(|| BenchmarkError::NumericalOverflow {
             operation: operation.to_owned(),
             value: None,
-        }
-    })
+        })
 }
 
 /// Validates that several dimensions can safely be multiplied.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `checked_product` fails.
 pub fn checked_product3(
     first: usize,
     second: usize,
     third: usize,
     operation: &str,
 ) -> BenchmarkResult<usize> {
-    let first_product = checked_product(
-        first,
-        second,
-        operation,
-    )?;
+    let first_product = checked_product(first, second, operation)?;
 
-    checked_product(
-        first_product,
-        third,
-        operation,
-    )
+    checked_product(first_product, third, operation)
 }
 
 /// Validates a count sum without overflow.
-pub fn checked_sum(
-    first: usize,
-    second: usize,
-    operation: &str,
-) -> BenchmarkResult<usize> {
-    first.checked_add(second).ok_or_else(|| {
-        BenchmarkError::NumericalOverflow {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+pub fn checked_sum(first: usize, second: usize, operation: &str) -> BenchmarkResult<usize> {
+    first
+        .checked_add(second)
+        .ok_or_else(|| BenchmarkError::NumericalOverflow {
             operation: operation.to_owned(),
             value: None,
-        }
-    })
+        })
 }
 
 // =============================================================================
@@ -1593,14 +1543,12 @@ pub fn checked_sum(
 ///
 /// This is useful when a backend returns integer counts and a downstream
 /// metric converts them into probabilities.
-pub fn validate_count_distribution(
-    counts: &[usize],
-    total_shots: usize,
-) -> BenchmarkResult<()> {
-    validate_positive_count(
-        "total_shots",
-        total_shots,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_positive_count` fails.
+pub fn validate_count_distribution(counts: &[usize], total_shots: usize) -> BenchmarkResult<()> {
+    validate_positive_count("total_shots", total_shots)?;
 
     if counts.is_empty() {
         return Err(BenchmarkError::InsufficientSamples {
@@ -1613,16 +1561,16 @@ pub fn validate_count_distribution(
     let mut sum = 0usize;
 
     for (index, &count) in counts.iter().enumerate() {
-        sum = sum.checked_add(count).ok_or_else(|| {
-            BenchmarkError::NumericalOverflow {
+        sum = sum
+            .checked_add(count)
+            .ok_or_else(|| BenchmarkError::NumericalOverflow {
                 operation: "count distribution sum".to_owned(),
                 value: None,
-            }
-        })?;
+            })?;
 
         if count > total_shots {
             return Err(BenchmarkError::InvalidCount {
-                field: format!("counts[{}]", index),
+                field: format!("counts[{index}]"),
                 value: count as u64,
                 maximum: Some(total_shots as u64),
             });
@@ -1632,11 +1580,7 @@ pub fn validate_count_distribution(
     if sum != total_shots {
         return Err(BenchmarkError::ValidationFailed {
             invariant: "count_distribution.total".to_owned(),
-            reason: format!(
-                "count sum {} does not equal total shots {}",
-                sum,
-                total_shots
-            ),
+            reason: format!("count sum {sum} does not equal total shots {total_shots}"),
         });
     }
 
@@ -1647,9 +1591,11 @@ pub fn validate_count_distribution(
 ///
 /// Unlike `validate_probability_distribution`, this helper is public and
 /// policy-free for use by small statistical utilities.
-pub fn validate_probability_distribution(
-    probabilities: &[f64],
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_probability` fails.
+pub fn validate_probability_distribution(probabilities: &[f64]) -> BenchmarkResult<()> {
     if probabilities.is_empty() {
         return Err(BenchmarkError::InsufficientSamples {
             required: 1,
@@ -1661,10 +1607,7 @@ pub fn validate_probability_distribution(
     let mut sum = 0.0f64;
 
     for (index, &probability) in probabilities.iter().enumerate() {
-        let probability = validate_probability(
-            &format!("probabilities[{}]", index),
-            probability,
-        )?;
+        let probability = validate_probability(&format!("probabilities[{index}]"), probability)?;
 
         sum += probability;
 
@@ -1680,9 +1623,7 @@ pub fn validate_probability_distribution(
         return Err(BenchmarkError::ValidationFailed {
             invariant: "probability_distribution.sum_to_one".to_owned(),
             reason: format!(
-                "sum {} differs from 1.0 by more than {}",
-                sum,
-                DEFAULT_DISTRIBUTION_SUM_TOLERANCE
+                "sum {sum} differs from 1.0 by more than {DEFAULT_DISTRIBUTION_SUM_TOLERANCE}"
             ),
         });
     }
@@ -1695,81 +1636,64 @@ pub fn validate_probability_distribution(
 // =============================================================================
 
 /// Validates a mean-like estimate.
-pub fn validate_mean(
-    field: &str,
-    mean: f64,
-) -> BenchmarkResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_mean(field: &str, mean: f64) -> BenchmarkResult<f64> {
     validate_finite(field, mean)
 }
 
 /// Validates a variance estimate.
-pub fn validate_variance(
-    field: &str,
-    variance: f64,
-) -> BenchmarkResult<f64> {
-    validate_non_negative_finite(
-        field,
-        variance,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_variance(field: &str, variance: f64) -> BenchmarkResult<f64> {
+    validate_non_negative_finite(field, variance)
 }
 
 /// Validates a standard deviation estimate.
-pub fn validate_standard_deviation(
-    field: &str,
-    standard_deviation: f64,
-) -> BenchmarkResult<f64> {
-    validate_non_negative_finite(
-        field,
-        standard_deviation,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_standard_deviation(field: &str, standard_deviation: f64) -> BenchmarkResult<f64> {
+    validate_non_negative_finite(field, standard_deviation)
 }
 
 /// Validates a standard error estimate.
-pub fn validate_standard_error(
-    field: &str,
-    standard_error: f64,
-) -> BenchmarkResult<f64> {
-    validate_positive_finite(
-        field,
-        standard_error,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_standard_error(field: &str, standard_error: f64) -> BenchmarkResult<f64> {
+    validate_positive_finite(field, standard_error)
 }
 
 /// Validates an uncertainty.
-pub fn validate_uncertainty(
-    field: &str,
-    uncertainty: f64,
-) -> BenchmarkResult<f64> {
-    validate_non_negative_finite(
-        field,
-        uncertainty,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_uncertainty(field: &str, uncertainty: f64) -> BenchmarkResult<f64> {
+    validate_non_negative_finite(field, uncertainty)
 }
 
 /// Validates ordered confidence bounds.
-pub fn validate_confidence_bounds(
-    field: &str,
-    lower: f64,
-    upper: f64,
-) -> BenchmarkResult<()> {
-    validate_probability(
-        &format!("{}.lower", field),
-        lower,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_probability` fails.
+pub fn validate_confidence_bounds(field: &str, lower: f64, upper: f64) -> BenchmarkResult<()> {
+    validate_probability(&format!("{field}.lower"), lower)?;
 
-    validate_probability(
-        &format!("{}.upper", field),
-        upper,
-    )?;
+    validate_probability(&format!("{field}.upper"), upper)?;
 
     if lower > upper {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.ordered", field),
-            reason: format!(
-                "lower {} is greater than upper {}",
-                lower,
-                upper
-            ),
+            invariant: format!("{field}.ordered"),
+            reason: format!("lower {lower} is greater than upper {upper}"),
         });
     }
 
@@ -1777,26 +1701,28 @@ pub fn validate_confidence_bounds(
 }
 
 /// Validates an estimated value together with its uncertainty.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` or `validate_uncertainty` fails.
 pub fn validate_estimate(
     estimate_field: &str,
     estimate: f64,
     uncertainty_field: &str,
     uncertainty: f64,
 ) -> BenchmarkResult<()> {
-    validate_finite(
-        estimate_field,
-        estimate,
-    )?;
+    validate_finite(estimate_field, estimate)?;
 
-    validate_uncertainty(
-        uncertainty_field,
-        uncertainty,
-    )?;
+    validate_uncertainty(uncertainty_field, uncertainty)?;
 
     Ok(())
 }
 
 /// Validates a regression fit's essential output invariants.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
 pub fn validate_regression_output(
     model: &str,
     parameters: &[f64],
@@ -1811,10 +1737,7 @@ pub fn validate_regression_output(
     }
 
     for (index, &parameter) in parameters.iter().enumerate() {
-        validate_finite(
-            &format!("{}.parameters[{}]", model, index),
-            parameter,
-        )?;
+        validate_finite(&format!("{model}.parameters[{index}]"), parameter)?;
     }
 
     if residuals.is_empty() {
@@ -1825,31 +1748,27 @@ pub fn validate_regression_output(
     }
 
     for (index, &residual) in residuals.iter().enumerate() {
-        validate_finite(
-            &format!("{}.residuals[{}]", model, index),
-            residual,
-        )?;
+        validate_finite(&format!("{model}.residuals[{index}]"), residual)?;
     }
 
     if let Some(r_squared) = r_squared {
-        validate_finite(
-            &format!("{}.r_squared", model),
-            r_squared,
-        )?;
+        validate_finite(&format!("{model}.r_squared"), r_squared)?;
     }
 
     Ok(())
 }
 
 /// Validates a binomial observation represented by successes and samples.
-pub fn validate_binomial_observation(
-    successes: usize,
-    samples: usize,
-) -> BenchmarkResult<f64> {
-    validate_positive_count(
-        "samples",
-        samples,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_positive_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+pub fn validate_binomial_observation(successes: usize, samples: usize) -> BenchmarkResult<f64> {
+    validate_positive_count("samples", samples)?;
 
     if successes > samples {
         return Err(BenchmarkError::InvalidCount {
@@ -1863,10 +1782,11 @@ pub fn validate_binomial_observation(
 }
 
 /// Validates that all values in a sample vector are finite.
-pub fn validate_samples(
-    field: &str,
-    samples: &[f64],
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
+pub fn validate_samples(field: &str, samples: &[f64]) -> BenchmarkResult<()> {
     if samples.is_empty() {
         return Err(BenchmarkError::InsufficientSamples {
             required: 1,
@@ -1876,24 +1796,19 @@ pub fn validate_samples(
     }
 
     for (index, &sample) in samples.iter().enumerate() {
-        validate_finite(
-            &format!("{}[{}]", field, index),
-            sample,
-        )?;
+        validate_finite(&format!("{field}[{index}]"), sample)?;
     }
 
     Ok(())
 }
 
 /// Validates that a sample vector is large enough for variance.
-pub fn validate_variance_samples(
-    field: &str,
-    samples: &[f64],
-) -> BenchmarkResult<()> {
-    validate_samples(
-        field,
-        samples,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_samples` fails.
+pub fn validate_variance_samples(field: &str, samples: &[f64]) -> BenchmarkResult<()> {
+    validate_samples(field, samples)?;
 
     if samples.len() < MIN_VARIANCE_SAMPLES {
         return Err(BenchmarkError::InsufficientSamples {
@@ -1907,26 +1822,23 @@ pub fn validate_variance_samples(
 }
 
 /// Validates that an independent variable contains no duplicate values.
-pub fn validate_unique_values(
-    field: &str,
-    values: &[f64],
-) -> BenchmarkResult<()> {
-    validate_samples(
-        field,
-        values,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_samples` fails.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+pub fn validate_unique_values(field: &str, values: &[f64]) -> BenchmarkResult<()> {
+    validate_samples(field, values)?;
 
     for i in 0..values.len() {
         for j in (i + 1)..values.len() {
             if values[i] == values[j] {
                 return Err(BenchmarkError::ValidationFailed {
-                    invariant: format!("{}.unique", field),
-                    reason: format!(
-                        "duplicate value {} at indices {} and {}",
-                        values[i],
-                        i,
-                        j
-                    ),
+                    invariant: format!("{field}.unique"),
+                    reason: format!("duplicate value {} at indices {} and {}", values[i], i, j),
                 });
             }
         }
@@ -1936,29 +1848,25 @@ pub fn validate_unique_values(
 }
 
 /// Validates a positive finite denominator.
-pub fn validate_denominator(
-    field: &str,
-    denominator: f64,
-) -> BenchmarkResult<f64> {
-    validate_positive_finite(
-        field,
-        denominator,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_denominator(field: &str, denominator: f64) -> BenchmarkResult<f64> {
+    validate_positive_finite(field, denominator)
 }
 
 /// Validates a denominator that may be negative but must not be zero.
-pub fn validate_non_zero_denominator(
-    field: &str,
-    denominator: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite(
-        field,
-        denominator,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
+pub fn validate_non_zero_denominator(field: &str, denominator: f64) -> BenchmarkResult<f64> {
+    validate_finite(field, denominator)?;
 
     if denominator == 0.0 {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.non_zero", field),
+            invariant: format!("{field}.non_zero"),
             reason: "denominator must not be zero".to_owned(),
         });
     }
@@ -1967,33 +1875,26 @@ pub fn validate_non_zero_denominator(
 }
 
 /// Validates an effect-size denominator.
-pub fn validate_effect_size_denominator(
-    field: &str,
-    denominator: f64,
-) -> BenchmarkResult<f64> {
-    validate_positive_finite(
-        field,
-        denominator,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_effect_size_denominator(field: &str, denominator: f64) -> BenchmarkResult<f64> {
+    validate_positive_finite(field, denominator)
 }
 
 /// Validates a correlation coefficient.
-pub fn validate_correlation(
-    field: &str,
-    correlation: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite(
-        field,
-        correlation,
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
+pub fn validate_correlation(field: &str, correlation: f64) -> BenchmarkResult<f64> {
+    validate_finite(field, correlation)?;
 
-    if correlation < -1.0 || correlation > 1.0 {
+    if !(-1.0..=1.0).contains(&correlation) {
         return Err(BenchmarkError::ValidationFailed {
-            invariant: format!("{}.unit_interval", field),
-            reason: format!(
-                "correlation {} is outside [-1,1]",
-                correlation
-            ),
+            invariant: format!("{field}.unit_interval"),
+            reason: format!("correlation {correlation} is outside [-1,1]"),
         });
     }
 
@@ -2001,61 +1902,50 @@ pub fn validate_correlation(
 }
 
 /// Validates a covariance value.
-pub fn validate_covariance(
-    field: &str,
-    covariance: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite(
-        field,
-        covariance,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_covariance(field: &str, covariance: f64) -> BenchmarkResult<f64> {
+    validate_finite(field, covariance)
 }
 
 /// Validates a chi-square statistic.
-pub fn validate_chi_square(
-    field: &str,
-    statistic: f64,
-) -> BenchmarkResult<f64> {
-    validate_non_negative_finite(
-        field,
-        statistic,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_chi_square(field: &str, statistic: f64) -> BenchmarkResult<f64> {
+    validate_non_negative_finite(field, statistic)
 }
 
 /// Validates a z/t-like statistic.
 ///
 /// Such statistics may be negative, so only finiteness is required.
-pub fn validate_test_statistic(
-    field: &str,
-    statistic: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite(
-        field,
-        statistic,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_test_statistic(field: &str, statistic: f64) -> BenchmarkResult<f64> {
+    validate_finite(field, statistic)
 }
 
 /// Validates an information criterion value such as AIC/BIC.
 ///
 /// These values are not required to be positive.
-pub fn validate_information_criterion(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<f64> {
-    validate_finite(
-        field,
-        value,
-    )
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_information_criterion(field: &str, value: f64) -> BenchmarkResult<f64> {
+    validate_finite(field, value)
 }
 
 // =============================================================================
 // Internal helpers
 // =============================================================================
 
-fn invalid_configuration(
-    field: &str,
-    reason: &str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &str, reason: &str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -2079,10 +1969,7 @@ mod tests {
 
     #[test]
     fn rejects_nan() {
-        let result = validate_finite(
-            "value",
-            f64::NAN,
-        );
+        let result = validate_finite("value", f64::NAN);
 
         assert!(result.is_err());
 
@@ -2096,276 +1983,135 @@ mod tests {
 
     #[test]
     fn rejects_infinity() {
-        assert!(
-            validate_finite(
-                "value",
-                f64::INFINITY,
-            )
-            .is_err()
-        );
+        assert!(validate_finite("value", f64::INFINITY,).is_err());
     }
 
     #[test]
     fn accepts_probability_boundaries() {
-        assert!(
-            validate_probability(
-                "p",
-                0.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_probability("p", 0.0,).is_ok());
 
-        assert!(
-            validate_probability(
-                "p",
-                1.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_probability("p", 1.0,).is_ok());
     }
 
     #[test]
     fn rejects_invalid_probability() {
-        assert!(
-            validate_probability(
-                "p",
-                -0.1,
-            )
-            .is_err()
-        );
+        assert!(validate_probability("p", -0.1,).is_err());
 
-        assert!(
-            validate_probability(
-                "p",
-                1.1,
-            )
-            .is_err()
-        );
+        assert!(validate_probability("p", 1.1,).is_err());
     }
 
     #[test]
     fn accepts_confidence_level() {
-        assert!(
-            validate_confidence_level(
-                "confidence",
-                0.95,
-            )
-            .is_ok()
-        );
+        assert!(validate_confidence_level("confidence", 0.95,).is_ok());
     }
 
     #[test]
     fn rejects_zero_confidence() {
-        assert!(
-            validate_confidence_level(
-                "confidence",
-                0.0,
-            )
-            .is_err()
-        );
+        assert!(validate_confidence_level("confidence", 0.0,).is_err());
     }
 
     #[test]
     fn rejects_one_confidence() {
-        assert!(
-            validate_confidence_level(
-                "confidence",
-                1.0,
-            )
-            .is_err()
-        );
+        assert!(validate_confidence_level("confidence", 1.0,).is_err());
     }
 
     #[test]
     fn validates_binomial_observation() {
         let probability =
-            validate_binomial_observation(
-                25,
-                100,
-            )
-            .expect("valid binomial observation");
+            validate_binomial_observation(25, 100).expect("valid binomial observation");
 
-        assert!(
-            (probability - 0.25).abs() < 1.0e-12
-        );
+        assert!((probability - 0.25).abs() < 1.0e-12);
     }
 
     #[test]
     fn rejects_successes_above_samples() {
-        assert!(
-            validate_binomial_observation(
-                101,
-                100,
-            )
-            .is_err()
-        );
+        assert!(validate_binomial_observation(101, 100,).is_err());
     }
 
     #[test]
     fn validates_count_distribution() {
-        assert!(
-            validate_count_distribution(
-                &[25, 25, 50],
-                100,
-            )
-            .is_ok()
-        );
+        assert!(validate_count_distribution(&[25, 25, 50], 100,).is_ok());
     }
 
     #[test]
     fn rejects_inconsistent_count_distribution() {
-        assert!(
-            validate_count_distribution(
-                &[25, 25, 49],
-                100,
-            )
-            .is_err()
-        );
+        assert!(validate_count_distribution(&[25, 25, 49], 100,).is_err());
     }
 
     #[test]
     fn validates_probability_distribution() {
-        assert!(
-            validate_probability_distribution(
-                &[0.25, 0.25, 0.50],
-            )
-            .is_ok()
-        );
+        assert!(validate_probability_distribution(&[0.25, 0.25, 0.50],).is_ok());
     }
 
     #[test]
     fn rejects_probability_distribution_not_summing_to_one() {
-        assert!(
-            validate_probability_distribution(
-                &[0.25, 0.25, 0.25],
-            )
-            .is_err()
-        );
+        assert!(validate_probability_distribution(&[0.25, 0.25, 0.25],).is_err());
     }
 
     #[test]
     fn validates_paired_observations() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .paired_observations(
-                    "x",
-                    &[1.0, 2.0, 3.0],
-                    "y",
-                    &[2.0, 4.0, 6.0],
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .paired_observations("x", &[1.0, 2.0, 3.0], "y", &[2.0, 4.0, 6.0],)
+            .is_ok());
     }
 
     #[test]
     fn rejects_mismatched_pairs() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .paired_observations(
-                    "x",
-                    &[1.0, 2.0],
-                    "y",
-                    &[2.0],
-                )
-                .is_err()
-        );
+        assert!(validator
+            .paired_observations("x", &[1.0, 2.0], "y", &[2.0],)
+            .is_err());
     }
 
     #[test]
     fn validates_strictly_increasing_values() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .strictly_increasing(
-                    "depth",
-                    &[1.0, 2.0, 4.0, 8.0],
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .strictly_increasing("depth", &[1.0, 2.0, 4.0, 8.0],)
+            .is_ok());
     }
 
     #[test]
     fn rejects_non_increasing_values() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .strictly_increasing(
-                    "depth",
-                    &[1.0, 2.0, 2.0],
-                )
-                .is_err()
-        );
+        assert!(validator
+            .strictly_increasing("depth", &[1.0, 2.0, 2.0],)
+            .is_err());
     }
 
     #[test]
     fn validates_regression_inputs() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .regression_inputs(
-                    "x",
-                    &[1.0, 2.0, 3.0, 4.0],
-                    "y",
-                    &[2.0, 4.0, 6.0, 8.0],
-                    2,
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .regression_inputs("x", &[1.0, 2.0, 3.0, 4.0], "y", &[2.0, 4.0, 6.0, 8.0], 2,)
+            .is_ok());
     }
 
     #[test]
     fn rejects_regression_with_too_many_parameters() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .regression_inputs(
-                    "x",
-                    &[1.0, 2.0],
-                    "y",
-                    &[2.0, 4.0],
-                    2,
-                )
-                .is_err()
-        );
+        assert!(validator
+            .regression_inputs("x", &[1.0, 2.0], "y", &[2.0, 4.0], 2,)
+            .is_err());
     }
 
     #[test]
     fn validates_bootstrap_configuration() {
-        let validator =
-            StatisticalValidator::production();
+        let validator = StatisticalValidator::production();
 
-        assert!(
-            validator
-                .bootstrap_configuration(
-                    100,
-                    1_000,
-                )
-                .is_ok()
-        );
+        assert!(validator.bootstrap_configuration(100, 1_000,).is_ok());
     }
 
     #[test]
     fn detects_integer_product_overflow() {
-        let result =
-            checked_product(
-                usize::MAX,
-                2,
-                "overflow",
-            );
+        let result = checked_product(usize::MAX, 2, "overflow");
 
         assert!(result.is_err());
 
@@ -2377,146 +2123,64 @@ mod tests {
 
     #[test]
     fn validates_correlation() {
-        assert!(
-            validate_correlation(
-                "correlation",
-                -1.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_correlation("correlation", -1.0,).is_ok());
 
-        assert!(
-            validate_correlation(
-                "correlation",
-                1.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_correlation("correlation", 1.0,).is_ok());
     }
 
     #[test]
     fn rejects_invalid_correlation() {
-        assert!(
-            validate_correlation(
-                "correlation",
-                1.01,
-            )
-            .is_err()
-        );
+        assert!(validate_correlation("correlation", 1.01,).is_err());
     }
 
     #[test]
     fn validates_confidence_bounds() {
-        assert!(
-            validate_confidence_bounds(
-                "interval",
-                0.2,
-                0.8,
-            )
-            .is_ok()
-        );
+        assert!(validate_confidence_bounds("interval", 0.2, 0.8,).is_ok());
     }
 
     #[test]
     fn rejects_reversed_confidence_bounds() {
-        assert!(
-            validate_confidence_bounds(
-                "interval",
-                0.8,
-                0.2,
-            )
-            .is_err()
-        );
+        assert!(validate_confidence_bounds("interval", 0.8, 0.2,).is_err());
     }
 
     #[test]
     fn validates_positive_standard_error() {
-        assert!(
-            validate_standard_error(
-                "stderr",
-                0.01,
-            )
-            .is_ok()
-        );
+        assert!(validate_standard_error("stderr", 0.01,).is_ok());
 
-        assert!(
-            validate_standard_error(
-                "stderr",
-                0.0,
-            )
-            .is_err()
-        );
+        assert!(validate_standard_error("stderr", 0.0,).is_err());
     }
 
     #[test]
     fn validates_non_negative_variance() {
-        assert!(
-            validate_variance(
-                "variance",
-                0.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_variance("variance", 0.0,).is_ok());
 
-        assert!(
-            validate_variance(
-                "variance",
-                -0.01,
-            )
-            .is_err()
-        );
+        assert!(validate_variance("variance", -0.01,).is_err());
     }
 
     #[test]
     fn validates_significance_level() {
-        assert!(
-            StatisticalValidator::production()
-                .significance_level(
-                    "alpha",
-                    0.05,
-                )
-                .is_ok()
-        );
+        assert!(StatisticalValidator::production()
+            .significance_level("alpha", 0.05,)
+            .is_ok());
 
-        assert!(
-            StatisticalValidator::production()
-                .significance_level(
-                    "alpha",
-                    0.0,
-                )
-                .is_err()
-        );
+        assert!(StatisticalValidator::production()
+            .significance_level("alpha", 0.0,)
+            .is_err());
 
-        assert!(
-            StatisticalValidator::production()
-                .significance_level(
-                    "alpha",
-                    1.0,
-                )
-                .is_err()
-        );
+        assert!(StatisticalValidator::production()
+            .significance_level("alpha", 1.0,)
+            .is_err());
     }
 
     #[test]
     fn detects_zero_denominator() {
-        assert!(
-            validate_non_zero_denominator(
-                "denominator",
-                0.0,
-            )
-            .is_err()
-        );
+        assert!(validate_non_zero_denominator("denominator", 0.0,).is_err());
     }
 
     #[test]
     fn validates_effective_sample_size() {
-        assert!(
-            StatisticalValidator::production()
-                .effective_sample_size(
-                    "ess",
-                    100.0,
-                )
-                .is_ok()
-        );
+        assert!(StatisticalValidator::production()
+            .effective_sample_size("ess", 100.0,)
+            .is_ok());
     }
 }

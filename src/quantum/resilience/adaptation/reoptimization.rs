@@ -15,17 +15,23 @@
 //!
 //! This module translates the canonical resilience action:
 //!
-//!     ActionKind::Reoptimize
+//! ```text
+//! ActionKind::Reoptimize
+//! ```
 //!
 //! into a request to the authoritative quantum optimization subsystem.
 //!
 //! Resilience answers:
 //!
-//!     "WHEN should optimization be reconsidered?"
+//! ```text
+//! "WHEN should optimization be reconsidered?"
+//! ```
 //!
 //! Optimization answers:
 //!
-//!     "HOW should the canonical quantum program be transformed?"
+//! ```text
+//! "HOW should the canonical quantum program be transformed?"
+//! ```
 //!
 //! This module therefore MUST NOT implement optimization algorithms.
 //!
@@ -86,15 +92,21 @@
 //!
 //! All actual optimization remains owned by:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! Hardware capability information remains owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! Canonical quantum semantics remain owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Canonical fault semantics remain owned by the repository's ZQN/fault
 //! subsystem.
@@ -151,17 +163,19 @@
 //!
 //! Examples:
 //!
-//!     local fault
-//!         -> optimize affected region
+//! ```text
+//! local fault
+//!     -> optimize affected region
 //!
-//!     target capability change
-//!         -> optimize affected implementation
+//! target capability change
+//!     -> optimize affected implementation
 //!
-//!     major hardware migration
-//!         -> global target-aware optimization
+//! major hardware migration
+//!     -> global target-aware optimization
 //!
-//!     changed logical/QEC requirements
-//!         -> fault-tolerant reoptimization
+//! changed logical/QEC requirements
+//!     -> fault-tolerant reoptimization
+//! ```
 //!
 //! The choice is owned by the optimization subsystem and resilience policy.
 //!
@@ -171,28 +185,40 @@
 //!
 //! Adaptation:
 //!
-//!     crate::quantum::resilience::adaptation::adapter
+//! ```text
+//! crate::quantum::resilience::adaptation::adapter
+//! ```
 //!
 //! Actions:
 //!
-//!     crate::quantum::resilience::planning::action
+//! ```text
+//! crate::quantum::resilience::planning::action
+//! ```
 //!
 //! Errors:
 //!
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! Optimization:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! Canonical quantum IR:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Canonical qubit identity, when an optimization implementation actually
 //! requires a qubit identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This adapter does not require a qubit identifier itself because the
 //! optimization scope is already represented by the canonical resilience
@@ -205,19 +231,21 @@
 //!
 //! Reoptimization follows:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     Optimization candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! Optimization candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation MUST NOT mutate the committed execution artifact.
 //!

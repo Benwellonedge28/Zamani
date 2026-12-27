@@ -14,7 +14,9 @@
 //!
 //! This module answers:
 //!
-//!     "Where are explicit delays required by the schedule?"
+//! ```text
+//! "Where are explicit delays required by the schedule?"
+//! ```
 //!
 //! It does NOT:
 //!
@@ -35,15 +37,21 @@
 //!
 //! The canonical semantic timing types remain owned by:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! The canonical qubit identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! The canonical scheduled-operation representation remains owned by:
 //!
-//!     crate::quantum::ir::scheduling
+//! ```text
+//! crate::quantum::ir::scheduling
+//! ```
 //!
 //! # Architectural position
 //!
@@ -92,7 +100,9 @@
 //!
 //! The canonical timing model also owns:
 //!
-//!     DelaySpec
+//! ```text
+//! DelaySpec
+//! ```
 //!
 //! including fixed delay duration semantics.
 //!
@@ -188,8 +198,10 @@
 //! Whenever callers select logical or physical qubit resources, the underlying
 //! resource representation is the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! through `crate::quantum::ir::scheduling::ScheduleResource`.
 //!
@@ -200,9 +212,11 @@
 //!
 //! All intervals use the canonical:
 //!
-//!     crate::quantum::ir::timing::TimePoint
-//!     crate::quantum::ir::timing::Duration
-//!     crate::quantum::ir::timing::TimeInterval
+//! ```text
+//! crate::quantum::ir::timing::TimePoint
+//! crate::quantum::ir::timing::Duration
+//! crate::quantum::ir::timing::TimeInterval
+//! ```
 //!
 //! No floating-point timing is used.
 //!
@@ -216,18 +230,24 @@
 //!
 //! Canonical scheduling intervals use half-open semantics:
 //!
-//!     [start, end)
+//! ```text
+//! [start, end)
+//! ```
 //!
 //! Therefore:
 //!
-//!     [0, 10)
-//!     [10, 20)
+//! ```text
+//! [0, 10)
+//! [10, 20)
+//! ```
 //!
 //! are adjacent rather than overlapping.
 //!
 //! A gap exists only when:
 //!
-//!     previous_end < next_start
+//! ```text
+//! previous_end < next_start
+//! ```
 //!
 //! A zero-width interval is never materialized as a delay.
 //!
@@ -235,7 +255,9 @@
 //!
 //! Given identical scheduled operations and identical configuration:
 //!
-//!     DelayMaterializer::materialize(...)
+//! ```text
+//! DelayMaterializer::materialize(...)
+//! ```
 //!
 //! must produce the same ordering and values.
 //!
@@ -249,26 +271,34 @@
 //!
 //! Let:
 //!
-//!     N = number of scheduled operations
-//!     R = number of resources referenced by those operations
+//! ```text
+//! N = number of scheduled operations
+//! R = number of resources referenced by those operations
+//! ```
 //!
 //! The implementation uses sorting plus a single pass over each resource's
 //! operations.
 //!
 //! Its asymptotic behavior is:
 //!
-//!     O(N log N)
+//! ```text
+//! O(N log N)
+//! ```
 //!
 //! in the general case.
 //!
 //! Memory usage is proportional to the referenced schedule operations and
 //! materialized gaps rather than to:
 //!
-//!     number_of_all_possible_qubits
+//! ```text
+//! number_of_all_possible_qubits
+//! ```
 //!
 //! or:
 //!
-//!     maximum_schedule_time
+//! ```text
+//! maximum_schedule_time
+//! ```
 //!
 //! The implementation therefore does not construct a giant time-grid matrix.
 //!
@@ -300,8 +330,10 @@
 //!
 //! The transformation consumes:
 //!
-//!     crate::quantum::ir::scheduling::ScheduledOperation
-//!     crate::quantum::ir::scheduling::ScheduleResource
+//! ```text
+//! crate::quantum::ir::scheduling::ScheduledOperation
+//! crate::quantum::ir::scheduling::ScheduleResource
+//! ```
 //!
 //! It does not redefine either type.
 //!
@@ -319,11 +351,15 @@
 //!
 //! The canonical IR owns:
 //!
-//!     crate::quantum::ir::timing::DelaySpec
+//! ```text
+//! crate::quantum::ir::timing::DelaySpec
+//! ```
 //!
 //! This module constructs:
 //!
-//!     DelaySpec::fixed(duration)
+//! ```text
+//! DelaySpec::fixed(duration)
+//! ```
 //!
 //! for every concrete materialized gap.
 //!
@@ -411,7 +447,9 @@
 //!
 //! For a valid gap:
 //!
-//!     previous_end < next_start
+//! ```text
+//! previous_end < next_start
+//! ```
 //!
 //! the duration is obtained through checked canonical timing operations.
 //!
@@ -457,7 +495,9 @@
 //! `DelayRequest` retains predecessor and successor operation identities so
 //! diagnostics can explain:
 //!
-//!     "resource R was idle between operation A and operation B"
+//! ```text
+//! "resource R was idle between operation A and operation B"
+//! ```
 //!
 //! rather than merely reporting an unexplained timestamp.
 //!
@@ -511,9 +551,11 @@
 //!
 //! The relationship remains:
 //!
-//!     routing = WHERE?
-//!     scheduling = WHEN?
-//!     delay materialization = WHICH IDLE INTERVALS SHOULD BECOME EXPLICIT?
+//! ```text
+//! routing = WHERE?
+//! scheduling = WHEN?
+//! delay materialization = WHICH IDLE INTERVALS SHOULD BECOME EXPLICIT?
+//! ```
 //!
 //! # Dynamic-circuit integration
 //!

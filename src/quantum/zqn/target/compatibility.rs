@@ -2,11 +2,15 @@
 //!
 //! This module is the deterministic compatibility boundary between:
 //!
-//!     `zqn::target::requirements::TargetRequirements`
+//! ```text
+//! `zqn::target::requirements::TargetRequirements`
+//! ```
 //!
 //! and:
 //!
-//!     `zqn::target::capabilities::TargetCapabilities`.
+//! ```text
+//! `zqn::target::capabilities::TargetCapabilities`.
+//! ```
 //!
 //! # Architectural position
 //!
@@ -95,12 +99,16 @@
 //!
 //! Resource identities are already owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! through:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! Capability scopes are consequently compared exactly as supplied by the
 //! canonical ZQN capability layer.
@@ -121,10 +129,12 @@
 //!
 //! There are deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_CAPABILITIES
-//!     MAX_REQUIREMENTS
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_CAPABILITIES
+//! MAX_REQUIREMENTS
+//! ```
 //!
 //! constants.
 //!
@@ -138,11 +148,15 @@
 //!
 //! This module answers:
 //!
-//!     "Can these requirements be satisfied by this target description?"
+//! ```text
+//! "Can these requirements be satisfied by this target description?"
+//! ```
 //!
 //! It does not answer:
 //!
-//!     "Which target should be selected?"
+//! ```text
+//! "Which target should be selected?"
+//! ```
 //!
 //! Target selection belongs to a higher-level orchestration layer.
 //!
@@ -152,21 +166,23 @@
 //!
 //! In particular:
 //!
-//!     exact requirement
-//!         + approximate capability
-//!         = incompatible
+//! ```text
+//! exact requirement
+//!     + approximate capability
+//!     = incompatible
 //!
-//!     native requirement
-//!         + emulated capability
-//!         = incompatible
+//! native requirement
+//!     + emulated capability
+//!     = incompatible
 //!
-//!     exact requirement
-//!         + exact emulated capability
-//!         = compatible
+//! exact requirement
+//!     + exact emulated capability
+//!     = compatible
 //!
-//!     approximate requirement
-//!         + approximate capability
-//!         = compatible
+//! approximate requirement
+//!     + approximate capability
+//!     = compatible
+//! ```
 //!
 //! The approximation decision is represented explicitly in the resulting
 //! report.
@@ -177,11 +193,15 @@
 //!
 //! A capability for:
 //!
-//!     PhysicalQubit(5)
+//! ```text
+//! PhysicalQubit(5)
+//! ```
 //!
 //! does not automatically satisfy:
 //!
-//!     PhysicalQubit(6)
+//! ```text
+//! PhysicalQubit(6)
+//! ```
 //!
 //! and a global capability does not silently satisfy a resource-specific
 //! requirement.
@@ -246,7 +266,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     zqn::io
+//! ```text
+//! zqn::io
+//! ```
 //!
 //! Compatibility reports are ordinary value objects and can therefore be
 //! serialized by the future canonical schema layer.
@@ -255,19 +277,23 @@
 //!
 //! ## Producer
 //!
-//!     target::requirements
-//!     target::capabilities
+//! ```text
+//! target::requirements
+//! target::capabilities
+//! ```
 //!
 //! ## Consumer
 //!
-//!     target::validation
-//!     target::lowering
-//!     integration::hardware
-//!     integration::runtime
-//!     integration::routing
-//!     integration::scheduling
-//!     integration::qec
-//!     integration::benchmarking
+//! ```text
+//! target::validation
+//! target::lowering
+//! integration::hardware
+//! integration::runtime
+//! integration::routing
+//! integration::scheduling
+//! integration::qec
+//! integration::benchmarking
+//! ```
 //!
 //! ## Required dependency direction
 //!

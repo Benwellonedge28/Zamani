@@ -118,16 +118,9 @@
 //! in this file.
 
 use crate::quantum::ir::errors::{IrParameterError, IrResult};
-use crate::quantum::ir::parameter::{
-    GateParameter,
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::parameter::{GateParameter, Parameter, ParameterExpression};
 
-use super::constant_fold::{
-    ConstantFoldConfig,
-    ConstantFolder,
-};
+use super::constant_fold::{ConstantFoldConfig, ConstantFolder};
 
 // -----------------------------------------------------------------------------
 // Resource limits
@@ -180,10 +173,7 @@ impl Default for SimplificationConfig {
 
 impl SimplificationConfig {
     /// Creates a configuration with explicit resource limits.
-    pub const fn new(
-        max_nodes: usize,
-        max_rewrites: usize,
-    ) -> Self {
+    pub const fn new(max_nodes: usize, max_rewrites: usize) -> Self {
         Self {
             max_nodes,
             max_rewrites,
@@ -201,9 +191,7 @@ impl SimplificationConfig {
 
     /// Converts this configuration to the configuration used by the
     /// canonical constant folder.
-    const fn constant_fold_config(
-        self,
-    ) -> ConstantFoldConfig {
+    const fn constant_fold_config(self) -> ConstantFoldConfig {
         ConstantFoldConfig::new(self.max_nodes)
     }
 }
@@ -248,17 +236,10 @@ impl SimplificationStats {
             || self.expressions_simplified > 0
     }
 
-    fn accumulate(
-        &mut self,
-        other: Self,
-    ) {
-        self.nodes_visited = self
-            .nodes_visited
-            .saturating_add(other.nodes_visited);
+    fn accumulate(&mut self, other: Self) {
+        self.nodes_visited = self.nodes_visited.saturating_add(other.nodes_visited);
 
-        self.constants_folded = self
-            .constants_folded
-            .saturating_add(other.constants_folded);
+        self.constants_folded = self.constants_folded.saturating_add(other.constants_folded);
 
         self.identities_applied = self
             .identities_applied
@@ -355,18 +336,14 @@ impl ParameterSimplifier {
     }
 
     /// Creates a simplifier using an explicit configuration.
-    pub fn with_config(
-        config: SimplificationConfig,
-    ) -> IrResult<Self> {
+    pub fn with_config(config: SimplificationConfig) -> IrResult<Self> {
         config.validate()?;
 
         Ok(Self { config })
     }
 
     /// Returns the configured resource limits.
-    pub const fn config(
-        &self,
-    ) -> SimplificationConfig {
+    pub const fn config(&self) -> SimplificationConfig {
         self.config
     }
 
@@ -374,10 +351,7 @@ impl ParameterSimplifier {
     ///
     /// Transformation is transactional: the caller's parameter is never
     /// modified unless the complete operation succeeds.
-    pub fn simplify_parameter(
-        &self,
-        parameter: &Parameter,
-    ) -> IrResult<SimplifiedParameter> {
+    pub fn simplify_parameter(&self, parameter: &Parameter) -> IrResult<SimplifiedParameter> {
         self.config.validate()?;
 
         parameter.validate()?;
@@ -385,34 +359,22 @@ impl ParameterSimplifier {
         // Phase 1:
         // Delegate numerical/algebraic constant handling to the canonical
         // constant folder. This prevents duplicate arithmetic semantics.
-        let folder = ConstantFolder::with_config(
-            self.config.constant_fold_config(),
-        )?;
+        let folder = ConstantFolder::with_config(self.config.constant_fold_config())?;
 
         let folded = folder.fold_parameter(parameter)?;
 
         // Phase 2:
         // Apply structural simplifications that belong specifically to this
         // layer.
-        let mut budget = SimplificationBudget::new(
-            self.config.max_nodes,
-            self.config.max_rewrites,
-        );
+        let mut budget = SimplificationBudget::new(self.config.max_nodes, self.config.max_rewrites);
 
-        let (simplified, mut stats) =
-            simplify_parameter_structure(
-                &folded.parameter,
-                &mut budget,
-            )?;
+        let (simplified, mut stats) = simplify_parameter_structure(&folded.parameter, &mut budget)?;
 
         stats.constants_folded = folded.stats.constants_folded;
         stats.identities_applied = folded.stats.identities_applied;
 
         if parameter != &simplified {
-            stats.expressions_simplified =
-                stats
-                    .expressions_simplified
-                    .saturating_add(1);
+            stats.expressions_simplified = stats.expressions_simplified.saturating_add(1);
         }
 
         simplified.validate()?;
@@ -431,8 +393,7 @@ impl ParameterSimplifier {
         &self,
         parameter: &mut Parameter,
     ) -> IrResult<SimplificationStats> {
-        let result =
-            self.simplify_parameter(parameter)?;
+        let result = self.simplify_parameter(parameter)?;
 
         *parameter = result.parameter;
 
@@ -450,93 +411,57 @@ impl ParameterSimplifier {
 
         parameter.validate()?;
 
-        let mut budget = SimplificationBudget::new(
-            self.config.max_nodes,
-            self.config.max_rewrites,
-        );
+        let mut budget = SimplificationBudget::new(self.config.max_nodes, self.config.max_rewrites);
 
-        let mut stats =
-            SimplificationStats::default();
+        let mut stats = SimplificationStats::default();
 
-        let simplified =
-            match parameter {
-                GateParameter::Angle(value) => {
-                    let result =
-                        self.simplify_parameter(value)?;
+        let simplified = match parameter {
+            GateParameter::Angle(value) => {
+                let result = self.simplify_parameter(value)?;
 
-                    stats.accumulate(result.stats);
+                stats.accumulate(result.stats);
 
-                    GateParameter::angle(
-                        result.parameter,
-                    )?
-                }
+                GateParameter::angle(result.parameter)?
+            }
 
-                GateParameter::TwoAngles {
-                    theta,
-                    phi,
-                } => {
-                    let theta_result =
-                        self.simplify_parameter(theta)?;
+            GateParameter::TwoAngles { theta, phi } => {
+                let theta_result = self.simplify_parameter(theta)?;
 
-                    stats.accumulate(
-                        theta_result.stats,
-                    );
+                stats.accumulate(theta_result.stats);
 
-                    let phi_result =
-                        self.simplify_parameter(phi)?;
+                let phi_result = self.simplify_parameter(phi)?;
 
-                    stats.accumulate(
-                        phi_result.stats,
-                    );
+                stats.accumulate(phi_result.stats);
 
-                    GateParameter::two_angles(
-                        theta_result.parameter,
-                        phi_result.parameter,
-                    )?
-                }
+                GateParameter::two_angles(theta_result.parameter, phi_result.parameter)?
+            }
 
-                GateParameter::ThreeAngles {
-                    theta,
-                    phi,
-                    lambda,
-                } => {
-                    let theta_result =
-                        self.simplify_parameter(theta)?;
+            GateParameter::ThreeAngles { theta, phi, lambda } => {
+                let theta_result = self.simplify_parameter(theta)?;
 
-                    stats.accumulate(
-                        theta_result.stats,
-                    );
+                stats.accumulate(theta_result.stats);
 
-                    let phi_result =
-                        self.simplify_parameter(phi)?;
+                let phi_result = self.simplify_parameter(phi)?;
 
-                    stats.accumulate(
-                        phi_result.stats,
-                    );
+                stats.accumulate(phi_result.stats);
 
-                    let lambda_result =
-                        self.simplify_parameter(lambda)?;
+                let lambda_result = self.simplify_parameter(lambda)?;
 
-                    stats.accumulate(
-                        lambda_result.stats,
-                    );
+                stats.accumulate(lambda_result.stats);
 
-                    GateParameter::three_angles(
-                        theta_result.parameter,
-                        phi_result.parameter,
-                        lambda_result.parameter,
-                    )?
-                }
-            };
+                GateParameter::three_angles(
+                    theta_result.parameter,
+                    phi_result.parameter,
+                    lambda_result.parameter,
+                )?
+            }
+        };
 
         // The local budget is intentionally consumed by a lightweight
         // structural traversal as an integration invariant. It also ensures
         // that pathological direct enum construction cannot bypass the
         // simplifier's resource contract.
-        consume_gate_parameter_budget(
-            &simplified,
-            &mut budget,
-        )?;
+        consume_gate_parameter_budget(&simplified, &mut budget)?;
 
         simplified.validate()?;
 
@@ -553,8 +478,7 @@ impl ParameterSimplifier {
         &self,
         parameter: &mut GateParameter,
     ) -> IrResult<SimplificationStats> {
-        let result =
-            self.simplify_gate_parameter(parameter)?;
+        let result = self.simplify_gate_parameter(parameter)?;
 
         *parameter = result.parameter;
 
@@ -575,10 +499,7 @@ struct SimplificationBudget {
 }
 
 impl SimplificationBudget {
-    const fn new(
-        max_nodes: usize,
-        max_rewrites: usize,
-    ) -> Self {
+    const fn new(max_nodes: usize, max_rewrites: usize) -> Self {
         Self {
             remaining_nodes: max_nodes,
             remaining_rewrites: max_rewrites,
@@ -586,14 +507,9 @@ impl SimplificationBudget {
         }
     }
 
-    fn consume_node(
-        &mut self,
-    ) -> IrResult<()> {
+    fn consume_node(&mut self) -> IrResult<()> {
         if self.remaining_nodes == 0 {
-            return Err(
-                IrParameterError::InvalidExpression
-                    .into(),
-            );
+            return Err(IrParameterError::InvalidExpression.into());
         }
 
         self.remaining_nodes -= 1;
@@ -601,14 +517,9 @@ impl SimplificationBudget {
         Ok(())
     }
 
-    fn consume_rewrite(
-        &mut self,
-    ) -> IrResult<()> {
+    fn consume_rewrite(&mut self) -> IrResult<()> {
         if self.remaining_rewrites == 0 {
-            return Err(
-                IrParameterError::InvalidExpression
-                    .into(),
-            );
+            return Err(IrParameterError::InvalidExpression.into());
         }
 
         self.remaining_rewrites -= 1;
@@ -616,13 +527,9 @@ impl SimplificationBudget {
         Ok(())
     }
 
-    fn rewrites_used(
-        &self,
-    ) -> usize {
+    fn rewrites_used(&self) -> usize {
         self.initial_rewrites
-            .saturating_sub(
-                self.remaining_rewrites,
-            )
+            .saturating_sub(self.remaining_rewrites)
     }
 }
 
@@ -648,33 +555,20 @@ fn simplify_parameter_structure(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    IrParameterError::NonFinite.into(),
-                );
+                return Err(IrParameterError::NonFinite.into());
             }
 
-            Ok((
-                Parameter::Constant(*value),
-                stats,
-            ))
+            Ok((Parameter::Constant(*value), stats))
         }
 
         Parameter::Symbol(name) => {
-            let normalized =
-                Parameter::symbol(name.clone())?;
+            let normalized = Parameter::symbol(name.clone())?;
 
             Ok((normalized, stats))
         }
 
         Parameter::Expression(expression) => {
-            let (
-                simplified,
-                child_stats,
-            ) =
-                simplify_expression_structure(
-                    expression,
-                    budget,
-                )?;
+            let (simplified, child_stats) = simplify_expression_structure(expression, budget)?;
 
             stats.accumulate(child_stats);
 
@@ -689,273 +583,112 @@ fn simplify_expression_structure(
     budget: &mut SimplificationBudget,
 ) -> IrResult<(Parameter, SimplificationStats)> {
     match expression {
-        ParameterExpression::Add(
-            left,
-            right,
-        ) => {
-            let (
-                left,
-                mut left_stats,
-            ) =
-                simplify_parameter_structure(
-                    left,
-                    budget,
-                )?;
+        ParameterExpression::Add(left, right) => {
+            let (left, mut left_stats) = simplify_parameter_structure(left, budget)?;
 
-            let (
-                right,
-                right_stats,
-            ) =
-                simplify_parameter_structure(
-                    right,
-                    budget,
-                )?;
+            let (right, right_stats) = simplify_parameter_structure(right, budget)?;
 
-            left_stats.accumulate(
-                right_stats,
-            );
+            left_stats.accumulate(right_stats);
 
-            let (
-                result,
-                rewrote,
-            ) =
-                simplify_add(
-                    left,
-                    right,
-                )?;
+            let (result, rewrote) = simplify_add(left, right)?;
 
             if rewrote {
                 budget.consume_rewrite()?;
 
-                left_stats
-                    .structural_rewrites =
-                    left_stats
-                        .structural_rewrites
-                        .saturating_add(1);
+                left_stats.structural_rewrites = left_stats.structural_rewrites.saturating_add(1);
 
-                left_stats
-                    .expressions_simplified =
-                    left_stats
-                        .expressions_simplified
-                        .saturating_add(1);
+                left_stats.expressions_simplified =
+                    left_stats.expressions_simplified.saturating_add(1);
             }
 
-            left_stats.rewrite_budget_used =
-                budget.rewrites_used();
+            left_stats.rewrite_budget_used = budget.rewrites_used();
 
             Ok((result, left_stats))
         }
 
-        ParameterExpression::Subtract(
-            left,
-            right,
-        ) => {
-            let (
-                left,
-                mut left_stats,
-            ) =
-                simplify_parameter_structure(
-                    left,
-                    budget,
-                )?;
+        ParameterExpression::Subtract(left, right) => {
+            let (left, mut left_stats) = simplify_parameter_structure(left, budget)?;
 
-            let (
-                right,
-                right_stats,
-            ) =
-                simplify_parameter_structure(
-                    right,
-                    budget,
-                )?;
+            let (right, right_stats) = simplify_parameter_structure(right, budget)?;
 
-            left_stats.accumulate(
-                right_stats,
-            );
+            left_stats.accumulate(right_stats);
 
-            let (
-                result,
-                rewrote,
-            ) =
-                simplify_subtract(
-                    left,
-                    right,
-                )?;
+            let (result, rewrote) = simplify_subtract(left, right)?;
 
             if rewrote {
                 budget.consume_rewrite()?;
 
-                left_stats
-                    .structural_rewrites =
-                    left_stats
-                        .structural_rewrites
-                        .saturating_add(1);
+                left_stats.structural_rewrites = left_stats.structural_rewrites.saturating_add(1);
 
-                left_stats
-                    .expressions_simplified =
-                    left_stats
-                        .expressions_simplified
-                        .saturating_add(1);
+                left_stats.expressions_simplified =
+                    left_stats.expressions_simplified.saturating_add(1);
             }
 
-            left_stats.rewrite_budget_used =
-                budget.rewrites_used();
+            left_stats.rewrite_budget_used = budget.rewrites_used();
 
             Ok((result, left_stats))
         }
 
-        ParameterExpression::Multiply(
-            left,
-            right,
-        ) => {
-            let (
-                left,
-                mut left_stats,
-            ) =
-                simplify_parameter_structure(
-                    left,
-                    budget,
-                )?;
+        ParameterExpression::Multiply(left, right) => {
+            let (left, mut left_stats) = simplify_parameter_structure(left, budget)?;
 
-            let (
-                right,
-                right_stats,
-            ) =
-                simplify_parameter_structure(
-                    right,
-                    budget,
-                )?;
+            let (right, right_stats) = simplify_parameter_structure(right, budget)?;
 
-            left_stats.accumulate(
-                right_stats,
-            );
+            left_stats.accumulate(right_stats);
 
-            let (
-                result,
-                rewrote,
-            ) =
-                simplify_multiply(
-                    left,
-                    right,
-                )?;
+            let (result, rewrote) = simplify_multiply(left, right)?;
 
             if rewrote {
                 budget.consume_rewrite()?;
 
-                left_stats
-                    .structural_rewrites =
-                    left_stats
-                        .structural_rewrites
-                        .saturating_add(1);
+                left_stats.structural_rewrites = left_stats.structural_rewrites.saturating_add(1);
 
-                left_stats
-                    .expressions_simplified =
-                    left_stats
-                        .expressions_simplified
-                        .saturating_add(1);
+                left_stats.expressions_simplified =
+                    left_stats.expressions_simplified.saturating_add(1);
             }
 
-            left_stats.rewrite_budget_used =
-                budget.rewrites_used();
+            left_stats.rewrite_budget_used = budget.rewrites_used();
 
             Ok((result, left_stats))
         }
 
-        ParameterExpression::Divide(
-            left,
-            right,
-        ) => {
-            let (
-                left,
-                mut left_stats,
-            ) =
-                simplify_parameter_structure(
-                    left,
-                    budget,
-                )?;
+        ParameterExpression::Divide(left, right) => {
+            let (left, mut left_stats) = simplify_parameter_structure(left, budget)?;
 
-            let (
-                right,
-                right_stats,
-            ) =
-                simplify_parameter_structure(
-                    right,
-                    budget,
-                )?;
+            let (right, right_stats) = simplify_parameter_structure(right, budget)?;
 
-            left_stats.accumulate(
-                right_stats,
-            );
+            left_stats.accumulate(right_stats);
 
-            let (
-                result,
-                rewrote,
-            ) =
-                simplify_divide(
-                    left,
-                    right,
-                )?;
+            let (result, rewrote) = simplify_divide(left, right)?;
 
             if rewrote {
                 budget.consume_rewrite()?;
 
-                left_stats
-                    .structural_rewrites =
-                    left_stats
-                        .structural_rewrites
-                        .saturating_add(1);
+                left_stats.structural_rewrites = left_stats.structural_rewrites.saturating_add(1);
 
-                left_stats
-                    .expressions_simplified =
-                    left_stats
-                        .expressions_simplified
-                        .saturating_add(1);
+                left_stats.expressions_simplified =
+                    left_stats.expressions_simplified.saturating_add(1);
             }
 
-            left_stats.rewrite_budget_used =
-                budget.rewrites_used();
+            left_stats.rewrite_budget_used = budget.rewrites_used();
 
             Ok((result, left_stats))
         }
 
-        ParameterExpression::Negate(
-            value,
-        ) => {
-            let (
-                value,
-                mut stats,
-            ) =
-                simplify_parameter_structure(
-                    value,
-                    budget,
-                )?;
+        ParameterExpression::Negate(value) => {
+            let (value, mut stats) = simplify_parameter_structure(value, budget)?;
 
-            let (
-                result,
-                rewrote,
-            ) =
-                simplify_negate(
-                    value,
-                    &mut stats,
-                )?;
+            let (result, rewrote) = simplify_negate(value, &mut stats)?;
 
             if rewrote {
                 budget.consume_rewrite()?;
 
-                stats
-                    .structural_rewrites =
-                    stats
-                        .structural_rewrites
-                        .saturating_add(1);
+                stats.structural_rewrites = stats.structural_rewrites.saturating_add(1);
 
-                stats
-                    .expressions_simplified =
-                    stats
-                        .expressions_simplified
-                        .saturating_add(1);
+                stats.expressions_simplified = stats.expressions_simplified.saturating_add(1);
             }
 
-            stats.rewrite_budget_used =
-                budget.rewrites_used();
+            stats.rewrite_budget_used = budget.rewrites_used();
 
             Ok((result, stats))
         }
@@ -972,10 +705,7 @@ fn simplify_expression_structure(
 /// by `constant_fold.rs`. These checks remain here because this function is
 /// also responsible for maintaining a stable structural form after recursive
 /// simplification.
-fn simplify_add(
-    left: Parameter,
-    right: Parameter,
-) -> IrResult<(Parameter, bool)> {
+fn simplify_add(left: Parameter, right: Parameter) -> IrResult<(Parameter, bool)> {
     if is_zero(&left) {
         return Ok((right, true));
     }
@@ -985,12 +715,7 @@ fn simplify_add(
     }
 
     Ok((
-        make_expression(
-            ParameterExpression::Add(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        make_expression(ParameterExpression::Add(Box::new(left), Box::new(right)))?,
         false,
     ))
 }
@@ -1000,21 +725,16 @@ fn simplify_add(
 // -----------------------------------------------------------------------------
 
 /// Performs conservative subtraction simplification.
-fn simplify_subtract(
-    left: Parameter,
-    right: Parameter,
-) -> IrResult<(Parameter, bool)> {
+fn simplify_subtract(left: Parameter, right: Parameter) -> IrResult<(Parameter, bool)> {
     if is_zero(&right) {
         return Ok((left, true));
     }
 
     Ok((
-        make_expression(
-            ParameterExpression::Subtract(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        make_expression(ParameterExpression::Subtract(
+            Box::new(left),
+            Box::new(right),
+        ))?,
         false,
     ))
 }
@@ -1028,10 +748,7 @@ fn simplify_subtract(
 /// `x * 0 -> 0` is accepted because the Quantum IR parameter contract requires
 /// finite bound values. This is a mathematical identity over the valid
 /// parameter domain. Angle-specific periodicity remains outside this module.
-fn simplify_multiply(
-    left: Parameter,
-    right: Parameter,
-) -> IrResult<(Parameter, bool)> {
+fn simplify_multiply(left: Parameter, right: Parameter) -> IrResult<(Parameter, bool)> {
     if is_one(&left) {
         return Ok((right, true));
     }
@@ -1041,26 +758,18 @@ fn simplify_multiply(
     }
 
     if is_zero(&left) {
-        return Ok((
-            Parameter::constant(0.0)?,
-            true,
-        ));
+        return Ok((Parameter::constant(0.0)?, true));
     }
 
     if is_zero(&right) {
-        return Ok((
-            Parameter::constant(0.0)?,
-            true,
-        ));
+        return Ok((Parameter::constant(0.0)?, true));
     }
 
     Ok((
-        make_expression(
-            ParameterExpression::Multiply(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        make_expression(ParameterExpression::Multiply(
+            Box::new(left),
+            Box::new(right),
+        ))?,
         false,
     ))
 }
@@ -1076,21 +785,13 @@ fn simplify_multiply(
 ///
 /// Likewise, `0 / x` is NOT transformed into zero because x may be zero and
 /// the canonical parameter binder explicitly rejects division by zero.
-fn simplify_divide(
-    left: Parameter,
-    right: Parameter,
-) -> IrResult<(Parameter, bool)> {
+fn simplify_divide(left: Parameter, right: Parameter) -> IrResult<(Parameter, bool)> {
     if is_one(&right) {
         return Ok((left, true));
     }
 
     Ok((
-        make_expression(
-            ParameterExpression::Divide(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )?,
+        make_expression(ParameterExpression::Divide(Box::new(left), Box::new(right)))?,
         false,
     ))
 }
@@ -1116,67 +817,37 @@ fn simplify_negate(
     match value {
         Parameter::Constant(number) => {
             if !number.is_finite() {
-                return Err(
-                    IrParameterError::NonFinite
-                        .into(),
-                );
+                return Err(IrParameterError::NonFinite.into());
             }
 
             let negated = -number;
 
             if !negated.is_finite() {
-                return Err(
-                    IrParameterError::NonFinite
-                        .into(),
-                );
+                return Err(IrParameterError::NonFinite.into());
             }
 
-            stats.double_negations_removed =
-                stats
-                    .double_negations_removed
-                    .saturating_add(0);
+            stats.double_negations_removed = stats.double_negations_removed.saturating_add(0);
 
-            Ok((
-                Parameter::constant(negated)?,
-                true,
-            ))
+            Ok((Parameter::constant(negated)?, true))
         }
 
-        Parameter::Expression(expression) => {
-            match *expression {
-                ParameterExpression::Negate(
-                    inner,
-                ) => {
-                    stats
-                        .double_negations_removed =
-                        stats
-                            .double_negations_removed
-                            .saturating_add(1);
+        Parameter::Expression(expression) => match *expression {
+            ParameterExpression::Negate(inner) => {
+                stats.double_negations_removed = stats.double_negations_removed.saturating_add(1);
 
-                    Ok((*inner, true))
-                }
-
-                other => Ok((
-                    make_expression(
-                        ParameterExpression::Negate(
-                            Box::new(
-                                Parameter::Expression(
-                                    Box::new(other),
-                                ),
-                            ),
-                        ),
-                    )?,
-                    false,
-                )),
+                Ok((*inner, true))
             }
-        }
+
+            other => Ok((
+                make_expression(ParameterExpression::Negate(Box::new(
+                    Parameter::Expression(Box::new(other)),
+                )))?,
+                false,
+            )),
+        },
 
         other => Ok((
-            make_expression(
-                ParameterExpression::Negate(
-                    Box::new(other),
-                ),
-            )?,
+            make_expression(ParameterExpression::Negate(Box::new(other)))?,
             false,
         )),
     }
@@ -1187,16 +858,12 @@ fn simplify_negate(
 // -----------------------------------------------------------------------------
 
 /// Constructs a validated expression parameter.
-fn make_expression(
-    expression: ParameterExpression,
-) -> IrResult<Parameter> {
+fn make_expression(expression: ParameterExpression) -> IrResult<Parameter> {
     Parameter::expression(expression)
 }
 
 /// Exact numeric zero check.
-fn is_zero(
-    parameter: &Parameter,
-) -> bool {
+fn is_zero(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1205,9 +872,7 @@ fn is_zero(
 }
 
 /// Exact numeric one check.
-fn is_one(
-    parameter: &Parameter,
-) -> bool {
+fn is_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1227,10 +892,7 @@ fn consume_gate_parameter_budget(
     budget: &mut SimplificationBudget,
 ) -> IrResult<()> {
     for value in parameter.iter() {
-        consume_parameter_nodes(
-            value,
-            budget,
-        )?;
+        consume_parameter_nodes(value, budget)?;
     }
 
     Ok(())
@@ -1244,48 +906,20 @@ fn consume_parameter_nodes(
     budget.consume_node()?;
 
     match parameter {
-        Parameter::Constant(_)
-        | Parameter::Symbol(_) => Ok(()),
+        Parameter::Constant(_) | Parameter::Symbol(_) => Ok(()),
 
-        Parameter::Expression(expression) => {
-            match expression {
-                ParameterExpression::Add(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Subtract(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Multiply(
-                    left,
-                    right,
-                )
-                | ParameterExpression::Divide(
-                    left,
-                    right,
-                ) => {
-                    consume_parameter_nodes(
-                        left,
-                        budget,
-                    )?;
+        Parameter::Expression(expression) => match expression {
+            ParameterExpression::Add(left, right)
+            | ParameterExpression::Subtract(left, right)
+            | ParameterExpression::Multiply(left, right)
+            | ParameterExpression::Divide(left, right) => {
+                consume_parameter_nodes(left, budget)?;
 
-                    consume_parameter_nodes(
-                        right,
-                        budget,
-                    )
-                }
-
-                ParameterExpression::Negate(
-                    value,
-                ) => {
-                    consume_parameter_nodes(
-                        value,
-                        budget,
-                    )
-                }
+                consume_parameter_nodes(right, budget)
             }
-        }
+
+            ParameterExpression::Negate(value) => consume_parameter_nodes(value, budget),
+        },
     }
 }
 
@@ -1297,602 +931,299 @@ fn consume_parameter_nodes(
 mod tests {
     use super::*;
 
-    fn symbol_parameter(
-        name: &str,
-    ) -> Parameter {
-        Parameter::symbol(name)
-            .expect("test symbol must be valid")
+    fn symbol_parameter(name: &str) -> Parameter {
+        Parameter::symbol(name).expect("test symbol must be valid")
     }
 
-    fn constant_parameter(
-        value: f64,
-    ) -> Parameter {
-        Parameter::constant(value)
-            .expect("test constant must be finite")
+    fn constant_parameter(value: f64) -> Parameter {
+        Parameter::constant(value).expect("test constant must be finite")
     }
 
-    fn expression_parameter(
-        expression: ParameterExpression,
-    ) -> Parameter {
-        Parameter::expression(expression)
-            .expect("test expression must be valid")
+    fn expression_parameter(expression: ParameterExpression) -> Parameter {
+        Parameter::expression(expression).expect("test expression must be valid")
     }
 
     #[test]
     fn default_configuration_is_valid() {
-        let config =
-            SimplificationConfig::default();
+        let config = SimplificationConfig::default();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
     }
 
     #[test]
     fn zero_node_budget_is_rejected() {
-        let config =
-            SimplificationConfig::new(
-                0,
-                10,
-            );
+        let config = SimplificationConfig::new(0, 10);
 
-        assert!(
-            config.validate().is_err()
-        );
+        assert!(config.validate().is_err());
     }
 
     #[test]
     fn symbols_are_preserved() {
-        let parameter =
-            symbol_parameter("theta");
+        let parameter = symbol_parameter("theta");
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &parameter,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&parameter).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            parameter
-        );
+        assert_eq!(result.parameter, parameter);
 
         assert!(!result.changed());
     }
 
     #[test]
     fn double_negation_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let inner =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(theta.clone()),
-                ),
-            );
+        let inner = expression_parameter(ParameterExpression::Negate(Box::new(theta.clone())));
 
-        let outer =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(inner),
-                ),
-            );
+        let outer = expression_parameter(ParameterExpression::Negate(Box::new(inner)));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &outer,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&outer).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
 
         assert!(result.changed());
 
-        assert!(
-            result
-                .stats
-                .double_negations_removed
-                >= 1
-        );
+        assert!(result.stats.double_negations_removed >= 1);
     }
 
     #[test]
     fn addition_by_zero_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Add(
-                    Box::new(theta.clone()),
-                    Box::new(
-                        constant_parameter(0.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Add(
+            Box::new(theta.clone()),
+            Box::new(constant_parameter(0.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
 
         assert!(result.changed());
     }
 
     #[test]
     fn subtraction_by_zero_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Subtract(
-                    Box::new(theta.clone()),
-                    Box::new(
-                        constant_parameter(0.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Subtract(
+            Box::new(theta.clone()),
+            Box::new(constant_parameter(0.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
 
         assert!(result.changed());
     }
 
     #[test]
     fn multiplication_by_one_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Multiply(
-                    Box::new(theta.clone()),
-                    Box::new(
-                        constant_parameter(1.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Multiply(
+            Box::new(theta.clone()),
+            Box::new(constant_parameter(1.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
 
         assert!(result.changed());
     }
 
     #[test]
     fn multiplication_by_zero_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Multiply(
-                    Box::new(theta),
-                    Box::new(
-                        constant_parameter(0.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Multiply(
+            Box::new(theta),
+            Box::new(constant_parameter(0.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            constant_parameter(0.0)
-        );
+        assert_eq!(result.parameter, constant_parameter(0.0));
 
         assert!(result.changed());
     }
 
     #[test]
     fn division_by_one_is_removed() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Divide(
-                    Box::new(theta.clone()),
-                    Box::new(
-                        constant_parameter(1.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Divide(
+            Box::new(theta.clone()),
+            Box::new(constant_parameter(1.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            theta
-        );
+        assert_eq!(result.parameter, theta);
 
         assert!(result.changed());
     }
 
     #[test]
     fn division_by_zero_is_not_silently_simplified() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Divide(
-                    Box::new(theta.clone()),
-                    Box::new(
-                        constant_parameter(0.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Divide(
+            Box::new(theta.clone()),
+            Box::new(constant_parameter(0.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            expression
-        );
+        assert_eq!(result.parameter, expression);
     }
 
     #[test]
     fn x_divided_by_x_is_not_simplified() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Divide(
-                    Box::new(theta.clone()),
-                    Box::new(theta),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Divide(
+            Box::new(theta.clone()),
+            Box::new(theta),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            expression
-        );
+        assert_eq!(result.parameter, expression);
     }
 
     #[test]
     fn constant_arithmetic_is_delegated_to_constant_folder() {
-        let expression =
-            expression_parameter(
-                ParameterExpression::Add(
-                    Box::new(
-                        constant_parameter(2.0),
-                    ),
-                    Box::new(
-                        constant_parameter(3.0),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Add(
+            Box::new(constant_parameter(2.0)),
+            Box::new(constant_parameter(3.0)),
+        ));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&expression).unwrap();
 
-        assert_eq!(
-            result.parameter,
-            constant_parameter(5.0)
-        );
+        assert_eq!(result.parameter, constant_parameter(5.0));
 
-        assert!(
-            result.stats.constants_folded
-                >= 1
-        );
+        assert!(result.stats.constants_folded >= 1);
     }
 
     #[test]
     fn gate_parameter_arity_is_preserved() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let phi =
-            symbol_parameter("phi");
+        let phi = symbol_parameter("phi");
 
-        let lambda =
-            symbol_parameter("lambda");
+        let lambda = symbol_parameter("lambda");
 
         let input =
-            GateParameter::three_angles(
-                theta.clone(),
-                phi.clone(),
-                lambda.clone(),
-            )
-            .unwrap();
+            GateParameter::three_angles(theta.clone(), phi.clone(), lambda.clone()).unwrap();
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_gate_parameter(
-                    &input,
-                )
-                .unwrap();
+        let result = simplifier.simplify_gate_parameter(&input).unwrap();
 
-        assert_eq!(
-            result.parameter.arity(),
-            3
-        );
+        assert_eq!(result.parameter.arity(), 3);
 
-        assert_eq!(
-            result.parameter,
-            input
-        );
+        assert_eq!(result.parameter, input);
     }
 
     #[test]
     fn in_place_simplification_is_transactional() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let original =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(
-                        expression_parameter(
-                            ParameterExpression::Negate(
-                                Box::new(
-                                    theta.clone(),
-                                ),
-                            ),
-                        ),
-                    ),
-                ),
-            );
+        let original = expression_parameter(ParameterExpression::Negate(Box::new(
+            expression_parameter(ParameterExpression::Negate(Box::new(theta.clone()))),
+        )));
 
-        let mut value =
-            original.clone();
+        let mut value = original.clone();
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        simplifier
-            .simplify_parameter_in_place(
-                &mut value,
-            )
-            .unwrap();
+        simplifier.simplify_parameter_in_place(&mut value).unwrap();
 
-        assert_eq!(
-            value,
-            theta
-        );
+        assert_eq!(value, theta);
     }
 
     #[test]
     fn simplification_is_idempotent() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(
-                        expression_parameter(
-                            ParameterExpression::Negate(
-                                Box::new(
-                                    expression_parameter(
-                                        ParameterExpression::Add(
-                                            Box::new(
-                                                theta.clone(),
-                                            ),
-                                            Box::new(
-                                                constant_parameter(
-                                                    0.0,
-                                                ),
-                                            ),
-                                        ),
-                                    ),
-                                ),
-                            ),
-                        ),
-                    ),
+        let expression = expression_parameter(ParameterExpression::Negate(Box::new(
+            expression_parameter(ParameterExpression::Negate(Box::new(expression_parameter(
+                ParameterExpression::Add(
+                    Box::new(theta.clone()),
+                    Box::new(constant_parameter(0.0)),
                 ),
-            );
+            )))),
+        )));
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let first =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .unwrap();
+        let first = simplifier.simplify_parameter(&expression).unwrap();
 
-        let second =
-            simplifier
-                .simplify_parameter(
-                    &first.parameter,
-                )
-                .unwrap();
+        let second = simplifier.simplify_parameter(&first.parameter).unwrap();
 
-        assert_eq!(
-            first.parameter,
-            second.parameter
-        );
+        assert_eq!(first.parameter, second.parameter);
 
-        assert!(
-            !second.changed()
-                || second.parameter
-                    != first.parameter
-        );
+        assert!(!second.changed() || second.parameter != first.parameter);
     }
 
     #[test]
     fn low_node_budget_rejects_pathological_input() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(theta),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Negate(Box::new(theta)));
 
         let simplifier =
-            ParameterSimplifier::with_config(
-                SimplificationConfig::new(
-                    1,
-                    100,
-                ),
-            )
-            .unwrap();
+            ParameterSimplifier::with_config(SimplificationConfig::new(1, 100)).unwrap();
 
-        assert!(
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                )
-                .is_err()
-        );
+        assert!(simplifier.simplify_parameter(&expression,).is_err());
     }
 
     #[test]
     fn zero_rewrite_budget_disables_structural_rewrites() {
-        let theta =
-            symbol_parameter("theta");
+        let theta = symbol_parameter("theta");
 
-        let expression =
-            expression_parameter(
-                ParameterExpression::Negate(
-                    Box::new(
-                        expression_parameter(
-                            ParameterExpression::Negate(
-                                Box::new(theta.clone()),
-                            ),
-                        ),
-                    ),
-                ),
-            );
+        let expression = expression_parameter(ParameterExpression::Negate(Box::new(
+            expression_parameter(ParameterExpression::Negate(Box::new(theta.clone()))),
+        )));
 
         let simplifier =
-            ParameterSimplifier::with_config(
-                SimplificationConfig::new(
-                    1024,
-                    0,
-                ),
-            )
-            .unwrap();
+            ParameterSimplifier::with_config(SimplificationConfig::new(1024, 0)).unwrap();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &expression,
-                );
+        let result = simplifier.simplify_parameter(&expression);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn finite_constants_remain_finite() {
-        let value =
-            constant_parameter(
-                -3.25,
-            );
+        let value = constant_parameter(-3.25);
 
-        let simplifier =
-            ParameterSimplifier::new();
+        let simplifier = ParameterSimplifier::new();
 
-        let result =
-            simplifier
-                .simplify_parameter(
-                    &value,
-                )
-                .unwrap();
+        let result = simplifier.simplify_parameter(&value).unwrap();
 
-        assert_eq!(
-            result.parameter
-                .as_constant(),
-            Some(-3.25)
-        );
+        assert_eq!(result.parameter.as_constant(), Some(-3.25));
     }
 }

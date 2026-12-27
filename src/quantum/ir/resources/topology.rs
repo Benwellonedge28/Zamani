@@ -424,26 +424,17 @@ impl TopologyEdge {
     /// Returns whether this edge permits traversal from source to target
     /// under the requested path mode.
     #[must_use]
-    pub fn permits(
-        self,
-        source: PhysicalQubitId,
-        target: PhysicalQubitId,
-        mode: PathMode,
-    ) -> bool {
+    pub fn permits(self, source: PhysicalQubitId, target: PhysicalQubitId, mode: PathMode) -> bool {
         match mode {
             PathMode::Directed => match self.connectivity {
-                Connectivity::Directed => {
-                    self.source == source && self.target == target
-                }
+                Connectivity::Directed => self.source == source && self.target == target,
                 Connectivity::Bidirectional => {
                     (self.source == source && self.target == target)
                         || (self.source == target && self.target == source)
                 }
             },
 
-            PathMode::Undirected => {
-                self.undirected_pair() == canonical_pair(source, target)
-            }
+            PathMode::Undirected => self.undirected_pair() == canonical_pair(source, target),
         }
     }
 }
@@ -530,9 +521,7 @@ impl fmt::Display for TopologyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroResources | Self::ZeroQubits => {
-                formatter.write_str(
-                    "a concrete topology requires at least one physical resource",
-                )
+                formatter.write_str("a concrete topology requires at least one physical resource")
             }
 
             Self::UnknownResource { resource } => {
@@ -544,7 +533,10 @@ impl fmt::Display for TopologyError {
             }
 
             Self::SelfCoupling { qubit } => {
-                write!(formatter, "physical resource {qubit} cannot couple to itself")
+                write!(
+                    formatter,
+                    "physical resource {qubit} cannot couple to itself"
+                )
             }
 
             Self::DuplicateEdge {
@@ -747,10 +739,7 @@ impl Topology {
     /// Creates a topology from nodes and edges.
     ///
     /// All endpoints must already be present in `nodes`.
-    pub fn from_parts<I, J>(
-        nodes: I,
-        edges: J,
-    ) -> Result<Self, TopologyError>
+    pub fn from_parts<I, J>(nodes: I, edges: J) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
         J: IntoIterator<Item = TopologyEdge>,
@@ -772,15 +761,10 @@ impl Topology {
     /// not impose a machine-size limit.
     ///
     /// `start..end` follows normal Rust half-open range semantics.
-    pub fn from_range(
-        start: usize,
-        end: usize,
-    ) -> Result<Self, TopologyError> {
+    pub fn from_range(start: usize, end: usize) -> Result<Self, TopologyError> {
         if start > end {
             return Err(TopologyError::InvalidTopology {
-                message: format!(
-                    "invalid physical-qubit range: start {start} exceeds end {end}"
-                ),
+                message: format!("invalid physical-qubit range: start {start} exceeds end {end}"),
             });
         }
 
@@ -817,19 +801,12 @@ impl Topology {
     /// Removes a physical resource and all incident couplings.
     ///
     /// Returns `true` when the resource existed.
-    pub fn remove_node(
-        &mut self,
-        node: PhysicalQubitId,
-    ) -> bool {
+    pub fn remove_node(&mut self, node: PhysicalQubitId) -> bool {
         if !self.nodes.remove(&node) {
             return false;
         }
 
-        let neighbours = self
-            .undirected
-            .get(&node)
-            .cloned()
-            .unwrap_or_default();
+        let neighbours = self.undirected.get(&node).cloned().unwrap_or_default();
 
         for neighbour in neighbours {
             if let Some(adjacency) = self.undirected.get_mut(&neighbour) {
@@ -877,9 +854,7 @@ impl Topology {
     }
 
     /// Returns deterministic physical-resource iteration.
-    pub fn nodes(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+    pub fn nodes(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
         self.nodes.iter().copied()
     }
 
@@ -897,17 +872,12 @@ impl Topology {
     /// A bidirectional edge cannot coexist with either directed representation
     /// for the same unordered physical pair because that would create
     /// ambiguous topology semantics.
-    pub fn add_edge(
-        &mut self,
-        edge: TopologyEdge,
-    ) -> Result<(), TopologyError> {
+    pub fn add_edge(&mut self, edge: TopologyEdge) -> Result<(), TopologyError> {
         self.require_node(edge.source)?;
         self.require_node(edge.target)?;
 
         if edge.source == edge.target {
-            return Err(TopologyError::SelfCoupling {
-                qubit: edge.source,
-            });
+            return Err(TopologyError::SelfCoupling { qubit: edge.source });
         }
 
         if self.edges.contains(&edge) {
@@ -955,10 +925,7 @@ impl Topology {
     /// Removes an exact topology edge.
     ///
     /// Returns `true` when the edge existed.
-    pub fn remove_edge(
-        &mut self,
-        edge: TopologyEdge,
-    ) -> bool {
+    pub fn remove_edge(&mut self, edge: TopologyEdge) -> bool {
         if !self.edges.remove(&edge) {
             return false;
         }
@@ -972,17 +939,12 @@ impl Topology {
     /// This removes both directions when both directed edges exist.
     ///
     /// Returns the number of removed edges.
-    pub fn remove_connection(
-        &mut self,
-        first: PhysicalQubitId,
-        second: PhysicalQubitId,
-    ) -> usize {
+    pub fn remove_connection(&mut self, first: PhysicalQubitId, second: PhysicalQubitId) -> usize {
         let pair = canonical_pair(first, second);
 
         let before = self.edges.len();
 
-        self.edges
-            .retain(|edge| edge.undirected_pair() != pair);
+        self.edges.retain(|edge| edge.undirected_pair() != pair);
 
         self.rebuild_adjacency();
 
@@ -990,9 +952,7 @@ impl Topology {
     }
 
     /// Returns deterministic edge iteration.
-    pub fn edges(
-        &self,
-    ) -> impl Iterator<Item = TopologyEdge> + '_ {
+    pub fn edges(&self) -> impl Iterator<Item = TopologyEdge> + '_ {
         self.edges.iter().copied()
     }
 
@@ -1011,11 +971,7 @@ impl Topology {
     /// Returns whether any physical coupling exists between two resources,
     /// ignoring direction.
     #[must_use]
-    pub fn connected(
-        &self,
-        first: PhysicalQubitId,
-        second: PhysicalQubitId,
-    ) -> bool {
+    pub fn connected(&self, first: PhysicalQubitId, second: PhysicalQubitId) -> bool {
         if first == second {
             return self.nodes.contains(&first);
         }
@@ -1080,10 +1036,7 @@ impl Topology {
     }
 
     /// Returns deterministic physical neighbours ignoring direction.
-    pub fn neighbors(
-        &self,
-        node: PhysicalQubitId,
-    ) -> Result<Vec<PhysicalQubitId>, TopologyError> {
+    pub fn neighbors(&self, node: PhysicalQubitId) -> Result<Vec<PhysicalQubitId>, TopologyError> {
         self.require_node(node)?;
 
         Ok(self
@@ -1094,16 +1047,10 @@ impl Topology {
     }
 
     /// Returns the undirected degree of a resource.
-    pub fn degree(
-        &self,
-        node: PhysicalQubitId,
-    ) -> Result<usize, TopologyError> {
+    pub fn degree(&self, node: PhysicalQubitId) -> Result<usize, TopologyError> {
         self.require_node(node)?;
 
-        Ok(self
-            .undirected
-            .get(&node)
-            .map_or(0, BTreeSet::len))
+        Ok(self.undirected.get(&node).map_or(0, BTreeSet::len))
     }
 
     // =========================================================================
@@ -1193,9 +1140,7 @@ impl Topology {
     /// Returns deterministic weakly connected components.
     ///
     /// Components are ordered by their smallest physical-qubit identifier.
-    pub fn components(
-        &self,
-    ) -> Vec<Vec<PhysicalQubitId>> {
+    pub fn components(&self) -> Vec<Vec<PhysicalQubitId>> {
         let mut visited = BTreeSet::new();
         let mut components = Vec::new();
 
@@ -1258,10 +1203,7 @@ impl Topology {
 
         let mut queue = VecDeque::new();
         let mut visited = BTreeSet::new();
-        let mut predecessor: BTreeMap<
-            PhysicalQubitId,
-            PhysicalQubitId,
-        > = BTreeMap::new();
+        let mut predecessor: BTreeMap<PhysicalQubitId, PhysicalQubitId> = BTreeMap::new();
 
         visited.insert(source);
         queue.push_back(source);
@@ -1284,11 +1226,7 @@ impl Topology {
                 predecessor.insert(next, current);
 
                 if next == target {
-                    return Ok(reconstruct_path(
-                        source,
-                        target,
-                        &predecessor,
-                    ));
+                    return Ok(reconstruct_path(source, target, &predecessor));
                 }
 
                 queue.push_back(next);
@@ -1380,8 +1318,7 @@ impl Topology {
             .filter(|edge| edge.connectivity == Connectivity::Directed)
             .count();
 
-        let bidirectional_edge_count = edge_count
-            .saturating_sub(directed_edge_count);
+        let bidirectional_edge_count = edge_count.saturating_sub(directed_edge_count);
 
         let connected_resource_count = self
             .nodes
@@ -1403,10 +1340,7 @@ impl Topology {
             minimum_degree = usize::MAX;
 
             for node in &self.nodes {
-                let degree = self
-                    .undirected
-                    .get(node)
-                    .map_or(0, BTreeSet::len);
+                let degree = self.undirected.get(node).map_or(0, BTreeSet::len);
 
                 minimum_degree = minimum_degree.min(degree);
                 maximum_degree = maximum_degree.max(degree);
@@ -1453,8 +1387,7 @@ impl Topology {
             maximum_degree,
             average_degree,
             undirected_density,
-            is_connected: resource_count <= 1
-                || connected_components == 1,
+            is_connected: resource_count <= 1 || connected_components == 1,
         }
     }
 
@@ -1478,10 +1411,7 @@ impl Topology {
         let mut diameter = 0usize;
 
         for &source in &self.nodes {
-            let distances = self.bfs_distances(
-                source,
-                PathMode::Undirected,
-            )?;
+            let distances = self.bfs_distances(source, PathMode::Undirected)?;
 
             if let Some(maximum) = distances.values().copied().max() {
                 diameter = diameter.max(maximum);
@@ -1498,9 +1428,7 @@ impl Topology {
     /// pair is reachable.
     ///
     /// Complexity is O(N * (N + E)).
-    pub fn average_shortest_path(
-        &self,
-    ) -> Result<Option<f64>, TopologyError> {
+    pub fn average_shortest_path(&self) -> Result<Option<f64>, TopologyError> {
         if self.nodes.len() < 2 {
             return Ok(None);
         }
@@ -1509,24 +1437,22 @@ impl Topology {
         let mut pair_count = 0u128;
 
         for &source in &self.nodes {
-            let distances = self.bfs_distances(
-                source,
-                PathMode::Undirected,
-            )?;
+            let distances = self.bfs_distances(source, PathMode::Undirected)?;
 
             for (&target, &distance) in &distances {
                 if target > source {
-                    total_distance = total_distance
-                        .checked_add(distance as u128)
-                        .ok_or(TopologyError::NumericOverflow {
+                    total_distance = total_distance.checked_add(distance as u128).ok_or(
+                        TopologyError::NumericOverflow {
                             operation: "average_shortest_path",
-                        })?;
+                        },
+                    )?;
 
-                    pair_count = pair_count
-                        .checked_add(1)
-                        .ok_or(TopologyError::NumericOverflow {
-                            operation: "average_shortest_path",
-                        })?;
+                    pair_count =
+                        pair_count
+                            .checked_add(1)
+                            .ok_or(TopologyError::NumericOverflow {
+                                operation: "average_shortest_path",
+                            })?;
                 }
             }
         }
@@ -1534,9 +1460,7 @@ impl Topology {
         if pair_count == 0 {
             Ok(None)
         } else {
-            Ok(Some(
-                total_distance as f64 / pair_count as f64
-            ))
+            Ok(Some(total_distance as f64 / pair_count as f64))
         }
     }
 
@@ -1555,43 +1479,33 @@ impl Topology {
             || self.nodes.len() != self.undirected.len()
         {
             return Err(TopologyError::InvalidTopology {
-                message: String::from(
-                    "node and adjacency-map cardinalities differ",
-                ),
+                message: String::from("node and adjacency-map cardinalities differ"),
             });
         }
 
         for node in &self.nodes {
             if !self.outgoing.contains_key(node) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!(
-                        "missing outgoing adjacency for {node}"
-                    ),
+                    message: format!("missing outgoing adjacency for {node}"),
                 });
             }
 
             if !self.incoming.contains_key(node) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!(
-                        "missing incoming adjacency for {node}"
-                    ),
+                    message: format!("missing incoming adjacency for {node}"),
                 });
             }
 
             if !self.undirected.contains_key(node) {
                 return Err(TopologyError::InvalidTopology {
-                    message: format!(
-                        "missing undirected adjacency for {node}"
-                    ),
+                    message: format!("missing undirected adjacency for {node}"),
                 });
             }
         }
 
         for edge in &self.edges {
             if edge.source == edge.target {
-                return Err(TopologyError::SelfCoupling {
-                    qubit: edge.source,
-                });
+                return Err(TopologyError::SelfCoupling { qubit: edge.source });
             }
 
             if !self.nodes.contains(&edge.source) {
@@ -1627,20 +1541,14 @@ impl Topology {
             }
         }
 
-        let mut expected_outgoing: BTreeMap<
-            PhysicalQubitId,
-            BTreeSet<PhysicalQubitId>,
-        > = BTreeMap::new();
+        let mut expected_outgoing: BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>> =
+            BTreeMap::new();
 
-        let mut expected_incoming: BTreeMap<
-            PhysicalQubitId,
-            BTreeSet<PhysicalQubitId>,
-        > = BTreeMap::new();
+        let mut expected_incoming: BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>> =
+            BTreeMap::new();
 
-        let mut expected_undirected: BTreeMap<
-            PhysicalQubitId,
-            BTreeSet<PhysicalQubitId>,
-        > = BTreeMap::new();
+        let mut expected_undirected: BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>> =
+            BTreeMap::new();
 
         for &node in &self.nodes {
             expected_outgoing.insert(node, BTreeSet::new());
@@ -1659,25 +1567,19 @@ impl Topology {
 
         if self.outgoing != expected_outgoing {
             return Err(TopologyError::InvalidTopology {
-                message: String::from(
-                    "outgoing adjacency does not match edge set",
-                ),
+                message: String::from("outgoing adjacency does not match edge set"),
             });
         }
 
         if self.incoming != expected_incoming {
             return Err(TopologyError::InvalidTopology {
-                message: String::from(
-                    "incoming adjacency does not match edge set",
-                ),
+                message: String::from("incoming adjacency does not match edge set"),
             });
         }
 
         if self.undirected != expected_undirected {
             return Err(TopologyError::InvalidTopology {
-                message: String::from(
-                    "undirected adjacency does not match edge set",
-                ),
+                message: String::from("undirected adjacency does not match edge set"),
             });
         }
 
@@ -1699,42 +1601,22 @@ impl Topology {
     pub fn canonical_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::new();
 
-        append_len_prefixed_str(
-            &mut bytes,
-            TOPOLOGY_SCHEMA_ID,
-        );
+        append_len_prefixed_str(&mut bytes, TOPOLOGY_SCHEMA_ID);
 
-        bytes.extend_from_slice(
-            &TOPOLOGY_SCHEMA_VERSION.to_le_bytes(),
-        );
+        bytes.extend_from_slice(&TOPOLOGY_SCHEMA_VERSION.to_le_bytes());
 
-        append_u64(
-            &mut bytes,
-            self.nodes.len() as u64,
-        );
+        append_u64(&mut bytes, self.nodes.len() as u64);
 
         for node in &self.nodes {
-            append_u64(
-                &mut bytes,
-                node.index() as u64,
-            );
+            append_u64(&mut bytes, node.index() as u64);
         }
 
-        append_u64(
-            &mut bytes,
-            self.edges.len() as u64,
-        );
+        append_u64(&mut bytes, self.edges.len() as u64);
 
         for edge in &self.edges {
-            append_u64(
-                &mut bytes,
-                edge.source.index() as u64,
-            );
+            append_u64(&mut bytes, edge.source.index() as u64);
 
-            append_u64(
-                &mut bytes,
-                edge.target.index() as u64,
-            );
+            append_u64(&mut bytes, edge.target.index() as u64);
 
             bytes.push(match edge.connectivity {
                 Connectivity::Bidirectional => 0,
@@ -1768,84 +1650,56 @@ impl Topology {
     // Internal helpers
     // =========================================================================
 
-    fn require_node(
-        &self,
-        node: PhysicalQubitId,
-    ) -> Result<(), TopologyError> {
+    fn require_node(&self, node: PhysicalQubitId) -> Result<(), TopologyError> {
         if self.nodes.contains(&node) {
             Ok(())
         } else {
-            Err(TopologyError::UnknownResource {
-                resource: node,
-            })
+            Err(TopologyError::UnknownResource { resource: node })
         }
     }
 
-    fn index_edge(
-        &mut self,
-        edge: TopologyEdge,
-    ) {
+    fn index_edge(&mut self, edge: TopologyEdge) {
         match edge.connectivity {
             Connectivity::Directed => {
-                if let Some(outgoing) =
-                    self.outgoing.get_mut(&edge.source)
-                {
+                if let Some(outgoing) = self.outgoing.get_mut(&edge.source) {
                     outgoing.insert(edge.target);
                 }
 
-                if let Some(incoming) =
-                    self.incoming.get_mut(&edge.target)
-                {
+                if let Some(incoming) = self.incoming.get_mut(&edge.target) {
                     incoming.insert(edge.source);
                 }
 
-                if let Some(adjacency) =
-                    self.undirected.get_mut(&edge.source)
-                {
+                if let Some(adjacency) = self.undirected.get_mut(&edge.source) {
                     adjacency.insert(edge.target);
                 }
 
-                if let Some(adjacency) =
-                    self.undirected.get_mut(&edge.target)
-                {
+                if let Some(adjacency) = self.undirected.get_mut(&edge.target) {
                     adjacency.insert(edge.source);
                 }
             }
 
             Connectivity::Bidirectional => {
-                if let Some(outgoing) =
-                    self.outgoing.get_mut(&edge.source)
-                {
+                if let Some(outgoing) = self.outgoing.get_mut(&edge.source) {
                     outgoing.insert(edge.target);
                 }
 
-                if let Some(outgoing) =
-                    self.outgoing.get_mut(&edge.target)
-                {
+                if let Some(outgoing) = self.outgoing.get_mut(&edge.target) {
                     outgoing.insert(edge.source);
                 }
 
-                if let Some(incoming) =
-                    self.incoming.get_mut(&edge.source)
-                {
+                if let Some(incoming) = self.incoming.get_mut(&edge.source) {
                     incoming.insert(edge.target);
                 }
 
-                if let Some(incoming) =
-                    self.incoming.get_mut(&edge.target)
-                {
+                if let Some(incoming) = self.incoming.get_mut(&edge.target) {
                     incoming.insert(edge.source);
                 }
 
-                if let Some(adjacency) =
-                    self.undirected.get_mut(&edge.source)
-                {
+                if let Some(adjacency) = self.undirected.get_mut(&edge.source) {
                     adjacency.insert(edge.target);
                 }
 
-                if let Some(adjacency) =
-                    self.undirected.get_mut(&edge.target)
-                {
+                if let Some(adjacency) = self.undirected.get_mut(&edge.target) {
                     adjacency.insert(edge.source);
                 }
             }
@@ -1874,10 +1728,7 @@ impl Topology {
         &self,
         source: PhysicalQubitId,
         mode: PathMode,
-    ) -> Result<
-        BTreeMap<PhysicalQubitId, usize>,
-        TopologyError,
-    > {
+    ) -> Result<BTreeMap<PhysicalQubitId, usize>, TopologyError> {
         self.require_node(source)?;
 
         let mut distances = BTreeMap::new();
@@ -1887,8 +1738,7 @@ impl Topology {
         queue.push_back(source);
 
         while let Some(current) = queue.pop_front() {
-            let current_distance =
-                distances.get(&current).copied().unwrap_or(0);
+            let current_distance = distances.get(&current).copied().unwrap_or(0);
 
             let neighbours = match mode {
                 PathMode::Directed => self.outgoing.get(&current),
@@ -1907,11 +1757,9 @@ impl Topology {
                 let distance =
                     current_distance
                         .checked_add(1)
-                        .ok_or(
-                            TopologyError::NumericOverflow {
-                                operation: "bfs distance",
-                            },
-                        )?;
+                        .ok_or(TopologyError::NumericOverflow {
+                            operation: "bfs distance",
+                        })?;
 
                 distances.insert(next, distance);
                 queue.push_back(next);
@@ -1967,33 +1815,22 @@ fn reconstruct_path(
 
 /// Inserts an edge into independently constructed adjacency maps.
 fn index_edge_into(
-    outgoing: &mut BTreeMap<
-        PhysicalQubitId,
-        BTreeSet<PhysicalQubitId>,
-    >,
-    incoming: &mut BTreeMap<
-        PhysicalQubitId,
-        BTreeSet<PhysicalQubitId>,
-    >,
-    undirected: &mut BTreeMap<
-        PhysicalQubitId,
-        BTreeSet<PhysicalQubitId>,
-    >,
+    outgoing: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
+    incoming: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
+    undirected: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
     edge: &TopologyEdge,
 ) -> Result<(), TopologyError> {
-    let source_outgoing =
-        outgoing
-            .get_mut(&edge.source)
-            .ok_or(TopologyError::UnknownResource {
-                resource: edge.source,
-            })?;
+    let source_outgoing = outgoing
+        .get_mut(&edge.source)
+        .ok_or(TopologyError::UnknownResource {
+            resource: edge.source,
+        })?;
 
-    let target_incoming =
-        incoming
-            .get_mut(&edge.target)
-            .ok_or(TopologyError::UnknownResource {
-                resource: edge.target,
-            })?;
+    let target_incoming = incoming
+        .get_mut(&edge.target)
+        .ok_or(TopologyError::UnknownResource {
+            resource: edge.target,
+        })?;
 
     let source_undirected =
         undirected
@@ -2043,19 +1880,13 @@ fn index_edge_into(
 }
 
 /// Appends a length-prefixed UTF-8 string to canonical bytes.
-fn append_len_prefixed_str(
-    output: &mut Vec<u8>,
-    value: &str,
-) {
+fn append_len_prefixed_str(output: &mut Vec<u8>, value: &str) {
     append_u64(output, value.len() as u64);
     output.extend_from_slice(value.as_bytes());
 }
 
 /// Appends a little-endian u64.
-fn append_u64(
-    output: &mut Vec<u8>,
-    value: u64,
-) {
+fn append_u64(output: &mut Vec<u8>, value: u64) {
     output.extend_from_slice(&value.to_le_bytes());
 }
 
@@ -2083,8 +1914,7 @@ mod tests {
 
     #[test]
     fn nodes_are_deterministic() {
-        let topology =
-            Topology::from_nodes([q(7), q(1), q(4)]).unwrap();
+        let topology = Topology::from_nodes([q(7), q(1), q(4)]).unwrap();
 
         let nodes: Vec<_> = topology.nodes().collect();
 
@@ -2093,40 +1923,27 @@ mod tests {
 
     #[test]
     fn bidirectional_edge_is_canonicalized() {
-        let edge = TopologyEdge::bidirectional(q(5), q(2))
-            .unwrap();
+        let edge = TopologyEdge::bidirectional(q(5), q(2)).unwrap();
 
         assert_eq!(edge.source, q(2));
         assert_eq!(edge.target, q(5));
-        assert_eq!(
-            edge.connectivity,
-            Connectivity::Bidirectional
-        );
+        assert_eq!(edge.connectivity, Connectivity::Bidirectional);
     }
 
     #[test]
     fn directed_edges_preserve_direction() {
-        let edge =
-            TopologyEdge::directed(q(5), q(2)).unwrap();
+        let edge = TopologyEdge::directed(q(5), q(2)).unwrap();
 
         assert_eq!(edge.source, q(5));
         assert_eq!(edge.target, q(2));
-        assert_eq!(
-            edge.connectivity,
-            Connectivity::Directed
-        );
+        assert_eq!(edge.connectivity, Connectivity::Directed);
     }
 
     #[test]
     fn topology_requires_existing_nodes() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
-        let result =
-            topology.add_edge(
-                TopologyEdge::bidirectional(q(0), q(2))
-                    .unwrap(),
-            );
+        let result = topology.add_edge(TopologyEdge::bidirectional(q(0), q(2)).unwrap());
 
         assert!(matches!(
             result,
@@ -2138,8 +1955,7 @@ mod tests {
 
     #[test]
     fn self_coupling_is_rejected() {
-        let result =
-            TopologyEdge::bidirectional(q(1), q(1));
+        let result = TopologyEdge::bidirectional(q(1), q(1));
 
         assert!(matches!(
             result,
@@ -2150,119 +1966,62 @@ mod tests {
 
     #[test]
     fn bidirectional_adjacency_is_two_way() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::bidirectional(q(0), q(1)).unwrap())
             .unwrap();
 
-        assert!(topology.permits(
-            q(0),
-            q(1),
-            PathMode::Directed
-        ));
+        assert!(topology.permits(q(0), q(1), PathMode::Directed));
 
-        assert!(topology.permits(
-            q(1),
-            q(0),
-            PathMode::Directed
-        ));
+        assert!(topology.permits(q(1), q(0), PathMode::Directed));
 
-        assert_eq!(
-            topology.neighbors(q(0)).unwrap(),
-            vec![q(1)]
-        );
+        assert_eq!(topology.neighbors(q(0)).unwrap(), vec![q(1)]);
 
-        assert_eq!(
-            topology.neighbors(q(1)).unwrap(),
-            vec![q(0)]
-        );
+        assert_eq!(topology.neighbors(q(1)).unwrap(), vec![q(0)]);
     }
 
     #[test]
     fn directed_adjacency_respects_direction() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(0), q(1))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(0), q(1)).unwrap())
             .unwrap();
 
-        assert!(topology.permits(
-            q(0),
-            q(1),
-            PathMode::Directed
-        ));
+        assert!(topology.permits(q(0), q(1), PathMode::Directed));
 
-        assert!(!topology.permits(
-            q(1),
-            q(0),
-            PathMode::Directed
-        ));
+        assert!(!topology.permits(q(1), q(0), PathMode::Directed));
 
-        assert!(topology.permits(
-            q(1),
-            q(0),
-            PathMode::Undirected
-        ));
+        assert!(topology.permits(q(1), q(0), PathMode::Undirected));
     }
 
     #[test]
     fn opposite_directed_edges_can_coexist() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(0), q(1))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(0), q(1)).unwrap())
             .unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(1), q(0))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(1), q(0)).unwrap())
             .unwrap();
 
         assert_eq!(topology.edge_count(), 2);
-        assert!(topology.permits(
-            q(0),
-            q(1),
-            PathMode::Directed
-        ));
-        assert!(topology.permits(
-            q(1),
-            q(0),
-            PathMode::Directed
-        ));
+        assert!(topology.permits(q(0), q(1), PathMode::Directed));
+        assert!(topology.permits(q(1), q(0), PathMode::Directed));
     }
 
     #[test]
     fn conflicting_bidirectional_and_directed_edges_are_rejected() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(0), q(1))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(0), q(1)).unwrap())
             .unwrap();
 
-        let result =
-            topology.add_edge(
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-            );
+        let result = topology.add_edge(TopologyEdge::bidirectional(q(0), q(1)).unwrap());
 
         assert!(matches!(
             result,
@@ -2275,43 +2034,27 @@ mod tests {
         let topology = Topology::from_parts(
             [q(0), q(1), q(2), q(3)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(3))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(0), q(2))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(2), q(3))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(3)).unwrap(),
+                TopologyEdge::bidirectional(q(0), q(2)).unwrap(),
+                TopologyEdge::bidirectional(q(2), q(3)).unwrap(),
             ],
         )
         .unwrap();
 
         let path = topology
-            .shortest_path(
-                q(0),
-                q(3),
-                PathMode::Undirected,
-            )
+            .shortest_path(q(0), q(3), PathMode::Undirected)
             .unwrap();
 
         // Ordered adjacency makes q1 win the tie deterministically.
-        assert_eq!(
-            path,
-            vec![q(0), q(1), q(3)]
-        );
+        assert_eq!(path, vec![q(0), q(1), q(3)]);
     }
 
     #[test]
     fn disconnected_topology_has_no_path() {
-        let topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
-        let result = topology.shortest_path(
-            q(0),
-            q(1),
-            PathMode::Undirected,
-        );
+        let result = topology.shortest_path(q(0), q(1), PathMode::Undirected);
 
         assert!(matches!(
             result,
@@ -2328,20 +2071,15 @@ mod tests {
         let topology = Topology::from_parts(
             [q(0), q(1), q(2), q(3)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(2), q(3))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(2), q(3)).unwrap(),
             ],
         )
         .unwrap();
 
         assert_eq!(
             topology.components(),
-            vec![
-                vec![q(0), q(1)],
-                vec![q(2), q(3)]
-            ]
+            vec![vec![q(0), q(1)], vec![q(2), q(3)]]
         );
 
         assert_eq!(topology.connected_components(), 2);
@@ -2353,10 +2091,8 @@ mod tests {
         let mut topology = Topology::from_parts(
             [q(0), q(1), q(2)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(2))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(2)).unwrap(),
             ],
         )
         .unwrap();
@@ -2375,10 +2111,8 @@ mod tests {
         let topology = Topology::from_parts(
             [q(0), q(1), q(2)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(2))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(2)).unwrap(),
             ],
         )
         .unwrap();
@@ -2397,10 +2131,8 @@ mod tests {
         let first = Topology::from_parts(
             [q(0), q(1), q(2)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::directed(q(1), q(2))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::directed(q(1), q(2)).unwrap(),
             ],
         )
         .unwrap();
@@ -2408,48 +2140,30 @@ mod tests {
         let second = Topology::from_parts(
             [q(2), q(0), q(1)],
             [
-                TopologyEdge::directed(q(1), q(2))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(0))
-                    .unwrap(),
+                TopologyEdge::directed(q(1), q(2)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(0)).unwrap(),
             ],
         )
         .unwrap();
 
-        assert_eq!(
-            first.canonical_bytes(),
-            second.canonical_bytes()
-        );
+        assert_eq!(first.canonical_bytes(), second.canonical_bytes());
 
-        assert_eq!(
-            first.semantic_fingerprint(),
-            second.semantic_fingerprint()
-        );
+        assert_eq!(first.semantic_fingerprint(), second.semantic_fingerprint());
     }
 
     #[test]
     fn removing_connection_removes_both_directed_edges() {
-        let mut topology =
-            Topology::from_nodes([q(0), q(1)]).unwrap();
+        let mut topology = Topology::from_nodes([q(0), q(1)]).unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(0), q(1))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(0), q(1)).unwrap())
             .unwrap();
 
         topology
-            .add_edge(
-                TopologyEdge::directed(q(1), q(0))
-                    .unwrap(),
-            )
+            .add_edge(TopologyEdge::directed(q(1), q(0)).unwrap())
             .unwrap();
 
-        assert_eq!(
-            topology.remove_connection(q(0), q(1)),
-            2
-        );
+        assert_eq!(topology.remove_connection(q(0), q(1)), 2);
 
         assert_eq!(topology.edge_count(), 0);
         assert!(!topology.connected(q(0), q(1)));
@@ -2457,13 +2171,9 @@ mod tests {
 
     #[test]
     fn range_constructor_is_half_open() {
-        let topology =
-            Topology::from_range(2, 5).unwrap();
+        let topology = Topology::from_range(2, 5).unwrap();
 
-        assert_eq!(
-            topology.nodes().collect::<Vec<_>>(),
-            vec![q(2), q(3), q(4)]
-        );
+        assert_eq!(topology.nodes().collect::<Vec<_>>(), vec![q(2), q(3), q(4)]);
     }
 
     #[test]
@@ -2471,10 +2181,8 @@ mod tests {
         let topology = Topology::from_parts(
             [q(0), q(1), q(2)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(2))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(2)).unwrap(),
             ],
         )
         .unwrap();
@@ -2487,16 +2195,13 @@ mod tests {
         let topology = Topology::from_parts(
             [q(0), q(1), q(2)],
             [
-                TopologyEdge::bidirectional(q(0), q(1))
-                    .unwrap(),
-                TopologyEdge::bidirectional(q(1), q(2))
-                    .unwrap(),
+                TopologyEdge::bidirectional(q(0), q(1)).unwrap(),
+                TopologyEdge::bidirectional(q(1), q(2)).unwrap(),
             ],
         )
         .unwrap();
 
-        let average =
-            topology.average_shortest_path().unwrap();
+        let average = topology.average_shortest_path().unwrap();
 
         assert_eq!(average, Some(4.0 / 3.0));
     }
@@ -2509,15 +2214,10 @@ mod tests {
         )
         .unwrap();
 
-        let second = Topology::from_parts(
-            [q(0), q(1)],
-            [TopologyEdge::directed(q(0), q(1)).unwrap()],
-        )
-        .unwrap();
+        let second =
+            Topology::from_parts([q(0), q(1)], [TopologyEdge::directed(q(0), q(1)).unwrap()])
+                .unwrap();
 
-        assert_ne!(
-            first.semantic_fingerprint(),
-            second.semantic_fingerprint()
-        );
+        assert_ne!(first.semantic_fingerprint(), second.semantic_fingerprint());
     }
 }

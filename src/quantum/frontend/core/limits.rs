@@ -84,16 +84,16 @@ pub const DEFAULT_MAX_TOKENS: u64 = 1_000_000;
 pub const DEFAULT_MAX_IDENTIFIER_LENGTH: u64 = 4 * 1024;
 
 /// Maximum string literal length in bytes.
-pub const DEFAULT_MAX_STRING_LENGTH: u64 = 1 * 1024 * 1024;
+pub const DEFAULT_MAX_STRING_LENGTH: u64 = 1024 * 1024;
 
 /// Maximum numeric literal length before numeric conversion.
 pub const DEFAULT_MAX_NUMERIC_LITERAL_LENGTH: u64 = 4 * 1024;
 
 /// Maximum comment length in bytes.
-pub const DEFAULT_MAX_COMMENT_LENGTH: u64 = 1 * 1024 * 1024;
+pub const DEFAULT_MAX_COMMENT_LENGTH: u64 = 1024 * 1024;
 
 /// Maximum annotation length in bytes.
-pub const DEFAULT_MAX_ANNOTATION_LENGTH: u64 = 1 * 1024 * 1024;
+pub const DEFAULT_MAX_ANNOTATION_LENGTH: u64 = 1024 * 1024;
 
 /// Maximum AST node count.
 pub const DEFAULT_MAX_AST_NODES: u64 = 2_000_000;
@@ -362,6 +362,10 @@ impl std::error::Error for FrontendLimitConfigError {}
 
 /// Immutable, format-independent resource policy for frontend processing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct FrontendLimits {
     max_source_bytes: u64,
     max_total_source_bytes: u64,
@@ -465,7 +469,7 @@ impl FrontendLimits {
     #[must_use]
     pub const fn strict() -> Self {
         Self {
-            max_source_bytes: 1 * 1024 * 1024,
+            max_source_bytes: 1024 * 1024,
             max_total_source_bytes: 4 * 1024 * 1024,
             max_source_files: 64,
 
@@ -558,6 +562,10 @@ impl FrontendLimits {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitConfigError`] in these cases: a required positive limit was configured as zero; aggregate source capacity is smaller than one source; expression depth cannot exceed the general nesting depth.
     pub const fn validate(self) -> Result<(), FrontendLimitConfigError> {
         macro_rules! non_zero {
             ($value:expr, $name:literal) => {
@@ -642,263 +650,331 @@ impl FrontendLimits {
         FrontendLimitsBuilder::new()
     }
 
+    #[must_use]
     pub const fn max_source_bytes(&self) -> u64 {
         self.max_source_bytes
     }
 
+    #[must_use]
     pub const fn max_total_source_bytes(&self) -> u64 {
         self.max_total_source_bytes
     }
 
+    #[must_use]
     pub const fn max_source_files(&self) -> u64 {
         self.max_source_files
     }
 
+    #[must_use]
     pub const fn max_tokens(&self) -> u64 {
         self.max_tokens
     }
 
+    #[must_use]
     pub const fn max_identifier_length(&self) -> u64 {
         self.max_identifier_length
     }
 
+    #[must_use]
     pub const fn max_string_length(&self) -> u64 {
         self.max_string_length
     }
 
+    #[must_use]
     pub const fn max_numeric_literal_length(&self) -> u64 {
         self.max_numeric_literal_length
     }
 
+    #[must_use]
     pub const fn max_comment_length(&self) -> u64 {
         self.max_comment_length
     }
 
+    #[must_use]
     pub const fn max_annotation_length(&self) -> u64 {
         self.max_annotation_length
     }
 
+    #[must_use]
     pub const fn max_ast_nodes(&self) -> u64 {
         self.max_ast_nodes
     }
 
+    #[must_use]
     pub const fn max_nesting_depth(&self) -> u64 {
         self.max_nesting_depth
     }
 
+    #[must_use]
     pub const fn max_expression_depth(&self) -> u64 {
         self.max_expression_depth
     }
 
+    #[must_use]
     pub const fn max_expression_nodes(&self) -> u64 {
         self.max_expression_nodes
     }
 
+    #[must_use]
     pub const fn max_diagnostics(&self) -> u64 {
         self.max_diagnostics
     }
 
+    #[must_use]
     pub const fn max_diagnostic_children(&self) -> u64 {
         self.max_diagnostic_children
     }
 
+    #[must_use]
     pub const fn max_diagnostic_snippet_length(&self) -> u64 {
         self.max_diagnostic_snippet_length
     }
 
+    #[must_use]
     pub const fn max_include_depth(&self) -> u64 {
         self.max_include_depth
     }
 
+    #[must_use]
     pub const fn max_include_edges(&self) -> u64 {
         self.max_include_edges
     }
 
+    #[must_use]
     pub const fn max_gate_definitions(&self) -> u64 {
         self.max_gate_definitions
     }
 
+    #[must_use]
     pub const fn max_gate_operations(&self) -> u64 {
         self.max_gate_operations
     }
 
+    #[must_use]
     pub const fn max_register_size(&self) -> u64 {
         self.max_register_size
     }
 
+    #[must_use]
     pub const fn max_array_elements(&self) -> u64 {
         self.max_array_elements
     }
 
+    #[must_use]
     pub const fn max_symbols(&self) -> u64 {
         self.max_symbols
     }
 
+    #[must_use]
     pub const fn max_parameters(&self) -> u64 {
         self.max_parameters
     }
 
+    #[must_use]
     pub const fn max_operands(&self) -> u64 {
         self.max_operands
     }
 
+    #[must_use]
     pub const fn max_statements_per_block(&self) -> u64 {
         self.max_statements_per_block
     }
 
+    #[must_use]
     pub const fn max_statements(&self) -> u64 {
         self.max_statements
     }
 
+    #[must_use]
     pub const fn max_annotations_per_item(&self) -> u64 {
         self.max_annotations_per_item
     }
 
+    #[must_use]
     pub const fn max_operations(&self) -> u64 {
         self.max_operations
     }
 
+    #[must_use]
     pub const fn max_recursion_depth(&self) -> u64 {
         self.max_recursion_depth
     }
 
+    #[must_use]
     pub const fn max_output_bytes(&self) -> u64 {
         self.max_output_bytes
     }
 
+    #[must_use]
     pub const fn max_total_work(&self) -> u64 {
         self.max_total_work
     }
 
+    #[must_use]
     pub const fn allows_source_bytes(&self, value: u64) -> bool {
         value <= self.max_source_bytes
     }
 
+    #[must_use]
     pub const fn allows_total_source_bytes(&self, value: u64) -> bool {
         value <= self.max_total_source_bytes
     }
 
+    #[must_use]
     pub const fn allows_source_files(&self, value: u64) -> bool {
         value <= self.max_source_files
     }
 
+    #[must_use]
     pub const fn allows_tokens(&self, value: u64) -> bool {
         value <= self.max_tokens
     }
 
+    #[must_use]
     pub const fn allows_identifier_length(&self, value: u64) -> bool {
         value <= self.max_identifier_length
     }
 
+    #[must_use]
     pub const fn allows_string_length(&self, value: u64) -> bool {
         value <= self.max_string_length
     }
 
+    #[must_use]
     pub const fn allows_numeric_literal_length(&self, value: u64) -> bool {
         value <= self.max_numeric_literal_length
     }
 
+    #[must_use]
     pub const fn allows_comment_length(&self, value: u64) -> bool {
         value <= self.max_comment_length
     }
 
+    #[must_use]
     pub const fn allows_annotation_length(&self, value: u64) -> bool {
         value <= self.max_annotation_length
     }
 
+    #[must_use]
     pub const fn allows_ast_nodes(&self, value: u64) -> bool {
         value <= self.max_ast_nodes
     }
 
+    #[must_use]
     pub const fn allows_nesting_depth(&self, value: u64) -> bool {
         value <= self.max_nesting_depth
     }
 
+    #[must_use]
     pub const fn allows_expression_depth(&self, value: u64) -> bool {
         value <= self.max_expression_depth
     }
 
+    #[must_use]
     pub const fn allows_expression_nodes(&self, value: u64) -> bool {
         value <= self.max_expression_nodes
     }
 
+    #[must_use]
     pub const fn allows_diagnostics(&self, value: u64) -> bool {
         value <= self.max_diagnostics
     }
 
+    #[must_use]
     pub const fn allows_diagnostic_children(&self, value: u64) -> bool {
         value <= self.max_diagnostic_children
     }
 
+    #[must_use]
     pub const fn allows_diagnostic_snippet_length(&self, value: u64) -> bool {
         value <= self.max_diagnostic_snippet_length
     }
 
+    #[must_use]
     pub const fn allows_include_depth(&self, value: u64) -> bool {
         value <= self.max_include_depth
     }
 
+    #[must_use]
     pub const fn allows_include_edges(&self, value: u64) -> bool {
         value <= self.max_include_edges
     }
 
+    #[must_use]
     pub const fn allows_gate_definitions(&self, value: u64) -> bool {
         value <= self.max_gate_definitions
     }
 
+    #[must_use]
     pub const fn allows_gate_operations(&self, value: u64) -> bool {
         value <= self.max_gate_operations
     }
 
+    #[must_use]
     pub const fn allows_register_size(&self, value: u64) -> bool {
         value <= self.max_register_size
     }
 
+    #[must_use]
     pub const fn allows_array_elements(&self, value: u64) -> bool {
         value <= self.max_array_elements
     }
 
+    #[must_use]
     pub const fn allows_symbols(&self, value: u64) -> bool {
         value <= self.max_symbols
     }
 
+    #[must_use]
     pub const fn allows_parameters(&self, value: u64) -> bool {
         value <= self.max_parameters
     }
 
+    #[must_use]
     pub const fn allows_operands(&self, value: u64) -> bool {
         value <= self.max_operands
     }
 
+    #[must_use]
     pub const fn allows_statements_per_block(&self, value: u64) -> bool {
         value <= self.max_statements_per_block
     }
 
+    #[must_use]
     pub const fn allows_statements(&self, value: u64) -> bool {
         value <= self.max_statements
     }
 
+    #[must_use]
     pub const fn allows_annotations_per_item(&self, value: u64) -> bool {
         value <= self.max_annotations_per_item
     }
 
+    #[must_use]
     pub const fn allows_operations(&self, value: u64) -> bool {
         value <= self.max_operations
     }
 
+    #[must_use]
     pub const fn allows_recursion_depth(&self, value: u64) -> bool {
         value <= self.max_recursion_depth
     }
 
+    #[must_use]
     pub const fn allows_output_bytes(&self, value: u64) -> bool {
         value <= self.max_output_bytes
     }
 
+    #[must_use]
     pub const fn allows_total_work(&self, value: u64) -> bool {
         value <= self.max_total_work
     }
 
-    fn check(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check(
         &self,
         kind: FrontendLimitKind,
         value: u64,
@@ -911,11 +987,17 @@ impl FrontendLimits {
         }
     }
 
-    pub fn check_source_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_source_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::SourceBytes, value, self.max_source_bytes)
     }
 
-    pub fn check_total_source_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_total_source_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::TotalSourceBytes,
             value,
@@ -923,15 +1005,24 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_source_files(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_source_files(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::SourceFiles, value, self.max_source_files)
     }
 
-    pub fn check_tokens(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_tokens(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Tokens, value, self.max_tokens)
     }
 
-    pub fn check_identifier_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_identifier_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::IdentifierLength,
             value,
@@ -939,7 +1030,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_string_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_string_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::StringLength,
             value,
@@ -947,7 +1041,13 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_numeric_literal_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_numeric_literal_length(
+        &self,
+        value: u64,
+    ) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::NumericLiteralLength,
             value,
@@ -955,7 +1055,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_comment_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_comment_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::CommentLength,
             value,
@@ -963,7 +1066,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_annotation_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_annotation_length(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::AnnotationLength,
             value,
@@ -971,11 +1077,17 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_ast_nodes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_ast_nodes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::AstNodes, value, self.max_ast_nodes)
     }
 
-    pub fn check_nesting_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_nesting_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::NestingDepth,
             value,
@@ -983,7 +1095,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_expression_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_expression_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::ExpressionDepth,
             value,
@@ -991,7 +1106,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_expression_nodes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_expression_nodes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::ExpressionNodes,
             value,
@@ -999,11 +1117,20 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_diagnostics(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_diagnostics(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Diagnostics, value, self.max_diagnostics)
     }
 
-    pub fn check_diagnostic_children(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_diagnostic_children(
+        &self,
+        value: u64,
+    ) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::DiagnosticChildren,
             value,
@@ -1011,7 +1138,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_diagnostic_snippet_length(
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_diagnostic_snippet_length(
         &self,
         value: u64,
     ) -> Result<(), FrontendLimitViolation> {
@@ -1022,7 +1152,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_include_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_include_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::IncludeDepth,
             value,
@@ -1030,7 +1163,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_include_edges(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_include_edges(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::IncludeEdges,
             value,
@@ -1038,7 +1174,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_gate_definitions(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_gate_definitions(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::GateDefinitions,
             value,
@@ -1046,7 +1185,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_gate_operations(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_gate_operations(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::GateOperations,
             value,
@@ -1054,7 +1196,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_register_size(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_register_size(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::RegisterSize,
             value,
@@ -1062,7 +1207,10 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_array_elements(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_array_elements(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::ArrayElements,
             value,
@@ -1070,19 +1218,34 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_symbols(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_symbols(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Symbols, value, self.max_symbols)
     }
 
-    pub fn check_parameters(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_parameters(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Parameters, value, self.max_parameters)
     }
 
-    pub fn check_operands(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_operands(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Operands, value, self.max_operands)
     }
 
-    pub fn check_statements_per_block(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_statements_per_block(
+        &self,
+        value: u64,
+    ) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::StatementsPerBlock,
             value,
@@ -1090,11 +1253,20 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_statements(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_statements(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Statements, value, self.max_statements)
     }
 
-    pub fn check_annotations_per_item(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_annotations_per_item(
+        &self,
+        value: u64,
+    ) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::AnnotationsPerItem,
             value,
@@ -1102,11 +1274,17 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_operations(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_operations(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::Operations, value, self.max_operations)
     }
 
-    pub fn check_recursion_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_recursion_depth(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(
             FrontendLimitKind::RecursionDepth,
             value,
@@ -1114,11 +1292,17 @@ impl FrontendLimits {
         )
     }
 
-    pub fn check_output_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_output_bytes(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::OutputBytes, value, self.max_output_bytes)
     }
 
-    pub fn check_total_work(&self, value: u64) -> Result<(), FrontendLimitViolation> {
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when the check fails.
+    pub const fn check_total_work(&self, value: u64) -> Result<(), FrontendLimitViolation> {
         self.check(FrontendLimitKind::TotalWork, value, self.max_total_work)
     }
 }
@@ -1340,6 +1524,10 @@ impl FrontendLimitsBuilder {
     }
 
     /// Finishes construction and validates all cross-field invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitConfigError`] when the built value is invalid.
     pub const fn build(self) -> Result<FrontendLimits, FrontendLimitConfigError> {
         match self.limits.validate() {
             Ok(()) => Ok(self.limits),
@@ -1420,6 +1608,10 @@ impl FrontendBudget {
     /// Charges one source file atomically.
     ///
     /// Failure does not partially mutate the budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_source_bytes`, `check_total_source_bytes` or `check_source_files` fails.
     pub fn try_add_source(&mut self, bytes: u64) -> Result<(), FrontendLimitViolation> {
         let new_total = self.total_source_bytes.checked_add(bytes).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1448,6 +1640,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_tokens` fails.
     pub fn try_add_tokens(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.tokens.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(FrontendLimitKind::Tokens, u64::MAX, self.limits.max_tokens)
@@ -1459,6 +1654,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_ast_nodes` fails.
     pub fn try_add_ast_nodes(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.ast_nodes.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1474,6 +1672,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_expression_nodes` fails.
     pub fn try_add_expression_nodes(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.expression_nodes.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1489,6 +1690,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_diagnostics` fails.
     pub fn try_add_diagnostics(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.diagnostics.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1504,6 +1708,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_diagnostic_children` fails.
     pub fn try_add_diagnostic_children(
         &mut self,
         count: u64,
@@ -1522,6 +1729,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_include_edges` fails.
     pub fn try_add_include_edge(&mut self) -> Result<(), FrontendLimitViolation> {
         let next = self.include_edges.checked_add(1).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1537,6 +1747,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_gate_definitions` fails.
     pub fn try_add_gate_definitions(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.gate_definitions.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1552,6 +1765,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_gate_operations` fails.
     pub fn try_add_gate_operations(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.gate_operations.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1567,6 +1783,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_symbols` fails.
     pub fn try_add_symbols(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.symbols.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1582,6 +1801,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_statements` fails.
     pub fn try_add_statements(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.statements.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1597,6 +1819,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_operations` fails.
     pub fn try_add_operations(&mut self, count: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.operations.checked_add(count).ok_or_else(|| {
             FrontendLimitViolation::new(
@@ -1612,6 +1837,9 @@ impl FrontendBudget {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`FrontendLimitViolation`] when `check_total_work` fails.
     pub fn try_add_work(&mut self, units: u64) -> Result<(), FrontendLimitViolation> {
         let next = self.total_work.checked_add(units).ok_or_else(|| {
             FrontendLimitViolation::new(

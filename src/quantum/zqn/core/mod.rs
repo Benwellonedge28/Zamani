@@ -1167,10 +1167,14 @@
 /// This module owns `ZqnError` and `ZqnResult<T>`.
 pub mod error;
 
+/// Structured ZQN error codes and diagnostics.
+pub mod errors;
+
 /// Stable identifiers for ZQN-owned semantic objects.
 ///
 /// This module must consume, rather than redefine, canonical quantum resource
 /// identities from `crate::quantum::ir::qubit`.
+#[cfg(feature = "full")]
 pub mod ids;
 
 /// Backend-independent ZQN metadata and annotations.
@@ -1179,16 +1183,20 @@ pub mod ids;
 pub mod metadata;
 
 /// ZQN semantic/schema/serialization compatibility versioning.
+#[cfg(feature = "full")]
 pub mod version;
 
 /// Explicit execution and construction context shared by ZQN APIs.
+#[cfg(feature = "full")]
 pub mod context;
 
 /// Provider-neutral ZQN capability vocabulary.
 pub mod capabilities;
 
 /// Explicit resource, numerical, execution, and security policy limits.
+#[cfg(feature = "full")]
 pub mod limits;
 
 /// Scientific and reproducibility provenance.
+#[cfg(feature = "full")]
 pub mod provenance;

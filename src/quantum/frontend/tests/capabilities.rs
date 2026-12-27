@@ -1465,7 +1465,7 @@ fn compatibility_predicates_form_a_consistent_matrix() {
 // =============================================================================
 
 #[test]
-fn_direct_compatibility_requires_capabilities_but_assumes_format_identity() {
+fn direct_compatibility_requires_capabilities_but_assumes_format_identity() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),

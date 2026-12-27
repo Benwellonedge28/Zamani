@@ -10,8 +10,10 @@
 //!
 //! It answers:
 //!
-//!     "Where can scheduled work be retimed to reduce resource idle time
-//!      without violating the constraints supplied by the caller?"
+//! ```text
+//! "Where can scheduled work be retimed to reduce resource idle time
+//!  without violating the constraints supplied by the caller?"
+//! ```
 //!
 //! This module deliberately separates:
 //!
@@ -25,19 +27,27 @@
 //!
 //! The canonical schedule remains owned by:
 //!
-//!     crate::quantum::ir::scheduling
+//! ```text
+//! crate::quantum::ir::scheduling
+//! ```
 //!
 //! The canonical qubit identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! The scheduler remains responsible for deciding:
 //!
-//!     WHEN
+//! ```text
+//! WHEN
+//! ```
 //!
 //! Routing remains responsible for:
 //!
-//!     WHERE
+//! ```text
+//! WHERE
+//! ```
 //!
 //! This module only optimizes already scheduled work subject to explicit
 //! retiming bounds.
@@ -125,7 +135,9 @@
 //!
 //! Therefore this module produces a pure optimization artifact:
 //!
-//!     RetimingCandidate
+//! ```text
+//! RetimingCandidate
+//! ```
 //!
 //! A planner can evaluate that candidate against the complete scheduling
 //! context before committing it.
@@ -175,18 +187,24 @@
 //!
 //! Resource intervals use half-open semantics:
 //!
-//!     [start, end)
+//! ```text
+//! [start, end)
+//! ```
 //!
 //! Two adjacent intervals:
 //!
-//!     [0, 10)
-//!     [10, 20)
+//! ```text
+//! [0, 10)
+//! [10, 20)
+//! ```
 //!
 //! have no idle gap between them.
 //!
 //! For a finite optimization window:
 //!
-//!     [window_start, window_end)
+//! ```text
+//! [window_start, window_end)
+//! ```
 //!
 //! idle time for a resource is the complement of its occupied intervals inside
 //! that window.
@@ -204,8 +222,10 @@
 //!
 //! For example:
 //!
-//!     q0: [0, 10)        [30, 40)
-//!     q1: [0, 40)
+//! ```text
+//! q0: [0, 10)        [30, 40)
+//! q1: [0, 40)
+//! ```
 //!
 //! q0 contains a 20-unit idle interval while q1 remains continuously busy.
 //!
@@ -233,7 +253,9 @@
 //!
 //! A weight of:
 //!
-//!     1
+//! ```text
+//! 1
+//! ```
 //!
 //! means ordinary contribution.
 //!
@@ -292,12 +314,16 @@
 //!
 //! Let:
 //!
-//!     N = scheduled operations
-//!     R = resources referenced by those operations
+//! ```text
+//! N = scheduled operations
+//! R = resources referenced by those operations
+//! ```
 //!
 //! Idle interval analysis is:
 //!
-//!     O(N log N)
+//! ```text
+//! O(N log N)
+//! ```
 //!
 //! in the general case because resource-local intervals are sorted.
 //!

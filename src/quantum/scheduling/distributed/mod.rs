@@ -10,21 +10,29 @@
 //!
 //! This module answers:
 //!
-//!     "WHEN can distributed quantum work execute?"
+//! ```text
+//! "WHEN can distributed quantum work execute?"
+//! ```
 //!
 //! It does NOT redefine what distributed quantum computation means.
 //!
 //! Canonical distributed semantics remain owned by:
 //!
-//!     crate::quantum::ir::model::distributed
+//! ```text
+//! crate::quantum::ir::model::distributed
+//! ```
 //!
 //! Canonical logical/physical qubit identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Canonical scheduling identities and temporal values remain owned by:
 //!
-//!     crate::quantum::scheduling::types
+//! ```text
+//! crate::quantum::scheduling::types
+//! ```
 //!
 //! This module adds scheduling-specific concepts:
 //!
@@ -83,13 +91,17 @@
 //!
 //! Always use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Operation/resource identities likewise come from the canonical IR:
 //!
-//!     crate::quantum::ir::core::identity::OperationId
-//!     crate::quantum::ir::core::identity::ResourceId
+//! ```text
+//! crate::quantum::ir::core::identity::OperationId
+//! crate::quantum::ir::core::identity::ResourceId
+//! ```
 //!
 //! # Scalability
 //!
@@ -110,21 +122,29 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite machine-size ceiling is encoded here.
+//! ```text
+//! no artificial finite machine-size ceiling is encoded here.
+//! ```
 //!
 //! # Distributed scheduling principle
 //!
 //! Routing answers:
 //!
-//!     WHERE?
+//! ```text
+//! WHERE?
+//! ```
 //!
 //! Distributed scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! Routing may supply a path such as:
 //!
-//!     node A -> node B -> node C
+//! ```text
+//! node A -> node B -> node C
+//! ```
 //!
 //! Scheduling determines when each communication/resource reservation can
 //! occur while respecting:
@@ -191,19 +211,23 @@
 //!
 //! Its types may later be mechanically separated into:
 //!
-//!     node.rs
-//!     link.rs
-//!     communication.rs
-//!     network.rs
+//! ```text
+//! node.rs
+//! link.rs
+//! communication.rs
+//! network.rs
+//! ```
 //!
 //! without changing semantic ownership.
 //!
 //! The composition root can then become:
 //!
-//!     pub mod node;
-//!     pub mod link;
-//!     pub mod communication;
-//!     pub mod network;
+//! ```text
+//! pub mod node;
+//! pub mod link;
+//! pub mod communication;
+//! pub mod network;
+//! ```
 //!
 //! The current implementation does not require those files to exist.
 
@@ -213,9 +237,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+#[cfg(feature = "full")]
 use crate::quantum::ir::core::identity::{OperationId, ResourceId};
+#[cfg(feature = "full")]
 use crate::quantum::ir::model::distributed::{LinkId, NodeId};
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+#[cfg(feature = "full")]
 use crate::quantum::scheduling::types::{
     DependencyId, Duration, EpochId, ReservationId, ScheduleId, TimePoint,
 };
@@ -2069,6 +2096,22 @@ pub fn schedule(
 // ============================================================================
 // Tests
 // ============================================================================
+
+/// src/quantum/scheduling/distributed/communication.rs.
+#[cfg(feature = "full")]
+pub mod communication;
+
+/// `src/quantum/scheduling/distributed/link.rs`.
+#[cfg(feature = "full")]
+pub mod link;
+
+/// `src/quantum/scheduling/distributed/network.rs`.
+#[cfg(feature = "full")]
+pub mod network;
+
+/// Distributed quantum scheduling node model.
+#[cfg(feature = "full")]
+pub mod node;
 
 #[cfg(test)]
 mod tests {

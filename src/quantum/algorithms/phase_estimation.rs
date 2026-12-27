@@ -6,7 +6,9 @@
 //!
 //! Given a unitary operator U and an eigenstate |ψ> satisfying
 //!
-//!     U|ψ> = exp(2πiφ)|ψ>
+//! ```text
+//! U|ψ> = exp(2πiφ)|ψ>
+//! ```
 //!
 //! QPE estimates the phase φ ∈ [0, 1).
 //!
@@ -509,7 +511,9 @@ impl PhasePrecision {
     ///
     /// The number of qubits is the smallest n satisfying:
     ///
-    ///     2^-n <= target_precision
+    /// ```text
+    /// 2^-n <= target_precision
+    /// ```
     pub fn from_target(target_precision: f64) -> Result<Self> {
         validate_precision(target_precision)?;
 

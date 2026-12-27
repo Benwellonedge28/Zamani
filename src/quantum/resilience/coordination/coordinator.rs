@@ -8,21 +8,23 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani Quantum Program
-//!             |
-//!             v
-//!     Canonical Quantum IR
-//!             |
-//!             v
-//!     Quantum Execution / Resilience
-//!             |
-//!             v
-//!     +--------------------------+
-//!     | Distributed Coordinator  |
-//!     +--------------------------+
-//!        |       |       |      |
-//!        v       v       v      v
-//!     ownership lease distributed consensus
+//! ```text
+//! Zamani Quantum Program
+//!         |
+//!         v
+//! Canonical Quantum IR
+//!         |
+//!         v
+//! Quantum Execution / Resilience
+//!         |
+//!         v
+//! +--------------------------+
+//! | Distributed Coordinator  |
+//! +--------------------------+
+//!    |       |       |      |
+//!    v       v       v      v
+//! ownership lease distributed consensus
+//! ```
 //!
 //! This module coordinates those contracts. It does not implement:
 //!
@@ -90,8 +92,10 @@
 //! If a lower-level coordination implementation needs logical or physical
 //! qubit identity, it MUST use the canonical repository definitions:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This coordinator itself intentionally operates on opaque resource handles.
 //! Distributed coordination is not a quantum-IR concern.
@@ -100,19 +104,21 @@
 //! DEPENDENCY DIRECTION
 //! -----------------------------------------------------------------------------
 //!
-//!     quantum::ir
-//!          |
-//!          +-----------------------------+
-//!          |                             |
-//!          v                             v
-//!     resilience                  execution/runtime
-//!          |
-//!          v
-//!     coordination::coordinator
-//!          |
-//!     +----+---------+-------------+
-//!     |              |             |
-//!     v              v             v
+//! ```text
+//! quantum::ir
+//!      |
+//!      +-----------------------------+
+//!      |                             |
+//!      v                             v
+//! resilience                  execution/runtime
+//!      |
+//!      v
+//! coordination::coordinator
+//!      |
+//! +----+---------+-------------+
+//! |              |             |
+//! v              v             v
+//! ```
 //! ownership        lease       distributed
 //!                                  |
 //!                                  v
@@ -133,10 +139,12 @@
 //!
 //! In particular:
 //!
-//!     availability != correctness
-//!     execution completed != result correct
-//!     owner acquired != operation authorized
-//!     lease acquired != operation safe
+//! ```text
+//! availability != correctness
+//! execution completed != result correct
+//! owner acquired != operation authorized
+//! lease acquired != operation safe
+//! ```
 //!
 //! Semantic/result verification remains the responsibility of the resilience
 //! verification subsystem.
@@ -232,10 +240,12 @@
 //!
 //! Concrete algorithms should live in:
 //!
-//!     coordination/distributed.rs
-//!     coordination/lease.rs
-//!     coordination/ownership.rs
-//!     coordination/consensus.rs
+//! ```text
+//! coordination/distributed.rs
+//! coordination/lease.rs
+//! coordination/ownership.rs
+//! coordination/consensus.rs
+//! ```
 //!
 //! The coordinator therefore does not need to be rewritten when those
 //! implementations evolve.
@@ -1636,10 +1646,12 @@ pub trait RequiredLeaseError {
 ///
 /// This adapter is useful when the repository's future:
 ///
-///     ownership.rs
-///     lease.rs
-///     distributed.rs
-///     consensus.rs
+/// ```text
+/// ownership.rs
+/// lease.rs
+/// distributed.rs
+/// consensus.rs
+/// ```
 ///
 /// implementations are separate objects.
 ///

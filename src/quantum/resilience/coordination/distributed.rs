@@ -9,20 +9,22 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani Program
-//!          |
-//!          v
-//!     Canonical Quantum IR
-//!          |
-//!          v
-//!     Resilience
-//!          |
-//!          v
-//!     coordination::coordinator
-//!          |
-//!          v
-//!     coordination::distributed
-//!       /       |        \
+//! ```text
+//! Zamani Program
+//!      |
+//!      v
+//! Canonical Quantum IR
+//!      |
+//!      v
+//! Resilience
+//!      |
+//!      v
+//! coordination::coordinator
+//!      |
+//!      v
+//! coordination::distributed
+//!   /       |        \
+//! ```
 //! ownership   lease    consensus
 //!                    \
 //!                     participant transport
@@ -103,7 +105,9 @@
 //!
 //! Actual scalability is bounded by the resources of the deployment:
 //!
-//!     CPU + memory + communication + storage + quantum resources
+//! ```text
+//! CPU + memory + communication + storage + quantum resources
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! QUANTUM IDENTITY
@@ -114,8 +118,10 @@
 //! If a concrete distributed implementation needs logical or physical qubit
 //! identity, it must use the canonical definitions:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The distributed coordination layer itself works with the opaque
 //! `CoordinationResourceId` defined by `coordinator.rs`.
@@ -128,7 +134,9 @@
 //!
 //! Distributed quantum execution requires an important distinction:
 //!
-//!     distributed decision != quantum state rollback
+//! ```text
+//! distributed decision != quantum state rollback
+//! ```
 //!
 //! A committed coordination decision means that the distributed control plane
 //! has durably accepted an action according to its coordination protocol.

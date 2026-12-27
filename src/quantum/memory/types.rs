@@ -191,26 +191,31 @@ impl QubitCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates a qubit count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -219,6 +224,7 @@ impl QubitCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -227,6 +233,7 @@ impl QubitCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -272,26 +279,31 @@ impl ClassicalBitCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates a classical-bit count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -300,6 +312,7 @@ impl ClassicalBitCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -308,6 +321,7 @@ impl ClassicalBitCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -361,21 +375,25 @@ impl AmplitudeCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates an amplitude count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
@@ -383,7 +401,8 @@ impl AmplitudeCount {
     /// Computes `2^qubits` when the result fits into `usize`.
     ///
     /// This function performs no allocation.
-    pub fn checked_for_qubits(qubits: QubitCount) -> Option<Self> {
+    #[must_use]
+    pub const fn checked_for_qubits(qubits: QubitCount) -> Option<Self> {
         if qubits.get() >= usize::BITS as usize {
             return None;
         }
@@ -392,6 +411,7 @@ impl AmplitudeCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -457,26 +477,31 @@ impl ByteCount {
     pub const TIB: Self = Self(1024 * 1024 * 1024 * 1024);
 
     /// Creates a byte count.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying byte count.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns whether this is zero bytes.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether this is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -485,6 +510,7 @@ impl ByteCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -493,6 +519,7 @@ impl ByteCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: u64) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -501,26 +528,34 @@ impl ByteCount {
     }
 
     /// Converts to `usize` when representable on the current platform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantityError`] in these cases: a conversion from a `u64` to `usize` failed because the value is larger than the platform can represent.
     pub fn try_as_usize(self) -> Result<usize, QuantityError> {
         usize::try_from(self.0).map_err(|_| QuantityError::PlatformOverflow { value: self.0 })
     }
 
     /// Returns the whole kibibyte quantity.
+    #[must_use]
     pub const fn kibibytes(self) -> u64 {
         self.0 / 1024
     }
 
     /// Returns the whole mebibyte quantity.
+    #[must_use]
     pub const fn mebibytes(self) -> u64 {
         self.0 / (1024 * 1024)
     }
 
     /// Returns the whole gibibyte quantity.
+    #[must_use]
     pub const fn gibibytes(self) -> u64 {
         self.0 / (1024 * 1024 * 1024)
     }
 
     /// Returns the whole tebibyte quantity.
+    #[must_use]
     pub const fn tebibytes(self) -> u64 {
         self.0 / (1024 * 1024 * 1024 * 1024)
     }
@@ -563,11 +598,13 @@ impl MemoryId {
     ///
     /// Identity allocation belongs to the owning subsystem. This constructor
     /// does not allocate or register anything.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -608,11 +645,13 @@ pub struct AllocationId(u64);
 
 impl AllocationId {
     /// Creates an allocation identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -650,11 +689,13 @@ pub struct SnapshotId(u64);
 
 impl SnapshotId {
     /// Creates a snapshot identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -693,11 +734,13 @@ pub struct CheckpointId(u64);
 
 impl CheckpointId {
     /// Creates a checkpoint identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -741,11 +784,13 @@ pub struct BackendMemoryId(u64);
 
 impl BackendMemoryId {
     /// Creates a backend-memory identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -781,6 +826,7 @@ impl fmt::Display for BackendMemoryId {
 ///
 /// It is intentionally located in `types.rs` because multiple later memory
 /// representations need the same primitive calculation.
+#[must_use]
 pub const fn checked_byte_size(elements: usize, element_size: usize) -> Option<ByteCount> {
     match elements.checked_mul(element_size) {
         Some(bytes) => Some(ByteCount::new(bytes as u64)),
@@ -793,7 +839,8 @@ pub const fn checked_byte_size(elements: usize, element_size: usize) -> Option<B
 ///
 /// This is representation-neutral. The caller determines whether an element
 /// is a real scalar, complex scalar, tensor element, or other representation.
-pub fn checked_amplitude_bytes(
+#[must_use]
+pub const fn checked_amplitude_bytes(
     amplitudes: AmplitudeCount,
     element_size: usize,
 ) -> Option<ByteCount> {
@@ -815,7 +862,8 @@ pub fn checked_amplitude_bytes(
 /// No memory is allocated.
 ///
 /// The operation returns `None` when `2^n` cannot be represented by `usize`.
-pub fn checked_state_vector_amplitudes(qubits: QubitCount) -> Option<AmplitudeCount> {
+#[must_use]
+pub const fn checked_state_vector_amplitudes(qubits: QubitCount) -> Option<AmplitudeCount> {
     AmplitudeCount::checked_for_qubits(qubits)
 }
 
@@ -832,6 +880,7 @@ pub fn checked_state_vector_amplitudes(qubits: QubitCount) -> Option<AmplitudeCo
 ///
 /// The operation returns `None` when the result cannot be represented by
 /// `usize`.
+#[must_use]
 pub fn checked_density_matrix_elements(qubits: QubitCount) -> Option<AmplitudeCount> {
     let amplitudes = checked_state_vector_amplitudes(qubits)?;
 
@@ -845,6 +894,10 @@ pub fn checked_density_matrix_elements(qubits: QubitCount) -> Option<AmplitudeCo
 /// Converts a `u64` into a non-zero identity component.
 ///
 /// This helper is intentionally small and does not allocate.
+///
+/// # Errors
+///
+/// Returns a [`QuantityError`] in these cases: a value was required to be non-zero but zero was supplied.
 pub fn non_zero_identity(value: u64) -> Result<NonZeroU64, QuantityError> {
     NonZeroU64::new(value).ok_or(QuantityError::ZeroNotAllowed)
 }
@@ -861,6 +914,7 @@ pub fn non_zero_identity(value: u64) -> Result<NonZeroU64, QuantityError> {
 /// The memory index is only an index into a memory representation; it does not
 /// change the identity semantics of the IR qubit.
 #[inline]
+#[must_use]
 pub const fn logical_qubit_index(qubit: crate::quantum::ir::QubitId) -> usize {
     qubit.index()
 }
@@ -870,6 +924,7 @@ pub const fn logical_qubit_index(qubit: crate::quantum::ir::QubitId) -> usize {
 /// Routing and hardware remain responsible for determining whether that
 /// physical identifier is valid for a particular device.
 #[inline]
+#[must_use]
 pub const fn physical_qubit_index(qubit: crate::quantum::ir::PhysicalQubitId) -> usize {
     qubit.index()
 }

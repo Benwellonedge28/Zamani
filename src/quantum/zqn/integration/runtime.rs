@@ -194,12 +194,16 @@
 //!
 //! `None` means:
 //!
-//!     this integration layer imposes no limit for that resource.
+//! ```text
+//! this integration layer imposes no limit for that resource.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     the operating system, allocator, hardware or scheduler has infinite
-//!     capacity.
+//! ```text
+//! the operating system, allocator, hardware or scheduler has infinite
+//! capacity.
+//! ```
 //!
 //! A production runtime should normally supply explicit deployment limits.
 //!

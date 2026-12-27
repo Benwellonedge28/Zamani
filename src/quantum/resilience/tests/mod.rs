@@ -40,23 +40,25 @@
 //!
 //! Test layering:
 //!
-//!     model
-//!       ↓
-//!     detection / diagnosis
-//!       ↓
-//!     planning
-//!       ↓
-//!     adaptation / mitigation
-//!       ↓
-//!     recovery / checkpoint
-//!       ↓
-//!     verification
-//!       ↓
-//!     serialization / determinism / scalability
-//!       ↓
-//!     fault injection
-//!       ↓
-//!     end-to-end
+//! ```text
+//! model
+//!   ↓
+//! detection / diagnosis
+//!   ↓
+//! planning
+//!   ↓
+//! adaptation / mitigation
+//!   ↓
+//! recovery / checkpoint
+//!   ↓
+//! verification
+//!   ↓
+//! serialization / determinism / scalability
+//!   ↓
+//! fault injection
+//!   ↓
+//! end-to-end
+//! ```
 //!
 //! This ordering describes conceptual dependencies only. Rust does not
 //! execute test modules in this order, and no test must depend on another

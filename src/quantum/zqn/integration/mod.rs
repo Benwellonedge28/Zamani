@@ -861,48 +861,56 @@
 ///
 /// This is an adapter boundary only. The canonical IR remains owned by
 /// `crate::quantum::ir`.
+#[cfg(feature = "full")]
 pub mod ir;
 
 /// Integration with the Zamani routing subsystem.
 ///
 /// Routing remains responsible for placement; ZQN supplies noise-related
 /// information and constraints.
+#[cfg(feature = "full")]
 pub mod routing;
 
 /// Integration with the Zamani scheduling subsystem.
 ///
 /// Scheduling remains responsible for temporal placement; ZQN supplies
 /// noise-related timing information.
+#[cfg(feature = "full")]
 pub mod scheduling;
 
 /// Integration with the Zamani quantum error-correction subsystem.
 ///
 /// QEC remains responsible for encoding, decoding, syndrome processing, and
 /// correction; ZQN remains responsible for universal noise/fault semantics.
+#[cfg(feature = "full")]
 pub mod qec;
 
 /// Integration with the hardware abstraction layer.
 ///
 /// Hardware/provider implementations remain outside ZQN. This module exposes
 /// provider-neutral ZQN integration contracts.
+#[cfg(feature = "full")]
 pub mod hardware;
 
 /// Integration with the quantum memory/state subsystem.
 ///
 /// Memory/state ownership remains outside ZQN. This module connects ZQN channel
 /// and fault semantics to that subsystem.
+#[cfg(feature = "full")]
 pub mod memory;
 
 /// Integration with the backend-independent benchmarking subsystem.
 ///
 /// Benchmark methodology, experiment generation, execution orchestration,
 /// statistical analysis, and reporting remain owned by benchmarking.
+#[cfg(feature = "full")]
 pub mod benchmarking;
 
 /// Integration with the Zamani quantum runtime/execution subsystem.
 ///
 /// Runtime owns execution orchestration; ZQN supplies noise semantics and
 /// realization contracts.
+#[cfg(feature = "full")]
 pub mod runtime;
 
 #[cfg(test)]
@@ -916,6 +924,10 @@ mod tests {
     //! itself.
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_namespace_is_intentionally_composed_of_explicit_adapters() {
         // If this test module compiles, the Rust module declarations above have
         // successfully established the intended integration namespace.
@@ -925,6 +937,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_does_not_define_machine_size_constants() {
         // This is intentionally a documentation-level invariant.
         //
@@ -934,6 +950,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_does_not_define_qubit_identity() {
         // Canonical QubitId and PhysicalQubitId remain owned by:
         //
@@ -944,6 +964,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_contains_no_global_execution_state() {
         // There is intentionally no global RNG, calibration cache, target
         // registry, runtime handle, or mutable singleton in this module.

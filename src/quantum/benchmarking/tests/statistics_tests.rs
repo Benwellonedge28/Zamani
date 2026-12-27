@@ -92,23 +92,29 @@
 //!
 //! This file is intended to be declared by:
 //!
-//!     src/quantum/benchmarking/tests/mod.rs
+//! ```text
+//! src/quantum/benchmarking/tests/mod.rs
+//! ```
 //!
 //! and exposed from the benchmarking test namespace.
 //!
 //! It consumes only public statistics APIs:
 //!
-//!     crate::quantum::benchmarking::statistics::confidence
-//!     crate::quantum::benchmarking::statistics::aggregation
-//!     crate::quantum::benchmarking::statistics::bootstrap
+//! ```text
+//! crate::quantum::benchmarking::statistics::confidence
+//! crate::quantum::benchmarking::statistics::aggregation
+//! crate::quantum::benchmarking::statistics::bootstrap
+//! ```
 //!
 //! The remaining statistical modules are covered by their own dedicated
 //! suites when their public contracts stabilize:
 //!
-//!     distributions.rs
-//!     regression.rs
-//!     hypothesis.rs
-//!     outliers.rs
+//! ```text
+//! distributions.rs
+//! regression.rs
+//! hypothesis.rs
+//! outliers.rs
+//! ```
 //!
 //! This separation is intentional.  A test must not invent APIs that do not
 //! yet exist merely to make coverage appear complete.
@@ -117,9 +123,11 @@
 //! RUST COMPATIBILITY
 //! ---------------------------------------------------------------------------
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! ```
 //!
 //! No nightly features are used.
 //!
@@ -129,15 +137,17 @@
 //!
 //! Do not:
 //!
-//!     * sleep;
-//!     * inspect wall-clock time;
-//!     * use OS randomness;
-//!     * contact hardware;
-//!     * contact the network;
-//!     * depend on test execution order;
-//!     * mutate global state;
-//!     * assert exact floating-point equality unless the value is mathematically
-//!       exact and produced without floating-point approximation.
+//! ```text
+//! * sleep;
+//! * inspect wall-clock time;
+//! * use OS randomness;
+//! * contact hardware;
+//! * contact the network;
+//! * depend on test execution order;
+//! * mutate global state;
+//! * assert exact floating-point equality unless the value is mathematically
+//!   exact and produced without floating-point approximation.
+//! ```
 //!
 //! Floating-point results are checked with explicit tolerances.
 //!

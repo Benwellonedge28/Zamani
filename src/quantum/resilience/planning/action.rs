@@ -25,18 +25,20 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     planning/planner.rs
-//!     planning/feasibility.rs
-//!     planning/policy.rs
-//!     adaptation/*
-//!     recovery/*
-//!     mitigation/*
-//!     verification/*
-//!     hardware/*
-//!     routing/*
-//!     scheduling/*
-//!     optimization/*
-//!     qec/*
+//! ```text
+//! planning/planner.rs
+//! planning/feasibility.rs
+//! planning/policy.rs
+//! adaptation/*
+//! recovery/*
+//! mitigation/*
+//! verification/*
+//! hardware/*
+//! routing/*
+//! scheduling/*
+//! optimization/*
+//! qec/*
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Architectural invariant
@@ -48,15 +50,17 @@
 //!
 //! Therefore an action MUST NOT encode assumptions such as:
 //!
-//!     - a fixed number of qubits;
-//!     - a fixed number of devices;
-//!     - a fixed backend;
-//!     - a fixed retry count;
-//!     - a fixed fidelity threshold;
-//!     - a fixed topology;
-//!     - a fixed native gate set;
-//!     - a fixed QEC code;
-//!     - a fixed provider.
+//! ```text
+//! - a fixed number of qubits;
+//! - a fixed number of devices;
+//! - a fixed backend;
+//! - a fixed retry count;
+//! - a fixed fidelity threshold;
+//! - a fixed topology;
+//! - a fixed native gate set;
+//! - a fixed QEC code;
+//! - a fixed provider.
+//! ```
 //!
 //! All such information belongs to discovered capabilities, policy,
 //! workload constraints, execution state, or another authoritative subsystem.
@@ -69,14 +73,16 @@
 //!
 //! Scalability means:
 //!
-//!     one logical program
-//!          |
-//!          +--> one physical qubit
-//!          +--> small QPU
-//!          +--> large QPU
-//!          +--> fault-tolerant machine
-//!          +--> heterogeneous quantum fleet
-//!          +--> distributed quantum system
+//! ```text
+//! one logical program
+//!      |
+//!      +--> one physical qubit
+//!      +--> small QPU
+//!      +--> large QPU
+//!      +--> fault-tolerant machine
+//!      +--> heterogeneous quantum fleet
+//!      +--> distributed quantum system
+//! ```
 //!
 //! The action model identifies resources by stable identities rather than by
 //! fixed-size arrays or machine-specific numeric assumptions.
@@ -89,12 +95,14 @@
 //!
 //! An action is only executable after:
 //!
-//!     policy validation
-//!     + capability validation
-//!     + feasibility validation
-//!     + security authorization
-//!     + semantic validation
-//!     + execution precondition validation
+//! ```text
+//! policy validation
+//! + capability validation
+//! + feasibility validation
+//! + security authorization
+//! + semantic validation
+//! + execution precondition validation
+//! ```
 //!
 //! Abort and quarantine remain available as protective actions even when
 //! transformative recovery is unsafe.

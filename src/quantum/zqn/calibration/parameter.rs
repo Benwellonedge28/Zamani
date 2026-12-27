@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/parameter.rs
+//! ```text
+//! src/quantum/zqn/calibration/parameter.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -76,12 +78,16 @@
 //!
 //! Quantum resource identity remains owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Therefore this module directly uses:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! when a calibration parameter is scoped to a logical or physical qubit.
 //!
@@ -90,7 +96,9 @@
 //!
 //! ZQN-specific parameter identity uses:
 //!
-//!     crate::quantum::zqn::core::ids::NoiseParameterId
+//! ```text
+//! crate::quantum::zqn::core::ids::NoiseParameterId
+//! ```
 //!
 //! ============================================================================
 //! WRITE-ONCE / SCALE-EVERYWHERE CONTRACT
@@ -100,12 +108,14 @@
 //!
 //! In particular, it does not define:
 //!
-//!     MAX_QUBITS
-//!     MAX_PARAMETERS
-//!     MAX_VECTOR_LENGTH
-//!     MAX_MATRIX_SIZE
-//!     MAX_RESOURCES
-//!     MAX_CALIBRATION_ENTRIES
+//! ```text
+//! MAX_QUBITS
+//! MAX_PARAMETERS
+//! MAX_VECTOR_LENGTH
+//! MAX_MATRIX_SIZE
+//! MAX_RESOURCES
+//! MAX_CALIBRATION_ENTRIES
+//! ```
 //!
 //! A parameter can therefore describe a calibration object of any size
 //! representable by the selected host representation and permitted by the
@@ -175,7 +185,9 @@
 //!
 //! The canonical external representation belongs to:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! Serialization must preserve:
 //!

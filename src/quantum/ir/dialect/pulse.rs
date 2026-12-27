@@ -12,35 +12,45 @@
 //! It does NOT define the underlying pulse semantic objects themselves.
 //! Those belong to:
 //!
-//!     quantum::ir::pulse
+//! ```text
+//! quantum::ir::pulse
+//! ```
 //!
 //! In particular, this module MUST NOT redefine:
 //!
-//!     Pulse
-//!     PulseDuration
-//!     PulseTarget
-//!     PulseResources
-//!     PulseKind
-//!     PulseId
-//!     QubitId
-//!     WaveformId
-//!     ChannelId
-//!     FrameId
-//!     CalibrationId
-//!     Parameter
+//! ```text
+//! Pulse
+//! PulseDuration
+//! PulseTarget
+//! PulseResources
+//! PulseKind
+//! PulseId
+//! QubitId
+//! WaveformId
+//! ChannelId
+//! FrameId
+//! CalibrationId
+//! Parameter
+//! ```
 //!
 //! The dialect answers:
 //!
-//!     "Which semantic operations, attributes, requirements and extension
-//!      contracts constitute the Zamani Pulse Dialect?"
+//! ```text
+//! "Which semantic operations, attributes, requirements and extension
+//!  contracts constitute the Zamani Pulse Dialect?"
+//! ```
 //!
 //! The pulse subsystem answers:
 //!
-//!     "What does a particular pulse operation mean?"
+//! ```text
+//! "What does a particular pulse operation mean?"
+//! ```
 //!
 //! Hardware answers:
 //!
-//!     "How is that semantic operation realized on this target?"
+//! ```text
+//! "How is that semantic operation realized on this target?"
+//! ```
 //!
 //! ============================================================================
 //! ARCHITECTURAL POSITION
@@ -89,15 +99,17 @@
 //!
 //! It must never depend on:
 //!
-//!     hardware
-//!     backend
-//!     frontend
-//!     simulator
-//!     optimizer
-//!     router
-//!     scheduler
-//!     vendor SDK
-//!     provider credentials
+//! ```text
+//! hardware
+//! backend
+//! frontend
+//! simulator
+//! optimizer
+//! router
+//! scheduler
+//! vendor SDK
+//! provider credentials
+//! ```
 //!
 //! ============================================================================
 //! UNIVERSAL-PROGRAM PRINCIPLE
@@ -107,28 +119,32 @@
 //!
 //! The same semantic program may eventually be lowered to:
 //!
-//!     superconducting
-//!     trapped-ion
-//!     neutral-atom
-//!     photonic
-//!     spin
-//!     topological
-//!     analog
-//!     distributed
-//!     logical/fault-tolerant
-//!     simulator
-//!     future architectures
+//! ```text
+//! superconducting
+//! trapped-ion
+//! neutral-atom
+//! photonic
+//! spin
+//! topological
+//! analog
+//! distributed
+//! logical/fault-tolerant
+//! simulator
+//! future architectures
+//! ```
 //!
 //! The Pulse Dialect therefore contains NO machine-size limit.
 //!
 //! It does not contain:
 //!
-//!     MAX_QUBITS
-//!     MAX_PULSES
-//!     MAX_CHANNELS
-//!     MAX_FRAMES
-//!     MAX_WAVEFORMS
-//!     MAX_TARGETS
+//! ```text
+//! MAX_QUBITS
+//! MAX_PULSES
+//! MAX_CHANNELS
+//! MAX_FRAMES
+//! MAX_WAVEFORMS
+//! MAX_TARGETS
+//! ```
 //!
 //! Any resource limit is an explicit compilation/security policy owned by the
 //! appropriate resource or validation layer.
@@ -139,29 +155,33 @@
 //!
 //! The dialect may express:
 //!
-//!     play
-//!     capture
-//!     acquire
-//!     delay
-//!     barrier
-//!     set_frequency
-//!     set_phase
-//!     shift_phase
-//!     calibration
+//! ```text
+//! play
+//! capture
+//! acquire
+//! delay
+//! barrier
+//! set_frequency
+//! set_phase
+//! shift_phase
+//! calibration
+//! ```
 //!
 //! without deciding:
 //!
-//!     DAC
-//!     ADC
-//!     microwave source
-//!     laser
-//!     oscillator
-//!     control line
-//!     sample clock
-//!     physical channel
-//!     physical qubit
-//!     topology
-//!     vendor
+//! ```text
+//! DAC
+//! ADC
+//! microwave source
+//! laser
+//! oscillator
+//! control line
+//! sample clock
+//! physical channel
+//! physical qubit
+//! topology
+//! vendor
+//! ```
 //!
 //! Those are downstream concerns.
 //!
@@ -172,18 +192,20 @@
 //! The dialect is deliberately capable of representing the semantic concepts
 //! required by modern pulse-oriented quantum IRs, including:
 //!
-//!     waveform definitions/references
-//!     frame references
-//!     ports/channels
-//!     play
-//!     capture
-//!     acquisition
-//!     delays
-//!     barriers
-//!     calibration references
-//!     phase/frequency manipulation
-//!     timing constraints
-//!     symbolic parameters
+//! ```text
+//! waveform definitions/references
+//! frame references
+//! ports/channels
+//! play
+//! capture
+//! acquisition
+//! delays
+//! barriers
+//! calibration references
+//! phase/frequency manipulation
+//! timing constraints
+//! symbolic parameters
+//! ```
 //!
 //! OpenQASM 3.1 explicitly separates pulse-level descriptions from higher-level
 //! quantum operations and includes ports, frames, waveforms, play/capture,
@@ -201,17 +223,21 @@
 //!
 //! Supported:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
-//!     stable Rust
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! stable Rust
+//! ```
 //!
 //! Forbidden:
 //!
-//!     unsafe
-//!     nightly features
-//!     external dependencies
-//!     vendor SDKs
+//! ```text
+//! unsafe
+//! nightly features
+//! external dependencies
+//! vendor SDKs
+//! ```
 //!
 //! Safety is compiler-enforced with `forbid(unsafe_code)`.
 //!
@@ -221,67 +247,99 @@
 //!
 //! Canonical pulse semantics:
 //!
-//!     quantum::ir::pulse
+//! ```text
+//! quantum::ir::pulse
+//! ```
 //!
 //! Canonical logical qubit identity:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Canonical semantic identities:
 //!
-//!     quantum::ir::identity
+//! ```text
+//! quantum::ir::identity
+//! ```
 //!
 //! Canonical parameters:
 //!
-//!     quantum::ir::parameter
+//! ```text
+//! quantum::ir::parameter
+//! ```
 //!
 //! Canonical operation representation:
 //!
-//!     quantum::ir::operation
+//! ```text
+//! quantum::ir::operation
+//! ```
 //!
 //! Timing:
 //!
-//!     quantum::ir::timing
+//! ```text
+//! quantum::ir::timing
+//! ```
 //!
 //! Waveforms:
 //!
-//!     quantum::ir::waveform
+//! ```text
+//! quantum::ir::waveform
+//! ```
 //!
 //! Channels:
 //!
-//!     quantum::ir::channel
+//! ```text
+//! quantum::ir::channel
+//! ```
 //!
 //! Frames:
 //!
-//!     quantum::ir::frame
+//! ```text
+//! quantum::ir::frame
+//! ```
 //!
 //! Calibration:
 //!
-//!     quantum::ir::calibration
+//! ```text
+//! quantum::ir::calibration
+//! ```
 //!
 //! Validation:
 //!
-//!     quantum::ir::validation
+//! ```text
+//! quantum::ir::validation
+//! ```
 //!
 //! Serialization:
 //!
-//!     quantum::ir::serialization
+//! ```text
+//! quantum::ir::serialization
+//! ```
 //!
 //! Hashing:
 //!
-//!     quantum::ir::hash
+//! ```text
+//! quantum::ir::hash
+//! ```
 //!
 //! Provenance:
 //!
-//!     quantum::ir::provenance
+//! ```text
+//! quantum::ir::provenance
+//! ```
 //!
 //! Capability/resource resolution:
 //!
-//!     quantum::ir::resources
+//! ```text
+//! quantum::ir::resources
+//! ```
 //!
 //! Hardware lowering:
 //!
-//!     downstream hardware/backend layers
+//! ```text
+//! downstream hardware/backend layers
+//! ```
 //!
 //! ============================================================================
 //! OWNERSHIP
@@ -289,31 +347,35 @@
 //!
 //! This file owns:
 //!
-//!     PulseDialect
-//!     PulseDialectVersion
-//!     PulseOperation
-//!     PulseOperationName
-//!     PulseOperationSchema
-//!     PulseOperandRole
-//!     PulseResultRole
-//!     PulseRequirement
-//!     PulseAttributeKey
-//!     PulseExtension
-//!     PulseExtensionRegistry
-//!     PulseDialectError
-//!     PulseDialectValidation
+//! ```text
+//! PulseDialect
+//! PulseDialectVersion
+//! PulseOperation
+//! PulseOperationName
+//! PulseOperationSchema
+//! PulseOperandRole
+//! PulseResultRole
+//! PulseRequirement
+//! PulseAttributeKey
+//! PulseExtension
+//! PulseExtensionRegistry
+//! PulseDialectError
+//! PulseDialectValidation
+//! ```
 //!
 //! This file does NOT own:
 //!
-//!     Pulse
-//!     waveform definitions
-//!     channel definitions
-//!     frame definitions
-//!     calibration definitions
-//!     timing schedules
-//!     physical mapping
-//!     hardware capabilities
-//!     execution
+//! ```text
+//! Pulse
+//! waveform definitions
+//! channel definitions
+//! frame definitions
+//! calibration definitions
+//! timing schedules
+//! physical mapping
+//! hardware capabilities
+//! execution
+//! ```
 //!
 //! ============================================================================
 //! DESIGN RULE
@@ -324,11 +386,15 @@
 //!
 //! Therefore:
 //!
-//!     PulseOperationName::Standard(...)
+//! ```text
+//! PulseOperationName::Standard(...)
+//! ```
 //!
 //! represents the stable Zamani-defined operation namespace, while:
 //!
-//!     PulseOperationName::Extension(...)
+//! ```text
+//! PulseOperationName::Extension(...)
+//! ```
 //!
 //! represents extension-defined operations.
 //!

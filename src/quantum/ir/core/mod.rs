@@ -518,7 +518,7 @@
 //!     = quantum::ir::core::QubitId
 //!
 //! not
-//!     = quantum::ir::qubits::QubitId
+//!     = quantum::ir::qubit::QubitId
 //! ```
 //!
 //! # Public API philosophy

@@ -16,26 +16,28 @@
 //!
 //! Architectural principle:
 //!
-//!     Zamani program
-//!          |
-//!          v
-//!     canonical IR
-//!          |
-//!          v
-//!     detection -> diagnosis -> policy -> planning
-//!                                      |
-//!                                      v
-//!                              RecoveryPlan candidates
-//!                                      |
-//!                     +----------------+----------------+
-//!                     |                |                |
-//!                     v                v                v
-//!                 adaptation       recovery        mitigation
-//!                     |                |                |
-//!                     +----------------+----------------+
-//!                                      |
-//!                                      v
-//!                                  verification
+//! ```text
+//! Zamani program
+//!      |
+//!      v
+//! canonical IR
+//!      |
+//!      v
+//! detection -> diagnosis -> policy -> planning
+//!                                  |
+//!                                  v
+//!                          RecoveryPlan candidates
+//!                                  |
+//!                 +----------------+----------------+
+//!                 |                |                |
+//!                 v                v                v
+//!             adaptation       recovery        mitigation
+//!                 |                |                |
+//!                 +----------------+----------------+
+//!                                  |
+//!                                  v
+//!                              verification
+//! ```
 //!
 //! The planner is a decision boundary, not an executor.
 //!
@@ -61,7 +63,9 @@
 //! This file intentionally uses the canonical quantum identity where a quantum
 //! identity is required:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! It does not define a replacement QubitId.
 //!
@@ -74,9 +78,11 @@
 //! Integration:
 //!     Included by `resilience/tests/mod.rs`.
 //!
-//!     The tests exercise the public planning contract rather than private
-//!     implementation details, so planner internals may evolve without forcing
-//!     this test module to be rewritten.
+//! ```text
+//! The tests exercise the public planning contract rather than private
+//! implementation details, so planner internals may evolve without forcing
+//! this test module to be rewritten.
+//! ```
 //!
 //! Important:
 //!     `MAX_CANDIDATES`, `MAX_REQUIREMENTS`, and `MAX_REASONS` are tested only

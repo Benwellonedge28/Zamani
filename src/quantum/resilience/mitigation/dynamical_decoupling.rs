@@ -19,14 +19,16 @@
 //!
 //! This module is therefore responsible for:
 //!
-//!     configuration
-//!     sequence definition
-//!     identity validation
-//!     timing validation
-//!     idle-window validation
-//!     placement/slack calculation
-//!     strategy metadata
-//!     mitigation-plan construction
+//! ```text
+//! configuration
+//! sequence definition
+//! identity validation
+//! timing validation
+//! idle-window validation
+//! placement/slack calculation
+//! strategy metadata
+//! mitigation-plan construction
+//! ```
 //!
 //! This module MUST NOT:
 //!
@@ -114,16 +116,18 @@
 //!
 //! Therefore this module deliberately uses two layers:
 //!
-//!     Logical layer:
-//!         Gate
-//!         GateKind
-//!         QubitId
+//! ```text
+//! Logical layer:
+//!     Gate
+//!     GateKind
+//!     QubitId
 //!
-//!     Timing layer:
-//!         IdleWindow
-//!         SequenceTiming
-//!         TimingConstraint
-//!         PlacementPlan
+//! Timing layer:
+//!     IdleWindow
+//!     SequenceTiming
+//!     TimingConstraint
+//!     PlacementPlan
+//! ```
 //!
 //! The timing layer is supplied by scheduling/hardware integration.
 //!
@@ -159,22 +163,28 @@
 //!
 //! Supported canonical sequences in this implementation are:
 //!
-//!     XX
-//!     XpXm
-//!     XY4
+//! ```text
+//! XX
+//! XpXm
+//! XY4
+//! ```
 //!
 //! At the canonical logical-gate level:
 //!
-//!     XX   = X X = I
-//!     XpXm = X X = I
-//!     XY4  = X Y X Y = I up to global phase
+//! ```text
+//! XX   = X X = I
+//! XpXm = X X = I
+//! XY4  = X Y X Y = I up to global phase
+//! ```
 //!
 //! Pulse polarity is deliberately not represented by `GateKind` because the
 //! canonical IR does not define calibrated physical pulse amplitudes.
 //!
 //! Therefore:
 //!
-//!     XpXm
+//! ```text
+//! XpXm
+//! ```
 //!
 //! means that the physical pulse layer is expected to lower the two logical X
 //! operations to the requested +pi/-pi calibrated pulse sequence while the
@@ -537,10 +547,12 @@ pub enum SpacingPolicy {
     ///
     /// There are `sequence_length + 1` gaps:
     ///
-    ///     before pulse 0
-    ///     between pulse 0 and 1
-    ///     ...
-    ///     after final pulse
+    /// ```text
+    /// before pulse 0
+    /// between pulse 0 and 1
+    /// ...
+    /// after final pulse
+    /// ```
     ///
     /// The actual durations are proportional to these weights.
     Explicit(Arc<[u64]>),

@@ -1811,7 +1811,7 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::gate::Gate;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)

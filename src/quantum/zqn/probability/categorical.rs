@@ -366,7 +366,7 @@ pub const DEFAULT_NORMALIZATION_TOLERANCE: f64 = 1.0e-12;
 ///
 /// # Examples
 ///
-/// ```
+/// ```text
 /// use zamani::quantum::zqn::probability::categorical::CategoricalEntry;
 ///
 /// let entry = CategoricalEntry::new("success", 1.0);
@@ -586,6 +586,10 @@ where
     /// representation.
     ///
     /// The tolerance must be finite and non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CategoricalError`] in these cases: no categories were supplied; the same outcome occurred more than once; the probabilities do not sum to one within the selected tolerance; or when `validate_tolerance` or `validate_probability` fails.
     pub fn with_tolerance(
         entries: Vec<CategoricalEntry<T>>,
         tolerance: f64,
@@ -628,7 +632,7 @@ where
 
     /// Returns the number of categories.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
@@ -637,7 +641,7 @@ where
     /// A successfully constructed `Categorical` is never empty, but this
     /// method is provided for collection-style generic code.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -680,6 +684,7 @@ where
     }
 
     /// Returns an iterator over entries in deterministic insertion order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &CategoricalEntry<T>> {
         self.entries.iter()
     }
@@ -689,6 +694,7 @@ where
     /// This is useful for downstream sampling, serialization, channel
     /// construction and statistical analysis without exposing internal
     /// storage.
+    #[must_use]
     pub fn outcomes_and_probabilities(&self) -> impl ExactSizeIterator<Item = (&T, f64)> {
         self.entries
             .iter()
@@ -762,7 +768,7 @@ where
             value * value
         })?;
 
-        let variance = second_moment - (mean * mean);
+        let variance = mean.mul_add(-mean, second_moment);
 
         if !variance.is_finite() {
             return None;
@@ -849,6 +855,10 @@ fn validate_tolerance(tolerance: f64) -> Result<(), CategoricalError> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -988,7 +998,7 @@ mod tests {
         let distribution = Categorical::with_tolerance(
             vec![
                 CategoricalEntry::new("a", 0.5),
-                CategoricalEntry::new("b", 0.5000000000005),
+                CategoricalEntry::new("b", 0.500_000_000_000_5),
             ],
             1.0e-9,
         )
@@ -1154,6 +1164,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn large_generated_distribution_has_no_architectural_category_limit() {
         let category_count = 10_000_usize;
         let probability = 1.0 / category_count as f64;

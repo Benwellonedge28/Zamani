@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/interpolation.rs
+//! ```text
+//! src/quantum/zqn/calibration/interpolation.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -95,11 +97,15 @@
 //!
 //! Drift:
 //!
-//!     parameter(t) = deterministic law(t)
+//! ```text
+//! parameter(t) = deterministic law(t)
+//! ```
 //!
 //! Interpolation:
 //!
-//!     observed samples → value between/around samples
+//! ```text
+//! observed samples → value between/around samples
+//! ```
 //!
 //! A drift model MUST NOT be implemented by hiding sampled interpolation inside
 //! a drift law.
@@ -124,7 +130,9 @@
 //!
 //! The coordinate is:
 //!
-//!     timestamp_ns : i128
+//! ```text
+//! timestamp_ns : i128
+//! ```
 //!
 //! The representation supports:
 //!
@@ -144,11 +152,13 @@
 //!
 //! In particular this module does not define:
 //!
-//!     MAX_QUBITS
-//!     MAX_CALIBRATION_SAMPLES
-//!     MAX_PARAMETERS
-//!     MAX_DEVICES
-//!     MAX_VECTOR_SIZE
+//! ```text
+//! MAX_QUBITS
+//! MAX_CALIBRATION_SAMPLES
+//! MAX_PARAMETERS
+//! MAX_DEVICES
+//! MAX_VECTOR_SIZE
+//! ```
 //!
 //! The number of samples and the dimensionality of a value are data.
 //!
@@ -205,9 +215,11 @@
 //!
 //! The module never silently performs:
 //!
-//!     NaN → 0
-//!     ∞   → max
-//!     negative probability → abs()
+//! ```text
+//! NaN → 0
+//! ∞   → max
+//! negative probability → abs()
+//! ```
 //!
 //! Interpolation is not probability normalization.
 //!
@@ -239,7 +251,9 @@
 //!
 //! Wire-format ownership belongs to:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! The serialization layer must preserve:
 //!

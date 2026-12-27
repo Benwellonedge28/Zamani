@@ -233,6 +233,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -286,6 +287,10 @@ pub struct AttributeNamespace(String);
 
 impl AttributeNamespace {
     /// Creates a validated namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_namespace` fails.
     pub fn new<S>(namespace: S) -> Result<Self, AttributeError>
     where
         S: Into<String>,
@@ -377,6 +382,10 @@ pub struct AttributeName(String);
 
 impl AttributeName {
     /// Creates a validated local name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate_local_name` fails.
     pub fn new<S>(name: S) -> Result<Self, AttributeError>
     where
         S: Into<String>,
@@ -446,6 +455,10 @@ pub struct AttributeKey {
 
 impl AttributeKey {
     /// Creates a validated attribute key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the arguments are invalid.
     pub fn new<N, S>(namespace: N, name: S) -> Result<Self, AttributeError>
     where
         N: Into<String>,
@@ -458,6 +471,10 @@ impl AttributeKey {
     }
 
     /// Creates a key in the canonical Zamani namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input violates this function's preconditions.
     pub fn zamani<S>(name: S) -> Result<Self, AttributeError>
     where
         S: Into<String>,
@@ -467,13 +484,13 @@ impl AttributeKey {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &AttributeNamespace {
+    pub const fn namespace(&self) -> &AttributeNamespace {
         &self.namespace
     }
 
     /// Returns the local name.
     #[must_use]
-    pub fn name(&self) -> &AttributeName {
+    pub const fn name(&self) -> &AttributeName {
         &self.name
     }
 
@@ -511,7 +528,11 @@ pub struct FiniteAttributeFloat(f64);
 
 impl FiniteAttributeFloat {
     /// Creates a finite floating-point metadata value.
-    pub fn new(value: f64) -> Result<Self, AttributeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: metadata float is NaN or infinite.
+    pub const fn new(value: f64) -> Result<Self, AttributeError> {
         if !value.is_finite() {
             return Err(AttributeError::NonFiniteFloat);
         }
@@ -532,7 +553,11 @@ impl FiniteAttributeFloat {
     }
 
     /// Validates this value.
-    pub fn validate(self) -> Result<(), AttributeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: metadata float is NaN or infinite.
+    pub const fn validate(self) -> Result<(), AttributeError> {
         if self.0.is_finite() {
             Ok(())
         } else {
@@ -696,6 +721,10 @@ pub enum AttributeValue {
 
 impl AttributeValue {
     /// Creates a finite floating-point value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input violates this function's preconditions.
     pub fn float(value: f64) -> Result<Self, AttributeError> {
         Ok(Self::Float(FiniteAttributeFloat::new(value)?))
     }
@@ -711,19 +740,19 @@ impl AttributeValue {
 
     /// Creates opaque binary metadata.
     #[must_use]
-    pub fn bytes(value: Vec<u8>) -> Self {
+    pub const fn bytes(value: Vec<u8>) -> Self {
         Self::Bytes(value)
     }
 
     /// Creates an ordered sequence.
     #[must_use]
-    pub fn array(values: Vec<Self>) -> Self {
+    pub const fn array(values: Vec<Self>) -> Self {
         Self::Array(values)
     }
 
     /// Creates an ordered tuple.
     #[must_use]
-    pub fn tuple(values: Vec<Self>) -> Self {
+    pub const fn tuple(values: Vec<Self>) -> Self {
         Self::Tuple(values)
     }
 
@@ -735,7 +764,7 @@ impl AttributeValue {
 
     /// Creates a deterministic map.
     #[must_use]
-    pub fn map(values: BTreeMap<String, Self>) -> Self {
+    pub const fn map(values: BTreeMap<String, Self>) -> Self {
         Self::Map(values)
     }
 
@@ -797,6 +826,10 @@ impl AttributeValue {
     }
 
     /// Validates this value without recursive stack growth.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: metadata object key is empty; or when `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         let mut stack = vec![self];
 
@@ -806,33 +839,10 @@ impl AttributeValue {
                     float.validate()?;
                 }
 
-                Self::String(_) => {}
-
-                Self::Bytes(_) => {}
-
-                Self::Map(values) => {
-                    for (key, child) in values {
-                        if key.is_empty() {
-                            return Err(AttributeError::EmptyMapKey);
-                        }
-
-                        stack.push(child);
-                    }
-                }
-
-                Self::Array(values) | Self::Tuple(values) => {
-                    for child in values {
-                        stack.push(child);
-                    }
-                }
-
-                Self::Optional(Some(child)) => {
-                    stack.push(child);
-                }
-
-                Self::Optional(None) => {}
-
-                Self::Bool(_)
+                Self::String(_)
+                | Self::Bytes(_)
+                | Self::Optional(None)
+                | Self::Bool(_)
                 | Self::Integer(_)
                 | Self::UnsignedInteger(_)
                 | Self::Parameter(_)
@@ -860,6 +870,26 @@ impl AttributeValue {
                 | Self::Extension(_)
                 | Self::Provenance(_)
                 | Self::Unit => {}
+
+                Self::Map(values) => {
+                    for (key, child) in values {
+                        if key.is_empty() {
+                            return Err(AttributeError::EmptyMapKey);
+                        }
+
+                        stack.push(child);
+                    }
+                }
+
+                Self::Array(values) | Self::Tuple(values) => {
+                    for child in values {
+                        stack.push(child);
+                    }
+                }
+
+                Self::Optional(Some(child)) => {
+                    stack.push(child);
+                }
             }
         }
 
@@ -869,26 +899,19 @@ impl AttributeValue {
     /// Calculates deterministic metadata size accounting.
     ///
     /// This is an accounting function, not an allocator measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: checked metadata-size accounting overflowed; or when `checked_usize_to_u64` fails.
     pub fn estimated_size(&self) -> Result<u64, AttributeError> {
         let mut total = 0_u64;
         let mut stack = vec![(self, 1_u64)];
 
         while let Some((value, multiplier)) = stack.pop() {
             let own = match value {
-                Self::Bool(_) => 1_u64,
-                Self::Integer(_) => 16_u64,
-                Self::UnsignedInteger(_) => 16_u64,
-                Self::Float(_) => 8_u64,
-
-                Self::String(value) => checked_usize_to_u64(value.len())?
-                    .checked_add(8)
-                    .ok_or(AttributeError::SizeOverflow)?,
-
-                Self::Bytes(value) => checked_usize_to_u64(value.len())?
-                    .checked_add(8)
-                    .ok_or(AttributeError::SizeOverflow)?,
-
-                Self::Parameter(_)
+                Self::Integer(_) | Self::UnsignedInteger(_) => 16_u64,
+                Self::Float(_)
+                | Self::Parameter(_)
                 | Self::Value(_)
                 | Self::Qubit(_)
                 | Self::PhysicalQubit(_)
@@ -913,6 +936,14 @@ impl AttributeValue {
                 | Self::Extension(_)
                 | Self::Provenance(_) => 8_u64,
 
+                Self::String(value) => checked_usize_to_u64(value.len())?
+                    .checked_add(8)
+                    .ok_or(AttributeError::SizeOverflow)?,
+
+                Self::Bytes(value) => checked_usize_to_u64(value.len())?
+                    .checked_add(8)
+                    .ok_or(AttributeError::SizeOverflow)?,
+
                 Self::Unit => 0_u64,
 
                 Self::Array(values) | Self::Tuple(values) => {
@@ -933,7 +964,7 @@ impl AttributeValue {
                     1
                 }
 
-                Self::Optional(None) => 1,
+                Self::Bool(_) | Self::Optional(None) => 1,
 
                 Self::Map(values) => {
                     let length = checked_usize_to_u64(values.len())?;
@@ -972,6 +1003,10 @@ impl AttributeValue {
     ///
     /// This method uses an explicit traversal stack instead of recursive
     /// formatting.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input violates this function's preconditions.
     pub fn canonical_string(&self) -> Result<String, AttributeError> {
         let mut output = String::new();
         let mut stack = vec![CanonicalTask::Value(self)];
@@ -979,18 +1014,14 @@ impl AttributeValue {
         while let Some(task) = stack.pop() {
             match task {
                 CanonicalTask::Text(text) => {
-                    output.push_str(text);
+                    output.push_str(&text);
                 }
 
                 CanonicalTask::Value(value) => {
                     push_canonical_value_tasks(value, &mut stack);
                 }
 
-                CanonicalTask::MapEntrySeparator => {
-                    output.push(',');
-                }
-
-                CanonicalTask::SequenceSeparator => {
+                CanonicalTask::MapEntrySeparator | CanonicalTask::SequenceSeparator => {
                     output.push(',');
                 }
 
@@ -1350,6 +1381,10 @@ pub struct Attribute {
 
 impl Attribute {
     /// Creates an attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn new(
         id: AttributeId,
         key: AttributeKey,
@@ -1361,11 +1396,19 @@ impl Attribute {
     }
 
     /// Creates a marker attribute whose value is [`AttributeValue::Unit`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the input violates this function's preconditions.
     pub fn marker(id: AttributeId, key: AttributeKey) -> Result<Self, AttributeError> {
         Self::new(id, key, AttributeValue::Unit)
     }
 
     /// Creates a marker in the Zamani namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `zamani` fails.
     pub fn zamani_marker<S>(id: AttributeId, name: S) -> Result<Self, AttributeError>
     where
         S: Into<String>,
@@ -1374,6 +1417,10 @@ impl Attribute {
     }
 
     /// Creates a valued Zamani attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `zamani` fails.
     pub fn zamani<S, V>(id: AttributeId, name: S, value: V) -> Result<Self, AttributeError>
     where
         S: Into<String>,
@@ -1390,19 +1437,19 @@ impl Attribute {
 
     /// Returns the semantic key.
     #[must_use]
-    pub fn key(&self) -> &AttributeKey {
+    pub const fn key(&self) -> &AttributeKey {
         &self.key
     }
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &AttributeNamespace {
+    pub const fn namespace(&self) -> &AttributeNamespace {
         self.key.namespace()
     }
 
     /// Returns the local name.
     #[must_use]
-    pub fn name(&self) -> &AttributeName {
+    pub const fn name(&self) -> &AttributeName {
         self.key.name()
     }
 
@@ -1414,28 +1461,36 @@ impl Attribute {
 
     /// Returns the value.
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         &self.value
     }
 
     /// Returns the value kind.
     #[must_use]
-    pub fn value_kind(&self) -> AttributeValueKind {
+    pub const fn value_kind(&self) -> AttributeValueKind {
         self.value.kind()
     }
 
     /// Returns whether this is a marker attribute.
     #[must_use]
-    pub fn is_marker(&self) -> bool {
+    pub const fn is_marker(&self) -> bool {
         matches!(self.value, AttributeValue::Unit)
     }
 
     /// Validates the attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AttributeError> {
         self.value.validate()
     }
 
     /// Returns deterministic metadata-size accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: checked metadata-size accounting overflowed; or when `checked_usize_to_u64` or `estimated_size` fails.
     pub fn estimated_size(&self) -> Result<u64, AttributeError> {
         let namespace = checked_usize_to_u64(self.namespace().as_str().len())?;
 
@@ -1451,6 +1506,10 @@ impl Attribute {
     }
 
     /// Returns canonical deterministic text.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `canonical_string` fails.
     pub fn canonical_string(&self) -> Result<String, AttributeError> {
         let value = self.value.canonical_string()?;
 
@@ -1500,7 +1559,7 @@ impl Hash for Attributes {
 impl Attributes {
     /// Creates an empty deterministic collection.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             values: BTreeMap::new(),
         }
@@ -1528,6 +1587,10 @@ impl Attributes {
     /// - new key => inserted.
     ///
     /// No implicit overwrite is permitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: two attributes use the same semantic key with incompatible metadata; or when `validate` fails.
     pub fn insert(&mut self, attribute: Attribute) -> Result<Option<Attribute>, AttributeError> {
         attribute.validate()?;
 
@@ -1547,6 +1610,10 @@ impl Attributes {
     /// Inserts an attribute and explicitly replaces an existing value.
     ///
     /// This API is intentionally separate from [`Self::insert`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn insert_or_replace(
         &mut self,
         attribute: Attribute,
@@ -1563,6 +1630,10 @@ impl Attributes {
     ///
     /// This is useful for idempotent compiler passes that may independently
     /// construct equivalent metadata objects.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: two attributes use the same semantic key with incompatible metadata; or when `validate` fails.
     pub fn insert_semantic(
         &mut self,
         attribute: Attribute,
@@ -1591,6 +1662,10 @@ impl Attributes {
     }
 
     /// Removes an attribute by namespace/name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the item is not present.
     pub fn remove_by_name(
         &mut self,
         namespace: &str,
@@ -1607,6 +1682,10 @@ impl Attributes {
     }
 
     /// Returns an attribute by namespace/name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the item is not found.
     pub fn get_by_name(
         &self,
         namespace: &str,
@@ -1617,6 +1696,10 @@ impl Attributes {
     }
 
     /// Returns a Zamani attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when the item is not found.
     pub fn get_zamani(&self, name: &str) -> Result<Option<&Attribute>, AttributeError> {
         self.get_by_name(ZAMANI_NAMESPACE, name)
     }
@@ -1628,6 +1711,10 @@ impl Attributes {
     }
 
     /// Returns whether a namespace/name exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `get_by_name` fails.
     pub fn contains_name(&self, namespace: &str, name: &str) -> Result<bool, AttributeError> {
         Ok(self.get_by_name(namespace, name)?.is_some())
     }
@@ -1649,7 +1736,7 @@ impl Attributes {
 
     /// Returns the deterministic underlying map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<AttributeKey, Attribute> {
+    pub const fn as_map(&self) -> &BTreeMap<AttributeKey, Attribute> {
         &self.values
     }
 
@@ -1665,6 +1752,10 @@ impl Attributes {
     }
 
     /// Validates every attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), AttributeError> {
         for attribute in self.values.values() {
             attribute.validate()?;
@@ -1676,6 +1767,10 @@ impl Attributes {
     /// Merges another collection conservatively.
     ///
     /// Existing semantic conflicts are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `insert_semantic` fails.
     pub fn merge(&mut self, other: &Self) -> Result<(), AttributeError> {
         for attribute in other.iter() {
             self.insert_semantic(attribute.clone())?;
@@ -1685,6 +1780,10 @@ impl Attributes {
     }
 
     /// Merges another collection with explicit replacement semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `insert_or_replace` fails.
     pub fn merge_replace(&mut self, other: &Self) -> Result<(), AttributeError> {
         for attribute in other.iter() {
             self.insert_or_replace(attribute.clone())?;
@@ -1694,6 +1793,10 @@ impl Attributes {
     }
 
     /// Calculates deterministic metadata-size accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] in these cases: checked metadata-size accounting overflowed.
     pub fn estimated_size(&self) -> Result<u64, AttributeError> {
         let mut total = 8_u64;
 
@@ -1707,6 +1810,10 @@ impl Attributes {
     }
 
     /// Creates a collection from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeError`] when `insert` fails.
     pub fn try_from_iter<I>(attributes: I) -> Result<Self, AttributeError>
     where
         I: IntoIterator<Item = Attribute>,
@@ -1852,7 +1959,7 @@ impl std::error::Error for AttributeError {}
 /// depth from becoming a Rust call-stack limitation.
 enum CanonicalTask<'a> {
     Value(&'a AttributeValue),
-    Text(&'static str),
+    Text(Cow<'static, str>),
     MapKey(&'a str),
     MapEntrySeparator,
     SequenceSeparator,
@@ -1860,36 +1967,38 @@ enum CanonicalTask<'a> {
 
 /// Pushes rendering tasks in reverse order so that the resulting output is
 /// deterministic and correctly ordered.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<CanonicalTask<'a>>) {
     match value {
         AttributeValue::Bool(value) => {
             stack.push(if *value {
-                CanonicalTask::Text("true")
+                CanonicalTask::Text(Cow::Borrowed("true"))
             } else {
-                CanonicalTask::Text("false")
+                CanonicalTask::Text(Cow::Borrowed("false"))
             });
         }
 
         AttributeValue::Integer(value) => {
-            stack.push(CanonicalTask::Text(Box::leak(
-                value.to_string().into_boxed_str(),
-            )));
+            stack.push(CanonicalTask::Text(Cow::Owned(value.to_string())));
         }
 
         AttributeValue::UnsignedInteger(value) => {
             let text = format!("{value}u");
-            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
+            stack.push(CanonicalTask::Text(Cow::Owned(text)));
         }
 
         AttributeValue::Float(value) => {
             let text = format!("float_bits(0x{:016x})", value.bits());
 
-            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
+            stack.push(CanonicalTask::Text(Cow::Owned(text)));
         }
 
         AttributeValue::String(value) => {
             let text = canonical_escaped_string(value);
-            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
+            stack.push(CanonicalTask::Text(Cow::Owned(text)));
         }
 
         AttributeValue::Bytes(value) => {
@@ -1903,7 +2012,7 @@ fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<Can
 
             text.push(')');
 
-            stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
+            stack.push(CanonicalTask::Text(Cow::Owned(text)));
         }
 
         AttributeValue::Parameter(value) => {
@@ -2003,7 +2112,7 @@ fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<Can
         }
 
         AttributeValue::Unit => {
-            stack.push(CanonicalTask::Text("unit"));
+            stack.push(CanonicalTask::Text(Cow::Borrowed("unit")));
         }
 
         AttributeValue::Array(values) => {
@@ -2015,17 +2124,17 @@ fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<Can
         }
 
         AttributeValue::Optional(None) => {
-            stack.push(CanonicalTask::Text("none"));
+            stack.push(CanonicalTask::Text(Cow::Borrowed("none")));
         }
 
         AttributeValue::Optional(Some(value)) => {
-            stack.push(CanonicalTask::Text(")"));
+            stack.push(CanonicalTask::Text(Cow::Borrowed(")")));
             stack.push(CanonicalTask::Value(value));
-            stack.push(CanonicalTask::Text("some("));
+            stack.push(CanonicalTask::Text(Cow::Borrowed("some(")));
         }
 
         AttributeValue::Map(values) => {
-            stack.push(CanonicalTask::Text("}"));
+            stack.push(CanonicalTask::Text(Cow::Borrowed("}")));
 
             let mut entries = values.iter().collect::<Vec<_>>();
 
@@ -2037,11 +2146,11 @@ fn push_canonical_value_tasks<'a>(value: &'a AttributeValue, stack: &mut Vec<Can
                 }
 
                 stack.push(CanonicalTask::Value(value));
-                stack.push(CanonicalTask::Text(":"));
+                stack.push(CanonicalTask::Text(Cow::Borrowed(":")));
                 stack.push(CanonicalTask::MapKey(key));
             }
 
-            stack.push(CanonicalTask::Text("{"));
+            stack.push(CanonicalTask::Text(Cow::Borrowed("{")));
         }
     }
 }
@@ -2059,7 +2168,7 @@ fn push_sequence_tasks<'a>(
         _ => "",
     };
 
-    stack.push(CanonicalTask::Text(close_text));
+    stack.push(CanonicalTask::Text(Cow::Borrowed(close_text)));
 
     for index in (0..values.len()).rev() {
         if index + 1 < values.len() {
@@ -2075,7 +2184,7 @@ fn push_sequence_tasks<'a>(
         _ => "",
     };
 
-    stack.push(CanonicalTask::Text(open_text));
+    stack.push(CanonicalTask::Text(Cow::Borrowed(open_text)));
 }
 
 /// Adds a deterministic identity rendering task.
@@ -2083,7 +2192,7 @@ fn push_sequence_tasks<'a>(
 /// The identity itself implements `Display`; this helper materializes the
 /// small textual representation while preserving iterative traversal.
 fn push_identity_text<T>(
-    stack: &mut Vec<CanonicalTask<'static>>,
+    stack: &mut Vec<CanonicalTask<'_>>,
     prefix: &'static str,
     value: &T,
     suffix: &'static str,
@@ -2092,7 +2201,7 @@ fn push_identity_text<T>(
 {
     let text = format!("{prefix}{value}{suffix}");
 
-    stack.push(CanonicalTask::Text(Box::leak(text.into_boxed_str())));
+    stack.push(CanonicalTask::Text(Cow::Owned(text)));
 }
 
 /// Produces a canonical escaped string.

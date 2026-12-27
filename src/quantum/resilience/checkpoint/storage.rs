@@ -9,114 +9,126 @@
 //!
 //! Architectural ownership:
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint semantic representation;
-//!             - checkpoint lifecycle;
-//!             - checkpoint identity;
-//!             - payload descriptors;
-//!             - checkpoint-level validation;
-//!             - CheckpointStore compatibility contract.
+//! ```text
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint semantic representation;
+//!         - checkpoint lifecycle;
+//!         - checkpoint identity;
+//!         - payload descriptors;
+//!         - checkpoint-level validation;
+//!         - CheckpointStore compatibility contract.
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - artifact enumeration;
-//!             - manifest structure;
-//!             - manifest-level identity and ordering.
+//! manifest.rs
+//!     Owns:
+//!         - artifact enumeration;
+//!         - manifest structure;
+//!         - manifest-level identity and ordering.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical persistence abstraction;
-//!             - object addressing;
-//!             - namespace isolation;
-//!             - streaming object I/O contracts;
-//!             - conditional writes;
-//!             - deletion;
-//!             - listing;
-//!             - storage capabilities;
-//!             - storage consistency semantics;
-//!             - checkpoint-store adapter;
-//!             - storage lifecycle metadata.
+//! storage.rs
+//!     Owns:
+//!         - physical persistence abstraction;
+//!         - object addressing;
+//!         - namespace isolation;
+//!         - streaming object I/O contracts;
+//!         - conditional writes;
+//!         - deletion;
+//!         - listing;
+//!         - storage capabilities;
+//!         - storage consistency semantics;
+//!         - checkpoint-store adapter;
+//!         - storage lifecycle metadata.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - cryptographic digest calculation;
-//!             - authenticity verification;
-//!             - integrity policies.
+//! integrity.rs
+//!     Owns:
+//!         - cryptographic digest calculation;
+//!         - authenticity verification;
+//!         - integrity policies.
 //!
-//!     serialization/*
-//!         Owns:
-//!             - checkpoint encoding;
-//!             - checkpoint decoding;
-//!             - schema evolution.
+//! serialization/*
+//!     Owns:
+//!         - checkpoint encoding;
+//!         - checkpoint decoding;
+//!         - schema evolution.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - restore compatibility;
-//!             - target capability compatibility.
+//! compatibility.rs
+//!     Owns:
+//!         - restore compatibility;
+//!         - target capability compatibility.
 //!
-//!     recovery/*
-//!         Owns:
-//!             - checkpoint recovery orchestration;
-//!             - rollback;
-//!             - resume;
-//!             - restore ordering.
+//! recovery/*
+//!     Owns:
+//!         - checkpoint recovery orchestration;
+//!         - rollback;
+//!         - resume;
+//!         - restore ordering.
+//! ```
 //!
 //! Important:
 //!
-//!     This module does NOT:
+//! ```text
+//! This module does NOT:
 //!
-//!         - serialize arbitrary quantum states;
-//!         - perform cryptography;
-//!         - calculate hashes;
-//!         - select hardware;
-//!         - route qubits;
-//!         - schedule operations;
-//!         - perform QEC;
-//!         - make recovery decisions.
+//!     - serialize arbitrary quantum states;
+//!     - perform cryptography;
+//!     - calculate hashes;
+//!     - select hardware;
+//!     - route qubits;
+//!     - schedule operations;
+//!     - perform QEC;
+//!     - make recovery decisions.
+//! ```
 //!
 //! Scalability:
 //!
-//!     No fixed maximum is imposed on:
+//! ```text
+//! No fixed maximum is imposed on:
 //!
-//!         - checkpoints;
-//!         - artifacts;
-//!         - payload sizes;
-//!         - qubits;
-//!         - logical qubits;
-//!         - physical qubits;
-//!         - storage objects;
-//!         - namespaces.
+//!     - checkpoints;
+//!     - artifacts;
+//!     - payload sizes;
+//!     - qubits;
+//!     - logical qubits;
+//!     - physical qubits;
+//!     - storage objects;
+//!     - namespaces.
 //!
-//!     Sizes and limits are supplied by the selected storage implementation,
-//!     policy and resource-management layers.
+//! Sizes and limits are supplied by the selected storage implementation,
+//! policy and resource-management layers.
+//! ```
 //!
 //! Quantum identity:
 //!
-//!     Storage does not invent a resilience-specific qubit identifier.
-//!     When a storage key or metadata operation needs quantum identity,
-//!     callers must use the canonical IR identity:
+//! ```text
+//! Storage does not invent a resilience-specific qubit identifier.
+//! When a storage key or metadata operation needs quantum identity,
+//! callers must use the canonical IR identity:
 //!
-//!         crate::quantum::ir::qubit::QubitId
+//!     crate::quantum::ir::qubit::QubitId
 //!
-//!     Physical-qubit identity must remain distinct where the surrounding
-//!     repository exposes `PhysicalQubitId`.
+//! Physical-qubit identity must remain distinct where the surrounding
+//! repository exposes `PhysicalQubitId`.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 //!
 //! Design principle:
 //!
-//!     A checkpoint storage backend is an implementation detail. The same
-//!     checkpoint must be capable of being persisted to a filesystem,
-//!     object store, database, distributed storage service, encrypted local
-//!     storage, provider-managed storage, or another future medium without
-//!     changing the checkpoint model.
+//! ```text
+//! A checkpoint storage backend is an implementation detail. The same
+//! checkpoint must be capable of being persisted to a filesystem,
+//! object store, database, distributed storage service, encrypted local
+//! storage, provider-managed storage, or another future medium without
+//! changing the checkpoint model.
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -154,10 +166,12 @@ pub const CHECKPOINT_STORAGE_SCHEMA_VERSION: u16 = 1;
 ///
 /// Examples:
 ///
-///     execution
-///     tenant
-///     application
-///     recovery-domain
+/// ```text
+/// execution
+/// tenant
+/// application
+/// recovery-domain
+/// ```
 ///
 /// The actual namespace hierarchy is decided by the storage implementation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -209,11 +223,13 @@ impl fmt::Display for StorageNamespace {
 ///
 /// This separation permits:
 ///
-///     ArtifactId
-///         -> one object
-///         -> many objects/chunks
-///         -> migrated object
-///         -> replicated objects
+/// ```text
+/// ArtifactId
+///     -> one object
+///     -> many objects/chunks
+///     -> migrated object
+///     -> replicated objects
+/// ```
 ///
 /// without changing checkpoint semantics.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -253,11 +269,13 @@ impl fmt::Display for StorageObjectId {
 ///
 /// A backend may map this to:
 ///
-///     - object generation;
-///     - ETag;
-///     - database revision;
-///     - content version;
-///     - transaction sequence.
+/// ```text
+/// - object generation;
+/// - ETag;
+/// - database revision;
+/// - content version;
+/// - transaction sequence.
+/// ```
 ///
 /// Storage consumers must not interpret its representation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -756,14 +774,16 @@ impl<T> StorageWriter for T where T: Write + Send {}
 ///
 /// Implementations may be:
 ///
-///     - local filesystem;
-///     - encrypted filesystem;
-///     - database;
-///     - object storage;
-///     - distributed storage;
-///     - provider-managed storage;
-///     - content-addressed storage;
-///     - future storage technology.
+/// ```text
+/// - local filesystem;
+/// - encrypted filesystem;
+/// - database;
+/// - object storage;
+/// - distributed storage;
+/// - provider-managed storage;
+/// - content-addressed storage;
+/// - future storage technology.
+/// ```
 ///
 /// No provider names appear in this contract.
 pub trait CheckpointStorageBackend: Send + Sync {
@@ -988,10 +1008,12 @@ impl CheckpointObjectAddressing for DefaultCheckpointObjectAddressing {
 ///
 /// This type composes:
 ///
-///     storage backend
-///     + codec
-///     + addressing
-///     + storage policy
+/// ```text
+/// storage backend
+/// + codec
+/// + addressing
+/// + storage policy
+/// ```
 ///
 /// It does not perform recovery, integrity verification, or compatibility
 /// decisions.

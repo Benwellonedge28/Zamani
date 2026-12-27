@@ -475,15 +475,11 @@ impl fmt::Display for HashError {
             }
 
             Self::PayloadLengthOverflow => {
-                formatter.write_str(
-                    "canonical hash payload length cannot be represented by u64",
-                )
+                formatter.write_str("canonical hash payload length cannot be represented by u64")
             }
 
             Self::BuilderFinalized => {
-                formatter.write_str(
-                    "canonical hash builder has already been finalized",
-                )
+                formatter.write_str("canonical hash builder has already been finalized")
             }
         }
     }
@@ -642,18 +638,12 @@ impl CanonicalHashBuilder {
     /// Creates a canonical hash builder for the supplied semantic domain.
     #[must_use]
     pub fn new(domain: HashDomain) -> Self {
-        Self::new_with_algorithm(
-            HASH_ALGORITHM,
-            domain,
-        )
+        Self::new_with_algorithm(HASH_ALGORITHM, domain)
     }
 
     /// Creates a builder using an explicitly selected supported algorithm.
     #[must_use]
-    pub fn new_with_algorithm(
-        algorithm: HashAlgorithm,
-        domain: HashDomain,
-    ) -> Self {
+    pub fn new_with_algorithm(algorithm: HashAlgorithm, domain: HashDomain) -> Self {
         let mut hasher = Sha256::new();
 
         hasher.update(HASH_DOMAIN_PREFIX);
@@ -672,10 +662,7 @@ impl CanonicalHashBuilder {
     /// This method should normally be used once, immediately before the
     /// payload. It is separate from `new` so that stream callers can determine
     /// or validate their payload size explicitly.
-    pub fn write_payload_length(
-        &mut self,
-        length: u64,
-    ) -> Result<(), HashError> {
+    pub fn write_payload_length(&mut self, length: u64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(length.to_le_bytes());
@@ -684,10 +671,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends canonical bytes to the digest.
-    pub fn update(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), HashError> {
+    pub fn update(&mut self, bytes: &[u8]) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(bytes);
@@ -696,10 +680,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends one canonical byte.
-    pub fn update_byte(
-        &mut self,
-        byte: u8,
-    ) -> Result<(), HashError> {
+    pub fn update_byte(&mut self, byte: u8) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update([byte]);
@@ -708,10 +689,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u16`.
-    pub fn update_u16(
-        &mut self,
-        value: u16,
-    ) -> Result<(), HashError> {
+    pub fn update_u16(&mut self, value: u16) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(value.to_le_bytes());
@@ -720,10 +698,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u32`.
-    pub fn update_u32(
-        &mut self,
-        value: u32,
-    ) -> Result<(), HashError> {
+    pub fn update_u32(&mut self, value: u32) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(value.to_le_bytes());
@@ -732,10 +707,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u64`.
-    pub fn update_u64(
-        &mut self,
-        value: u64,
-    ) -> Result<(), HashError> {
+    pub fn update_u64(&mut self, value: u64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(value.to_le_bytes());
@@ -744,10 +716,7 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `i64`.
-    pub fn update_i64(
-        &mut self,
-        value: i64,
-    ) -> Result<(), HashError> {
+    pub fn update_i64(&mut self, value: i64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
         self.hasher.update(value.to_le_bytes());
@@ -785,12 +754,8 @@ impl CanonicalHashBuilder {
 /// Hashes canonical bytes using the supplied semantic domain.
 ///
 /// The bytes MUST already be canonical according to the caller's IR contract.
-pub fn hash_bytes(
-    domain: HashDomain,
-    bytes: &[u8],
-) -> Result<IrHash, HashError> {
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| HashError::PayloadLengthOverflow)?;
+pub fn hash_bytes(domain: HashDomain, bytes: &[u8]) -> Result<IrHash, HashError> {
+    let length = u64::try_from(bytes.len()).map_err(|_| HashError::PayloadLengthOverflow)?;
 
     let mut builder = CanonicalHashBuilder::new(domain);
 
@@ -807,10 +772,7 @@ pub fn hash_bytes(
 ///
 /// This function is suitable for very large IR artifacts when canonical bytes
 /// are available through a streaming abstraction.
-pub fn hash_reader<R>(
-    domain: HashDomain,
-    mut reader: R,
-) -> Result<IrHash, HashError>
+pub fn hash_reader<R>(domain: HashDomain, mut reader: R) -> Result<IrHash, HashError>
 where
     R: Read,
 {
@@ -844,10 +806,7 @@ where
         }
 
         total = total
-            .checked_add(
-                u64::try_from(read)
-                    .map_err(|_| HashError::PayloadLengthOverflow)?,
-            )
+            .checked_add(u64::try_from(read).map_err(|_| HashError::PayloadLengthOverflow)?)
             .ok_or(HashError::PayloadLengthOverflow)?;
 
         builder.update(&buffer[..read])?;
@@ -863,9 +822,7 @@ where
 /// The complete serialization framing returned by `serialize` is hashed. This
 /// means the semantic IR version and serialization format remain part of the
 /// content identity.
-pub fn hash_ir<T>(
-    value: &T,
-) -> Result<IrHash, HashError>
+pub fn hash_ir<T>(value: &T) -> Result<IrHash, HashError>
 where
     T: IrEncode,
 {
@@ -877,14 +834,8 @@ where
 /// Hashes an explicitly serialized IR document.
 ///
 /// The document's canonical serialization bytes are treated as the payload.
-pub fn hash_serialized(
-    domain: HashDomain,
-    serialized: &SerializedIr,
-) -> Result<IrHash, HashError> {
-    hash_bytes(
-        domain,
-        serialized.as_bytes(),
-    )
+pub fn hash_serialized(domain: HashDomain, serialized: &SerializedIr) -> Result<IrHash, HashError> {
+    hash_bytes(domain, serialized.as_bytes())
 }
 
 // =============================================================================
@@ -901,8 +852,7 @@ pub fn hash_versioned_bytes(
     ir_version: IrVersion,
     bytes: &[u8],
 ) -> Result<IrHash, HashError> {
-    let length = u64::try_from(bytes.len())
-        .map_err(|_| HashError::PayloadLengthOverflow)?;
+    let length = u64::try_from(bytes.len()).map_err(|_| HashError::PayloadLengthOverflow)?;
 
     let mut builder = CanonicalHashBuilder::new(domain);
 
@@ -922,42 +872,26 @@ pub fn hash_versioned_bytes(
 /// Hashes a canonical logical-qubit identity.
 ///
 /// `QubitId` remains owned by `quantum::ir::qubit`.
-pub fn hash_logical_qubit_id(
-    qubit: QubitId,
-) -> Result<IrHash, HashError> {
-    hash_u64_domain(
-        HashDomain::LogicalQubit,
-        qubit.index() as u64,
-    )
+pub fn hash_logical_qubit_id(qubit: QubitId) -> Result<IrHash, HashError> {
+    hash_u64_domain(HashDomain::LogicalQubit, qubit.index() as u64)
 }
 
 /// Hashes a canonical physical-qubit identity.
 ///
 /// `PhysicalQubitId` remains owned by `quantum::ir::qubit`.
-pub fn hash_physical_qubit_id(
-    qubit: PhysicalQubitId,
-) -> Result<IrHash, HashError> {
-    hash_u64_domain(
-        HashDomain::PhysicalQubit,
-        qubit.index() as u64,
-    )
+pub fn hash_physical_qubit_id(qubit: PhysicalQubitId) -> Result<IrHash, HashError> {
+    hash_u64_domain(HashDomain::PhysicalQubit, qubit.index() as u64)
 }
 
 /// Hashes a stable numeric IR identity.
 ///
 /// This helper is intended for identity types whose canonical wire identity is
 /// already explicitly defined as `u64`.
-pub fn hash_identity(
-    domain: HashDomain,
-    identity: u64,
-) -> Result<IrHash, HashError> {
+pub fn hash_identity(domain: HashDomain, identity: u64) -> Result<IrHash, HashError> {
     hash_u64_domain(domain, identity)
 }
 
-fn hash_u64_domain(
-    domain: HashDomain,
-    value: u64,
-) -> Result<IrHash, HashError> {
+fn hash_u64_domain(domain: HashDomain, value: u64) -> Result<IrHash, HashError> {
     let bytes = value.to_le_bytes();
 
     hash_bytes(domain, &bytes)
@@ -969,19 +903,13 @@ fn hash_u64_domain(
 
 /// Returns whether two canonical hashes are equal.
 #[must_use]
-pub const fn hashes_equal(
-    left: &IrHash,
-    right: &IrHash,
-) -> bool {
+pub const fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
     left.0 == right.0
 }
 
 /// Returns whether two canonical hashes differ.
 #[must_use]
-pub const fn hashes_differ(
-    left: &IrHash,
-    right: &IrHash,
-) -> bool {
+pub const fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
     left.0 != right.0
 }
 
@@ -997,10 +925,7 @@ fn hex_digit(value: u8) -> char {
     }
 }
 
-fn hex_value(
-    value: u8,
-    index: usize,
-) -> Result<u8, HashError> {
+fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
     match value {
         b'0'..=b'9' => Ok(value - b'0'),
         b'a'..=b'f' => Ok(value - b'a' + 10),
@@ -1022,85 +947,47 @@ mod tests {
 
     #[test]
     fn hash_is_fixed_size() {
-        let hash = hash_bytes(
-            HashDomain::Raw,
-            b"zamani",
-        )
-        .expect("hashing must succeed");
+        let hash = hash_bytes(HashDomain::Raw, b"zamani").expect("hashing must succeed");
 
-        assert_eq!(
-            hash.as_bytes().len(),
-            HASH_BYTES
-        );
+        assert_eq!(hash.as_bytes().len(), HASH_BYTES);
     }
 
     #[test]
     fn hash_is_deterministic() {
-        let first = hash_bytes(
-            HashDomain::Raw,
-            b"zamani quantum ir",
-        )
-        .expect("first hash must succeed");
+        let first =
+            hash_bytes(HashDomain::Raw, b"zamani quantum ir").expect("first hash must succeed");
 
-        let second = hash_bytes(
-            HashDomain::Raw,
-            b"zamani quantum ir",
-        )
-        .expect("second hash must succeed");
+        let second =
+            hash_bytes(HashDomain::Raw, b"zamani quantum ir").expect("second hash must succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_payloads_have_different_hashes() {
-        let first = hash_bytes(
-            HashDomain::Raw,
-            b"one",
-        )
-        .expect("first hash must succeed");
+        let first = hash_bytes(HashDomain::Raw, b"one").expect("first hash must succeed");
 
-        let second = hash_bytes(
-            HashDomain::Raw,
-            b"two",
-        )
-        .expect("second hash must succeed");
+        let second = hash_bytes(HashDomain::Raw, b"two").expect("second hash must succeed");
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn domains_are_separated() {
-        let raw = hash_bytes(
-            HashDomain::Raw,
-            b"same",
-        )
-        .expect("raw hash must succeed");
+        let raw = hash_bytes(HashDomain::Raw, b"same").expect("raw hash must succeed");
 
-        let program = hash_bytes(
-            HashDomain::Program,
-            b"same",
-        )
-        .expect("program hash must succeed");
+        let program = hash_bytes(HashDomain::Program, b"same").expect("program hash must succeed");
 
         assert_ne!(raw, program);
     }
 
     #[test]
     fn algorithm_is_explicit() {
-        assert_eq!(
-            HASH_ALGORITHM,
-            HashAlgorithm::Sha256
-        );
+        assert_eq!(HASH_ALGORITHM, HashAlgorithm::Sha256);
 
-        assert_eq!(
-            HASH_ALGORITHM.id(),
-            1
-        );
+        assert_eq!(HASH_ALGORITHM.id(), 1);
 
-        assert_eq!(
-            HASH_ALGORITHM.name(),
-            "sha256"
-        );
+        assert_eq!(HASH_ALGORITHM.name(), "sha256");
     }
 
     #[test]
@@ -1116,88 +1003,50 @@ mod tests {
 
     #[test]
     fn hash_hex_round_trip() {
-        let original = hash_bytes(
-            HashDomain::Raw,
-            b"round trip",
-        )
-        .expect("hashing must succeed");
+        let original = hash_bytes(HashDomain::Raw, b"round trip").expect("hashing must succeed");
 
         let encoded = original.to_hex();
 
-        let decoded =
-            IrHash::from_hex(&encoded)
-                .expect("hex decoding must succeed");
+        let decoded = IrHash::from_hex(&encoded).expect("hex decoding must succeed");
 
-        assert_eq!(
-            original,
-            decoded
-        );
+        assert_eq!(original, decoded);
     }
 
     #[test]
     fn uppercase_hex_is_accepted() {
-        let original = hash_bytes(
-            HashDomain::Raw,
-            b"uppercase",
-        )
-        .expect("hashing must succeed");
+        let original = hash_bytes(HashDomain::Raw, b"uppercase").expect("hashing must succeed");
 
         let uppercase = original.to_hex().to_uppercase();
 
-        let decoded =
-            IrHash::from_hex(&uppercase)
-                .expect("uppercase hex must decode");
+        let decoded = IrHash::from_hex(&uppercase).expect("uppercase hex must decode");
 
-        assert_eq!(
-            original,
-            decoded
-        );
+        assert_eq!(original, decoded);
     }
 
     #[test]
     fn invalid_hex_length_is_rejected() {
-        let error =
-            IrHash::from_hex("abcd")
-                .expect_err("invalid length must fail");
+        let error = IrHash::from_hex("abcd").expect_err("invalid length must fail");
 
-        assert!(matches!(
-            error,
-            HashError::InvalidHexLength { .. }
-        ));
+        assert!(matches!(error, HashError::InvalidHexLength { .. }));
     }
 
     #[test]
     fn invalid_hex_character_is_rejected() {
         let mut value =
-            "000000000000000000000000000000000000000000000000000000000000000g"
-                .to_owned();
+            "000000000000000000000000000000000000000000000000000000000000000g".to_owned();
 
-        value.replace_range(
-            63..64,
-            "g",
-        );
+        value.replace_range(63..64, "g");
 
-        let error =
-            IrHash::from_hex(&value)
-                .expect_err("invalid character must fail");
+        let error = IrHash::from_hex(&value).expect_err("invalid character must fail");
 
-        assert!(matches!(
-            error,
-            HashError::InvalidHexCharacter { .. }
-        ));
+        assert!(matches!(error, HashError::InvalidHexCharacter { .. }));
     }
 
     #[test]
     fn zero_hash_is_detected() {
-        assert!(
-            IrHash::default().is_zero()
-        );
+        assert!(IrHash::default().is_zero());
 
-        let hash = hash_bytes(
-            HashDomain::Raw,
-            b"nonzero",
-        )
-        .expect("hashing must succeed");
+        let hash = hash_bytes(HashDomain::Raw, b"nonzero").expect("hashing must succeed");
 
         assert!(!hash.is_zero());
     }
@@ -1205,181 +1054,90 @@ mod tests {
     #[test]
     fn logical_qubit_hashes_are_domain_separated() {
         let logical =
-            hash_logical_qubit_id(QubitId::new(7))
-                .expect("logical qubit hashing must succeed");
+            hash_logical_qubit_id(QubitId::new(7)).expect("logical qubit hashing must succeed");
 
-        let physical =
-            hash_physical_qubit_id(
-                PhysicalQubitId::new(7)
-            )
+        let physical = hash_physical_qubit_id(PhysicalQubitId::new(7))
             .expect("physical qubit hashing must succeed");
 
-        assert_ne!(
-            logical,
-            physical
-        );
+        assert_ne!(logical, physical);
     }
 
     #[test]
     fn logical_qubit_identity_is_stable() {
-        let first =
-            hash_logical_qubit_id(QubitId::new(42))
-                .expect("hashing must succeed");
+        let first = hash_logical_qubit_id(QubitId::new(42)).expect("hashing must succeed");
 
-        let second =
-            hash_logical_qubit_id(QubitId::new(42))
-                .expect("hashing must succeed");
+        let second = hash_logical_qubit_id(QubitId::new(42)).expect("hashing must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn different_qubit_ids_differ() {
-        let first =
-            hash_logical_qubit_id(QubitId::new(1))
-                .expect("hashing must succeed");
+        let first = hash_logical_qubit_id(QubitId::new(1)).expect("hashing must succeed");
 
-        let second =
-            hash_logical_qubit_id(QubitId::new(2))
-                .expect("hashing must succeed");
+        let second = hash_logical_qubit_id(QubitId::new(2)).expect("hashing must succeed");
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn builder_matches_byte_hashing() {
         let payload = b"builder equivalence";
 
-        let direct =
-            hash_bytes(
-                HashDomain::Raw,
-                payload,
-            )
-            .expect("direct hash must succeed");
+        let direct = hash_bytes(HashDomain::Raw, payload).expect("direct hash must succeed");
 
-        let mut builder =
-            CanonicalHashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut builder = CanonicalHashBuilder::new(HashDomain::Raw);
 
         builder
-            .write_payload_length(
-                payload.len() as u64
-            )
+            .write_payload_length(payload.len() as u64)
             .expect("length write must succeed");
 
-        builder
-            .update(payload)
-            .expect("payload write must succeed");
+        builder.update(payload).expect("payload write must succeed");
 
-        let incremental =
-            builder.finalize();
+        let incremental = builder.finalize();
 
-        assert_eq!(
-            direct,
-            incremental
-        );
+        assert_eq!(direct, incremental);
     }
 
     #[test]
     fn reader_hash_is_deterministic() {
-        let first =
-            hash_reader(
-                HashDomain::Raw,
-                &b"streamed data"[..],
-            )
+        let first = hash_reader(HashDomain::Raw, &b"streamed data"[..])
             .expect("first stream hash must succeed");
 
-        let second =
-            hash_reader(
-                HashDomain::Raw,
-                &b"streamed data"[..],
-            )
+        let second = hash_reader(HashDomain::Raw, &b"streamed data"[..])
             .expect("second stream hash must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn empty_payload_is_hashable() {
-        let hash =
-            hash_bytes(
-                HashDomain::Raw,
-                &[],
-            )
-            .expect("empty payload must be hashable");
+        let hash = hash_bytes(HashDomain::Raw, &[]).expect("empty payload must be hashable");
 
         assert!(!hash.is_zero());
     }
 
     #[test]
     fn versioned_hash_changes_with_version() {
-        let first =
-            hash_versioned_bytes(
-                HashDomain::Program,
-                IrVersion::new(1, 0, 0),
-                b"program",
-            )
+        let first = hash_versioned_bytes(HashDomain::Program, IrVersion::new(1, 0, 0), b"program")
             .expect("first hash must succeed");
 
-        let second =
-            hash_versioned_bytes(
-                HashDomain::Program,
-                IrVersion::new(1, 0, 1),
-                b"program",
-            )
+        let second = hash_versioned_bytes(HashDomain::Program, IrVersion::new(1, 0, 1), b"program")
             .expect("second hash must succeed");
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn hashes_equal_and_differ_are_consistent() {
-        let first =
-            hash_bytes(
-                HashDomain::Raw,
-                b"a",
-            )
-            .expect("hashing must succeed");
+        let first = hash_bytes(HashDomain::Raw, b"a").expect("hashing must succeed");
 
-        let second =
-            hash_bytes(
-                HashDomain::Raw,
-                b"a",
-            )
-            .expect("hashing must succeed");
+        let second = hash_bytes(HashDomain::Raw, b"a").expect("hashing must succeed");
 
-        let third =
-            hash_bytes(
-                HashDomain::Raw,
-                b"b",
-            )
-            .expect("hashing must succeed");
+        let third = hash_bytes(HashDomain::Raw, b"b").expect("hashing must succeed");
 
-        assert!(
-            hashes_equal(
-                &first,
-                &second
-            )
-        );
+        assert!(hashes_equal(&first, &second));
 
-        assert!(
-            hashes_differ(
-                &first,
-                &third
-            )
-        );
+        assert!(hashes_differ(&first, &third));
     }
 }

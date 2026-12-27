@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/readout.rs
+//! ```text
+//! src/quantum/zqn/calibration/readout.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -17,7 +19,9 @@
 //!
 //! The central semantic object is:
 //!
-//!     ReadoutCalibration
+//! ```text
+//! ReadoutCalibration
+//! ```
 //!
 //! It can represent:
 //!
@@ -132,12 +136,16 @@
 //!
 //! Canonical resource identity remains owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! This module therefore uses:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! when readout calibration is associated with logical or physical resources.
 //!
@@ -152,11 +160,13 @@
 //!
 //! In particular, it does not define:
 //!
-//!     MAX_QUBITS
-//!     MAX_READOUTS
-//!     MAX_OUTCOMES
-//!     MAX_MATRIX_SIZE
-//!     MAX_CALIBRATIONS
+//! ```text
+//! MAX_QUBITS
+//! MAX_READOUTS
+//! MAX_OUTCOMES
+//! MAX_MATRIX_SIZE
+//! MAX_CALIBRATIONS
+//! ```
 //!
 //! The number of resources and outcomes is determined by the data.
 //!
@@ -165,11 +175,15 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite ZQN machine-size ceiling
+//! ```text
+//! no artificial finite ZQN machine-size ceiling
+//! ```
 //!
 //! rather than:
 //!
-//!     infinite physical memory or execution resources.
+//! ```text
+//! infinite physical memory or execution resources.
+//! ```
 //!
 //! ============================================================================
 //! MATHEMATICAL SEMANTICS
@@ -211,7 +225,9 @@
 //!
 //! or:
 //!
-//!     one fixed matrix per qubit.
+//! ```text
+//! one fixed matrix per qubit.
+//! ```
 //!
 //! Instead, an assignment model may contain an arbitrary finite outcome space.
 //!
@@ -237,7 +253,9 @@
 //!
 //! Uncertainty-producing calibration parameters are owned by:
 //!
-//!     calibration::parameter
+//! ```text
+//! calibration::parameter
+//! ```
 //!
 //! ReadoutCalibration may reference those parameters using NoiseParameterId.
 //!
@@ -250,8 +268,10 @@
 //!
 //! A readout calibration may have:
 //!
-//!     not_before_ns
-//!     not_after_ns
+//! ```text
+//! not_before_ns
+//! not_after_ns
+//! ```
 //!
 //! The interval is half-open:
 //
@@ -261,7 +281,9 @@
 //!
 //! Thus:
 //!
-//!     None, None
+//! ```text
+//! None, None
+//! ```
 //!
 //! means no declared temporal bound.
 //!
@@ -293,9 +315,11 @@
 //!
 //! All floating-point assignment probabilities must be:
 //!
-//!     finite
-//!     >= 0
-//!     <= 1
+//! ```text
+//! finite
+//! >= 0
+//! <= 1
+//! ```
 //!
 //! NaN and ±infinity are rejected.
 //!
@@ -311,7 +335,9 @@
 //!
 //! No multiplication such as:
 //!
-//!     rows * columns
+//! ```text
+//! rows * columns
+//! ```
 //!
 //! is performed without overflow checking.
 //!
@@ -346,7 +372,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! The serialization layer must preserve the semantic fields exposed by this
 //! module, including:
@@ -681,11 +709,15 @@ impl ReadoutOutcomeSpace {
 ///
 /// The semantic orientation is:
 ///
-///     probabilities[true_outcome][observed_outcome]
+/// ```text
+/// probabilities[true_outcome][observed_outcome]
+/// ```
 ///
 /// and therefore:
 ///
-///     P(observed | true)
+/// ```text
+/// P(observed | true)
+/// ```
 ///
 /// Each row corresponds to one true/prepared outcome.
 ///
@@ -703,7 +735,9 @@ impl ReadoutAssignmentMatrix {
     ///
     /// `probabilities` must contain exactly:
     ///
-    ///     true_outcomes.len() * observed_outcomes.len()
+    /// ```text
+    /// true_outcomes.len() * observed_outcomes.len()
+    /// ```
     ///
     /// values in row-major order.
     pub fn new(
@@ -798,7 +832,9 @@ impl ReadoutAssignmentMatrix {
     ///
     /// Semantics:
     ///
-    ///     P(observed | true)
+    /// ```text
+    /// P(observed | true)
+    /// ```
     #[must_use]
     pub fn probability(&self, true_index: usize, observed_index: usize) -> Option<f64> {
         if true_index >= self.true_outcome_count()
@@ -928,11 +964,15 @@ impl ReadoutAssignmentMatrix {
     ///
     /// Input:
     ///
-    ///     P(true)
+    /// ```text
+    /// P(true)
+    /// ```
     ///
     /// Output:
     ///
-    ///     P(observed)
+    /// ```text
+    /// P(observed)
+    /// ```
     ///
     /// The operation does not silently renormalize.
     pub fn apply(&self, true_distribution: &[f64]) -> ZqnResult<Vec<f64>> {
@@ -995,7 +1035,9 @@ impl ReadoutAssignmentMatrix {
 ///
 /// The interval is half-open:
 ///
-///     [not_before_ns, not_after_ns)
+/// ```text
+/// [not_before_ns, not_after_ns)
+/// ```
 ///
 /// `None` means unbounded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -1513,7 +1555,9 @@ impl ReadoutCalibration {
 
     /// Returns the assignment probability:
     ///
-    ///     P(observed | true)
+    /// ```text
+    /// P(observed | true)
+    /// ```
     #[must_use]
     pub fn assignment_probability(&self, true_index: usize, observed_index: usize) -> Option<f64> {
         self.assignment.probability(true_index, observed_index)

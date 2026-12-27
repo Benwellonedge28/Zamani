@@ -219,6 +219,7 @@ pub enum SerializationFormat {
 
 impl SerializationFormat {
     /// Stable machine-readable format identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Json => "json",
@@ -226,6 +227,7 @@ impl SerializationFormat {
     }
 
     /// Version of the supported JSON representation.
+    #[must_use]
     pub const fn version(self) -> u16 {
         match self {
             Self::Json => 1,
@@ -264,6 +266,7 @@ impl Default for SerializationOptions {
 
 impl SerializationOptions {
     /// Conservative production defaults.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_document_bytes: MAX_SERIALIZED_DOCUMENT_BYTES,
@@ -273,7 +276,11 @@ impl SerializationOptions {
     }
 
     /// Validate configured resource limits.
-    pub fn validate(self) -> Result<Self, SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: configured resource limit is invalid; a configured limit exceeds the production ceiling.
+    pub const fn validate(self) -> Result<Self, SerializationError> {
         if self.max_document_bytes == 0 {
             return Err(SerializationError::InvalidLimit {
                 field: "max_document_bytes",
@@ -486,7 +493,7 @@ impl std::error::Error for SerializationError {}
 /// the semantic document's own version.
 ///
 /// The fingerprint covers the canonical semantic payload only.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DocumentEnvelope {
     /// Envelope schema identifier.
     pub schema_id: String,
@@ -516,6 +523,10 @@ pub struct DocumentEnvelope {
 
 impl DocumentEnvelope {
     /// Construct a validated envelope from a JSON payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `validate_schema_id`, `validate_schema_version`, `fingerprint_value` or `validate` fails.
     pub fn new(
         document_schema_id: &str,
         document_schema_version: u16,
@@ -551,6 +562,10 @@ impl DocumentEnvelope {
     ///
     /// If `expected_document_schema_id` is `None`, only structural envelope
     /// validation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: envelope schema mismatch; the resilience schema is not supported; an envelope field has an invalid value; serialization format is unsupported; payload fingerprint does not match; or when `validate_schema_id`, `validate_schema_version`, `validate_json_depth` or `validate_fingerprint` fails.
     pub fn validate(
         &self,
         expected_document_schema_id: Option<&str>,
@@ -640,7 +655,7 @@ pub struct SerializedDocument {
 }
 
 impl SerializedDocument {
-    fn new(
+    const fn new(
         bytes: Vec<u8>,
         document_schema_id: String,
         document_schema_version: u16,
@@ -655,16 +670,22 @@ impl SerializedDocument {
     }
 
     /// Borrow the complete serialized document.
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
     /// Consume the wrapper and return the serialized bytes.
+    #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.bytes
     }
 
     /// Return the serialized document as UTF-8 text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: deserialization failed.
     pub fn as_str(&self) -> Result<&str, SerializationError> {
         std::str::from_utf8(&self.bytes).map_err(|error| SerializationError::Deserialize {
             message: format!("serialized document is not valid UTF-8: {error}"),
@@ -672,26 +693,31 @@ impl SerializedDocument {
     }
 
     /// Number of serialized bytes.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Whether no serialized bytes exist.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
     /// Semantic document schema identifier.
+    #[must_use]
     pub fn document_schema_id(&self) -> &str {
         &self.document_schema_id
     }
 
     /// Semantic document schema version.
+    #[must_use]
     pub const fn document_schema_version(&self) -> u16 {
         self.document_schema_version
     }
 
     /// Optional semantic payload fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> Option<&str> {
         self.fingerprint.as_deref()
     }
@@ -704,6 +730,10 @@ impl SerializedDocument {
 /// Serialize a semantic hardware value using production defaults.
 ///
 /// The result is a complete canonical JSON envelope.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_document<T: Serialize>(
     document_schema_id: &str,
     document_schema_version: u16,
@@ -718,6 +748,10 @@ pub fn serialize_document<T: Serialize>(
 }
 
 /// Serialize a semantic hardware value with explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_document_with_options<T: Serialize>(
     document_schema_id: &str,
     document_schema_version: u16,
@@ -729,6 +763,10 @@ pub fn serialize_document_with_options<T: Serialize>(
 }
 
 /// Serialize a value and retain metadata about the resulting document.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_document_metadata<T: Serialize>(
     document_schema_id: &str,
     document_schema_version: u16,
@@ -743,6 +781,10 @@ pub fn serialize_document_metadata<T: Serialize>(
 }
 
 /// Deserialize a semantic hardware value using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
 pub fn deserialize_document<T: DeserializeOwned>(
     expected_document_schema_id: &str,
     expected_document_schema_version: u16,
@@ -757,6 +799,10 @@ pub fn deserialize_document<T: DeserializeOwned>(
 }
 
 /// Deserialize a semantic hardware value with explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: complete document is too large; the resilience schema is not supported; deserialization failed; or when `validate`, `validate_schema_id`, `validate_schema_version` or `preflight_json_depth` fails.
 pub fn deserialize_document_with_options<T: DeserializeOwned>(
     expected_document_schema_id: &str,
     expected_document_schema_version: u16,
@@ -804,6 +850,10 @@ pub fn deserialize_document_with_options<T: DeserializeOwned>(
 }
 
 /// Deserialize only the generic envelope.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: complete document is too large; or when `validate`, `preflight_json_depth`, `parse_json` or `envelope_from_value` fails.
 pub fn deserialize_envelope(
     bytes: &[u8],
     options: SerializationOptions,
@@ -834,11 +884,19 @@ pub fn deserialize_envelope(
 /// Canonicalize JSON using the production nesting limit.
 ///
 /// Object keys are recursively sorted. Array order is preserved.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
 pub fn canonicalize_json(value: &Value) -> Result<Vec<u8>, SerializationError> {
     canonicalize_json_with_depth(value, DEFAULT_MAX_JSON_DEPTH)
 }
 
 /// Canonicalize JSON with an explicit maximum nesting depth.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: configured resource limit is invalid; serialization failed; or when `validate_json_depth` fails.
 pub fn canonicalize_json_with_depth(
     value: &Value,
     max_json_depth: usize,
@@ -864,6 +922,7 @@ pub fn canonicalize_json_with_depth(
 // =============================================================================
 
 /// Calculate a lowercase hexadecimal SHA-256 fingerprint over bytes.
+#[must_use]
 pub fn fingerprint_bytes(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
 
@@ -880,17 +939,26 @@ pub fn fingerprint_bytes(bytes: &[u8]) -> String {
 }
 
 /// Calculate a SHA-256 fingerprint over UTF-8 text.
+#[must_use]
 pub fn fingerprint_str(value: &str) -> String {
     fingerprint_bytes(value.as_bytes())
 }
 
 /// Calculate a fingerprint over canonical JSON.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `canonicalize_json` fails.
 pub fn fingerprint_json(value: &Value) -> Result<String, SerializationError> {
     let canonical = canonicalize_json(value)?;
     Ok(fingerprint_bytes(&canonical))
 }
 
 /// Verify a SHA-256 fingerprint against bytes.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: payload fingerprint does not match; or when `validate_fingerprint` fails.
 pub fn verify_fingerprint(
     expected_fingerprint: &str,
     bytes: &[u8],
@@ -1034,7 +1102,7 @@ fn validate_schema_id(schema_id: &str) -> Result<(), SerializationError> {
     Ok(())
 }
 
-fn validate_schema_version(version: u16) -> Result<(), SerializationError> {
+const fn validate_schema_version(version: u16) -> Result<(), SerializationError> {
     if version == 0 || version > MAX_SCHEMA_VERSION {
         return Err(SerializationError::InvalidSchemaVersion { version });
     }
@@ -1066,6 +1134,10 @@ fn validate_json_depth(value: &Value, maximum: usize) -> Result<(), Serializatio
         });
     }
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn visit(value: &Value, depth: usize, maximum: usize) -> bool {
         if depth > maximum {
             return false;
@@ -1274,7 +1346,7 @@ mod tests {
 
         let bytes = canonicalize_json(&value).expect("canonicalization should succeed");
 
-        assert_eq!(bytes, br#"[3,1,2]"#);
+        assert_eq!(bytes, br"[3,1,2]");
     }
 
     #[test]
@@ -1401,7 +1473,7 @@ mod tests {
 
     #[test]
     fn non_object_envelope_is_rejected() {
-        let error = deserialize_envelope(br#"[]"#, SerializationOptions::production())
+        let error = deserialize_envelope(br"[]", SerializationOptions::production())
             .expect_err("array cannot be an envelope");
 
         assert!(matches!(error, SerializationError::RootMustBeObject));

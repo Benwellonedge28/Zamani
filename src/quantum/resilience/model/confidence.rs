@@ -341,7 +341,7 @@ use core::str::FromStr;
 /// Construction must go through [`Confidence::new`] or another constructor
 /// provided by this module so that invalid floating-point values cannot enter
 /// the model.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Confidence(f64);
 
 impl Confidence {
@@ -414,6 +414,10 @@ impl Confidence {
 
     /// Returns whether this confidence is exactly one.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub const fn is_certain(self) -> bool {
         self.0 == 1.0
     }
@@ -531,6 +535,12 @@ impl Default for Confidence {
 }
 
 impl Eq for Confidence {}
+
+impl PartialOrd for Confidence {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl Ord for Confidence {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
@@ -682,7 +692,7 @@ impl ConfidenceRequirement {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

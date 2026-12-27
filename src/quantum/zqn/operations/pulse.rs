@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/operations/pulse.rs
+//! ```text
+//! src/quantum/zqn/operations/pulse.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -14,7 +16,9 @@
 //!
 //! The canonical pulse itself remains owned by:
 //!
-//!     crate::quantum::ir::pulse
+//! ```text
+//! crate::quantum::ir::pulse
+//! ```
 //!
 //! In particular, this module does NOT redefine:
 //!
@@ -31,7 +35,9 @@
 //!
 //! Instead, this module answers:
 //!
-//!     "How is ZQN noise associated with an existing canonical pulse?"
+//! ```text
+//! "How is ZQN noise associated with an existing canonical pulse?"
+//! ```
 //!
 //! ============================================================================
 //! OWNERSHIP
@@ -128,21 +134,29 @@
 //!
 //! Pulse identity is owned by the canonical IR:
 //!
-//!     crate::quantum::ir::identity::PulseId
+//! ```text
+//! crate::quantum::ir::identity::PulseId
+//! ```
 //!
 //! Logical qubit identity is owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical qubit identity is owned by:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! ZQN MUST NOT define:
 //!
-//!     ZqnPulseId
-//!     ZqnQubitId
-//!     ZqnPhysicalQubitId
+//! ```text
+//! ZqnPulseId
+//! ZqnQubitId
+//! ZqnPhysicalQubitId
+//! ```
 //!
 //! merely for convenience.
 //!
@@ -173,11 +187,13 @@
 //!
 //! This prevents stale copies of:
 //!
-//!     duration
-//!     waveform
-//!     frame
-//!     target
-//!     pulse kind
+//! ```text
+//! duration
+//! waveform
+//! frame
+//! target
+//! pulse kind
+//! ```
 //!
 //! from silently disagreeing with the canonical IR.
 //!
@@ -228,7 +244,9 @@
 //! A large target set is therefore data, not a reason to introduce a constant
 //! such as:
 //!
-//!     MAX_PULSE_TARGETS
+//! ```text
+//! MAX_PULSE_TARGETS
+//! ```
 //!
 //! If an execution environment cannot process a requested binding, it must
 //! reject it through an explicit resource/capability policy rather than by
@@ -236,7 +254,9 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite semantic machine-size ceiling.
+//! ```text
+//! no artificial finite semantic machine-size ceiling.
+//! ```
 //!
 //! It does NOT mean that a finite machine has infinite memory or execution
 //! capacity.
@@ -1044,7 +1064,9 @@ impl std::error::Error for PulseNoiseError {}
 ///
 /// This gives ZQN one authoritative pulse definition:
 ///
-///     quantum::ir::pulse::Pulse
+/// ```text
+/// quantum::ir::pulse::Pulse
+/// ```
 ///
 /// while this module owns only the additional noise semantics.
 #[derive(Debug, Clone, PartialEq)]

@@ -358,10 +358,7 @@ impl fmt::Display for SymplecticError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                qubit_count,
-            } => {
+            Self::QubitOutOfRange { qubit, qubit_count } => {
                 write!(
                     f,
                     "logical qubit {qubit} is outside symplectic width {qubit_count}"
@@ -401,10 +398,7 @@ impl fmt::Display for SymplecticError {
             }
 
             Self::WidthMismatch { left, right } => {
-                write!(
-                    f,
-                    "symplectic width mismatch: left={left}, right={right}"
-                )
+                write!(f, "symplectic width mismatch: left={left}, right={right}")
             }
 
             Self::NotSymplectic { row_a, row_b } => {
@@ -479,22 +473,15 @@ pub fn classify_gate(gate: &Gate) -> SymplecticResult<SymplecticGateClass> {
     }
 
     let class = match kind {
-        GateKind::I
-        | GateKind::X
-        | GateKind::Y
-        | GateKind::Z => SymplecticGateClass::Pauli,
+        GateKind::I | GateKind::X | GateKind::Y | GateKind::Z => SymplecticGateClass::Pauli,
 
-        GateKind::H
-        | GateKind::S
-        | GateKind::Sdg
-        | GateKind::V
-        | GateKind::Vdg => SymplecticGateClass::SingleQubit,
+        GateKind::H | GateKind::S | GateKind::Sdg | GateKind::V | GateKind::Vdg => {
+            SymplecticGateClass::SingleQubit
+        }
 
-        GateKind::CX
-        | GateKind::CY
-        | GateKind::CZ
-        | GateKind::SWAP
-        | GateKind::ISWAP => SymplecticGateClass::TwoQubit,
+        GateKind::CX | GateKind::CY | GateKind::CZ | GateKind::SWAP | GateKind::ISWAP => {
+            SymplecticGateClass::TwoQubit
+        }
 
         // These gates are intentionally rejected here.
         //
@@ -567,29 +554,23 @@ impl SymplecticVector {
 
         let mut words = Vec::new();
 
-        words.try_reserve_exact(word_count).map_err(|_| {
-            SymplecticError::AllocationFailure {
+        words
+            .try_reserve_exact(word_count)
+            .map_err(|_| SymplecticError::AllocationFailure {
                 resource: "symplectic vector",
                 requested: word_count,
-            }
-        })?;
+            })?;
 
         words.resize(word_count, 0);
 
-        Ok(Self {
-            qubit_count,
-            words,
-        })
+        Ok(Self { qubit_count, words })
     }
 
     /// Creates a vector from packed words.
     ///
     /// The caller must provide exactly the number of words required for
     /// `2 * qubit_count` bits.
-    pub fn from_words(
-        qubit_count: usize,
-        words: Vec<u64>,
-    ) -> SymplecticResult<Self> {
+    pub fn from_words(qubit_count: usize, words: Vec<u64>) -> SymplecticResult<Self> {
         let dimension = checked_dimension(qubit_count)?;
         let expected = words_for_bits(dimension)?;
 
@@ -600,10 +581,7 @@ impl SymplecticVector {
             });
         }
 
-        Ok(Self {
-            qubit_count,
-            words,
-        })
+        Ok(Self { qubit_count, words })
     }
 
     /// Returns the number of represented qubits.
@@ -634,17 +612,11 @@ impl SymplecticVector {
         let word = coordinate / WORD_BITS;
         let bit = coordinate % WORD_BITS;
 
-        self.words
-            .get(word)
-            .map(|value| ((value >> bit) & 1) != 0)
+        self.words.get(word).map(|value| ((value >> bit) & 1) != 0)
     }
 
     /// Sets a binary coordinate.
-    pub fn set(
-        &mut self,
-        coordinate: usize,
-        value: bool,
-    ) -> SymplecticResult<()> {
+    pub fn set(&mut self, coordinate: usize, value: bool) -> SymplecticResult<()> {
         if coordinate >= self.dimension() {
             return Err(SymplecticError::InvalidInvariant {
                 message: "symplectic vector coordinate is outside its dimension",
@@ -669,11 +641,7 @@ impl SymplecticVector {
     }
 
     /// Sets the X component for a logical qubit.
-    pub fn set_x(
-        &mut self,
-        qubit: usize,
-        value: bool,
-    ) -> SymplecticResult<()> {
+    pub fn set_x(&mut self, qubit: usize, value: bool) -> SymplecticResult<()> {
         if qubit >= self.qubit_count {
             return Err(SymplecticError::QubitOutOfRange {
                 qubit: QubitId::new(qubit),
@@ -685,11 +653,7 @@ impl SymplecticVector {
     }
 
     /// Sets the Z component for a logical qubit.
-    pub fn set_z(
-        &mut self,
-        qubit: usize,
-        value: bool,
-    ) -> SymplecticResult<()> {
+    pub fn set_z(&mut self, qubit: usize, value: bool) -> SymplecticResult<()> {
         if qubit >= self.qubit_count {
             return Err(SymplecticError::QubitOutOfRange {
                 qubit: QubitId::new(qubit),
@@ -697,40 +661,32 @@ impl SymplecticVector {
             });
         }
 
-        let coordinate = qubit
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let coordinate =
+            qubit
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.set(coordinate, value)
     }
 
     /// Creates an X Pauli support vector.
-    pub fn x_pauli(
-        qubit_count: usize,
-        qubit: usize,
-    ) -> SymplecticResult<Self> {
+    pub fn x_pauli(qubit_count: usize, qubit: usize) -> SymplecticResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_x(qubit, true)?;
         Ok(result)
     }
 
     /// Creates a Z Pauli support vector.
-    pub fn z_pauli(
-        qubit_count: usize,
-        qubit: usize,
-    ) -> SymplecticResult<Self> {
+    pub fn z_pauli(qubit_count: usize, qubit: usize) -> SymplecticResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_z(qubit, true)?;
         Ok(result)
     }
 
     /// Creates a Y Pauli support vector.
-    pub fn y_pauli(
-        qubit_count: usize,
-        qubit: usize,
-    ) -> SymplecticResult<Self> {
+    pub fn y_pauli(qubit_count: usize, qubit: usize) -> SymplecticResult<Self> {
         let mut result = Self::zero(qubit_count)?;
         result.set_x(qubit, true)?;
         result.set_z(qubit, true)?;
@@ -792,20 +748,20 @@ impl SymplecticMatrix {
 
         let row_count = dimension;
 
-        let total_words = row_count
-            .checked_mul(words_per_row)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: qubit_count,
-            })?;
+        let total_words =
+            row_count
+                .checked_mul(words_per_row)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: qubit_count,
+                })?;
 
         let mut rows = Vec::new();
 
-        rows.try_reserve_exact(total_words).map_err(|_| {
-            SymplecticError::AllocationFailure {
+        rows.try_reserve_exact(total_words)
+            .map_err(|_| SymplecticError::AllocationFailure {
                 resource: "binary symplectic matrix",
                 requested: total_words,
-            }
-        })?;
+            })?;
 
         rows.resize(total_words, 0);
 
@@ -823,18 +779,16 @@ impl SymplecticMatrix {
     /// `2n * ceil(2n / 64)`
     ///
     /// words.
-    pub fn from_words(
-        qubit_count: usize,
-        words: Vec<u64>,
-    ) -> SymplecticResult<Self> {
+    pub fn from_words(qubit_count: usize, words: Vec<u64>) -> SymplecticResult<Self> {
         let dimension = checked_dimension(qubit_count)?;
         let words_per_row = words_for_bits(dimension)?;
 
-        let expected = dimension.checked_mul(words_per_row).ok_or(
-            SymplecticError::DimensionOverflow {
-                qubits: qubit_count,
-            },
-        )?;
+        let expected =
+            dimension
+                .checked_mul(words_per_row)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: qubit_count,
+                })?;
 
         if words.len() != expected {
             return Err(SymplecticError::InvalidInvariant {
@@ -890,23 +844,18 @@ impl SymplecticMatrix {
     }
 
     /// Sets a matrix element.
-    pub fn set(
-        &mut self,
-        row: usize,
-        column: usize,
-        value: bool,
-    ) -> SymplecticResult<()> {
+    pub fn set(&mut self, row: usize, column: usize, value: bool) -> SymplecticResult<()> {
         if row >= self.dimension() || column >= self.dimension() {
             return Err(SymplecticError::InvalidInvariant {
                 message: "matrix coordinate is outside matrix dimensions",
             });
         }
 
-        let base = row
-            .checked_mul(self.words_per_row)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let base =
+            row.checked_mul(self.words_per_row)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         let word = column / WORD_BITS;
 
@@ -918,11 +867,12 @@ impl SymplecticMatrix {
 
         let bit = column % WORD_BITS;
 
-        let slot = self.rows.get_mut(index).ok_or(
-            SymplecticError::InvalidInvariant {
+        let slot = self
+            .rows
+            .get_mut(index)
+            .ok_or(SymplecticError::InvalidInvariant {
                 message: "matrix storage index is inconsistent with dimensions",
-            },
-        )?;
+            })?;
 
         if value {
             *slot |= 1_u64 << bit;
@@ -978,14 +928,8 @@ impl SymplecticMatrix {
     /// XORs one row with another.
     ///
     /// This is the primitive used by most Clifford gate updates.
-    fn xor_row(
-        &mut self,
-        destination: usize,
-        source: usize,
-    ) -> SymplecticResult<()> {
-        if destination >= self.dimension()
-            || source >= self.dimension()
-        {
+    fn xor_row(&mut self, destination: usize, source: usize) -> SymplecticResult<()> {
+        if destination >= self.dimension() || source >= self.dimension() {
             return Err(SymplecticError::InvalidInvariant {
                 message: "row index is outside matrix dimensions",
             });
@@ -1004,11 +948,11 @@ impl SymplecticMatrix {
             })?
             .to_vec();
 
-        let destination_row = self
-            .row_mut(destination)
-            .ok_or(SymplecticError::InvalidInvariant {
-                message: "destination row unavailable",
-            })?;
+        let destination_row =
+            self.row_mut(destination)
+                .ok_or(SymplecticError::InvalidInvariant {
+                    message: "destination row unavailable",
+                })?;
 
         for (dst, src) in destination_row.iter_mut().zip(source_row) {
             *dst ^= src;
@@ -1018,11 +962,7 @@ impl SymplecticMatrix {
     }
 
     /// Swaps two matrix rows.
-    fn swap_rows(
-        &mut self,
-        first: usize,
-        second: usize,
-    ) -> SymplecticResult<()> {
+    fn swap_rows(&mut self, first: usize, second: usize) -> SymplecticResult<()> {
         if first >= self.dimension() || second >= self.dimension() {
             return Err(SymplecticError::InvalidInvariant {
                 message: "row index is outside matrix dimensions",
@@ -1075,11 +1015,12 @@ impl SymplecticMatrix {
     pub fn apply_h(&mut self, qubit: usize) -> SymplecticResult<()> {
         self.validate_qubit_index(qubit)?;
 
-        let z_row = qubit
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let z_row =
+            qubit
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.swap_rows(qubit, z_row)
     }
@@ -1099,11 +1040,12 @@ impl SymplecticMatrix {
     pub fn apply_s(&mut self, qubit: usize) -> SymplecticResult<()> {
         self.validate_qubit_index(qubit)?;
 
-        let z_row = qubit
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let z_row =
+            qubit
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.xor_row(z_row, qubit)
     }
@@ -1132,11 +1074,12 @@ impl SymplecticMatrix {
     pub fn apply_v(&mut self, qubit: usize) -> SymplecticResult<()> {
         self.validate_qubit_index(qubit)?;
 
-        let z_row = qubit
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let z_row =
+            qubit
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.xor_row(qubit, z_row)
     }
@@ -1165,24 +1108,22 @@ impl SymplecticMatrix {
     /// X_t <- X_t XOR X_c
     /// Z_c <- Z_c XOR Z_t
     /// ```
-    pub fn apply_cx(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> SymplecticResult<()> {
+    pub fn apply_cx(&mut self, control: usize, target: usize) -> SymplecticResult<()> {
         self.validate_two_qubits(control, target)?;
 
-        let target_z = target
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let target_z =
+            target
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
-        let control_z = control
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let control_z =
+            control
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.xor_row(target, control)?;
         self.xor_row(control_z, target_z)?;
@@ -1205,24 +1146,22 @@ impl SymplecticMatrix {
     /// Z_c <- Z_c XOR X_t
     /// Z_t <- Z_t XOR X_c
     /// ```
-    pub fn apply_cz(
-        &mut self,
-        first: usize,
-        second: usize,
-    ) -> SymplecticResult<()> {
+    pub fn apply_cz(&mut self, first: usize, second: usize) -> SymplecticResult<()> {
         self.validate_two_qubits(first, second)?;
 
-        let first_z = first
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let first_z =
+            first
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
-        let second_z = second
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let second_z =
+            second
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.xor_row(first_z, second)?;
         self.xor_row(second_z, first)?;
@@ -1242,11 +1181,7 @@ impl SymplecticMatrix {
     /// ```
     ///
     /// because S and S† have identical binary symplectic actions.
-    pub fn apply_cy(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> SymplecticResult<()> {
+    pub fn apply_cy(&mut self, control: usize, target: usize) -> SymplecticResult<()> {
         self.validate_two_qubits(control, target)?;
 
         self.apply_s(target)?;
@@ -1259,24 +1194,22 @@ impl SymplecticMatrix {
     /// Applies SWAP.
     ///
     /// This exchanges both X and Z coordinates of the two logical qubits.
-    pub fn apply_swap(
-        &mut self,
-        first: usize,
-        second: usize,
-    ) -> SymplecticResult<()> {
+    pub fn apply_swap(&mut self, first: usize, second: usize) -> SymplecticResult<()> {
         self.validate_two_qubits(first, second)?;
 
-        let first_z = first
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let first_z =
+            first
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
-        let second_z = second
-            .checked_add(self.qubit_count)
-            .ok_or(SymplecticError::DimensionOverflow {
-                qubits: self.qubit_count,
-            })?;
+        let second_z =
+            second
+                .checked_add(self.qubit_count)
+                .ok_or(SymplecticError::DimensionOverflow {
+                    qubits: self.qubit_count,
+                })?;
 
         self.swap_rows(first, second)?;
         self.swap_rows(first_z, second_z)?;
@@ -1302,11 +1235,7 @@ impl SymplecticMatrix {
     ///
     /// X gates do not affect the binary symplectic matrix, so they are
     /// omitted from the actual row operations.
-    pub fn apply_iswap(
-        &mut self,
-        first: usize,
-        second: usize,
-    ) -> SymplecticResult<()> {
+    pub fn apply_iswap(&mut self, first: usize, second: usize) -> SymplecticResult<()> {
         self.validate_two_qubits(first, second)?;
 
         self.apply_s(first)?;
@@ -1330,10 +1259,7 @@ impl SymplecticMatrix {
         let _classification = classify_gate(gate)?;
 
         match kind {
-            GateKind::I
-            | GateKind::X
-            | GateKind::Y
-            | GateKind::Z => {
+            GateKind::I | GateKind::X | GateKind::Y | GateKind::Z => {
                 self.validate_single_gate_qubit(gate)?;
             }
 
@@ -1398,10 +1324,7 @@ impl SymplecticMatrix {
     /// Builds the symplectic transformation of a canonical IR gate sequence.
     ///
     /// Gates are applied in circuit order.
-    pub fn from_gates(
-        qubit_count: usize,
-        gates: &[Gate],
-    ) -> SymplecticResult<Self> {
+    pub fn from_gates(qubit_count: usize, gates: &[Gate]) -> SymplecticResult<Self> {
         let mut matrix = Self::identity(qubit_count)?;
 
         for gate in gates {
@@ -1414,10 +1337,7 @@ impl SymplecticMatrix {
     /// Applies the matrix to a binary symplectic vector.
     ///
     /// The returned vector has the same width as the matrix.
-    pub fn apply(
-        &self,
-        vector: &SymplecticVector,
-    ) -> SymplecticResult<SymplecticVector> {
+    pub fn apply(&self, vector: &SymplecticVector) -> SymplecticResult<SymplecticVector> {
         if self.qubit_count != vector.qubit_count {
             return Err(SymplecticError::WidthMismatch {
                 left: self.qubit_count,
@@ -1428,10 +1348,9 @@ impl SymplecticMatrix {
         let mut result = SymplecticVector::zero(self.qubit_count)?;
 
         for row in 0..self.dimension() {
-            let matrix_row =
-                self.row(row).ok_or(SymplecticError::InvalidInvariant {
-                    message: "matrix row unavailable during vector application",
-                })?;
+            let matrix_row = self.row(row).ok_or(SymplecticError::InvalidInvariant {
+                message: "matrix row unavailable during vector application",
+            })?;
 
             let parity = xor_dot(matrix_row, &vector.words)?;
 
@@ -1449,11 +1368,11 @@ impl SymplecticMatrix {
 
         for row in 0..dimension {
             for column in 0..dimension {
-                let value = self.get(row, column).ok_or(
-                    SymplecticError::InvalidInvariant {
+                let value = self
+                    .get(row, column)
+                    .ok_or(SymplecticError::InvalidInvariant {
                         message: "matrix element unavailable during transpose",
-                    },
-                )?;
+                    })?;
 
                 if value {
                     result.set(column, row, true)?;
@@ -1487,37 +1406,29 @@ impl SymplecticMatrix {
             let source_row = if output_row < n {
                 output_row
                     .checked_add(n)
-                    .ok_or(SymplecticError::DimensionOverflow {
-                        qubits: n,
-                    })?
+                    .ok_or(SymplecticError::DimensionOverflow { qubits: n })?
             } else {
                 output_row
                     .checked_sub(n)
-                    .ok_or(SymplecticError::DimensionOverflow {
-                        qubits: n,
-                    })?
+                    .ok_or(SymplecticError::DimensionOverflow { qubits: n })?
             };
 
             for output_column in 0..self.dimension() {
                 let source_column = if output_column < n {
                     output_column
                         .checked_add(n)
-                        .ok_or(SymplecticError::DimensionOverflow {
-                            qubits: n,
-                        })?
+                        .ok_or(SymplecticError::DimensionOverflow { qubits: n })?
                 } else {
                     output_column
                         .checked_sub(n)
-                        .ok_or(SymplecticError::DimensionOverflow {
-                            qubits: n,
-                        })?
+                        .ok_or(SymplecticError::DimensionOverflow { qubits: n })?
                 };
 
-                let value = transpose
-                    .get(source_row, source_column)
-                    .ok_or(SymplecticError::InvalidInvariant {
+                let value = transpose.get(source_row, source_column).ok_or(
+                    SymplecticError::InvalidInvariant {
                         message: "matrix element unavailable during symplectic inversion",
-                    })?;
+                    },
+                )?;
 
                 if value {
                     inverse.set(output_row, output_column, true)?;
@@ -1537,10 +1448,7 @@ impl SymplecticMatrix {
     /// ```
     ///
     /// meaning `other` is applied first and `self` second.
-    pub fn compose_after(
-        &self,
-        other: &Self,
-    ) -> SymplecticResult<Self> {
+    pub fn compose_after(&self, other: &Self) -> SymplecticResult<Self> {
         if self.qubit_count != other.qubit_count {
             return Err(SymplecticError::WidthMismatch {
                 left: self.qubit_count,
@@ -1557,24 +1465,23 @@ impl SymplecticMatrix {
         //
         // This formulation avoids materializing a dense byte matrix.
         for row in 0..dimension {
-            let left_row =
-                self.row(row).ok_or(SymplecticError::InvalidInvariant {
-                    message: "left matrix row unavailable during composition",
+            let left_row = self.row(row).ok_or(SymplecticError::InvalidInvariant {
+                message: "left matrix row unavailable during composition",
+            })?;
+
+            let result_row = result
+                .row_mut(row)
+                .ok_or(SymplecticError::InvalidInvariant {
+                    message: "result matrix row unavailable during composition",
                 })?;
 
-            let result_row =
-                result
-                    .row_mut(row)
-                    .ok_or(SymplecticError::InvalidInvariant {
-                        message: "result matrix row unavailable during composition",
-                    })?;
-
             for word_index in 0..self.words_per_row {
-                let mut bits = *left_row
-                    .get(word_index)
-                    .ok_or(SymplecticError::InvalidInvariant {
-                        message: "left matrix word unavailable during composition",
-                    })?;
+                let mut bits =
+                    *left_row
+                        .get(word_index)
+                        .ok_or(SymplecticError::InvalidInvariant {
+                            message: "left matrix word unavailable during composition",
+                        })?;
 
                 while bits != 0 {
                     let bit = bits.trailing_zeros() as usize;
@@ -1592,15 +1499,13 @@ impl SymplecticMatrix {
                     }
 
                     let source =
-                        other.row(selected_row).ok_or(
-                            SymplecticError::InvalidInvariant {
+                        other
+                            .row(selected_row)
+                            .ok_or(SymplecticError::InvalidInvariant {
                                 message: "right matrix row unavailable during composition",
-                            },
-                        )?;
+                            })?;
 
-                    for (dst, src) in
-                        result_row.iter_mut().zip(source.iter().copied())
-                    {
+                    for (dst, src) in result_row.iter_mut().zip(source.iter().copied()) {
                         *dst ^= src;
                     }
                 }
@@ -1642,30 +1547,18 @@ impl SymplecticMatrix {
         // This avoids explicitly constructing Ω or multiplying dense
         // matrices.
         for first in 0..dimension {
-            let first_row =
-                self.row(first).ok_or(SymplecticError::InvalidInvariant {
-                    message: "first matrix row unavailable during validation",
-                })?;
+            let first_row = self.row(first).ok_or(SymplecticError::InvalidInvariant {
+                message: "first matrix row unavailable during validation",
+            })?;
 
             for second in first..dimension {
-                let second_row =
-                    self.row(second).ok_or(
-                        SymplecticError::InvalidInvariant {
-                            message: "second matrix row unavailable during validation",
-                        },
-                    )?;
+                let second_row = self.row(second).ok_or(SymplecticError::InvalidInvariant {
+                    message: "second matrix row unavailable during validation",
+                })?;
 
-                let actual = symplectic_inner_product(
-                    first_row,
-                    second_row,
-                    self.qubit_count,
-                )?;
+                let actual = symplectic_inner_product(first_row, second_row, self.qubit_count)?;
 
-                let expected = expected_form_bit(
-                    first,
-                    second,
-                    self.qubit_count,
-                );
+                let expected = expected_form_bit(first, second, self.qubit_count);
 
                 if actual != expected {
                     return Err(SymplecticError::NotSymplectic {
@@ -1689,10 +1582,7 @@ impl SymplecticMatrix {
     }
 
     /// Validates a logical qubit index.
-    fn validate_qubit_index(
-        &self,
-        qubit: usize,
-    ) -> SymplecticResult<()> {
+    fn validate_qubit_index(&self, qubit: usize) -> SymplecticResult<()> {
         if qubit >= self.qubit_count {
             return Err(SymplecticError::QubitOutOfRange {
                 qubit: QubitId::new(qubit),
@@ -1704,11 +1594,7 @@ impl SymplecticMatrix {
     }
 
     /// Validates two distinct logical qubit indices.
-    fn validate_two_qubits(
-        &self,
-        first: usize,
-        second: usize,
-    ) -> SymplecticResult<()> {
+    fn validate_two_qubits(&self, first: usize, second: usize) -> SymplecticResult<()> {
         self.validate_qubit_index(first)?;
         self.validate_qubit_index(second)?;
 
@@ -1722,10 +1608,7 @@ impl SymplecticMatrix {
     }
 
     /// Validates a one-qubit canonical gate.
-    fn validate_single_gate_qubit(
-        &self,
-        gate: &Gate,
-    ) -> SymplecticResult<()> {
+    fn validate_single_gate_qubit(&self, gate: &Gate) -> SymplecticResult<()> {
         let qubits = gate.qubits();
 
         if qubits.len() != 1 {
@@ -1791,29 +1674,24 @@ fn words_for_bits(bits: usize) -> SymplecticResult<usize> {
         return Ok(0);
     }
 
-    let adjusted =
-        bits.checked_add(WORD_BITS - 1).ok_or(
-            SymplecticError::InvalidInvariant {
-                message: "packed bit dimension overflow",
-            },
-        )?;
+    let adjusted = bits
+        .checked_add(WORD_BITS - 1)
+        .ok_or(SymplecticError::InvalidInvariant {
+            message: "packed bit dimension overflow",
+        })?;
 
     Ok(adjusted / WORD_BITS)
 }
 
-fn set_packed_bit(
-    words: &mut [u64],
-    bit_index: usize,
-    value: bool,
-) -> SymplecticResult<()> {
+fn set_packed_bit(words: &mut [u64], bit_index: usize, value: bool) -> SymplecticResult<()> {
     let word_index = bit_index / WORD_BITS;
     let bit = bit_index % WORD_BITS;
 
-    let word = words.get_mut(word_index).ok_or(
-        SymplecticError::InvalidInvariant {
+    let word = words
+        .get_mut(word_index)
+        .ok_or(SymplecticError::InvalidInvariant {
             message: "packed bit index is outside storage",
-        },
-    )?;
+        })?;
 
     if value {
         *word |= 1_u64 << bit;
@@ -1856,9 +1734,7 @@ fn symplectic_inner_product(
     let words_per_component = words_for_bits(qubit_count)?;
     let words_per_dimension = words_for_bits(dimension)?;
 
-    if left.len() != words_per_dimension
-        || right.len() != words_per_dimension
-    {
+    if left.len() != words_per_dimension || right.len() != words_per_dimension {
         return Err(SymplecticError::InvalidInvariant {
             message: "symplectic inner-product storage width mismatch",
         });
@@ -1871,13 +1747,11 @@ fn symplectic_inner_product(
         let left_x = left.get(word).copied().unwrap_or(0);
 
         let right_z = right
-            .get(
-                words_per_component
-                    .checked_add(word)
-                    .ok_or(SymplecticError::DimensionOverflow {
-                        qubits: qubit_count,
-                    })?,
-            )
+            .get(words_per_component.checked_add(word).ok_or(
+                SymplecticError::DimensionOverflow {
+                    qubits: qubit_count,
+                },
+            )?)
             .copied()
             .unwrap_or(0);
 
@@ -1887,13 +1761,11 @@ fn symplectic_inner_product(
     // Z-left with X-right.
     for word in 0..words_per_component {
         let left_z = left
-            .get(
-                words_per_component
-                    .checked_add(word)
-                    .ok_or(SymplecticError::DimensionOverflow {
-                        qubits: qubit_count,
-                    })?,
-            )
+            .get(words_per_component.checked_add(word).ok_or(
+                SymplecticError::DimensionOverflow {
+                    qubits: qubit_count,
+                },
+            )?)
             .copied()
             .unwrap_or(0);
 
@@ -1911,11 +1783,7 @@ fn symplectic_inner_product(
 /// Ω = [0 I]
 ///     [I 0]
 /// ```
-fn expected_form_bit(
-    row: usize,
-    column: usize,
-    qubit_count: usize,
-) -> bool {
+fn expected_form_bit(row: usize, column: usize, qubit_count: usize) -> bool {
     if row < qubit_count && column >= qubit_count {
         return row == column - qubit_count;
     }
@@ -1941,8 +1809,7 @@ mod tests {
 
     #[test]
     fn identity_is_symplectic() {
-        let matrix =
-            SymplecticMatrix::identity(3).expect("identity construction");
+        let matrix = SymplecticMatrix::identity(3).expect("identity construction");
 
         assert!(matrix.is_identity());
         assert!(matrix.is_symplectic());
@@ -1950,16 +1817,14 @@ mod tests {
 
     #[test]
     fn zero_matrix_is_not_symplectic() {
-        let matrix =
-            SymplecticMatrix::zero(2).expect("zero construction");
+        let matrix = SymplecticMatrix::zero(2).expect("zero construction");
 
         assert!(!matrix.is_symplectic());
     }
 
     #[test]
     fn zero_qubit_identity_is_valid() {
-        let matrix =
-            SymplecticMatrix::identity(0).expect("zero-qubit identity");
+        let matrix = SymplecticMatrix::identity(0).expect("zero-qubit identity");
 
         assert_eq!(matrix.dimension(), 0);
         assert!(matrix.is_symplectic());
@@ -1971,8 +1836,7 @@ mod tests {
 
     #[test]
     fn h_squared_is_identity() {
-        let mut matrix =
-            SymplecticMatrix::identity(1).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(1).expect("identity");
 
         matrix.apply_h(0).expect("first H");
         matrix.apply_h(0).expect("second H");
@@ -1983,8 +1847,7 @@ mod tests {
 
     #[test]
     fn s_squared_is_identity_symplectically() {
-        let mut matrix =
-            SymplecticMatrix::identity(1).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(1).expect("identity");
 
         matrix.apply_s(0).expect("first S");
         matrix.apply_s(0).expect("second S");
@@ -1997,8 +1860,7 @@ mod tests {
 
     #[test]
     fn v_squared_is_identity_symplectically() {
-        let mut matrix =
-            SymplecticMatrix::identity(1).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(1).expect("identity");
 
         matrix.apply_v(0).expect("first V");
         matrix.apply_v(0).expect("second V");
@@ -2011,17 +1873,14 @@ mod tests {
 
     #[test]
     fn h_maps_x_to_z() {
-        let matrix =
-            {
-                let mut value =
-                    SymplecticMatrix::identity(1).expect("identity");
+        let matrix = {
+            let mut value = SymplecticMatrix::identity(1).expect("identity");
 
-                value.apply_h(0).expect("H");
-                value
-            };
+            value.apply_h(0).expect("H");
+            value
+        };
 
-        let x =
-            SymplecticVector::x_pauli(1, 0).expect("X vector");
+        let x = SymplecticVector::x_pauli(1, 0).expect("X vector");
 
         let result = matrix.apply(&x).expect("apply");
 
@@ -2031,17 +1890,14 @@ mod tests {
 
     #[test]
     fn s_maps_x_to_y_support() {
-        let matrix =
-            {
-                let mut value =
-                    SymplecticMatrix::identity(1).expect("identity");
+        let matrix = {
+            let mut value = SymplecticMatrix::identity(1).expect("identity");
 
-                value.apply_s(0).expect("S");
-                value
-            };
+            value.apply_s(0).expect("S");
+            value
+        };
 
-        let x =
-            SymplecticVector::x_pauli(1, 0).expect("X vector");
+        let x = SymplecticVector::x_pauli(1, 0).expect("X vector");
 
         let result = matrix.apply(&x).expect("apply");
 
@@ -2051,17 +1907,14 @@ mod tests {
 
     #[test]
     fn v_maps_z_to_y_support() {
-        let matrix =
-            {
-                let mut value =
-                    SymplecticMatrix::identity(1).expect("identity");
+        let matrix = {
+            let mut value = SymplecticMatrix::identity(1).expect("identity");
 
-                value.apply_v(0).expect("V");
-                value
-            };
+            value.apply_v(0).expect("V");
+            value
+        };
 
-        let z =
-            SymplecticVector::z_pauli(1, 0).expect("Z vector");
+        let z = SymplecticVector::z_pauli(1, 0).expect("Z vector");
 
         let result = matrix.apply(&z).expect("apply");
 
@@ -2075,8 +1928,7 @@ mod tests {
 
     #[test]
     fn cx_squared_is_identity() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_cx(0, 1).expect("first CX");
         matrix.apply_cx(0, 1).expect("second CX");
@@ -2087,8 +1939,7 @@ mod tests {
 
     #[test]
     fn cz_squared_is_identity() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_cz(0, 1).expect("first CZ");
         matrix.apply_cz(0, 1).expect("second CZ");
@@ -2099,8 +1950,7 @@ mod tests {
 
     #[test]
     fn swap_squared_is_identity() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_swap(0, 1).expect("first SWAP");
         matrix.apply_swap(0, 1).expect("second SWAP");
@@ -2111,17 +1961,14 @@ mod tests {
 
     #[test]
     fn cx_maps_target_x_to_control_target_x_support() {
-        let matrix =
-            {
-                let mut value =
-                    SymplecticMatrix::identity(2).expect("identity");
+        let matrix = {
+            let mut value = SymplecticMatrix::identity(2).expect("identity");
 
-                value.apply_cx(0, 1).expect("CX");
-                value
-            };
+            value.apply_cx(0, 1).expect("CX");
+            value
+        };
 
-        let target_x =
-            SymplecticVector::x_pauli(2, 1).expect("target X");
+        let target_x = SymplecticVector::x_pauli(2, 1).expect("target X");
 
         let result = matrix.apply(&target_x).expect("apply");
 
@@ -2133,17 +1980,14 @@ mod tests {
 
     #[test]
     fn cx_maps_control_z_to_control_target_z_support() {
-        let matrix =
-            {
-                let mut value =
-                    SymplecticMatrix::identity(2).expect("identity");
+        let matrix = {
+            let mut value = SymplecticMatrix::identity(2).expect("identity");
 
-                value.apply_cx(0, 1).expect("CX");
-                value
-            };
+            value.apply_cx(0, 1).expect("CX");
+            value
+        };
 
-        let control_z =
-            SymplecticVector::z_pauli(2, 0).expect("control Z");
+        let control_z = SymplecticVector::z_pauli(2, 0).expect("control Z");
 
         let result = matrix.apply(&control_z).expect("apply");
 
@@ -2159,8 +2003,7 @@ mod tests {
 
     #[test]
     fn elementary_transformations_preserve_symplectic_form() {
-        let mut matrix =
-            SymplecticMatrix::identity(4).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(4).expect("identity");
 
         matrix.apply_h(0).expect("H");
         matrix.apply_s(1).expect("S");
@@ -2174,8 +2017,7 @@ mod tests {
 
     #[test]
     fn inverse_is_actual_inverse() {
-        let mut matrix =
-            SymplecticMatrix::identity(4).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(4).expect("identity");
 
         matrix.apply_h(0).expect("H");
         matrix.apply_s(1).expect("S");
@@ -2185,23 +2027,18 @@ mod tests {
 
         let inverse = matrix.inverse().expect("inverse");
 
-        let composed = matrix
-            .compose_after(&inverse)
-            .expect("composition");
+        let composed = matrix.compose_after(&inverse).expect("composition");
 
         assert!(composed.is_identity());
 
-        let composed_reverse = inverse
-            .compose_after(&matrix)
-            .expect("reverse composition");
+        let composed_reverse = inverse.compose_after(&matrix).expect("reverse composition");
 
         assert!(composed_reverse.is_identity());
     }
 
     #[test]
     fn inverse_of_identity_is_identity() {
-        let matrix =
-            SymplecticMatrix::identity(5).expect("identity");
+        let matrix = SymplecticMatrix::identity(5).expect("identity");
 
         let inverse = matrix.inverse().expect("inverse");
 
@@ -2214,34 +2051,25 @@ mod tests {
 
     #[test]
     fn composition_matches_sequential_application() {
-        let mut first =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut first = SymplecticMatrix::identity(2).expect("identity");
 
         first.apply_h(0).expect("H");
 
-        let mut second =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut second = SymplecticMatrix::identity(2).expect("identity");
 
         second.apply_cx(0, 1).expect("CX");
 
-        let composed = second
-            .compose_after(&first)
-            .expect("composition");
+        let composed = second.compose_after(&first).expect("composition");
 
-        let x =
-            SymplecticVector::x_pauli(2, 0).expect("X");
+        let x = SymplecticVector::x_pauli(2, 0).expect("X");
 
         let sequential = {
-            let after_first =
-                first.apply(&x).expect("first application");
+            let after_first = first.apply(&x).expect("first application");
 
-            second
-                .apply(&after_first)
-                .expect("second application")
+            second.apply(&after_first).expect("second application")
         };
 
-        let composed_result =
-            composed.apply(&x).expect("composed application");
+        let composed_result = composed.apply(&x).expect("composed application");
 
         assert_eq!(sequential, composed_result);
     }
@@ -2252,8 +2080,7 @@ mod tests {
 
     #[test]
     fn cy_is_symplectic() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_cy(0, 1).expect("CY");
 
@@ -2262,8 +2089,7 @@ mod tests {
 
     #[test]
     fn iswap_is_symplectic() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_iswap(0, 1).expect("iSWAP");
 
@@ -2272,8 +2098,7 @@ mod tests {
 
     #[test]
     fn iswap_squared_has_identity_symplectic_action() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         matrix.apply_iswap(0, 1).expect("first iSWAP");
         matrix.apply_iswap(0, 1).expect("second iSWAP");
@@ -2288,8 +2113,7 @@ mod tests {
 
     #[test]
     fn out_of_range_qubit_is_rejected() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         let result = matrix.apply_h(2);
 
@@ -2301,8 +2125,7 @@ mod tests {
 
     #[test]
     fn duplicate_two_qubit_operands_are_rejected() {
-        let mut matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let mut matrix = SymplecticMatrix::identity(2).expect("identity");
 
         let result = matrix.apply_cx(1, 1);
 
@@ -2314,18 +2137,13 @@ mod tests {
 
     #[test]
     fn vector_width_mismatch_is_rejected() {
-        let matrix =
-            SymplecticMatrix::identity(2).expect("identity");
+        let matrix = SymplecticMatrix::identity(2).expect("identity");
 
-        let vector =
-            SymplecticVector::zero(3).expect("vector");
+        let vector = SymplecticVector::zero(3).expect("vector");
 
         let result = matrix.apply(&vector);
 
-        assert!(matches!(
-            result,
-            Err(SymplecticError::WidthMismatch { .. })
-        ));
+        assert!(matches!(result, Err(SymplecticError::WidthMismatch { .. })));
     }
 
     // -------------------------------------------------------------------------
@@ -2337,10 +2155,7 @@ mod tests {
         // This test is intentionally kept independent of Gate construction
         // details because parameterized/non-Clifford classification must be
         // conservative.
-        assert!(matches!(
-            GateKind::T.is_parameterized(),
-            false
-        ));
+        assert!(matches!(GateKind::T.is_parameterized(), false));
 
         assert!(!GateKind::T.is_clifford());
     }
@@ -2351,8 +2166,7 @@ mod tests {
 
     #[test]
     fn packed_storage_scales_beyond_machine_word_width() {
-        let matrix =
-            SymplecticMatrix::identity(130).expect("identity");
+        let matrix = SymplecticMatrix::identity(130).expect("identity");
 
         assert_eq!(matrix.dimension(), 260);
         assert!(matrix.words_per_row() > 4);

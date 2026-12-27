@@ -278,7 +278,7 @@
 //
 //! > no artificial finite scheduler ceiling encoded by the implementation.
 //
-//! Actual execution remains bounded by:
+//! > Actual execution remains bounded by:
 //
 //! - available memory;
 //! - address space;
@@ -387,8 +387,8 @@
 //! - process-wide resource registry;
 //! - test-order dependency.
 //
-//! Tests that require shared state must create explicit local ownership and
-//! synchronization.
+//!   Tests that require shared state must create explicit local ownership and
+//!   synchronization.
 //
 //! # Rust compatibility
 //!
@@ -540,7 +540,7 @@
 //! - construct small dependency graphs;
 //! - generate property-test inputs.
 //
-//! Helpers must not:
+//!   Helpers must not:
 //
 //! - bypass validation;
 //! - mutate private production state through unsafe mechanisms;
@@ -583,8 +583,8 @@
 //! - distributed scheduling;
 //! - plugin-provided schedulers.
 //
-//! Adding an algorithm must normally require tests for that algorithm, not a
-//! rewrite of this composition root.
+//!   Adding an algorithm must normally require tests for that algorithm, not a
+//!   rewrite of this composition root.
 //
 //! # Target independence
 //!
@@ -602,8 +602,8 @@
 //! - a particular clock;
 //! - a particular topology.
 //
-//! Target-specific behavior should be represented by target capability
-//! fixtures or dedicated hardware tests.
+//!   Target-specific behavior should be represented by target capability
+//!   fixtures or dedicated hardware tests.
 //!
 //! # Dynamic-circuit coverage
 //!
@@ -636,7 +636,7 @@
 //! - feedback;
 //! - round synchronization.
 //
-//! They must not redefine generic scheduler semantics.
+//!   They must not redefine generic scheduler semantics.
 //
 //! # Distributed scheduling coverage
 //!
@@ -649,7 +649,7 @@
 //! - entanglement-generation resources;
 //! - remote-operation dependencies.
 //
-//! No test should equate "large" with a fixed number of QPUs.
+//!   No test should equate "large" with a fixed number of QPUs.
 //
 //! # Serialization coverage
 //!
@@ -824,8 +824,8 @@
 //! - future suites have a documented extension point;
 //! - parent-module integration is explicit.
 //
-//! The correctness of the individual suites belongs to those suites
-//! themselves.
+//!   The correctness of the individual suites belongs to those suites
+//!   themselves.
 //!
 //! =============================================================================
 //! Safety boundary
@@ -844,9 +844,13 @@
 // `mod.rs` is a composition root. It does not re-export test implementation
 // details into the production scheduling API.
 
+#[cfg(feature = "full")]
 mod integration;
+#[cfg(feature = "full")]
 mod property;
+#[cfg(feature = "full")]
 mod regression;
+#[cfg(feature = "full")]
 mod unit;
 
 // =============================================================================

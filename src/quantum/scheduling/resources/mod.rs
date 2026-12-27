@@ -129,7 +129,7 @@
 //! New scheduler-resource code must therefore use:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! It must NOT define another:
@@ -990,16 +990,16 @@
 //!
 //! New scheduling code may use:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::resources::Resource;
-//! use crate::quantum::scheduling::resources::ResourceCapacity;
-//! use crate::quantum::scheduling::resources::ResourceKind;
+//! ```text
+//! use zamani_compiler::quantum::scheduling::resources::Resource;
+//! use zamani_compiler::quantum::scheduling::resources::ResourceCapacity;
+//! use zamani_compiler::quantum::scheduling::resources::ResourceKind;
 //! ```
 //!
 //! For canonical qubit identities:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! Do not import a scheduler-local replacement qubit type.
@@ -1116,7 +1116,7 @@
 //!
 //! Do not introduce:
 //!
-//! ```rust
+//! ```text
 //! static GLOBAL_RESOURCES: ...;
 //! ```
 //!
@@ -1349,8 +1349,8 @@
 //!
 //! A planner should conceptually be able to write:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::resources::{
+//! ```text
+//! use zamani_compiler::quantum::scheduling::resources::{
 //!     Resource,
 //!     ResourceCapacity,
 //!     ResourceKind,
@@ -1360,7 +1360,7 @@
 //! Canonical qubit identity remains:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! A hardware adapter should populate a resource pool from the target
@@ -1436,10 +1436,15 @@
 //
 // The declarations are intentionally explicit rather than wildcard-based.
 
+#[cfg(feature = "full")]
 pub mod availability;
+#[cfg(feature = "full")]
 pub mod calendar;
+#[cfg(feature = "full")]
 pub mod pool;
+#[cfg(feature = "full")]
 pub mod reservation;
+#[cfg(feature = "full")]
 pub mod resource;
 
 // =============================================================================
@@ -1455,6 +1460,7 @@ pub mod resource;
 // Do not add local aliases for QubitId or PhysicalQubitId here. Those identities
 // belong to `crate::quantum::ir::qubit`.
 
+#[cfg(feature = "full")]
 pub use resource::{Resource, ResourceCapacity, ResourceKind, ResourceQuantity, ResourceScope};
 
 // =============================================================================

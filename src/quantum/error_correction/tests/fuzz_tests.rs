@@ -29,13 +29,15 @@
 //!
 //! A QPU is therefore treated as an execution target/capability boundary:
 //!
-//!     QEC model
-//!        |
-//!        +---- CPU simulator
-//!        |
-//!        +---- accelerated backend
-//!        |
-//!        +---- QPU/runtime boundary
+//! ```text
+//! QEC model
+//!    |
+//!    +---- CPU simulator
+//!    |
+//!    +---- accelerated backend
+//!    |
+//!    +---- QPU/runtime boundary
+//! ```
 //!
 //! The tests must remain valid when a real QPU backend is introduced later.
 
@@ -167,11 +169,15 @@ impl FuzzRng {
 ///
 /// Fuzzing must distinguish:
 ///
-///     invalid input -> Result::Err
+/// ```text
+/// invalid input -> Result::Err
+/// ```
 ///
 /// from:
 ///
-///     invalid input -> panic/abort
+/// ```text
+/// invalid input -> panic/abort
+/// ```
 ///
 /// The former is acceptable. The latter is a robustness defect.
 fn assert_no_panic<T, F>(operation: F) -> T

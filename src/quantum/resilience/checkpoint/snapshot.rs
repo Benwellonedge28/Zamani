@@ -9,112 +9,124 @@
 //!
 //! Architectural ownership:
 //!
-//!     snapshot.rs
-//!         Owns:
-//!             - snapshot identity;
-//!             - snapshot semantic kind;
-//!             - snapshot boundary;
-//!             - snapshot scope;
-//!             - quantum-state restoration semantics;
-//!             - runtime/provider snapshot metadata;
-//!             - payload descriptors;
-//!             - capture metadata;
-//!             - restoration requirements;
-//!             - structural validation;
-//!             - snapshot-source and snapshot-reader contracts.
+//! ```text
+//! snapshot.rs
+//!     Owns:
+//!         - snapshot identity;
+//!         - snapshot semantic kind;
+//!         - snapshot boundary;
+//!         - snapshot scope;
+//!         - quantum-state restoration semantics;
+//!         - runtime/provider snapshot metadata;
+//!         - payload descriptors;
+//!         - capture metadata;
+//!         - restoration requirements;
+//!         - structural validation;
+//!         - snapshot-source and snapshot-reader contracts.
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint lifecycle;
-//!             - checkpoint identity;
-//!             - checkpoint-level metadata;
-//!             - checkpoint composition;
-//!             - checkpoint validation.
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint lifecycle;
+//!         - checkpoint identity;
+//!         - checkpoint-level metadata;
+//!         - checkpoint composition;
+//!         - checkpoint validation.
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - artifact enumeration;
-//!             - complete checkpoint manifests.
+//! manifest.rs
+//!     Owns:
+//!         - artifact enumeration;
+//!         - complete checkpoint manifests.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical persistence;
-//!             - storage-provider implementations;
-//!             - reads/writes/deletes/listing.
+//! storage.rs
+//!     Owns:
+//!         - physical persistence;
+//!         - storage-provider implementations;
+//!         - reads/writes/deletes/listing.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - digest computation;
-//!             - signature verification;
-//!             - authenticity policy.
+//! integrity.rs
+//!     Owns:
+//!         - digest computation;
+//!         - signature verification;
+//!         - authenticity policy.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - target compatibility;
-//!             - schema compatibility;
-//!             - restoration negotiation.
+//! compatibility.rs
+//!     Owns:
+//!         - target compatibility;
+//!         - schema compatibility;
+//!         - restoration negotiation.
 //!
-//!     recovery/*
-//!         Owns:
-//!             - restore orchestration;
-//!             - rollback;
-//!             - resume;
-//!             - migration.
+//! recovery/*
+//!     Owns:
+//!         - restore orchestration;
+//!         - rollback;
+//!         - resume;
+//!         - migration.
+//! ```
 //!
 //! Important quantum-state rule:
 //!
-//!     A snapshot is NOT automatically a copy of an arbitrary quantum state.
+//! ```text
+//! A snapshot is NOT automatically a copy of an arbitrary quantum state.
 //!
-//!     Unknown quantum states cannot be made reconstructible merely by storing
-//!     bytes. A snapshot must explicitly declare what semantics it represents
-//!     and whether the target runtime/provider supports restoration.
+//! Unknown quantum states cannot be made reconstructible merely by storing
+//! bytes. A snapshot must explicitly declare what semantics it represents
+//! and whether the target runtime/provider supports restoration.
+//! ```
 //!
 //! Supported snapshot semantics include:
 //!
-//!     - classical execution state;
-//!     - replayable program state;
-//!     - compiled execution state;
-//!     - measurement-boundary state;
-//!     - logical/QEC state;
-//!     - reconstructible runtime state;
-//!     - explicitly provider-supported quantum state;
-//!     - opaque provider state that is not portable.
+//! ```text
+//! - classical execution state;
+//! - replayable program state;
+//! - compiled execution state;
+//! - measurement-boundary state;
+//! - logical/QEC state;
+//! - reconstructible runtime state;
+//! - explicitly provider-supported quantum state;
+//! - opaque provider state that is not portable.
+//! ```
 //!
 //! Scalability:
 //!
-//!     This module imposes no architectural maximum on:
+//! ```text
+//! This module imposes no architectural maximum on:
 //!
-//!         qubits
-//!         logical qubits
-//!         physical qubits
-//!         operations
-//!         payload bytes
-//!         snapshots
-//!         artifacts
-//!         devices
-//!         execution stages
+//!     qubits
+//!     logical qubits
+//!     physical qubits
+//!     operations
+//!     payload bytes
+//!     snapshots
+//!     artifacts
+//!     devices
+//!     execution stages
 //!
-//!     Actual limits are supplied by explicit resource, security, runtime,
-//!     storage, hardware, provider and policy layers.
+//! Actual limits are supplied by explicit resource, security, runtime,
+//! storage, hardware, provider and policy layers.
 //!
-//!     "Infinity" therefore means no artificial finite machine-size ceiling,
-//!     not an impossible claim that finite computers can contain infinite data.
+//! "Infinity" therefore means no artificial finite machine-size ceiling,
+//! not an impossible claim that finite computers can contain infinite data.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 //!
 //! Integration:
 //!
-//!     This file intentionally contains no filesystem, network, provider SDK,
-//!     hardware driver, allocator, serializer implementation or cryptographic
-//!     implementation.
+//! ```text
+//! This file intentionally contains no filesystem, network, provider SDK,
+//! hardware driver, allocator, serializer implementation or cryptographic
+//! implementation.
 //!
-//!     Concrete implementations are injected through the contracts below.
+//! Concrete implementations are injected through the contracts below.
+//! ```
 //!
 //! =============================================================================
 

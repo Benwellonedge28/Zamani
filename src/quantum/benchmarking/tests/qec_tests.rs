@@ -102,7 +102,7 @@ use zamani_compiler::quantum::benchmarking::qec::logical::{
     LogicalBenchmarkConfig,
     LogicalBenchmarkComparison,
     LogicalBenchmarkError,
-    LogicalBenchmarkResult,
+    LogicalBenchmarkReport,
     LogicalBenchmarkSweep,
     LogicalDistancePoint,
     LogicalErrorCounts,
@@ -1361,7 +1361,7 @@ fn result_at_distance(
     distance: usize,
     failures: usize,
     trials: usize,
-) -> LogicalBenchmarkResult {
+) -> LogicalBenchmarkReport {
     let successes =
         trials
             .checked_sub(failures)
@@ -1834,7 +1834,7 @@ fn benchmark_comparison_rejects_missing_denominator() {
         );
 
     let second =
-        LogicalBenchmarkResult {
+        LogicalBenchmarkReport {
             benchmark_id:
                 LOGICAL_ERROR_BENCHMARK_ID,
             schema_version:

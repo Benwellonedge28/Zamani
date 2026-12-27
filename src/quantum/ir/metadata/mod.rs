@@ -748,6 +748,7 @@
 /// resource.
 ///
 /// It does not own attribute storage or IR object storage.
+#[cfg(feature = "full")]
 pub mod annotation;
 
 /// Bounded, human-oriented and tooling-oriented IR debugging.
@@ -757,6 +758,7 @@ pub mod annotation;
 ///
 /// Rendering limits in this module are diagnostic-policy limits only; they are
 /// never limits on Zamani quantum computation.
+#[cfg(feature = "full")]
 pub mod debug;
 
 /// Artifact lineage and transformation provenance.
@@ -767,6 +769,7 @@ pub mod debug;
 ///
 /// The metadata provenance implementation is intentionally independent from
 /// the legacy flat `quantum::ir::provenance` compatibility boundary.
+#[cfg(feature = "full")]
 pub mod provenance;
 
 /// Source-document coordinates and source-origin information.
@@ -780,7 +783,7 @@ pub mod source_location;
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     /// The metadata aggregation boundary must remain dependency-light and
     /// compile with all four independent metadata domains registered.

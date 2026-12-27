@@ -187,9 +187,7 @@ impl Connectivity {
                 // coupling. Both directions are permitted.
                 source != target
             }
-            Self::Directed => {
-                source != target
-            }
+            Self::Directed => source != target,
         }
     }
 }
@@ -217,10 +215,7 @@ pub struct Coupling {
 
 impl Coupling {
     /// Creates a bidirectional coupling.
-    pub const fn bidirectional(
-        source: ResourceId,
-        target: ResourceId,
-    ) -> Self {
+    pub const fn bidirectional(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
             target,
@@ -229,10 +224,7 @@ impl Coupling {
     }
 
     /// Creates a directed coupling.
-    pub const fn directed(
-        source: ResourceId,
-        target: ResourceId,
-    ) -> Self {
+    pub const fn directed(source: ResourceId, target: ResourceId) -> Self {
         Self {
             source,
             target,
@@ -241,10 +233,7 @@ impl Coupling {
     }
 
     /// Returns the opposite endpoint for an incident edge.
-    pub const fn opposite(
-        self,
-        resource: ResourceId,
-    ) -> Option<ResourceId> {
+    pub const fn opposite(self, resource: ResourceId) -> Option<ResourceId> {
         if self.source == resource {
             Some(self.target)
         } else if self.target == resource {
@@ -255,20 +244,14 @@ impl Coupling {
     }
 
     /// Returns whether this edge represents the supplied native direction.
-    pub const fn permits_native_direction(
-        self,
-        source: ResourceId,
-        target: ResourceId,
-    ) -> bool {
+    pub const fn permits_native_direction(self, source: ResourceId, target: ResourceId) -> bool {
         match self.connectivity {
             Connectivity::Bidirectional => {
                 (self.source == source && self.target == target)
                     || (self.source == target && self.target == source)
             }
 
-            Connectivity::Directed => {
-                self.source == source && self.target == target
-            }
+            Connectivity::Directed => self.source == source && self.target == target,
         }
     }
 
@@ -295,9 +278,7 @@ pub enum TopologyError {
     },
 
     /// A coupling connects a resource to itself.
-    SelfCoupling {
-        resource: ResourceId,
-    },
+    SelfCoupling { resource: ResourceId },
 
     /// A coupling already exists.
     DuplicateCoupling {
@@ -318,29 +299,20 @@ pub enum TopologyError {
     },
 
     /// A topology invariant was violated.
-    InvalidTopology {
-        message: String,
-    },
+    InvalidTopology { message: String },
 
     /// A conversion from the canonical hardware topology failed.
-    ConversionError {
-        message: String,
-    },
+    ConversionError { message: String },
 
     /// A numeric calculation could not be represented safely.
-    NumericOverflow {
-        operation: &'static str,
-    },
+    NumericOverflow { operation: &'static str },
 }
 
 impl fmt::Display for TopologyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroResources => {
-                write!(
-                    f,
-                    "benchmark topology must contain at least one resource"
-                )
+                write!(f, "benchmark topology must contain at least one resource")
             }
 
             Self::InvalidResource {
@@ -350,25 +322,19 @@ impl fmt::Display for TopologyError {
                 write!(
                     f,
                     "resource {} is outside topology containing {} resources",
-                    resource,
-                    resource_count
+                    resource, resource_count
                 )
             }
 
             Self::SelfCoupling { resource } => {
-                write!(
-                    f,
-                    "resource {} cannot be coupled to itself",
-                    resource
-                )
+                write!(f, "resource {} cannot be coupled to itself", resource)
             }
 
             Self::DuplicateCoupling { source, target } => {
                 write!(
                     f,
                     "coupling between resources {} and {} already exists",
-                    source,
-                    target
+                    source, target
                 )
             }
 
@@ -376,8 +342,7 @@ impl fmt::Display for TopologyError {
                 write!(
                     f,
                     "no native coupling exists from resource {} to {}",
-                    source,
-                    target
+                    source, target
                 )
             }
 
@@ -385,8 +350,7 @@ impl fmt::Display for TopologyError {
                 write!(
                     f,
                     "no topology path exists from resource {} to {}",
-                    source,
-                    target
+                    source, target
                 )
             }
 
@@ -577,10 +541,7 @@ impl HardwareTopology {
     /// Creates a topology from a coupling list.
     ///
     /// All invariants are checked before the resulting topology is returned.
-    pub fn from_couplings<I>(
-        resource_count: usize,
-        couplings: I,
-    ) -> Result<Self, TopologyError>
+    pub fn from_couplings<I>(resource_count: usize, couplings: I) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = Coupling>,
     {
@@ -594,16 +555,12 @@ impl HardwareTopology {
     }
 
     /// Creates a fully connected bidirectional topology.
-    pub fn fully_connected(
-        resource_count: usize,
-    ) -> Result<Self, TopologyError> {
+    pub fn fully_connected(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
         for source in 0..resource_count {
             for target in (source + 1)..resource_count {
-                topology.add_coupling(
-                    Coupling::bidirectional(source, target),
-                )?;
+                topology.add_coupling(Coupling::bidirectional(source, target))?;
             }
         }
 
@@ -611,15 +568,11 @@ impl HardwareTopology {
     }
 
     /// Creates a bidirectional linear nearest-neighbour topology.
-    pub fn linear(
-        resource_count: usize,
-    ) -> Result<Self, TopologyError> {
+    pub fn linear(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::new(resource_count)?;
 
         for source in 0..resource_count.saturating_sub(1) {
-            topology.add_coupling(
-                Coupling::bidirectional(source, source + 1),
-            )?;
+            topology.add_coupling(Coupling::bidirectional(source, source + 1))?;
         }
 
         Ok(topology)
@@ -630,18 +583,11 @@ impl HardwareTopology {
     /// A one-resource topology contains no edge.
     /// A two-resource topology contains exactly one edge; a second edge would
     /// represent the same physical adjacency.
-    pub fn ring(
-        resource_count: usize,
-    ) -> Result<Self, TopologyError> {
+    pub fn ring(resource_count: usize) -> Result<Self, TopologyError> {
         let mut topology = Self::linear(resource_count)?;
 
         if resource_count > 2 {
-            topology.add_coupling(
-                Coupling::bidirectional(
-                    resource_count - 1,
-                    0,
-                ),
-            )?;
+            topology.add_coupling(Coupling::bidirectional(resource_count - 1, 0))?;
         }
 
         Ok(topology)
@@ -650,19 +596,16 @@ impl HardwareTopology {
     /// Creates a two-dimensional rectangular lattice.
     ///
     /// `rows * columns` must fit in `usize`.
-    pub fn grid(
-        rows: usize,
-        columns: usize,
-    ) -> Result<Self, TopologyError> {
+    pub fn grid(rows: usize, columns: usize) -> Result<Self, TopologyError> {
         if rows == 0 || columns == 0 {
             return Err(TopologyError::ZeroResources);
         }
 
-        let resource_count = rows.checked_mul(columns).ok_or(
-            TopologyError::NumericOverflow {
+        let resource_count = rows
+            .checked_mul(columns)
+            .ok_or(TopologyError::NumericOverflow {
                 operation: "grid resource count",
-            },
-        )?;
+            })?;
 
         let mut topology = Self::new(resource_count)?;
 
@@ -673,17 +616,13 @@ impl HardwareTopology {
                 if column + 1 < columns {
                     let right = current + 1;
 
-                    topology.add_coupling(
-                        Coupling::bidirectional(current, right),
-                    )?;
+                    topology.add_coupling(Coupling::bidirectional(current, right))?;
                 }
 
                 if row + 1 < rows {
                     let below = current + columns;
 
-                    topology.add_coupling(
-                        Coupling::bidirectional(current, below),
-                    )?;
+                    topology.add_coupling(Coupling::bidirectional(current, below))?;
                 }
             }
         }
@@ -702,10 +641,7 @@ impl HardwareTopology {
     ///
     /// Once handed to a benchmark, the topology should normally be treated as
     /// immutable by convention.
-    pub fn add_coupling(
-        &mut self,
-        coupling: Coupling,
-    ) -> Result<(), TopologyError> {
+    pub fn add_coupling(&mut self, coupling: Coupling) -> Result<(), TopologyError> {
         self.validate_resource(coupling.source)?;
         self.validate_resource(coupling.target)?;
 
@@ -715,10 +651,7 @@ impl HardwareTopology {
             });
         }
 
-        if self.has_native_connection(
-            coupling.source,
-            coupling.target,
-        ) {
+        if self.has_native_connection(coupling.source, coupling.target) {
             return Err(TopologyError::DuplicateCoupling {
                 source: coupling.source,
                 target: coupling.target,
@@ -728,13 +661,8 @@ impl HardwareTopology {
         // A bidirectional edge represents both physical directions.
         // Therefore it cannot coexist with either directed representation.
         if coupling.connectivity == Connectivity::Bidirectional
-            && (self.has_native_connection(
-                coupling.target,
-                coupling.source,
-            ) || self.has_native_connection(
-                coupling.source,
-                coupling.target,
-            ))
+            && (self.has_native_connection(coupling.target, coupling.source)
+                || self.has_native_connection(coupling.source, coupling.target))
         {
             return Err(TopologyError::DuplicateCoupling {
                 source: coupling.source,
@@ -745,10 +673,7 @@ impl HardwareTopology {
         // If a directed edge already exists in the reverse direction and this
         // edge is bidirectional, it is also a duplicate physical adjacency.
         if coupling.connectivity == Connectivity::Directed
-            && self.has_bidirectional_connection(
-                coupling.source,
-                coupling.target,
-            )
+            && self.has_bidirectional_connection(coupling.source, coupling.target)
         {
             return Err(TopologyError::DuplicateCoupling {
                 source: coupling.source,
@@ -790,10 +715,7 @@ impl HardwareTopology {
     }
 
     /// Returns whether the resource exists.
-    pub const fn contains_resource(
-        &self,
-        resource: ResourceId,
-    ) -> bool {
+    pub const fn contains_resource(&self, resource: ResourceId) -> bool {
         resource < self.resource_count
     }
 
@@ -842,10 +764,7 @@ impl HardwareTopology {
     }
 
     /// Returns physical neighbours ignoring coupling direction.
-    pub fn neighbours(
-        &self,
-        resource: ResourceId,
-    ) -> Result<&[ResourceId], TopologyError> {
+    pub fn neighbours(&self, resource: ResourceId) -> Result<&[ResourceId], TopologyError> {
         self.validate_resource(resource)?;
 
         Ok(self
@@ -897,13 +816,8 @@ impl HardwareTopology {
         self.couplings
             .iter()
             .copied()
-            .find(|coupling| {
-                coupling.permits_native_direction(source, target)
-            })
-            .ok_or(TopologyError::MissingCoupling {
-                source,
-                target,
-            })
+            .find(|coupling| coupling.permits_native_direction(source, target))
+            .ok_or(TopologyError::MissingCoupling { source, target })
     }
 
     // -------------------------------------------------------------------------
@@ -958,11 +872,7 @@ impl HardwareTopology {
                 predecessor.insert(next, current);
 
                 if next == target {
-                    return reconstruct_path(
-                        source,
-                        target,
-                        &predecessor,
-                    );
+                    return reconstruct_path(source, target, &predecessor);
                 }
 
                 queue.push_back(next);
@@ -1005,10 +915,7 @@ impl HardwareTopology {
     /// Returns the weakly connected component containing `resource`.
     ///
     /// Coupling direction is ignored.
-    pub fn component(
-        &self,
-        resource: ResourceId,
-    ) -> Result<Vec<ResourceId>, TopologyError> {
+    pub fn component(&self, resource: ResourceId) -> Result<Vec<ResourceId>, TopologyError> {
         self.validate_resource(resource)?;
 
         let mut component = Vec::new();
@@ -1042,9 +949,7 @@ impl HardwareTopology {
     /// Returns all weakly connected components.
     ///
     /// Components and their resource IDs are deterministic.
-    pub fn connected_components(
-        &self,
-    ) -> Vec<Vec<ResourceId>> {
+    pub fn connected_components(&self) -> Vec<Vec<ResourceId>> {
         let mut result = Vec::new();
         let mut visited = BTreeSet::new();
 
@@ -1090,8 +995,7 @@ impl HardwareTopology {
     /// Returns whether all physical resources belong to one weakly connected
     /// component.
     pub fn is_connected(&self) -> bool {
-        self.resource_count > 0
-            && self.connected_component_count() == 1
+        self.resource_count > 0 && self.connected_component_count() == 1
     }
 
     // -------------------------------------------------------------------------
@@ -1099,56 +1003,30 @@ impl HardwareTopology {
     // -------------------------------------------------------------------------
 
     /// Returns the undirected degree of a resource.
-    pub fn degree(
-        &self,
-        resource: ResourceId,
-    ) -> Result<usize, TopologyError> {
+    pub fn degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self
-            .undirected
-            .get(&resource)
-            .map(Vec::len)
-            .unwrap_or(0))
+        Ok(self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
     }
 
     /// Returns the native outgoing degree.
-    pub fn out_degree(
-        &self,
-        resource: ResourceId,
-    ) -> Result<usize, TopologyError> {
+    pub fn out_degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self
-            .outgoing
-            .get(&resource)
-            .map(Vec::len)
-            .unwrap_or(0))
+        Ok(self.outgoing.get(&resource).map(Vec::len).unwrap_or(0))
     }
 
     /// Returns the native incoming degree.
-    pub fn in_degree(
-        &self,
-        resource: ResourceId,
-    ) -> Result<usize, TopologyError> {
+    pub fn in_degree(&self, resource: ResourceId) -> Result<usize, TopologyError> {
         self.validate_resource(resource)?;
 
-        Ok(self
-            .incoming
-            .get(&resource)
-            .map(Vec::len)
-            .unwrap_or(0))
+        Ok(self.incoming.get(&resource).map(Vec::len).unwrap_or(0))
     }
 
     /// Returns the minimum undirected degree.
     pub fn minimum_degree(&self) -> usize {
         self.resources()
-            .map(|resource| {
-                self.undirected
-                    .get(&resource)
-                    .map(Vec::len)
-                    .unwrap_or(0)
-            })
+            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
             .min()
             .unwrap_or(0)
     }
@@ -1156,12 +1034,7 @@ impl HardwareTopology {
     /// Returns the maximum undirected degree.
     pub fn maximum_degree(&self) -> usize {
         self.resources()
-            .map(|resource| {
-                self.undirected
-                    .get(&resource)
-                    .map(Vec::len)
-                    .unwrap_or(0)
-            })
+            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
             .max()
             .unwrap_or(0)
     }
@@ -1174,12 +1047,7 @@ impl HardwareTopology {
 
         let total: usize = self
             .resources()
-            .map(|resource| {
-                self.undirected
-                    .get(&resource)
-                    .map(Vec::len)
-                    .unwrap_or(0)
-            })
+            .map(|resource| self.undirected.get(&resource).map(Vec::len).unwrap_or(0))
             .sum();
 
         total as f64 / self.resource_count as f64
@@ -1214,12 +1082,7 @@ impl HardwareTopology {
             return 0.0;
         }
 
-        let actual = self
-            .undirected
-            .values()
-            .map(Vec::len)
-            .sum::<usize>()
-            / 2;
+        let actual = self.undirected.values().map(Vec::len).sum::<usize>() / 2;
 
         actual as f64 / possible as f64
     }
@@ -1243,8 +1106,7 @@ impl HardwareTopology {
         let mut maximum = 0usize;
 
         for source in self.resources() {
-            let distances = self
-                .distances_from(source, PathMode::Undirected);
+            let distances = self.distances_from(source, PathMode::Undirected);
 
             for target in self.resources() {
                 if let Some(distance) = distances.get(&target) {
@@ -1268,11 +1130,7 @@ impl HardwareTopology {
         let mut pair_count = 0usize;
 
         for source in 0..self.resource_count {
-            let distances = self
-                .distances_from(
-                    source,
-                    PathMode::Undirected,
-                );
+            let distances = self.distances_from(source, PathMode::Undirected);
 
             for target in (source + 1)..self.resource_count {
                 if let Some(distance) = distances.get(&target) {
@@ -1310,8 +1168,7 @@ impl HardwareTopology {
         queue.push_back(source);
 
         while let Some(current) = queue.pop_front() {
-            let current_distance =
-                distances.get(&current).copied().unwrap_or(0);
+            let current_distance = distances.get(&current).copied().unwrap_or(0);
 
             let neighbours = match mode {
                 PathMode::Directed => self
@@ -1332,10 +1189,7 @@ impl HardwareTopology {
                     continue;
                 }
 
-                distances.insert(
-                    next,
-                    current_distance.saturating_add(1),
-                );
+                distances.insert(next, current_distance.saturating_add(1));
 
                 queue.push_back(next);
             }
@@ -1365,13 +1219,7 @@ impl HardwareTopology {
         let maximum = self.maximum_degree();
 
         self.resources()
-            .filter(|resource| {
-                self.undirected
-                    .get(resource)
-                    .map(Vec::len)
-                    .unwrap_or(0)
-                    == maximum
-            })
+            .filter(|resource| self.undirected.get(resource).map(Vec::len).unwrap_or(0) == maximum)
             .collect()
     }
 
@@ -1380,13 +1228,7 @@ impl HardwareTopology {
         let minimum = self.minimum_degree();
 
         self.resources()
-            .filter(|resource| {
-                self.undirected
-                    .get(resource)
-                    .map(Vec::len)
-                    .unwrap_or(0)
-                    == minimum
-            })
+            .filter(|resource| self.undirected.get(resource).map(Vec::len).unwrap_or(0) == minimum)
             .collect()
     }
 
@@ -1394,9 +1236,7 @@ impl HardwareTopology {
     pub fn has_directed_couplings(&self) -> bool {
         self.couplings
             .iter()
-            .any(|coupling| {
-                coupling.connectivity == Connectivity::Directed
-            })
+            .any(|coupling| coupling.connectivity == Connectivity::Directed)
     }
 
     /// Returns whether the topology contains at least one bidirectional
@@ -1404,19 +1244,14 @@ impl HardwareTopology {
     pub fn has_bidirectional_couplings(&self) -> bool {
         self.couplings
             .iter()
-            .any(|coupling| {
-                coupling.connectivity
-                    == Connectivity::Bidirectional
-            })
+            .any(|coupling| coupling.connectivity == Connectivity::Bidirectional)
     }
 
     /// Counts directed couplings.
     pub fn directed_coupling_count(&self) -> usize {
         self.couplings
             .iter()
-            .filter(|coupling| {
-                coupling.connectivity == Connectivity::Directed
-            })
+            .filter(|coupling| coupling.connectivity == Connectivity::Directed)
             .count()
     }
 
@@ -1424,10 +1259,7 @@ impl HardwareTopology {
     pub fn bidirectional_coupling_count(&self) -> usize {
         self.couplings
             .iter()
-            .filter(|coupling| {
-                coupling.connectivity
-                    == Connectivity::Bidirectional
-            })
+            .filter(|coupling| coupling.connectivity == Connectivity::Bidirectional)
             .count()
     }
 
@@ -1452,22 +1284,17 @@ impl HardwareTopology {
         TopologyStatistics {
             resource_count: self.resource_count,
             coupling_count: self.coupling_count(),
-            directed_coupling_count:
-                self.directed_coupling_count(),
-            bidirectional_coupling_count:
-                self.bidirectional_coupling_count(),
-            connected_resource_count:
-                self.connected_resource_count(),
-            connected_components:
-                self.connected_component_count(),
+            directed_coupling_count: self.directed_coupling_count(),
+            bidirectional_coupling_count: self.bidirectional_coupling_count(),
+            connected_resource_count: self.connected_resource_count(),
+            connected_components: self.connected_component_count(),
             minimum_degree: self.minimum_degree(),
             maximum_degree: self.maximum_degree(),
             average_degree: self.average_degree(),
             undirected_density: self.undirected_density(),
             is_connected: self.is_connected(),
             diameter: self.diameter(),
-            average_shortest_path:
-                self.average_shortest_path(),
+            average_shortest_path: self.average_shortest_path(),
         }
     }
 
@@ -1484,37 +1311,25 @@ impl HardwareTopology {
 
         representation.push_str(TOPOLOGY_SCHEMA_ID);
         representation.push(':');
-        representation.push_str(
-            &TOPOLOGY_SCHEMA_VERSION.to_string(),
-        );
+        representation.push_str(&TOPOLOGY_SCHEMA_VERSION.to_string());
 
         representation.push('|');
         representation.push_str("resources=");
-        representation.push_str(
-            &self.resource_count.to_string(),
-        );
+        representation.push_str(&self.resource_count.to_string());
 
         representation.push('|');
         representation.push_str("couplings=");
 
-        for (index, coupling) in
-            self.couplings.iter().enumerate()
-        {
+        for (index, coupling) in self.couplings.iter().enumerate() {
             if index != 0 {
                 representation.push(';');
             }
 
-            representation.push_str(
-                &coupling.source.to_string(),
-            );
+            representation.push_str(&coupling.source.to_string());
             representation.push('-');
-            representation.push_str(
-                &coupling.target.to_string(),
-            );
+            representation.push_str(&coupling.target.to_string());
             representation.push(':');
-            representation.push_str(
-                coupling.connectivity.as_str(),
-            );
+            representation.push_str(coupling.connectivity.as_str());
         }
 
         representation
@@ -1528,9 +1343,7 @@ impl HardwareTopology {
     ///
     /// This is an identity/fingerprint mechanism, not a cryptographic hash.
     pub fn fingerprint(&self) -> u64 {
-        fnv1a_64(
-            self.canonical_representation().as_bytes(),
-        )
+        fnv1a_64(self.canonical_representation().as_bytes())
     }
 
     /// Returns the fingerprint formatted as lowercase hexadecimal.
@@ -1549,13 +1362,10 @@ impl HardwareTopology {
         }
 
         if self.couplings.iter().any(|coupling| {
-            coupling.source >= self.resource_count
-                || coupling.target >= self.resource_count
+            coupling.source >= self.resource_count || coupling.target >= self.resource_count
         }) {
             return Err(TopologyError::InvalidTopology {
-                message:
-                    "coupling references a resource outside the topology"
-                        .to_string(),
+                message: "coupling references a resource outside the topology".to_string(),
             });
         }
 
@@ -1569,12 +1379,10 @@ impl HardwareTopology {
 
         for window in self.couplings.windows(2) {
             if window[0] == window[1] {
-                return Err(
-                    TopologyError::DuplicateCoupling {
-                        source: window[0].source,
-                        target: window[0].target,
-                    },
-                );
+                return Err(TopologyError::DuplicateCoupling {
+                    source: window[0].source,
+                    target: window[0].target,
+                });
             }
         }
 
@@ -1603,21 +1411,13 @@ impl HardwareTopology {
         let couplings = source
             .couplings()
             .iter()
-            .map(|coupling| {
-                match coupling.connectivity {
-                    crate::quantum::hardware::topology::Connectivity::Bidirectional => {
-                        Coupling::bidirectional(
-                            coupling.source,
-                            coupling.target,
-                        )
-                    }
+            .map(|coupling| match coupling.connectivity {
+                crate::quantum::hardware::topology::Connectivity::Bidirectional => {
+                    Coupling::bidirectional(coupling.source, coupling.target)
+                }
 
-                    crate::quantum::hardware::topology::Connectivity::Directed => {
-                        Coupling::directed(
-                            coupling.source,
-                            coupling.target,
-                        )
-                    }
+                crate::quantum::hardware::topology::Connectivity::Directed => {
+                    Coupling::directed(coupling.source, coupling.target)
                 }
             })
             .collect::<Vec<_>>();
@@ -1629,10 +1429,7 @@ impl HardwareTopology {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    fn validate_resource(
-        &self,
-        resource: ResourceId,
-    ) -> Result<(), TopologyError> {
+    fn validate_resource(&self, resource: ResourceId) -> Result<(), TopologyError> {
         if !self.contains_resource(resource) {
             return Err(TopologyError::InvalidResource {
                 resource,
@@ -1643,30 +1440,17 @@ impl HardwareTopology {
         Ok(())
     }
 
-    fn has_native_connection(
-        &self,
-        source: ResourceId,
-        target: ResourceId,
-    ) -> bool {
-        self.couplings.iter().any(|coupling| {
-            coupling.permits_native_direction(
-                source,
-                target,
-            )
-        })
+    fn has_native_connection(&self, source: ResourceId, target: ResourceId) -> bool {
+        self.couplings
+            .iter()
+            .any(|coupling| coupling.permits_native_direction(source, target))
     }
 
-    fn has_bidirectional_connection(
-        &self,
-        source: ResourceId,
-        target: ResourceId,
-    ) -> bool {
+    fn has_bidirectional_connection(&self, source: ResourceId, target: ResourceId) -> bool {
         self.couplings.iter().any(|coupling| {
             coupling.connectivity == Connectivity::Bidirectional
-                && ((coupling.source == source
-                    && coupling.target == target)
-                    || (coupling.source == target
-                        && coupling.target == source))
+                && ((coupling.source == source && coupling.target == target)
+                    || (coupling.source == target && coupling.target == source))
         })
     }
 
@@ -1686,62 +1470,46 @@ impl HardwareTopology {
                 Connectivity::Bidirectional => {
                     self.outgoing
                         .get_mut(&coupling.source)
-                        .expect(
-                            "validated source must exist",
-                        )
+                        .expect("validated source must exist")
                         .push(coupling.target);
 
                     self.outgoing
                         .get_mut(&coupling.target)
-                        .expect(
-                            "validated target must exist",
-                        )
+                        .expect("validated target must exist")
                         .push(coupling.source);
 
                     self.incoming
                         .get_mut(&coupling.source)
-                        .expect(
-                            "validated source must exist",
-                        )
+                        .expect("validated source must exist")
                         .push(coupling.target);
 
                     self.incoming
                         .get_mut(&coupling.target)
-                        .expect(
-                            "validated target must exist",
-                        )
+                        .expect("validated target must exist")
                         .push(coupling.source);
                 }
 
                 Connectivity::Directed => {
                     self.outgoing
                         .get_mut(&coupling.source)
-                        .expect(
-                            "validated source must exist",
-                        )
+                        .expect("validated source must exist")
                         .push(coupling.target);
 
                     self.incoming
                         .get_mut(&coupling.target)
-                        .expect(
-                            "validated target must exist",
-                        )
+                        .expect("validated target must exist")
                         .push(coupling.source);
                 }
             }
 
             self.undirected
                 .get_mut(&coupling.source)
-                .expect(
-                    "validated source must exist",
-                )
+                .expect("validated source must exist")
                 .push(coupling.target);
 
             self.undirected
                 .get_mut(&coupling.target)
-                .expect(
-                    "validated target must exist",
-                )
+                .expect("validated target must exist")
                 .push(coupling.source);
         }
 
@@ -1764,36 +1532,21 @@ impl HardwareTopology {
     fn validate_indexes(&self) -> Result<(), TopologyError> {
         for resource in 0..self.resource_count {
             if !self.outgoing.contains_key(&resource) {
-                return Err(
-                    TopologyError::InvalidTopology {
-                        message: format!(
-                            "missing outgoing adjacency for resource {}",
-                            resource
-                        ),
-                    },
-                );
+                return Err(TopologyError::InvalidTopology {
+                    message: format!("missing outgoing adjacency for resource {}", resource),
+                });
             }
 
             if !self.incoming.contains_key(&resource) {
-                return Err(
-                    TopologyError::InvalidTopology {
-                        message: format!(
-                            "missing incoming adjacency for resource {}",
-                            resource
-                        ),
-                    },
-                );
+                return Err(TopologyError::InvalidTopology {
+                    message: format!("missing incoming adjacency for resource {}", resource),
+                });
             }
 
             if !self.undirected.contains_key(&resource) {
-                return Err(
-                    TopologyError::InvalidTopology {
-                        message: format!(
-                            "missing undirected adjacency for resource {}",
-                            resource
-                        ),
-                    },
-                );
+                return Err(TopologyError::InvalidTopology {
+                    message: format!("missing undirected adjacency for resource {}", resource),
+                });
             }
         }
 
@@ -1817,10 +1570,7 @@ fn reconstruct_path(
         let previous = predecessor
             .get(&cursor)
             .copied()
-            .ok_or(TopologyError::NoPath {
-                source,
-                target,
-            })?;
+            .ok_or(TopologyError::NoPath { source, target })?;
 
         path.push(previous);
         cursor = previous;
@@ -1859,56 +1609,40 @@ mod tests {
 
     #[test]
     fn rejects_zero_resources() {
-        assert_eq!(
-            HardwareTopology::new(0),
-            Err(TopologyError::ZeroResources)
-        );
+        assert_eq!(HardwareTopology::new(0), Err(TopologyError::ZeroResources));
     }
 
     #[test]
     fn creates_linear_topology() {
-        let topology =
-            HardwareTopology::linear(5).unwrap();
+        let topology = HardwareTopology::linear(5).unwrap();
 
         assert_eq!(topology.resource_count(), 5);
         assert_eq!(topology.coupling_count(), 4);
 
-        assert_eq!(
-            topology.neighbours(0).unwrap(),
-            &[1]
-        );
+        assert_eq!(topology.neighbours(0).unwrap(), &[1]);
 
-        assert_eq!(
-            topology.neighbours(2).unwrap(),
-            &[1, 3]
-        );
+        assert_eq!(topology.neighbours(2).unwrap(), &[1, 3]);
     }
 
     #[test]
     fn creates_ring_topology() {
-        let topology =
-            HardwareTopology::ring(5).unwrap();
+        let topology = HardwareTopology::ring(5).unwrap();
 
         assert_eq!(topology.coupling_count(), 5);
 
-        assert_eq!(
-            topology.neighbours(0).unwrap(),
-            &[1, 4]
-        );
+        assert_eq!(topology.neighbours(0).unwrap(), &[1, 4]);
     }
 
     #[test]
     fn two_resource_ring_has_one_edge() {
-        let topology =
-            HardwareTopology::ring(2).unwrap();
+        let topology = HardwareTopology::ring(2).unwrap();
 
         assert_eq!(topology.coupling_count(), 1);
     }
 
     #[test]
     fn creates_grid() {
-        let topology =
-            HardwareTopology::grid(2, 3).unwrap();
+        let topology = HardwareTopology::grid(2, 3).unwrap();
 
         assert_eq!(topology.resource_count(), 6);
         assert_eq!(topology.coupling_count(), 7);
@@ -1916,9 +1650,7 @@ mod tests {
 
     #[test]
     fn fully_connected_has_expected_edge_count() {
-        let topology =
-            HardwareTopology::fully_connected(4)
-                .unwrap();
+        let topology = HardwareTopology::fully_connected(4).unwrap();
 
         assert_eq!(topology.coupling_count(), 6);
         assert!(topology.is_connected());
@@ -1928,78 +1660,39 @@ mod tests {
     #[test]
     fn bidirectional_connection_works_both_directions() {
         let topology =
-            HardwareTopology::from_couplings(
-                2,
-                [
-                    Coupling::bidirectional(0, 1),
-                ],
-            )
-            .unwrap();
+            HardwareTopology::from_couplings(2, [Coupling::bidirectional(0, 1)]).unwrap();
 
-        assert!(
-            topology.is_connected(0, 1).unwrap()
-        );
+        assert!(topology.is_connected(0, 1).unwrap());
 
-        assert!(
-            topology.is_connected(1, 0).unwrap()
-        );
+        assert!(topology.is_connected(1, 0).unwrap());
     }
 
     #[test]
     fn directed_connection_only_works_forward() {
-        let topology =
-            HardwareTopology::from_couplings(
-                2,
-                [
-                    Coupling::directed(0, 1),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(2, [Coupling::directed(0, 1)]).unwrap();
 
-        assert!(
-            topology.is_connected(0, 1).unwrap()
-        );
+        assert!(topology.is_connected(0, 1).unwrap());
 
-        assert!(
-            !topology.is_connected(1, 0).unwrap()
-        );
+        assert!(!topology.is_connected(1, 0).unwrap());
 
-        assert!(
-            topology
-                .is_physically_adjacent(1, 0)
-                .unwrap()
-        );
+        assert!(topology.is_physically_adjacent(1, 0).unwrap());
     }
 
     #[test]
     fn directed_shortest_path_respects_direction() {
-        let topology =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::directed(0, 1),
-                    Coupling::directed(1, 2),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            3,
+            [Coupling::directed(0, 1), Coupling::directed(1, 2)],
+        )
+        .unwrap();
 
         assert_eq!(
-            topology
-                .shortest_path(
-                    0,
-                    2,
-                    PathMode::Directed,
-                )
-                .unwrap(),
+            topology.shortest_path(0, 2, PathMode::Directed,).unwrap(),
             vec![0, 1, 2]
         );
 
         assert_eq!(
-            topology.shortest_path(
-                2,
-                0,
-                PathMode::Directed,
-            ),
+            topology.shortest_path(2, 0, PathMode::Directed,),
             Err(TopologyError::NoPath {
                 source: 2,
                 target: 0,
@@ -2009,49 +1702,32 @@ mod tests {
 
     #[test]
     fn undirected_shortest_path_ignores_direction() {
-        let topology =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::directed(0, 1),
-                    Coupling::directed(1, 2),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            3,
+            [Coupling::directed(0, 1), Coupling::directed(1, 2)],
+        )
+        .unwrap();
 
         assert_eq!(
-            topology
-                .shortest_path(
-                    2,
-                    0,
-                    PathMode::Undirected,
-                )
-                .unwrap(),
+            topology.shortest_path(2, 0, PathMode::Undirected,).unwrap(),
             vec![2, 1, 0]
         );
     }
 
     #[test]
     fn shortest_path_is_deterministic() {
-        let topology =
-            HardwareTopology::from_couplings(
-                4,
-                [
-                    Coupling::bidirectional(0, 2),
-                    Coupling::bidirectional(0, 1),
-                    Coupling::bidirectional(1, 3),
-                    Coupling::bidirectional(2, 3),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            4,
+            [
+                Coupling::bidirectional(0, 2),
+                Coupling::bidirectional(0, 1),
+                Coupling::bidirectional(1, 3),
+                Coupling::bidirectional(2, 3),
+            ],
+        )
+        .unwrap();
 
-        let path = topology
-            .shortest_path(
-                0,
-                3,
-                PathMode::Undirected,
-            )
-            .unwrap();
+        let path = topology.shortest_path(0, 3, PathMode::Undirected).unwrap();
 
         // Both paths have equal length. Canonical adjacency ordering selects
         // the lexicographically deterministic path through resource 1.
@@ -2060,14 +1736,10 @@ mod tests {
 
     #[test]
     fn duplicate_coupling_is_rejected() {
-        let result =
-            HardwareTopology::from_couplings(
-                2,
-                [
-                    Coupling::bidirectional(0, 1),
-                    Coupling::bidirectional(0, 1),
-                ],
-            );
+        let result = HardwareTopology::from_couplings(
+            2,
+            [Coupling::bidirectional(0, 1), Coupling::bidirectional(0, 1)],
+        );
 
         assert_eq!(
             result,
@@ -2080,43 +1752,27 @@ mod tests {
 
     #[test]
     fn reverse_bidirectional_coupling_is_rejected() {
-        let result =
-            HardwareTopology::from_couplings(
-                2,
-                [
-                    Coupling::bidirectional(0, 1),
-                    Coupling::bidirectional(1, 0),
-                ],
-            );
+        let result = HardwareTopology::from_couplings(
+            2,
+            [Coupling::bidirectional(0, 1), Coupling::bidirectional(1, 0)],
+        );
 
         assert!(matches!(
             result,
-            Err(TopologyError::DuplicateCoupling {
-                ..
-            })
+            Err(TopologyError::DuplicateCoupling { .. })
         ));
     }
 
     #[test]
     fn self_coupling_is_rejected() {
-        let result =
-            HardwareTopology::from_couplings(
-                2,
-                [Coupling::bidirectional(0, 0)],
-            );
+        let result = HardwareTopology::from_couplings(2, [Coupling::bidirectional(0, 0)]);
 
-        assert_eq!(
-            result,
-            Err(TopologyError::SelfCoupling {
-                resource: 0,
-            })
-        );
+        assert_eq!(result, Err(TopologyError::SelfCoupling { resource: 0 }));
     }
 
     #[test]
     fn invalid_resource_is_reported() {
-        let topology =
-            HardwareTopology::new(2).unwrap();
+        let topology = HardwareTopology::new(2).unwrap();
 
         assert_eq!(
             topology.degree(2),
@@ -2129,79 +1785,50 @@ mod tests {
 
     #[test]
     fn disconnected_topology_reports_components() {
-        let topology =
-            HardwareTopology::from_couplings(
-                4,
-                [
-                    Coupling::bidirectional(0, 1),
-                    Coupling::bidirectional(2, 3),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            4,
+            [Coupling::bidirectional(0, 1), Coupling::bidirectional(2, 3)],
+        )
+        .unwrap();
 
-        assert_eq!(
-            topology.connected_component_count(),
-            2
-        );
+        assert_eq!(topology.connected_component_count(), 2);
 
         assert!(!topology.is_connected());
 
         assert_eq!(
             topology.connected_components(),
-            vec![
-                vec![0, 1],
-                vec![2, 3],
-            ]
+            vec![vec![0, 1], vec![2, 3],]
         );
     }
 
     #[test]
     fn isolated_resources_are_detected() {
         let topology =
-            HardwareTopology::from_couplings(
-                4,
-                [
-                    Coupling::bidirectional(0, 1),
-                ],
-            )
-            .unwrap();
+            HardwareTopology::from_couplings(4, [Coupling::bidirectional(0, 1)]).unwrap();
 
-        assert_eq!(
-            topology.isolated_resources(),
-            vec![2, 3]
-        );
+        assert_eq!(topology.isolated_resources(), vec![2, 3]);
     }
 
     #[test]
     fn degree_statistics_are_correct() {
-        let topology =
-            HardwareTopology::linear(5).unwrap();
+        let topology = HardwareTopology::linear(5).unwrap();
 
         assert_eq!(topology.minimum_degree(), 1);
         assert_eq!(topology.maximum_degree(), 2);
-        assert_eq!(
-            topology.average_degree(),
-            1.6
-        );
+        assert_eq!(topology.average_degree(), 1.6);
     }
 
     #[test]
     fn density_is_correct() {
-        let topology =
-            HardwareTopology::linear(4).unwrap();
+        let topology = HardwareTopology::linear(4).unwrap();
 
         // 3 actual edges / 6 possible edges.
-        assert!(
-            (topology.undirected_density() - 0.5)
-                .abs()
-                < f64::EPSILON
-        );
+        assert!((topology.undirected_density() - 0.5).abs() < f64::EPSILON);
     }
 
     #[test]
     fn diameter_is_correct() {
-        let topology =
-            HardwareTopology::linear(5).unwrap();
+        let topology = HardwareTopology::linear(5).unwrap();
 
         assert_eq!(topology.diameter(), Some(4));
     }
@@ -2209,21 +1836,14 @@ mod tests {
     #[test]
     fn disconnected_topology_has_no_diameter() {
         let topology =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::bidirectional(0, 1),
-                ],
-            )
-            .unwrap();
+            HardwareTopology::from_couplings(3, [Coupling::bidirectional(0, 1)]).unwrap();
 
         assert_eq!(topology.diameter(), None);
     }
 
     #[test]
     fn average_shortest_path_is_correct() {
-        let topology =
-            HardwareTopology::linear(3).unwrap();
+        let topology = HardwareTopology::linear(3).unwrap();
 
         // Distances:
         // 0-1 = 1
@@ -2231,47 +1851,26 @@ mod tests {
         // 1-2 = 1
         //
         // Average = 4/3.
-        let average =
-            topology.average_shortest_path().unwrap();
+        let average = topology.average_shortest_path().unwrap();
 
-        assert!(
-            (average - (4.0 / 3.0)).abs()
-                < 1e-12
-        );
+        assert!((average - (4.0 / 3.0)).abs() < 1e-12);
     }
 
     #[test]
     fn statistics_are_consistent() {
-        let topology =
-            HardwareTopology::linear(4).unwrap();
+        let topology = HardwareTopology::linear(4).unwrap();
 
-        let statistics =
-            topology.statistics();
+        let statistics = topology.statistics();
 
-        assert_eq!(
-            statistics.resource_count,
-            4
-        );
+        assert_eq!(statistics.resource_count, 4);
 
-        assert_eq!(
-            statistics.coupling_count,
-            3
-        );
+        assert_eq!(statistics.coupling_count, 3);
 
-        assert_eq!(
-            statistics.bidirectional_coupling_count,
-            3
-        );
+        assert_eq!(statistics.bidirectional_coupling_count, 3);
 
-        assert_eq!(
-            statistics.directed_coupling_count,
-            0
-        );
+        assert_eq!(statistics.directed_coupling_count, 0);
 
-        assert_eq!(
-            statistics.connected_components,
-            1
-        );
+        assert_eq!(statistics.connected_components, 1);
 
         assert!(statistics.is_connected);
         assert_eq!(statistics.diameter, Some(3));
@@ -2279,124 +1878,79 @@ mod tests {
 
     #[test]
     fn canonical_representation_is_deterministic() {
-        let first =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::bidirectional(1, 2),
-                    Coupling::bidirectional(0, 1),
-                ],
-            )
-            .unwrap();
+        let first = HardwareTopology::from_couplings(
+            3,
+            [Coupling::bidirectional(1, 2), Coupling::bidirectional(0, 1)],
+        )
+        .unwrap();
 
-        let second =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::bidirectional(0, 1),
-                    Coupling::bidirectional(1, 2),
-                ],
-            )
-            .unwrap();
+        let second = HardwareTopology::from_couplings(
+            3,
+            [Coupling::bidirectional(0, 1), Coupling::bidirectional(1, 2)],
+        )
+        .unwrap();
 
         assert_eq!(
             first.canonical_representation(),
             second.canonical_representation()
         );
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
 
-        assert_eq!(
-            first.fingerprint_hex(),
-            second.fingerprint_hex()
-        );
+        assert_eq!(first.fingerprint_hex(), second.fingerprint_hex());
     }
 
     #[test]
     fn different_topologies_have_different_fingerprints_in_fixture() {
-        let line =
-            HardwareTopology::linear(4).unwrap();
+        let line = HardwareTopology::linear(4).unwrap();
 
-        let complete =
-            HardwareTopology::fully_connected(4)
-                .unwrap();
+        let complete = HardwareTopology::fully_connected(4).unwrap();
 
-        assert_ne!(
-            line.fingerprint(),
-            complete.fingerprint()
-        );
+        assert_ne!(line.fingerprint(), complete.fingerprint());
     }
 
     #[test]
     fn outgoing_and_incoming_indexes_are_correct() {
-        let topology =
-            HardwareTopology::from_couplings(
-                3,
-                [
-                    Coupling::directed(0, 1),
-                    Coupling::directed(2, 1),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            3,
+            [Coupling::directed(0, 1), Coupling::directed(2, 1)],
+        )
+        .unwrap();
 
-        assert_eq!(
-            topology.outgoing_neighbours(0).unwrap(),
-            &[1]
-        );
+        assert_eq!(topology.outgoing_neighbours(0).unwrap(), &[1]);
 
-        assert_eq!(
-            topology.incoming_neighbours(1).unwrap(),
-            &[0, 2]
-        );
+        assert_eq!(topology.incoming_neighbours(1).unwrap(), &[0, 2]);
     }
 
     #[test]
     fn component_is_deterministic() {
-        let topology =
-            HardwareTopology::from_couplings(
-                5,
-                [
-                    Coupling::bidirectional(3, 4),
-                    Coupling::bidirectional(1, 2),
-                    Coupling::bidirectional(0, 1),
-                ],
-            )
-            .unwrap();
+        let topology = HardwareTopology::from_couplings(
+            5,
+            [
+                Coupling::bidirectional(3, 4),
+                Coupling::bidirectional(1, 2),
+                Coupling::bidirectional(0, 1),
+            ],
+        )
+        .unwrap();
 
-        assert_eq!(
-            topology.component(2).unwrap(),
-            vec![0, 1, 2]
-        );
+        assert_eq!(topology.component(2).unwrap(), vec![0, 1, 2]);
 
-        assert_eq!(
-            topology.component(4).unwrap(),
-            vec![3, 4]
-        );
+        assert_eq!(topology.component(4).unwrap(), vec![3, 4]);
     }
 
     #[test]
     fn highest_and_lowest_degree_resources_are_correct() {
-        let topology =
-            HardwareTopology::linear(5).unwrap();
+        let topology = HardwareTopology::linear(5).unwrap();
 
-        assert_eq!(
-            topology.highest_degree_resources(),
-            vec![1, 2, 3]
-        );
+        assert_eq!(topology.highest_degree_resources(), vec![1, 2, 3]);
 
-        assert_eq!(
-            topology.lowest_degree_resources(),
-            vec![0, 4]
-        );
+        assert_eq!(topology.lowest_degree_resources(), vec![0, 4]);
     }
 
     #[test]
     fn grid_statistics_are_reasonable() {
-        let topology =
-            HardwareTopology::grid(3, 3).unwrap();
+        let topology = HardwareTopology::grid(3, 3).unwrap();
 
         assert_eq!(topology.resource_count(), 9);
         assert_eq!(topology.coupling_count(), 12);
@@ -2407,25 +1961,17 @@ mod tests {
 
     #[test]
     fn validation_succeeds_for_valid_topology() {
-        let topology =
-            HardwareTopology::ring(8).unwrap();
+        let topology = HardwareTopology::ring(8).unwrap();
 
         assert!(topology.validate().is_ok());
     }
 
     #[test]
     fn schema_metadata_is_stable() {
-        let topology =
-            HardwareTopology::linear(2).unwrap();
+        let topology = HardwareTopology::linear(2).unwrap();
 
-        assert_eq!(
-            topology.schema_version(),
-            TOPOLOGY_SCHEMA_VERSION
-        );
+        assert_eq!(topology.schema_version(), TOPOLOGY_SCHEMA_VERSION);
 
-        assert_eq!(
-            topology.schema_id(),
-            TOPOLOGY_SCHEMA_ID
-        );
+        assert_eq!(topology.schema_id(), TOPOLOGY_SCHEMA_ID);
     }
 }

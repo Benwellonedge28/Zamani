@@ -750,30 +750,38 @@
 // ============================================================================
 
 /// General anomaly detection.
+#[cfg(feature = "full")]
 pub mod anomaly;
 
 /// Common provider-neutral detector contract and normalized detection types.
+#[cfg(feature = "full")]
 pub mod detector;
 
 /// Calibration, distribution, and noise drift detection.
+#[cfg(feature = "full")]
 pub mod drift;
 
 /// Normalization and detection of execution failures.
+#[cfg(feature = "full")]
 pub mod execution_failure;
 
 /// Detection of resilience-relevant hardware observations.
+#[cfg(feature = "full")]
 pub mod hardware_signal;
 
 /// Detection of resilience-relevant QEC observations.
+#[cfg(feature = "full")]
 pub mod qec_signal;
 
 /// Statistical detection mechanisms.
 pub mod statistical;
 
 /// Explicit threshold and hysteresis detection.
+#[cfg(feature = "full")]
 pub mod threshold;
 
 /// Timeout and deadline detection.
+#[cfg(feature = "full")]
 pub mod timeout;
 
 // ============================================================================
@@ -784,6 +792,7 @@ pub mod timeout;
 // types remain under their respective modules so that adding a new detector
 // cannot accidentally collide with an existing public name.
 
+#[cfg(feature = "full")]
 pub use detector::{
     detect_with_all, sort_signals_deterministically, validate_observations,
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
@@ -801,7 +810,7 @@ pub use detector::{
 // the module boundary continues to compile against the canonical detector
 // contract and does not accidentally drift toward duplicate local types.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

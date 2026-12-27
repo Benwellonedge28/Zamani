@@ -1297,6 +1297,10 @@ impl PhysicalTopology {
 // Topology builder
 // =============================================================================
 
+/// The topology routing works against. Routing code refers to it by this
+/// shorter name.
+pub type Topology = PhysicalTopology;
+
 /// Transactional builder for `PhysicalTopology`.
 ///
 /// The builder allows callers to construct complex topology descriptions

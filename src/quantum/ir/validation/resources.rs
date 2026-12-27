@@ -588,60 +588,30 @@ impl ResourceUsage {
                 other.classical_bits,
                 ResourceField::ClassicalBits,
             )?,
-            registers: checked_add(
-                self.registers,
-                other.registers,
-                ResourceField::Registers,
-            )?,
-            operations: checked_add(
-                self.operations,
-                other.operations,
-                ResourceField::Operations,
-            )?,
+            registers: checked_add(self.registers, other.registers, ResourceField::Registers)?,
+            operations: checked_add(self.operations, other.operations, ResourceField::Operations)?,
             operands_per_operation: self
                 .operands_per_operation
                 .max(other.operands_per_operation),
             parameters_per_operation: self
                 .parameters_per_operation
                 .max(other.parameters_per_operation),
-            parameters: checked_add(
-                self.parameters,
-                other.parameters,
-                ResourceField::Parameters,
-            )?,
+            parameters: checked_add(self.parameters, other.parameters, ResourceField::Parameters)?,
             expression_nodes: checked_add(
                 self.expression_nodes,
                 other.expression_nodes,
                 ResourceField::ExpressionNodes,
             )?,
-            regions: checked_add(
-                self.regions,
-                other.regions,
-                ResourceField::Regions,
-            )?,
-            blocks: checked_add(
-                self.blocks,
-                other.blocks,
-                ResourceField::Blocks,
-            )?,
-            values: checked_add(
-                self.values,
-                other.values,
-                ResourceField::Values,
-            )?,
-            symbols: checked_add(
-                self.symbols,
-                other.symbols,
-                ResourceField::Symbols,
-            )?,
+            regions: checked_add(self.regions, other.regions, ResourceField::Regions)?,
+            blocks: checked_add(self.blocks, other.blocks, ResourceField::Blocks)?,
+            values: checked_add(self.values, other.values, ResourceField::Values)?,
+            symbols: checked_add(self.symbols, other.symbols, ResourceField::Symbols)?,
             dependencies: checked_add(
                 self.dependencies,
                 other.dependencies,
                 ResourceField::Dependencies,
             )?,
-            control_flow_depth: self
-                .control_flow_depth
-                .max(other.control_flow_depth),
+            control_flow_depth: self.control_flow_depth.max(other.control_flow_depth),
             nesting_depth: self.nesting_depth.max(other.nesting_depth),
             circuit_depth: self.circuit_depth.max(other.circuit_depth),
             measurements: checked_add(
@@ -649,11 +619,7 @@ impl ResourceUsage {
                 other.measurements,
                 ResourceField::Measurements,
             )?,
-            barriers: checked_add(
-                self.barriers,
-                other.barriers,
-                ResourceField::Barriers,
-            )?,
+            barriers: checked_add(self.barriers, other.barriers, ResourceField::Barriers)?,
             pulse_operations: checked_add(
                 self.pulse_operations,
                 other.pulse_operations,
@@ -669,16 +635,8 @@ impl ResourceUsage {
                 other.waveform_bytes,
                 ResourceField::WaveformBytes,
             )?,
-            channels: checked_add(
-                self.channels,
-                other.channels,
-                ResourceField::Channels,
-            )?,
-            frames: checked_add(
-                self.frames,
-                other.frames,
-                ResourceField::Frames,
-            )?,
+            channels: checked_add(self.channels, other.channels, ResourceField::Channels)?,
+            frames: checked_add(self.frames, other.frames, ResourceField::Frames)?,
             scheduled_operations: checked_add(
                 self.scheduled_operations,
                 other.scheduled_operations,
@@ -694,11 +652,7 @@ impl ResourceUsage {
                 other.resource_requirements,
                 ResourceField::ResourceRequirements,
             )?,
-            extensions: checked_add(
-                self.extensions,
-                other.extensions,
-                ResourceField::Extensions,
-            )?,
+            extensions: checked_add(self.extensions, other.extensions, ResourceField::Extensions)?,
             diagnostics: checked_add(
                 self.diagnostics,
                 other.diagnostics,
@@ -805,8 +759,7 @@ impl ResourceUsageBuilder {
 
     /// Adds register usage.
     pub fn add_registers(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.registers =
-            checked_add(self.usage.registers, amount, ResourceField::Registers)?;
+        self.usage.registers = checked_add(self.usage.registers, amount, ResourceField::Registers)?;
         Ok(())
     }
 
@@ -820,23 +773,15 @@ impl ResourceUsageBuilder {
     /// Records an operation operand count.
     ///
     /// This is a maximum, not a cumulative total.
-    pub fn observe_operands_per_operation(
-        &mut self,
-        amount: usize,
-    ) {
-        self.usage.operands_per_operation =
-            self.usage.operands_per_operation.max(amount);
+    pub fn observe_operands_per_operation(&mut self, amount: usize) {
+        self.usage.operands_per_operation = self.usage.operands_per_operation.max(amount);
     }
 
     /// Records an operation parameter count.
     ///
     /// This is a maximum, not a cumulative total.
-    pub fn observe_parameters_per_operation(
-        &mut self,
-        amount: usize,
-    ) {
-        self.usage.parameters_per_operation =
-            self.usage.parameters_per_operation.max(amount);
+    pub fn observe_parameters_per_operation(&mut self, amount: usize) {
+        self.usage.parameters_per_operation = self.usage.parameters_per_operation.max(amount);
     }
 
     /// Adds parameter usage.
@@ -847,10 +792,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds symbolic-expression nodes.
-    pub fn add_expression_nodes(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_expression_nodes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.expression_nodes = checked_add(
             self.usage.expression_nodes,
             amount,
@@ -861,91 +803,65 @@ impl ResourceUsageBuilder {
 
     /// Adds region usage.
     pub fn add_regions(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.regions =
-            checked_add(self.usage.regions, amount, ResourceField::Regions)?;
+        self.usage.regions = checked_add(self.usage.regions, amount, ResourceField::Regions)?;
         Ok(())
     }
 
     /// Adds block usage.
     pub fn add_blocks(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.blocks =
-            checked_add(self.usage.blocks, amount, ResourceField::Blocks)?;
+        self.usage.blocks = checked_add(self.usage.blocks, amount, ResourceField::Blocks)?;
         Ok(())
     }
 
     /// Adds value usage.
     pub fn add_values(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.values =
-            checked_add(self.usage.values, amount, ResourceField::Values)?;
+        self.usage.values = checked_add(self.usage.values, amount, ResourceField::Values)?;
         Ok(())
     }
 
     /// Adds symbol usage.
     pub fn add_symbols(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.symbols =
-            checked_add(self.usage.symbols, amount, ResourceField::Symbols)?;
+        self.usage.symbols = checked_add(self.usage.symbols, amount, ResourceField::Symbols)?;
         Ok(())
     }
 
     /// Adds dependency usage.
-    pub fn add_dependencies(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
-        self.usage.dependencies = checked_add(
-            self.usage.dependencies,
-            amount,
-            ResourceField::Dependencies,
-        )?;
+    pub fn add_dependencies(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
+        self.usage.dependencies =
+            checked_add(self.usage.dependencies, amount, ResourceField::Dependencies)?;
         Ok(())
     }
 
     /// Records control-flow depth.
     pub fn observe_control_flow_depth(&mut self, depth: usize) {
-        self.usage.control_flow_depth =
-            self.usage.control_flow_depth.max(depth);
+        self.usage.control_flow_depth = self.usage.control_flow_depth.max(depth);
     }
 
     /// Records general IR nesting depth.
     pub fn observe_nesting_depth(&mut self, depth: usize) {
-        self.usage.nesting_depth =
-            self.usage.nesting_depth.max(depth);
+        self.usage.nesting_depth = self.usage.nesting_depth.max(depth);
     }
 
     /// Records circuit depth.
     pub fn observe_circuit_depth(&mut self, depth: usize) {
-        self.usage.circuit_depth =
-            self.usage.circuit_depth.max(depth);
+        self.usage.circuit_depth = self.usage.circuit_depth.max(depth);
     }
 
     /// Adds measurement usage.
-    pub fn add_measurements(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
-        self.usage.measurements = checked_add(
-            self.usage.measurements,
-            amount,
-            ResourceField::Measurements,
-        )?;
+    pub fn add_measurements(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
+        self.usage.measurements =
+            checked_add(self.usage.measurements, amount, ResourceField::Measurements)?;
         Ok(())
     }
 
     /// Adds barrier usage.
-    pub fn add_barriers(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
-        self.usage.barriers =
-            checked_add(self.usage.barriers, amount, ResourceField::Barriers)?;
+    pub fn add_barriers(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
+        self.usage.barriers = checked_add(self.usage.barriers, amount, ResourceField::Barriers)?;
         Ok(())
     }
 
     /// Adds pulse-operation usage.
-    pub fn add_pulse_operations(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_pulse_operations(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.pulse_operations = checked_add(
             self.usage.pulse_operations,
             amount,
@@ -955,10 +871,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds waveform samples.
-    pub fn add_waveform_samples(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_waveform_samples(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.waveform_samples = checked_add(
             self.usage.waveform_samples,
             amount,
@@ -968,10 +881,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds waveform bytes.
-    pub fn add_waveform_bytes(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_waveform_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.waveform_bytes = checked_add(
             self.usage.waveform_bytes,
             amount,
@@ -982,23 +892,18 @@ impl ResourceUsageBuilder {
 
     /// Adds channel usage.
     pub fn add_channels(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.channels =
-            checked_add(self.usage.channels, amount, ResourceField::Channels)?;
+        self.usage.channels = checked_add(self.usage.channels, amount, ResourceField::Channels)?;
         Ok(())
     }
 
     /// Adds frame usage.
     pub fn add_frames(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
-        self.usage.frames =
-            checked_add(self.usage.frames, amount, ResourceField::Frames)?;
+        self.usage.frames = checked_add(self.usage.frames, amount, ResourceField::Frames)?;
         Ok(())
     }
 
     /// Adds scheduled-operation usage.
-    pub fn add_scheduled_operations(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_scheduled_operations(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.scheduled_operations = checked_add(
             self.usage.scheduled_operations,
             amount,
@@ -1008,10 +913,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds mapping-entry usage.
-    pub fn add_mapping_entries(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_mapping_entries(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.mapping_entries = checked_add(
             self.usage.mapping_entries,
             amount,
@@ -1021,10 +923,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds resource-requirement usage.
-    pub fn add_resource_requirements(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_resource_requirements(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.resource_requirements = checked_add(
             self.usage.resource_requirements,
             amount,
@@ -1034,30 +933,21 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds extension usage.
-    pub fn add_extensions(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_extensions(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.extensions =
             checked_add(self.usage.extensions, amount, ResourceField::Extensions)?;
         Ok(())
     }
 
     /// Adds diagnostic usage.
-    pub fn add_diagnostics(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_diagnostics(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.diagnostics =
             checked_add(self.usage.diagnostics, amount, ResourceField::Diagnostics)?;
         Ok(())
     }
 
     /// Adds metadata bytes.
-    pub fn add_metadata_bytes(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_metadata_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.metadata_bytes = checked_add(
             self.usage.metadata_bytes,
             amount,
@@ -1067,23 +957,14 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds source bytes.
-    pub fn add_source_bytes(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
-        self.usage.source_bytes = checked_add(
-            self.usage.source_bytes,
-            amount,
-            ResourceField::SourceBytes,
-        )?;
+    pub fn add_source_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
+        self.usage.source_bytes =
+            checked_add(self.usage.source_bytes, amount, ResourceField::SourceBytes)?;
         Ok(())
     }
 
     /// Adds serialized-program bytes.
-    pub fn add_program_bytes(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_program_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.program_bytes = checked_add(
             self.usage.program_bytes,
             amount,
@@ -1093,10 +974,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds validation work.
-    pub fn add_validation_steps(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_validation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.validation_steps = checked_add(
             self.usage.validation_steps,
             amount,
@@ -1106,10 +984,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds analysis work.
-    pub fn add_analysis_steps(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_analysis_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.analysis_steps = checked_add(
             self.usage.analysis_steps,
             amount,
@@ -1119,10 +994,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds transformation work.
-    pub fn add_transformation_steps(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_transformation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.transformation_steps = checked_add(
             self.usage.transformation_steps,
             amount,
@@ -1132,10 +1004,7 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds compilation work.
-    pub fn add_compilation_steps(
-        &mut self,
-        amount: usize,
-    ) -> Result<(), ResourceUsageError> {
+    pub fn add_compilation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.compilation_steps = checked_add(
             self.usage.compilation_steps,
             amount,
@@ -1146,8 +1015,7 @@ impl ResourceUsageBuilder {
 
     /// Records processing depth.
     pub fn observe_processing_depth(&mut self, depth: usize) {
-        self.usage.processing_depth =
-            self.usage.processing_depth.max(depth);
+        self.usage.processing_depth = self.usage.processing_depth.max(depth);
     }
 
     /// Finishes the builder and returns its immutable snapshot.
@@ -1330,11 +1198,7 @@ impl fmt::Display for ResourceField {
     }
 }
 
-fn checked_add(
-    lhs: usize,
-    rhs: usize,
-    field: ResourceField,
-) -> Result<usize, ResourceUsageError> {
+fn checked_add(lhs: usize, rhs: usize, field: ResourceField) -> Result<usize, ResourceUsageError> {
     lhs.checked_add(rhs)
         .ok_or(ResourceUsageError::ArithmeticOverflow { field })
 }
@@ -1359,35 +1223,16 @@ fn checked_add(
 /// No hardware is inspected.
 ///
 /// No target is selected.
-pub fn validate_usage(
-    usage: &ResourceUsage,
-    limits: &QuantumIrLimits,
-) -> IrResult<()> {
+pub fn validate_usage(usage: &ResourceUsage, limits: &QuantumIrLimits) -> IrResult<()> {
     limits.validate().map_err(IrError::from)?;
 
-    validate_count(
-        limits,
-        usage.logical_qubits,
-        ResourceCheck::LogicalQubits,
-    )?;
+    validate_count(limits, usage.logical_qubits, ResourceCheck::LogicalQubits)?;
 
-    validate_count(
-        limits,
-        usage.classical_bits,
-        ResourceCheck::ClassicalBits,
-    )?;
+    validate_count(limits, usage.classical_bits, ResourceCheck::ClassicalBits)?;
 
-    validate_count(
-        limits,
-        usage.registers,
-        ResourceCheck::Registers,
-    )?;
+    validate_count(limits, usage.registers, ResourceCheck::Registers)?;
 
-    validate_count(
-        limits,
-        usage.operations,
-        ResourceCheck::Operations,
-    )?;
+    validate_count(limits, usage.operations, ResourceCheck::Operations)?;
 
     validate_count(
         limits,
@@ -1401,11 +1246,7 @@ pub fn validate_usage(
         ResourceCheck::ParametersPerOperation,
     )?;
 
-    validate_count(
-        limits,
-        usage.parameters,
-        ResourceCheck::Parameters,
-    )?;
+    validate_count(limits, usage.parameters, ResourceCheck::Parameters)?;
 
     validate_count(
         limits,
@@ -1413,35 +1254,15 @@ pub fn validate_usage(
         ResourceCheck::ExpressionNodes,
     )?;
 
-    validate_count(
-        limits,
-        usage.regions,
-        ResourceCheck::Regions,
-    )?;
+    validate_count(limits, usage.regions, ResourceCheck::Regions)?;
 
-    validate_count(
-        limits,
-        usage.blocks,
-        ResourceCheck::Blocks,
-    )?;
+    validate_count(limits, usage.blocks, ResourceCheck::Blocks)?;
 
-    validate_count(
-        limits,
-        usage.values,
-        ResourceCheck::Values,
-    )?;
+    validate_count(limits, usage.values, ResourceCheck::Values)?;
 
-    validate_count(
-        limits,
-        usage.symbols,
-        ResourceCheck::Symbols,
-    )?;
+    validate_count(limits, usage.symbols, ResourceCheck::Symbols)?;
 
-    validate_count(
-        limits,
-        usage.dependencies,
-        ResourceCheck::Dependencies,
-    )?;
+    validate_count(limits, usage.dependencies, ResourceCheck::Dependencies)?;
 
     validate_count(
         limits,
@@ -1449,29 +1270,13 @@ pub fn validate_usage(
         ResourceCheck::ControlFlowDepth,
     )?;
 
-    validate_count(
-        limits,
-        usage.nesting_depth,
-        ResourceCheck::NestingDepth,
-    )?;
+    validate_count(limits, usage.nesting_depth, ResourceCheck::NestingDepth)?;
 
-    validate_count(
-        limits,
-        usage.circuit_depth,
-        ResourceCheck::CircuitDepth,
-    )?;
+    validate_count(limits, usage.circuit_depth, ResourceCheck::CircuitDepth)?;
 
-    validate_count(
-        limits,
-        usage.measurements,
-        ResourceCheck::Measurements,
-    )?;
+    validate_count(limits, usage.measurements, ResourceCheck::Measurements)?;
 
-    validate_count(
-        limits,
-        usage.barriers,
-        ResourceCheck::Barriers,
-    )?;
+    validate_count(limits, usage.barriers, ResourceCheck::Barriers)?;
 
     validate_count(
         limits,
@@ -1485,23 +1290,11 @@ pub fn validate_usage(
         ResourceCheck::WaveformSamples,
     )?;
 
-    validate_count(
-        limits,
-        usage.waveform_bytes,
-        ResourceCheck::WaveformBytes,
-    )?;
+    validate_count(limits, usage.waveform_bytes, ResourceCheck::WaveformBytes)?;
 
-    validate_count(
-        limits,
-        usage.channels,
-        ResourceCheck::Channels,
-    )?;
+    validate_count(limits, usage.channels, ResourceCheck::Channels)?;
 
-    validate_count(
-        limits,
-        usage.frames,
-        ResourceCheck::Frames,
-    )?;
+    validate_count(limits, usage.frames, ResourceCheck::Frames)?;
 
     validate_count(
         limits,
@@ -1509,11 +1302,7 @@ pub fn validate_usage(
         ResourceCheck::ScheduledOperations,
     )?;
 
-    validate_count(
-        limits,
-        usage.mapping_entries,
-        ResourceCheck::MappingEntries,
-    )?;
+    validate_count(limits, usage.mapping_entries, ResourceCheck::MappingEntries)?;
 
     validate_count(
         limits,
@@ -1521,35 +1310,15 @@ pub fn validate_usage(
         ResourceCheck::ResourceRequirements,
     )?;
 
-    validate_count(
-        limits,
-        usage.extensions,
-        ResourceCheck::Extensions,
-    )?;
+    validate_count(limits, usage.extensions, ResourceCheck::Extensions)?;
 
-    validate_count(
-        limits,
-        usage.diagnostics,
-        ResourceCheck::Diagnostics,
-    )?;
+    validate_count(limits, usage.diagnostics, ResourceCheck::Diagnostics)?;
 
-    validate_count(
-        limits,
-        usage.metadata_bytes,
-        ResourceCheck::MetadataBytes,
-    )?;
+    validate_count(limits, usage.metadata_bytes, ResourceCheck::MetadataBytes)?;
 
-    validate_count(
-        limits,
-        usage.source_bytes,
-        ResourceCheck::SourceBytes,
-    )?;
+    validate_count(limits, usage.source_bytes, ResourceCheck::SourceBytes)?;
 
-    validate_count(
-        limits,
-        usage.program_bytes,
-        ResourceCheck::ProgramBytes,
-    )?;
+    validate_count(limits, usage.program_bytes, ResourceCheck::ProgramBytes)?;
 
     validate_count(
         limits,
@@ -1557,11 +1326,7 @@ pub fn validate_usage(
         ResourceCheck::ValidationSteps,
     )?;
 
-    validate_count(
-        limits,
-        usage.analysis_steps,
-        ResourceCheck::AnalysisSteps,
-    )?;
+    validate_count(limits, usage.analysis_steps, ResourceCheck::AnalysisSteps)?;
 
     validate_count(
         limits,
@@ -1640,71 +1405,43 @@ enum ResourceCheck {
 /// Keeping that mapping centralized means future changes to the limits API
 /// require one integration point rather than changes throughout the resource
 /// accumulator.
-fn validate_count(
-    limits: &QuantumIrLimits,
-    value: usize,
-    resource: ResourceCheck,
-) -> IrResult<()> {
+fn validate_count(limits: &QuantumIrLimits, value: usize, resource: ResourceCheck) -> IrResult<()> {
     let result = match resource {
         ResourceCheck::LogicalQubits => limits.check_qubits(value),
         ResourceCheck::ClassicalBits => limits.check_classical_bits(value),
         ResourceCheck::Registers => limits.check_registers(value),
         ResourceCheck::Operations => limits.check_operations(value),
         ResourceCheck::OperandsPerOperation => limits.check_operands(value),
-        ResourceCheck::ParametersPerOperation => {
-            limits.check_parameters_per_operation(value)
-        }
+        ResourceCheck::ParametersPerOperation => limits.check_parameters_per_operation(value),
         ResourceCheck::Parameters => limits.check_parameters(value),
-        ResourceCheck::ExpressionNodes => {
-            limits.check_expression_nodes(value)
-        }
+        ResourceCheck::ExpressionNodes => limits.check_expression_nodes(value),
         ResourceCheck::Regions => limits.check_regions(value),
         ResourceCheck::Blocks => limits.check_blocks(value),
         ResourceCheck::Values => limits.check_values(value),
         ResourceCheck::Symbols => limits.check_symbols(value),
         ResourceCheck::Dependencies => limits.check_dependencies(value),
-        ResourceCheck::ControlFlowDepth => {
-            limits.check_control_flow_depth(value)
-        }
+        ResourceCheck::ControlFlowDepth => limits.check_control_flow_depth(value),
         ResourceCheck::NestingDepth => limits.check_nesting_depth(value),
         ResourceCheck::CircuitDepth => limits.check_circuit_depth(value),
         ResourceCheck::Measurements => limits.check_measurements(value),
         ResourceCheck::Barriers => limits.check_barriers(value),
-        ResourceCheck::PulseOperations => {
-            limits.check_pulse_operations(value)
-        }
-        ResourceCheck::WaveformSamples => {
-            limits.check_waveform_samples(value)
-        }
-        ResourceCheck::WaveformBytes => {
-            limits.check_waveform_bytes(value)
-        }
+        ResourceCheck::PulseOperations => limits.check_pulse_operations(value),
+        ResourceCheck::WaveformSamples => limits.check_waveform_samples(value),
+        ResourceCheck::WaveformBytes => limits.check_waveform_bytes(value),
         ResourceCheck::Channels => limits.check_channels(value),
         ResourceCheck::Frames => limits.check_frames(value),
-        ResourceCheck::ScheduledOperations => {
-            limits.check_scheduled_operations(value)
-        }
-        ResourceCheck::MappingEntries => {
-            limits.check_mapping_entries(value)
-        }
-        ResourceCheck::ResourceRequirements => {
-            limits.check_resource_requirements(value)
-        }
+        ResourceCheck::ScheduledOperations => limits.check_scheduled_operations(value),
+        ResourceCheck::MappingEntries => limits.check_mapping_entries(value),
+        ResourceCheck::ResourceRequirements => limits.check_resource_requirements(value),
         ResourceCheck::Extensions => limits.check_extensions(value),
         ResourceCheck::Diagnostics => limits.check_diagnostics(value),
         ResourceCheck::MetadataBytes => limits.check_metadata_bytes(value),
         ResourceCheck::SourceBytes => limits.check_source_bytes(value),
         ResourceCheck::ProgramBytes => limits.check_program_bytes(value),
-        ResourceCheck::ValidationSteps => {
-            limits.check_validation_steps(value)
-        }
+        ResourceCheck::ValidationSteps => limits.check_validation_steps(value),
         ResourceCheck::AnalysisSteps => limits.check_analysis_steps(value),
-        ResourceCheck::TransformationSteps => {
-            limits.check_transformation_steps(value)
-        }
-        ResourceCheck::CompilationSteps => {
-            limits.check_compilation_steps(value)
-        }
+        ResourceCheck::TransformationSteps => limits.check_transformation_steps(value),
+        ResourceCheck::CompilationSteps => limits.check_compilation_steps(value),
         ResourceCheck::ProcessingDepth => limits.check_processing_depth(value),
     };
 
@@ -1779,9 +1516,7 @@ where
 
         if !seen.insert(qubit) {
             return Err(IrError::Qubit(
-                super::super::errors::IrQubitError::Duplicate {
-                    qubit: index,
-                },
+                super::super::errors::IrQubitError::Duplicate { qubit: index },
             ));
         }
     }
@@ -1798,11 +1533,7 @@ pub fn validate_qubit_set(
     declared_qubits: usize,
     limits: &QuantumIrLimits,
 ) -> IrResult<()> {
-    validate_qubit_ids(
-        qubits.iter().copied(),
-        declared_qubits,
-        limits,
-    )
+    validate_qubit_ids(qubits.iter().copied(), declared_qubits, limits)
 }
 
 // =============================================================================
@@ -1834,11 +1565,7 @@ where
 {
     validate_usage(usage, limits)?;
 
-    validate_qubit_ids(
-        qubits,
-        usage.logical_qubits,
-        limits,
-    )
+    validate_qubit_ids(qubits, usage.logical_qubits, limits)
 }
 
 // =============================================================================
@@ -1893,15 +1620,15 @@ pub fn checked_add_and_validate(
     rhs: ResourceUsage,
     limits: &QuantumIrLimits,
 ) -> IrResult<ResourceUsage> {
-    let combined = lhs.checked_add(rhs).map_err(|error| {
-        IrError::InvalidStructure {
+    let combined = lhs
+        .checked_add(rhs)
+        .map_err(|error| IrError::InvalidStructure {
             message: match error {
                 ResourceUsageError::ArithmeticOverflow { .. } => {
                     "resource usage arithmetic overflow"
                 }
             },
-        }
-    })?;
+        })?;
 
     validate_usage(&combined, limits)?;
 
@@ -2069,12 +1796,8 @@ mod tests {
             QubitId::new(2_000_000),
         ];
 
-        validate_qubit_ids(
-            qubits,
-            3_000_000,
-            &limits,
-        )
-        .expect("sparse logical identifiers should be valid");
+        validate_qubit_ids(qubits, 3_000_000, &limits)
+            .expect("sparse logical identifiers should be valid");
     }
 
     #[test]
@@ -2083,11 +1806,7 @@ mod tests {
 
         let qubits = [QubitId::new(4)];
 
-        let result = validate_qubit_ids(
-            qubits,
-            4,
-            &limits,
-        );
+        let result = validate_qubit_ids(qubits, 4, &limits);
 
         assert!(result.is_err());
     }
@@ -2096,16 +1815,9 @@ mod tests {
     fn duplicate_qubit_is_rejected() {
         let limits = permissive_limits();
 
-        let qubits = [
-            QubitId::new(2),
-            QubitId::new(2),
-        ];
+        let qubits = [QubitId::new(2), QubitId::new(2)];
 
-        let result = validate_qubit_ids(
-            qubits,
-            4,
-            &limits,
-        );
+        let result = validate_qubit_ids(qubits, 4, &limits);
 
         assert!(result.is_err());
     }
@@ -2114,18 +1826,9 @@ mod tests {
     fn logical_qubit_count_consistency_is_checked() {
         let limits = permissive_limits();
 
-        validate_logical_qubit_count(
-            10,
-            10,
-            &limits,
-        )
-        .expect("equal counts should pass");
+        validate_logical_qubit_count(10, 10, &limits).expect("equal counts should pass");
 
-        let result = validate_logical_qubit_count(
-            10,
-            9,
-            &limits,
-        );
+        let result = validate_logical_qubit_count(10, 9, &limits);
 
         assert!(result.is_err());
     }
@@ -2147,12 +1850,8 @@ mod tests {
             QubitId::new(3),
         ];
 
-        validate_usage_with_qubits(
-            &usage,
-            qubits,
-            &limits,
-        )
-        .expect("valid usage and qubits should pass");
+        validate_usage_with_qubits(&usage, qubits, &limits)
+            .expect("valid usage and qubits should pass");
     }
 
     #[test]
@@ -2164,17 +1863,9 @@ mod tests {
             ..ResourceUsage::new()
         };
 
-        let qubits = [
-            QubitId::new(0),
-            QubitId::new(1),
-            QubitId::new(2),
-        ];
+        let qubits = [QubitId::new(0), QubitId::new(1), QubitId::new(2)];
 
-        let result = validate_usage_with_qubits(
-            &usage,
-            qubits,
-            &limits,
-        );
+        let result = validate_usage_with_qubits(&usage, qubits, &limits);
 
         assert!(result.is_err());
     }
@@ -2193,12 +1884,8 @@ mod tests {
             ..ResourceUsage::new()
         };
 
-        let combined = checked_add_and_validate(
-            lhs,
-            rhs,
-            &limits,
-        )
-        .expect("combined usage should validate");
+        let combined =
+            checked_add_and_validate(lhs, rhs, &limits).expect("combined usage should validate");
 
         assert_eq!(combined.operations, 8);
     }

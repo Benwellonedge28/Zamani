@@ -12,21 +12,23 @@
 //! Architectural role:
 //!     This module defines WHAT MUST remain true.
 //!
-//!     It does NOT define:
+//! ```text
+//! It does NOT define:
 //!
-//!     - how constraints are optimized;
-//!     - how recovery is performed;
-//!     - how routing is performed;
-//!     - how scheduling is performed;
-//!     - how QEC is implemented;
-//!     - how hardware is discovered;
-//!     - how calibration is performed;
-//!     - how a backend is selected;
-//!     - how a quantum program is represented;
-//!     - how execution is performed;
-//!     - how telemetry is collected;
-//!     - how budgets are enforced;
-//!     - how objectives are ranked.
+//! - how constraints are optimized;
+//! - how recovery is performed;
+//! - how routing is performed;
+//! - how scheduling is performed;
+//! - how QEC is implemented;
+//! - how hardware is discovered;
+//! - how calibration is performed;
+//! - how a backend is selected;
+//! - how a quantum program is represented;
+//! - how execution is performed;
+//! - how telemetry is collected;
+//! - how budgets are enforced;
+//! - how objectives are ranked.
+//! ```
 //!
 //! Those responsibilities belong to their authoritative subsystems.
 //!
@@ -47,7 +49,9 @@
 //!
 //! Canonical quantum identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! MUST be used for logical qubit identities. This module intentionally does
 //! not define another logical-qubit or physical-qubit identifier.
@@ -71,20 +75,22 @@
 //!
 //! Integration:
 //!
-//!     api/request.rs
-//!          |
-//!          v
-//!     policy/constraints.rs
-//!          |
-//!          +--> policy/policy.rs
-//!          |
-//!          +--> planning/feasibility.rs
-//!          |
-//!          +--> planning/planner.rs
-//!          |
-//!          +--> adaptation/*
-//!          |
-//!          +--> verification/*
+//! ```text
+//! api/request.rs
+//!      |
+//!      v
+//! policy/constraints.rs
+//!      |
+//!      +--> policy/policy.rs
+//!      |
+//!      +--> planning/feasibility.rs
+//!      |
+//!      +--> planning/planner.rs
+//!      |
+//!      +--> adaptation/*
+//!      |
+//!      +--> verification/*
+//! ```
 //!
 //! `constraints.rs` is intentionally below policy orchestration and above
 //! concrete execution mechanisms.
@@ -107,8 +113,7 @@ use crate::quantum::ir::qubit::QubitId;
 // =============================================================================
 
 /// Stable schema identifier for the resilience constraint contract.
-pub const RESILIENCE_CONSTRAINTS_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.constraints";
+pub const RESILIENCE_CONSTRAINTS_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.constraints";
 
 /// Semantic version of the constraint contract.
 ///
@@ -450,10 +455,7 @@ impl SemanticConstraintsBuilder {
     }
 
     /// Sets unknown-fact behavior.
-    pub const fn unknown_behavior(
-        mut self,
-        behavior: UnknownConstraintBehavior,
-    ) -> Self {
+    pub const fn unknown_behavior(mut self, behavior: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = behavior;
         self
     }
@@ -710,10 +712,7 @@ impl ResourceConstraintBuilder {
     }
 
     /// Sets unknown-fact behavior.
-    pub const fn unknown_behavior(
-        mut self,
-        behavior: UnknownConstraintBehavior,
-    ) -> Self {
+    pub const fn unknown_behavior(mut self, behavior: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = behavior;
         self
     }
@@ -826,19 +825,13 @@ pub struct TemporalConstraintsBuilder {
 
 impl TemporalConstraintsBuilder {
     /// Sets maximum execution time.
-    pub const fn maximum_execution_time(
-        mut self,
-        value: Duration,
-    ) -> Self {
+    pub const fn maximum_execution_time(mut self, value: Duration) -> Self {
         self.maximum_execution_time = Some(value);
         self
     }
 
     /// Sets maximum recovery time.
-    pub const fn maximum_recovery_time(
-        mut self,
-        value: Duration,
-    ) -> Self {
+    pub const fn maximum_recovery_time(mut self, value: Duration) -> Self {
         self.maximum_recovery_time = Some(value);
         self
     }
@@ -850,10 +843,7 @@ impl TemporalConstraintsBuilder {
     }
 
     /// Sets unknown-fact behavior.
-    pub const fn unknown_behavior(
-        mut self,
-        value: UnknownConstraintBehavior,
-    ) -> Self {
+    pub const fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = value;
         self
     }
@@ -1017,10 +1007,7 @@ impl QualityConstraintBuilder {
     }
 
     /// Sets unknown behavior.
-    pub const fn unknown_behavior(
-        mut self,
-        value: UnknownConstraintBehavior,
-    ) -> Self {
+    pub const fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = value;
         self
     }
@@ -1482,10 +1469,7 @@ impl SecurityConstraintsBuilder {
     }
 
     /// Sets checkpoint-integrity requirement.
-    pub const fn require_integrity_checked_checkpoints(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn require_integrity_checked_checkpoints(mut self, value: bool) -> Self {
         self.require_integrity_checked_checkpoints = value;
         self
     }
@@ -1513,8 +1497,7 @@ impl SecurityConstraintsBuilder {
         SecurityConstraints {
             require_authorized_target: self.require_authorized_target,
             require_trusted_observations: self.require_trusted_observations,
-            require_integrity_checked_checkpoints:
-                self.require_integrity_checked_checkpoints,
+            require_integrity_checked_checkpoints: self.require_integrity_checked_checkpoints,
             require_provenance: self.require_provenance,
             forbid_silent_degradation: self.forbid_silent_degradation,
             strength: self.strength,
@@ -1665,10 +1648,7 @@ impl ResilienceConstraints {
     ///
     /// If multiple constraints exist for the same dimension, the strictest
     /// maximum is returned.
-    pub fn maximum_resource(
-        &self,
-        dimension: ResourceDimension,
-    ) -> Option<u64> {
+    pub fn maximum_resource(&self, dimension: ResourceDimension) -> Option<u64> {
         self.resources
             .iter()
             .filter(|constraint| constraint.dimension() == dimension)
@@ -1681,10 +1661,7 @@ impl ResilienceConstraints {
     ///
     /// If multiple constraints exist for the same dimension, the strictest
     /// minimum is returned.
-    pub fn minimum_resource(
-        &self,
-        dimension: ResourceDimension,
-    ) -> Option<u64> {
+    pub fn minimum_resource(&self, dimension: ResourceDimension) -> Option<u64> {
         self.resources
             .iter()
             .filter(|constraint| constraint.dimension() == dimension)
@@ -1695,8 +1672,7 @@ impl ResilienceConstraints {
 
     /// Returns whether migration is permitted.
     pub const fn migration_allowed(&self) -> bool {
-        self.adaptation.migration_allowed()
-            && self.recovery.migration_allowed()
+        self.adaptation.migration_allowed() && self.recovery.migration_allowed()
     }
 
     /// Returns whether semantic verification is required.
@@ -1720,29 +1696,21 @@ impl ResilienceConstraints {
         }
 
         for resource in self.resources.iter() {
-            if let (Some(minimum), Some(maximum)) =
-                (resource.minimum(), resource.maximum())
-            {
+            if let (Some(minimum), Some(maximum)) = (resource.minimum(), resource.maximum()) {
                 if minimum.get() > maximum.get() {
-                    return Err(
-                        ConstraintValidationError::ContradictoryResourceBounds {
-                            dimension: resource.dimension(),
-                        },
-                    );
+                    return Err(ConstraintValidationError::ContradictoryResourceBounds {
+                        dimension: resource.dimension(),
+                    });
                 }
             }
         }
 
         for quality in self.quality.iter() {
-            if let (Some(minimum), Some(maximum)) =
-                (quality.minimum(), quality.maximum())
-            {
+            if let (Some(minimum), Some(maximum)) = (quality.minimum(), quality.maximum()) {
                 if minimum.get() > maximum.get() {
-                    return Err(
-                        ConstraintValidationError::ContradictoryQualityBounds {
-                            metric: quality.metric().to_owned(),
-                        },
-                    );
+                    return Err(ConstraintValidationError::ContradictoryQualityBounds {
+                        metric: quality.metric().to_owned(),
+                    });
                 }
             }
         }
@@ -1836,10 +1804,7 @@ impl ResilienceConstraintsBuilder {
     }
 
     /// Sets global unknown-fact behavior.
-    pub fn unknown_behavior(
-        mut self,
-        value: UnknownConstraintBehavior,
-    ) -> Self {
+    pub fn unknown_behavior(mut self, value: UnknownConstraintBehavior) -> Self {
         self.unknown_behavior = Some(value);
         self
     }
@@ -1866,9 +1831,7 @@ impl ResilienceConstraintsBuilder {
             adaptation: self
                 .adaptation
                 .unwrap_or_else(AdaptationConstraints::allow_all),
-            recovery: self
-                .recovery
-                .unwrap_or_else(RecoveryConstraints::allow_all),
+            recovery: self.recovery.unwrap_or_else(RecoveryConstraints::allow_all),
             security: self.security.unwrap_or_default(),
             unknown_behavior: self
                 .unknown_behavior
@@ -1999,8 +1962,7 @@ impl ConstraintEvaluation {
             ConstraintStrength::Required | ConstraintStrength::Mandatory => {
                 matches!(
                     self.status,
-                    ConstraintStatus::Satisfied
-                        | ConstraintStatus::NotApplicable
+                    ConstraintStatus::Satisfied | ConstraintStatus::NotApplicable
                 )
             }
         }
@@ -2043,11 +2005,7 @@ impl fmt::Display for ConstraintValidationError {
                 formatter.write_str("invalid resilience constraint schema version")
             }
             Self::ContradictoryResourceBounds { dimension } => {
-                write!(
-                    formatter,
-                    "contradictory resource bounds for {}",
-                    dimension
-                )
+                write!(formatter, "contradictory resource bounds for {}", dimension)
             }
             Self::ContradictoryQualityBounds { metric } => {
                 write!(
@@ -2096,9 +2054,7 @@ fn deduplicate_resource_constraints(
     Arc::from(resources)
 }
 
-fn deduplicate_quality_constraints(
-    qualities: Vec<QualityConstraint>,
-) -> Arc<[QualityConstraint]> {
+fn deduplicate_quality_constraints(qualities: Vec<QualityConstraint>) -> Arc<[QualityConstraint]> {
     let mut qualities = qualities;
 
     qualities.sort_by(|left, right| {
@@ -2120,11 +2076,9 @@ fn validate_unique_resource_identifiers(
 
         for later in resources.iter().skip(index + 1) {
             if later.identifier() == Some(identifier) {
-                return Err(
-                    ConstraintValidationError::DuplicateResourceIdentifier {
-                        identifier: identifier.to_owned(),
-                    },
-                );
+                return Err(ConstraintValidationError::DuplicateResourceIdentifier {
+                    identifier: identifier.to_owned(),
+                });
             }
         }
     }
@@ -2188,12 +2142,10 @@ mod tests {
 
     #[test]
     fn resource_bounds_are_checked() {
-        let constraint = ResourceConstraint::builder(
-            ResourceDimension::LogicalQubits,
-        )
-        .minimum_u64(8)
-        .maximum_u64(4)
-        .build();
+        let constraint = ResourceConstraint::builder(ResourceDimension::LogicalQubits)
+            .minimum_u64(8)
+            .maximum_u64(4)
+            .build();
 
         assert!(constraint.is_some());
 
@@ -2344,11 +2296,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                ConstraintValidationError::DuplicateResourceIdentifier {
-                    ..
-                }
-            )
+            Err(ConstraintValidationError::DuplicateResourceIdentifier { .. })
         ));
     }
 
@@ -2359,11 +2307,10 @@ mod tests {
             .build()
             .expect("valid resource");
 
-        let second =
-            ResourceConstraint::builder(ResourceDimension::PhysicalQubits)
-                .maximum_u64(64)
-                .build()
-                .expect("valid resource");
+        let second = ResourceConstraint::builder(ResourceDimension::PhysicalQubits)
+            .maximum_u64(64)
+            .build()
+            .expect("valid resource");
 
         let constraints = ResilienceConstraints::builder()
             .resource(first)

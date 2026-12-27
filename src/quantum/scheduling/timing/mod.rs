@@ -10,19 +10,25 @@
 //!
 //! The scheduling timing subsystem answers:
 //!
-//!     "When may an operation execute, and under which temporal constraints?"
+//! ```text
+//! "When may an operation execute, and under which temporal constraints?"
+//! ```
 //!
 //! It does NOT define a second semantic timing model.
 //!
 //! The canonical semantic timing model is owned by:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! The scheduling layer consumes those canonical types through the stable
 //! scheduling-facing modules:
 //!
-//!     crate::quantum::scheduling::timing::duration
-//!     crate::quantum::scheduling::timing::time
+//! ```text
+//! crate::quantum::scheduling::timing::duration
+//! crate::quantum::scheduling::timing::time
+//! ```
 //!
 //! # Architectural boundary
 //!
@@ -118,7 +124,9 @@
 //!
 //! That source of truth is:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! Therefore this module MUST NOT define replacements such as:
 //!
@@ -497,11 +505,15 @@
 //!
 //! Scheduler-level errors belong to:
 //!
-//!     crate::quantum::scheduling::errors
+//! ```text
+//! crate::quantum::scheduling::errors
+//! ```
 //!
 //! Timing-semantic errors belong to:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! This separation prevents the timing façade from becoming a second error
 //! hierarchy.
@@ -545,11 +557,15 @@
 //!
 //! Routing answers:
 //!
-//!     WHERE?
+//! ```text
+//! WHERE?
+//! ```
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! The timing façade therefore receives timing requirements after routing or
 //! from target-independent scheduling information.
@@ -731,11 +747,15 @@
 //!
 //! Semantic timing errors remain owned by:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! Scheduler-level errors remain owned by:
 //!
-//!     crate::quantum::scheduling::errors
+//! ```text
+//! crate::quantum::scheduling::errors
+//! ```
 //!
 //! Hardware conversion errors remain owned by the appropriate hardware
 //! adaptation layer.
@@ -934,7 +954,9 @@
 //! If a future timing module requires a new public semantic type, first
 //! determine whether that type belongs in:
 //!
-//!     quantum::ir::timing
+//! ```text
+//! quantum::ir::timing
+//! ```
 //!
 //! rather than automatically adding it here.
 //!
@@ -1009,28 +1031,49 @@
 /// Scheduling-facing canonical duration boundary.
 ///
 /// The actual semantic type is owned by `quantum::ir::timing`.
+#[cfg(feature = "full")]
 pub mod duration;
 
 /// Scheduling-facing canonical time boundary.
 ///
 /// This exposes the canonical `TimePoint`, `TimeOffset`, and `Duration`
 /// types without defining replacements.
+#[cfg(feature = "full")]
 pub mod time;
+
+/// Hardware-aware timing alignment for the Zamani quantum scheduler.
+#[cfg(feature = "full")]
+pub mod alignment;
+
+/// Temporal constraints for the Zamani quantum scheduler.
+#[cfg(feature = "full")]
+pub mod constraints;
+
+/// src/quantum/scheduling/timing/resolution.rs.
+#[cfg(feature = "full")]
+pub mod resolution;
+
+/// src/quantum/scheduling/timing/windows.rs.
+#[cfg(feature = "full")]
+pub mod windows;
 
 /// Canonical semantic duration.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::Duration`.
+#[cfg(feature = "full")]
 pub use duration::Duration;
 
 /// Canonical absolute semantic time coordinate.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::TimePoint`.
+#[cfg(feature = "full")]
 pub use time::TimePoint;
 
 /// Canonical signed semantic temporal displacement.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::TimeOffset`.
+#[cfg(feature = "full")]
 pub use time::TimeOffset;

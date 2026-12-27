@@ -178,19 +178,14 @@ use std::cmp::Ordering;
 use std::error::Error;
 use std::fmt;
 
-use super::surface::{
-    QualityDirection,
-    SurfacePoint,
-    VolumetricSurface,
-};
+use super::surface::{QualityDirection, SurfacePoint, VolumetricSurface};
 
 // ============================================================================
 // Public constants
 // ============================================================================
 
 /// Stable identifier for the positioning analysis layer.
-pub const VOLUMETRIC_POSITIONING_ID: &str =
-    "volumetric_positioning";
+pub const VOLUMETRIC_POSITIONING_ID: &str = "volumetric_positioning";
 
 /// Schema version of the positioning result contract.
 pub const VOLUMETRIC_POSITIONING_SCHEMA_VERSION: u32 = 1;
@@ -327,16 +322,10 @@ pub enum PositioningError {
 }
 
 impl fmt::Display for PositioningError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptySurface => {
-                write!(
-                    formatter,
-                    "cannot position an empty volumetric surface"
-                )
+                write!(formatter, "cannot position an empty volumetric surface")
             }
 
             Self::InvalidCoordinate { value } => {
@@ -351,8 +340,7 @@ impl fmt::Display for PositioningError {
                 write!(
                     formatter,
                     "invalid volumetric range: minimum {} > maximum {}",
-                    minimum,
-                    maximum
+                    minimum, maximum
                 )
             }
 
@@ -360,20 +348,15 @@ impl fmt::Display for PositioningError {
                 write!(
                     formatter,
                     "volumetric range {} x {} overflows usize",
-                    width,
-                    depth
+                    width, depth
                 )
             }
 
-            Self::AnalysisLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::AnalysisLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "positioning analysis requires {} points, exceeding limit {}",
-                    requested,
-                    maximum
+                    requested, maximum
                 )
             }
 
@@ -385,15 +368,11 @@ impl fmt::Display for PositioningError {
                 )
             }
 
-            Self::InvalidNormalizationBounds {
-                minimum,
-                maximum,
-            } => {
+            Self::InvalidNormalizationBounds { minimum, maximum } => {
                 write!(
                     formatter,
                     "invalid normalization bounds: minimum {} > maximum {}",
-                    minimum,
-                    maximum
+                    minimum, maximum
                 )
             }
 
@@ -421,10 +400,7 @@ impl fmt::Display for PositioningError {
                 )
             }
 
-            Self::IncompatibleQualityDirection {
-                left,
-                right,
-            } => {
+            Self::IncompatibleQualityDirection { left, right } => {
                 write!(
                     formatter,
                     "incompatible quality directions: {} vs {}",
@@ -437,8 +413,7 @@ impl fmt::Display for PositioningError {
                 write!(
                     formatter,
                     "incompatible volumetric metrics: '{}' vs '{}'",
-                    left,
-                    right
+                    left, right
                 )
             }
 
@@ -446,8 +421,7 @@ impl fmt::Display for PositioningError {
                 write!(
                     formatter,
                     "incompatible volumetric units: '{}' vs '{}'",
-                    left,
-                    right
+                    left, right
                 )
             }
 
@@ -465,15 +439,11 @@ impl fmt::Display for PositioningError {
                 )
             }
 
-            Self::ComparisonLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ComparisonLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "comparison requires {} records, exceeding limit {}",
-                    requested,
-                    maximum
+                    requested, maximum
                 )
             }
         }
@@ -510,16 +480,10 @@ pub enum QualityNormalization {
 
 impl QualityNormalization {
     /// Creates an explicit normalization range.
-    pub fn explicit(
-        minimum: f64,
-        maximum: f64,
-    ) -> Result<Self, PositioningError> {
+    pub fn explicit(minimum: f64, maximum: f64) -> Result<Self, PositioningError> {
         validate_normalization_bounds(minimum, maximum)?;
 
-        Ok(Self::Explicit {
-            minimum,
-            maximum,
-        })
+        Ok(Self::Explicit { minimum, maximum })
     }
 
     /// Returns the normalized value.
@@ -539,32 +503,20 @@ impl QualityNormalization {
         direction: QualityDirection,
     ) -> Result<f64, PositioningError> {
         if !value.is_finite() {
-            return Err(
-                PositioningError::NonFiniteQuality { value }
-            );
+            return Err(PositioningError::NonFiniteQuality { value });
         }
 
         let normalized = match self {
             Self::UnitInterval => {
                 if !(0.0..=1.0).contains(&value) {
-                    return Err(
-                        PositioningError::ThresholdOutOfRange {
-                            value,
-                        },
-                    );
+                    return Err(PositioningError::ThresholdOutOfRange { value });
                 }
 
                 value
             }
 
-            Self::Explicit {
-                minimum,
-                maximum,
-            } => {
-                validate_normalization_bounds(
-                    minimum,
-                    maximum,
-                )?;
+            Self::Explicit { minimum, maximum } => {
+                validate_normalization_bounds(minimum, maximum)?;
 
                 (value - minimum) / (maximum - minimum)
             }
@@ -575,13 +527,11 @@ impl QualityNormalization {
         let normalized = match direction {
             QualityDirection::HigherIsBetter => normalized,
 
-            QualityDirection::LowerIsBetter => {
-                match self {
-                    Self::Raw => -normalized,
+            QualityDirection::LowerIsBetter => match self {
+                Self::Raw => -normalized,
 
-                    _ => 1.0 - normalized,
-                }
-            }
+                _ => 1.0 - normalized,
+            },
         };
 
         if !normalized.is_finite() {
@@ -593,34 +543,17 @@ impl QualityNormalization {
 }
 
 /// Validate normalization bounds.
-fn validate_normalization_bounds(
-    minimum: f64,
-    maximum: f64,
-) -> Result<(), PositioningError> {
+fn validate_normalization_bounds(minimum: f64, maximum: f64) -> Result<(), PositioningError> {
     if !minimum.is_finite() || !maximum.is_finite() {
-        return Err(
-            PositioningError::InvalidNormalizationBounds {
-                minimum,
-                maximum,
-            },
-        );
+        return Err(PositioningError::InvalidNormalizationBounds { minimum, maximum });
     }
 
     if minimum > maximum {
-        return Err(
-            PositioningError::InvalidNormalizationBounds {
-                minimum,
-                maximum,
-            },
-        );
+        return Err(PositioningError::InvalidNormalizationBounds { minimum, maximum });
     }
 
     if (maximum - minimum).abs() <= POSITIONING_EPSILON {
-        return Err(
-            PositioningError::ZeroNormalizationRange {
-                value: minimum,
-            },
-        );
+        return Err(PositioningError::ZeroNormalizationRange { value: minimum });
     }
 
     Ok(())
@@ -642,24 +575,13 @@ pub struct CoordinateNormalization {
 
 impl CoordinateNormalization {
     /// Construct explicit coordinate normalization.
-    pub fn new(
-        max_width: usize,
-        max_depth: usize,
-    ) -> Result<Self, PositioningError> {
+    pub fn new(max_width: usize, max_depth: usize) -> Result<Self, PositioningError> {
         if max_width == 0 {
-            return Err(
-                PositioningError::InvalidCoordinate {
-                    value: max_width,
-                },
-            );
+            return Err(PositioningError::InvalidCoordinate { value: max_width });
         }
 
         if max_depth == 0 {
-            return Err(
-                PositioningError::InvalidCoordinate {
-                    value: max_depth,
-                },
-            );
+            return Err(PositioningError::InvalidCoordinate { value: max_depth });
         }
 
         Ok(Self {
@@ -714,29 +636,18 @@ impl PositioningConfig {
         quality_normalization: QualityNormalization,
     ) -> Result<Self, PositioningError> {
         Ok(Self {
-            coordinates: CoordinateNormalization::new(
-                max_width,
-                max_depth,
-            )?,
+            coordinates: CoordinateNormalization::new(max_width, max_depth)?,
             quality_normalization,
-            max_analysis_points:
-                DEFAULT_MAX_ANALYSIS_POINTS,
+            max_analysis_points: DEFAULT_MAX_ANALYSIS_POINTS,
             threshold: None,
             conservative_threshold: true,
         })
     }
 
     /// Attach a quality threshold.
-    pub fn with_threshold(
-        mut self,
-        threshold: f64,
-    ) -> Result<Self, PositioningError> {
+    pub fn with_threshold(mut self, threshold: f64) -> Result<Self, PositioningError> {
         if !threshold.is_finite() {
-            return Err(
-                PositioningError::NonFiniteThreshold {
-                    value: threshold,
-                },
-            );
+            return Err(PositioningError::NonFiniteThreshold { value: threshold });
         }
 
         self.threshold = Some(threshold);
@@ -746,26 +657,18 @@ impl PositioningConfig {
 
     /// Configure conservative or point-estimate classification.
     #[must_use]
-    pub const fn with_conservative_threshold(
-        mut self,
-        conservative: bool,
-    ) -> Self {
+    pub const fn with_conservative_threshold(mut self, conservative: bool) -> Self {
         self.conservative_threshold = conservative;
         self
     }
 
     /// Configure the analysis point limit.
-    pub fn with_max_analysis_points(
-        mut self,
-        maximum: usize,
-    ) -> Result<Self, PositioningError> {
+    pub fn with_max_analysis_points(mut self, maximum: usize) -> Result<Self, PositioningError> {
         if maximum == 0 {
-            return Err(
-                PositioningError::AnalysisLimitExceeded {
-                    requested: 1,
-                    maximum,
-                },
-            );
+            return Err(PositioningError::AnalysisLimitExceeded {
+                requested: 1,
+                maximum,
+            });
         }
 
         self.max_analysis_points = maximum;
@@ -810,9 +713,7 @@ pub struct PositionVector {
 impl PositionVector {
     /// Returns the normalized three-dimensional positioning coordinates.
     #[must_use]
-    pub const fn vector(
-        &self,
-    ) -> (f64, f64, f64) {
+    pub const fn vector(&self) -> (f64, f64, f64) {
         (
             self.normalized_width,
             self.normalized_depth,
@@ -823,23 +724,17 @@ impl PositionVector {
     /// Returns the Euclidean norm of the normalized position vector.
     #[must_use]
     pub fn euclidean_norm(&self) -> f64 {
-        let value = self.normalized_width
-            * self.normalized_width
-            + self.normalized_depth
-                * self.normalized_depth
-            + self.normalized_quality
-                * self.normalized_quality;
+        let value = self.normalized_width * self.normalized_width
+            + self.normalized_depth * self.normalized_depth
+            + self.normalized_quality * self.normalized_quality;
 
         value.sqrt()
     }
 
     /// Returns a workload-size product in normalized coordinates.
     #[must_use]
-    pub fn normalized_rectangular_volume(
-        &self,
-    ) -> f64 {
-        self.normalized_width
-            * self.normalized_depth
+    pub fn normalized_rectangular_volume(&self) -> f64 {
+        self.normalized_width * self.normalized_depth
     }
 }
 
@@ -890,24 +785,15 @@ impl PositionWeights {
 
     /// Validate the weights.
     pub fn validate(&self) -> Result<(), PositioningError> {
-        if !self.width.is_finite()
-            || !self.depth.is_finite()
-            || !self.quality.is_finite()
-        {
+        if !self.width.is_finite() || !self.depth.is_finite() || !self.quality.is_finite() {
             return Err(PositioningError::NonFiniteScore);
         }
 
-        if self.width < 0.0
-            || self.depth < 0.0
-            || self.quality < 0.0
-        {
+        if self.width < 0.0 || self.depth < 0.0 || self.quality < 0.0 {
             return Err(PositioningError::NonFiniteScore);
         }
 
-        if self.width == 0.0
-            && self.depth == 0.0
-            && self.quality == 0.0
-        {
+        if self.width == 0.0 && self.depth == 0.0 && self.quality == 0.0 {
             return Err(PositioningError::NonFiniteScore);
         }
 
@@ -918,22 +804,15 @@ impl PositionWeights {
     ///
     /// The result is normalized to the interval [0, 1] when each input
     /// dimension is normalized to [0, 1].
-    pub fn score(
-        &self,
-        position: &PositionVector,
-    ) -> Result<f64, PositioningError> {
+    pub fn score(&self, position: &PositionVector) -> Result<f64, PositioningError> {
         self.validate()?;
 
-        let total =
-            self.width + self.depth + self.quality;
+        let total = self.width + self.depth + self.quality;
 
-        let score = (
-            self.width * position.normalized_width
-                + self.depth
-                    * position.normalized_depth
-                + self.quality
-                    * position.normalized_quality
-        ) / total;
+        let score = (self.width * position.normalized_width
+            + self.depth * position.normalized_depth
+            + self.quality * position.normalized_quality)
+            / total;
 
         if !score.is_finite() {
             return Err(PositioningError::NonFiniteScore);
@@ -996,9 +875,7 @@ pub struct SurfacePosition {
 impl SurfacePosition {
     /// Returns the normalized aggregate vector.
     #[must_use]
-    pub fn mean_vector(
-        &self,
-    ) -> (f64, f64, f64) {
+    pub fn mean_vector(&self) -> (f64, f64, f64) {
         (
             self.mean_normalized_width,
             self.mean_normalized_depth,
@@ -1019,58 +896,35 @@ pub fn position_point(
 ) -> Result<PositionVector, PositioningError> {
     validate_point(point)?;
 
-    let normalized_quality =
-        config
-            .quality_normalization
-            .normalize(
-                point.quality,
-                surface.quality_direction(),
-            )?;
+    let normalized_quality = config
+        .quality_normalization
+        .normalize(point.quality, surface.quality_direction())?;
 
     let passes_threshold = match config.threshold {
         Some(threshold) => Some(
             point
-                .classifies(
-                    surface.quality_direction(),
-                    threshold,
-                )
-                .map_err(|_| {
-                    PositioningError::NonFiniteThreshold {
-                        value: threshold,
-                    }
-                })?,
+                .classifies(surface.quality_direction(), threshold)
+                .map_err(|_| PositioningError::NonFiniteThreshold { value: threshold })?,
         ),
 
         None => None,
     };
 
-    let conservatively_passes_threshold =
-        match config.threshold {
-            Some(threshold) => Some(
-                point
-                    .classifies_conservatively(
-                        surface.quality_direction(),
-                        threshold,
-                    )
-                    .map_err(|_| {
-                        PositioningError::NonFiniteThreshold {
-                            value: threshold,
-                        }
-                    })?,
-            ),
+    let conservatively_passes_threshold = match config.threshold {
+        Some(threshold) => Some(
+            point
+                .classifies_conservatively(surface.quality_direction(), threshold)
+                .map_err(|_| PositioningError::NonFiniteThreshold { value: threshold })?,
+        ),
 
-            None => None,
-        };
+        None => None,
+    };
 
     Ok(PositionVector {
         width: point.width,
         depth: point.depth,
-        normalized_width: config
-            .coordinates
-            .width(point.width),
-        normalized_depth: config
-            .coordinates
-            .depth(point.depth),
+        normalized_width: config.coordinates.width(point.width),
+        normalized_depth: config.coordinates.depth(point.depth),
         quality: point.quality,
         normalized_quality,
         passes_threshold,
@@ -1095,23 +949,16 @@ pub fn position_surface(
     weights.validate()?;
 
     if surface.len() > config.max_analysis_points {
-        return Err(
-            PositioningError::AnalysisLimitExceeded {
-                requested: surface.len(),
-                maximum: config.max_analysis_points,
-            },
-        );
+        return Err(PositioningError::AnalysisLimitExceeded {
+            requested: surface.len(),
+            maximum: config.max_analysis_points,
+        });
     }
 
-    let mut positions =
-        Vec::with_capacity(surface.len());
+    let mut positions = Vec::with_capacity(surface.len());
 
     for point in surface.points() {
-        positions.push(position_point(
-            point,
-            surface,
-            config,
-        )?);
+        positions.push(position_point(point, surface, config)?);
     }
 
     let measured_points = positions.len();
@@ -1119,15 +966,12 @@ pub fn position_surface(
     let mut width_sum = 0.0;
     let mut depth_sum = 0.0;
     let mut quality_sum = 0.0;
-    let mut maximum_quality =
-        f64::NEG_INFINITY;
+    let mut maximum_quality = f64::NEG_INFINITY;
 
     let mut score_sum = 0.0;
-    let mut best_score =
-        f64::NEG_INFINITY;
+    let mut best_score = f64::NEG_INFINITY;
 
-    let mut best_position: Option<PositionVector> =
-        None;
+    let mut best_position: Option<PositionVector> = None;
 
     let mut passing_points = 0usize;
 
@@ -1140,35 +984,22 @@ pub fn position_surface(
         depth_sum += position.normalized_depth;
         quality_sum += position.normalized_quality;
 
-        if position.normalized_quality
-            > maximum_quality
-        {
-            maximum_quality =
-                position.normalized_quality;
+        if position.normalized_quality > maximum_quality {
+            maximum_quality = position.normalized_quality;
         }
 
-        if position.passes_threshold == Some(true)
-        {
-            passing_points =
-                passing_points.saturating_add(1);
+        if position.passes_threshold == Some(true) {
+            passing_points = passing_points.saturating_add(1);
         }
 
-        let score =
-            weights.score(position)?;
+        let score = weights.score(position)?;
 
         score_sum += score;
 
         let replace = match best_position {
             None => true,
 
-            Some(current) => {
-                is_position_better(
-                    position,
-                    &current,
-                    score,
-                    best_score,
-                )
-            }
+            Some(current) => is_position_better(position, &current, score, best_score),
         };
 
         if replace {
@@ -1184,60 +1015,42 @@ pub fn position_surface(
             maximum_depth = position.depth;
         }
 
-        let rectangular =
-            position.width
-                .checked_mul(position.depth)
-                .unwrap_or(usize::MAX);
+        let rectangular = position
+            .width
+            .checked_mul(position.depth)
+            .unwrap_or(usize::MAX);
 
-        if rectangular
-            > maximum_rectangular_volume
-        {
-            maximum_rectangular_volume =
-                rectangular;
+        if rectangular > maximum_rectangular_volume {
+            maximum_rectangular_volume = rectangular;
         }
     }
 
-    let coverage =
-        calculate_surface_coverage(surface)?;
+    let coverage = calculate_surface_coverage(surface)?;
 
-    let best_point =
-        best_position.ok_or(
-            PositioningError::EmptySurface,
-        )?;
+    let best_point = best_position.ok_or(PositioningError::EmptySurface)?;
 
-    let mean_score =
-        score_sum / measured_points as f64;
+    let mean_score = score_sum / measured_points as f64;
 
-    if !mean_score.is_finite()
-        || !best_score.is_finite()
-        || !coverage.is_finite()
-    {
+    if !mean_score.is_finite() || !best_score.is_finite() || !coverage.is_finite() {
         return Err(PositioningError::NonFiniteScore);
     }
 
     Ok(SurfacePosition {
-        schema_version:
-            VOLUMETRIC_POSITIONING_SCHEMA_VERSION,
+        schema_version: VOLUMETRIC_POSITIONING_SCHEMA_VERSION,
 
         measured_points,
 
-        passing_points: config
-            .threshold
-            .map(|_| passing_points),
+        passing_points: config.threshold.map(|_| passing_points),
 
         coverage,
 
-        mean_normalized_width:
-            width_sum / measured_points as f64,
+        mean_normalized_width: width_sum / measured_points as f64,
 
-        mean_normalized_depth:
-            depth_sum / measured_points as f64,
+        mean_normalized_depth: depth_sum / measured_points as f64,
 
-        mean_normalized_quality:
-            quality_sum / measured_points as f64,
+        mean_normalized_quality: quality_sum / measured_points as f64,
 
-        maximum_normalized_quality:
-            maximum_quality,
+        maximum_normalized_quality: maximum_quality,
 
         best_point,
 
@@ -1268,36 +1081,23 @@ fn is_position_better(
     candidate_score: f64,
     current_score: f64,
 ) -> bool {
-    if candidate_score
-        > current_score + POSITIONING_EPSILON
-    {
+    if candidate_score > current_score + POSITIONING_EPSILON {
         return true;
     }
 
-    if (candidate_score - current_score).abs()
-        > POSITIONING_EPSILON
-    {
+    if (candidate_score - current_score).abs() > POSITIONING_EPSILON {
         return false;
     }
 
-    if candidate.normalized_quality
-        > current.normalized_quality
-            + POSITIONING_EPSILON
-    {
+    if candidate.normalized_quality > current.normalized_quality + POSITIONING_EPSILON {
         return true;
     }
 
-    if candidate.normalized_width
-        > current.normalized_width
-            + POSITIONING_EPSILON
-    {
+    if candidate.normalized_width > current.normalized_width + POSITIONING_EPSILON {
         return true;
     }
 
-    if candidate.normalized_depth
-        > current.normalized_depth
-            + POSITIONING_EPSILON
-    {
+    if candidate.normalized_depth > current.normalized_depth + POSITIONING_EPSILON {
         return true;
     }
 
@@ -1321,25 +1121,11 @@ fn is_position_better(
 /// ```
 ///
 /// No interpolation is performed.
-pub fn calculate_surface_coverage(
-    surface: &VolumetricSurface,
-) -> Result<f64, PositioningError> {
-    let (
-        min_width,
-        max_width,
-        min_depth,
-        max_depth,
-    ) = surface
-        .bounds()
-        .ok_or(PositioningError::EmptySurface)?;
+pub fn calculate_surface_coverage(surface: &VolumetricSurface) -> Result<f64, PositioningError> {
+    let (min_width, max_width, min_depth, max_depth) =
+        surface.bounds().ok_or(PositioningError::EmptySurface)?;
 
-    calculate_range_coverage(
-        surface,
-        min_width,
-        max_width,
-        min_depth,
-        max_depth,
-    )
+    calculate_range_coverage(surface, min_width, max_width, min_depth, max_depth)
 }
 
 /// Calculate coverage for an explicitly requested rectangle.
@@ -1353,65 +1139,45 @@ pub fn calculate_range_coverage(
     validate_range(min_width, max_width)?;
     validate_range(min_depth, max_depth)?;
 
-    let width_count =
-        max_width
-            .checked_sub(min_width)
-            .and_then(|value| value.checked_add(1))
-            .ok_or(
-                PositioningError::RangeOverflow {
-                    width: max_width,
-                    depth: max_depth,
-                },
-            )?;
+    let width_count = max_width
+        .checked_sub(min_width)
+        .and_then(|value| value.checked_add(1))
+        .ok_or(PositioningError::RangeOverflow {
+            width: max_width,
+            depth: max_depth,
+        })?;
 
-    let depth_count =
-        max_depth
-            .checked_sub(min_depth)
-            .and_then(|value| value.checked_add(1))
-            .ok_or(
-                PositioningError::RangeOverflow {
-                    width: max_width,
-                    depth: max_depth,
-                },
-            )?;
+    let depth_count = max_depth
+        .checked_sub(min_depth)
+        .and_then(|value| value.checked_add(1))
+        .ok_or(PositioningError::RangeOverflow {
+            width: max_width,
+            depth: max_depth,
+        })?;
 
     let total_cells =
         width_count
             .checked_mul(depth_count)
-            .ok_or(
-                PositioningError::RangeOverflow {
-                    width: width_count,
-                    depth: depth_count,
-                },
-            )?;
-
-    if total_cells == 0 {
-        return Err(
-            PositioningError::RangeOverflow {
+            .ok_or(PositioningError::RangeOverflow {
                 width: width_count,
                 depth: depth_count,
-            },
-        );
-    }
-
-    let measured_cells =
-        surface
-            .measured_cells(
-                min_width,
-                max_width,
-                min_depth,
-                max_depth,
-            )
-            .map_err(|_| {
-                PositioningError::RangeOverflow {
-                    width: width_count,
-                    depth: depth_count,
-                }
             })?;
 
-    let coverage =
-        measured_cells as f64
-            / total_cells as f64;
+    if total_cells == 0 {
+        return Err(PositioningError::RangeOverflow {
+            width: width_count,
+            depth: depth_count,
+        });
+    }
+
+    let measured_cells = surface
+        .measured_cells(min_width, max_width, min_depth, max_depth)
+        .map_err(|_| PositioningError::RangeOverflow {
+            width: width_count,
+            depth: depth_count,
+        })?;
+
+    let coverage = measured_cells as f64 / total_cells as f64;
 
     if !coverage.is_finite() {
         return Err(PositioningError::NonFiniteScore);
@@ -1445,17 +1211,13 @@ pub struct MeasuredEnvelope {
 
 impl MeasuredEnvelope {
     /// Returns `width * depth` safely.
-    pub fn rectangular_volume(
-        &self,
-    ) -> Result<usize, PositioningError> {
+    pub fn rectangular_volume(&self) -> Result<usize, PositioningError> {
         self.width
             .checked_mul(self.depth)
-            .ok_or(
-                PositioningError::RangeOverflow {
-                    width: self.width,
-                    depth: self.depth,
-                },
-            )
+            .ok_or(PositioningError::RangeOverflow {
+                width: self.width,
+                depth: self.depth,
+            })
     }
 }
 
@@ -1478,51 +1240,31 @@ pub fn largest_passing_envelope(
     validate_threshold(threshold)?;
 
     if maximum_dimension == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: maximum_dimension,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate {
+            value: maximum_dimension,
+        });
     }
 
-    let mut best =
-        MeasuredEnvelope {
-            width: 0,
-            depth: 0,
-            cells: 0,
-            complete: false,
-        };
+    let mut best = MeasuredEnvelope {
+        width: 0,
+        depth: 0,
+        cells: 0,
+        complete: false,
+    };
 
     for width in 1..=maximum_dimension {
         for depth in 1..=maximum_dimension {
-            let cells =
-                width
-                    .checked_mul(depth)
-                    .ok_or(
-                        PositioningError::RangeOverflow {
-                            width,
-                            depth,
-                        },
-                    )?;
+            let cells = width
+                .checked_mul(depth)
+                .ok_or(PositioningError::RangeOverflow { width, depth })?;
 
             if cells <= best.cells {
                 continue;
             }
 
-            let complete =
-                surface
-                    .is_complete_rectangle(
-                        1,
-                        width,
-                        1,
-                        depth,
-                    )
-                    .map_err(|_| {
-                        PositioningError::RangeOverflow {
-                            width,
-                            depth,
-                        }
-                    })?;
+            let complete = surface
+                .is_complete_rectangle(1, width, 1, depth)
+                .map_err(|_| PositioningError::RangeOverflow { width, depth })?;
 
             if !complete {
                 continue;
@@ -1530,44 +1272,27 @@ pub fn largest_passing_envelope(
 
             let passing = if conservative {
                 surface
-                    .conservatively_passing_points(
-                        threshold,
-                    )
-                    .map_err(|_| {
-                        PositioningError::NonFiniteThreshold {
-                            value: threshold,
-                        }
-                    })?
+                    .conservatively_passing_points(threshold)
+                    .map_err(|_| PositioningError::NonFiniteThreshold { value: threshold })?
                     .into_iter()
-                    .all(|point| {
-                        point.width <= width
-                            && point.depth <= depth
-                    })
+                    .all(|point| point.width <= width && point.depth <= depth)
             } else {
                 surface
                     .passing_points(threshold)
-                    .map_err(|_| {
-                        PositioningError::NonFiniteThreshold {
-                            value: threshold,
-                        }
-                    })?
+                    .map_err(|_| PositioningError::NonFiniteThreshold { value: threshold })?
                     .into_iter()
-                    .filter(|point| {
-                        point.width <= width
-                            && point.depth <= depth
-                    })
+                    .filter(|point| point.width <= width && point.depth <= depth)
                     .count()
                     == cells
             };
 
             if passing {
-                best =
-                    MeasuredEnvelope {
-                        width,
-                        depth,
-                        cells,
-                        complete: true,
-                    };
+                best = MeasuredEnvelope {
+                    width,
+                    depth,
+                    cells,
+                    complete: true,
+                };
             }
         }
     }
@@ -1603,17 +1328,11 @@ impl ComparisonMode {
     /// Stable identifier.
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::AbsoluteDifference => {
-                "absolute_difference"
-            }
+            Self::AbsoluteDifference => "absolute_difference",
 
-            Self::RelativeDifference => {
-                "relative_difference"
-            }
+            Self::RelativeDifference => "relative_difference",
 
-            Self::NormalizedDifference => {
-                "normalized_difference"
-            }
+            Self::NormalizedDifference => "normalized_difference",
         }
     }
 }
@@ -1651,9 +1370,7 @@ pub struct PointComparison {
 
 impl PointComparison {
     /// Return the coordinate.
-    pub const fn coordinate(
-        &self,
-    ) -> (usize, usize) {
+    pub const fn coordinate(&self) -> (usize, usize) {
         (self.width, self.depth)
     }
 }
@@ -1722,10 +1439,8 @@ impl ComparisonConfig {
     pub fn absolute() -> Self {
         Self {
             mode: ComparisonMode::AbsoluteDifference,
-            normalization:
-                QualityNormalization::Raw,
-            max_points:
-                DEFAULT_MAX_COMPARISON_POINTS,
+            normalization: QualityNormalization::Raw,
+            max_points: DEFAULT_MAX_COMPARISON_POINTS,
         }
     }
 
@@ -1733,38 +1448,27 @@ impl ComparisonConfig {
     pub fn relative() -> Self {
         Self {
             mode: ComparisonMode::RelativeDifference,
-            normalization:
-                QualityNormalization::Raw,
-            max_points:
-                DEFAULT_MAX_COMPARISON_POINTS,
+            normalization: QualityNormalization::Raw,
+            max_points: DEFAULT_MAX_COMPARISON_POINTS,
         }
     }
 
     /// Create a normalized comparison.
-    pub fn normalized(
-        normalization: QualityNormalization,
-    ) -> Self {
+    pub fn normalized(normalization: QualityNormalization) -> Self {
         Self {
-            mode:
-                ComparisonMode::NormalizedDifference,
+            mode: ComparisonMode::NormalizedDifference,
             normalization,
-            max_points:
-                DEFAULT_MAX_COMPARISON_POINTS,
+            max_points: DEFAULT_MAX_COMPARISON_POINTS,
         }
     }
 
     /// Set the comparison point limit.
-    pub fn with_max_points(
-        mut self,
-        maximum: usize,
-    ) -> Result<Self, PositioningError> {
+    pub fn with_max_points(mut self, maximum: usize) -> Result<Self, PositioningError> {
         if maximum == 0 {
-            return Err(
-                PositioningError::ComparisonLimitExceeded {
-                    requested: 1,
-                    maximum,
-                },
-            );
+            return Err(PositioningError::ComparisonLimitExceeded {
+                requested: 1,
+                maximum,
+            });
         }
 
         self.max_points = maximum;
@@ -1784,60 +1488,40 @@ pub fn compare_surfaces(
     right: &VolumetricSurface,
     config: &ComparisonConfig,
 ) -> Result<SurfaceComparison, PositioningError> {
-    validate_surface_compatibility(
-        left,
-        right,
-    )?;
+    validate_surface_compatibility(left, right)?;
 
-    let common_capacity =
-        left.len().min(right.len());
+    let common_capacity = left.len().min(right.len());
 
     if common_capacity > config.max_points {
-        return Err(
-            PositioningError::ComparisonLimitExceeded {
-                requested: common_capacity,
-                maximum: config.max_points,
-            },
-        );
+        return Err(PositioningError::ComparisonLimitExceeded {
+            requested: common_capacity,
+            maximum: config.max_points,
+        });
     }
 
-    let mut points =
-        Vec::with_capacity(common_capacity);
+    let mut points = Vec::with_capacity(common_capacity);
 
     let mut left_only = 0usize;
     let mut right_only = 0usize;
 
     for left_point in left.points() {
-        match right.get(
-            left_point.width,
-            left_point.depth,
-        ) {
+        match right.get(left_point.width, left_point.depth) {
             Some(right_point) => {
                 let comparison =
-                    compare_points(
-                        left_point,
-                        right_point,
-                        left.quality_direction(),
-                        config,
-                    )?;
+                    compare_points(left_point, right_point, left.quality_direction(), config)?;
 
                 points.push(comparison);
             }
 
             None => {
-                left_only =
-                    left_only.saturating_add(1);
+                left_only = left_only.saturating_add(1);
             }
         }
     }
 
     for right_point in right.points() {
-        if !left.contains(
-            right_point.width,
-            right_point.depth,
-        ) {
-            right_only =
-                right_only.saturating_add(1);
+        if !left.contains(right_point.width, right_point.depth) {
+            right_only = right_only.saturating_add(1);
         }
     }
 
@@ -1850,41 +1534,26 @@ pub fn compare_surfaces(
     let mut ties = 0usize;
 
     let mut advantage_sum = 0.0;
-    let mut minimum_advantage =
-        f64::INFINITY;
-    let mut maximum_advantage =
-        f64::NEG_INFINITY;
+    let mut minimum_advantage = f64::INFINITY;
+    let mut maximum_advantage = f64::NEG_INFINITY;
 
     for point in &points {
-        advantage_sum +=
-            point.signed_advantage;
+        advantage_sum += point.signed_advantage;
 
-        if point.signed_advantage
-            > POSITIONING_EPSILON
-        {
-            left_wins =
-                left_wins.saturating_add(1);
-        } else if point.signed_advantage
-            < -POSITIONING_EPSILON
-        {
-            right_wins =
-                right_wins.saturating_add(1);
+        if point.signed_advantage > POSITIONING_EPSILON {
+            left_wins = left_wins.saturating_add(1);
+        } else if point.signed_advantage < -POSITIONING_EPSILON {
+            right_wins = right_wins.saturating_add(1);
         } else {
             ties = ties.saturating_add(1);
         }
 
-        if point.signed_advantage
-            < minimum_advantage
-        {
-            minimum_advantage =
-                point.signed_advantage;
+        if point.signed_advantage < minimum_advantage {
+            minimum_advantage = point.signed_advantage;
         }
 
-        if point.signed_advantage
-            > maximum_advantage
-        {
-            maximum_advantage =
-                point.signed_advantage;
+        if point.signed_advantage > maximum_advantage {
+            maximum_advantage = point.signed_advantage;
         }
     }
 
@@ -1893,29 +1562,23 @@ pub fn compare_surfaces(
         maximum_advantage = 0.0;
     }
 
-    let mean_signed_advantage =
-        if common_points == 0 {
-            0.0
-        } else {
-            advantage_sum
-                / common_points as f64
-        };
+    let mean_signed_advantage = if common_points == 0 {
+        0.0
+    } else {
+        advantage_sum / common_points as f64
+    };
 
-    let left_win_rate =
-        if common_points == 0 {
-            0.0
-        } else {
-            left_wins as f64
-                / common_points as f64
-        };
+    let left_win_rate = if common_points == 0 {
+        0.0
+    } else {
+        left_wins as f64 / common_points as f64
+    };
 
-    let right_win_rate =
-        if common_points == 0 {
-            0.0
-        } else {
-            right_wins as f64
-                / common_points as f64
-        };
+    let right_win_rate = if common_points == 0 {
+        0.0
+    } else {
+        right_wins as f64 / common_points as f64
+    };
 
     if !mean_signed_advantage.is_finite()
         || !minimum_advantage.is_finite()
@@ -1927,8 +1590,7 @@ pub fn compare_surfaces(
     }
 
     Ok(SurfaceComparison {
-        schema_version:
-            VOLUMETRIC_POSITIONING_SCHEMA_VERSION,
+        schema_version: VOLUMETRIC_POSITIONING_SCHEMA_VERSION,
 
         mode: config.mode,
 
@@ -1946,11 +1608,9 @@ pub fn compare_surfaces(
 
         mean_signed_advantage,
 
-        minimum_signed_advantage:
-            minimum_advantage,
+        minimum_signed_advantage: minimum_advantage,
 
-        maximum_signed_advantage:
-            maximum_advantage,
+        maximum_signed_advantage: maximum_advantage,
 
         left_win_rate,
 
@@ -1970,80 +1630,46 @@ fn compare_points(
     validate_point(left)?;
     validate_point(right)?;
 
-    if left.width != right.width
-        || left.depth != right.depth
-    {
+    if left.width != right.width || left.depth != right.depth {
         return Err(PositioningError::InvalidRange {
             minimum: 1,
             maximum: 0,
         });
     }
 
-    let signed_advantage =
-        match config.mode {
-            ComparisonMode::AbsoluteDifference => {
-                direction_aware_difference(
-                    left.quality,
-                    right.quality,
-                    direction,
-                )
+    let signed_advantage = match config.mode {
+        ComparisonMode::AbsoluteDifference => {
+            direction_aware_difference(left.quality, right.quality, direction)
+        }
+
+        ComparisonMode::RelativeDifference => {
+            let denominator = right.quality.abs();
+
+            if denominator <= POSITIONING_EPSILON {
+                return Err(PositioningError::ZeroComparisonDenominator);
             }
 
-            ComparisonMode::RelativeDifference => {
-                let denominator =
-                    right.quality.abs();
+            direction_aware_difference(left.quality, right.quality, direction) / denominator
+        }
 
-                if denominator
-                    <= POSITIONING_EPSILON
-                {
-                    return Err(
-                        PositioningError::ZeroComparisonDenominator,
-                    );
-                }
+        ComparisonMode::NormalizedDifference => {
+            let left_normalized = config.normalization.normalize(left.quality, direction)?;
 
-                direction_aware_difference(
-                    left.quality,
-                    right.quality,
-                    direction,
-                ) / denominator
-            }
+            let right_normalized = config.normalization.normalize(right.quality, direction)?;
 
-            ComparisonMode::NormalizedDifference => {
-                let left_normalized =
-                    config
-                        .normalization
-                        .normalize(
-                            left.quality,
-                            direction,
-                        )?;
-
-                let right_normalized =
-                    config
-                        .normalization
-                        .normalize(
-                            right.quality,
-                            direction,
-                        )?;
-
-                left_normalized
-                    - right_normalized
-            }
-        };
+            left_normalized - right_normalized
+        }
+    };
 
     if !signed_advantage.is_finite() {
         return Err(PositioningError::NonFiniteScore);
     }
 
-    let left_better =
-        signed_advantage
-            > POSITIONING_EPSILON;
+    let left_better = signed_advantage > POSITIONING_EPSILON;
 
-    let right_better =
-        signed_advantage
-            < -POSITIONING_EPSILON;
+    let right_better = signed_advantage < -POSITIONING_EPSILON;
 
-    let tie =
-        !left_better && !right_better;
+    let tie = !left_better && !right_better;
 
     Ok(PointComparison {
         width: left.width,
@@ -2058,19 +1684,11 @@ fn compare_points(
 }
 
 /// Convert a quality difference into a direction-aware advantage.
-fn direction_aware_difference(
-    left: f64,
-    right: f64,
-    direction: QualityDirection,
-) -> f64 {
+fn direction_aware_difference(left: f64, right: f64, direction: QualityDirection) -> f64 {
     match direction {
-        QualityDirection::HigherIsBetter => {
-            left - right
-        }
+        QualityDirection::HigherIsBetter => left - right,
 
-        QualityDirection::LowerIsBetter => {
-            right - left
-        }
+        QualityDirection::LowerIsBetter => right - left,
     }
 }
 
@@ -2083,48 +1701,30 @@ pub fn validate_surface_compatibility(
     left: &VolumetricSurface,
     right: &VolumetricSurface,
 ) -> Result<(), PositioningError> {
-    if left.quality_direction()
-        != right.quality_direction()
-    {
-        return Err(
-            PositioningError::IncompatibleQualityDirection {
-                left: left.quality_direction(),
-                right: right.quality_direction(),
-            },
-        );
+    if left.quality_direction() != right.quality_direction() {
+        return Err(PositioningError::IncompatibleQualityDirection {
+            left: left.quality_direction(),
+            right: right.quality_direction(),
+        });
     }
 
-    match (
-        left.metric_id(),
-        right.metric_id(),
-    ) {
-        (Some(left_metric), Some(right_metric))
-            if left_metric != right_metric =>
-        {
-            return Err(
-                PositioningError::IncompatibleMetric {
-                    left: left_metric.to_owned(),
-                    right: right_metric.to_owned(),
-                },
-            );
+    match (left.metric_id(), right.metric_id()) {
+        (Some(left_metric), Some(right_metric)) if left_metric != right_metric => {
+            return Err(PositioningError::IncompatibleMetric {
+                left: left_metric.to_owned(),
+                right: right_metric.to_owned(),
+            });
         }
 
         _ => {}
     }
 
-    match (
-        left.metric_unit(),
-        right.metric_unit(),
-    ) {
-        (Some(left_unit), Some(right_unit))
-            if left_unit != right_unit =>
-        {
-            return Err(
-                PositioningError::IncompatibleUnit {
-                    left: left_unit.to_owned(),
-                    right: right_unit.to_owned(),
-                },
-            );
+    match (left.metric_unit(), right.metric_unit()) {
+        (Some(left_unit), Some(right_unit)) if left_unit != right_unit => {
+            return Err(PositioningError::IncompatibleUnit {
+                left: left_unit.to_owned(),
+                right: right_unit.to_owned(),
+            });
         }
 
         _ => {}
@@ -2176,61 +1776,45 @@ pub fn measured_pareto_frontier(
     }
 
     if maximum_points == 0 {
-        return Err(
-            PositioningError::AnalysisLimitExceeded {
-                requested: 1,
-                maximum: maximum_points,
-            },
-        );
+        return Err(PositioningError::AnalysisLimitExceeded {
+            requested: 1,
+            maximum: maximum_points,
+        });
     }
 
     if surface.len() > maximum_points {
-        return Err(
-            PositioningError::AnalysisLimitExceeded {
-                requested: surface.len(),
-                maximum: maximum_points,
-            },
-        );
+        return Err(PositioningError::AnalysisLimitExceeded {
+            requested: surface.len(),
+            maximum: maximum_points,
+        });
     }
 
     let points = surface.points();
 
-    let mut frontier =
-        Vec::with_capacity(points.len());
+    let mut frontier = Vec::with_capacity(points.len());
 
     'candidate: for candidate in points {
         for other in points {
-            if std::ptr::eq(
-                candidate,
-                other,
-            ) {
+            if std::ptr::eq(candidate, other) {
                 continue;
             }
 
-            if dominates(
-                other,
-                candidate,
-                surface.quality_direction(),
-            ) {
+            if dominates(other, candidate, surface.quality_direction()) {
                 continue 'candidate;
             }
         }
 
-        frontier.push(
-            MeasuredFrontierPoint {
-                width: candidate.width,
-                depth: candidate.depth,
-                quality: candidate.quality,
-            },
-        );
+        frontier.push(MeasuredFrontierPoint {
+            width: candidate.width,
+            depth: candidate.depth,
+            quality: candidate.quality,
+        });
     }
 
     frontier.sort_by(|left, right| {
         left.width
             .cmp(&right.width)
-            .then_with(|| {
-                left.depth.cmp(&right.depth)
-            })
+            .then_with(|| left.depth.cmp(&right.depth))
             .then_with(|| {
                 compare_quality_for_direction(
                     surface.quality_direction(),
@@ -2244,36 +1828,20 @@ pub fn measured_pareto_frontier(
 }
 
 /// Determine whether one measured point dominates another.
-fn dominates(
-    candidate: &SurfacePoint,
-    other: &SurfacePoint,
-    direction: QualityDirection,
-) -> bool {
-    let width_at_least =
-        candidate.width >= other.width;
+fn dominates(candidate: &SurfacePoint, other: &SurfacePoint, direction: QualityDirection) -> bool {
+    let width_at_least = candidate.width >= other.width;
 
-    let depth_at_least =
-        candidate.depth >= other.depth;
+    let depth_at_least = candidate.depth >= other.depth;
 
-    let quality_at_least =
-        direction.is_at_least_as_good(
-            candidate.quality,
-            other.quality,
-        );
+    let quality_at_least = direction.is_at_least_as_good(candidate.quality, other.quality);
 
-    if !width_at_least
-        || !depth_at_least
-        || !quality_at_least
-    {
+    if !width_at_least || !depth_at_least || !quality_at_least {
         return false;
     }
 
     candidate.width > other.width
         || candidate.depth > other.depth
-        || direction.is_better(
-            candidate.quality,
-            other.quality,
-        )
+        || direction.is_better(candidate.quality, other.quality)
 }
 
 // ============================================================================
@@ -2289,28 +1857,17 @@ pub fn best_point_within(
     max_depth: usize,
 ) -> Result<Option<&SurfacePoint>, PositioningError> {
     if max_width == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: max_width,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: max_width });
     }
 
     if max_depth == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: max_depth,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: max_depth });
     }
 
-    let mut best: Option<&SurfacePoint> =
-        None;
+    let mut best: Option<&SurfacePoint> = None;
 
     for point in surface.points() {
-        if point.width > max_width
-            || point.depth > max_depth
-        {
+        if point.width > max_width || point.depth > max_depth {
             continue;
         }
 
@@ -2318,11 +1875,7 @@ pub fn best_point_within(
             None => Some(point),
 
             Some(current) => {
-                if better_within(
-                    point,
-                    current,
-                    surface.quality_direction(),
-                ) {
+                if better_within(point, current, surface.quality_direction()) {
                     Some(point)
                 } else {
                     Some(current)
@@ -2340,143 +1893,85 @@ fn better_within(
     current: &SurfacePoint,
     direction: QualityDirection,
 ) -> bool {
-    if direction.is_better(
-        candidate.quality,
-        current.quality,
-    ) {
+    if direction.is_better(candidate.quality, current.quality) {
         return true;
     }
 
-    if direction.is_better(
-        current.quality,
-        candidate.quality,
-    ) {
+    if direction.is_better(current.quality, candidate.quality) {
         return false;
     }
 
-    let candidate_volume =
-        candidate
-            .width
-            .checked_mul(candidate.depth)
-            .unwrap_or(usize::MAX);
+    let candidate_volume = candidate
+        .width
+        .checked_mul(candidate.depth)
+        .unwrap_or(usize::MAX);
 
-    let current_volume =
-        current
-            .width
-            .checked_mul(current.depth)
-            .unwrap_or(usize::MAX);
+    let current_volume = current
+        .width
+        .checked_mul(current.depth)
+        .unwrap_or(usize::MAX);
 
     candidate_volume > current_volume
-        || (candidate_volume == current_volume
-            && candidate.width > current.width)
+        || (candidate_volume == current_volume && candidate.width > current.width)
 }
 
 // ============================================================================
 // Utility validation
 // ============================================================================
 
-fn validate_point(
-    point: &SurfacePoint,
-) -> Result<(), PositioningError> {
+fn validate_point(point: &SurfacePoint) -> Result<(), PositioningError> {
     if point.width == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: point.width,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: point.width });
     }
 
     if point.depth == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: point.depth,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: point.depth });
     }
 
     if !point.quality.is_finite() {
-        return Err(
-            PositioningError::NonFiniteQuality {
-                value: point.quality,
-            },
-        );
+        return Err(PositioningError::NonFiniteQuality {
+            value: point.quality,
+        });
     }
 
     Ok(())
 }
 
-fn validate_range(
-    minimum: usize,
-    maximum: usize,
-) -> Result<(), PositioningError> {
+fn validate_range(minimum: usize, maximum: usize) -> Result<(), PositioningError> {
     if minimum == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: minimum,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: minimum });
     }
 
     if maximum == 0 {
-        return Err(
-            PositioningError::InvalidCoordinate {
-                value: maximum,
-            },
-        );
+        return Err(PositioningError::InvalidCoordinate { value: maximum });
     }
 
     if minimum > maximum {
-        return Err(
-            PositioningError::InvalidRange {
-                minimum,
-                maximum,
-            },
-        );
+        return Err(PositioningError::InvalidRange { minimum, maximum });
     }
 
     Ok(())
 }
 
-fn validate_threshold(
-    threshold: f64,
-) -> Result<(), PositioningError> {
+fn validate_threshold(threshold: f64) -> Result<(), PositioningError> {
     if !threshold.is_finite() {
-        return Err(
-            PositioningError::NonFiniteThreshold {
-                value: threshold,
-            },
-        );
+        return Err(PositioningError::NonFiniteThreshold { value: threshold });
     }
 
     Ok(())
 }
 
-fn compare_point_coordinates(
-    left: &PointComparison,
-    right: &PointComparison,
-) -> Ordering {
+fn compare_point_coordinates(left: &PointComparison, right: &PointComparison) -> Ordering {
     left.width
         .cmp(&right.width)
-        .then_with(|| {
-            left.depth.cmp(&right.depth)
-        })
+        .then_with(|| left.depth.cmp(&right.depth))
 }
 
-fn compare_quality_for_direction(
-    direction: QualityDirection,
-    left: f64,
-    right: f64,
-) -> Ordering {
+fn compare_quality_for_direction(direction: QualityDirection, left: f64, right: f64) -> Ordering {
     match direction {
-        QualityDirection::HigherIsBetter => {
-            left.partial_cmp(&right)
-                .unwrap_or(Ordering::Equal)
-        }
+        QualityDirection::HigherIsBetter => left.partial_cmp(&right).unwrap_or(Ordering::Equal),
 
-        QualityDirection::LowerIsBetter => {
-            right.partial_cmp(&left)
-                .unwrap_or(Ordering::Equal)
-        }
+        QualityDirection::LowerIsBetter => right.partial_cmp(&left).unwrap_or(Ordering::Equal),
     }
 }
 
@@ -2489,67 +1984,42 @@ mod tests {
     use super::*;
 
     fn unit_surface() -> VolumetricSurface {
-        let mut surface =
-            VolumetricSurface::with_metric(
-                QualityDirection::HigherIsBetter,
-                "fidelity",
-                Some("unit"),
-            );
+        let mut surface = VolumetricSurface::with_metric(
+            QualityDirection::HigherIsBetter,
+            "fidelity",
+            Some("unit"),
+        );
 
-        surface
-            .insert_value(1, 1, 0.99)
-            .expect("insert 1,1");
+        surface.insert_value(1, 1, 0.99).expect("insert 1,1");
 
-        surface
-            .insert_value(1, 2, 0.98)
-            .expect("insert 1,2");
+        surface.insert_value(1, 2, 0.98).expect("insert 1,2");
 
-        surface
-            .insert_value(2, 1, 0.97)
-            .expect("insert 2,1");
+        surface.insert_value(2, 1, 0.97).expect("insert 2,1");
 
-        surface
-            .insert_value(2, 2, 0.94)
-            .expect("insert 2,2");
+        surface.insert_value(2, 2, 0.94).expect("insert 2,2");
 
-        surface
-            .insert_value(3, 1, 0.90)
-            .expect("insert 3,1");
+        surface.insert_value(3, 1, 0.90).expect("insert 3,1");
 
-        surface
-            .insert_value(3, 2, 0.88)
-            .expect("insert 3,2");
+        surface.insert_value(3, 2, 0.88).expect("insert 3,2");
 
         surface
     }
 
     #[test]
     fn coordinate_normalization_is_deterministic() {
-        let normalization =
-            CoordinateNormalization::new(10, 20)
-                .expect("valid normalization");
+        let normalization = CoordinateNormalization::new(10, 20).expect("valid normalization");
 
-        assert_eq!(
-            normalization.width(5),
-            0.5
-        );
+        assert_eq!(normalization.width(5), 0.5);
 
-        assert_eq!(
-            normalization.depth(10),
-            0.5
-        );
+        assert_eq!(normalization.depth(10), 0.5);
     }
 
     #[test]
     fn quality_normalization_preserves_higher_is_better() {
-        let normalization =
-            QualityNormalization::UnitInterval;
+        let normalization = QualityNormalization::UnitInterval;
 
         let value = normalization
-            .normalize(
-                0.75,
-                QualityDirection::HigherIsBetter,
-            )
+            .normalize(0.75, QualityDirection::HigherIsBetter)
             .expect("valid value");
 
         assert!((value - 0.75).abs() < 1.0e-12);
@@ -2557,14 +2027,10 @@ mod tests {
 
     #[test]
     fn quality_normalization_inverts_lower_is_better() {
-        let normalization =
-            QualityNormalization::UnitInterval;
+        let normalization = QualityNormalization::UnitInterval;
 
         let value = normalization
-            .normalize(
-                0.25,
-                QualityDirection::LowerIsBetter,
-            )
+            .normalize(0.25, QualityDirection::LowerIsBetter)
             .expect("valid value");
 
         assert!((value - 0.75).abs() < 1.0e-12);
@@ -2572,18 +2038,10 @@ mod tests {
 
     #[test]
     fn explicit_normalization_works() {
-        let normalization =
-            QualityNormalization::explicit(
-                10.0,
-                20.0,
-            )
-            .expect("valid bounds");
+        let normalization = QualityNormalization::explicit(10.0, 20.0).expect("valid bounds");
 
         let value = normalization
-            .normalize(
-                15.0,
-                QualityDirection::HigherIsBetter,
-            )
+            .normalize(15.0, QualityDirection::HigherIsBetter)
             .expect("valid value");
 
         assert!((value - 0.5).abs() < 1.0e-12);
@@ -2593,25 +2051,12 @@ mod tests {
     fn position_point_contains_all_dimensions() {
         let surface = unit_surface();
 
-        let config =
-            PositioningConfig::new(
-                4,
-                4,
-                QualityNormalization::UnitInterval,
-            )
+        let config = PositioningConfig::new(4, 4, QualityNormalization::UnitInterval)
             .expect("valid configuration");
 
-        let point = surface
-            .get(2, 2)
-            .expect("point exists");
+        let point = surface.get(2, 2).expect("point exists");
 
-        let position =
-            position_point(
-                point,
-                &surface,
-                &config,
-            )
-            .expect("position succeeds");
+        let position = position_point(point, &surface, &config).expect("position succeeds");
 
         assert_eq!(position.width, 2);
         assert_eq!(position.depth, 2);
@@ -2624,41 +2069,19 @@ mod tests {
     fn position_surface_is_deterministic() {
         let surface = unit_surface();
 
-        let config =
-            PositioningConfig::new(
-                4,
-                4,
-                QualityNormalization::UnitInterval,
-            )
+        let config = PositioningConfig::new(4, 4, QualityNormalization::UnitInterval)
             .expect("valid configuration");
 
-        let position =
-            position_surface(
-                &surface,
-                &config,
-                PositionWeights::equal(),
-            )
+        let position = position_surface(&surface, &config, PositionWeights::equal())
             .expect("position succeeds");
 
-        assert_eq!(
-            position.measured_points,
-            6
-        );
+        assert_eq!(position.measured_points, 6);
 
-        assert_eq!(
-            position.maximum_width,
-            3
-        );
+        assert_eq!(position.maximum_width, 3);
 
-        assert_eq!(
-            position.maximum_depth,
-            2
-        );
+        assert_eq!(position.maximum_depth, 2);
 
-        assert_eq!(
-            position.maximum_rectangular_volume,
-            6
-        );
+        assert_eq!(position.maximum_rectangular_volume, 6);
 
         assert!(position.mean_score.is_finite());
         assert!(position.best_score.is_finite());
@@ -2668,126 +2091,63 @@ mod tests {
     fn coverage_distinguishes_missing_points() {
         let surface = unit_surface();
 
-        let coverage =
-            calculate_range_coverage(
-                &surface,
-                1,
-                3,
-                1,
-                2,
-            )
-            .expect("coverage succeeds");
+        let coverage = calculate_range_coverage(&surface, 1, 3, 1, 2).expect("coverage succeeds");
 
-        assert!(
-            (coverage - 1.0).abs()
-                < 1.0e-12
-        );
+        assert!((coverage - 1.0).abs() < 1.0e-12);
 
-        let partial =
-            calculate_range_coverage(
-                &surface,
-                1,
-                3,
-                1,
-                3,
-            )
-            .expect("coverage succeeds");
+        let partial = calculate_range_coverage(&surface, 1, 3, 1, 3).expect("coverage succeeds");
 
-        assert!(
-            (partial - 6.0 / 9.0).abs()
-                < 1.0e-12
-        );
+        assert!((partial - 6.0 / 9.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn best_point_within_respects_bounds() {
         let surface = unit_surface();
 
-        let point =
-            best_point_within(
-                &surface,
-                2,
-                2,
-            )
+        let point = best_point_within(&surface, 2, 2)
             .expect("query succeeds")
             .expect("point exists");
 
-        assert_eq!(
-            point.width,
-            1
-        );
+        assert_eq!(point.width, 1);
 
-        assert_eq!(
-            point.depth,
-            1
-        );
+        assert_eq!(point.depth, 1);
 
-        assert!(
-            (point.quality - 0.99).abs()
-                < 1.0e-12
-        );
+        assert!((point.quality - 0.99).abs() < 1.0e-12);
     }
 
     #[test]
     fn surface_comparison_detects_winner() {
         let left = unit_surface();
 
-        let mut right =
-            VolumetricSurface::with_metric(
-                QualityDirection::HigherIsBetter,
-                "fidelity",
-                Some("unit"),
-            );
+        let mut right = VolumetricSurface::with_metric(
+            QualityDirection::HigherIsBetter,
+            "fidelity",
+            Some("unit"),
+        );
 
-        right
-            .insert_value(1, 1, 0.95)
-            .expect("insert");
+        right.insert_value(1, 1, 0.95).expect("insert");
 
-        right
-            .insert_value(1, 2, 0.99)
-            .expect("insert");
+        right.insert_value(1, 2, 0.99).expect("insert");
 
-        right
-            .insert_value(2, 1, 0.96)
-            .expect("insert");
+        right.insert_value(2, 1, 0.96).expect("insert");
 
-        right
-            .insert_value(2, 2, 0.91)
-            .expect("insert");
+        right.insert_value(2, 2, 0.91).expect("insert");
 
-        right
-            .insert_value(3, 1, 0.89)
-            .expect("insert");
+        right.insert_value(3, 1, 0.89).expect("insert");
 
-        right
-            .insert_value(3, 2, 0.91)
-            .expect("insert");
+        right.insert_value(3, 2, 0.91).expect("insert");
 
-        let comparison =
-            compare_surfaces(
-                &left,
-                &right,
-                &ComparisonConfig::absolute(),
-            )
+        let comparison = compare_surfaces(&left, &right, &ComparisonConfig::absolute())
             .expect("comparison succeeds");
 
-        assert_eq!(
-            comparison.common_points,
-            6
-        );
+        assert_eq!(comparison.common_points, 6);
 
-        assert!(
-            comparison.left_wins > 0
-        );
+        assert!(comparison.left_wins > 0);
 
-        assert!(
-            comparison.right_wins > 0
-        );
+        assert!(comparison.right_wins > 0);
 
         assert_eq!(
-            comparison.left_wins
-                + comparison.right_wins
-                + comparison.ties,
+            comparison.left_wins + comparison.right_wins + comparison.ties,
             comparison.common_points
         );
     }
@@ -2796,64 +2156,37 @@ mod tests {
     fn comparison_counts_non_common_points() {
         let left = unit_surface();
 
-        let mut right =
-            VolumetricSurface::new(
-                QualityDirection::HigherIsBetter,
-            );
+        let mut right = VolumetricSurface::new(QualityDirection::HigherIsBetter);
 
-        right
-            .insert_value(1, 1, 0.9)
-            .expect("insert");
+        right.insert_value(1, 1, 0.9).expect("insert");
 
-        right
-            .insert_value(4, 4, 0.8)
-            .expect("insert");
+        right.insert_value(4, 4, 0.8).expect("insert");
 
-        let comparison =
-            compare_surfaces(
-                &left,
-                &right,
-                &ComparisonConfig::absolute(),
-            )
+        let comparison = compare_surfaces(&left, &right, &ComparisonConfig::absolute())
             .expect("comparison succeeds");
 
-        assert_eq!(
-            comparison.common_points,
-            1
-        );
+        assert_eq!(comparison.common_points, 1);
 
-        assert_eq!(
-            comparison.left_only_points,
-            5
-        );
+        assert_eq!(comparison.left_only_points, 5);
 
-        assert_eq!(
-            comparison.right_only_points,
-            1
-        );
+        assert_eq!(comparison.right_only_points, 1);
     }
 
     #[test]
     fn incompatible_metrics_are_rejected() {
-        let left =
-            VolumetricSurface::with_metric(
-                QualityDirection::HigherIsBetter,
-                "fidelity",
-                Some("unit"),
-            );
+        let left = VolumetricSurface::with_metric(
+            QualityDirection::HigherIsBetter,
+            "fidelity",
+            Some("unit"),
+        );
 
-        let right =
-            VolumetricSurface::with_metric(
-                QualityDirection::HigherIsBetter,
-                "success_probability",
-                Some("unit"),
-            );
+        let right = VolumetricSurface::with_metric(
+            QualityDirection::HigherIsBetter,
+            "success_probability",
+            Some("unit"),
+        );
 
-        let result =
-            validate_surface_compatibility(
-                &left,
-                &right,
-            );
+        let result = validate_surface_compatibility(&left, &right);
 
         assert!(matches!(
             result,
@@ -2863,25 +2196,19 @@ mod tests {
 
     #[test]
     fn incompatible_units_are_rejected() {
-        let left =
-            VolumetricSurface::with_metric(
-                QualityDirection::LowerIsBetter,
-                "runtime",
-                Some("seconds"),
-            );
+        let left = VolumetricSurface::with_metric(
+            QualityDirection::LowerIsBetter,
+            "runtime",
+            Some("seconds"),
+        );
 
-        let right =
-            VolumetricSurface::with_metric(
-                QualityDirection::LowerIsBetter,
-                "runtime",
-                Some("milliseconds"),
-            );
+        let right = VolumetricSurface::with_metric(
+            QualityDirection::LowerIsBetter,
+            "runtime",
+            Some("milliseconds"),
+        );
 
-        let result =
-            validate_surface_compatibility(
-                &left,
-                &right,
-            );
+        let result = validate_surface_compatibility(&left, &right);
 
         assert!(matches!(
             result,
@@ -2891,72 +2218,44 @@ mod tests {
 
     #[test]
     fn lower_is_better_comparison_has_correct_sign() {
-        let mut left =
-            VolumetricSurface::with_metric(
-                QualityDirection::LowerIsBetter,
-                "runtime",
-                Some("seconds"),
-            );
+        let mut left = VolumetricSurface::with_metric(
+            QualityDirection::LowerIsBetter,
+            "runtime",
+            Some("seconds"),
+        );
 
-        let mut right =
-            VolumetricSurface::with_metric(
-                QualityDirection::LowerIsBetter,
-                "runtime",
-                Some("seconds"),
-            );
+        let mut right = VolumetricSurface::with_metric(
+            QualityDirection::LowerIsBetter,
+            "runtime",
+            Some("seconds"),
+        );
 
-        left.insert_value(1, 1, 1.0)
-            .expect("insert");
+        left.insert_value(1, 1, 1.0).expect("insert");
 
-        right.insert_value(1, 1, 2.0)
-            .expect("insert");
+        right.insert_value(1, 1, 2.0).expect("insert");
 
-        let comparison =
-            compare_surfaces(
-                &left,
-                &right,
-                &ComparisonConfig::absolute(),
-            )
+        let comparison = compare_surfaces(&left, &right, &ComparisonConfig::absolute())
             .expect("comparison succeeds");
 
-        assert_eq!(
-            comparison.left_wins,
-            1
-        );
+        assert_eq!(comparison.left_wins, 1);
 
-        assert!(
-            comparison
-                .points[0]
-                .signed_advantage
-                > 0.0
-        );
+        assert!(comparison.points[0].signed_advantage > 0.0);
     }
 
     #[test]
     fn pareto_frontier_contains_only_nondominated_points() {
         let surface = unit_surface();
 
-        let frontier =
-            measured_pareto_frontier(
-                &surface,
-                100,
-            )
-            .expect("frontier succeeds");
+        let frontier = measured_pareto_frontier(&surface, 100).expect("frontier succeeds");
 
         assert!(!frontier.is_empty());
 
         for point in &frontier {
-            assert!(
-                point.width > 0
-            );
+            assert!(point.width > 0);
 
-            assert!(
-                point.depth > 0
-            );
+            assert!(point.depth > 0);
 
-            assert!(
-                point.quality.is_finite()
-            );
+            assert!(point.quality.is_finite());
         }
     }
 
@@ -2965,13 +2264,7 @@ mod tests {
         let surface = unit_surface();
 
         let envelope =
-            largest_passing_envelope(
-                &surface,
-                0.90,
-                false,
-                3,
-            )
-            .expect("envelope succeeds");
+            largest_passing_envelope(&surface, 0.90, false, 3).expect("envelope succeeds");
 
         assert!(envelope.complete);
         assert!(envelope.width >= 1);
@@ -2980,56 +2273,33 @@ mod tests {
 
     #[test]
     fn empty_surface_is_rejected() {
-        let surface =
-            VolumetricSurface::new(
-                QualityDirection::HigherIsBetter,
-            );
+        let surface = VolumetricSurface::new(QualityDirection::HigherIsBetter);
 
-        let config =
-            PositioningConfig::new(
-                10,
-                10,
-                QualityNormalization::UnitInterval,
-            )
+        let config = PositioningConfig::new(10, 10, QualityNormalization::UnitInterval)
             .expect("configuration succeeds");
 
-        let result =
-            position_surface(
-                &surface,
-                &config,
-                PositionWeights::equal(),
-            );
+        let result = position_surface(&surface, &config, PositionWeights::equal());
 
-        assert!(matches!(
-            result,
-            Err(PositioningError::EmptySurface)
-        ));
+        assert!(matches!(result, Err(PositioningError::EmptySurface)));
     }
 
     #[test]
     fn zero_normalization_range_is_rejected() {
-        let result =
-            QualityNormalization::explicit(
-                1.0,
-                1.0,
-            );
+        let result = QualityNormalization::explicit(1.0, 1.0);
 
         assert!(matches!(
             result,
-            Err(
-                PositioningError::ZeroNormalizationRange { .. }
-            )
+            Err(PositioningError::ZeroNormalizationRange { .. })
         ));
     }
 
     #[test]
     fn zero_weights_are_rejected() {
-        let weights =
-            PositionWeights {
-                width: 0.0,
-                depth: 0.0,
-                quality: 0.0,
-            };
+        let weights = PositionWeights {
+            width: 0.0,
+            depth: 0.0,
+            quality: 0.0,
+        };
 
         assert!(matches!(
             weights.validate(),
@@ -3042,31 +2312,19 @@ mod tests {
         let left = unit_surface();
         let right = unit_surface();
 
-        let comparison =
-            compare_surfaces(
-                &left,
-                &right,
-                &ComparisonConfig::absolute(),
-            )
+        let comparison = compare_surfaces(&left, &right, &ComparisonConfig::absolute())
             .expect("comparison succeeds");
 
-        let coordinates: Vec<_> =
-            comparison
-                .points
-                .iter()
-                .map(|point| {
-                    (point.width, point.depth)
-                })
-                .collect();
+        let coordinates: Vec<_> = comparison
+            .points
+            .iter()
+            .map(|point| (point.width, point.depth))
+            .collect();
 
-        let mut sorted =
-            coordinates.clone();
+        let mut sorted = coordinates.clone();
 
         sorted.sort();
 
-        assert_eq!(
-            coordinates,
-            sorted
-        );
+        assert_eq!(coordinates, sorted);
     }
 }

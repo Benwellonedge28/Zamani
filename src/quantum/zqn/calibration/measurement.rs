@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/measurement.rs
+//! ```text
+//! src/quantum/zqn/calibration/measurement.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -114,11 +116,15 @@
 //!
 //! Canonical quantum resource identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Individual calibrated parameter values remain owned by:
 //!
-//!     crate::quantum::zqn::calibration::parameter
+//! ```text
+//! crate::quantum::zqn::calibration::parameter
+//! ```
 //!
 //! ============================================================================
 //! DESIGN PRINCIPLE
@@ -147,15 +153,21 @@
 //!
 //! No assumption is made that:
 //!
-//!     outcomes == 2
+//! ```text
+//! outcomes == 2
+//! ```
 //!
 //! or:
 //!
-//!     arity == 1
+//! ```text
+//! arity == 1
+//! ```
 //!
 //! or:
 //!
-//!     measurement == computational-basis qubit readout
+//! ```text
+//! measurement == computational-basis qubit readout
+//! ```
 //!
 //! ============================================================================
 //! WRITE ONCE / SCALE EVERYWHERE
@@ -165,12 +177,14 @@
 //!
 //! In particular, this file does NOT define:
 //!
-//!     MAX_QUBITS
-//!     MAX_MEASUREMENTS
-//!     MAX_OUTCOMES
-//!     MAX_PARAMETERS
-//!     MAX_TRANSITIONS
-//!     MAX_ARITY
+//! ```text
+//! MAX_QUBITS
+//! MAX_MEASUREMENTS
+//! MAX_OUTCOMES
+//! MAX_PARAMETERS
+//! MAX_TRANSITIONS
+//! MAX_ARITY
+//! ```
 //!
 //! A measurement calibration may therefore describe an arbitrary number of
 //! resources and outcomes, subject only to the selected host representation
@@ -236,8 +250,10 @@
 //!
 //! ZQN-wide errors are represented by:
 //!
-//!     crate::quantum::zqn::core::errors::ZqnError
-//!     crate::quantum::zqn::core::errors::ZqnResult
+//! ```text
+//! crate::quantum::zqn::core::errors::ZqnError
+//! crate::quantum::zqn::core::errors::ZqnResult
+//! ```
 //!
 //! This file does not introduce a competing system-wide error hierarchy.
 //!
@@ -249,7 +265,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! A serializer MUST preserve:
 //!
@@ -443,7 +461,9 @@ impl fmt::Display for MeasurementCalibrationRevision {
 ///
 /// The interval is half-open:
 ///
-///     [not_before_ns, not_after_ns)
+/// ```text
+/// [not_before_ns, not_after_ns)
+/// ```
 ///
 /// `None` means unbounded on that side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -1428,7 +1448,9 @@ impl MeasurementCalibration {
     ///
     /// This method checks only structural completeness:
     ///
-    ///     outcomes × outcomes
+    /// ```text
+    /// outcomes × outcomes
+    /// ```
     ///
     /// It does not inspect the referenced parameter values.
     ///

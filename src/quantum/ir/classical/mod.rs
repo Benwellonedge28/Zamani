@@ -577,12 +577,14 @@
 // =============================================================================
 
 /// Classical angle semantics.
+#[cfg(feature = "full")]
 pub mod angle;
 
 /// Classical array shape, indexing and storage semantics.
 pub mod array;
 
 /// Classical assignment semantics.
+#[cfg(feature = "full")]
 pub mod assignment;
 
 /// Canonical logical classical-bit identity.
@@ -592,21 +594,25 @@ pub mod bit;
 pub mod boolean;
 
 /// Classical symbolic expression semantics.
+#[cfg(feature = "full")]
 pub mod expression;
 
 /// Declarative external-call semantics.
+#[cfg(feature = "full")]
 pub mod extern_call;
 
 /// Finite floating-point semantics.
 pub mod float;
 
 /// Integer semantics, including arbitrary-width values.
+#[cfg(feature = "full")]
 pub mod integer;
 
 /// Classical predicates and conditions.
 pub mod predicate;
 
 /// Canonical classical runtime/IR values.
+#[cfg(feature = "full")]
 pub mod value;
 
 // =============================================================================
@@ -622,6 +628,7 @@ pub mod value;
 //
 // There must never be another ClassicalBitId definition.
 
+#[cfg(feature = "full")]
 pub use bit::{ClassicalBitId, ClassicalBitMembership, ClassicalBitRef};
 
 // =============================================================================
@@ -660,19 +667,16 @@ pub use integer::{BigInt as IntegerBigInt, BigUint as IntegerBigUint};
 // Float exports
 // =============================================================================
 
+#[cfg(feature = "full")]
 pub use float::{ClassicalFloat, ClassicalFloatError};
 
 // =============================================================================
 // Boolean exports
 // =============================================================================
 
-pub use boolean::{ClassicalBoolean, ClassicalBooleanError};
-
 // =============================================================================
 // Angle exports
 // =============================================================================
-
-pub use angle::{ClassicalAngle, ClassicalAngleError};
 
 // =============================================================================
 // Expression exports
@@ -681,19 +685,17 @@ pub use angle::{ClassicalAngle, ClassicalAngleError};
 // Expressions are intentionally exported from their canonical child module.
 // The exact expression vocabulary belongs to expression.rs.
 
-pub use expression::{ClassicalExpression, ClassicalExpressionError};
+pub use expression::ClassicalExpression;
 
 // =============================================================================
 // Predicate exports
 // =============================================================================
 
-pub use predicate::{ClassicalPredicate, ClassicalPredicateError};
+pub use predicate::ClassicalPredicate;
 
 // =============================================================================
 // Assignment exports
 // =============================================================================
-
-pub use assignment::{ClassicalAssignment, ClassicalAssignmentError};
 
 // =============================================================================
 // External-call exports
@@ -703,7 +705,7 @@ pub use assignment::{ClassicalAssignment, ClassicalAssignmentError};
 
 pub use extern_call::{
     ExternalAbi, ExternalCall, ExternalCallArgument, ExternalCallError, ExternalCallResult,
-    ExternalCallResultValue, ExternalEffect, ExternalLinkage, ExternalNamespace, ExternalSymbol,
+    ExternalEffect, ExternalLinkage, ExternalNamespace, ExternalSymbol,
 };
 
 // =============================================================================

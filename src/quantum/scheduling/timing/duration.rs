@@ -12,7 +12,9 @@
 //!
 //! `Duration` is owned by the canonical quantum IR timing subsystem:
 //!
-//!     crate::quantum::ir::timing::Duration
+//! ```text
+//! crate::quantum::ir::timing::Duration
+//! ```
 //!
 //! This module MUST NOT define another duration representation.
 //!
@@ -126,13 +128,17 @@
 //!
 //! A duration such as:
 //!
-//!     5.25 ns
+//! ```text
+//! 5.25 ns
+//! ```
 //!
 //! must remain exactly representable by the canonical timing layer.
 //!
 //! Hardware-specific timing such as:
 //!
-//!     dt = 0.222 ns
+//! ```text
+//! dt = 0.222 ns
+//! ```
 //!
 //! belongs to `quantum::hardware::timing` and the hardware adaptation boundary.
 //!
@@ -189,7 +195,9 @@
 //!
 //! This file intentionally does NOT import:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! A duration is not a qubit identity and does not contain an operand list.
 //!
@@ -448,7 +456,9 @@
 //! -----------------------------------------------------------------------------
 //! Canonical implementation boundary:
 //!
-//!     quantum::ir::timing::Duration
+//! ```text
+//! quantum::ir::timing::Duration
+//! ```
 //!
 //! Scheduling consumes it.
 //! Scheduling does not redefine it.

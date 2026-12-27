@@ -607,7 +607,7 @@ impl CliffordSynthesisStatistics {
 
 /// Result of Clifford synthesis into canonical gate operations.
 #[derive(Debug, Clone, PartialEq)]
-pub struct CliffordSynthesisResult {
+pub struct CliffordSynthesisReport {
     /// Canonical synthesized operations.
     operations: Vec<Gate>,
 
@@ -618,7 +618,7 @@ pub struct CliffordSynthesisResult {
     statistics: CliffordSynthesisStatistics,
 }
 
-impl CliffordSynthesisResult {
+impl CliffordSynthesisReport {
     /// Returns the synthesized operations.
     #[must_use]
     pub fn operations(&self) -> &[Gate] {
@@ -671,7 +671,7 @@ impl CliffordSynthesisResult {
 pub fn synthesize(
     tableau: &CliffordTableau,
     config: CliffordSynthesisConfig,
-) -> CliffordSynthesisResult<CliffordSynthesisResult> {
+) -> CliffordSynthesisResult<CliffordSynthesisReport> {
     config.validate()?;
     tableau.validate()?;
 
@@ -694,7 +694,7 @@ pub fn synthesize_gates(
     qubit_count: usize,
     gates: &[Gate],
     config: CliffordSynthesisConfig,
-) -> CliffordSynthesisResult<CliffordSynthesisResult> {
+) -> CliffordSynthesisResult<CliffordSynthesisReport> {
     config.validate()?;
 
     let mut tableau = CliffordTableau::identity(qubit_count)?;
@@ -788,7 +788,7 @@ pub fn synthesize_circuit(
 fn synthesize_aaronson_gottesman(
     input: &CliffordTableau,
     config: CliffordSynthesisConfig,
-) -> CliffordSynthesisResult<CliffordSynthesisResult> {
+) -> CliffordSynthesisResult<CliffordSynthesisReport> {
     let n = input.qubit_count();
 
     let mut working = input.clone();
@@ -886,7 +886,7 @@ fn synthesize_aaronson_gottesman(
     // The operation vector is already fully owned and bounded.
     //
     // No subsequent module needs to modify this file for integration.
-    Ok(CliffordSynthesisResult {
+    Ok(CliffordSynthesisReport {
         operations,
         qubits: n,
         statistics,

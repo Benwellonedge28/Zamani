@@ -557,12 +557,18 @@
 // duplicate their APIs.
 
 pub mod estimator;
+#[cfg(feature = "full")]
 pub mod experiment;
+#[cfg(feature = "full")]
 pub mod observation;
+#[cfg(feature = "full")]
 pub mod process_characterization;
 pub mod protocol;
+#[cfg(feature = "full")]
 pub mod randomized_benchmarking;
+#[cfg(feature = "full")]
 pub mod tomography;
+#[cfg(feature = "full")]
 pub mod uncertainty;
 
 // -----------------------------------------------------------------------------
@@ -586,16 +592,16 @@ pub mod uncertainty;
 //
 // while these selected contracts provide the ergonomic stable surface.
 
+#[cfg(feature = "full")]
 pub use experiment::CharacterizationExperiment;
+#[cfg(feature = "full")]
 pub use observation::{
     DiscreteOutcome, ObservationScope, ObservationTiming, ObservedResource, OutcomeCount,
     OutcomeHistogram,
 };
 
-pub use process_characterization::{
-    CharacterizationMethod, CharacterizationProcess, ProcessCharacterization,
-    ProcessCharacterizationError,
-};
+#[cfg(feature = "full")]
+pub use process_characterization::ProcessCharacterizationError;
 
 pub use protocol::{
     CharacterizationObjective, CharacterizationRequirements, CharacterizationScope,

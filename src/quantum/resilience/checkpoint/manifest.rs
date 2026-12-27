@@ -9,105 +9,117 @@
 //
 //! Architectural ownership:
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - manifest identity;
-//!             - manifest schema/version;
-//!             - checkpoint-to-manifest association;
-//!             - artifact enumeration;
-//!             - artifact roles;
-//!             - artifact ordering;
-//!             - artifact cardinality;
-//!             - manifest lifecycle;
-//!             - manifest-level metadata;
-//!             - deterministic manifest validation;
-//!             - manifest construction contracts.
+//! ```text
+//! manifest.rs
+//!     Owns:
+//!         - manifest identity;
+//!         - manifest schema/version;
+//!         - checkpoint-to-manifest association;
+//!         - artifact enumeration;
+//!         - artifact roles;
+//!         - artifact ordering;
+//!         - artifact cardinality;
+//!         - manifest lifecycle;
+//!         - manifest-level metadata;
+//!         - deterministic manifest validation;
+//!         - manifest construction contracts.
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint identity;
-//!             - checkpoint semantic boundary;
-//!             - checkpoint state classification;
-//!             - checkpoint payload descriptors;
-//!             - resource/qubit scope;
-//!             - checkpoint lifecycle.
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint identity;
+//!         - checkpoint semantic boundary;
+//!         - checkpoint state classification;
+//!         - checkpoint payload descriptors;
+//!         - resource/qubit scope;
+//!         - checkpoint lifecycle.
 //!
-//!     snapshot.rs
-//!         Owns:
-//!             - snapshot-specific state descriptors;
-//!             - provider/runtime snapshot metadata.
+//! snapshot.rs
+//!     Owns:
+//!         - snapshot-specific state descriptors;
+//!         - provider/runtime snapshot metadata.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical storage;
-//!             - storage reads/writes/deletes;
-//!             - storage-provider adaptation.
+//! storage.rs
+//!     Owns:
+//!         - physical storage;
+//!         - storage reads/writes/deletes;
+//!         - storage-provider adaptation.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - digest calculation;
-//!             - signatures;
-//!             - authenticity;
-//!             - integrity verification.
+//! integrity.rs
+//!     Owns:
+//!         - digest calculation;
+//!         - signatures;
+//!         - authenticity;
+//!         - integrity verification.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - checkpoint compatibility;
-//!             - target capability compatibility;
-//!             - schema compatibility.
+//! compatibility.rs
+//!     Owns:
+//!         - checkpoint compatibility;
+//!         - target capability compatibility;
+//!         - schema compatibility.
 //!
-//!     recovery::*
-//!         Owns:
-//!             - restore;
-//!             - rollback;
-//!             - resume;
-//!             - migration orchestration.
+//! recovery::*
+//!     Owns:
+//!         - restore;
+//!         - rollback;
+//!         - resume;
+//!         - migration orchestration.
+//! ```
 //!
 //! Important:
 //!
-//!     A manifest is metadata. It does not contain checkpoint payload bytes.
+//! ```text
+//! A manifest is metadata. It does not contain checkpoint payload bytes.
 //!
-//!     A manifest MUST NOT imply that a quantum state is restorable merely
-//!     because artifacts exist. Restoration semantics belong to checkpoint.rs,
-//!     snapshot.rs, compatibility.rs, and recovery::*.
+//! A manifest MUST NOT imply that a quantum state is restorable merely
+//! because artifacts exist. Restoration semantics belong to checkpoint.rs,
+//! snapshot.rs, compatibility.rs, and recovery::*.
+//! ```
 //!
 //! Scalability:
 //!
-//!     This module deliberately contains no:
+//! ```text
+//! This module deliberately contains no:
 //!
-//!         MAX_QUBITS
-//!         MAX_ARTIFACTS
-//!         MAX_CHECKPOINTS
-//!         MAX_DEVICES
-//!         MAX_BYTES
-//!         provider-specific limits
+//!     MAX_QUBITS
+//!     MAX_ARTIFACTS
+//!     MAX_CHECKPOINTS
+//!     MAX_DEVICES
+//!     MAX_BYTES
+//!     provider-specific limits
 //!
-//!     Collections are dynamically sized. Actual limits are imposed by the
-//!     caller, policy, resource manager, memory/storage provider, and runtime.
+//! Collections are dynamically sized. Actual limits are imposed by the
+//! caller, policy, resource manager, memory/storage provider, and runtime.
+//! ```
 //!
 //! Determinism:
 //!
-//!     Manifest validation is deterministic.
+//! ```text
+//! Manifest validation is deterministic.
 //!
-//!     Artifact sequence numbers are explicit rather than derived from
-//!     insertion order.
+//! Artifact sequence numbers are explicit rather than derived from
+//! insertion order.
 //!
-//!     Artifact identities are opaque and provider-neutral.
+//! Artifact identities are opaque and provider-neutral.
 //!
-//!     Metadata uses BTreeMap so serialized key ordering is deterministic.
+//! Metadata uses BTreeMap so serialized key ordering is deterministic.
+//! ```
 //!
 //! Security:
 //!
-//!     This module does not calculate cryptographic digests or verify
-//!     signatures. It only records references required by those layers.
+//! ```text
+//! This module does not calculate cryptographic digests or verify
+//! signatures. It only records references required by those layers.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -527,14 +539,16 @@ impl ManifestLineage {
 ///
 /// This design allows:
 ///
-///     tiny checkpoint
-///         -> one artifact
+/// ```text
+/// tiny checkpoint
+///     -> one artifact
 ///
-///     large checkpoint
-///         -> many artifacts
+/// large checkpoint
+///     -> many artifacts
 ///
-///     distributed checkpoint
-///         -> artifacts distributed across many resources
+/// distributed checkpoint
+///     -> artifacts distributed across many resources
+/// ```
 ///
 /// without changing the manifest contract.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

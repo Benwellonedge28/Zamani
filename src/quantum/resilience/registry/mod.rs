@@ -410,6 +410,7 @@
 ///
 /// Detection semantics remain in
 /// `crate::quantum::resilience::detection::detector`.
+#[cfg(feature = "full")]
 pub mod detector;
 
 /// Deterministic registry for mitigation strategy implementations.
@@ -418,6 +419,7 @@ pub mod detector;
 ///
 /// Strategy evaluation, policy-aware selection, and execution remain in their
 /// owning mitigation/planning layers.
+#[cfg(feature = "full")]
 pub mod strategy;
 
 /// Deterministic registry for concrete recovery implementations.
@@ -426,12 +428,14 @@ pub mod strategy;
 ///
 /// Policy, authorization, feasibility, orchestration, and result verification
 /// remain outside the registry.
+#[cfg(feature = "full")]
 pub mod recovery;
 
 /// Deterministic registry for executable quantum backend adapters.
 ///
 /// Canonical backend semantics remain owned by `crate::quantum::hardware`.
 /// This module provides only the resilience-facing adapter catalogue.
+#[cfg(feature = "full")]
 pub mod backend;
 
 // =============================================================================
@@ -453,6 +457,7 @@ pub mod backend;
 // Detector registry
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::detector::{
     DetectorKey, DetectorRegistrationResult, DetectorRegistry, DetectorUnregistrationResult,
     DETECTOR_REGISTRY_SCHEMA_ID, DETECTOR_REGISTRY_SCHEMA_VERSION,
@@ -462,6 +467,7 @@ pub use self::detector::{
 // Strategy registry
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::strategy::{
     StrategyKey, StrategyRegistry, STRATEGY_REGISTRY_SCHEMA_ID, STRATEGY_REGISTRY_SCHEMA_VERSION,
 };
@@ -470,6 +476,7 @@ pub use self::strategy::{
 // Recovery registry
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::recovery::{
     RecoveryImplementation, RecoveryImplementationId, RecoveryRegistration, RecoveryRegistry,
     RecoveryRegistryKey, RECOVERY_REGISTRY_SCHEMA_ID, RECOVERY_REGISTRY_SCHEMA_VERSION,
@@ -479,6 +486,7 @@ pub use self::recovery::{
 // Backend registry
 // -----------------------------------------------------------------------------
 
+#[cfg(feature = "full")]
 pub use self::backend::{
     BackendRegistration, BackendRegistry, BackendRegistryKey, BACKEND_REGISTRY_SCHEMA_ID,
     BACKEND_REGISTRY_SCHEMA_VERSION,

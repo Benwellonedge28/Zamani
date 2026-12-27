@@ -25,19 +25,27 @@
 //!
 //! Actual recovery mechanisms belong to:
 //!
-//!     crate::quantum::resilience::recovery
+//! ```text
+//! crate::quantum::resilience::recovery
+//! ```
 //!
 //! Planning belongs to:
 //!
-//!     crate::quantum::resilience::planning
+//! ```text
+//! crate::quantum::resilience::planning
+//! ```
 //!
 //! Verification belongs to:
 //!
-//!     crate::quantum::resilience::verification
+//! ```text
+//! crate::quantum::resilience::verification
+//! ```
 //!
 //! Logical-qubit identity comes from:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical placement remains outside this module.
 //!
@@ -82,7 +90,9 @@
 //!
 //! Logical resources MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This file MUST NOT define a second logical-qubit identifier.
 //!
@@ -173,11 +183,15 @@
 //!
 //! Callers can compare:
 //!
-//!     expected_plan_generation()
+//! ```text
+//! expected_plan_generation()
+//! ```
 //!
 //! with:
 //!
-//!     plan_generation()
+//! ```text
+//! plan_generation()
+//! ```
 //!
 //! before executing a plan.
 //!
@@ -288,11 +302,15 @@ impl fmt::Display for RecoveryOperationId {
 ///
 /// `ResilienceState` answers:
 ///
-///     "Which global resilience phase is active?"
+/// ```text
+/// "Which global resilience phase is active?"
+/// ```
 ///
 /// `RecoveryState` answers:
 ///
-///     "What is this particular recovery operation doing?"
+/// ```text
+/// "What is this particular recovery operation doing?"
+/// ```
 ///
 /// # State graph
 ///

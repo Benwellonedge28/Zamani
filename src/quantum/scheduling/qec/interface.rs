@@ -1689,3 +1689,7 @@ mod tests {
         assert_eq!(request.operations().len(), 1);
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::scheduling::qec::syndrome::AncillaPreparation;
+pub use crate::quantum::scheduling::qec::syndrome::FeedbackRequirement;

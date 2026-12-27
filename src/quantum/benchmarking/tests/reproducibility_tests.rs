@@ -2,7 +2,9 @@
 //!
 //! Production test suite for:
 //!
-//!     src/quantum/benchmarking/core/reproducibility.rs
+//! ```text
+//! src/quantum/benchmarking/core/reproducibility.rs
+//! ```
 //!
 //! # Purpose
 //!

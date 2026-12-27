@@ -69,7 +69,7 @@
 //! and not:
 //!
 //! ```text
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! The canonical repository module is `quantum::ir::qubit` because the
@@ -691,81 +691,104 @@ pub mod algebra;
 pub mod analysis;
 
 /// Canonical optimization normalization and canonical-form handling.
+#[cfg(feature = "full")]
 pub mod canonical;
 
 /// Optimization-specific circuit views and transactional editing facilities.
+#[cfg(feature = "full")]
 pub mod circuit;
 
 /// User/compiler-facing optimization configuration.
+#[cfg(feature = "full")]
 pub mod config;
 
 /// Invocation-scoped optimization context and analysis/resource state.
+#[cfg(feature = "full")]
 pub mod context;
 
 /// Quantum optimization cost models and objectives.
+#[cfg(feature = "full")]
 pub mod cost;
 
 /// Bounded equality-saturation/e-graph optimization infrastructure.
+#[cfg(feature = "full")]
 pub mod egraph;
 
 /// Circuit semantic-equivalence policy and equivalence services.
+#[cfg(feature = "full")]
 pub mod equivalence;
 
 /// Optimization-specific error vocabulary.
 pub mod errors;
 
 /// Fault-tolerant and logical-resource optimization.
+#[cfg(feature = "full")]
 pub mod fault_tolerant;
 
 /// Global optimization resource limits and policies.
+#[cfg(feature = "full")]
 pub mod limits;
 
 /// Local circuit simplification and rewrite passes.
+#[cfg(feature = "full")]
 pub mod local;
 
 /// Pattern matching support.
+#[cfg(feature = "full")]
 pub mod matcher;
 
 /// Optimization-level semantic operation classification.
+#[cfg(feature = "full")]
 pub mod operation;
 
 /// Symbolic and constant parameter optimization.
+#[cfg(feature = "full")]
 pub mod parameter;
 
 /// Stable optimization-pass contract.
+#[cfg(feature = "full")]
 pub mod pass;
 
 /// Composite, user-facing optimization strategies.
 pub mod passes;
 
 /// Generic rewrite-pattern representation.
+#[cfg(feature = "full")]
 pub mod pattern;
 
 /// Optimization pipeline execution engine.
+#[cfg(feature = "full")]
 pub mod pipeline;
 
 /// Automatic optimization pipeline planning.
+#[cfg(feature = "full")]
 pub mod planner;
 
 /// Named optimization profiles.
+#[cfg(feature = "full")]
 pub mod profile;
 
 /// Optimization provenance and reproducibility metadata.
 pub mod provenance;
 
 /// Pass registry and pass discovery.
+#[cfg(feature = "full")]
 pub mod registry;
 
 /// Final optimization result/reporting types.
+#[cfg(feature = "full")]
 pub mod result;
 
 /// Generic circuit rewrite engine.
+#[cfg(feature = "full")]
 pub mod rewrite;
 
 /// Rewrite-rule metadata and rule catalog.
+#[cfg(feature = "full")]
 pub mod rules;
 
 /// Optimization-pass scheduling and analysis scheduling.
+#[cfg(feature = "full")]
 pub mod scheduler;
 
 /// Serialization adapters for optimization artifacts.
@@ -778,18 +801,22 @@ pub mod statistics;
 pub mod stochastic;
 
 /// Structural/control-flow optimization.
+#[cfg(feature = "full")]
 pub mod structure;
 
 /// Unitary, Clifford, phase, isometry, and decomposition synthesis.
+#[cfg(feature = "full")]
 pub mod synthesis;
 
 /// Target gate sets, target constraints, and target profiles.
 pub mod targets;
 
 /// Optimization-specific structural and semantic validation.
+#[cfg(feature = "full")]
 pub mod validation;
 
 /// Semantic, structural, randomized, exhaustive, and certificate verification.
+#[cfg(feature = "full")]
 pub mod verification;
 
 // -----------------------------------------------------------------------------
@@ -1010,6 +1037,10 @@ mod architecture_tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn unsafe_code_is_forbidden() {
         assert!(!UNSAFE_CODE_ALLOWED);
     }

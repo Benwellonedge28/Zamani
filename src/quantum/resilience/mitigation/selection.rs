@@ -97,14 +97,18 @@
 //!
 //! A strategy is executable only when its evaluation is:
 //!
-//!     Applicability::Applicable
+//! ```text
+//! Applicability::Applicable
+//! ```
 //!
 //! These states are NEVER directly executable selections:
 //!
-//!     RequiresCapabilityValidation
-//!     RequiresPolicyValidation
-//!     InsufficientInformation
-//!     NotApplicable
+//! ```text
+//! RequiresCapabilityValidation
+//! RequiresPolicyValidation
+//! InsufficientInformation
+//! NotApplicable
+//! ```
 //!
 //! They may be returned as deferred candidates for a higher-level controller,
 //! but this module will not authorize them for execution.
@@ -143,7 +147,9 @@
 //! Selection does not define a second qubit identity. Strategy scope is carried
 //! by `MitigationScope`, which uses the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! from `mitigation::strategy`.
 //!

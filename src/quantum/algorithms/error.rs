@@ -977,6 +977,10 @@ impl AlgorithmError {
 // =============================================================================
 
 impl fmt::Display for AlgorithmError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { field, reason } => {
@@ -1232,7 +1236,7 @@ mod tests {
 
         assert_eq!(error.kind(), AlgorithmErrorKind::InvalidQubitCount);
 
-        assert!(error.to_string().contains("0"));
+        assert!(error.to_string().contains('0'));
     }
 
     #[test]

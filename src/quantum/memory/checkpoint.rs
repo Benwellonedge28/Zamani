@@ -71,7 +71,7 @@
 //! ```
 //!
 //! The checkpoint contract is deliberately provider-neutral. A checkpoint may
-//! contain provenance for IBM, IonQ, Quantinuum, Rigetti, AWS Braket,
+//! contain provenance for IBM, `IonQ`, Quantinuum, Rigetti, AWS Braket,
 //! superconducting, trapped-ion, neutral-atom, photonic, spin,
 //! topological, annealing, analog, simulator, emulator, distributed or future
 //! quantum execution systems without this module importing any provider SDK.
@@ -188,7 +188,17 @@ pub const CHECKPOINT_FORMAT_PATCH: u16 = 0;
 /// This is a defensive parser limit, not a statement that every Zamani
 /// deployment must use the same maximum. Larger deployments can perform
 /// transport-level chunking above this layer.
+///
+/// On 64-bit targets the limit is 16 GiB. Smaller targets (such as
+/// WebAssembly) cannot address that much, so the limit there is the
+/// largest size the target can address.
+#[cfg(target_pointer_width = "64")]
 pub const DEFAULT_MAX_SERIALIZED_CHECKPOINT_BYTES: usize = 16 * 1024 * 1024 * 1024;
+
+/// Maximum serialized checkpoint size accepted by this module: the largest
+/// size this target can address.
+#[cfg(not(target_pointer_width = "64"))]
+pub const DEFAULT_MAX_SERIALIZED_CHECKPOINT_BYTES: usize = usize::MAX;
 
 /// Maximum number of metadata entries accepted by default.
 pub const DEFAULT_MAX_METADATA_ENTRIES: usize = 4096;
@@ -290,8 +300,7 @@ impl fmt::Display for CheckpointError {
         match self {
             Self::InvalidMagic { expected, actual } => write!(
                 f,
-                "invalid quantum checkpoint magic: expected {:?}, got {:?}",
-                expected, actual
+                "invalid quantum checkpoint magic: expected {expected:?}, got {actual:?}"
             ),
 
             Self::UnsupportedFormatVersion {
@@ -342,8 +351,7 @@ impl fmt::Display for CheckpointError {
                 capability,
             } => write!(
                 f,
-                "restore mode {:?} is incompatible with checkpoint capability {:?}",
-                requested, capability
+                "restore mode {requested:?} is incompatible with checkpoint capability {capability:?}"
             ),
 
             Self::IncompatibleTarget { reason } => {
@@ -393,6 +401,7 @@ impl CheckpointFormatVersion {
     };
 
     /// Creates a format version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -402,6 +411,11 @@ impl CheckpointFormatVersion {
     }
 
     /// Returns whether this version can be decoded by the current reader.
+    #[must_use]
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub const fn is_compatible_with_current(self) -> bool {
         self.major == CHECKPOINT_FORMAT_MAJOR && self.minor <= CHECKPOINT_FORMAT_MINOR
     }
@@ -452,11 +466,13 @@ pub enum RestoreCapability {
 
 impl RestoreCapability {
     /// Returns whether the capability contains quantum-memory restoration.
+    #[must_use]
     pub const fn includes_quantum_memory(self) -> bool {
         matches!(self, Self::FullMemory | Self::QuantumMemory)
     }
 
     /// Returns whether the capability contains classical-state restoration.
+    #[must_use]
     pub const fn includes_classical_memory(self) -> bool {
         matches!(
             self,
@@ -468,6 +484,7 @@ impl RestoreCapability {
     }
 
     /// Returns whether a backend continuation can be restored.
+    #[must_use]
     pub const fn includes_backend_continuation(self) -> bool {
         matches!(self, Self::BackendContinuation)
     }
@@ -497,6 +514,7 @@ pub enum RestoreMode {
 
 impl RestoreMode {
     /// Checks whether a checkpoint capability satisfies this mode.
+    #[must_use]
     pub const fn is_satisfied_by(self, capability: RestoreCapability) -> bool {
         match self {
             Self::BestEffort | Self::ValidateOnly => true,
@@ -537,6 +555,10 @@ pub struct RepresentationId(String);
 
 impl RepresentationId {
     /// Creates a representation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> CheckpointResult<Self> {
         let value = value.into();
 
@@ -546,6 +568,7 @@ impl RepresentationId {
     }
 
     /// Returns the representation identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -572,6 +595,10 @@ pub struct StorageLocationId(String);
 
 impl StorageLocationId {
     /// Creates a storage location identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> CheckpointResult<Self> {
         let value = value.into();
 
@@ -581,6 +608,7 @@ impl StorageLocationId {
     }
 
     /// Returns the storage location identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -647,6 +675,10 @@ pub struct QuantumMemoryImage {
 
 impl QuantumMemoryImage {
     /// Creates an opaque quantum-memory image.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate_optional_identifier` fails.
     pub fn new(
         representation: RepresentationId,
         storage_location: StorageLocationId,
@@ -660,8 +692,8 @@ impl QuantumMemoryImage {
         if qubit_count > DEFAULT_MAX_QUBITS {
             return Err(CheckpointError::LimitExceeded {
                 resource: "qubit_count",
-                actual: qubit_count as u128,
-                maximum: DEFAULT_MAX_QUBITS as u128,
+                actual: u128::from(qubit_count),
+                maximum: u128::from(DEFAULT_MAX_QUBITS),
             });
         }
 
@@ -676,7 +708,8 @@ impl QuantumMemoryImage {
     }
 
     /// Returns the payload size.
-    pub fn payload_len(&self) -> usize {
+    #[must_use]
+    pub const fn payload_len(&self) -> usize {
         self.payload.len()
     }
 }
@@ -704,6 +737,10 @@ pub struct ClassicalMemoryImage {
 
 impl ClassicalMemoryImage {
     /// Creates classical memory image data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate_optional_identifier` fails.
     pub fn new(
         bit_count: u64,
         payload: Vec<u8>,
@@ -712,8 +749,8 @@ impl ClassicalMemoryImage {
         if bit_count > DEFAULT_MAX_CLASSICAL_BITS {
             return Err(CheckpointError::LimitExceeded {
                 resource: "classical_bit_count",
-                actual: bit_count as u128,
-                maximum: DEFAULT_MAX_CLASSICAL_BITS as u128,
+                actual: u128::from(bit_count),
+                maximum: u128::from(DEFAULT_MAX_CLASSICAL_BITS),
             });
         }
 
@@ -748,6 +785,10 @@ pub struct RngState {
 
 impl RngState {
     /// Creates RNG state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate_identifier` fails.
     pub fn new(algorithm: impl Into<String>, state: Vec<u8>) -> CheckpointResult<Self> {
         let algorithm = algorithm.into();
 
@@ -794,6 +835,10 @@ pub struct ExecutionCursor {
 
 impl ExecutionCursor {
     /// Creates an execution cursor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn new(workload_id: impl Into<String>, operation_index: u64) -> CheckpointResult<Self> {
         let workload_id = workload_id.into();
 
@@ -809,6 +854,10 @@ impl ExecutionCursor {
     }
 
     /// Sets an execution region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_region(mut self, region_id: impl Into<String>) -> CheckpointResult<Self> {
         let region_id = region_id.into();
 
@@ -820,12 +869,17 @@ impl ExecutionCursor {
     }
 
     /// Sets a shot/repetition index.
-    pub fn with_shot(mut self, shot_index: u64) -> Self {
+    #[must_use]
+    pub const fn with_shot(mut self, shot_index: u64) -> Self {
         self.shot_index = Some(shot_index);
         self
     }
 
     /// Sets a dynamic-circuit branch identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_branch(mut self, branch_id: impl Into<String>) -> CheckpointResult<Self> {
         let branch_id = branch_id.into();
 
@@ -861,6 +915,10 @@ pub struct WorkloadIdentity {
 
 impl WorkloadIdentity {
     /// Creates a workload identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn new(workload_id: impl Into<String>) -> CheckpointResult<Self> {
         let workload_id = workload_id.into();
 
@@ -875,6 +933,10 @@ impl WorkloadIdentity {
     }
 
     /// Attaches a workload digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_sha256_hex` fails.
     pub fn with_digest(mut self, digest: impl Into<String>) -> CheckpointResult<Self> {
         let digest = digest.into();
 
@@ -886,6 +948,10 @@ impl WorkloadIdentity {
     }
 
     /// Attaches a module identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_module(mut self, module_id: impl Into<String>) -> CheckpointResult<Self> {
         let module_id = module_id.into();
 
@@ -897,6 +963,10 @@ impl WorkloadIdentity {
     }
 
     /// Attaches an IR schema identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_ir_schema(mut self, ir_schema: impl Into<String>) -> CheckpointResult<Self> {
         let ir_schema = ir_schema.into();
 
@@ -926,7 +996,7 @@ impl WorkloadIdentity {
 /// - logical/FTQC systems;
 /// - distributed quantum systems;
 /// - future hardware.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct HardwareProvenance {
     /// Provider identity, if applicable.
     pub provider_id: Option<String>,
@@ -994,29 +1064,12 @@ pub struct HardwareProvenance {
     pub continuation_reference: Option<String>,
 }
 
-impl Default for HardwareProvenance {
-    fn default() -> Self {
-        Self {
-            provider_id: None,
-            backend_id: None,
-            device_id: None,
-            technology: None,
-            execution_model: None,
-            hardware_revision: None,
-            firmware_version: None,
-            instruction_set_version: None,
-            adapter_version: None,
-            provider_api_version: None,
-            calibration_id: None,
-            calibration_timestamp_unix_ns: None,
-            topology_version: None,
-            continuation_reference: None,
-        }
-    }
-}
-
 impl HardwareProvenance {
     /// Validates all provenance identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_optional_identifier`, `validate_identifier` or `reject_secret_like_value` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         validate_optional_identifier("provider_id", self.provider_id.as_deref())?;
         validate_optional_identifier("backend_id", self.backend_id.as_deref())?;
@@ -1044,7 +1097,8 @@ impl HardwareProvenance {
 
     /// Returns whether the provenance identifies a real hardware/backend
     /// execution environment.
-    pub fn identifies_execution_target(&self) -> bool {
+    #[must_use]
+    pub const fn identifies_execution_target(&self) -> bool {
         self.backend_id.is_some() || self.device_id.is_some() || self.provider_id.is_some()
     }
 }
@@ -1057,7 +1111,7 @@ impl HardwareProvenance {
 ///
 /// These requirements are deliberately descriptive rather than tied to a
 /// particular hardware API.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RestoreRequirements {
     /// Required representation identifier.
     pub representation: Option<RepresentationId>,
@@ -1094,25 +1148,6 @@ pub struct RestoreRequirements {
 
     /// Whether topology version must match exactly.
     pub require_topology_match: bool,
-}
-
-impl Default for RestoreRequirements {
-    fn default() -> Self {
-        Self {
-            representation: None,
-            storage_location: None,
-            qubit_count: None,
-            classical_bit_count: None,
-            provider_id: None,
-            backend_id: None,
-            device_id: None,
-            technology: None,
-            execution_model: None,
-            require_calibration_match: false,
-            require_hardware_revision_match: false,
-            require_topology_match: false,
-        }
-    }
 }
 
 // =============================================================================
@@ -1162,6 +1197,10 @@ impl Default for CheckpointMetadata {
 
 impl CheckpointMetadata {
     /// Validates metadata and rejects secret-like values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate_identifier`, `validate_optional_identifier` or `reject_secret_like_value` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         validate_identifier("schema_id", &self.schema_id)?;
         validate_identifier("zamani_version", &self.zamani_version)?;
@@ -1171,10 +1210,10 @@ impl CheckpointMetadata {
         validate_optional_identifier("runtime_version", self.runtime_version.as_deref())?;
 
         if let Some(label) = self.label.as_deref() {
-            if label.as_bytes().len() > DEFAULT_MAX_IDENTIFIER_BYTES {
+            if label.len() > DEFAULT_MAX_IDENTIFIER_BYTES {
                 return Err(CheckpointError::LimitExceeded {
                     resource: "checkpoint_label_bytes",
-                    actual: label.as_bytes().len() as u128,
+                    actual: label.len() as u128,
                     maximum: DEFAULT_MAX_IDENTIFIER_BYTES as u128,
                 });
             }
@@ -1191,18 +1230,18 @@ impl CheckpointMetadata {
         }
 
         for (key, value) in &self.attributes {
-            if key.as_bytes().len() > DEFAULT_MAX_METADATA_KEY_BYTES {
+            if key.len() > DEFAULT_MAX_METADATA_KEY_BYTES {
                 return Err(CheckpointError::LimitExceeded {
                     resource: "metadata_key_bytes",
-                    actual: key.as_bytes().len() as u128,
+                    actual: key.len() as u128,
                     maximum: DEFAULT_MAX_METADATA_KEY_BYTES as u128,
                 });
             }
 
-            if value.as_bytes().len() > DEFAULT_MAX_METADATA_VALUE_BYTES {
+            if value.len() > DEFAULT_MAX_METADATA_VALUE_BYTES {
                 return Err(CheckpointError::LimitExceeded {
                     resource: "metadata_value_bytes",
-                    actual: value.as_bytes().len() as u128,
+                    actual: value.len() as u128,
                     maximum: DEFAULT_MAX_METADATA_VALUE_BYTES as u128,
                 });
             }
@@ -1260,6 +1299,10 @@ pub struct CheckpointPayload {
 
 impl CheckpointPayload {
     /// Validates the complete payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate`, `validate_workload`, `validate_execution_cursor` or `validate_optional_provider_state` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         self.metadata.validate()?;
 
@@ -1333,6 +1376,10 @@ pub struct ProviderStateReference {
 
 impl ProviderStateReference {
     /// Creates a provider-state reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; or when `validate_identifier` fails.
     pub fn new(
         provider_id: impl Into<String>,
         state_kind: impl Into<String>,
@@ -1362,6 +1409,10 @@ impl ProviderStateReference {
     }
 
     /// Sets the backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_backend(mut self, backend_id: impl Into<String>) -> CheckpointResult<Self> {
         let backend_id = backend_id.into();
 
@@ -1373,6 +1424,10 @@ impl ProviderStateReference {
     }
 
     /// Sets the provider state schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_identifier` fails.
     pub fn with_schema_version(mut self, version: impl Into<String>) -> CheckpointResult<Self> {
         let version = version.into();
 
@@ -1400,6 +1455,7 @@ pub struct CheckpointIntegrity {
 
 impl CheckpointIntegrity {
     /// Creates a SHA-256 integrity record.
+    #[must_use]
     pub fn sha256(payload: &[u8]) -> Self {
         let digest = Sha256::digest(payload);
 
@@ -1410,6 +1466,10 @@ impl CheckpointIntegrity {
     }
 
     /// Verifies a payload against this integrity record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a required field is invalid; the checkpoint integrity digest does not match its contents; or when `validate_sha256_hex` fails.
     pub fn verify(&self, payload: &[u8]) -> CheckpointResult<()> {
         if self.algorithm != "sha256" {
             return Err(CheckpointError::InvalidField {
@@ -1456,6 +1516,10 @@ pub struct QuantumCheckpoint {
 
 impl QuantumCheckpoint {
     /// Constructs a validated checkpoint from a payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` or `canonical_payload_bytes` fails.
     pub fn new(payload: CheckpointPayload) -> CheckpointResult<Self> {
         payload.validate()?;
 
@@ -1474,36 +1538,46 @@ impl QuantumCheckpoint {
     }
 
     /// Returns the checkpoint format version.
+    #[must_use]
     pub const fn format_version(&self) -> CheckpointFormatVersion {
         self.format_version
     }
 
     /// Returns the restoration capability.
+    #[must_use]
     pub const fn restore_capability(&self) -> RestoreCapability {
         self.payload.restore_capability
     }
 
     /// Returns the workload identity.
-    pub fn workload(&self) -> &WorkloadIdentity {
+    #[must_use]
+    pub const fn workload(&self) -> &WorkloadIdentity {
         &self.payload.workload
     }
 
     /// Returns the execution cursor.
-    pub fn cursor(&self) -> &ExecutionCursor {
+    #[must_use]
+    pub const fn cursor(&self) -> &ExecutionCursor {
         &self.payload.cursor
     }
 
     /// Returns whether quantum memory is present.
-    pub fn contains_quantum_memory(&self) -> bool {
+    #[must_use]
+    pub const fn contains_quantum_memory(&self) -> bool {
         self.payload.quantum_memory.is_some()
     }
 
     /// Returns whether classical memory is present.
-    pub fn contains_classical_memory(&self) -> bool {
+    #[must_use]
+    pub const fn contains_classical_memory(&self) -> bool {
         self.payload.classical_memory.is_some()
     }
 
     /// Validates the complete checkpoint including integrity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the checkpoint format version is unsupported; or when `validate_magic`, `validate`, `canonical_payload_bytes` or `verify` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         validate_magic(&self.magic)?;
 
@@ -1527,6 +1601,10 @@ impl QuantumCheckpoint {
     /// Serializes the checkpoint into the canonical JSON wire format.
     ///
     /// No filesystem or network I/O occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: serialization failed; a configured limit was exceeded; or when `validate` fails.
     pub fn to_bytes(&self) -> CheckpointResult<Vec<u8>> {
         self.validate()?;
 
@@ -1545,6 +1623,10 @@ impl QuantumCheckpoint {
     }
 
     /// Deserializes and validates a checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a configured limit was exceeded; deserialization failed; or when `validate` fails.
     pub fn from_bytes(bytes: &[u8]) -> CheckpointResult<Self> {
         if bytes.len() > DEFAULT_MAX_SERIALIZED_CHECKPOINT_BYTES {
             return Err(CheckpointError::LimitExceeded {
@@ -1563,6 +1645,10 @@ impl QuantumCheckpoint {
     }
 
     /// Serializes the payload canonically for integrity computation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `canonical_payload_bytes` fails.
     pub fn payload_digest_sha256(&self) -> CheckpointResult<String> {
         let bytes = canonical_payload_bytes(&self.payload)?;
         Ok(hex::encode(Sha256::digest(bytes)))
@@ -1570,6 +1656,10 @@ impl QuantumCheckpoint {
 
     /// Checks whether a requested restore mode can be satisfied by this
     /// checkpoint's declared semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the requested restore mode is not supported by the checkpoint; or when `validate` fails.
     pub fn check_restore_mode(&self, mode: RestoreMode) -> CheckpointResult<()> {
         self.validate()?;
 
@@ -1587,6 +1677,10 @@ impl QuantumCheckpoint {
     ///
     /// This does not inspect hardware SDK objects. The target environment
     /// supplies provider-neutral descriptors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` or `validate_restore_target` fails.
     pub fn check_target(&self, target: &RestoreTarget) -> CheckpointResult<()> {
         self.validate()?;
 
@@ -1602,7 +1696,7 @@ impl QuantumCheckpoint {
 
 /// Provider-neutral description of the environment into which a checkpoint
 /// would be restored.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct RestoreTarget {
     /// Available state representation.
     pub representation: Option<RepresentationId>,
@@ -1639,25 +1733,6 @@ pub struct RestoreTarget {
 
     /// Topology version.
     pub topology_version: Option<String>,
-}
-
-impl Default for RestoreTarget {
-    fn default() -> Self {
-        Self {
-            representation: None,
-            storage_location: None,
-            qubit_count: None,
-            classical_bit_count: None,
-            provider_id: None,
-            backend_id: None,
-            device_id: None,
-            technology: None,
-            execution_model: None,
-            hardware_revision: None,
-            calibration_id: None,
-            topology_version: None,
-        }
-    }
 }
 
 // =============================================================================
@@ -1713,6 +1788,10 @@ impl Default for CheckpointLimits {
 
 /// Policy governing checkpoint creation and restoration.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CheckpointPolicy {
     /// Resource limits.
     pub limits: CheckpointLimits,
@@ -1768,71 +1847,86 @@ pub struct CheckpointBuilder {
 
 impl CheckpointBuilder {
     /// Creates a new builder.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets metadata.
+    #[must_use]
     pub fn metadata(mut self, metadata: CheckpointMetadata) -> Self {
         self.metadata = Some(metadata);
         self
     }
 
     /// Sets workload identity.
+    #[must_use]
     pub fn workload(mut self, workload: WorkloadIdentity) -> Self {
         self.workload = Some(workload);
         self
     }
 
     /// Sets execution cursor.
+    #[must_use]
     pub fn cursor(mut self, cursor: ExecutionCursor) -> Self {
         self.cursor = Some(cursor);
         self
     }
 
     /// Sets quantum-memory image.
+    #[must_use]
     pub fn quantum_memory(mut self, image: QuantumMemoryImage) -> Self {
         self.quantum_memory = Some(image);
         self
     }
 
     /// Sets classical-memory image.
+    #[must_use]
     pub fn classical_memory(mut self, image: ClassicalMemoryImage) -> Self {
         self.classical_memory = Some(image);
         self
     }
 
     /// Sets RNG state.
+    #[must_use]
     pub fn rng_state(mut self, rng_state: RngState) -> Self {
         self.rng_state = Some(rng_state);
         self
     }
 
     /// Sets hardware provenance.
+    #[must_use]
     pub fn hardware(mut self, hardware: HardwareProvenance) -> Self {
         self.hardware = hardware;
         self
     }
 
     /// Sets restoration capability.
-    pub fn restore_capability(mut self, capability: RestoreCapability) -> Self {
+    #[must_use]
+    pub const fn restore_capability(mut self, capability: RestoreCapability) -> Self {
         self.restore_capability = Some(capability);
         self
     }
 
     /// Sets provider-native continuation state.
+    #[must_use]
     pub fn provider_state(mut self, provider_state: ProviderStateReference) -> Self {
         self.provider_state = Some(provider_state);
         self
     }
 
     /// Sets restoration requirements.
+    #[must_use]
     pub fn restore_requirements(mut self, requirements: RestoreRequirements) -> Self {
         self.restore_requirements = requirements;
         self
     }
 
     /// Adds a non-secret execution attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `reject_secret_like_value` fails.
     pub fn execution_attribute(
         mut self,
         key: impl Into<String>,
@@ -1849,20 +1943,24 @@ impl CheckpointBuilder {
     }
 
     /// Builds and validates the checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: a required field is invalid.
     pub fn build(self) -> CheckpointResult<QuantumCheckpoint> {
-        let workload = self.workload.ok_or(CheckpointError::InvalidField {
+        let workload = self.workload.ok_or_else(|| CheckpointError::InvalidField {
             field: "workload",
             reason: "workload identity is required".to_owned(),
         })?;
 
-        let cursor = self.cursor.ok_or(CheckpointError::InvalidField {
+        let cursor = self.cursor.ok_or_else(|| CheckpointError::InvalidField {
             field: "cursor",
             reason: "execution cursor is required".to_owned(),
         })?;
 
         let capability = self
             .restore_capability
-            .ok_or(CheckpointError::InvalidField {
+            .ok_or_else(|| CheckpointError::InvalidField {
                 field: "restore_capability",
                 reason: "restore capability is required".to_owned(),
             })?;
@@ -1895,12 +1993,20 @@ impl CheckpointBuilder {
 /// `state.rs` can implement this trait later without changing this file.
 pub trait CheckpointQuantumState {
     /// Exports the state as a representation-specific checkpoint image.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_image(&self) -> CheckpointResult<QuantumMemoryImage>;
 }
 
 /// Trait implemented by classical memory implementations.
 pub trait CheckpointClassicalState {
     /// Exports classical memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_image(&self) -> CheckpointResult<ClassicalMemoryImage>;
 }
 
@@ -1908,12 +2014,20 @@ pub trait CheckpointClassicalState {
 /// cursor.
 pub trait CheckpointExecutionCursor {
     /// Returns the current execution cursor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_cursor(&self) -> CheckpointResult<ExecutionCursor>;
 }
 
 /// Trait implemented by RNG providers whose state can be serialized.
 pub trait CheckpointRng {
     /// Returns opaque RNG state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_rng_state(&self) -> CheckpointResult<RngState>;
 }
 
@@ -1922,12 +2036,24 @@ pub trait CheckpointRng {
 /// This trait deliberately returns metadata, not provider SDK types.
 pub trait CheckpointHardware {
     /// Returns provider-neutral hardware provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_hardware_provenance(&self) -> CheckpointResult<HardwareProvenance>;
 
     /// Returns provider-native continuation state where supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_provider_state(&self) -> CheckpointResult<Option<ProviderStateReference>>;
 
     /// Returns what kind of restoration the backend can support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     fn checkpoint_restore_capability(&self) -> CheckpointResult<RestoreCapability>;
 }
 
@@ -1937,6 +2063,10 @@ pub trait CheckpointHardware {
 /// subsystem is connected.
 pub trait CheckpointSource {
     /// Builds a complete checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the arguments are invalid.
     fn create_checkpoint(&self) -> CheckpointResult<QuantumCheckpoint>;
 }
 
@@ -1987,7 +2117,7 @@ fn validate_identifier(field: &'static str, value: &str) -> CheckpointResult<()>
         });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(CheckpointError::InvalidField {
             field,
             reason: "identifier contains a control character".to_owned(),
@@ -2061,8 +2191,8 @@ fn validate_quantum_memory_image(image: &QuantumMemoryImage) -> CheckpointResult
     if image.qubit_count > DEFAULT_MAX_QUBITS {
         return Err(CheckpointError::LimitExceeded {
             resource: "quantum_memory.qubit_count",
-            actual: image.qubit_count as u128,
-            maximum: DEFAULT_MAX_QUBITS as u128,
+            actual: u128::from(image.qubit_count),
+            maximum: u128::from(DEFAULT_MAX_QUBITS),
         });
     }
 
@@ -2075,8 +2205,8 @@ fn validate_classical_memory_image(image: &ClassicalMemoryImage) -> CheckpointRe
     if image.bit_count > DEFAULT_MAX_CLASSICAL_BITS {
         return Err(CheckpointError::LimitExceeded {
             resource: "classical_memory.bit_count",
-            actual: image.bit_count as u128,
-            maximum: DEFAULT_MAX_CLASSICAL_BITS as u128,
+            actual: u128::from(image.bit_count),
+            maximum: u128::from(DEFAULT_MAX_CLASSICAL_BITS),
         });
     }
 
@@ -2206,6 +2336,10 @@ fn validate_restore_target(target: &RestoreTarget) -> CheckpointResult<()> {
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn check_requirements(payload: &CheckpointPayload, target: &RestoreTarget) -> CheckpointResult<()> {
     let requirements = &payload.restore_requirements;
 
@@ -2355,6 +2489,10 @@ fn check_optional_equal_identifier(
 ///
 /// This is intentionally conservative. A false positive should cause the
 /// caller to rename the metadata key rather than risk persisting credentials.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn reject_secret_like_value(field: &str, value: &str) -> CheckpointResult<()> {
     let normalized = field.to_ascii_lowercase();
 
@@ -2412,21 +2550,37 @@ fn canonical_payload_bytes(payload: &CheckpointPayload) -> CheckpointResult<Vec<
 // =============================================================================
 
 /// Creates a checkpoint from a payload.
+///
+/// # Errors
+///
+/// Returns a [`CheckpointError`] when the arguments are invalid.
 pub fn create_checkpoint(payload: CheckpointPayload) -> CheckpointResult<QuantumCheckpoint> {
     QuantumCheckpoint::new(payload)
 }
 
 /// Serializes a checkpoint.
+///
+/// # Errors
+///
+/// Returns a [`CheckpointError`] when serialization fails.
 pub fn serialize_checkpoint(checkpoint: &QuantumCheckpoint) -> CheckpointResult<Vec<u8>> {
     checkpoint.to_bytes()
 }
 
 /// Deserializes and validates a checkpoint.
+///
+/// # Errors
+///
+/// Returns a [`CheckpointError`] when deserialization fails.
 pub fn deserialize_checkpoint(bytes: &[u8]) -> CheckpointResult<QuantumCheckpoint> {
     QuantumCheckpoint::from_bytes(bytes)
 }
 
 /// Verifies a serialized checkpoint without exposing its payload to callers.
+///
+/// # Errors
+///
+/// Returns a [`CheckpointError`] when verification fails.
 pub fn verify_checkpoint_bytes(bytes: &[u8]) -> CheckpointResult<()> {
     QuantumCheckpoint::from_bytes(bytes).map(|_| ())
 }
@@ -2657,6 +2811,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn restore_requirements_are_checked() {
         let mut requirements = RestoreRequirements::default();
 
@@ -2688,6 +2846,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn restore_requirements_reject_wrong_representation() {
         let mut requirements = RestoreRequirements::default();
 

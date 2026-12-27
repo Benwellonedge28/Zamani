@@ -292,6 +292,7 @@ pub mod registry;
 ///
 /// This is the only registry layer that is allowed to connect concrete
 /// benchmark implementations to the generic registry.
+#[cfg(feature = "full")]
 pub mod builtin;
 
 /// Backend compatibility negotiation.
@@ -318,19 +319,10 @@ pub mod compatibility;
 // -----------------------------------------------------------------------------
 
 pub use self::registry::{
-    descriptor,
-    BenchmarkCapability,
-    BenchmarkDescriptor,
-    BenchmarkExecutionTarget,
-    BenchmarkFactory,
-    BenchmarkRegistry,
-    RegistryError,
-    DEFAULT_MAX_BENCHMARKS,
-    MAX_ALIASES_PER_BENCHMARK,
-    MAX_DESCRIPTION_LENGTH,
-    MAX_IDENTIFIER_LENGTH,
-    REGISTRY_COMPONENT_ID,
-    REGISTRY_SCHEMA_VERSION,
+    descriptor, BenchmarkCapability, BenchmarkDescriptor, BenchmarkExecutionTarget,
+    BenchmarkFactory, BenchmarkRegistry, RegistryError, DEFAULT_MAX_BENCHMARKS,
+    MAX_ALIASES_PER_BENCHMARK, MAX_DESCRIPTION_LENGTH, MAX_IDENTIFIER_LENGTH,
+    REGISTRY_COMPONENT_ID, REGISTRY_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -338,15 +330,8 @@ pub use self::registry::{
 // -----------------------------------------------------------------------------
 
 pub use self::builtin::{
-    builtin_catalog,
-    catalog_entry,
-    is_builtin,
-    is_builtin_executable,
-    BuiltinBenchmarkFamily,
-    BuiltinCatalogEntry,
-    BUILTIN_CATALOG,
-    BUILTIN_CATALOG_ID,
-    BUILTIN_CATALOG_VERSION,
+    builtin_catalog, catalog_entry, is_builtin, is_builtin_executable, BuiltinBenchmarkFamily,
+    BuiltinCatalogEntry, BUILTIN_CATALOG, BUILTIN_CATALOG_ID, BUILTIN_CATALOG_VERSION,
     BUILTIN_MAX_BENCHMARKS,
 };
 
@@ -364,14 +349,8 @@ pub use self::builtin::{
 // namespace while still making the primary negotiation API convenient.
 
 pub use self::compatibility::{
-    check_compatibility,
-    BenchmarkFamily,
-    BenchmarkRequirements,
-    CapabilityRequirement,
-    CompatibilityReport,
-    CompatibilityStatus,
-    ExecutionModel,
-    QuantumTechnology,
+    check_compatibility, BenchmarkFamily, BenchmarkRequirements, CapabilityRequirement,
+    CompatibilityReport, CompatibilityStatus, ExecutionModel, QuantumTechnology,
     ResourceRequirements,
 };
 
@@ -452,9 +431,7 @@ pub fn builtin_registry() -> Result<BenchmarkRegistry, RegistryError> {
 ///
 /// This function never allocates more than the caller explicitly permits
 /// through the registry implementation.
-pub fn builtin_registry_with_capacity(
-    capacity: usize,
-) -> Result<BenchmarkRegistry, RegistryError> {
+pub fn builtin_registry_with_capacity(capacity: usize) -> Result<BenchmarkRegistry, RegistryError> {
     builtin::builtin_registry_with_capacity(capacity)
 }
 
@@ -657,10 +634,7 @@ fn is_valid_catalog_identifier(identifier: &str) -> bool {
     }
 
     bytes.iter().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || *byte == b'_'
-            || *byte == b'-'
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'-'
     })
 }
 
@@ -699,10 +673,7 @@ mod tests {
 
     #[test]
     fn registry_module_has_stable_identity() {
-        assert_eq!(
-            REGISTRY_ID,
-            "zamani.quantum.benchmark.registry"
-        );
+        assert_eq!(REGISTRY_ID, "zamani.quantum.benchmark.registry");
 
         assert_eq!(REGISTRY_API_VERSION, 1);
     }
@@ -781,9 +752,7 @@ mod tests {
 
     #[test]
     fn executable_count_never_exceeds_catalog_count() {
-        assert!(
-            executable_builtin_count() <= builtin_catalog_len()
-        );
+        assert!(executable_builtin_count() <= builtin_catalog_len());
     }
 
     #[test]
@@ -796,9 +765,7 @@ mod tests {
 
     #[test]
     fn unknown_identifier_is_not_builtin() {
-        assert!(!is_builtin(
-            "this_benchmark_does_not_exist_in_zamani"
-        ));
+        assert!(!is_builtin("this_benchmark_does_not_exist_in_zamani"));
     }
 
     #[test]

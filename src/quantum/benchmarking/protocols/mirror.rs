@@ -287,9 +287,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::super::generators::mirror_circuits::{
-    MirrorCircuit,
-    MIRROR_GENERATOR_ID,
-    MIRROR_GENERATOR_VERSION,
+    MirrorCircuit, MIRROR_GENERATOR_ID, MIRROR_GENERATOR_VERSION,
 };
 
 // =============================================================================
@@ -414,9 +412,7 @@ impl AcceptancePolicy {
     }
 
     /// Creates an acceptance policy requiring the confidence lower bound.
-    pub fn confidence_lower_bound(
-        threshold: f64,
-    ) -> Result<Self, MirrorBenchmarkError> {
+    pub fn confidence_lower_bound(threshold: f64) -> Result<Self, MirrorBenchmarkError> {
         validate_probability(threshold)?;
 
         Ok(Self {
@@ -550,11 +546,7 @@ impl MirrorBenchmarkCase {
 
         let expected_output = "0".repeat(circuit.qubit_count());
 
-        Self::with_expected_output(
-            case_id,
-            circuit,
-            expected_output,
-        )
+        Self::with_expected_output(case_id, circuit, expected_output)
     }
 
     /// Creates a case with an explicit expected output bitstring.
@@ -568,10 +560,7 @@ impl MirrorBenchmarkCase {
 
         validate_case_id(&case_id)?;
         validate_circuit(&circuit)?;
-        validate_bitstring(
-            &expected_output,
-            circuit.qubit_count(),
-        )?;
+        validate_bitstring(&expected_output, circuit.qubit_count())?;
 
         let benchmark_depth = circuit.forward_depth();
 
@@ -649,11 +638,7 @@ pub struct MirrorExecutionObservation {
 
 impl MirrorExecutionObservation {
     /// Constructs an observation.
-    pub fn new(
-        case_id: impl Into<String>,
-        shots: u64,
-        counts: BTreeMap<String, u64>,
-    ) -> Self {
+    pub fn new(case_id: impl Into<String>, shots: u64, counts: BTreeMap<String, u64>) -> Self {
         Self {
             case_id: case_id.into(),
             shots,
@@ -663,10 +648,7 @@ impl MirrorExecutionObservation {
     }
 
     /// Adds execution timing metadata.
-    pub fn with_execution_time_ns(
-        mut self,
-        execution_time_ns: u64,
-    ) -> Self {
+    pub fn with_execution_time_ns(mut self, execution_time_ns: u64) -> Self {
         self.execution_time_ns = Some(execution_time_ns);
         self
     }
@@ -842,26 +824,16 @@ pub struct MirrorBenchmarkResult {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MirrorBenchmarkError {
     /// Invalid configuration.
-    InvalidConfiguration {
-        field: &'static str,
-        reason: String,
-    },
+    InvalidConfiguration { field: &'static str, reason: String },
 
     /// Case identifier is invalid.
-    InvalidCaseId {
-        case_id: String,
-    },
+    InvalidCaseId { case_id: String },
 
     /// Number of cases exceeded the configured limit.
-    CaseLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    CaseLimitExceeded { requested: usize, maximum: usize },
 
     /// Circuit has invalid width or structure.
-    InvalidCircuit {
-        reason: String,
-    },
+    InvalidCircuit { reason: String },
 
     /// Bitstring has invalid syntax or width.
     InvalidBitstring {
@@ -870,9 +842,7 @@ pub enum MirrorBenchmarkError {
     },
 
     /// Observation has zero shots.
-    ZeroShots {
-        case_id: String,
-    },
+    ZeroShots { case_id: String },
 
     /// Observation has too many output strings.
     OutcomeLimitExceeded {
@@ -889,56 +859,34 @@ pub enum MirrorBenchmarkError {
     },
 
     /// An observed count overflowed an aggregate.
-    CountOverflow {
-        case_id: String,
-    },
+    CountOverflow { case_id: String },
 
     /// Duplicate case observation.
-    DuplicateObservation {
-        case_id: String,
-    },
+    DuplicateObservation { case_id: String },
 
     /// Observation is missing for a configured case.
-    MissingObservation {
-        case_id: String,
-    },
+    MissingObservation { case_id: String },
 
     /// Confidence level is invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// Probability is invalid.
-    InvalidProbability {
-        value: f64,
-    },
+    InvalidProbability { value: f64 },
 
     /// Statistical calculation became non-finite.
-    NonFiniteStatistic {
-        statistic: &'static str,
-    },
+    NonFiniteStatistic { statistic: &'static str },
 
     /// Decay fit cannot be performed.
-    InsufficientDecayData {
-        points: usize,
-    },
+    InsufficientDecayData { points: usize },
 
     /// Decay fit failed.
-    DecayFitFailure {
-        reason: String,
-    },
+    DecayFitFailure { reason: String },
 }
 
 impl fmt::Display for MirrorBenchmarkError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration {
-                field,
-                reason,
-            } => {
+            Self::InvalidConfiguration { field, reason } => {
                 write!(
                     f,
                     "invalid mirror benchmark configuration '{field}': {reason}"
@@ -946,16 +894,10 @@ impl fmt::Display for MirrorBenchmarkError {
             }
 
             Self::InvalidCaseId { case_id } => {
-                write!(
-                    f,
-                    "invalid mirror benchmark case identifier: {case_id:?}"
-                )
+                write!(f, "invalid mirror benchmark case identifier: {case_id:?}")
             }
 
-            Self::CaseLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CaseLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "mirror benchmark case limit exceeded: requested {requested}, maximum {maximum}"
@@ -963,10 +905,7 @@ impl fmt::Display for MirrorBenchmarkError {
             }
 
             Self::InvalidCircuit { reason } => {
-                write!(
-                    f,
-                    "invalid mirror benchmark circuit: {reason}"
-                )
+                write!(f, "invalid mirror benchmark circuit: {reason}")
             }
 
             Self::InvalidBitstring {
@@ -980,10 +919,7 @@ impl fmt::Display for MirrorBenchmarkError {
             }
 
             Self::ZeroShots { case_id } => {
-                write!(
-                    f,
-                    "mirror benchmark case {case_id:?} contains zero shots"
-                )
+                write!(f, "mirror benchmark case {case_id:?} contains zero shots")
             }
 
             Self::OutcomeLimitExceeded {
@@ -1046,10 +982,7 @@ impl fmt::Display for MirrorBenchmarkError {
             }
 
             Self::NonFiniteStatistic { statistic } => {
-                write!(
-                    f,
-                    "mirror benchmark statistic '{statistic}' is non-finite"
-                )
+                write!(f, "mirror benchmark statistic '{statistic}' is non-finite")
             }
 
             Self::InsufficientDecayData { points } => {
@@ -1061,10 +994,7 @@ impl fmt::Display for MirrorBenchmarkError {
             }
 
             Self::DecayFitFailure { reason } => {
-                write!(
-                    f,
-                    "mirror decay fit failed: {reason}"
-                )
+                write!(f, "mirror decay fit failed: {reason}")
             }
         }
     }
@@ -1130,10 +1060,9 @@ impl MirrorBenchmarkProtocol {
                 if case.benchmark_depth < previous {
                     return Err(MirrorBenchmarkError::InvalidConfiguration {
                         field: "cases",
-                        reason:
-                            "benchmark cases must be ordered by non-decreasing \
+                        reason: "benchmark cases must be ordered by non-decreasing \
                              benchmark depth"
-                                .to_owned(),
+                            .to_owned(),
                     });
                 }
             }
@@ -1172,30 +1101,19 @@ impl MirrorBenchmarkProtocol {
         let mut seen = BTreeMap::<&str, ()>::new();
 
         for observation in observations {
-            if seen
-                .insert(observation.case_id.as_str(), ())
-                .is_some()
-            {
-                return Err(
-                    MirrorBenchmarkError::DuplicateObservation {
-                        case_id: observation.case_id.clone(),
-                    },
-                );
+            if seen.insert(observation.case_id.as_str(), ()).is_some() {
+                return Err(MirrorBenchmarkError::DuplicateObservation {
+                    case_id: observation.case_id.clone(),
+                });
             }
 
-            let case = case_map
-                .get(observation.case_id.as_str())
-                .ok_or_else(|| {
-                    MirrorBenchmarkError::MissingObservation {
-                        case_id: observation.case_id.clone(),
-                    }
-                })?;
+            let case = case_map.get(observation.case_id.as_str()).ok_or_else(|| {
+                MirrorBenchmarkError::MissingObservation {
+                    case_id: observation.case_id.clone(),
+                }
+            })?;
 
-            validate_observation(
-                config,
-                case,
-                observation,
-            )?;
+            validate_observation(config, case, observation)?;
         }
 
         Ok(())
@@ -1210,17 +1128,11 @@ impl MirrorBenchmarkProtocol {
         cases: &[MirrorBenchmarkCase],
         observations: &[MirrorExecutionObservation],
     ) -> Result<MirrorBenchmarkResult, MirrorBenchmarkError> {
-        self.validate_observations(
-            config,
-            cases,
-            observations,
-        )?;
+        self.validate_observations(config, cases, observations)?;
 
         let observation_map = observations
             .iter()
-            .map(|observation| {
-                (observation.case_id.as_str(), observation)
-            })
+            .map(|observation| (observation.case_id.as_str(), observation))
             .collect::<BTreeMap<_, _>>();
 
         let mut case_results = Vec::with_capacity(cases.len());
@@ -1229,36 +1141,25 @@ impl MirrorBenchmarkProtocol {
         let mut total_successful_shots = 0u64;
 
         for case in cases {
-            let observation = observation_map
-                .get(case.case_id.as_str())
-                .ok_or_else(|| {
-                    MirrorBenchmarkError::MissingObservation {
-                        case_id: case.case_id.clone(),
-                    }
+            let observation = observation_map.get(case.case_id.as_str()).ok_or_else(|| {
+                MirrorBenchmarkError::MissingObservation {
+                    case_id: case.case_id.clone(),
+                }
+            })?;
+
+            let result = analyze_case(config, case, observation)?;
+
+            total_shots = total_shots.checked_add(result.shots).ok_or_else(|| {
+                MirrorBenchmarkError::CountOverflow {
+                    case_id: case.case_id.clone(),
+                }
+            })?;
+
+            total_successful_shots = total_successful_shots
+                .checked_add(result.successful_shots)
+                .ok_or_else(|| MirrorBenchmarkError::CountOverflow {
+                    case_id: case.case_id.clone(),
                 })?;
-
-            let result = analyze_case(
-                config,
-                case,
-                observation,
-            )?;
-
-            total_shots = total_shots
-                .checked_add(result.shots)
-                .ok_or_else(|| {
-                    MirrorBenchmarkError::CountOverflow {
-                        case_id: case.case_id.clone(),
-                    }
-                })?;
-
-            total_successful_shots =
-                total_successful_shots
-                    .checked_add(result.successful_shots)
-                    .ok_or_else(|| {
-                        MirrorBenchmarkError::CountOverflow {
-                            case_id: case.case_id.clone(),
-                        }
-                    })?;
 
             case_results.push(result);
         }
@@ -1269,18 +1170,12 @@ impl MirrorBenchmarkProtocol {
             });
         }
 
-        let pooled_return_probability =
-            total_successful_shots as f64 / total_shots as f64;
+        let pooled_return_probability = total_successful_shots as f64 / total_shots as f64;
 
-        validate_probability(
-            pooled_return_probability,
-        )?;
+        validate_probability(pooled_return_probability)?;
 
-        let pooled_interval = wilson_interval(
-            total_successful_shots,
-            total_shots,
-            config.confidence_level,
-        )?;
+        let pooled_interval =
+            wilson_interval(total_successful_shots, total_shots, config.confidence_level)?;
 
         let decay_fit = if config.fit_decay {
             fit_depth_decay(&case_results).ok()
@@ -1328,11 +1223,7 @@ impl MirrorBenchmarkProtocol {
         case: &MirrorBenchmarkCase,
         observation: &MirrorExecutionObservation,
     ) -> Result<MirrorCaseResult, MirrorBenchmarkError> {
-        validate_observation(
-            config,
-            case,
-            observation,
-        )?;
+        validate_observation(config, case, observation)?;
 
         analyze_case(config, case, observation)
     }
@@ -1342,14 +1233,10 @@ impl MirrorBenchmarkProtocol {
 // Validation
 // =============================================================================
 
-fn validate_case_id(
-    case_id: &str,
-) -> Result<(), MirrorBenchmarkError> {
+fn validate_case_id(case_id: &str) -> Result<(), MirrorBenchmarkError> {
     if case_id.is_empty()
         || case_id.len() > 256
-        || case_id.chars().any(|character| {
-            character.is_control()
-        })
+        || case_id.chars().any(|character| character.is_control())
     {
         return Err(MirrorBenchmarkError::InvalidCaseId {
             case_id: case_id.to_owned(),
@@ -1359,16 +1246,11 @@ fn validate_case_id(
     Ok(())
 }
 
-fn validate_case(
-    case: &MirrorBenchmarkCase,
-) -> Result<(), MirrorBenchmarkError> {
+fn validate_case(case: &MirrorBenchmarkCase) -> Result<(), MirrorBenchmarkError> {
     validate_case_id(&case.case_id)?;
     validate_circuit(&case.circuit)?;
 
-    validate_bitstring(
-        &case.expected_output,
-        case.circuit.qubit_count(),
-    )?;
+    validate_bitstring(&case.expected_output, case.circuit.qubit_count())?;
 
     if case.benchmark_depth != case.circuit.forward_depth() {
         return Err(MirrorBenchmarkError::InvalidConfiguration {
@@ -1385,9 +1267,7 @@ fn validate_case(
     Ok(())
 }
 
-fn validate_circuit(
-    circuit: &MirrorCircuit,
-) -> Result<(), MirrorBenchmarkError> {
+fn validate_circuit(circuit: &MirrorCircuit) -> Result<(), MirrorBenchmarkError> {
     if circuit.qubit_count() == 0 {
         return Err(MirrorBenchmarkError::InvalidCircuit {
             reason: "circuit must contain at least one qubit".to_owned(),
@@ -1406,44 +1286,32 @@ fn validate_circuit(
 
     if circuit.forward_depth() == 0 {
         return Err(MirrorBenchmarkError::InvalidCircuit {
-            reason:
-                "mirror benchmark requires at least one forward layer"
-                    .to_owned(),
+            reason: "mirror benchmark requires at least one forward layer".to_owned(),
         });
     }
 
     if circuit.total_depth() != circuit.forward_depth() * 2 {
         return Err(MirrorBenchmarkError::InvalidCircuit {
-            reason:
-                "mirror circuit total depth is inconsistent with its forward depth"
-                    .to_owned(),
+            reason: "mirror circuit total depth is inconsistent with its forward depth".to_owned(),
         });
     }
 
-    if circuit.forward_operation_count()
-        != circuit.inverse_operation_count()
-    {
+    if circuit.forward_operation_count() != circuit.inverse_operation_count() {
         return Err(MirrorBenchmarkError::InvalidCircuit {
-            reason:
-                "forward and inverse operation counts differ".to_owned(),
+            reason: "forward and inverse operation counts differ".to_owned(),
         });
     }
 
-    if circuit.total_operation_count()
-        != circuit.forward_operation_count() * 2
-    {
+    if circuit.total_operation_count() != circuit.forward_operation_count() * 2 {
         return Err(MirrorBenchmarkError::InvalidCircuit {
-            reason:
-                "total operation count is inconsistent".to_owned(),
+            reason: "total operation count is inconsistent".to_owned(),
         });
     }
 
     circuit
         .validate_exact_inverse()
-        .map_err(|error| {
-            MirrorBenchmarkError::InvalidCircuit {
-                reason: error.to_string(),
-            }
+        .map_err(|error| MirrorBenchmarkError::InvalidCircuit {
+            reason: error.to_string(),
         })?;
 
     Ok(())
@@ -1459,8 +1327,7 @@ fn validate_observation(
             field: "observation.case_id",
             reason: format!(
                 "expected {:?}, received {:?}",
-                case.case_id,
-                observation.case_id
+                case.case_id, observation.case_id
             ),
         });
     }
@@ -1476,8 +1343,7 @@ fn validate_observation(
             field: "observation.shots",
             reason: format!(
                 "received {} shots; maximum is {}",
-                observation.shots,
-                config.max_shots
+                observation.shots, config.max_shots
             ),
         });
     }
@@ -1493,42 +1359,30 @@ fn validate_observation(
     let mut observed_shots = 0u64;
 
     for (bitstring, count) in &observation.counts {
-        validate_bitstring(
-            bitstring,
-            case.circuit.qubit_count(),
-        )?;
+        validate_bitstring(bitstring, case.circuit.qubit_count())?;
 
-        observed_shots = observed_shots
-            .checked_add(*count)
-            .ok_or_else(|| {
-                MirrorBenchmarkError::CountOverflow {
-                    case_id: case.case_id.clone(),
-                }
-            })?;
+        observed_shots = observed_shots.checked_add(*count).ok_or_else(|| {
+            MirrorBenchmarkError::CountOverflow {
+                case_id: case.case_id.clone(),
+            }
+        })?;
     }
 
     if observed_shots != observation.shots {
-        return Err(
-            MirrorBenchmarkError::InconsistentShotCount {
-                case_id: case.case_id.clone(),
-                declared: observation.shots,
-                observed: observed_shots,
-            },
-        );
+        return Err(MirrorBenchmarkError::InconsistentShotCount {
+            case_id: case.case_id.clone(),
+            declared: observation.shots,
+            observed: observed_shots,
+        });
     }
 
     Ok(())
 }
 
-fn validate_bitstring(
-    bitstring: &str,
-    expected_width: usize,
-) -> Result<(), MirrorBenchmarkError> {
+fn validate_bitstring(bitstring: &str, expected_width: usize) -> Result<(), MirrorBenchmarkError> {
     if expected_width > DEFAULT_MAX_BITSTRING_LENGTH
         || bitstring.len() != expected_width
-        || bitstring
-            .bytes()
-            .any(|byte| byte != b'0' && byte != b'1')
+        || bitstring.bytes().any(|byte| byte != b'0' && byte != b'1')
     {
         return Err(MirrorBenchmarkError::InvalidBitstring {
             bitstring: bitstring.to_owned(),
@@ -1539,33 +1393,20 @@ fn validate_bitstring(
     Ok(())
 }
 
-fn validate_confidence_level(
-    level: f64,
-) -> Result<(), MirrorBenchmarkError> {
-    if !level.is_finite()
-        || level <= 0.0
-        || level >= 1.0
-    {
-        return Err(
-            MirrorBenchmarkError::InvalidConfidenceLevel {
-                value: level,
-            },
-        );
+fn validate_confidence_level(level: f64) -> Result<(), MirrorBenchmarkError> {
+    if !level.is_finite() || level <= 0.0 || level >= 1.0 {
+        return Err(MirrorBenchmarkError::InvalidConfidenceLevel { value: level });
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    probability: f64,
-) -> Result<(), MirrorBenchmarkError> {
+fn validate_probability(probability: f64) -> Result<(), MirrorBenchmarkError> {
     if !probability.is_finite()
         || probability < -PROBABILITY_EPSILON
         || probability > 1.0 + PROBABILITY_EPSILON
     {
-        return Err(MirrorBenchmarkError::InvalidProbability {
-            value: probability,
-        });
+        return Err(MirrorBenchmarkError::InvalidProbability { value: probability });
     }
 
     Ok(())
@@ -1586,52 +1427,42 @@ fn analyze_case(
         .copied()
         .unwrap_or(0);
 
-    let return_probability =
-        successful_shots as f64 / observation.shots as f64;
+    let return_probability = successful_shots as f64 / observation.shots as f64;
 
     validate_probability(return_probability)?;
 
-    let return_probability_interval = wilson_interval(
-        successful_shots,
-        observation.shots,
-        config.confidence_level,
-    )?;
+    let return_probability_interval =
+        wilson_interval(successful_shots, observation.shots, config.confidence_level)?;
 
-    let hamming_metrics =
-        if config.calculate_hamming_metrics {
-            Some(calculate_hamming_metrics(
-                &case.expected_output,
-                &observation.counts,
-            )?)
-        } else {
-            None
-        };
+    let hamming_metrics = if config.calculate_hamming_metrics {
+        Some(calculate_hamming_metrics(
+            &case.expected_output,
+            &observation.counts,
+        )?)
+    } else {
+        None
+    };
 
-    let mean_hamming_distance =
-        hamming_metrics.map(|metrics| metrics.mean_distance);
+    let mean_hamming_distance = hamming_metrics.map(|metrics| metrics.mean_distance);
 
-    let normalized_hamming_distance =
-        hamming_metrics.map(|metrics| metrics.normalized_distance);
+    let normalized_hamming_distance = hamming_metrics.map(|metrics| metrics.normalized_distance);
 
-    let effective_polarization =
-        if config.calculate_polarization {
-            hamming_metrics.map(|metrics| metrics.polarization)
-        } else {
-            None
-        };
+    let effective_polarization = if config.calculate_polarization {
+        hamming_metrics.map(|metrics| metrics.polarization)
+    } else {
+        None
+    };
 
-    let passed =
-        config
-            .acceptance
-            .minimum_return_probability
-            .map(|threshold| {
-                if config.acceptance.require_confidence_lower_bound {
-                    return_probability_interval.lower
-                        >= threshold
-                } else {
-                    return_probability >= threshold
-                }
-            });
+    let passed = config
+        .acceptance
+        .minimum_return_probability
+        .map(|threshold| {
+            if config.acceptance.require_confidence_lower_bound {
+                return_probability_interval.lower >= threshold
+            } else {
+                return_probability >= threshold
+            }
+        });
 
     Ok(MirrorCaseResult {
         case_id: case.case_id.clone(),
@@ -1667,9 +1498,7 @@ fn calculate_hamming_metrics(
 
     if width == 0 {
         return Err(MirrorBenchmarkError::InvalidCircuit {
-            reason:
-                "cannot calculate Hamming metrics for a zero-width output"
-                    .to_owned(),
+            reason: "cannot calculate Hamming metrics for a zero-width output".to_owned(),
         });
     }
 
@@ -1677,34 +1506,25 @@ fn calculate_hamming_metrics(
     let mut weighted_distance = 0u128;
 
     for (observed, count) in counts {
-        let distance = hamming_distance(
-            expected,
-            observed,
-        )?;
+        let distance = hamming_distance(expected, observed)?;
 
-        total_shots = total_shots
-            .checked_add(*count)
-            .ok_or_else(|| {
-                MirrorBenchmarkError::CountOverflow {
+        total_shots =
+            total_shots
+                .checked_add(*count)
+                .ok_or_else(|| MirrorBenchmarkError::CountOverflow {
                     case_id: "<hamming-analysis>".to_owned(),
-                }
-            })?;
+                })?;
 
         weighted_distance = weighted_distance
             .checked_add(
                 (*count as u128)
                     .checked_mul(distance as u128)
-                    .ok_or_else(|| {
-                        MirrorBenchmarkError::CountOverflow {
-                            case_id:
-                                "<hamming-analysis>".to_owned(),
-                        }
+                    .ok_or_else(|| MirrorBenchmarkError::CountOverflow {
+                        case_id: "<hamming-analysis>".to_owned(),
                     })?,
             )
-            .ok_or_else(|| {
-                MirrorBenchmarkError::CountOverflow {
-                    case_id: "<hamming-analysis>".to_owned(),
-                }
+            .ok_or_else(|| MirrorBenchmarkError::CountOverflow {
+                case_id: "<hamming-analysis>".to_owned(),
             })?;
     }
 
@@ -1714,19 +1534,13 @@ fn calculate_hamming_metrics(
         });
     }
 
-    let mean_distance =
-        weighted_distance as f64 / total_shots as f64;
+    let mean_distance = weighted_distance as f64 / total_shots as f64;
 
-    let normalized_distance =
-        mean_distance / width as f64;
+    let normalized_distance = mean_distance / width as f64;
 
-    let polarization =
-        1.0 - 2.0 * normalized_distance;
+    let polarization = 1.0 - 2.0 * normalized_distance;
 
-    if !mean_distance.is_finite()
-        || !normalized_distance.is_finite()
-        || !polarization.is_finite()
-    {
+    if !mean_distance.is_finite() || !normalized_distance.is_finite() || !polarization.is_finite() {
         return Err(MirrorBenchmarkError::NonFiniteStatistic {
             statistic: "hamming_metrics",
         });
@@ -1739,10 +1553,7 @@ fn calculate_hamming_metrics(
     })
 }
 
-fn hamming_distance(
-    expected: &str,
-    observed: &str,
-) -> Result<usize, MirrorBenchmarkError> {
+fn hamming_distance(expected: &str, observed: &str) -> Result<usize, MirrorBenchmarkError> {
     if expected.len() != observed.len() {
         return Err(MirrorBenchmarkError::InvalidBitstring {
             bitstring: observed.to_owned(),
@@ -1769,46 +1580,29 @@ fn wilson_interval(
     if samples == 0 || successes > samples {
         return Err(MirrorBenchmarkError::InvalidConfiguration {
             field: "binomial_counts",
-            reason: format!(
-                "successes={successes} and samples={samples} are inconsistent"
-            ),
+            reason: format!("successes={successes} and samples={samples} are inconsistent"),
         });
     }
 
     validate_confidence_level(confidence_level)?;
 
-    let z = normal_quantile(
-        0.5 + confidence_level / 2.0,
-    )?;
+    let z = normal_quantile(0.5 + confidence_level / 2.0)?;
 
     let n = samples as f64;
     let p = successes as f64 / n;
     let z2 = z * z;
 
-    let denominator =
-        1.0 + z2 / n;
+    let denominator = 1.0 + z2 / n;
 
-    let center =
-        (p + z2 / (2.0 * n)) / denominator;
+    let center = (p + z2 / (2.0 * n)) / denominator;
 
-    let half_width =
-        z
-            * ((p * (1.0 - p) / n
-                + z2 / (4.0 * n * n))
-                .sqrt())
-            / denominator;
+    let half_width = z * ((p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt()) / denominator;
 
-    let lower = clamp_unit_interval(
-        center - half_width,
-    );
+    let lower = clamp_unit_interval(center - half_width);
 
-    let upper = clamp_unit_interval(
-        center + half_width,
-    );
+    let upper = clamp_unit_interval(center + half_width);
 
-    if !lower.is_finite()
-        || !upper.is_finite()
-    {
+    if !lower.is_finite() || !upper.is_finite() {
         return Err(MirrorBenchmarkError::NonFiniteStatistic {
             statistic: "wilson_interval",
         });
@@ -1831,16 +1625,9 @@ fn wilson_interval(
 /// This implementation uses the Acklam rational approximation. It is
 /// deterministic, dependency-free, and sufficiently accurate for benchmark
 /// confidence intervals.
-fn normal_quantile(
-    probability: f64,
-) -> Result<f64, MirrorBenchmarkError> {
-    if !probability.is_finite()
-        || probability <= 0.0
-        || probability >= 1.0
-    {
-        return Err(MirrorBenchmarkError::InvalidProbability {
-            value: probability,
-        });
+fn normal_quantile(probability: f64) -> Result<f64, MirrorBenchmarkError> {
+    if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
+        return Err(MirrorBenchmarkError::InvalidProbability { value: probability });
     }
 
     // Coefficients from Peter J. Acklam's inverse-normal approximation.
@@ -1875,23 +1662,18 @@ fn normal_quantile(
     let result = if probability < P_LOW {
         let q = (-2.0 * probability.ln()).sqrt();
 
-        (((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q
-            + C6)
+        (((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
             / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
     } else if probability <= P_HIGH {
         let q = probability - 0.5;
         let r = q * q;
 
-        (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r
-            + A6)
-            * q
-            / (((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r
-                + 1.0)
+        (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r + A6) * q
+            / (((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r + 1.0)
     } else {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        -(((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q
-            + C6)
+        -(((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
             / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
     };
 
@@ -1921,19 +1703,12 @@ fn normal_quantile(
 ///
 /// This avoids introducing a heavyweight numerical optimizer merely for a
 /// protocol diagnostic.
-fn fit_depth_decay(
-    cases: &[MirrorCaseResult],
-) -> Result<MirrorDecayFit, MirrorBenchmarkError> {
+fn fit_depth_decay(cases: &[MirrorCaseResult]) -> Result<MirrorDecayFit, MirrorBenchmarkError> {
     let mut points = cases
         .iter()
         .filter_map(|case| {
             case.effective_polarization
-                .map(|polarization| {
-                    (
-                        case.benchmark_depth as f64,
-                        polarization,
-                    )
-                })
+                .map(|polarization| (case.benchmark_depth as f64, polarization))
         })
         .collect::<Vec<_>>();
 
@@ -1943,25 +1718,19 @@ fn fit_depth_decay(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
-    points.dedup_by(|left, right| {
-        (left.0 - right.0).abs() <= DECAY_EPSILON
-    });
+    points.dedup_by(|left, right| (left.0 - right.0).abs() <= DECAY_EPSILON);
 
     if points.len() < MIN_DECAY_POINTS {
-        return Err(
-            MirrorBenchmarkError::InsufficientDecayData {
-                points: points.len(),
-            },
-        );
+        return Err(MirrorBenchmarkError::InsufficientDecayData {
+            points: points.len(),
+        });
     }
 
     for (_, y) in &points {
         if !y.is_finite() {
-            return Err(
-                MirrorBenchmarkError::NonFiniteStatistic {
-                    statistic: "effective_polarization",
-                },
-            );
+            return Err(MirrorBenchmarkError::NonFiniteStatistic {
+                statistic: "effective_polarization",
+            });
         }
     }
 
@@ -1983,28 +1752,16 @@ fn fit_depth_decay(
         let p1 = lower + span / 3.0;
         let p2 = upper - span / 3.0;
 
-        let candidate1 =
-            fit_linear_amplitude_offset(&points, p1)?;
+        let candidate1 = fit_linear_amplitude_offset(&points, p1)?;
 
-        let candidate2 =
-            fit_linear_amplitude_offset(&points, p2)?;
+        let candidate2 = fit_linear_amplitude_offset(&points, p2)?;
 
         if candidate1.0 <= candidate2.0 {
             upper = p2;
-            best = Some((
-                candidate1.0,
-                p1,
-                candidate1.1,
-                candidate1.2,
-            ));
+            best = Some((candidate1.0, p1, candidate1.1, candidate1.2));
         } else {
             lower = p1;
-            best = Some((
-                candidate2.0,
-                p2,
-                candidate2.1,
-                candidate2.2,
-            ));
+            best = Some((candidate2.0, p2, candidate2.1, candidate2.2));
         }
 
         if iteration + 1 == MAX_FIT_ITERATIONS {
@@ -2012,26 +1769,13 @@ fn fit_depth_decay(
         }
     }
 
-    let (
-        sum_squared_residuals,
-        decay,
-        amplitude,
-        offset,
-    ) = best.ok_or_else(|| {
-        MirrorBenchmarkError::DecayFitFailure {
-            reason:
-                "bounded optimizer did not produce a candidate".to_owned(),
-        }
-    })?;
+    let (sum_squared_residuals, decay, amplitude, offset) =
+        best.ok_or_else(|| MirrorBenchmarkError::DecayFitFailure {
+            reason: "bounded optimizer did not produce a candidate".to_owned(),
+        })?;
 
     let diagnostics =
-        calculate_fit_diagnostics(
-            &points,
-            amplitude,
-            decay,
-            offset,
-            sum_squared_residuals,
-        )?;
+        calculate_fit_diagnostics(&points, amplitude, decay, offset, sum_squared_residuals)?;
 
     Ok(MirrorDecayFit {
         model: MIRROR_DECAY_MODEL,
@@ -2059,15 +1803,8 @@ fn fit_linear_amplitude_offset(
     points: &[(f64, f64)],
     p: f64,
 ) -> Result<(f64, f64, f64), MirrorBenchmarkError> {
-    if !p.is_finite()
-        || p < 0.0
-        || p > 1.0
-    {
-        return Err(
-            MirrorBenchmarkError::InvalidProbability {
-                value: p,
-            },
-        );
+    if !p.is_finite() || p < 0.0 || p > 1.0 {
+        return Err(MirrorBenchmarkError::InvalidProbability { value: p });
     }
 
     let mut sum_x = 0.0;
@@ -2075,23 +1812,15 @@ fn fit_linear_amplitude_offset(
     let mut sum_xx = 0.0;
     let mut sum_xy = 0.0;
 
-    let mut transformed = Vec::with_capacity(
-        points.len(),
-    );
+    let mut transformed = Vec::with_capacity(points.len());
 
     for &(depth, y) in points {
-        let x = if depth == 0.0 {
-            1.0
-        } else {
-            p.powf(depth)
-        };
+        let x = if depth == 0.0 { 1.0 } else { p.powf(depth) };
 
         if !x.is_finite() {
-            return Err(
-                MirrorBenchmarkError::NonFiniteStatistic {
-                    statistic: "decay_basis",
-                },
-            );
+            return Err(MirrorBenchmarkError::NonFiniteStatistic {
+                statistic: "decay_basis",
+            });
         }
 
         transformed.push((x, y));
@@ -2104,56 +1833,39 @@ fn fit_linear_amplitude_offset(
 
     let n = transformed.len() as f64;
 
-    let denominator =
-        n * sum_xx - sum_x * sum_x;
+    let denominator = n * sum_xx - sum_x * sum_x;
 
-    let (amplitude, offset) =
-        if denominator.abs() <= DECAY_EPSILON {
-            // Degenerate basis: use a constant model.
-            (
-                0.0,
-                sum_y / n,
-            )
-        } else {
-            let amplitude =
-                (n * sum_xy - sum_x * sum_y)
-                    / denominator;
+    let (amplitude, offset) = if denominator.abs() <= DECAY_EPSILON {
+        // Degenerate basis: use a constant model.
+        (0.0, sum_y / n)
+    } else {
+        let amplitude = (n * sum_xy - sum_x * sum_y) / denominator;
 
-            let offset =
-                (sum_y - amplitude * sum_x)
-                    / n;
+        let offset = (sum_y - amplitude * sum_x) / n;
 
-            (amplitude, offset)
-        };
+        (amplitude, offset)
+    };
 
-    if !amplitude.is_finite()
-        || !offset.is_finite()
-    {
-        return Err(
-            MirrorBenchmarkError::NonFiniteStatistic {
-                statistic: "decay_parameters",
-            },
-        );
+    if !amplitude.is_finite() || !offset.is_finite() {
+        return Err(MirrorBenchmarkError::NonFiniteStatistic {
+            statistic: "decay_parameters",
+        });
     }
 
     let mut sse = 0.0;
 
     for &(x, y) in &transformed {
-        let predicted =
-            amplitude * x + offset;
+        let predicted = amplitude * x + offset;
 
-        let residual =
-            y - predicted;
+        let residual = y - predicted;
 
         sse += residual * residual;
     }
 
     if !sse.is_finite() {
-        return Err(
-            MirrorBenchmarkError::NonFiniteStatistic {
-                statistic: "decay_sse",
-            },
-        );
+        return Err(MirrorBenchmarkError::NonFiniteStatistic {
+            statistic: "decay_sse",
+        });
     }
 
     Ok((sse, amplitude, offset))
@@ -2166,56 +1878,36 @@ fn calculate_fit_diagnostics(
     offset: f64,
     sse: f64,
 ) -> Result<DecayFitDiagnostics, MirrorBenchmarkError> {
-    let mean_y =
-        points
-            .iter()
-            .map(|(_, y)| *y)
-            .sum::<f64>()
-            / points.len() as f64;
+    let mean_y = points.iter().map(|(_, y)| *y).sum::<f64>() / points.len() as f64;
 
     let mut total_sum_squares = 0.0;
 
     for &(depth, y) in points {
-        let predicted =
-            amplitude * decay.powf(depth) + offset;
+        let predicted = amplitude * decay.powf(depth) + offset;
 
         if !predicted.is_finite() {
-            return Err(
-                MirrorBenchmarkError::NonFiniteStatistic {
-                    statistic: "decay_prediction",
-                },
-            );
+            return Err(MirrorBenchmarkError::NonFiniteStatistic {
+                statistic: "decay_prediction",
+            });
         }
 
-        let centered =
-            y - mean_y;
+        let centered = y - mean_y;
 
-        total_sum_squares +=
-            centered * centered;
+        total_sum_squares += centered * centered;
     }
 
-    let rmse =
-        (sse / points.len() as f64).sqrt();
+    let rmse = (sse / points.len() as f64).sqrt();
 
-    let r_squared =
-        if total_sum_squares <= DECAY_EPSILON {
-            None
-        } else {
-            Some(
-                1.0 - sse / total_sum_squares,
-            )
-        };
+    let r_squared = if total_sum_squares <= DECAY_EPSILON {
+        None
+    } else {
+        Some(1.0 - sse / total_sum_squares)
+    };
 
-    if !rmse.is_finite()
-        || r_squared
-            .map(|value| !value.is_finite())
-            .unwrap_or(false)
-    {
-        return Err(
-            MirrorBenchmarkError::NonFiniteStatistic {
-                statistic: "decay_diagnostics",
-            },
-        );
+    if !rmse.is_finite() || r_squared.map(|value| !value.is_finite()).unwrap_or(false) {
+        return Err(MirrorBenchmarkError::NonFiniteStatistic {
+            statistic: "decay_diagnostics",
+        });
     }
 
     Ok(DecayFitDiagnostics {
@@ -2232,9 +1924,7 @@ fn calculate_fit_diagnostics(
 // Utility
 // =============================================================================
 
-fn clamp_unit_interval(
-    value: f64,
-) -> f64 {
+fn clamp_unit_interval(value: f64) -> f64 {
     if value <= 0.0 {
         0.0
     } else if value >= 1.0 {
@@ -2252,28 +1942,19 @@ fn clamp_unit_interval(
 mod tests {
     use super::*;
     use crate::quantum::benchmarking::generators::clifford::CliffordPrimitive;
-    use crate::quantum::benchmarking::generators::mirror_circuits::{
-        MirrorLayer,
-        MirrorOperation,
-    };
+    use crate::quantum::benchmarking::generators::mirror_circuits::{MirrorLayer, MirrorOperation};
 
     fn simple_mirror() -> MirrorCircuit {
         let layer = MirrorLayer::from_operations(
-            vec![
-                MirrorOperation::SingleQubit {
-                    qubit: 0,
-                    primitive: CliffordPrimitive::H,
-                },
-            ],
+            vec![MirrorOperation::SingleQubit {
+                qubit: 0,
+                primitive: CliffordPrimitive::H,
+            }],
             1,
         )
         .expect("valid layer");
 
-        MirrorCircuit::from_forward_layers(
-            1,
-            vec![layer],
-        )
-        .expect("valid mirror circuit")
+        MirrorCircuit::from_forward_layers(1, vec![layer]).expect("valid mirror circuit")
     }
 
     fn counts(
@@ -2285,17 +1966,11 @@ mod tests {
         let mut result = BTreeMap::new();
 
         if successful > 0 {
-            result.insert(
-                expected.to_owned(),
-                successful,
-            );
+            result.insert(expected.to_owned(), successful);
         }
 
         if alternate_count > 0 {
-            result.insert(
-                alternate.to_owned(),
-                alternate_count,
-            );
+            result.insert(alternate.to_owned(), alternate_count);
         }
 
         result
@@ -2305,140 +1980,60 @@ mod tests {
     fn ideal_single_qubit_mirror_has_unit_return_probability() {
         let circuit = simple_mirror();
 
-        let case = MirrorBenchmarkCase::new(
-            "ideal",
-            circuit,
-        )
-        .expect("valid case");
+        let case = MirrorBenchmarkCase::new("ideal", circuit).expect("valid case");
 
         let observation =
-            MirrorExecutionObservation::new(
-                "ideal",
-                1_000,
-                counts(
-                    "0",
-                    1_000,
-                    "1",
-                    0,
-                ),
-            );
+            MirrorExecutionObservation::new("ideal", 1_000, counts("0", 1_000, "1", 0));
 
-        let result =
-            MirrorBenchmarkProtocol::new()
-                .analyze_case(
-                    &MirrorBenchmarkConfig::default(),
-                    &case,
-                    &observation,
-                )
-                .expect("analysis succeeds");
+        let result = MirrorBenchmarkProtocol::new()
+            .analyze_case(&MirrorBenchmarkConfig::default(), &case, &observation)
+            .expect("analysis succeeds");
 
-        assert_eq!(
-            result.successful_shots,
-            1_000
-        );
+        assert_eq!(result.successful_shots, 1_000);
 
-        assert_eq!(
-            result.return_probability,
-            1.0
-        );
+        assert_eq!(result.return_probability, 1.0);
 
-        assert_eq!(
-            result.mean_hamming_distance,
-            Some(0.0)
-        );
+        assert_eq!(result.mean_hamming_distance, Some(0.0));
 
-        assert_eq!(
-            result.effective_polarization,
-            Some(1.0)
-        );
+        assert_eq!(result.effective_polarization, Some(1.0));
     }
 
     #[test]
     fn hamming_distance_is_calculated_against_expected_state() {
         let circuit = simple_mirror();
 
-        let case =
-            MirrorBenchmarkCase::new(
-                "hamming",
-                circuit,
-            )
-            .expect("valid case");
+        let case = MirrorBenchmarkCase::new("hamming", circuit).expect("valid case");
 
-        let observation =
-            MirrorExecutionObservation::new(
-                "hamming",
-                100,
-                counts(
-                    "0",
-                    75,
-                    "1",
-                    25,
-                ),
-            );
+        let observation = MirrorExecutionObservation::new("hamming", 100, counts("0", 75, "1", 25));
 
-        let result =
-            MirrorBenchmarkProtocol::new()
-                .analyze_case(
-                    &MirrorBenchmarkConfig::default(),
-                    &case,
-                    &observation,
-                )
-                .expect("analysis succeeds");
+        let result = MirrorBenchmarkProtocol::new()
+            .analyze_case(&MirrorBenchmarkConfig::default(), &case, &observation)
+            .expect("analysis succeeds");
 
-        assert_eq!(
-            result.successful_shots,
-            75
-        );
+        assert_eq!(result.successful_shots, 75);
 
-        assert!(
-            (result.return_probability - 0.75).abs()
-                < 1.0e-12
-        );
+        assert!((result.return_probability - 0.75).abs() < 1.0e-12);
 
-        assert!(
-            (result.mean_hamming_distance.unwrap() - 0.25).abs()
-                < 1.0e-12
-        );
+        assert!((result.mean_hamming_distance.unwrap() - 0.25).abs() < 1.0e-12);
 
-        assert!(
-            (result.effective_polarization.unwrap() - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((result.effective_polarization.unwrap() - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn invalid_bitstring_is_rejected() {
         let circuit = simple_mirror();
 
-        let case =
-            MirrorBenchmarkCase::new(
-                "invalid",
-                circuit,
-            )
-            .expect("valid case");
+        let case = MirrorBenchmarkCase::new("invalid", circuit).expect("valid case");
 
         let mut result = BTreeMap::new();
 
-        result.insert(
-            "00".to_owned(),
-            10,
-        );
+        result.insert("00".to_owned(), 10);
 
-        let observation =
-            MirrorExecutionObservation::new(
-                "invalid",
-                10,
-                result,
-            );
+        let observation = MirrorExecutionObservation::new("invalid", 10, result);
 
-        let error =
-            MirrorBenchmarkProtocol::new()
-                .analyze_case(
-                    &MirrorBenchmarkConfig::default(),
-                    &case,
-                    &observation,
-                )
-                .expect_err("invalid bitstring must fail");
+        let error = MirrorBenchmarkProtocol::new()
+            .analyze_case(&MirrorBenchmarkConfig::default(), &case, &observation)
+            .expect_err("invalid bitstring must fail");
 
         assert!(matches!(
             error,
@@ -2450,33 +2045,13 @@ mod tests {
     fn inconsistent_shot_count_is_rejected() {
         let circuit = simple_mirror();
 
-        let case =
-            MirrorBenchmarkCase::new(
-                "shots",
-                circuit,
-            )
-            .expect("valid case");
+        let case = MirrorBenchmarkCase::new("shots", circuit).expect("valid case");
 
-        let observation =
-            MirrorExecutionObservation::new(
-                "shots",
-                100,
-                counts(
-                    "0",
-                    50,
-                    "1",
-                    25,
-                ),
-            );
+        let observation = MirrorExecutionObservation::new("shots", 100, counts("0", 50, "1", 25));
 
-        let error =
-            MirrorBenchmarkProtocol::new()
-                .analyze_case(
-                    &MirrorBenchmarkConfig::default(),
-                    &case,
-                    &observation,
-                )
-                .expect_err("shot mismatch must fail");
+        let error = MirrorBenchmarkProtocol::new()
+            .analyze_case(&MirrorBenchmarkConfig::default(), &case, &observation)
+            .expect_err("shot mismatch must fail");
 
         assert!(matches!(
             error,
@@ -2488,259 +2063,115 @@ mod tests {
     fn confidence_lower_bound_acceptance_is_conservative() {
         let circuit = simple_mirror();
 
-        let case =
-            MirrorBenchmarkCase::new(
-                "threshold",
-                circuit,
-            )
-            .expect("valid case");
+        let case = MirrorBenchmarkCase::new("threshold", circuit).expect("valid case");
 
-        let mut config =
-            MirrorBenchmarkConfig::default();
+        let mut config = MirrorBenchmarkConfig::default();
 
         config.acceptance =
-            AcceptancePolicy::confidence_lower_bound(
-                0.90,
-            )
-            .expect("valid threshold");
+            AcceptancePolicy::confidence_lower_bound(0.90).expect("valid threshold");
 
         let observation =
-            MirrorExecutionObservation::new(
-                "threshold",
-                100,
-                counts(
-                    "0",
-                    92,
-                    "1",
-                    8,
-                ),
-            );
+            MirrorExecutionObservation::new("threshold", 100, counts("0", 92, "1", 8));
 
-        let result =
-            MirrorBenchmarkProtocol::new()
-                .analyze_case(
-                    &config,
-                    &case,
-                    &observation,
-                )
-                .expect("analysis succeeds");
+        let result = MirrorBenchmarkProtocol::new()
+            .analyze_case(&config, &case, &observation)
+            .expect("analysis succeeds");
 
-        assert_eq!(
-            result.passed,
-            Some(false)
-        );
+        assert_eq!(result.passed, Some(false));
     }
 
     #[test]
     fn wilson_interval_is_inside_unit_interval() {
-        let interval =
-            wilson_interval(
-                50,
-                100,
-                0.95,
-            )
-            .expect("valid interval");
+        let interval = wilson_interval(50, 100, 0.95).expect("valid interval");
 
-        assert!(
-            interval.lower >= 0.0
-        );
+        assert!(interval.lower >= 0.0);
 
-        assert!(
-            interval.upper <= 1.0
-        );
+        assert!(interval.upper <= 1.0);
 
-        assert!(
-            interval.lower <= interval.upper
-        );
+        assert!(interval.lower <= interval.upper);
     }
 
     #[test]
     fn all_successes_have_valid_wilson_interval() {
-        let interval =
-            wilson_interval(
-                1_000,
-                1_000,
-                0.95,
-            )
-            .expect("valid interval");
+        let interval = wilson_interval(1_000, 1_000, 0.95).expect("valid interval");
 
-        assert_eq!(
-            interval.upper,
-            1.0
-        );
+        assert_eq!(interval.upper, 1.0);
 
-        assert!(
-            interval.lower >= 0.99
-        );
+        assert!(interval.lower >= 0.99);
     }
 
     #[test]
     fn no_successes_have_valid_wilson_interval() {
-        let interval =
-            wilson_interval(
-                0,
-                1_000,
-                0.95,
-            )
-            .expect("valid interval");
+        let interval = wilson_interval(0, 1_000, 0.95).expect("valid interval");
 
-        assert_eq!(
-            interval.lower,
-            0.0
-        );
+        assert_eq!(interval.lower, 0.0);
 
-        assert!(
-            interval.upper <= 0.01
-        );
+        assert!(interval.upper <= 0.01);
     }
 
     #[test]
     fn depth_fit_is_available_for_multiple_depths() {
         let circuit_1 = simple_mirror();
 
-        let layer_2 =
-            MirrorLayer::from_operations(
-                vec![
-                    MirrorOperation::SingleQubit {
-                        qubit: 0,
-                        primitive:
-                            CliffordPrimitive::S,
-                    },
-                ],
-                1,
-            )
-            .expect("valid layer");
+        let layer_2 = MirrorLayer::from_operations(
+            vec![MirrorOperation::SingleQubit {
+                qubit: 0,
+                primitive: CliffordPrimitive::S,
+            }],
+            1,
+        )
+        .expect("valid layer");
 
-        let circuit_2 =
-            MirrorCircuit::from_forward_layers(
-                1,
-                vec![
-                    layer_2.clone(),
-                    layer_2,
-                ],
-            )
+        let circuit_2 = MirrorCircuit::from_forward_layers(1, vec![layer_2.clone(), layer_2])
             .expect("valid circuit");
 
-        let case_1 =
-            MirrorBenchmarkCase::new(
-                "depth-1",
-                circuit_1,
-            )
-            .expect("valid case");
+        let case_1 = MirrorBenchmarkCase::new("depth-1", circuit_1).expect("valid case");
 
-        let case_2 =
-            MirrorBenchmarkCase::new(
-                "depth-2",
-                circuit_2,
-            )
-            .expect("valid case");
+        let case_2 = MirrorBenchmarkCase::new("depth-2", circuit_2).expect("valid case");
 
         // Third point: three forward layers.
-        let layer_3 =
-            MirrorLayer::from_operations(
-                vec![
-                    MirrorOperation::SingleQubit {
-                        qubit: 0,
-                        primitive:
-                            CliffordPrimitive::H,
-                    },
-                ],
-                1,
-            )
-            .expect("valid layer");
+        let layer_3 = MirrorLayer::from_operations(
+            vec![MirrorOperation::SingleQubit {
+                qubit: 0,
+                primitive: CliffordPrimitive::H,
+            }],
+            1,
+        )
+        .expect("valid layer");
 
         let circuit_3 =
-            MirrorCircuit::from_forward_layers(
-                1,
-                vec![
-                    layer_3.clone(),
-                    layer_3.clone(),
-                    layer_3,
-                ],
+            MirrorCircuit::from_forward_layers(1, vec![layer_3.clone(), layer_3.clone(), layer_3])
+                .expect("valid circuit");
+
+        let case_3 = MirrorBenchmarkCase::new("depth-3", circuit_3).expect("valid case");
+
+        let observations = vec![
+            MirrorExecutionObservation::new("depth-1", 1_000, counts("0", 950, "1", 50)),
+            MirrorExecutionObservation::new("depth-2", 1_000, counts("0", 900, "1", 100)),
+            MirrorExecutionObservation::new("depth-3", 1_000, counts("0", 850, "1", 150)),
+        ];
+
+        let result = MirrorBenchmarkProtocol::new()
+            .analyze(
+                &MirrorBenchmarkConfig::default(),
+                &[case_1, case_2, case_3],
+                &observations,
             )
-            .expect("valid circuit");
+            .expect("analysis succeeds");
 
-        let case_3 =
-            MirrorBenchmarkCase::new(
-                "depth-3",
-                circuit_3,
-            )
-            .expect("valid case");
+        assert!(result.decay_fit.is_some());
 
-        let observations =
-            vec![
-                MirrorExecutionObservation::new(
-                    "depth-1",
-                    1_000,
-                    counts(
-                        "0",
-                        950,
-                        "1",
-                        50,
-                    ),
-                ),
-                MirrorExecutionObservation::new(
-                    "depth-2",
-                    1_000,
-                    counts(
-                        "0",
-                        900,
-                        "1",
-                        100,
-                    ),
-                ),
-                MirrorExecutionObservation::new(
-                    "depth-3",
-                    1_000,
-                    counts(
-                        "0",
-                        850,
-                        "1",
-                        150,
-                    ),
-                ),
-            ];
+        let fit = result.decay_fit.unwrap();
 
-        let result =
-            MirrorBenchmarkProtocol::new()
-                .analyze(
-                    &MirrorBenchmarkConfig::default(),
-                    &[
-                        case_1,
-                        case_2,
-                        case_3,
-                    ],
-                    &observations,
-                )
-                .expect("analysis succeeds");
+        assert!(fit.decay >= 0.0 && fit.decay <= 1.0);
 
-        assert!(
-            result.decay_fit.is_some()
-        );
-
-        let fit =
-            result.decay_fit.unwrap();
-
-        assert!(
-            fit.decay >= 0.0
-                && fit.decay <= 1.0
-        );
-
-        assert!(
-            fit.diagnostics.converged
-        );
+        assert!(fit.diagnostics.converged);
     }
 
     #[test]
     fn protocol_does_not_claim_mrb() {
-        assert_eq!(
-            MIRROR_BENCHMARK_KIND,
-            "generic_mirror_circuit"
-        );
+        assert_eq!(MIRROR_BENCHMARK_KIND, "generic_mirror_circuit");
 
-        assert_ne!(
-            MIRROR_BENCHMARK_ID,
-            "mirror_randomized_benchmarking"
-        );
+        assert_ne!(MIRROR_BENCHMARK_ID, "mirror_randomized_benchmarking");
     }
 }

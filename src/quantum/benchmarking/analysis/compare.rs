@@ -287,13 +287,13 @@
 //! Example
 //! -----------------------------------------------------------------------------
 //!
-//! ```rust
-//! use crate::quantum::benchmarking::analysis::compare::{
+//! ```text
+//! use zamani_compiler::quantum::benchmarking::analysis::compare::{
 //!     compare_metrics,
 //!     ComparisonConclusion,
 //!     ComparisonPolicy,
 //! };
-//! use crate::quantum::benchmarking::core::metric::{
+//! use zamani_compiler::quantum::benchmarking::core::metric::{
 //!     Metric,
 //!     MetricKind,
 //!     MetricUnit,
@@ -327,12 +327,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::benchmarking::core::metric::{
-    Metric,
-    MetricDirection,
-    MetricKind,
-    MetricUnit,
-};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricDirection, MetricKind, MetricUnit};
 
 // =============================================================================
 // Public constants
@@ -383,6 +378,10 @@ pub const DEFAULT_MAX_METRICS_PER_SET: usize = 100_000;
 /// can construct a policy appropriate to its comparison requirements without
 /// changing this module.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ComparisonPolicy {
     /// Absolute tolerance used when determining effective equality.
     pub absolute_tolerance: f64,
@@ -429,16 +428,14 @@ impl Default for ComparisonPolicy {
 
 impl ComparisonPolicy {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricComparisonError`] in these cases: the comparison policy contains an invalid value; the maximum metric-set size was zero; or when `validate_tolerance` fails.
     pub fn validate(&self) -> Result<(), MetricComparisonError> {
-        validate_tolerance(
-            self.absolute_tolerance,
-            "absolute_tolerance",
-        )?;
+        validate_tolerance(self.absolute_tolerance, "absolute_tolerance")?;
 
-        validate_tolerance(
-            self.relative_tolerance,
-            "relative_tolerance",
-        )?;
+        validate_tolerance(self.relative_tolerance, "relative_tolerance")?;
 
         if self.uncertainty_separation_threshold.is_nan()
             || self.uncertainty_separation_threshold.is_infinite()
@@ -554,17 +551,12 @@ pub enum MetricComparisonError {
 }
 
 impl fmt::Display for MetricComparisonError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPolicy { field, value } => {
                 write!(
                     formatter,
-                    "invalid comparison policy field `{}` with value {}",
-                    field,
-                    value
+                    "invalid comparison policy field `{field}` with value {value}"
                 )
             }
 
@@ -578,18 +570,14 @@ impl fmt::Display for MetricComparisonError {
             Self::NonFiniteMetricValue { metric, value } => {
                 write!(
                     formatter,
-                    "metric `{}` contains non-finite value {}",
-                    metric,
-                    value
+                    "metric `{metric}` contains non-finite value {value}"
                 )
             }
 
             Self::NonFiniteUncertainty { metric, value } => {
                 write!(
                     formatter,
-                    "metric `{}` contains non-finite uncertainty {}",
-                    metric,
-                    value
+                    "metric `{metric}` contains non-finite uncertainty {value}"
                 )
             }
 
@@ -599,9 +587,7 @@ impl fmt::Display for MetricComparisonError {
             } => {
                 write!(
                     formatter,
-                    "metric kind mismatch: baseline `{}` versus candidate `{}`",
-                    baseline,
-                    candidate
+                    "metric kind mismatch: baseline `{baseline}` versus candidate `{candidate}`"
                 )
             }
 
@@ -611,9 +597,7 @@ impl fmt::Display for MetricComparisonError {
             } => {
                 write!(
                     formatter,
-                    "metric unit mismatch: baseline `{}` versus candidate `{}`",
-                    baseline,
-                    candidate
+                    "metric unit mismatch: baseline `{baseline}` versus candidate `{candidate}`"
                 )
             }
 
@@ -623,44 +607,30 @@ impl fmt::Display for MetricComparisonError {
             } => {
                 write!(
                     formatter,
-                    "metric direction mismatch: baseline `{:?}` versus candidate `{:?}`",
-                    baseline,
-                    candidate
+                    "metric direction mismatch: baseline `{baseline:?}` versus candidate `{candidate:?}`"
                 )
             }
 
             Self::MetricSetTooLarge { count, maximum } => {
                 write!(
                     formatter,
-                    "metric set contains {} metrics, exceeding the maximum of {}",
-                    count,
-                    maximum
+                    "metric set contains {count} metrics, exceeding the maximum of {maximum}"
                 )
             }
 
             Self::DuplicateMetricIdentity { identity } => {
                 write!(
                     formatter,
-                    "metric set contains duplicate metric identity `{}`",
-                    identity
+                    "metric set contains duplicate metric identity `{identity}`"
                 )
             }
 
             Self::MissingMetric { identity } => {
-                write!(
-                    formatter,
-                    "required metric `{}` was not found",
-                    identity
-                )
+                write!(formatter, "required metric `{identity}` was not found")
             }
 
             Self::InvalidMetric { identity, reason } => {
-                write!(
-                    formatter,
-                    "metric `{}` is invalid: {}",
-                    identity,
-                    reason
-                )
+                write!(formatter, "metric `{identity}` is invalid: {reason}")
             }
         }
     }
@@ -695,6 +665,7 @@ pub enum ComparisonConclusion {
 
 impl ComparisonConclusion {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Improvement => "improvement",
@@ -708,21 +679,20 @@ impl ComparisonConclusion {
     }
 
     /// Returns whether the conclusion identifies a performance improvement.
+    #[must_use]
     pub const fn is_improvement(self) -> bool {
         matches!(self, Self::Improvement)
     }
 
     /// Returns whether the conclusion identifies a performance regression.
+    #[must_use]
     pub const fn is_regression(self) -> bool {
         matches!(self, Self::Regression)
     }
 }
 
 impl fmt::Display for ComparisonConclusion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.id())
     }
 }
@@ -752,27 +722,27 @@ pub enum RelativeChange {
 
 impl RelativeChange {
     /// Returns the finite fraction if one exists.
+    #[must_use]
     pub const fn fraction(self) -> Option<f64> {
         match self {
             Self::Defined { fraction } => Some(fraction),
-            Self::BothZero
-            | Self::UndefinedFromZeroBaseline => None,
+            Self::BothZero | Self::UndefinedFromZeroBaseline => None,
         }
     }
 
     /// Returns the percentage change when defined.
+    #[must_use]
     pub fn percent(self) -> Option<f64> {
         self.fraction().map(|value| value * 100.0)
     }
 
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Defined { .. } => "defined",
             Self::BothZero => "both_zero",
-            Self::UndefinedFromZeroBaseline => {
-                "undefined_from_zero_baseline"
-            }
+            Self::UndefinedFromZeroBaseline => "undefined_from_zero_baseline",
         }
     }
 }
@@ -805,6 +775,7 @@ pub enum ConfidenceRelationship {
 
 impl ConfidenceRelationship {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Unavailable => "unavailable",
@@ -817,13 +788,9 @@ impl ConfidenceRelationship {
     }
 
     /// Returns whether both intervals were supplied.
+    #[must_use]
     pub const fn has_both(self) -> bool {
-        matches!(
-            self,
-            Self::Disjoint
-                | Self::Overlapping
-                | Self::Touching
-        )
+        matches!(self, Self::Disjoint | Self::Overlapping | Self::Touching)
     }
 }
 
@@ -857,6 +824,7 @@ pub struct UncertaintySeparation {
 
 impl UncertaintySeparation {
     /// Creates an uncertainty-separation diagnostic.
+    #[must_use]
     pub fn new(
         absolute_difference: f64,
         baseline_uncertainty: f64,
@@ -871,23 +839,16 @@ impl UncertaintySeparation {
             return None;
         }
 
-        if baseline_uncertainty < 0.0
-            || candidate_uncertainty < 0.0
-            || threshold < 0.0
-        {
+        if baseline_uncertainty < 0.0 || candidate_uncertainty < 0.0 || threshold < 0.0 {
             return None;
         }
 
-        let combined_variance = baseline_uncertainty
-            .mul_add(
-                baseline_uncertainty,
-                candidate_uncertainty
-                    * candidate_uncertainty,
-            );
+        let combined_variance = baseline_uncertainty.mul_add(
+            baseline_uncertainty,
+            candidate_uncertainty * candidate_uncertainty,
+        );
 
-        if !combined_variance.is_finite()
-            || combined_variance < 0.0
-        {
+        if !combined_variance.is_finite() || combined_variance < 0.0 {
             return None;
         }
 
@@ -945,30 +906,21 @@ pub struct MetricIdentity {
 
 impl MetricIdentity {
     /// Creates a metric identity.
-    pub fn new(
-        kind: MetricKind,
-        unit: MetricUnit,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(kind: MetricKind, unit: MetricUnit) -> Self {
         Self { kind, unit }
     }
 
     /// Returns a stable human/machine-readable identity.
+    #[must_use]
     pub fn id(&self) -> String {
         format!("{}:{}", self.kind.id(), self.unit.id())
     }
 }
 
 impl fmt::Display for MetricIdentity {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.kind.id(),
-            self.unit.id()
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.kind.id(), self.unit.id())
     }
 }
 
@@ -1051,37 +1003,44 @@ pub struct MetricComparison {
 
 impl MetricComparison {
     /// Returns the signed percentage change when defined.
+    #[must_use]
     pub fn percent_change(&self) -> Option<f64> {
         self.relative_change.percent()
     }
 
     /// Returns whether the candidate is numerically larger than the baseline.
+    #[must_use]
     pub const fn candidate_is_numerically_larger(&self) -> bool {
         self.absolute_difference > 0.0
     }
 
     /// Returns whether the candidate is numerically smaller than the baseline.
+    #[must_use]
     pub const fn candidate_is_numerically_smaller(&self) -> bool {
         self.absolute_difference < 0.0
     }
 
     /// Returns whether the comparison produced a performance improvement.
+    #[must_use]
     pub const fn is_improvement(&self) -> bool {
         self.conclusion.is_improvement()
     }
 
     /// Returns whether the comparison produced a performance regression.
+    #[must_use]
     pub const fn is_regression(&self) -> bool {
         self.conclusion.is_regression()
     }
 
     /// Returns whether the comparison has both confidence intervals.
+    #[must_use]
     pub const fn has_confidence_intervals(&self) -> bool {
         self.confidence_relationship.has_both()
     }
 
     /// Returns whether a stronger statistical conclusion should be delegated
     /// to `statistics::hypothesis`.
+    #[must_use]
     pub const fn requires_hypothesis_testing(&self) -> bool {
         !self.within_tolerance
             && self.confidence_relationship.has_both()
@@ -1127,7 +1086,8 @@ pub struct MetricSetComparison {
 
 impl MetricSetComparison {
     /// Returns whether every shared metric improved.
-    pub fn all_improved(&self) -> bool {
+    #[must_use]
+    pub const fn all_improved(&self) -> bool {
         !self.comparisons.is_empty()
             && self.regression_count == 0
             && self.neutral_count == 0
@@ -1136,14 +1096,15 @@ impl MetricSetComparison {
     }
 
     /// Returns whether at least one regression exists.
+    #[must_use]
     pub const fn has_regression(&self) -> bool {
         self.regression_count > 0
     }
 
     /// Returns whether the two sets contain exactly the same metric identities.
-    pub fn have_same_metric_identities(&self) -> bool {
-        self.baseline_only.is_empty()
-            && self.candidate_only.is_empty()
+    #[must_use]
+    pub const fn have_same_metric_identities(&self) -> bool {
+        self.baseline_only.is_empty() && self.candidate_only.is_empty()
     }
 }
 
@@ -1157,6 +1118,14 @@ impl MetricSetComparison {
 /// evaluated.
 ///
 /// The function does not mutate either metric.
+///
+/// # Errors
+///
+/// Returns a [`MetricComparisonError`] in these cases: metric kinds do not match; metric units do not match; metric optimization directions do not match; a metric contains a non-finite value; or when `validate` or `validate_metric` fails.
+#[allow(
+    clippy::branches_sharing_code,
+    reason = "the branches mirror each other for clarity"
+)]
 pub fn compare_metrics(
     baseline: &Metric,
     candidate: &Metric,
@@ -1167,47 +1136,29 @@ pub fn compare_metrics(
     validate_metric(baseline)?;
     validate_metric(candidate)?;
 
-    let baseline_identity = MetricIdentity::new(
-        baseline.kind.clone(),
-        baseline.unit.clone(),
-    );
+    let baseline_identity = MetricIdentity::new(baseline.kind.clone(), baseline.unit.clone());
 
-    let candidate_identity = MetricIdentity::new(
-        candidate.kind.clone(),
-        candidate.unit.clone(),
-    );
+    let candidate_identity = MetricIdentity::new(candidate.kind.clone(), candidate.unit.clone());
 
-    if policy.require_same_kind
-        && baseline.kind != candidate.kind
-    {
-        return Err(
-            MetricComparisonError::MetricKindMismatch {
-                baseline: baseline.kind.id(),
-                candidate: candidate.kind.id(),
-            },
-        );
+    if policy.require_same_kind && baseline.kind != candidate.kind {
+        return Err(MetricComparisonError::MetricKindMismatch {
+            baseline: baseline.kind.id(),
+            candidate: candidate.kind.id(),
+        });
     }
 
-    if policy.require_same_unit
-        && baseline.unit != candidate.unit
-    {
-        return Err(
-            MetricComparisonError::MetricUnitMismatch {
-                baseline: baseline.unit.id(),
-                candidate: candidate.unit.id(),
-            },
-        );
+    if policy.require_same_unit && baseline.unit != candidate.unit {
+        return Err(MetricComparisonError::MetricUnitMismatch {
+            baseline: baseline.unit.id(),
+            candidate: candidate.unit.id(),
+        });
     }
 
-    if policy.require_same_direction
-        && baseline.direction != candidate.direction
-    {
-        return Err(
-            MetricComparisonError::MetricDirectionMismatch {
-                baseline: baseline.direction,
-                candidate: candidate.direction,
-            },
-        );
+    if policy.require_same_direction && baseline.direction != candidate.direction {
+        return Err(MetricComparisonError::MetricDirectionMismatch {
+            baseline: baseline.direction,
+            candidate: candidate.direction,
+        });
     }
 
     let identity = if baseline_identity == candidate_identity {
@@ -1222,16 +1173,13 @@ pub fn compare_metrics(
     let baseline_value = baseline.value.get();
     let candidate_value = candidate.value.get();
 
-    let absolute_difference =
-        candidate_value - baseline_value;
+    let absolute_difference = candidate_value - baseline_value;
 
     if !absolute_difference.is_finite() {
-        return Err(
-            MetricComparisonError::NonFiniteMetricValue {
-                metric: identity.id(),
-                value: absolute_difference,
-            },
-        );
+        return Err(MetricComparisonError::NonFiniteMetricValue {
+            metric: identity.id(),
+            value: absolute_difference,
+        });
     }
 
     let within_tolerance = effectively_equal(
@@ -1241,51 +1189,32 @@ pub fn compare_metrics(
         policy.relative_tolerance,
     );
 
-    let relative_change =
-        calculate_relative_change(
-            baseline_value,
-            candidate_value,
-        );
+    let relative_change = calculate_relative_change(baseline_value, candidate_value);
 
-    let ratio = calculate_ratio(
-        baseline_value,
-        candidate_value,
-    );
+    let ratio = calculate_ratio(baseline_value, candidate_value);
 
     let direction = candidate.direction;
 
-    let confidence_relationship =
-        compare_confidence_intervals(
-            baseline,
-            candidate,
-        );
+    let confidence_relationship = compare_confidence_intervals(baseline, candidate);
 
     let confidence_intervals_disjoint =
-        matches!(
-            confidence_relationship,
-            ConfidenceRelationship::Disjoint
-        );
+        matches!(confidence_relationship, ConfidenceRelationship::Disjoint);
 
-    let uncertainty_separation =
-        if policy.calculate_uncertainty_separation {
-            match (
-                baseline.uncertainty,
-                candidate.uncertainty,
-            ) {
-                (
-                    Some(baseline_uncertainty),
-                    Some(candidate_uncertainty),
-                ) => UncertaintySeparation::new(
+    let uncertainty_separation = if policy.calculate_uncertainty_separation {
+        match (baseline.uncertainty, candidate.uncertainty) {
+            (Some(baseline_uncertainty), Some(candidate_uncertainty)) => {
+                UncertaintySeparation::new(
                     absolute_difference.abs(),
                     baseline_uncertainty.get(),
                     candidate_uncertainty.get(),
                     policy.uncertainty_separation_threshold,
-                ),
-                _ => None,
+                )
             }
-        } else {
-            None
-        };
+            _ => None,
+        }
+    } else {
+        None
+    };
 
     let conclusion = determine_conclusion(
         baseline_value,
@@ -1310,10 +1239,10 @@ pub fn compare_metrics(
         uncertainty_separation,
         baseline_uncertainty: baseline
             .uncertainty
-            .map(|value| value.get()),
+            .map(super::super::core::metric::FiniteF64::get),
         candidate_uncertainty: candidate
             .uncertainty
-            .map(|value| value.get()),
+            .map(super::super::core::metric::FiniteF64::get),
         baseline_sample_count: baseline.sample_count,
         candidate_sample_count: candidate.sample_count,
         baseline_shot_count: baseline.shot_count,
@@ -1332,6 +1261,10 @@ pub fn compare_metrics(
 /// Duplicate metric identities are rejected rather than silently overwritten.
 ///
 /// Metrics existing in only one collection are reported separately.
+///
+/// # Errors
+///
+/// Returns a [`MetricComparisonError`] in these cases: the metric collection contains too many entries; or when `validate`, `validate_metric_set`, `metric_identities` or `compare_metrics` fails.
 pub fn compare_metric_sets(
     baseline: &[Metric],
     candidate: &[Metric],
@@ -1340,52 +1273,37 @@ pub fn compare_metric_sets(
     policy.validate()?;
 
     if baseline.len() > policy.max_metrics_per_set {
-        return Err(
-            MetricComparisonError::MetricSetTooLarge {
-                count: baseline.len(),
-                maximum: policy.max_metrics_per_set,
-            },
-        );
+        return Err(MetricComparisonError::MetricSetTooLarge {
+            count: baseline.len(),
+            maximum: policy.max_metrics_per_set,
+        });
     }
 
     if candidate.len() > policy.max_metrics_per_set {
-        return Err(
-            MetricComparisonError::MetricSetTooLarge {
-                count: candidate.len(),
-                maximum: policy.max_metrics_per_set,
-            },
-        );
+        return Err(MetricComparisonError::MetricSetTooLarge {
+            count: candidate.len(),
+            maximum: policy.max_metrics_per_set,
+        });
     }
 
     validate_metric_set(baseline)?;
     validate_metric_set(candidate)?;
 
-    let baseline_identities =
-        metric_identities(baseline)?;
+    let baseline_identities = metric_identities(baseline)?;
 
-    let candidate_identities =
-        metric_identities(candidate)?;
+    let candidate_identities = metric_identities(candidate)?;
 
     let mut comparisons = Vec::new();
     let mut baseline_only = Vec::new();
     let mut candidate_only = Vec::new();
 
     for baseline_metric in baseline {
-        let baseline_identity = MetricIdentity::new(
-            baseline_metric.kind.clone(),
-            baseline_metric.unit.clone(),
-        );
+        let baseline_identity =
+            MetricIdentity::new(baseline_metric.kind.clone(), baseline_metric.unit.clone());
 
-        match find_metric_by_identity(
-            candidate,
-            &baseline_identity,
-        ) {
+        match find_metric_by_identity(candidate, &baseline_identity) {
             Some(candidate_metric) => {
-                comparisons.push(compare_metrics(
-                    baseline_metric,
-                    candidate_metric,
-                    policy,
-                )?);
+                comparisons.push(compare_metrics(baseline_metric, candidate_metric, policy)?);
             }
 
             None => {
@@ -1395,10 +1313,7 @@ pub fn compare_metric_sets(
     }
 
     for candidate_identity in &candidate_identities {
-        if !contains_identity(
-            &baseline_identities,
-            candidate_identity,
-        ) {
+        if !contains_identity(&baseline_identities, candidate_identity) {
             candidate_only.push(candidate_identity.clone());
         }
     }
@@ -1412,29 +1327,23 @@ pub fn compare_metric_sets(
     for comparison in &comparisons {
         match comparison.conclusion {
             ComparisonConclusion::Improvement => {
-                improvement_count =
-                    improvement_count.saturating_add(1);
+                improvement_count = improvement_count.saturating_add(1);
             }
 
             ComparisonConclusion::Regression => {
-                regression_count =
-                    regression_count.saturating_add(1);
+                regression_count = regression_count.saturating_add(1);
             }
 
             ComparisonConclusion::NoMaterialChange => {
-                unchanged_count =
-                    unchanged_count.saturating_add(1);
+                unchanged_count = unchanged_count.saturating_add(1);
             }
 
             ComparisonConclusion::Neutral => {
-                neutral_count =
-                    neutral_count.saturating_add(1);
+                neutral_count = neutral_count.saturating_add(1);
             }
 
             ComparisonConclusion::DifferenceWithoutStatisticalConclusion => {
-                statistically_unresolved_count =
-                    statistically_unresolved_count
-                        .saturating_add(1);
+                statistically_unresolved_count = statistically_unresolved_count.saturating_add(1);
             }
         }
     }
@@ -1456,56 +1365,40 @@ pub fn compare_metric_sets(
 // Validation helpers
 // =============================================================================
 
-fn validate_metric(
-    metric: &Metric,
-) -> Result<(), MetricComparisonError> {
-    let identity = format!(
-        "{}:{}",
-        metric.kind.id(),
-        metric.unit.id()
-    );
+fn validate_metric(metric: &Metric) -> Result<(), MetricComparisonError> {
+    let identity = format!("{}:{}", metric.kind.id(), metric.unit.id());
 
     metric
         .validate()
-        .map_err(|error| {
-            MetricComparisonError::InvalidMetric {
-                identity: identity.clone(),
-                reason: error.to_string(),
-            }
+        .map_err(|error| MetricComparisonError::InvalidMetric {
+            identity: identity.clone(),
+            reason: error.to_string(),
         })?;
 
     let value = metric.value.get();
 
     if !value.is_finite() {
-        return Err(
-            MetricComparisonError::NonFiniteMetricValue {
-                metric: identity.clone(),
-                value,
-            },
-        );
+        return Err(MetricComparisonError::NonFiniteMetricValue {
+            metric: identity,
+            value,
+        });
     }
 
     if let Some(uncertainty) = metric.uncertainty {
         let uncertainty_value = uncertainty.get();
 
-        if !uncertainty_value.is_finite()
-            || uncertainty_value < 0.0
-        {
-            return Err(
-                MetricComparisonError::NonFiniteUncertainty {
-                    metric: identity,
-                    value: uncertainty_value,
-                },
-            );
+        if !uncertainty_value.is_finite() || uncertainty_value < 0.0 {
+            return Err(MetricComparisonError::NonFiniteUncertainty {
+                metric: identity,
+                value: uncertainty_value,
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_metric_set(
-    metrics: &[Metric],
-) -> Result<(), MetricComparisonError> {
+fn validate_metric_set(metrics: &[Metric]) -> Result<(), MetricComparisonError> {
     for metric in metrics {
         validate_metric(metric)?;
     }
@@ -1515,11 +1408,9 @@ fn validate_metric_set(
     for index in 0..identities.len() {
         for other_index in (index + 1)..identities.len() {
             if identities[index] == identities[other_index] {
-                return Err(
-                    MetricComparisonError::DuplicateMetricIdentity {
-                        identity: identities[index].id(),
-                    },
-                );
+                return Err(MetricComparisonError::DuplicateMetricIdentity {
+                    identity: identities[index].id(),
+                });
             }
         }
     }
@@ -1527,23 +1418,16 @@ fn validate_metric_set(
     Ok(())
 }
 
-fn metric_identities(
-    metrics: &[Metric],
-) -> Result<Vec<MetricIdentity>, MetricComparisonError> {
+fn metric_identities(metrics: &[Metric]) -> Result<Vec<MetricIdentity>, MetricComparisonError> {
     let mut identities = Vec::with_capacity(metrics.len());
 
     for metric in metrics {
-        let identity = MetricIdentity::new(
-            metric.kind.clone(),
-            metric.unit.clone(),
-        );
+        let identity = MetricIdentity::new(metric.kind.clone(), metric.unit.clone());
 
         if contains_identity(&identities, &identity) {
-            return Err(
-                MetricComparisonError::DuplicateMetricIdentity {
-                    identity: identity.id(),
-                },
-            );
+            return Err(MetricComparisonError::DuplicateMetricIdentity {
+                identity: identity.id(),
+            });
         }
 
         identities.push(identity);
@@ -1552,10 +1436,7 @@ fn metric_identities(
     Ok(identities)
 }
 
-fn contains_identity(
-    identities: &[MetricIdentity],
-    target: &MetricIdentity,
-) -> bool {
+fn contains_identity(identities: &[MetricIdentity], target: &MetricIdentity) -> bool {
     identities.iter().any(|identity| identity == target)
 }
 
@@ -1563,30 +1444,18 @@ fn find_metric_by_identity<'a>(
     metrics: &'a [Metric],
     identity: &MetricIdentity,
 ) -> Option<&'a Metric> {
-    metrics.iter().find(|metric| {
-        metric.kind == identity.kind
-            && metric.unit == identity.unit
-    })
+    metrics
+        .iter()
+        .find(|metric| metric.kind == identity.kind && metric.unit == identity.unit)
 }
 
 // =============================================================================
 // Numerical helpers
 // =============================================================================
 
-fn validate_tolerance(
-    value: f64,
-    field: &'static str,
-) -> Result<(), MetricComparisonError> {
-    if !value.is_finite()
-        || value < 0.0
-        || value > MAX_COMPARISON_TOLERANCE
-    {
-        return Err(
-            MetricComparisonError::InvalidPolicy {
-                field,
-                value,
-            },
-        );
+fn validate_tolerance(value: f64, field: &'static str) -> Result<(), MetricComparisonError> {
+    if !value.is_finite() || !(0.0..=MAX_COMPARISON_TOLERANCE).contains(&value) {
+        return Err(MetricComparisonError::InvalidPolicy { field, value });
     }
 
     Ok(())
@@ -1613,10 +1482,7 @@ fn effectively_equal(
     difference <= relative_tolerance * scale
 }
 
-fn calculate_relative_change(
-    baseline: f64,
-    candidate: f64,
-) -> RelativeChange {
+fn calculate_relative_change(baseline: f64, candidate: f64) -> RelativeChange {
     if baseline == 0.0 {
         if candidate == 0.0 {
             RelativeChange::BothZero
@@ -1624,8 +1490,7 @@ fn calculate_relative_change(
             RelativeChange::UndefinedFromZeroBaseline
         }
     } else {
-        let fraction =
-            (candidate - baseline) / baseline.abs();
+        let fraction = (candidate - baseline) / baseline.abs();
 
         if fraction.is_finite() {
             RelativeChange::Defined { fraction }
@@ -1635,10 +1500,7 @@ fn calculate_relative_change(
     }
 }
 
-fn calculate_ratio(
-    baseline: f64,
-    candidate: f64,
-) -> Option<f64> {
+fn calculate_ratio(baseline: f64, candidate: f64) -> Option<f64> {
     if baseline == 0.0 {
         return None;
     }
@@ -1656,44 +1518,28 @@ fn calculate_ratio(
 // Confidence analysis
 // =============================================================================
 
-fn compare_confidence_intervals(
-    baseline: &Metric,
-    candidate: &Metric,
-) -> ConfidenceRelationship {
-    match (
-        baseline.confidence.as_ref(),
-        candidate.confidence.as_ref(),
-    ) {
-        (None, None) => {
-            ConfidenceRelationship::Unavailable
-        }
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+fn compare_confidence_intervals(baseline: &Metric, candidate: &Metric) -> ConfidenceRelationship {
+    match (baseline.confidence.as_ref(), candidate.confidence.as_ref()) {
+        (None, None) => ConfidenceRelationship::Unavailable,
 
-        (Some(_), None) => {
-            ConfidenceRelationship::BaselineOnly
-        }
+        (Some(_), None) => ConfidenceRelationship::BaselineOnly,
 
-        (None, Some(_)) => {
-            ConfidenceRelationship::CandidateOnly
-        }
+        (None, Some(_)) => ConfidenceRelationship::CandidateOnly,
 
         (Some(baseline_confidence), Some(candidate_confidence)) => {
-            let baseline_lower =
-                baseline_confidence.lower.get();
-            let baseline_upper =
-                baseline_confidence.upper.get();
+            let baseline_lower = baseline_confidence.lower.get();
+            let baseline_upper = baseline_confidence.upper.get();
 
-            let candidate_lower =
-                candidate_confidence.lower.get();
-            let candidate_upper =
-                candidate_confidence.upper.get();
+            let candidate_lower = candidate_confidence.lower.get();
+            let candidate_upper = candidate_confidence.upper.get();
 
-            if baseline_upper < candidate_lower
-                || candidate_upper < baseline_lower
-            {
+            if baseline_upper < candidate_lower || candidate_upper < baseline_lower {
                 ConfidenceRelationship::Disjoint
-            } else if baseline_upper == candidate_lower
-                || candidate_upper == baseline_lower
-            {
+            } else if baseline_upper == candidate_lower || candidate_upper == baseline_lower {
                 ConfidenceRelationship::Touching
             } else {
                 ConfidenceRelationship::Overlapping
@@ -1723,25 +1569,17 @@ fn determine_conclusion(
     }
 
     let numerically_better = match direction {
-        MetricDirection::HigherIsBetter => {
-            candidate > baseline
-        }
+        MetricDirection::HigherIsBetter => candidate > baseline,
 
-        MetricDirection::LowerIsBetter => {
-            candidate < baseline
-        }
+        MetricDirection::LowerIsBetter => candidate < baseline,
 
         MetricDirection::Neutral => false,
     };
 
     let numerically_worse = match direction {
-        MetricDirection::HigherIsBetter => {
-            candidate < baseline
-        }
+        MetricDirection::HigherIsBetter => candidate < baseline,
 
-        MetricDirection::LowerIsBetter => {
-            candidate > baseline
-        }
+        MetricDirection::LowerIsBetter => candidate > baseline,
 
         MetricDirection::Neutral => false,
     };
@@ -1751,10 +1589,7 @@ fn determine_conclusion(
     // comparison. We still do not call it "statistically significant", because
     // confidence-interval semantics and hypothesis-test semantics depend on the
     // underlying experiment.
-    if matches!(
-        confidence_relationship,
-        ConfidenceRelationship::Disjoint
-    ) {
+    if matches!(confidence_relationship, ConfidenceRelationship::Disjoint) {
         if numerically_better {
             return ComparisonConclusion::Improvement;
         }
@@ -1794,118 +1629,77 @@ fn determine_conclusion(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     use crate::quantum::benchmarking::core::metric::{
-        ConfidenceMethod,
-        MetricConfidence,
-        MetricKind,
-        MetricUnit,
+        ConfidenceMethod, MetricConfidence, MetricKind, MetricUnit,
     };
 
     fn quantum_volume(value: f64) -> Metric {
-        Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            value,
-        )
-        .expect("valid metric")
+        Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, value)
+            .expect("valid metric")
     }
 
     fn execution_time(value: f64) -> Metric {
-        Metric::new(
-            MetricKind::ExecutionTime,
-            MetricUnit::Seconds,
-            value,
-        )
-        .expect("valid metric")
+        Metric::new(MetricKind::ExecutionTime, MetricUnit::Seconds, value).expect("valid metric")
     }
 
     fn probability(value: f64) -> Metric {
-        Metric::new(
-            MetricKind::Probability,
-            MetricUnit::Probability,
-            value,
-        )
-        .expect("valid metric")
+        Metric::new(MetricKind::Probability, MetricUnit::Probability, value).expect("valid metric")
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "the difference of two exact powers of two is exact"
+    )]
     fn higher_is_better_detects_improvement_when_statistically_supported() {
         let baseline = quantum_volume(32.0);
         let candidate = quantum_volume(64.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.conclusion,
             ComparisonConclusion::DifferenceWithoutStatisticalConclusion
         );
 
-        assert_eq!(
-            comparison.absolute_difference,
-            32.0
-        );
+        assert_eq!(comparison.absolute_difference, 32.0);
     }
 
     #[test]
     fn higher_is_better_detects_improvement_with_disjoint_confidence_intervals() {
-        let baseline = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            32.0,
-        )
-        .expect("valid baseline")
-        .with_confidence(
-            MetricConfidence::new(
-                0.95,
-                30.0,
-                34.0,
-                ConfidenceMethod::Wilson,
+        let baseline = Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0)
+            .expect("valid baseline")
+            .with_confidence(
+                MetricConfidence::new(0.95, 30.0, 34.0, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
-            .expect("valid confidence"),
-        )
-        .expect("confidence should contain value");
+            .expect("confidence should contain value");
 
-        let candidate = Metric::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            64.0,
-        )
-        .expect("valid candidate")
-        .with_confidence(
-            MetricConfidence::new(
-                0.95,
-                62.0,
-                66.0,
-                ConfidenceMethod::Wilson,
+        let candidate = Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0)
+            .expect("valid candidate")
+            .with_confidence(
+                MetricConfidence::new(0.95, 62.0, 66.0, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
-            .expect("valid confidence"),
-        )
-        .expect("confidence should contain value");
+            .expect("confidence should contain value");
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.confidence_relationship,
             ConfidenceRelationship::Disjoint
         );
 
-        assert_eq!(
-            comparison.conclusion,
-            ComparisonConclusion::Improvement
-        );
+        assert_eq!(comparison.conclusion, ComparisonConclusion::Improvement);
 
         assert!(comparison.is_improvement());
     }
@@ -1915,73 +1709,42 @@ mod tests {
         let baseline = execution_time(10.0);
         let candidate = execution_time(5.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
-        assert_eq!(
-            comparison.direction,
-            MetricDirection::LowerIsBetter
-        );
+        assert_eq!(comparison.direction, MetricDirection::LowerIsBetter);
 
         assert_eq!(
             comparison.conclusion,
             ComparisonConclusion::DifferenceWithoutStatisticalConclusion
         );
 
-        assert_eq!(
-            comparison.absolute_difference,
-            -5.0
-        );
+        assert_eq!(comparison.absolute_difference, -5.0);
     }
 
     #[test]
     fn neutral_metric_never_claims_improvement() {
-        let baseline = Metric::new(
-            MetricKind::ObjectiveValue,
-            MetricUnit::Dimensionless,
-            10.0,
-        )
-        .expect("valid metric")
-        .with_direction(MetricDirection::Neutral);
+        let baseline = Metric::new(MetricKind::ObjectiveValue, MetricUnit::Dimensionless, 10.0)
+            .expect("valid metric")
+            .with_direction(MetricDirection::Neutral);
 
-        let candidate = Metric::new(
-            MetricKind::ObjectiveValue,
-            MetricUnit::Dimensionless,
-            20.0,
-        )
-        .expect("valid metric")
-        .with_direction(MetricDirection::Neutral);
+        let candidate = Metric::new(MetricKind::ObjectiveValue, MetricUnit::Dimensionless, 20.0)
+            .expect("valid metric")
+            .with_direction(MetricDirection::Neutral);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
-        assert_eq!(
-            comparison.conclusion,
-            ComparisonConclusion::Neutral
-        );
+        assert_eq!(comparison.conclusion, ComparisonConclusion::Neutral);
     }
 
     #[test]
     fn effectively_equal_values_are_no_material_change() {
         let baseline = quantum_volume(32.0);
-        let candidate = quantum_volume(
-            32.0 + 1.0e-13,
-        );
+        let candidate = quantum_volume(32.0 + 1.0e-13);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.conclusion,
@@ -1996,21 +1759,15 @@ mod tests {
         let baseline = execution_time(-10.0);
         let candidate = execution_time(-5.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         match comparison.relative_change {
             RelativeChange::Defined { fraction } => {
                 assert_eq!(fraction, 0.5);
             }
 
-            _ => panic!(
-                "expected defined relative change"
-            ),
+            _ => panic!("expected defined relative change"),
         }
     }
 
@@ -2019,12 +1776,8 @@ mod tests {
         let baseline = execution_time(0.0);
         let candidate = execution_time(1.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.relative_change,
@@ -2039,20 +1792,15 @@ mod tests {
         let baseline = execution_time(0.0);
         let candidate = execution_time(0.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
+
+        assert_eq!(comparison.relative_change, RelativeChange::BothZero);
 
         assert_eq!(
-            comparison.relative_change,
-            RelativeChange::BothZero
+            comparison.conclusion,
+            ComparisonConclusion::NoMaterialChange
         );
-
-        assert_eq!(comparison.conclusion,
-            ComparisonConclusion::NoMaterialChange);
     }
 
     #[test]
@@ -2060,12 +1808,8 @@ mod tests {
         let baseline = quantum_volume(32.0);
         let candidate = probability(0.9);
 
-        let error = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect_err("different kinds must be rejected");
+        let error = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect_err("different kinds must be rejected");
 
         assert!(matches!(
             error,
@@ -2075,26 +1819,14 @@ mod tests {
 
     #[test]
     fn metric_unit_mismatch_is_rejected() {
-        let baseline = Metric::new(
-            MetricKind::ExecutionTime,
-            MetricUnit::Seconds,
-            1.0,
-        )
-        .expect("valid baseline");
+        let baseline = Metric::new(MetricKind::ExecutionTime, MetricUnit::Seconds, 1.0)
+            .expect("valid baseline");
 
-        let candidate = Metric::new(
-            MetricKind::ExecutionTime,
-            MetricUnit::Milliseconds,
-            1000.0,
-        )
-        .expect("valid candidate");
+        let candidate = Metric::new(MetricKind::ExecutionTime, MetricUnit::Milliseconds, 1000.0)
+            .expect("valid candidate");
 
-        let error = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect_err("different units must be rejected");
+        let error = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect_err("different units must be rejected");
 
         assert!(matches!(
             error,
@@ -2106,15 +1838,10 @@ mod tests {
     fn direction_mismatch_is_rejected() {
         let baseline = quantum_volume(32.0);
 
-        let candidate = quantum_volume(64.0)
-            .with_direction(MetricDirection::LowerIsBetter);
+        let candidate = quantum_volume(64.0).with_direction(MetricDirection::LowerIsBetter);
 
-        let error = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect_err("different directions must be rejected");
+        let error = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect_err("different directions must be rejected");
 
         assert!(matches!(
             error,
@@ -2126,78 +1853,47 @@ mod tests {
     fn confidence_intervals_are_classified_as_disjoint() {
         let baseline = probability(0.60)
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    0.55,
-                    0.65,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 0.55, 0.65, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
         let candidate = probability(0.80)
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    0.75,
-                    0.85,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 0.75, 0.85, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.confidence_relationship,
             ConfidenceRelationship::Disjoint
         );
 
-        assert_eq!(
-            comparison.conclusion,
-            ComparisonConclusion::Improvement
-        );
+        assert_eq!(comparison.conclusion, ComparisonConclusion::Improvement);
     }
 
     #[test]
     fn overlapping_confidence_intervals_do_not_claim_statistical_improvement() {
         let baseline = probability(0.60)
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    0.50,
-                    0.70,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 0.50, 0.70, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
         let candidate = probability(0.65)
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    0.55,
-                    0.75,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 0.55, 0.75, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.confidence_relationship,
@@ -2220,12 +1916,8 @@ mod tests {
             .with_uncertainty(0.01)
             .expect("valid uncertainty");
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         let separation = comparison
             .uncertainty_separation
@@ -2237,89 +1929,44 @@ mod tests {
 
     #[test]
     fn metric_set_comparison_matches_by_identity() {
-        let baseline = vec![
-            quantum_volume(32.0),
-            execution_time(10.0),
-        ];
+        let baseline = vec![quantum_volume(32.0), execution_time(10.0)];
 
-        let candidate = vec![
-            execution_time(5.0),
-            quantum_volume(64.0),
-        ];
+        let candidate = vec![execution_time(5.0), quantum_volume(64.0)];
 
-        let comparison = compare_metric_sets(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("set comparison should succeed");
+        let comparison = compare_metric_sets(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("set comparison should succeed");
 
-        assert_eq!(
-            comparison.comparisons.len(),
-            2
-        );
+        assert_eq!(comparison.comparisons.len(), 2);
 
-        assert!(
-            comparison.baseline_only.is_empty()
-        );
+        assert!(comparison.baseline_only.is_empty());
 
-        assert!(
-            comparison.candidate_only.is_empty()
-        );
+        assert!(comparison.candidate_only.is_empty());
     }
 
     #[test]
     fn metric_set_comparison_reports_baseline_only_metrics() {
-        let baseline = vec![
-            quantum_volume(32.0),
-        ];
+        let baseline = vec![quantum_volume(32.0)];
 
-        let candidate = vec![
-            execution_time(5.0),
-        ];
+        let candidate = vec![execution_time(5.0)];
 
-        let comparison = compare_metric_sets(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("set comparison should succeed");
+        let comparison = compare_metric_sets(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("set comparison should succeed");
 
-        assert_eq!(
-            comparison.comparisons.len(),
-            0
-        );
+        assert_eq!(comparison.comparisons.len(), 0);
 
-        assert_eq!(
-            comparison.baseline_only.len(),
-            1
-        );
+        assert_eq!(comparison.baseline_only.len(), 1);
 
-        assert_eq!(
-            comparison.candidate_only.len(),
-            1
-        );
+        assert_eq!(comparison.candidate_only.len(), 1);
     }
 
     #[test]
     fn duplicate_metric_identity_is_rejected() {
-        let baseline = vec![
-            quantum_volume(32.0),
-            quantum_volume(64.0),
-        ];
+        let baseline = vec![quantum_volume(32.0), quantum_volume(64.0)];
 
-        let candidate = vec![
-            quantum_volume(128.0),
-        ];
+        let candidate = vec![quantum_volume(128.0)];
 
-        let error = compare_metric_sets(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect_err(
-            "duplicate identities must be rejected",
-        );
+        let error = compare_metric_sets(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect_err("duplicate identities must be rejected");
 
         assert!(matches!(
             error,
@@ -2329,61 +1976,32 @@ mod tests {
 
     #[test]
     fn custom_direction_is_respected() {
-        let baseline = Metric::new(
-            MetricKind::ObjectiveValue,
-            MetricUnit::Dimensionless,
-            10.0,
-        )
-        .expect("valid metric")
-        .with_direction(
-            MetricDirection::LowerIsBetter,
-        );
+        let baseline = Metric::new(MetricKind::ObjectiveValue, MetricUnit::Dimensionless, 10.0)
+            .expect("valid metric")
+            .with_direction(MetricDirection::LowerIsBetter);
 
-        let candidate = Metric::new(
-            MetricKind::ObjectiveValue,
-            MetricUnit::Dimensionless,
-            5.0,
-        )
-        .expect("valid metric")
-        .with_direction(
-            MetricDirection::LowerIsBetter,
-        );
+        let candidate = Metric::new(MetricKind::ObjectiveValue, MetricUnit::Dimensionless, 5.0)
+            .expect("valid metric")
+            .with_direction(MetricDirection::LowerIsBetter);
 
         let baseline = baseline
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    9.0,
-                    11.0,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 9.0, 11.0, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
         let candidate = candidate
             .with_confidence(
-                MetricConfidence::new(
-                    0.95,
-                    4.0,
-                    6.0,
-                    ConfidenceMethod::Wilson,
-                )
-                .expect("valid confidence"),
+                MetricConfidence::new(0.95, 4.0, 6.0, ConfidenceMethod::Wilson)
+                    .expect("valid confidence"),
             )
             .expect("confidence should contain value");
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
-        assert_eq!(
-            comparison.conclusion,
-            ComparisonConclusion::Improvement
-        );
+        assert_eq!(comparison.conclusion, ComparisonConclusion::Improvement);
     }
 
     #[test]
@@ -2391,12 +2009,8 @@ mod tests {
         let baseline = quantum_volume(32.0);
         let candidate = quantum_volume(64.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
         assert_eq!(
             comparison.confidence_relationship,
@@ -2408,27 +2022,17 @@ mod tests {
     fn policy_can_disable_direction_matching() {
         let baseline = quantum_volume(32.0);
 
-        let candidate = quantum_volume(64.0)
-            .with_direction(
-                MetricDirection::LowerIsBetter,
-            );
+        let candidate = quantum_volume(64.0).with_direction(MetricDirection::LowerIsBetter);
 
         let policy = ComparisonPolicy {
             require_same_direction: false,
             ..ComparisonPolicy::default()
         };
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &policy,
-        )
-        .expect("comparison should succeed");
+        let comparison =
+            compare_metrics(&baseline, &candidate, &policy).expect("comparison should succeed");
 
-        assert_eq!(
-            comparison.direction,
-            MetricDirection::LowerIsBetter
-        );
+        assert_eq!(comparison.direction, MetricDirection::LowerIsBetter);
     }
 
     #[test]
@@ -2438,27 +2042,16 @@ mod tests {
             ..ComparisonPolicy::default()
         };
 
-        let error = policy
-            .validate()
-            .expect_err("invalid tolerance must fail");
+        let error = policy.validate().expect_err("invalid tolerance must fail");
 
-        assert!(matches!(
-            error,
-            MetricComparisonError::InvalidPolicy { .. }
-        ));
+        assert!(matches!(error, MetricComparisonError::InvalidPolicy { .. }));
     }
 
     #[test]
     fn metric_identity_is_stable() {
-        let identity = MetricIdentity::new(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-        );
+        let identity = MetricIdentity::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless);
 
-        assert_eq!(
-            identity.id(),
-            "quantum_volume:dimensionless"
-        );
+        assert_eq!(identity.id(), "quantum_volume:dimensionless");
     }
 
     #[test]
@@ -2466,64 +2059,38 @@ mod tests {
         let baseline = quantum_volume(32.0);
         let candidate = quantum_volume(64.0);
 
-        let comparison = compare_metrics(
-            &baseline,
-            &candidate,
-            &ComparisonPolicy::default(),
-        )
-        .expect("comparison should succeed");
+        let comparison = compare_metrics(&baseline, &candidate, &ComparisonPolicy::default())
+            .expect("comparison should succeed");
 
-        assert_eq!(
-            comparison.ratio,
-            Some(2.0)
-        );
+        assert_eq!(comparison.ratio, Some(2.0));
     }
 
     #[test]
     fn set_summary_counts_are_correct() {
-        let baseline = vec![
-            Metric::new(
-                MetricKind::QuantumVolume,
-                MetricUnit::Dimensionless,
-                32.0,
-            )
-            .expect("valid metric"),
-        ];
+        let baseline =
+            vec![
+                Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0)
+                    .expect("valid metric"),
+            ];
 
-        let candidate = vec![
-            Metric::new(
-                MetricKind::QuantumVolume,
-                MetricUnit::Dimensionless,
-                64.0,
-            )
-            .expect("valid metric"),
-        ];
+        let candidate =
+            vec![
+                Metric::new(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0)
+                    .expect("valid metric"),
+            ];
 
         let policy = ComparisonPolicy {
             calculate_uncertainty_separation: false,
             ..ComparisonPolicy::default()
         };
 
-        let comparison = compare_metric_sets(
-            &baseline,
-            &candidate,
-            &policy,
-        )
-        .expect("set comparison should succeed");
+        let comparison = compare_metric_sets(&baseline, &candidate, &policy)
+            .expect("set comparison should succeed");
 
-        assert_eq!(
-            comparison.comparisons.len(),
-            1
-        );
+        assert_eq!(comparison.comparisons.len(), 1);
 
-        assert_eq!(
-            comparison.statistically_unresolved_count,
-            1
-        );
+        assert_eq!(comparison.statistically_unresolved_count, 1);
 
-        assert_eq!(
-            comparison.improvement_count,
-            0
-        );
+        assert_eq!(comparison.improvement_count, 0);
     }
 }

@@ -123,12 +123,16 @@
 //! If an input needs to identify a logical or physical qubit, the input must
 //! use the canonical types from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! In particular:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! Mapping between those identities remains owned by
 //! `quantum::routing` and the hardware abstraction.
@@ -483,10 +487,7 @@ impl CollectionOutcome {
     /// Returns whether the input became buffered.
     #[must_use]
     pub const fn accepted(self) -> bool {
-        matches!(
-            self,
-            Self::Accepted | Self::AcceptedAfterDropOldest
-        )
+        matches!(self, Self::Accepted | Self::AcceptedAfterDropOldest)
     }
 
     /// Returns whether the outcome discarded telemetry.
@@ -494,9 +495,7 @@ impl CollectionOutcome {
     pub const fn discarded(self) -> bool {
         matches!(
             self,
-            Self::DuplicateRejected
-                | Self::CapacityRejected
-                | Self::DroppedNewest
+            Self::DuplicateRejected | Self::CapacityRejected | Self::DroppedNewest
         )
     }
 }
@@ -555,8 +554,7 @@ impl CollectorStatistics {
     /// Total accepted records.
     #[must_use]
     pub const fn total_accepted(self) -> u64 {
-        self.accepted_events
-            .saturating_add(self.accepted_metrics)
+        self.accepted_events.saturating_add(self.accepted_metrics)
     }
 
     /// Total records rejected without being buffered.
@@ -612,14 +610,13 @@ impl fmt::Display for CollectorError {
             Self::MetricCapacityExceeded => {
                 formatter.write_str("telemetry metric collector capacity exceeded")
             }
-            Self::DuplicateEvent => {
-                formatter.write_str("duplicate telemetry event")
-            }
-            Self::DuplicateMetric => {
-                formatter.write_str("duplicate telemetry metric")
-            }
+            Self::DuplicateEvent => formatter.write_str("duplicate telemetry event"),
+            Self::DuplicateMetric => formatter.write_str("duplicate telemetry metric"),
             Self::InvalidOperation(message) => {
-                write!(formatter, "invalid telemetry collector operation: {message}")
+                write!(
+                    formatter,
+                    "invalid telemetry collector operation: {message}"
+                )
             }
         }
     }
@@ -697,10 +694,7 @@ impl TelemetryCollector {
     ///
     /// The producer remains responsible for constructing a valid
     /// `TelemetryEvent` or `Metric`, including timestamp and identity.
-    pub fn collect(
-        &mut self,
-        input: CollectorInput,
-    ) -> Result<CollectionOutcome, CollectorError> {
+    pub fn collect(&mut self, input: CollectorInput) -> Result<CollectionOutcome, CollectorError> {
         match input {
             CollectorInput::Event(event) => self.collect_event(event),
             CollectorInput::Metric(metric) => self.collect_metric(metric),
@@ -747,8 +741,7 @@ impl TelemetryCollector {
 
         self.event_ids.insert(identity.to_string(), ());
         self.events.push_back(event);
-        self.statistics.accepted_events =
-            self.statistics.accepted_events.saturating_add(1);
+        self.statistics.accepted_events = self.statistics.accepted_events.saturating_add(1);
 
         if self.config.overflow_policy == OverflowPolicy::DropOldest
             && self
@@ -766,10 +759,7 @@ impl TelemetryCollector {
     }
 
     /// Collects one canonical metric.
-    pub fn collect_metric(
-        &mut self,
-        metric: Metric,
-    ) -> Result<CollectionOutcome, CollectorError> {
+    pub fn collect_metric(&mut self, metric: Metric) -> Result<CollectionOutcome, CollectorError> {
         let identity = metric_identity(&metric);
 
         if self.config.reject_duplicates && self.metric_ids.contains_key(identity.as_ref()) {
@@ -805,8 +795,7 @@ impl TelemetryCollector {
 
         self.metric_ids.insert(identity.to_string(), ());
         self.metrics.push_back(metric);
-        self.statistics.accepted_metrics =
-            self.statistics.accepted_metrics.saturating_add(1);
+        self.statistics.accepted_metrics = self.statistics.accepted_metrics.saturating_add(1);
 
         if self.config.overflow_policy == OverflowPolicy::DropOldest
             && self
@@ -966,11 +955,7 @@ mod tests {
     #[test]
     fn capacity_configuration_is_preserved() {
         let capacity = CollectorCapacity::new(Some(4), Some(8));
-        let config = CollectorConfig::new(
-            capacity,
-            OverflowPolicy::DropOldest,
-            false,
-        );
+        let config = CollectorConfig::new(capacity, OverflowPolicy::DropOldest, false);
 
         assert_eq!(config.capacity().events(), Some(4));
         assert_eq!(config.capacity().metrics(), Some(8));
@@ -990,30 +975,15 @@ mod tests {
 
     #[test]
     fn collection_kind_is_stable() {
-        assert_eq!(
-            TelemetryKind::Event.to_string(),
-            "event"
-        );
-        assert_eq!(
-            TelemetryKind::Metric.to_string(),
-            "metric"
-        );
+        assert_eq!(TelemetryKind::Event.to_string(), "event");
+        assert_eq!(TelemetryKind::Metric.to_string(), "metric");
     }
 
     #[test]
     fn overflow_policy_display_is_stable() {
-        assert_eq!(
-            OverflowPolicy::Reject.to_string(),
-            "reject"
-        );
-        assert_eq!(
-            OverflowPolicy::DropOldest.to_string(),
-            "drop_oldest"
-        );
-        assert_eq!(
-            OverflowPolicy::DropNewest.to_string(),
-            "drop_newest"
-        );
+        assert_eq!(OverflowPolicy::Reject.to_string(), "reject");
+        assert_eq!(OverflowPolicy::DropOldest.to_string(), "drop_oldest");
+        assert_eq!(OverflowPolicy::DropNewest.to_string(), "drop_newest");
     }
 
     #[test]

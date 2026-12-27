@@ -9,17 +9,19 @@
 //!
 //! Architectural role:
 //!
-//!     Strategy implementation
-//!             |
-//!             v
-//!     MitigationStrategy
-//!             |
-//!             v
-//!     StrategyRegistry
-//!             |
-//!       +-----+-----+
-//!       |           |
-//!       v           v
+//! ```text
+//! Strategy implementation
+//!         |
+//!         v
+//! MitigationStrategy
+//!         |
+//!         v
+//! StrategyRegistry
+//!         |
+//!   +-----+-----+
+//!   |           |
+//!   v           v
+//! ```
 //!   Selection   Planning
 //!       |           |
 //!       +-----+-----+
@@ -63,39 +65,41 @@
 //!
 //! Integration contracts:
 //!
-//!     crate::quantum::resilience::mitigation::strategy::MitigationStrategy
-//!         Canonical strategy implementation contract.
+//! ```text
+//! crate::quantum::resilience::mitigation::strategy::MitigationStrategy
+//!     Canonical strategy implementation contract.
 //!
-//!     crate::quantum::resilience::mitigation::strategy::StrategyDescriptor
-//!         Immutable strategy metadata and identity.
+//! crate::quantum::resilience::mitigation::strategy::StrategyDescriptor
+//!     Immutable strategy metadata and identity.
 //!
-//!     crate::quantum::resilience::mitigation::strategy::StrategyId
-//!         Stable strategy identifier.
+//! crate::quantum::resilience::mitigation::strategy::StrategyId
+//!     Stable strategy identifier.
 //!
-//!     crate::quantum::resilience::mitigation::strategy::StrategyVersion
-//!         Strategy semantic version.
+//! crate::quantum::resilience::mitigation::strategy::StrategyVersion
+//!     Strategy semantic version.
 //!
-//!     crate::quantum::resilience::mitigation::selection
-//!         Consumes registry entries and performs policy/capability-aware
-//!         strategy selection.
+//! crate::quantum::resilience::mitigation::selection
+//!     Consumes registry entries and performs policy/capability-aware
+//!     strategy selection.
 //!
-//!     crate::quantum::resilience::mitigation::executor
-//!         Executes a strategy selected elsewhere.
+//! crate::quantum::resilience::mitigation::executor
+//!     Executes a strategy selected elsewhere.
 //!
-//!     crate::quantum::resilience::planning
-//!         Treats registered strategies as candidate resilience actions.
+//! crate::quantum::resilience::planning
+//!     Treats registered strategies as candidate resilience actions.
 //!
-//!     crate::quantum::resilience::verification
-//!         Verifies the result of an executed strategy.
+//! crate::quantum::resilience::verification
+//!     Verifies the result of an executed strategy.
 //!
-//!     crate::quantum::resilience::telemetry
-//!         Records strategy identity/version and execution outcomes.
+//! crate::quantum::resilience::telemetry
+//!     Records strategy identity/version and execution outcomes.
 //!
-//!     crate::quantum::resilience::history
-//!         Records strategy performance and historical outcomes.
+//! crate::quantum::resilience::history
+//!     Records strategy performance and historical outcomes.
 //!
-//!     crate::quantum::resilience::serialization
-//!         Serializes strategy identity/metadata, not executable trait objects.
+//! crate::quantum::resilience::serialization
+//!     Serializes strategy identity/metadata, not executable trait objects.
+//! ```
 //!
 //! Important:
 //!     The registry is not a plugin loader. Loading dynamic libraries,
@@ -141,7 +145,9 @@ pub const STRATEGY_REGISTRY_SCHEMA_VERSION: u16 = 1;
 ///
 /// Strategy identity is deliberately the pair:
 ///
-///     StrategyId + StrategyVersion
+/// ```text
+/// StrategyId + StrategyVersion
+/// ```
 ///
 /// Multiple versions of the same strategy may coexist.
 ///

@@ -173,13 +173,17 @@
 //!
 //! A mitigation strategy does NOT mean:
 //!
-//!     "run this algorithm on hardware"
+//! ```text
+//! "run this algorithm on hardware"
+//! ```
 //!
 //! It means:
 //!
-//!     "this is the formally identified mitigation mechanism, these are the
-//!      conditions under which it is applicable, and this is the expected
-//!      resource/statistical overhead."
+//! ```text
+//! "this is the formally identified mitigation mechanism, these are the
+//!  conditions under which it is applicable, and this is the expected
+//!  resource/statistical overhead."
+//! ```
 //!
 //! Execution belongs to `mitigation/executor.rs`.
 //!
@@ -229,6 +233,10 @@ impl StrategyId {
     /// Creates a strategy identifier.
     ///
     /// The identifier must not be empty or contain ASCII whitespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: strategy identifier was empty; strategy identifier contained forbidden whitespace.
     pub fn new(value: impl Into<String>) -> Result<Self, StrategyContractError> {
         let value = value.into();
 
@@ -284,6 +292,7 @@ pub struct StrategyVersion {
 
 impl StrategyVersion {
     /// Creates a strategy version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -586,6 +595,7 @@ pub struct ExpectedOverhead {
 
 impl ExpectedOverhead {
     /// Creates an overhead descriptor.
+    #[must_use]
     pub const fn new(dimension: OverheadDimension, level: OverheadLevel) -> Self {
         Self { dimension, level }
     }
@@ -666,11 +676,13 @@ pub enum MitigationScope {
 
 impl MitigationScope {
     /// Creates a whole-program scope.
+    #[must_use]
     pub const fn program() -> Self {
         Self::Program
     }
 
     /// Creates an execution scope.
+    #[must_use]
     pub const fn execution() -> Self {
         Self::Execution
     }
@@ -684,6 +696,10 @@ impl MitigationScope {
     }
 
     /// Creates an opaque resource-region scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] when the input violates this function's preconditions.
     pub fn resource_region(id: impl Into<String>) -> Result<Self, StrategyContractError> {
         Ok(Self::ResourceRegion(StrategyResourceId::new(id)?))
     }
@@ -711,6 +727,10 @@ pub struct StrategyResourceId(String);
 
 impl StrategyResourceId {
     /// Creates an opaque resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: resource identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, StrategyContractError> {
         let value = value.into();
 
@@ -745,6 +765,10 @@ impl fmt::Display for StrategyResourceId {
 /// `selection.rs` can construct this from the authoritative hardware,
 /// policy, ZQN and execution models.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StrategyContext {
     /// Requested mitigation scope.
     pub scope: MitigationScope,
@@ -849,7 +873,7 @@ impl StrategyDescriptor {
     /// Returns whether a particular requirement is declared.
     #[must_use]
     pub fn requires(&self, requirement: StrategyRequirement) -> bool {
-        self.requirements.iter().any(|item| *item == requirement)
+        self.requirements.contains(&requirement)
     }
 
     /// Returns whether a particular overhead dimension is declared.
@@ -884,6 +908,7 @@ pub struct StrategyEvaluation {
 
 impl StrategyEvaluation {
     /// Creates an evaluation result.
+    #[must_use]
     pub fn new(
         descriptor: &StrategyDescriptor,
         applicability: Applicability,
@@ -971,13 +996,16 @@ pub trait MitigationStrategy: Send + Sync {
 
 /// Evaluates a declared requirement against an abstract strategy context.
 #[must_use]
-pub fn requirement_satisfied(requirement: StrategyRequirement, context: &StrategyContext) -> bool {
+pub const fn requirement_satisfied(
+    requirement: StrategyRequirement,
+    context: &StrategyContext,
+) -> bool {
     match requirement {
-        StrategyRequirement::ClassicalPostProcessing => context.statistical_analysis_available,
-
         StrategyRequirement::MeasurementResults => context.measurement_results_available,
 
-        StrategyRequirement::RepeatedExecution => context.repeated_execution_allowed,
+        StrategyRequirement::RepeatedExecution | StrategyRequirement::VariantExecution => {
+            context.repeated_execution_allowed
+        }
 
         StrategyRequirement::NoiseScaling => context.noise_scaling_available,
 
@@ -993,15 +1021,15 @@ pub fn requirement_satisfied(requirement: StrategyRequirement, context: &Strateg
 
         StrategyRequirement::PulseControl => context.pulse_control_available,
 
-        StrategyRequirement::StatisticalAnalysis => context.statistical_analysis_available,
+        StrategyRequirement::ClassicalPostProcessing | StrategyRequirement::StatisticalAnalysis => {
+            context.statistical_analysis_available
+        }
 
         StrategyRequirement::Provenance => context.provenance_available,
 
         StrategyRequirement::CrossExecutionCorrelation => {
             context.cross_execution_correlation_available
         }
-
-        StrategyRequirement::VariantExecution => context.repeated_execution_allowed,
 
         StrategyRequirement::ScopedExecution => true,
 
@@ -1024,6 +1052,7 @@ pub struct StrategySet {
 
 impl StrategySet {
     /// Creates an empty strategy set.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             strategies: Vec::new(),
@@ -1042,6 +1071,10 @@ impl StrategySet {
     /// Adds a strategy.
     ///
     /// Duplicate strategy IDs are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: a strategy with the same stable identifier already exists.
     pub fn insert(
         &mut self,
         strategy: Arc<dyn MitigationStrategy>,
@@ -1086,6 +1119,7 @@ impl StrategySet {
     }
 
     /// Evaluates all strategies without executing any of them.
+    #[must_use]
     pub fn evaluate_all(&self, context: &StrategyContext) -> Vec<StrategyEvaluation> {
         self.strategies
             .iter()
@@ -1269,7 +1303,7 @@ mod tests {
 
     #[test]
     fn authorization_is_a_real_requirement() {
-        let mut descriptor = TestStrategy::new().descriptor.clone();
+        let mut descriptor = TestStrategy::new().descriptor;
         descriptor.requires_explicit_authorization = true;
 
         let strategy = TestStrategy { descriptor };

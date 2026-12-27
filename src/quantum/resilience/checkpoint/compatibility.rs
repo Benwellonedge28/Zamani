@@ -9,150 +9,168 @@
 //!
 //! Architectural ownership:
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint identity;
-//!             - checkpoint lifecycle;
-//!             - checkpoint semantic boundary;
-//!             - checkpoint state classification;
-//!             - payload descriptors;
-//!             - resource/qubit scope.
+//! ```text
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint identity;
+//!         - checkpoint lifecycle;
+//!         - checkpoint semantic boundary;
+//!         - checkpoint state classification;
+//!         - payload descriptors;
+//!         - resource/qubit scope.
 //!
-//!     snapshot.rs
-//!         Owns:
-//!             - snapshot semantics;
-//!             - snapshot restoration requirements;
-//!             - provider/runtime snapshot descriptors.
+//! snapshot.rs
+//!     Owns:
+//!         - snapshot semantics;
+//!         - snapshot restoration requirements;
+//!         - provider/runtime snapshot descriptors.
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - artifact enumeration;
-//!             - artifact ordering;
-//!             - manifest composition.
+//! manifest.rs
+//!     Owns:
+//!         - artifact enumeration;
+//!         - artifact ordering;
+//!         - manifest composition.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical persistence;
-//!             - storage capabilities;
-//!             - object addressing;
-//!             - streaming I/O.
+//! storage.rs
+//!     Owns:
+//!         - physical persistence;
+//!         - storage capabilities;
+//!         - object addressing;
+//!         - streaming I/O.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - cryptographic integrity;
-//!             - digest verification;
-//!             - authenticity verification.
+//! integrity.rs
+//!     Owns:
+//!         - cryptographic integrity;
+//!         - digest verification;
+//!         - authenticity verification.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - compatibility requirements;
-//!             - target compatibility descriptions;
-//!             - schema compatibility;
-//!             - capability compatibility;
-//!             - restoration-mode compatibility;
-//!             - compatibility assessment;
-//!             - deterministic compatibility negotiation.
+//! compatibility.rs
+//!     Owns:
+//!         - compatibility requirements;
+//!         - target compatibility descriptions;
+//!         - schema compatibility;
+//!         - capability compatibility;
+//!         - restoration-mode compatibility;
+//!         - compatibility assessment;
+//!         - deterministic compatibility negotiation.
 //!
-//!     recovery::checkpoint
-//!         Owns:
-//!             - recovery orchestration;
-//!             - ordering of integrity/compatibility/policy checks;
-//!             - restore execution.
+//! recovery::checkpoint
+//!     Owns:
+//!         - recovery orchestration;
+//!         - ordering of integrity/compatibility/policy checks;
+//!         - restore execution.
 //!
-//!     verification::*
-//!         Owns:
-//!             - semantic verification;
-//!             - post-restore validation;
-//!             - result acceptance.
+//! verification::*
+//!     Owns:
+//!         - semantic verification;
+//!         - post-restore validation;
+//!         - result acceptance.
+//! ```
 //!
 //! Important quantum correctness rule:
 //!
-//!     Compatibility MUST NOT imply that an arbitrary unknown quantum state
-//!     can be restored.
+//! ```text
+//! Compatibility MUST NOT imply that an arbitrary unknown quantum state
+//! can be restored.
 //!
-//!     A checkpoint is compatible only when the checkpoint's declared
-//!     restoration semantics are explicitly supported by the target or can be
-//!     reconstructed using a declared portable mechanism.
+//! A checkpoint is compatible only when the checkpoint's declared
+//! restoration semantics are explicitly supported by the target or can be
+//! reconstructed using a declared portable mechanism.
+//! ```
 //!
 //! Write once, scale everywhere:
 //!
-//!     This module contains no:
+//! ```text
+//! This module contains no:
 //!
-//!         MAX_QUBITS
-//!         MAX_PHYSICAL_QUBITS
-//!         MAX_CHECKPOINTS
-//!         MAX_ARTIFACTS
-//!         MAX_RETRIES
-//!         provider names
-//!         fixed topology assumptions
-//!         fixed device IDs
+//!     MAX_QUBITS
+//!     MAX_PHYSICAL_QUBITS
+//!     MAX_CHECKPOINTS
+//!     MAX_ARTIFACTS
+//!     MAX_RETRIES
+//!     provider names
+//!     fixed topology assumptions
+//!     fixed device IDs
 //!
-//!     Resource quantities are represented as requirements and observations.
-//!     Actual limits come from target capabilities, policy, runtime resources,
-//!     storage, memory, and the selected execution environment.
+//! Resource quantities are represented as requirements and observations.
+//! Actual limits come from target capabilities, policy, runtime resources,
+//! storage, memory, and the selected execution environment.
+//! ```
 //!
 //! Logical/physical identity:
 //!
-//!     The canonical IR identity types are authoritative:
+//! ```text
+//! The canonical IR identity types are authoritative:
 //!
-//!         crate::quantum::ir::qubit::QubitId
-//!         crate::quantum::ir::qubit::PhysicalQubitId
+//!     crate::quantum::ir::qubit::QubitId
+//!     crate::quantum::ir::qubit::PhysicalQubitId
 //!
-//!     This file MUST NOT define another qubit identity type.
+//! This file MUST NOT define another qubit identity type.
+//! ```
 //!
 //! Compatibility is not equality:
 //!
-//!     A target does not have to be identical to the checkpoint's original
-//!     target. It only has to satisfy the checkpoint's semantic and restoration
-//!     requirements.
+//! ```text
+//! A target does not have to be identical to the checkpoint's original
+//! target. It only has to satisfy the checkpoint's semantic and restoration
+//! requirements.
 //!
-//!     Example:
+//! Example:
 //!
-//!         checkpoint created on target A
-//!                 |
-//!                 v
-//!         target B
-//!                 |
-//!                 v
-//!         compatible after adaptation
+//!     checkpoint created on target A
+//!             |
+//!             v
+//!     target B
+//!             |
+//!             v
+//!     compatible after adaptation
 //!
-//!     may be valid when the checkpoint is replayable/reconstructible and the
-//!     new target satisfies all required capabilities.
+//! may be valid when the checkpoint is replayable/reconstructible and the
+//! new target satisfies all required capabilities.
+//! ```
 //!
 //! Unknown compatibility:
 //!
-//!     Unknown MUST NOT silently become Compatible.
+//! ```text
+//! Unknown MUST NOT silently become Compatible.
 //!
-//!     Unknown may be converted to a usable outcome only after another trusted
-//!     capability/metadata source establishes the missing fact.
+//! Unknown may be converted to a usable outcome only after another trusted
+//! capability/metadata source establishes the missing fact.
+//! ```
 //!
 //! Determinism:
 //!
-//!     Assessment ordering is deterministic.
+//! ```text
+//! Assessment ordering is deterministic.
 //!
-//!     Collections used for capability/property requirements are BTreeMap/
-//!     BTreeSet rather than HashMap/HashSet.
+//! Collections used for capability/property requirements are BTreeMap/
+//! BTreeSet rather than HashMap/HashSet.
 //!
-//!     No wall-clock time, randomness, provider ordering, or pointer identity
-//!     participates in the compatibility decision.
+//! No wall-clock time, randomness, provider ordering, or pointer identity
+//! participates in the compatibility decision.
+//! ```
 //!
 //! Security:
 //!
-//!     Compatibility metadata is input data and must be treated as untrusted.
+//! ```text
+//! Compatibility metadata is input data and must be treated as untrusted.
 //!
-//!     This module does not authenticate metadata. Authenticity/integrity is
-//!     supplied by checkpoint/integrity.rs and the security boundary.
+//! This module does not authenticate metadata. Authenticity/integrity is
+//! supplied by checkpoint/integrity.rs and the security boundary.
 //!
-//!     A compatible result is not authorization to restore. Recovery policy
-//!     and security authorization remain separate gates.
+//! A compatible result is not authorization to restore. Recovery policy
+//! and security authorization remain separate gates.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -2536,10 +2554,12 @@ pub fn restoration_requirement_from_checkpoint(
 ///
 /// This allows future implementations such as:
 ///
-///     CompatibilityEngine
-///     PolicyAwareCompatibilityEngine
-///     DistributedCompatibilityEngine
-///     ProviderAdapterCompatibilityEngine
+/// ```text
+/// CompatibilityEngine
+/// PolicyAwareCompatibilityEngine
+/// DistributedCompatibilityEngine
+/// ProviderAdapterCompatibilityEngine
+/// ```
 ///
 /// without changing recovery orchestration.
 pub trait CheckpointCompatibilityValidator: Send + Sync {

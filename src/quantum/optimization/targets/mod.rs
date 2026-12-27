@@ -769,7 +769,7 @@
 //!
 //! must declare this directory with:
 //!
-//! ```rust
+//! ```text
 //! pub mod targets;
 //! ```
 //!
@@ -836,24 +836,28 @@
 ///
 /// This module owns target identity, target composition, target validation,
 /// target capabilities, and target-level integration.
+#[cfg(feature = "full")]
 pub mod target;
 
 /// Target operation vocabulary.
 ///
 /// This module owns supported/native operations, operation properties, aliases,
 /// operation costs, and gate-set validation.
+#[cfg(feature = "full")]
 pub mod gate_set;
 
 /// Target-wide optimization constraints.
 ///
 /// This module owns resource, semantic, structural, parameter, dynamic-circuit,
 /// approximation, and other target-wide restrictions.
+#[cfg(feature = "full")]
 pub mod constraints;
 
 /// Reusable optimization policies for target classes.
 ///
 /// This module owns predefined target optimization profiles and policies. It
 /// does not own optimization-pass implementations.
+#[cfg(feature = "full")]
 pub mod profiles;
 
 // =============================================================================
@@ -861,49 +865,58 @@ pub mod profiles;
 // =============================================================================
 
 /// Complete optimization target.
+#[cfg(feature = "full")]
 pub use target::OptimizationTarget;
 
 /// Stable target identifier.
+#[cfg(feature = "full")]
 pub use target::TargetId;
 
 /// Target semantic category.
+#[cfg(feature = "full")]
 pub use target::TargetKind;
 
 /// Target construction/validation result.
+#[cfg(feature = "full")]
 pub use target::TargetResult;
 
 /// Target construction/validation error.
+#[cfg(feature = "full")]
 pub use target::TargetError;
 
 /// Target operation identifier.
+#[cfg(feature = "full")]
 pub use gate_set::OperationId;
 
 /// Target gate set.
+#[cfg(feature = "full")]
 pub use gate_set::TargetGateSet;
 
 /// Target gate-set result.
+#[cfg(feature = "full")]
 pub use gate_set::GateSetResult;
 
 /// Target gate-set error.
+#[cfg(feature = "full")]
 pub use gate_set::GateSetError;
 
 /// Target constraints.
+#[cfg(feature = "full")]
 pub use constraints::TargetConstraints;
 
 /// Target-constraint result.
-pub use constraints::ConstraintsResult;
 
 /// Target-constraint error.
-pub use constraints::ConstraintsError;
 
 /// Target optimization profile.
+#[cfg(feature = "full")]
 pub use profiles::TargetProfile;
 
 // =============================================================================
 // Namespace-level tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

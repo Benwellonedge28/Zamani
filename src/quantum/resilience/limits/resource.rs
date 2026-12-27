@@ -9,46 +9,50 @@
 //!
 //! Architectural position:
 //!
-//!     quantum::ir::qubit
-//!         └── owns logical/physical qubit identity
+//! ```text
+//! quantum::ir::qubit
+//!     └── owns logical/physical qubit identity
 //!
-//!     quantum::hardware
-//!         └── owns actual target capabilities and machine resources
+//! quantum::hardware
+//!     └── owns actual target capabilities and machine resources
 //!
-//!     quantum::routing
-//!         └── determines physical realization requirements
+//! quantum::routing
+//!     └── determines physical realization requirements
 //!
-//!     quantum::scheduling
-//!         └── determines temporal/resource scheduling requirements
+//! quantum::scheduling
+//!     └── determines temporal/resource scheduling requirements
 //!
-//!     quantum::optimization
-//!         └── may change resource demand
+//! quantum::optimization
+//!     └── may change resource demand
 //!
-//!     quantum::resilience::limits::resource
-//!         └── models demand, availability and reservations
+//! quantum::resilience::limits::resource
+//!     └── models demand, availability and reservations
 //!
-//!     quantum::resilience::limits::limits
-//!         └── models explicit resilience constraints
+//! quantum::resilience::limits::limits
+//!     └── models explicit resilience constraints
 //!
-//!     quantum::resilience::limits::validation
-//!         └── combines requirements, availability and limits
+//! quantum::resilience::limits::validation
+//!     └── combines requirements, availability and limits
 //!
-//!     quantum::resilience::planning
-//!         └── uses resource feasibility when ranking plans
+//! quantum::resilience::planning
+//!     └── uses resource feasibility when ranking plans
+//! ```
 //!
 //! This module does NOT:
 //!
-//!     - discover hardware;
-//!     - perform routing;
-//!     - perform scheduling;
-//!     - perform optimization;
-//!     - implement QEC;
-//!     - implement error mitigation;
-//!     - execute quantum operations;
-//!     - define provider-specific resources;
-//!     - define another qubit identity system;
-//!     - assume a fixed number of qubits;
-//!     - impose artificial machine-size limits.
+//! ```text
+//! - discover hardware;
+//! - perform routing;
+//! - perform scheduling;
+//! - perform optimization;
+//! - implement QEC;
+//! - implement error mitigation;
+//! - execute quantum operations;
+//! - define provider-specific resources;
+//! - define another qubit identity system;
+//! - assume a fixed number of qubits;
+//! - impose artificial machine-size limits.
+//! ```
 //!
 //! # Scalability
 //!
@@ -61,11 +65,13 @@
 //!
 //! This distinction is important:
 //!
-//!     u64::MAX
-//!         = a very large finite quantity
+//! ```text
+//! u64::MAX
+//!     = a very large finite quantity
 //!
-//!     Limit::Unlimited
-//!         = no artificial limit imposed by this layer
+//! Limit::Unlimited
+//!     = no artificial limit imposed by this layer
+//! ```
 //!
 //! Actual hardware capacity is always supplied by the hardware/runtime
 //! capability layer. `Unlimited` must never be interpreted as physically
@@ -87,15 +93,19 @@
 //! Whenever an API outside this file needs to identify a specific quantum
 //! resource, it MUST use the canonical types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Do not introduce:
 //!
-//!     ResilienceQubitId
-//!     ResourceQubitId
-//!     LogicalQubitId
-//!     PhysicalResourceId
+//! ```text
+//! ResilienceQubitId
+//! ResourceQubitId
+//! LogicalQubitId
+//! PhysicalResourceId
+//! ```
 //!
 //! as replacements for the canonical IR identities.
 //!
@@ -149,12 +159,14 @@
 //!
 //! No:
 //!
-//!     - wall-clock reads;
-//!     - random numbers;
-//!     - provider-specific ordering;
-//!     - hash-map iteration;
-//!     - floating-point comparisons;
-//!     - implicit environmental discovery
+//! ```text
+//! - wall-clock reads;
+//! - random numbers;
+//! - provider-specific ordering;
+//! - hash-map iteration;
+//! - floating-point comparisons;
+//! - implicit environmental discovery
+//! ```
 //!
 //! are used.
 //!
@@ -952,9 +964,11 @@ impl Default for ResourceAvailability {
 ///
 /// This type deliberately distinguishes:
 ///
-///     Satisfied
-///     Insufficient
-///     Unknown
+/// ```text
+/// Satisfied
+/// Insufficient
+/// Unknown
+/// ```
 ///
 /// so callers cannot accidentally treat incomplete resource information as
 /// successful validation.
@@ -1002,8 +1016,10 @@ impl ResourceAssessment {
 /// This is intentionally richer than `Result<(), LimitViolation>` because
 /// resource validation has two distinct failure domains:
 ///
-///     1. explicit resilience limits;
-///     2. actual/current resource availability.
+/// ```text
+/// 1. explicit resilience limits;
+/// 2. actual/current resource availability.
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ResourceValidation {
     /// The demand satisfies both the supplied limits and known availability.

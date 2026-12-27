@@ -558,8 +558,7 @@ impl BenchmarkLifecycle {
         self.phase = phase;
 
         if self.events.len() < MAX_LIFECYCLE_EVENTS {
-            self.events
-                .push(BenchmarkLifecycleEvent { phase, elapsed });
+            self.events.push(BenchmarkLifecycleEvent { phase, elapsed });
         }
     }
 
@@ -598,10 +597,7 @@ impl BenchmarkRun {
     /// Creates a completed run.
     #[must_use]
     pub fn completed(result: BenchmarkResult, lifecycle: BenchmarkLifecycle) -> Self {
-        Self {
-            result,
-            lifecycle,
-        }
+        Self { result, lifecycle }
     }
 }
 
@@ -664,10 +660,7 @@ pub trait Benchmark: Send + Sync {
     /// generation.
     ///
     /// Generation must not communicate with hardware.
-    fn generate(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> Result<BenchmarkExperiment, BenchmarkError>;
+    fn generate(&self, config: &BenchmarkConfig) -> Result<BenchmarkExperiment, BenchmarkError>;
 
     /// Executes an already-generated experiment through the supplied executor.
     ///
@@ -1005,10 +998,7 @@ mod tests {
             BenchmarkCategory::FaultTolerance.as_str(),
             "fault_tolerance"
         );
-        assert_eq!(
-            BenchmarkCategory::Application.as_str(),
-            "application"
-        );
+        assert_eq!(BenchmarkCategory::Application.as_str(), "application");
     }
 
     #[test]
@@ -1024,17 +1014,11 @@ mod tests {
         let mut lifecycle = BenchmarkLifecycle::new();
 
         for _ in 0..64 {
-            lifecycle.transition(
-                BenchmarkPhase::Validating,
-                Duration::from_millis(1),
-            );
+            lifecycle.transition(BenchmarkPhase::Validating, Duration::from_millis(1));
         }
 
         assert_eq!(lifecycle.phase(), BenchmarkPhase::Validating);
-        assert_eq!(
-            lifecycle.events().len(),
-            MAX_LIFECYCLE_EVENTS
-        );
+        assert_eq!(lifecycle.events().len(), MAX_LIFECYCLE_EVENTS);
     }
 
     #[test]
@@ -1092,14 +1076,8 @@ mod tests {
 
     #[test]
     fn contract_version_is_stable() {
-        assert_eq!(
-            BENCHMARK_CONTRACT_VERSION,
-            "1.0.0"
-        );
+        assert_eq!(BENCHMARK_CONTRACT_VERSION, "1.0.0");
 
-        assert_eq!(
-            BENCHMARK_COMPONENT_ID,
-            "zamani.quantum.benchmark"
-        );
+        assert_eq!(BENCHMARK_COMPONENT_ID, "zamani.quantum.benchmark");
     }
 }

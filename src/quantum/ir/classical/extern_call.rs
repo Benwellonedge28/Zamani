@@ -296,13 +296,17 @@
 //!
 //! This file owns:
 //!
-//!     WHAT an external call means.
+//! ```text
+//! WHAT an external call means.
+//! ```
 //!
 //! It does not own:
 //!
-//!     WHERE it executes.
-//!     WHEN it executes.
-//!     HOW it executes.
+//! ```text
+//! WHERE it executes.
+//! WHEN it executes.
+//! HOW it executes.
+//! ```
 //!
 //! Those decisions remain outside the canonical semantic IR.
 //!

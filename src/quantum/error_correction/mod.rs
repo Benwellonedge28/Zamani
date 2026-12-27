@@ -251,6 +251,7 @@ pub mod configuration;
 pub mod metrics;
 
 /// Privacy-aware observability and telemetry.
+#[cfg(feature = "full")]
 pub mod telemetry;
 
 /* ========================================================================= */
@@ -267,12 +268,14 @@ pub mod stabilizer;
 pub mod syndrome;
 
 /// Logical-state and logical-outcome classification.
+#[cfg(feature = "full")]
 pub mod logical;
 
 /// Pauli-frame state tracking.
 pub mod pauli_frame;
 
 /// Formal stabilizer/logical equivalence analysis.
+#[cfg(feature = "full")]
 pub mod logical_equivalence;
 
 /* ========================================================================= */
@@ -293,12 +296,15 @@ pub mod decoding_graph;
 /* ========================================================================= */
 
 /// Common decoder execution contract.
+#[cfg(feature = "full")]
 pub mod decoder;
 
 /// Canonical result returned by every decoder.
+#[cfg(feature = "full")]
 pub mod decoder_result;
 
 /// Minimum-weight perfect matching decoder.
+#[cfg(feature = "full")]
 pub mod mwpm;
 
 /// Union-Find decoder.
@@ -318,6 +324,7 @@ pub mod noise;
 pub mod simulation;
 
 /// Surface-code circuit/execution integration.
+#[cfg(feature = "full")]
 pub mod surface_coder;
 
 /* ========================================================================= */
@@ -350,6 +357,7 @@ pub mod checkpoint;
 pub mod cache;
 
 /// Deterministic replay/reproduction layer.
+#[cfg(feature = "full")]
 pub mod replay;
 
 /* ========================================================================= */

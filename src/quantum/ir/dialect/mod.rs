@@ -652,6 +652,7 @@
 ///
 /// It owns dialect-to-extension relationships and registry semantics, while
 /// `core::extension` owns individual extension occurrences.
+#[cfg(feature = "full")]
 pub mod extension;
 
 // =============================================================================
@@ -662,11 +663,13 @@ pub mod extension;
 ///
 /// This module reuses the canonical [`crate::quantum::ir::gate::GateKind`]
 /// representation and does not define a second gate universe.
+#[cfg(feature = "full")]
 pub mod standard;
 
 /// Hardware-independent pulse-level dialect.
 ///
 /// Pulse semantics remain distinct from physical DAC/backend implementation.
+#[cfg(feature = "full")]
 pub mod pulse;
 
 /// Logical and fault-tolerant quantum dialect.
@@ -679,6 +682,7 @@ pub mod fault_tolerant;
 ///
 /// Vendor dialects describe vendor-defined semantics but do not execute vendor
 /// SDK calls.
+#[cfg(feature = "full")]
 pub mod vendor;
 
 // =============================================================================
@@ -696,6 +700,7 @@ pub mod vendor;
 // dialect module rather than expecting the root to mirror the entire dialect
 // API.
 
+#[cfg(feature = "full")]
 pub use extension::{
     Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
     DialectName, DialectRegistry, DialectVersion,
@@ -712,6 +717,7 @@ pub use extension::{
 /// This module is deliberately small. It is not a wildcard export of every
 /// standard, pulse, vendor, or fault-tolerant operation.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::extension::{
         Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
         DialectName, DialectRegistry, DialectVersion,
@@ -728,7 +734,7 @@ pub mod prelude {
 // The tests below are intentionally lightweight and do not construct a global
 // registry or assume any particular quantum-machine size.
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

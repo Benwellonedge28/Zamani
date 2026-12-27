@@ -65,7 +65,7 @@
 //! The repository historically contains consumers using:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! while the canonical repository path is now:
@@ -505,10 +505,10 @@ pub const CANONICAL_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 pub const CANONICAL_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Historical logical-qubit identity path.
-pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubits::QubitId";
+pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Historical physical-qubit identity path.
-pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubits::PhysicalQubitId";
+pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 // =============================================================================
 // Compatibility metadata
@@ -685,11 +685,11 @@ mod tests {
 
     #[test]
     fn legacy_paths_are_stable() {
-        assert_eq!(legacy_qubit_id_path(), "quantum::ir::qubits::QubitId");
+        assert_eq!(legacy_qubit_id_path(), "quantum::ir::qubit::QubitId");
 
         assert_eq!(
             legacy_physical_qubit_id_path(),
-            "quantum::ir::qubits::PhysicalQubitId"
+            "quantum::ir::qubit::PhysicalQubitId"
         );
     }
 

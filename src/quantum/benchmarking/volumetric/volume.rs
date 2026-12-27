@@ -331,10 +331,7 @@ impl fmt::Display for VolumeError {
             }
 
             Self::NonFiniteThreshold => {
-                write!(
-                    formatter,
-                    "volumetric quality threshold must be finite"
-                )
+                write!(formatter, "volumetric quality threshold must be finite")
             }
 
             Self::ThresholdOutOfRange { .. } => {
@@ -345,31 +342,19 @@ impl fmt::Display for VolumeError {
             }
 
             Self::InvalidQualitySemantics => {
-                write!(
-                    formatter,
-                    "volumetric quality semantics are inconsistent"
-                )
+                write!(formatter, "volumetric quality semantics are inconsistent")
             }
 
             Self::InvalidRange => {
-                write!(
-                    formatter,
-                    "volumetric coordinate range is invalid"
-                )
+                write!(formatter, "volumetric coordinate range is invalid")
             }
 
             Self::CoordinateCountOverflow => {
-                write!(
-                    formatter,
-                    "volumetric coordinate count overflowed usize"
-                )
+                write!(formatter, "volumetric coordinate count overflowed usize")
             }
 
             Self::FingerprintFailure => {
-                write!(
-                    formatter,
-                    "volumetric fingerprint calculation failed"
-                )
+                write!(formatter, "volumetric fingerprint calculation failed")
             }
         }
     }
@@ -650,12 +635,7 @@ pub struct VolumeCoordinate {
 impl VolumeCoordinate {
     /// Creates a coordinate with the default safety limits.
     pub fn new(width: usize, depth: usize) -> Result<Self, VolumeError> {
-        Self::with_limits(
-            width,
-            depth,
-            DEFAULT_MAX_WIDTH,
-            DEFAULT_MAX_DEPTH,
-        )
+        Self::with_limits(width, depth, DEFAULT_MAX_WIDTH, DEFAULT_MAX_DEPTH)
     }
 
     /// Creates a coordinate with explicit limits.
@@ -971,9 +951,7 @@ impl VolumeSurface {
             });
         }
 
-        if self.config.reject_duplicates
-            && self.points.contains_key(&point.coordinate)
-        {
+        if self.config.reject_duplicates && self.points.contains_key(&point.coordinate) {
             return Err(VolumeError::DuplicatePoint {
                 width: point.width(),
                 depth: point.depth(),
@@ -999,11 +977,7 @@ impl VolumeSurface {
             self.config.max_depth,
         )?;
 
-        let point = VolumePoint::new(
-            coordinate,
-            quality,
-            self.quality_spec,
-        )?;
+        let point = VolumePoint::new(coordinate, quality, self.quality_spec)?;
 
         self.insert(point)
     }
@@ -1038,27 +1012,18 @@ impl VolumeSurface {
 
     /// Retrieve a point by coordinate.
     #[must_use]
-    pub fn get(
-        &self,
-        coordinate: VolumeCoordinate,
-    ) -> Option<&VolumePoint> {
+    pub fn get(&self, coordinate: VolumeCoordinate) -> Option<&VolumePoint> {
         self.points.get(&coordinate)
     }
 
     /// Retrieve a point by width and depth.
     #[must_use]
-    pub fn get_at(
-        &self,
-        width: usize,
-        depth: usize,
-    ) -> Option<&VolumePoint> {
+    pub fn get_at(&self, width: usize, depth: usize) -> Option<&VolumePoint> {
         self.points.get(&VolumeCoordinate { width, depth })
     }
 
     /// Returns all points in deterministic coordinate order.
-    pub fn points(
-        &self,
-    ) -> impl Iterator<Item = &VolumePoint> {
+    pub fn points(&self) -> impl Iterator<Item = &VolumePoint> {
         self.points.values()
     }
 
@@ -1146,12 +1111,7 @@ impl VolumeSurface {
         validate_range(min_width, max_width)?;
         validate_range(min_depth, max_depth)?;
 
-        let expected = checked_rectangle_size(
-            min_width,
-            max_width,
-            min_depth,
-            max_depth,
-        )?;
+        let expected = checked_rectangle_size(min_width, max_width, min_depth, max_depth)?;
 
         if expected > self.config.max_points {
             return Err(VolumeError::PointLimitExceeded {
@@ -1184,12 +1144,7 @@ impl VolumeSurface {
         validate_range(min_width, max_width)?;
         validate_range(min_depth, max_depth)?;
 
-        let expected = checked_rectangle_size(
-            min_width,
-            max_width,
-            min_depth,
-            max_depth,
-        )?;
+        let expected = checked_rectangle_size(min_width, max_width, min_depth, max_depth)?;
 
         if expected > self.config.max_points {
             return Err(VolumeError::PointLimitExceeded {
@@ -1226,11 +1181,7 @@ impl VolumeSurface {
         self.points
             .values()
             .copied()
-            .max_by(|left, right| compare_points(
-                *left,
-                *right,
-                self.quality_spec.direction,
-            ))
+            .max_by(|left, right| compare_points(*left, *right, self.quality_spec.direction))
     }
 
     /// Return the best passing point.
@@ -1242,11 +1193,7 @@ impl VolumeSurface {
             .values()
             .copied()
             .filter(|point| point.passed)
-            .max_by(|left, right| compare_points(
-                *left,
-                *right,
-                self.quality_spec.direction,
-            ))
+            .max_by(|left, right| compare_points(*left, *right, self.quality_spec.direction))
     }
 
     /// Return the largest passing square dimension.
@@ -1276,18 +1223,12 @@ impl VolumeSurface {
             .copied()
             .filter(|point| point.passed)
             .max_by(|left, right| {
-                let left_square =
-                    left.coordinate.square_dimension();
+                let left_square = left.coordinate.square_dimension();
 
-                let right_square =
-                    right.coordinate.square_dimension();
+                let right_square = right.coordinate.square_dimension();
 
                 match left_square.cmp(&right_square) {
-                    Ordering::Equal => compare_points(
-                        *left,
-                        *right,
-                        self.quality_spec.direction,
-                    ),
+                    Ordering::Equal => compare_points(*left, *right, self.quality_spec.direction),
 
                     ordering => ordering,
                 }
@@ -1314,21 +1255,13 @@ impl VolumeSurface {
                     && self
                         .quality_spec
                         .direction
-                        .is_at_least_as_good(
-                            other.quality,
-                            candidate.quality,
-                        )
-                    && (
-                        other.coordinate.width > candidate.coordinate.width
-                            || other.coordinate.depth > candidate.coordinate.depth
-                            || self
-                                .quality_spec
-                                .direction
-                                .is_better(
-                                    other.quality,
-                                    candidate.quality,
-                                )
-                    )
+                        .is_at_least_as_good(other.quality, candidate.quality)
+                    && (other.coordinate.width > candidate.coordinate.width
+                        || other.coordinate.depth > candidate.coordinate.depth
+                        || self
+                            .quality_spec
+                            .direction
+                            .is_better(other.quality, candidate.quality))
             });
 
             if !dominated {
@@ -1336,26 +1269,18 @@ impl VolumeSurface {
             }
         }
 
-        frontier.sort_by(|left, right| {
-            left.coordinate
-                .cmp(&right.coordinate)
-        });
+        frontier.sort_by(|left, right| left.coordinate.cmp(&right.coordinate));
 
         frontier
     }
 
     /// Return all measured points whose square dimension is at least `minimum`.
     #[must_use]
-    pub fn points_at_or_above_square_dimension(
-        &self,
-        minimum: usize,
-    ) -> Vec<VolumePoint> {
+    pub fn points_at_or_above_square_dimension(&self, minimum: usize) -> Vec<VolumePoint> {
         self.points
             .values()
             .copied()
-            .filter(|point| {
-                point.coordinate.square_dimension() >= minimum
-            })
+            .filter(|point| point.coordinate.square_dimension() >= minimum)
             .collect()
     }
 
@@ -1391,19 +1316,9 @@ impl VolumeSurface {
         min_depth: usize,
         max_depth: usize,
     ) -> Result<f64, VolumeError> {
-        let expected = checked_rectangle_size(
-            min_width,
-            max_width,
-            min_depth,
-            max_depth,
-        )?;
+        let expected = checked_rectangle_size(min_width, max_width, min_depth, max_depth)?;
 
-        let observed = self.count_in_rectangle(
-            min_width,
-            max_width,
-            min_depth,
-            max_depth,
-        )?;
+        let observed = self.count_in_rectangle(min_width, max_width, min_depth, max_depth)?;
 
         if expected == 0 {
             return Err(VolumeError::CoordinateCountOverflow);
@@ -1416,17 +1331,11 @@ impl VolumeSurface {
     ///
     /// The returned map has deterministic key and value ordering.
     #[must_use]
-    pub fn by_width(
-        &self,
-    ) -> BTreeMap<usize, Vec<VolumePoint>> {
-        let mut result: BTreeMap<usize, Vec<VolumePoint>> =
-            BTreeMap::new();
+    pub fn by_width(&self) -> BTreeMap<usize, Vec<VolumePoint>> {
+        let mut result: BTreeMap<usize, Vec<VolumePoint>> = BTreeMap::new();
 
         for point in self.points.values().copied() {
-            result
-                .entry(point.width())
-                .or_default()
-                .push(point);
+            result.entry(point.width()).or_default().push(point);
         }
 
         result
@@ -1434,17 +1343,11 @@ impl VolumeSurface {
 
     /// Return points grouped by depth.
     #[must_use]
-    pub fn by_depth(
-        &self,
-    ) -> BTreeMap<usize, Vec<VolumePoint>> {
-        let mut result: BTreeMap<usize, Vec<VolumePoint>> =
-            BTreeMap::new();
+    pub fn by_depth(&self) -> BTreeMap<usize, Vec<VolumePoint>> {
+        let mut result: BTreeMap<usize, Vec<VolumePoint>> = BTreeMap::new();
 
         for point in self.points.values().copied() {
-            result
-                .entry(point.depth())
-                .or_default()
-                .push(point);
+            result.entry(point.depth()).or_default().push(point);
         }
 
         result
@@ -1524,8 +1427,7 @@ impl VolumeSurface {
     where
         I: IntoIterator<Item = VolumePoint>,
     {
-        let mut surface =
-            Self::with_config(quality_spec, config)?;
+        let mut surface = Self::with_config(quality_spec, config)?;
 
         for point in points {
             surface.insert(point)?;
@@ -1543,15 +1445,10 @@ impl VolumeSurface {
     where
         I: IntoIterator<Item = (usize, usize, f64)>,
     {
-        let mut surface =
-            Self::with_config(quality_spec, config)?;
+        let mut surface = Self::with_config(quality_spec, config)?;
 
         for (width, depth, quality) in measurements {
-            surface.insert_measurement(
-                width,
-                depth,
-                quality,
-            )?;
+            surface.insert_measurement(width, depth, quality)?;
         }
 
         Ok(surface)
@@ -1574,10 +1471,7 @@ pub struct CoordinateRange {
 
 impl CoordinateRange {
     /// Creates an inclusive coordinate range.
-    pub fn new(
-        min: usize,
-        max: usize,
-    ) -> Result<Self, VolumeError> {
+    pub fn new(min: usize, max: usize) -> Result<Self, VolumeError> {
         if min == 0 || max == 0 || min > max {
             return Err(VolumeError::InvalidRange);
         }
@@ -1629,16 +1523,8 @@ pub struct VolumeGrid {
 
 impl VolumeGrid {
     /// Create a grid.
-    pub fn new(
-        width: CoordinateRange,
-        depth: CoordinateRange,
-    ) -> Result<Self, VolumeError> {
-        let count = checked_rectangle_size(
-            width.min,
-            width.max,
-            depth.min,
-            depth.max,
-        )?;
+    pub fn new(width: CoordinateRange, depth: CoordinateRange) -> Result<Self, VolumeError> {
+        let count = checked_rectangle_size(width.min, width.max, depth.min, depth.max)?;
 
         if count == 0 {
             return Err(VolumeError::CoordinateCountOverflow);
@@ -1659,18 +1545,12 @@ impl VolumeGrid {
 
     /// Returns whether the grid contains a coordinate.
     #[must_use]
-    pub const fn contains(
-        &self,
-        coordinate: VolumeCoordinate,
-    ) -> bool {
-        self.width.contains(coordinate.width)
-            && self.depth.contains(coordinate.depth)
+    pub const fn contains(&self, coordinate: VolumeCoordinate) -> bool {
+        self.width.contains(coordinate.width) && self.depth.contains(coordinate.depth)
     }
 
     /// Iterate over coordinates in deterministic order.
-    pub fn coordinates(
-        &self,
-    ) -> VolumeGridIter {
+    pub fn coordinates(&self) -> VolumeGridIter {
         VolumeGridIter {
             grid: self.clone(),
             current_width: self.width.min,
@@ -1734,8 +1614,7 @@ impl Iterator for VolumeGridIter {
                 .saturating_sub(self.current_depth)
                 .saturating_add(1);
 
-            width_remaining
-                .saturating_mul(depth_remaining)
+            width_remaining.saturating_mul(depth_remaining)
         };
 
         (remaining, Some(remaining))
@@ -1793,11 +1672,9 @@ impl VolumeSurface {
             failing_count: self.failing_count(),
             max_width: self.max_observed_width(),
             max_depth: self.max_observed_depth(),
-            max_square_dimension:
-                self.max_observed_square_dimension(),
+            max_square_dimension: self.max_observed_square_dimension(),
             best_quality: best.map(|point| point.quality),
-            best_passing_quality:
-                best_passing.map(|point| point.quality),
+            best_passing_quality: best_passing.map(|point| point.quality),
             fingerprint: self.fingerprint(),
         }
     }
@@ -1807,14 +1684,8 @@ impl VolumeSurface {
 // Helper functions
 // ============================================================================
 
-fn validate_range(
-    minimum: usize,
-    maximum: usize,
-) -> Result<(), VolumeError> {
-    if minimum == 0
-        || maximum == 0
-        || minimum > maximum
-    {
+fn validate_range(minimum: usize, maximum: usize) -> Result<(), VolumeError> {
+    if minimum == 0 || maximum == 0 || minimum > maximum {
         return Err(VolumeError::InvalidRange);
     }
 
@@ -1845,42 +1716,26 @@ fn checked_rectangle_size(
         .ok_or(VolumeError::CoordinateCountOverflow)
 }
 
-fn compare_points(
-    left: VolumePoint,
-    right: VolumePoint,
-    direction: QualityDirection,
-) -> Ordering {
+fn compare_points(left: VolumePoint, right: VolumePoint, direction: QualityDirection) -> Ordering {
     let quality_order = match direction {
-        QualityDirection::HigherIsBetter => {
-            left.quality
-                .partial_cmp(&right.quality)
-                .unwrap_or(Ordering::Equal)
-        }
+        QualityDirection::HigherIsBetter => left
+            .quality
+            .partial_cmp(&right.quality)
+            .unwrap_or(Ordering::Equal),
 
-        QualityDirection::LowerIsBetter => {
-            right
-                .quality
-                .partial_cmp(&left.quality)
-                .unwrap_or(Ordering::Equal)
-        }
+        QualityDirection::LowerIsBetter => right
+            .quality
+            .partial_cmp(&left.quality)
+            .unwrap_or(Ordering::Equal),
     };
 
     match quality_order {
-        Ordering::Equal => {
-            left.coordinate
-                .square_dimension()
-                .cmp(&right.coordinate.square_dimension())
-                .then_with(|| {
-                    left.coordinate.width.cmp(
-                        &right.coordinate.width
-                    )
-                })
-                .then_with(|| {
-                    left.coordinate.depth.cmp(
-                        &right.coordinate.depth
-                    )
-                })
-        }
+        Ordering::Equal => left
+            .coordinate
+            .square_dimension()
+            .cmp(&right.coordinate.square_dimension())
+            .then_with(|| left.coordinate.width.cmp(&right.coordinate.width))
+            .then_with(|| left.coordinate.depth.cmp(&right.coordinate.depth)),
 
         ordering => ordering,
     }
@@ -1916,18 +1771,13 @@ impl Hasher for DeterministicHasher {
         // FNV-1a style mixing with an additional avalanche step.
         for byte in bytes {
             self.state ^= u64::from(*byte);
-            self.state =
-                self.state.wrapping_mul(0x100000001b3);
+            self.state = self.state.wrapping_mul(0x100000001b3);
         }
 
         self.state ^= self.state >> 33;
-        self.state = self
-            .state
-            .wrapping_mul(0xff51afd7ed558ccd);
+        self.state = self.state.wrapping_mul(0xff51afd7ed558ccd);
         self.state ^= self.state >> 33;
-        self.state = self
-            .state
-            .wrapping_mul(0xc4ceb9fe1a85ec53);
+        self.state = self.state.wrapping_mul(0xc4ceb9fe1a85ec53);
         self.state ^= self.state >> 33;
     }
 }
@@ -1941,20 +1791,16 @@ mod tests {
     use super::*;
 
     fn fidelity_spec() -> QualitySpec {
-        QualitySpec::fidelity(0.9)
-            .expect("valid fidelity specification")
+        QualitySpec::fidelity(0.9).expect("valid fidelity specification")
     }
 
     fn error_spec() -> QualitySpec {
-        QualitySpec::error_rate(0.1)
-            .expect("valid error-rate specification")
+        QualitySpec::error_rate(0.1).expect("valid error-rate specification")
     }
 
     #[test]
     fn coordinate_creation_is_valid() {
-        let coordinate =
-            VolumeCoordinate::new(8, 16)
-                .expect("coordinate must be valid");
+        let coordinate = VolumeCoordinate::new(8, 16).expect("coordinate must be valid");
 
         assert_eq!(coordinate.width, 8);
         assert_eq!(coordinate.depth, 16);
@@ -1964,29 +1810,18 @@ mod tests {
 
     #[test]
     fn zero_width_is_rejected() {
-        assert_eq!(
-            VolumeCoordinate::new(0, 4),
-            Err(VolumeError::InvalidWidth)
-        );
+        assert_eq!(VolumeCoordinate::new(0, 4), Err(VolumeError::InvalidWidth));
     }
 
     #[test]
     fn zero_depth_is_rejected() {
-        assert_eq!(
-            VolumeCoordinate::new(4, 0),
-            Err(VolumeError::InvalidDepth)
-        );
+        assert_eq!(VolumeCoordinate::new(4, 0), Err(VolumeError::InvalidDepth));
     }
 
     #[test]
     fn coordinate_limits_are_enforced() {
         assert!(matches!(
-            VolumeCoordinate::with_limits(
-                101,
-                4,
-                100,
-                100,
-            ),
+            VolumeCoordinate::with_limits(101, 4, 100, 100,),
             Err(VolumeError::WidthExceedsLimit {
                 width: 101,
                 maximum: 100,
@@ -1994,12 +1829,7 @@ mod tests {
         ));
 
         assert!(matches!(
-            VolumeCoordinate::with_limits(
-                4,
-                101,
-                100,
-                100,
-            ),
+            VolumeCoordinate::with_limits(4, 101, 100, 100,),
             Err(VolumeError::DepthExceedsLimit {
                 depth: 101,
                 maximum: 100,
@@ -2029,36 +1859,24 @@ mod tests {
 
     #[test]
     fn finite_quality_domain_accepts_non_probability_values() {
-        let spec =
-            QualitySpec::runtime(10.0)
-                .expect("runtime specification must be valid");
+        let spec = QualitySpec::runtime(10.0).expect("runtime specification must be valid");
 
-        assert!(
-            spec.validate_value(5.0).is_ok()
-        );
+        assert!(spec.validate_value(5.0).is_ok());
 
-        assert!(
-            spec.validate_value(f64::INFINITY).is_err()
-        );
+        assert!(spec.validate_value(f64::INFINITY).is_err());
 
-        assert!(
-            spec.validate_value(f64::NEG_INFINITY).is_err()
-        );
+        assert!(spec.validate_value(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn quality_direction_is_respected() {
-        let higher =
-            QualitySpec::fidelity(0.9)
-                .expect("valid specification");
+        let higher = QualitySpec::fidelity(0.9).expect("valid specification");
 
         assert!(higher.passes(0.9));
         assert!(higher.passes(0.95));
         assert!(!higher.passes(0.89));
 
-        let lower =
-            QualitySpec::error_rate(0.1)
-                .expect("valid specification");
+        let lower = QualitySpec::error_rate(0.1).expect("valid specification");
 
         assert!(lower.passes(0.1));
         assert!(lower.passes(0.05));
@@ -2067,44 +1885,25 @@ mod tests {
 
     #[test]
     fn point_records_decision() {
-        let coordinate =
-            VolumeCoordinate::new(8, 8)
-                .expect("coordinate must be valid");
+        let coordinate = VolumeCoordinate::new(8, 8).expect("coordinate must be valid");
 
         let passing =
-            VolumePoint::new(
-                coordinate,
-                0.95,
-                fidelity_spec(),
-            )
-            .expect("point must be valid");
+            VolumePoint::new(coordinate, 0.95, fidelity_spec()).expect("point must be valid");
 
         assert!(passing.passed);
 
         let failing =
-            VolumePoint::new(
-                coordinate,
-                0.80,
-                fidelity_spec(),
-            )
-            .expect("point must be valid");
+            VolumePoint::new(coordinate, 0.80, fidelity_spec()).expect("point must be valid");
 
         assert!(!failing.passed);
     }
 
     #[test]
     fn explicit_decision_supports_statistical_protocols() {
-        let coordinate =
-            VolumeCoordinate::new(8, 8)
-                .expect("coordinate must be valid");
+        let coordinate = VolumeCoordinate::new(8, 8).expect("coordinate must be valid");
 
         let point =
-            VolumePoint::with_decision(
-                coordinate,
-                0.65,
-                true,
-            )
-            .expect("point must be valid");
+            VolumePoint::with_decision(coordinate, 0.65, true).expect("point must be valid");
 
         assert!(point.passed);
         assert_eq!(point.quality, 0.65);
@@ -2112,9 +1911,7 @@ mod tests {
 
     #[test]
     fn surface_accepts_unique_points() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
         surface
             .insert_measurement(2, 2, 0.95)
@@ -2129,32 +1926,21 @@ mod tests {
 
     #[test]
     fn duplicate_points_are_rejected() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
         surface
             .insert_measurement(2, 2, 0.95)
             .expect("first point must insert");
 
         assert_eq!(
-            surface.insert_measurement(
-                2,
-                2,
-                0.96
-            ),
-            Err(VolumeError::DuplicatePoint {
-                width: 2,
-                depth: 2,
-            })
+            surface.insert_measurement(2, 2, 0.96),
+            Err(VolumeError::DuplicatePoint { width: 2, depth: 2 })
         );
     }
 
     #[test]
     fn upsert_is_explicitly_available() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
         surface
             .insert_measurement(2, 2, 0.95)
@@ -2163,8 +1949,7 @@ mod tests {
         surface
             .upsert(
                 VolumePoint::new(
-                    VolumeCoordinate::new(2, 2)
-                        .expect("coordinate"),
+                    VolumeCoordinate::new(2, 2).expect("coordinate"),
                     0.99,
                     fidelity_spec(),
                 )
@@ -2173,10 +1958,7 @@ mod tests {
             .expect("upsert must succeed");
 
         assert_eq!(
-            surface
-                .get_at(2, 2)
-                .expect("point must exist")
-                .quality,
+            surface.get_at(2, 2).expect("point must exist").quality,
             0.99
         );
 
@@ -2193,11 +1975,7 @@ mod tests {
         };
 
         let mut surface =
-            VolumeSurface::with_config(
-                fidelity_spec(),
-                config,
-            )
-            .expect("surface must be valid");
+            VolumeSurface::with_config(fidelity_spec(), config).expect("surface must be valid");
 
         surface
             .insert_measurement(1, 1, 0.95)
@@ -2208,11 +1986,7 @@ mod tests {
             .expect("point must insert");
 
         assert!(matches!(
-            surface.insert_measurement(
-                1,
-                3,
-                0.95
-            ),
+            surface.insert_measurement(1, 3, 0.95),
             Err(VolumeError::PointLimitExceeded {
                 current: 2,
                 maximum: 2,
@@ -2222,21 +1996,13 @@ mod tests {
 
     #[test]
     fn best_point_uses_quality_direction() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
-        surface
-            .insert_measurement(2, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface
-            .insert_measurement(4, 4, 0.90)
-            .expect("point");
+        surface.insert_measurement(4, 4, 0.90).expect("point");
 
-        let best =
-            surface.best_point()
-                .expect("best point");
+        let best = surface.best_point().expect("best point");
 
         assert_eq!(best.width(), 2);
         assert_eq!(best.depth(), 2);
@@ -2245,21 +2011,13 @@ mod tests {
 
     #[test]
     fn best_point_supports_lower_is_better_metrics() {
-        let mut surface =
-            VolumeSurface::new(error_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(error_spec()).expect("surface must be valid");
 
-        surface
-            .insert_measurement(2, 2, 0.05)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.05).expect("point");
 
-        surface
-            .insert_measurement(4, 4, 0.08)
-            .expect("point");
+        surface.insert_measurement(4, 4, 0.08).expect("point");
 
-        let best =
-            surface.best_point()
-                .expect("best point");
+        let best = surface.best_point().expect("best point");
 
         assert_eq!(best.width(), 2);
         assert_eq!(best.depth(), 2);
@@ -2268,41 +2026,24 @@ mod tests {
 
     #[test]
     fn largest_passing_square_dimension_is_correct() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
-        surface
-            .insert_measurement(2, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface
-            .insert_measurement(4, 4, 0.92)
-            .expect("point");
+        surface.insert_measurement(4, 4, 0.92).expect("point");
 
-        surface
-            .insert_measurement(8, 8, 0.85)
-            .expect("point");
+        surface.insert_measurement(8, 8, 0.85).expect("point");
 
-        assert_eq!(
-            surface.largest_passing_square_dimension(),
-            Some(4)
-        );
+        assert_eq!(surface.largest_passing_square_dimension(), Some(4));
     }
 
     #[test]
     fn failing_points_are_not_counted_as_passing() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
-        surface
-            .insert_measurement(2, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface
-            .insert_measurement(4, 4, 0.85)
-            .expect("point");
+        surface.insert_measurement(4, 4, 0.85).expect("point");
 
         assert_eq!(surface.passing_count(), 1);
         assert_eq!(surface.failing_count(), 1);
@@ -2310,41 +2051,23 @@ mod tests {
 
     #[test]
     fn rectangular_completeness_is_detected() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
         for width in 1..=2 {
             for depth in 1..=2 {
                 surface
-                    .insert_measurement(
-                        width,
-                        depth,
-                        0.95,
-                    )
+                    .insert_measurement(width, depth, 0.95)
                     .expect("point");
             }
         }
 
-        assert!(
-            surface
-                .is_complete_rectangle(
-                    1,
-                    2,
-                    1,
-                    2,
-                )
-                .expect("query must succeed")
-        );
+        assert!(surface
+            .is_complete_rectangle(1, 2, 1, 2,)
+            .expect("query must succeed"));
 
         assert_eq!(
             surface
-                .missing_coordinates(
-                    1,
-                    2,
-                    1,
-                    2,
-                )
+                .missing_coordinates(1, 2, 1, 2,)
                 .expect("query must succeed"),
             Vec::<VolumeCoordinate>::new()
         );
@@ -2352,330 +2075,178 @@ mod tests {
 
     #[test]
     fn missing_coordinates_are_deterministic() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface must be valid");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface must be valid");
 
-        surface
-            .insert_measurement(1, 1, 0.95)
-            .expect("point");
+        surface.insert_measurement(1, 1, 0.95).expect("point");
 
-        let missing =
-            surface
-                .missing_coordinates(
-                    1,
-                    2,
-                    1,
-                    2,
-                )
-                .expect("query");
+        let missing = surface.missing_coordinates(1, 2, 1, 2).expect("query");
 
         assert_eq!(
             missing,
             vec![
-                VolumeCoordinate {
-                    width: 1,
-                    depth: 2,
-                },
-                VolumeCoordinate {
-                    width: 2,
-                    depth: 1,
-                },
-                VolumeCoordinate {
-                    width: 2,
-                    depth: 2,
-                },
+                VolumeCoordinate { width: 1, depth: 2 },
+                VolumeCoordinate { width: 2, depth: 1 },
+                VolumeCoordinate { width: 2, depth: 2 },
             ]
         );
     }
 
     #[test]
     fn coverage_is_correct() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        surface
-            .insert_measurement(1, 1, 0.95)
-            .expect("point");
+        surface.insert_measurement(1, 1, 0.95).expect("point");
 
-        surface
-            .insert_measurement(1, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(1, 2, 0.95).expect("point");
 
-        assert_eq!(
-            surface
-                .coverage(1, 2, 1, 2)
-                .expect("coverage"),
-            0.5
-        );
+        assert_eq!(surface.coverage(1, 2, 1, 2).expect("coverage"), 0.5);
     }
 
     #[test]
     fn grid_size_is_correct() {
-        let width =
-            CoordinateRange::new(1, 4)
-                .expect("range");
+        let width = CoordinateRange::new(1, 4).expect("range");
 
-        let depth =
-            CoordinateRange::new(1, 8)
-                .expect("range");
+        let depth = CoordinateRange::new(1, 8).expect("range");
 
-        let grid =
-            VolumeGrid::new(width, depth)
-                .expect("grid");
+        let grid = VolumeGrid::new(width, depth).expect("grid");
 
-        assert_eq!(
-            grid.len().expect("length"),
-            32
-        );
+        assert_eq!(grid.len().expect("length"), 32);
 
-        assert_eq!(
-            grid.coordinates().count(),
-            32
-        );
+        assert_eq!(grid.coordinates().count(), 32);
     }
 
     #[test]
     fn grid_contains_coordinates() {
-        let grid =
-            VolumeGrid::new(
-                CoordinateRange::new(2, 4)
-                    .expect("range"),
-                CoordinateRange::new(3, 5)
-                    .expect("range"),
-            )
-            .expect("grid");
+        let grid = VolumeGrid::new(
+            CoordinateRange::new(2, 4).expect("range"),
+            CoordinateRange::new(3, 5).expect("range"),
+        )
+        .expect("grid");
 
-        assert!(
-            grid.contains(
-                VolumeCoordinate {
-                    width: 3,
-                    depth: 4,
-                }
-            )
-        );
+        assert!(grid.contains(VolumeCoordinate { width: 3, depth: 4 }));
 
-        assert!(
-            !grid.contains(
-                VolumeCoordinate {
-                    width: 1,
-                    depth: 4,
-                }
-            )
-        );
+        assert!(!grid.contains(VolumeCoordinate { width: 1, depth: 4 }));
     }
 
     #[test]
     fn grid_iteration_order_is_deterministic() {
-        let grid =
-            VolumeGrid::new(
-                CoordinateRange::new(1, 2)
-                    .expect("range"),
-                CoordinateRange::new(1, 2)
-                    .expect("range"),
-            )
-            .expect("grid");
+        let grid = VolumeGrid::new(
+            CoordinateRange::new(1, 2).expect("range"),
+            CoordinateRange::new(1, 2).expect("range"),
+        )
+        .expect("grid");
 
-        let coordinates: Vec<_> =
-            grid.coordinates().collect();
+        let coordinates: Vec<_> = grid.coordinates().collect();
 
         assert_eq!(
             coordinates,
             vec![
-                VolumeCoordinate {
-                    width: 1,
-                    depth: 1,
-                },
-                VolumeCoordinate {
-                    width: 1,
-                    depth: 2,
-                },
-                VolumeCoordinate {
-                    width: 2,
-                    depth: 1,
-                },
-                VolumeCoordinate {
-                    width: 2,
-                    depth: 2,
-                },
+                VolumeCoordinate { width: 1, depth: 1 },
+                VolumeCoordinate { width: 1, depth: 2 },
+                VolumeCoordinate { width: 2, depth: 1 },
+                VolumeCoordinate { width: 2, depth: 2 },
             ]
         );
     }
 
     #[test]
     fn pareto_frontier_removes_dominated_points() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        surface
-            .insert_measurement(2, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface
-            .insert_measurement(4, 4, 0.90)
-            .expect("point");
+        surface.insert_measurement(4, 4, 0.90).expect("point");
 
-        surface
-            .insert_measurement(8, 8, 0.80)
-            .expect("point");
+        surface.insert_measurement(8, 8, 0.80).expect("point");
 
-        surface
-            .insert_measurement(4, 8, 0.85)
-            .expect("point");
+        surface.insert_measurement(4, 8, 0.85).expect("point");
 
-        let frontier =
-            surface.pareto_frontier();
+        let frontier = surface.pareto_frontier();
 
         assert_eq!(frontier.len(), 3);
 
-        assert!(
-            frontier.iter().any(|point| {
-                point.width() == 2
-                    && point.depth() == 2
-            })
-        );
+        assert!(frontier
+            .iter()
+            .any(|point| { point.width() == 2 && point.depth() == 2 }));
 
-        assert!(
-            frontier.iter().any(|point| {
-                point.width() == 4
-                    && point.depth() == 8
-            })
-        );
+        assert!(frontier
+            .iter()
+            .any(|point| { point.width() == 4 && point.depth() == 8 }));
 
-        assert!(
-            frontier.iter().any(|point| {
-                point.width() == 8
-                    && point.depth() == 8
-            })
-        );
+        assert!(frontier
+            .iter()
+            .any(|point| { point.width() == 8 && point.depth() == 8 }));
     }
 
     #[test]
     fn fingerprint_is_reproducible() {
-        let mut first =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut first = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        first
-            .insert_measurement(4, 4, 0.95)
-            .expect("point");
+        first.insert_measurement(4, 4, 0.95).expect("point");
 
-        first
-            .insert_measurement(8, 8, 0.90)
-            .expect("point");
+        first.insert_measurement(8, 8, 0.90).expect("point");
 
-        let mut second =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut second = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        second
-            .insert_measurement(8, 8, 0.90)
-            .expect("point");
+        second.insert_measurement(8, 8, 0.90).expect("point");
 
-        second
-            .insert_measurement(4, 4, 0.95)
-            .expect("point");
+        second.insert_measurement(4, 4, 0.95).expect("point");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn changing_a_measurement_changes_fingerprint() {
-        let mut first =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut first = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        first
-            .insert_measurement(4, 4, 0.95)
-            .expect("point");
+        first.insert_measurement(4, 4, 0.95).expect("point");
 
-        let mut second =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut second = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        second
-            .insert_measurement(4, 4, 0.94)
-            .expect("point");
+        second.insert_measurement(4, 4, 0.94).expect("point");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn non_finite_measurements_are_rejected() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface");
 
         assert_eq!(
-            surface.insert_measurement(
-                4,
-                4,
-                f64::NAN,
-            ),
+            surface.insert_measurement(4, 4, f64::NAN,),
             Err(VolumeError::NonFiniteQuality)
         );
 
         assert_eq!(
-            surface.insert_measurement(
-                4,
-                4,
-                f64::INFINITY,
-            ),
+            surface.insert_measurement(4, 4, f64::INFINITY,),
             Err(VolumeError::NonFiniteQuality)
         );
     }
 
     #[test]
     fn summary_contains_expected_values() {
-        let mut surface =
-            VolumeSurface::new(fidelity_spec())
-                .expect("surface");
+        let mut surface = VolumeSurface::new(fidelity_spec()).expect("surface");
 
-        surface
-            .insert_measurement(2, 2, 0.95)
-            .expect("point");
+        surface.insert_measurement(2, 2, 0.95).expect("point");
 
-        surface
-            .insert_measurement(8, 8, 0.85)
-            .expect("point");
+        surface.insert_measurement(8, 8, 0.85).expect("point");
 
-        let summary =
-            surface.summary();
+        let summary = surface.summary();
 
         assert_eq!(summary.point_count, 2);
         assert_eq!(summary.passing_count, 1);
         assert_eq!(summary.failing_count, 1);
         assert_eq!(summary.max_width, Some(8));
         assert_eq!(summary.max_depth, Some(8));
-        assert_eq!(
-            summary.max_square_dimension,
-            Some(8)
-        );
-        assert_eq!(
-            summary.best_quality,
-            Some(0.95)
-        );
-        assert_eq!(
-            summary.best_passing_quality,
-            Some(0.95)
-        );
+        assert_eq!(summary.max_square_dimension, Some(8));
+        assert_eq!(summary.best_quality, Some(0.95));
+        assert_eq!(summary.best_passing_quality, Some(0.95));
         assert_ne!(summary.fingerprint, 0);
     }
 
     #[test]
     fn dimensions_are_stable() {
-        assert_eq!(
-            VOLUMETRIC_DIMENSION_COUNT,
-            2
-        );
+        assert_eq!(VOLUMETRIC_DIMENSION_COUNT, 2);
     }
 
     #[test]
@@ -2685,52 +2256,30 @@ mod tests {
             "higher_is_better"
         );
 
-        assert_eq!(
-            QualityDirection::LowerIsBetter.as_str(),
-            "lower_is_better"
-        );
+        assert_eq!(QualityDirection::LowerIsBetter.as_str(), "lower_is_better");
     }
 
     #[test]
     fn quality_domain_identifiers_are_stable() {
-        assert_eq!(
-            QualityDomain::UnitInterval.as_str(),
-            "unit_interval"
-        );
+        assert_eq!(QualityDomain::UnitInterval.as_str(), "unit_interval");
 
-        assert_eq!(
-            QualityDomain::Finite.as_str(),
-            "finite"
-        );
+        assert_eq!(QualityDomain::Finite.as_str(), "finite");
     }
 
     #[test]
     fn volume_coordinate_order_is_deterministic() {
-        let first =
-            VolumeCoordinate {
-                width: 2,
-                depth: 4,
-            };
+        let first = VolumeCoordinate { width: 2, depth: 4 };
 
-        let second =
-            VolumeCoordinate {
-                width: 4,
-                depth: 2,
-            };
+        let second = VolumeCoordinate { width: 4, depth: 2 };
 
         assert!(first < second);
     }
 
     #[test]
     fn square_coordinate_is_detected() {
-        let coordinate =
-            VolumeCoordinate::new(8, 8)
-                .expect("coordinate");
+        let coordinate = VolumeCoordinate::new(8, 8).expect("coordinate");
 
         assert!(coordinate.is_square());
-        assert_eq!(
-            coordinate.square_dimension(),
-            8
-        );
+        assert_eq!(coordinate.square_dimension(), 8);
     }
 }

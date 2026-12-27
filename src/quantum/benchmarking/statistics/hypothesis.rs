@@ -110,92 +110,63 @@ const DECISION_EPSILON: f64 = 1.0e-15;
 #[derive(Debug, Clone, PartialEq)]
 pub enum HypothesisTestError {
     /// A probability/proportion was not finite or was outside [0, 1].
-    InvalidProbability {
-        name: &'static str,
-        value: f64,
-    },
+    InvalidProbability { name: &'static str, value: f64 },
 
     /// A significance level was not strictly between 0 and 1.
-    InvalidSignificanceLevel {
-        value: f64,
-    },
+    InvalidSignificanceLevel { value: f64 },
 
     /// A confidence level was not strictly between 0 and 1.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// A trial/sample count was zero.
-    EmptySample {
-        name: &'static str,
-    },
+    EmptySample { name: &'static str },
 
     /// A number of successes exceeded the number of trials.
-    SuccessesExceedTrials {
-        successes: usize,
-        trials: usize,
-    },
+    SuccessesExceedTrials { successes: usize, trials: usize },
 
     /// A sample standard deviation was invalid.
-    InvalidStandardDeviation {
-        name: &'static str,
-        value: f64,
-    },
+    InvalidStandardDeviation { name: &'static str, value: f64 },
 
     /// A known population standard deviation was zero where a z-test needs
     /// a positive standard error.
     ZeroStandardError,
 
     /// The requested exact calculation would exceed the bounded workload.
-    ExactCalculationTooLarge {
-        trials: usize,
-        maximum: usize,
-    },
+    ExactCalculationTooLarge { trials: usize, maximum: usize },
 
     /// A numerical calculation produced a non-finite result.
-    NumericalFailure {
-        operation: &'static str,
-    },
+    NumericalFailure { operation: &'static str },
 }
 
 impl fmt::Display for HypothesisTestError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidProbability { name, value } => write!(
-                f,
-                "{} must be finite and within [0, 1], got {}",
-                name, value
-            ),
+            Self::InvalidProbability { name, value } => {
+                write!(f, "{name} must be finite and within [0, 1], got {value}")
+            }
 
             Self::InvalidSignificanceLevel { value } => write!(
                 f,
-                "significance level must be finite and strictly between 0 and 1, got {}",
-                value
+                "significance level must be finite and strictly between 0 and 1, got {value}"
             ),
 
             Self::InvalidConfidenceLevel { value } => write!(
                 f,
-                "confidence level must be finite and strictly between 0 and 1, got {}",
-                value
+                "confidence level must be finite and strictly between 0 and 1, got {value}"
             ),
 
             Self::EmptySample { name } => {
-                write!(f, "{} must contain at least one observation", name)
+                write!(f, "{name} must contain at least one observation")
             }
 
-            Self::SuccessesExceedTrials {
-                successes,
-                trials,
-            } => write!(
+            Self::SuccessesExceedTrials { successes, trials } => write!(
                 f,
-                "success count {} cannot exceed trial count {}",
-                successes, trials
+                "success count {successes} cannot exceed trial count {trials}"
             ),
 
             Self::InvalidStandardDeviation { name, value } => write!(
                 f,
-                "{} must be finite and strictly greater than zero, got {}",
-                name, value
+                "{name} must be finite and strictly greater than zero, got {value}"
             ),
 
             Self::ZeroStandardError => {
@@ -204,12 +175,11 @@ impl fmt::Display for HypothesisTestError {
 
             Self::ExactCalculationTooLarge { trials, maximum } => write!(
                 f,
-                "exact binomial calculation with {} trials exceeds maximum {}",
-                trials, maximum
+                "exact binomial calculation with {trials} trials exceeds maximum {maximum}"
             ),
 
             Self::NumericalFailure { operation } => {
-                write!(f, "numerical failure while performing {}", operation)
+                write!(f, "numerical failure while performing {operation}")
             }
         }
     }
@@ -236,6 +206,7 @@ pub enum Alternative {
 
 impl Alternative {
     /// Returns the number of tails used by the corresponding test.
+    #[must_use]
     pub const fn tails(self) -> usize {
         match self {
             Self::Less | Self::Greater => 1,
@@ -260,11 +231,13 @@ pub enum HypothesisDecision {
 
 impl HypothesisDecision {
     /// Returns true when the null hypothesis was rejected.
+    #[must_use]
     pub const fn rejects_null(self) -> bool {
         matches!(self, Self::RejectNull)
     }
 
     /// Returns true when the null hypothesis was not rejected.
+    #[must_use]
     pub const fn fails_to_reject_null(self) -> bool {
         matches!(self, Self::FailToRejectNull)
     }
@@ -302,7 +275,7 @@ pub struct TestStatistic {
 }
 
 impl TestStatistic {
-    fn new(value: f64, name: &'static str) -> Result<Self, HypothesisTestError> {
+    const fn new(value: f64, name: &'static str) -> Result<Self, HypothesisTestError> {
         if !value.is_finite() {
             return Err(HypothesisTestError::NumericalFailure {
                 operation: "test statistic calculation",
@@ -361,6 +334,7 @@ pub struct HypothesisTestResult {
 
 impl HypothesisTestResult {
     /// Returns true if the p-value is below the requested significance level.
+    #[must_use]
     pub const fn is_statistically_significant(&self) -> bool {
         self.decision.rejects_null()
     }
@@ -368,7 +342,8 @@ impl HypothesisTestResult {
     /// Returns the p-value in a bounded, safe form.
     ///
     /// Valid hypothesis-test results always contain a p-value in [0, 1].
-    pub fn p_value(&self) -> f64 {
+    #[must_use]
+    pub const fn p_value(&self) -> f64 {
         self.p_value
     }
 }
@@ -378,14 +353,8 @@ impl HypothesisTestResult {
 // =============================================================================
 
 /// Validates a probability/proportion.
-fn validate_probability(
-    name: &'static str,
-    value: f64,
-) -> Result<(), HypothesisTestError> {
-    if !value.is_finite()
-        || value < -PROBABILITY_EPSILON
-        || value > 1.0 + PROBABILITY_EPSILON
-    {
+fn validate_probability(name: &'static str, value: f64) -> Result<(), HypothesisTestError> {
+    if !value.is_finite() || !(-PROBABILITY_EPSILON..=1.0 + PROBABILITY_EPSILON).contains(&value) {
         return Err(HypothesisTestError::InvalidProbability { name, value });
     }
 
@@ -394,18 +363,13 @@ fn validate_probability(
 
 /// Clamps a value which has only accumulated tiny floating-point boundary
 /// error.
-fn clamp_probability(value: f64) -> f64 {
+const fn clamp_probability(value: f64) -> f64 {
     value.clamp(0.0, 1.0)
 }
 
 /// Validates a significance level.
-fn validate_significance_level(
-    significance_level: f64,
-) -> Result<(), HypothesisTestError> {
-    if !significance_level.is_finite()
-        || significance_level <= 0.0
-        || significance_level >= 1.0
-    {
+fn validate_significance_level(significance_level: f64) -> Result<(), HypothesisTestError> {
+    if !significance_level.is_finite() || significance_level <= 0.0 || significance_level >= 1.0 {
         return Err(HypothesisTestError::InvalidSignificanceLevel {
             value: significance_level,
         });
@@ -415,13 +379,8 @@ fn validate_significance_level(
 }
 
 /// Validates a confidence level.
-fn validate_confidence_level(
-    confidence_level: f64,
-) -> Result<(), HypothesisTestError> {
-    if !confidence_level.is_finite()
-        || confidence_level <= 0.0
-        || confidence_level >= 1.0
-    {
+fn validate_confidence_level(confidence_level: f64) -> Result<(), HypothesisTestError> {
+    if !confidence_level.is_finite() || confidence_level <= 0.0 || confidence_level >= 1.0 {
         return Err(HypothesisTestError::InvalidConfidenceLevel {
             value: confidence_level,
         });
@@ -431,10 +390,7 @@ fn validate_confidence_level(
 }
 
 /// Validates a trial count.
-fn validate_trials(
-    name: &'static str,
-    trials: usize,
-) -> Result<(), HypothesisTestError> {
+const fn validate_trials(name: &'static str, trials: usize) -> Result<(), HypothesisTestError> {
     if trials == 0 {
         return Err(HypothesisTestError::EmptySample { name });
     }
@@ -443,27 +399,22 @@ fn validate_trials(
 }
 
 /// Validates successes/trials.
-fn validate_successes(
-    successes: usize,
-    trials: usize,
-) -> Result<(), HypothesisTestError> {
+fn validate_successes(successes: usize, trials: usize) -> Result<(), HypothesisTestError> {
     validate_trials("trials", trials)?;
 
     if successes > trials {
-        return Err(HypothesisTestError::SuccessesExceedTrials {
-            successes,
-            trials,
-        });
+        return Err(HypothesisTestError::SuccessesExceedTrials { successes, trials });
     }
 
     Ok(())
 }
 
 /// Calculates the empirical proportion.
-fn empirical_proportion(
-    successes: usize,
-    trials: usize,
-) -> Result<f64, HypothesisTestError> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn empirical_proportion(successes: usize, trials: usize) -> Result<f64, HypothesisTestError> {
     validate_successes(successes, trials)?;
 
     let proportion = successes as f64 / trials as f64;
@@ -478,6 +429,10 @@ fn empirical_proportion(
 }
 
 /// Calculates the standard error for a one-sample proportion under H₀.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn one_proportion_null_standard_error(
     null_probability: f64,
     trials: usize,
@@ -502,10 +457,7 @@ fn one_proportion_null_standard_error(
 }
 
 /// Converts a z statistic to a p-value for an alternative hypothesis.
-fn normal_p_value(
-    statistic: f64,
-    alternative: Alternative,
-) -> Result<f64, HypothesisTestError> {
+fn normal_p_value(statistic: f64, alternative: Alternative) -> Result<f64, HypothesisTestError> {
     if !statistic.is_finite() {
         return Err(HypothesisTestError::NumericalFailure {
             operation: "normal p-value calculation",
@@ -517,9 +469,7 @@ fn normal_p_value(
 
         Alternative::Greater => normal_survival(statistic),
 
-        Alternative::TwoSided => {
-            2.0 * normal_survival(statistic.abs())
-        }
+        Alternative::TwoSided => 2.0 * normal_survival(statistic.abs()),
     };
 
     if !p.is_finite() {
@@ -544,9 +494,7 @@ fn decision(
         });
     }
 
-    if p_value < significance_level
-        || (p_value - significance_level).abs() <= DECISION_EPSILON
-    {
+    if p_value < significance_level || (p_value - significance_level).abs() <= DECISION_EPSILON {
         Ok(HypothesisDecision::RejectNull)
     } else {
         Ok(HypothesisDecision::FailToRejectNull)
@@ -572,7 +520,7 @@ fn decision(
 /// A benchmark observed 730 successful executions in 1,000 shots and wants to
 /// test whether the true success probability is greater than 2/3:
 ///
-/// ```
+/// ```text
 /// # use zamani::quantum::benchmarking::statistics::hypothesis::*;
 /// let result = one_proportion_z_test(
 ///     730,
@@ -584,6 +532,10 @@ fn decision(
 ///
 /// assert!(result.p_value < 0.05);
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] when `validate_successes`, `validate_probability`, `validate_significance_level` or `empirical_proportion` fails.
 pub fn one_proportion_z_test(
     successes: usize,
     trials: usize,
@@ -596,8 +548,7 @@ pub fn one_proportion_z_test(
     validate_significance_level(significance_level)?;
 
     let observed = empirical_proportion(successes, trials)?;
-    let standard_error =
-        one_proportion_null_standard_error(null_probability, trials)?;
+    let standard_error = one_proportion_null_standard_error(null_probability, trials)?;
 
     let statistic_value = (observed - null_probability) / standard_error;
 
@@ -642,6 +593,10 @@ pub fn one_proportion_z_test(
 /// outcomes whose probability under H₀ is less than or equal to the observed
 /// outcome's probability. This is the standard exact-discrete ordering rather
 /// than simply doubling one tail.
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: the requested exact calculation would exceed the bounded workload; or when `validate_successes`, `validate_probability`, `validate_significance_level` or `empirical_proportion` fails.
 pub fn exact_binomial_test(
     successes: usize,
     trials: usize,
@@ -662,26 +617,19 @@ pub fn exact_binomial_test(
 
     let observed = empirical_proportion(successes, trials)?;
 
-    let observed_log_probability =
-        binomial_log_probability(successes, trials, null_probability)?;
+    let observed_log_probability = binomial_log_probability(successes, trials, null_probability)?;
 
     let p_value = match alternative {
-        Alternative::Less => {
-            binomial_lower_tail(successes, trials, null_probability)?
-        }
+        Alternative::Less => binomial_lower_tail(successes, trials, null_probability)?,
 
-        Alternative::Greater => {
-            binomial_upper_tail(successes, trials, null_probability)?
-        }
+        Alternative::Greater => binomial_upper_tail(successes, trials, null_probability)?,
 
-        Alternative::TwoSided => {
-            binomial_two_sided_p_value(
-                successes,
-                trials,
-                null_probability,
-                observed_log_probability,
-            )?
-        }
+        Alternative::TwoSided => binomial_two_sided_p_value(
+            successes,
+            trials,
+            null_probability,
+            observed_log_probability,
+        )?,
     };
 
     let p_value = clamp_probability(p_value);
@@ -692,10 +640,7 @@ pub fn exact_binomial_test(
         method: PValueMethod::ExactBinomial,
         alternative,
         significance_level,
-        statistic: TestStatistic::new(
-            observed,
-            "observed_proportion",
-        )?,
+        statistic: TestStatistic::new(observed, "observed_proportion")?,
         p_value,
         decision: test_decision,
         effect: observed - null_probability,
@@ -706,10 +651,11 @@ pub fn exact_binomial_test(
 }
 
 /// Calculates log(n choose k).
-fn log_binomial_coefficient(
-    n: usize,
-    k: usize,
-) -> Result<f64, HypothesisTestError> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn log_binomial_coefficient(n: usize, k: usize) -> Result<f64, HypothesisTestError> {
     if k > n {
         return Err(HypothesisTestError::NumericalFailure {
             operation: "binomial coefficient calculation",
@@ -739,6 +685,14 @@ fn log_binomial_coefficient(
 }
 
 /// Calculates log(P(X = k)) for X ~ Binomial(n, p).
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn binomial_log_probability(
     successes: usize,
     trials: usize,
@@ -763,15 +717,15 @@ fn binomial_log_probability(
         });
     }
 
-    let coefficient =
-        log_binomial_coefficient(trials, successes)?;
+    let coefficient = log_binomial_coefficient(trials, successes)?;
 
     let successes_f = successes as f64;
     let failures_f = (trials - successes) as f64;
 
-    let log_probability = coefficient
-        + successes_f * probability.ln()
-        + failures_f * (1.0 - probability).ln();
+    let log_probability = failures_f.mul_add(
+        (1.0 - probability).ln(),
+        successes_f.mul_add(probability.ln(), coefficient),
+    );
 
     if log_probability.is_nan() {
         return Err(HypothesisTestError::NumericalFailure {
@@ -782,7 +736,7 @@ fn binomial_log_probability(
     Ok(log_probability)
 }
 
-/// Calculates exp(log_probability), safely mapping extreme negative values to
+/// Calculates `exp(log_probability)`, safely mapping extreme negative values to
 /// zero.
 fn probability_from_log(log_probability: f64) -> f64 {
     if log_probability == f64::NEG_INFINITY {
@@ -801,11 +755,7 @@ fn binomial_lower_tail(
     let mut sum = 0.0;
 
     for k in 0..=successes {
-        let log_p = binomial_log_probability(
-            k,
-            trials,
-            probability,
-        )?;
+        let log_p = binomial_log_probability(k, trials, probability)?;
 
         sum += probability_from_log(log_p);
 
@@ -828,11 +778,7 @@ fn binomial_upper_tail(
     let mut sum = 0.0;
 
     for k in successes..=trials {
-        let log_p = binomial_log_probability(
-            k,
-            trials,
-            probability,
-        )?;
+        let log_p = binomial_log_probability(k, trials, probability)?;
 
         sum += probability_from_log(log_p);
 
@@ -856,8 +802,7 @@ fn binomial_two_sided_p_value(
     let mut sum = 0.0;
 
     for k in 0..=trials {
-        let log_p =
-            binomial_log_probability(k, trials, probability)?;
+        let log_p = binomial_log_probability(k, trials, probability)?;
 
         if log_p <= observed_log_probability + PROBABILITY_EPSILON {
             sum += probability_from_log(log_p);
@@ -891,6 +836,14 @@ fn binomial_two_sided_p_value(
 /// This is appropriate for comparing benchmark success probabilities,
 /// failure probabilities, readout assignment rates, and similar proportions
 /// when the normal approximation is justified.
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: a numerical calculation produced a non-finite result; a known population standard deviation was zero where a z-test needs a positive standard error; or when `validate_successes`, `validate_significance_level`, `empirical_proportion` or `normal_p_value` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn two_proportion_z_test(
     successes_a: usize,
     trials_a: usize,
@@ -903,25 +856,24 @@ pub fn two_proportion_z_test(
     validate_successes(successes_b, trials_b)?;
     validate_significance_level(significance_level)?;
 
-    let proportion_a =
-        empirical_proportion(successes_a, trials_a)?;
-    let proportion_b =
-        empirical_proportion(successes_b, trials_b)?;
+    let proportion_a = empirical_proportion(successes_a, trials_a)?;
+    let proportion_b = empirical_proportion(successes_b, trials_b)?;
 
-    let total_successes = successes_a
-        .checked_add(successes_b)
-        .ok_or(HypothesisTestError::NumericalFailure {
-            operation: "pooled success count calculation",
-        })?;
+    let total_successes =
+        successes_a
+            .checked_add(successes_b)
+            .ok_or(HypothesisTestError::NumericalFailure {
+                operation: "pooled success count calculation",
+            })?;
 
-    let total_trials = trials_a
-        .checked_add(trials_b)
-        .ok_or(HypothesisTestError::NumericalFailure {
-            operation: "pooled trial count calculation",
-        })?;
+    let total_trials =
+        trials_a
+            .checked_add(trials_b)
+            .ok_or(HypothesisTestError::NumericalFailure {
+                operation: "pooled trial count calculation",
+            })?;
 
-    let pooled_probability =
-        empirical_proportion(total_successes, total_trials)?;
+    let pooled_probability = empirical_proportion(total_successes, total_trials)?;
 
     let variance = pooled_probability
         * (1.0 - pooled_probability)
@@ -972,9 +924,7 @@ fn validate_population_standard_deviation(
     name: &'static str,
     standard_deviation: f64,
 ) -> Result<(), HypothesisTestError> {
-    if !standard_deviation.is_finite()
-        || standard_deviation <= 0.0
-    {
+    if !standard_deviation.is_finite() || standard_deviation <= 0.0 {
         return Err(HypothesisTestError::InvalidStandardDeviation {
             name,
             value: standard_deviation,
@@ -995,6 +945,14 @@ fn validate_population_standard_deviation(
 /// For ordinary benchmark sample standard deviations, a Student's t-test is
 /// more appropriate and should be implemented in a dedicated module rather
 /// than silently treating the sample standard deviation as known.
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: a numerical calculation produced a non-finite result; a known population standard deviation was zero where a z-test needs a positive standard error; or when `validate_population_standard_deviation`, `validate_trials`, `validate_significance_level` or `normal_p_value` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn one_mean_z_test(
     sample_mean: f64,
     population_standard_deviation: f64,
@@ -1023,8 +981,7 @@ pub fn one_mean_z_test(
     validate_trials("observations", observations)?;
     validate_significance_level(significance_level)?;
 
-    let standard_error =
-        population_standard_deviation / (observations as f64).sqrt();
+    let standard_error = population_standard_deviation / (observations as f64).sqrt();
 
     if !standard_error.is_finite() || standard_error <= 0.0 {
         return Err(HypothesisTestError::ZeroStandardError);
@@ -1062,7 +1019,21 @@ pub fn one_mean_z_test(
 ///
 /// The effect is always reported as:
 ///
-///     mean_a - mean_b
+/// ```text
+/// mean_a - mean_b
+/// ```
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: a numerical calculation produced a non-finite result; a known population standard deviation was zero where a z-test needs a positive standard error; or when `validate_population_standard_deviation`, `validate_trials`, `validate_significance_level` or `normal_p_value` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn two_mean_z_test(
     mean_a: f64,
     standard_deviation_a: f64,
@@ -1079,27 +1050,17 @@ pub fn two_mean_z_test(
         });
     }
 
-    validate_population_standard_deviation(
-        "standard_deviation_a",
-        standard_deviation_a,
-    )?;
+    validate_population_standard_deviation("standard_deviation_a", standard_deviation_a)?;
 
-    validate_population_standard_deviation(
-        "standard_deviation_b",
-        standard_deviation_b,
-    )?;
+    validate_population_standard_deviation("standard_deviation_b", standard_deviation_b)?;
 
     validate_trials("observations_a", observations_a)?;
     validate_trials("observations_b", observations_b)?;
     validate_significance_level(significance_level)?;
 
-    let variance_a =
-        standard_deviation_a * standard_deviation_a
-            / observations_a as f64;
+    let variance_a = standard_deviation_a * standard_deviation_a / observations_a as f64;
 
-    let variance_b =
-        standard_deviation_b * standard_deviation_b
-            / observations_b as f64;
+    let variance_b = standard_deviation_b * standard_deviation_b / observations_b as f64;
 
     let standard_error = (variance_a + variance_b).sqrt();
 
@@ -1116,11 +1077,11 @@ pub fn two_mean_z_test(
 
     let test_decision = decision(p_value, significance_level)?;
 
-    let observations = observations_a
-        .checked_add(observations_b)
-        .ok_or(HypothesisTestError::NumericalFailure {
+    let observations = observations_a.checked_add(observations_b).ok_or(
+        HypothesisTestError::NumericalFailure {
             operation: "combined observation count calculation",
-        })?;
+        },
+    )?;
 
     Ok(HypothesisTestResult {
         method: PValueMethod::KnownVarianceZTest,
@@ -1141,13 +1102,17 @@ pub fn two_mean_z_test(
 // =============================================================================
 
 /// Standard normal probability density function.
+#[must_use]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 pub fn normal_pdf(x: f64) -> f64 {
     if !x.is_finite() {
         return 0.0;
     }
 
-    const INV_SQRT_2PI: f64 =
-        0.398_942_280_401_432_677_94;
+    const INV_SQRT_2PI: f64 = 0.398_942_280_401_432_7;
 
     INV_SQRT_2PI * (-0.5 * x * x).exp()
 }
@@ -1156,6 +1121,11 @@ pub fn normal_pdf(x: f64) -> f64 {
 ///
 /// This uses a high-quality rational approximation and requires no external
 /// numerical dependency.
+#[must_use]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 pub fn normal_cdf(x: f64) -> f64 {
     if x == f64::NEG_INFINITY {
         return 0.0;
@@ -1184,19 +1154,18 @@ pub fn normal_cdf(x: f64) -> f64 {
     let sign = if x < 0.0 { -1.0 } else { 1.0 };
     let ax = x.abs();
 
-    let t = 1.0 / (1.0 + P * ax);
+    let t = 1.0 / P.mul_add(ax, 1.0);
 
-    let polynomial =
-        ((((B5 * t + B4) * t + B3) * t + B2) * t + B1)
-            * t;
+    let polynomial = B5
+        .mul_add(t, B4)
+        .mul_add(t, B3)
+        .mul_add(t, B2)
+        .mul_add(t, B1)
+        * t;
 
     let tail = normal_pdf(ax) * polynomial;
 
-    let result = if sign > 0.0 {
-        1.0 - tail
-    } else {
-        tail
-    };
+    let result = if sign > 0.0 { 1.0 - tail } else { tail };
 
     clamp_probability(result)
 }
@@ -1204,6 +1173,7 @@ pub fn normal_cdf(x: f64) -> f64 {
 /// Standard normal upper-tail probability.
 ///
 /// Returns P(Z >= x).
+#[must_use]
 pub fn normal_survival(x: f64) -> f64 {
     if x == f64::NEG_INFINITY {
         return 1.0;
@@ -1224,12 +1194,20 @@ pub fn normal_survival(x: f64) -> f64 {
 ///
 /// Returns z such that:
 ///
-///     P(Z <= z) = p
+/// ```text
+/// P(Z <= z) = p
+/// ```
 ///
 /// Uses the Acklam rational approximation.
-pub fn inverse_normal_cdf(
-    p: f64,
-) -> Result<f64, HypothesisTestError> {
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: a numerical calculation produced a non-finite result; or when `validate_probability` fails.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+pub fn inverse_normal_cdf(p: f64) -> Result<f64, HypothesisTestError> {
     validate_probability("p", p)?;
 
     if p == 0.0 {
@@ -1240,88 +1218,7 @@ pub fn inverse_normal_cdf(
         return Ok(f64::INFINITY);
     }
 
-    const A: [f64; 6] = [
-        -39.69683028665376,
-        220.9460984245205,
-        -275.9285104469687,
-        138.3577518672690,
-        -30.66479806614716,
-        2.506628277459239,
-    ];
-
-    const B: [f64; 5] = [
-        -54.47609879822406,
-        161.5858368580409,
-        -155.6989798598866,
-        66.80131188771972,
-        -13.28068155288572,
-    ];
-
-    const C: [f64; 6] = [
-        -0.007784894002430293,
-        -0.3223964580411365,
-        -2.400758277161838,
-        -2.549732539343734,
-        4.374664141464968,
-        2.938163982698783,
-    ];
-
-    const D: [f64; 4] = [
-        0.007784695709041462,
-        0.3224671290700398,
-        2.445134137142996,
-        3.754408661907416,
-    ];
-
-    const LOW: f64 = 0.02425;
-    const HIGH: f64 = 1.0 - LOW;
-
-    let result;
-
-    if p < LOW {
-        let q = (-2.0 * p.ln()).sqrt();
-
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q
-                + D[3])
-                * q
-                + 1.0);
-    } else if p <= HIGH {
-        let q = p - 0.5;
-        let r = q * q;
-
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r
-            + A[3])
-            * r
-            + A[4])
-            * r
-            + A[5])
-            * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r
-                + B[3])
-                * r
-                + B[4])
-                * r)
-                + 1.0);
-    } else {
-        let q = (-2.0 * (1.0 - p).ln()).sqrt();
-
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q
-            + C[3])
-            * q
-            + C[4])
-            * q
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q
-                + D[3])
-                * q
-                + 1.0);
-    }
+    let result = crate::quantum::numeric::standard_normal_quantile(p);
 
     if !result.is_finite() {
         return Err(HypothesisTestError::NumericalFailure {
@@ -1354,11 +1251,13 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Returns true when zero lies outside the interval.
+    #[must_use]
     pub fn excludes_zero(&self) -> bool {
         self.lower > 0.0 || self.upper < 0.0
     }
 
     /// Returns the interval width.
+    #[must_use]
     pub fn width(&self) -> f64 {
         self.upper - self.lower
     }
@@ -1369,7 +1268,9 @@ impl ConfidenceInterval {
 ///
 /// Effect:
 ///
-///     p₁ - p₂
+/// ```text
+/// p₁ - p₂
+/// ```
 ///
 /// This method is deliberately named explicitly. It should not be confused
 /// with Wilson/Newcombe intervals, which are generally preferable for
@@ -1378,6 +1279,14 @@ impl ConfidenceInterval {
 /// The function is useful for quick effect-size reporting alongside the
 /// two-proportion hypothesis test. Protocols requiring high-quality interval
 /// estimation should use a dedicated proportion confidence-interval module.
+///
+/// # Errors
+///
+/// Returns a [`HypothesisTestError`] in these cases: a numerical calculation produced a non-finite result; or when `validate_successes`, `validate_confidence_level`, `empirical_proportion` or `inverse_normal_cdf` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn two_proportion_wald_confidence_interval(
     successes_a: usize,
     trials_a: usize,
@@ -1389,15 +1298,12 @@ pub fn two_proportion_wald_confidence_interval(
     validate_successes(successes_b, trials_b)?;
     validate_confidence_level(confidence_level)?;
 
-    let p_a =
-        empirical_proportion(successes_a, trials_a)?;
-    let p_b =
-        empirical_proportion(successes_b, trials_b)?;
+    let p_a = empirical_proportion(successes_a, trials_a)?;
+    let p_b = empirical_proportion(successes_b, trials_b)?;
 
     let effect = p_a - p_b;
 
-    let variance = p_a * (1.0 - p_a) / trials_a as f64
-        + p_b * (1.0 - p_b) / trials_b as f64;
+    let variance = p_a * (1.0 - p_a) / trials_a as f64 + p_b * (1.0 - p_b) / trials_b as f64;
 
     if variance < 0.0 || !variance.is_finite() {
         return Err(HypothesisTestError::NumericalFailure {
@@ -1471,24 +1377,15 @@ mod tests {
 
             assert!(
                 (recovered - p).abs() < 1.0e-5,
-                "p={}, z={}, recovered={}",
-                p,
-                z,
-                recovered
+                "p={p}, z={z}, recovered={recovered}"
             );
         }
     }
 
     #[test]
     fn one_proportion_test_rejects_large_positive_difference() {
-        let result = one_proportion_z_test(
-            730,
-            1000,
-            2.0 / 3.0,
-            Alternative::Greater,
-            0.05,
-        )
-        .unwrap();
+        let result =
+            one_proportion_z_test(730, 1000, 2.0 / 3.0, Alternative::Greater, 0.05).unwrap();
 
         assert!(result.p_value < 0.05);
         assert!(result.decision.rejects_null());
@@ -1497,14 +1394,7 @@ mod tests {
 
     #[test]
     fn one_proportion_test_does_not_reject_matching_probability() {
-        let result = one_proportion_z_test(
-            500,
-            1000,
-            0.5,
-            Alternative::TwoSided,
-            0.05,
-        )
-        .unwrap();
+        let result = one_proportion_z_test(500, 1000, 0.5, Alternative::TwoSided, 0.05).unwrap();
 
         assert!(result.p_value > 0.05);
         assert!(result.decision.fails_to_reject_null());
@@ -1512,42 +1402,21 @@ mod tests {
 
     #[test]
     fn exact_binomial_test_handles_zero_probability() {
-        let result = exact_binomial_test(
-            0,
-            10,
-            0.0,
-            Alternative::TwoSided,
-            0.05,
-        )
-        .unwrap();
+        let result = exact_binomial_test(0, 10, 0.0, Alternative::TwoSided, 0.05).unwrap();
 
         assert!((result.p_value - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn exact_binomial_test_handles_unit_probability() {
-        let result = exact_binomial_test(
-            10,
-            10,
-            1.0,
-            Alternative::TwoSided,
-            0.05,
-        )
-        .unwrap();
+        let result = exact_binomial_test(10, 10, 1.0, Alternative::TwoSided, 0.05).unwrap();
 
         assert!((result.p_value - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn exact_binomial_detects_strong_difference() {
-        let result = exact_binomial_test(
-            10,
-            10,
-            0.5,
-            Alternative::Greater,
-            0.05,
-        )
-        .unwrap();
+        let result = exact_binomial_test(10, 10, 0.5, Alternative::Greater, 0.05).unwrap();
 
         assert!(result.p_value < 0.05);
         assert!(result.decision.rejects_null());
@@ -1571,15 +1440,8 @@ mod tests {
 
     #[test]
     fn two_proportion_test_detects_difference() {
-        let result = two_proportion_z_test(
-            900,
-            1000,
-            800,
-            1000,
-            Alternative::Greater,
-            0.05,
-        )
-        .unwrap();
+        let result =
+            two_proportion_z_test(900, 1000, 800, 1000, Alternative::Greater, 0.05).unwrap();
 
         assert!(result.effect > 0.0);
         assert!(result.p_value < 0.05);
@@ -1588,15 +1450,8 @@ mod tests {
 
     #[test]
     fn two_proportion_test_identical_samples_do_not_differ() {
-        let result = two_proportion_z_test(
-            800,
-            1000,
-            800,
-            1000,
-            Alternative::TwoSided,
-            0.05,
-        )
-        .unwrap();
+        let result =
+            two_proportion_z_test(800, 1000, 800, 1000, Alternative::TwoSided, 0.05).unwrap();
 
         assert!((result.effect).abs() < 1.0e-12);
         assert!(result.decision.fails_to_reject_null());
@@ -1604,15 +1459,7 @@ mod tests {
 
     #[test]
     fn one_mean_z_test_detects_difference() {
-        let result = one_mean_z_test(
-            105.0,
-            10.0,
-            100,
-            100.0,
-            Alternative::Greater,
-            0.05,
-        )
-        .unwrap();
+        let result = one_mean_z_test(105.0, 10.0, 100, 100.0, Alternative::Greater, 0.05).unwrap();
 
         assert!(result.effect > 0.0);
         assert!(result.p_value < 0.05);
@@ -1640,15 +1487,7 @@ mod tests {
 
     #[test]
     fn confidence_interval_contains_zero_for_equal_samples() {
-        let interval =
-            two_proportion_wald_confidence_interval(
-                500,
-                1000,
-                500,
-                1000,
-                0.95,
-            )
-            .unwrap();
+        let interval = two_proportion_wald_confidence_interval(500, 1000, 500, 1000, 0.95).unwrap();
 
         assert!((interval.estimate).abs() < 1.0e-12);
         assert!(interval.lower <= 0.0);
@@ -1658,15 +1497,7 @@ mod tests {
 
     #[test]
     fn confidence_interval_excludes_zero_for_large_difference() {
-        let interval =
-            two_proportion_wald_confidence_interval(
-                950,
-                1000,
-                500,
-                1000,
-                0.95,
-            )
-            .unwrap();
+        let interval = two_proportion_wald_confidence_interval(950, 1000, 500, 1000, 0.95).unwrap();
 
         assert!(interval.estimate > 0.0);
         assert!(interval.excludes_zero());
@@ -1674,13 +1505,7 @@ mod tests {
 
     #[test]
     fn invalid_probability_is_rejected() {
-        let result = one_proportion_z_test(
-            5,
-            10,
-            1.5,
-            Alternative::Greater,
-            0.05,
-        );
+        let result = one_proportion_z_test(5, 10, 1.5, Alternative::Greater, 0.05);
 
         assert!(matches!(
             result,
@@ -1690,13 +1515,7 @@ mod tests {
 
     #[test]
     fn invalid_significance_is_rejected() {
-        let result = one_proportion_z_test(
-            5,
-            10,
-            0.5,
-            Alternative::Greater,
-            1.0,
-        );
+        let result = one_proportion_z_test(5, 10, 0.5, Alternative::Greater, 1.0);
 
         assert!(matches!(
             result,
@@ -1706,13 +1525,7 @@ mod tests {
 
     #[test]
     fn successes_cannot_exceed_trials() {
-        let result = one_proportion_z_test(
-            11,
-            10,
-            0.5,
-            Alternative::Greater,
-            0.05,
-        );
+        let result = one_proportion_z_test(11, 10, 0.5, Alternative::Greater, 0.05);
 
         assert!(matches!(
             result,
@@ -1722,14 +1535,7 @@ mod tests {
 
     #[test]
     fn zero_observations_are_rejected() {
-        let result = one_mean_z_test(
-            1.0,
-            1.0,
-            0,
-            0.0,
-            Alternative::Greater,
-            0.05,
-        );
+        let result = one_mean_z_test(1.0, 1.0, 0, 0.0, Alternative::Greater, 0.05);
 
         assert!(matches!(
             result,
@@ -1739,14 +1545,7 @@ mod tests {
 
     #[test]
     fn zero_population_standard_deviation_is_rejected() {
-        let result = one_mean_z_test(
-            1.0,
-            0.0,
-            10,
-            0.0,
-            Alternative::Greater,
-            0.05,
-        );
+        let result = one_mean_z_test(1.0, 0.0, 10, 0.0, Alternative::Greater, 0.05);
 
         assert!(matches!(
             result,
@@ -1756,14 +1555,9 @@ mod tests {
 
     #[test]
     fn decision_is_explicit() {
-        assert!(
-            HypothesisDecision::RejectNull.rejects_null()
-        );
+        assert!(HypothesisDecision::RejectNull.rejects_null());
 
-        assert!(
-            HypothesisDecision::FailToRejectNull
-                .fails_to_reject_null()
-        );
+        assert!(HypothesisDecision::FailToRejectNull.fails_to_reject_null());
     }
 
     #[test]

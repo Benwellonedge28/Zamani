@@ -11,38 +11,40 @@
 //! Architectural position
 //! ----------------------------------------------------------------------------
 //!
-//!     Execution
-//!         |
-//!         v
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planning
-//!         |
-//!         v
-//!     RecoveryAction::Rollback
-//!         |
-//!         v
-//!     RollbackExecutor                <-- this module
-//!         |
-//!         +--> checkpoint/state provider
-//!         +--> execution provider
-//!         +--> capability validation
-//!         +--> semantic validation
-//!         +--> authorization
-//!         |
-//!         v
-//!     Verification
-//!         |
-//!         +--> ACCEPT
-//!         +--> REJECT
-//!         +--> ESCALATE
+//! ```text
+//! Execution
+//!     |
+//!     v
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planning
+//!     |
+//!     v
+//! RecoveryAction::Rollback
+//!     |
+//!     v
+//! RollbackExecutor                <-- this module
+//!     |
+//!     +--> checkpoint/state provider
+//!     +--> execution provider
+//!     +--> capability validation
+//!     +--> semantic validation
+//!     +--> authorization
+//!     |
+//!     v
+//! Verification
+//!     |
+//!     +--> ACCEPT
+//!     +--> REJECT
+//!     +--> ESCALATE
+//! ```
 //!
 //! ----------------------------------------------------------------------------
 //! Responsibility

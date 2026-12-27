@@ -10,7 +10,9 @@
 //!
 //! The authoritative semantic timing implementation belongs to:
 //!
-//!     crate::quantum::ir::timing
+//! ```text
+//! crate::quantum::ir::timing
+//! ```
 //!
 //! This module deliberately acts as the scheduling boundary for:
 //!

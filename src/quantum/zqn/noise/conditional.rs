@@ -457,7 +457,10 @@ impl fmt::Display for ConditionalError {
                 )
             }
             Self::TypeMismatch(description) => {
-                write!(formatter, "conditional context type mismatch: {description}")
+                write!(
+                    formatter,
+                    "conditional context type mismatch: {description}"
+                )
             }
             Self::InvalidPredicate(description) => {
                 write!(formatter, "invalid conditional predicate: {description}")
@@ -870,10 +873,7 @@ pub enum ConditionalPredicate {
     PhysicalResource(PhysicalQubitId),
 
     /// A canonical classical measurement bit has the requested Boolean value.
-    Measurement {
-        bit: ClassicalBitId,
-        value: bool,
-    },
+    Measurement { bit: ClassicalBitId, value: bool },
 
     /// A named execution-context value equals another value.
     ValueEquals {
@@ -1204,11 +1204,7 @@ impl ConditionalEvaluationContext {
     }
 
     /// Adds a validated named value.
-    pub fn with_value<N>(
-        mut self,
-        name: N,
-        value: ConditionalValue,
-    ) -> ConditionalResult<Self>
+    pub fn with_value<N>(mut self, name: N, value: ConditionalValue) -> ConditionalResult<Self>
     where
         N: Into<String>,
     {
@@ -1225,8 +1221,7 @@ impl ConditionalEvaluationContext {
                 return Err(ConditionalError::NonFiniteValue(name));
             }
 
-            self.values
-                .insert(name, ConditionalValue::Real(number));
+            self.values.insert(name, ConditionalValue::Real(number));
 
             return Ok(self);
         }
@@ -1265,10 +1260,7 @@ impl ConditionalEvaluationContext {
 
     /// Sets calibration validity.
     #[must_use]
-    pub const fn with_calibration(
-        mut self,
-        validity: CalibrationValidity,
-    ) -> Self {
+    pub const fn with_calibration(mut self, validity: CalibrationValidity) -> Self {
         self.calibration = validity;
         self
     }
@@ -1357,10 +1349,7 @@ pub struct ConditionalEvaluation {
 impl ConditionalEvaluation {
     /// Creates an evaluation result.
     #[must_use]
-    pub fn new(
-        truth: ConditionTruth,
-        dependencies: ConditionalDependencies,
-    ) -> Self {
+    pub fn new(truth: ConditionTruth, dependencies: ConditionalDependencies) -> Self {
         Self {
             truth,
             dependencies,
@@ -1564,11 +1553,7 @@ pub fn evaluate_default(
     predicate: &ConditionalPredicate,
     context: &ConditionalEvaluationContext,
 ) -> ConditionalResult<ConditionalEvaluation> {
-    evaluate(
-        predicate,
-        context,
-        ConditionalEvaluationPolicy::default(),
-    )
+    evaluate(predicate, context, ConditionalEvaluationPolicy::default())
 }
 
 fn evaluate_internal(
@@ -1654,9 +1639,7 @@ fn evaluate_internal(
                     Some(ConditionalValue::Real(value)) => {
                         validate_finite(name, *value)?;
 
-                        ConditionTruth::from(
-                            *value >= *minimum && *value <= *maximum,
-                        )
+                        ConditionTruth::from(*value >= *minimum && *value <= *maximum)
                     }
                     Some(_) => {
                         return Err(ConditionalError::TypeMismatch(format!(
@@ -1678,9 +1661,7 @@ fn evaluate_internal(
                     Some(ConditionalValue::Real(value)) => {
                         validate_finite(name, *value)?;
 
-                        ConditionTruth::from(
-                            (*value - *target).abs() <= *tolerance,
-                        )
+                        ConditionTruth::from((*value - *target).abs() <= *tolerance)
                     }
                     Some(_) => {
                         return Err(ConditionalError::TypeMismatch(format!(
@@ -1695,9 +1676,7 @@ fn evaluate_internal(
                 dependencies.time = true;
 
                 results.push(match context.time() {
-                    Some(actual) => {
-                        compare_time(actual, *start, *end)?
-                    }
+                    Some(actual) => compare_time(actual, *start, *end)?,
                     None => ConditionTruth::Unknown,
                 });
             }
@@ -1714,16 +1693,12 @@ fn evaluate_internal(
             ConditionalPredicate::ModelActive(model) => {
                 dependencies.models.insert(*model);
 
-                results.push(ConditionTruth::from(
-                    context.model_active(*model),
-                ));
+                results.push(ConditionTruth::from(context.model_active(*model)));
             }
 
             ConditionalPredicate::All(children) => {
                 if children.is_empty() {
-                    return Err(ConditionalError::EmptyPredicate(
-                        "All predicate".to_owned(),
-                    ));
+                    return Err(ConditionalError::EmptyPredicate("All predicate".to_owned()));
                 }
 
                 // Evaluate children and combine them afterwards.
@@ -1747,8 +1722,7 @@ fn evaluate_internal(
                 let mut aggregate = ConditionTruth::True;
 
                 for child in children {
-                    let child_result =
-                        evaluate_internal(child, context, policy, dependencies)?;
+                    let child_result = evaluate_internal(child, context, policy, dependencies)?;
 
                     aggregate = aggregate.and(child_result);
 
@@ -1764,16 +1738,13 @@ fn evaluate_internal(
 
             ConditionalPredicate::Any(children) => {
                 if children.is_empty() {
-                    return Err(ConditionalError::EmptyPredicate(
-                        "Any predicate".to_owned(),
-                    ));
+                    return Err(ConditionalError::EmptyPredicate("Any predicate".to_owned()));
                 }
 
                 let mut aggregate = ConditionTruth::False;
 
                 for child in children {
-                    let child_result =
-                        evaluate_internal(child, context, policy, dependencies)?;
+                    let child_result = evaluate_internal(child, context, policy, dependencies)?;
 
                     aggregate = aggregate.or(child_result);
 
@@ -1787,8 +1758,7 @@ fn evaluate_internal(
             }
 
             ConditionalPredicate::Not(child) => {
-                let child_result =
-                    evaluate_internal(child, context, policy, dependencies)?;
+                let child_result = evaluate_internal(child, context, policy, dependencies)?;
 
                 results.push(child_result.not());
             }
@@ -1796,25 +1766,19 @@ fn evaluate_internal(
             ConditionalPredicate::Phase(phase) => {
                 dependencies.phases.insert(phase.clone());
 
-                results.push(ConditionTruth::from(
-                    context.phase_active(phase),
-                ));
+                results.push(ConditionTruth::from(context.phase_active(phase)));
             }
 
             ConditionalPredicate::Flag(flag) => {
                 dependencies.flags.insert(flag.clone());
 
-                results.push(ConditionTruth::from(
-                    context.flag_active(flag),
-                ));
+                results.push(ConditionTruth::from(context.flag_active(flag)));
             }
 
             ConditionalPredicate::Present(name) => {
                 dependencies.context_values.insert(name.clone());
 
-                results.push(ConditionTruth::from(
-                    context.value(name).is_some(),
-                ));
+                results.push(ConditionTruth::from(context.value(name).is_some()));
             }
 
             ConditionalPredicate::Extension {
@@ -1822,9 +1786,7 @@ fn evaluate_internal(
                 kind,
                 value,
             } => {
-                if namespace.trim().is_empty()
-                    || kind.trim().is_empty()
-                    || value.trim().is_empty()
+                if namespace.trim().is_empty() || kind.trim().is_empty() || value.trim().is_empty()
                 {
                     return Err(ConditionalError::InvalidPredicate(
                         "extension predicate identity cannot be empty".to_owned(),
@@ -1842,13 +1804,9 @@ fn evaluate_internal(
         }
     }
 
-    results
-        .pop()
-        .ok_or_else(|| {
-            ConditionalError::InvalidPredicate(
-                "evaluation produced no result".to_owned(),
-            )
-        })
+    results.pop().ok_or_else(|| {
+        ConditionalError::InvalidPredicate("evaluation produced no result".to_owned())
+    })
 }
 
 fn validate_finite(name: &str, value: f64) -> ConditionalResult<()> {
@@ -1871,9 +1829,7 @@ fn compare_time(
 
         match (actual_seconds, start_seconds, end_seconds) {
             (Some(actual), Some(start), Some(end)) => {
-                return Ok(ConditionTruth::from(
-                    actual >= start && actual <= end,
-                ));
+                return Ok(ConditionTruth::from(actual >= start && actual <= end));
             }
             _ => {
                 return Err(ConditionalError::InvalidPredicate(
@@ -1891,9 +1847,7 @@ fn compare_time(
 
         match (actual_seconds, start_seconds, end_seconds) {
             (Some(actual), Some(start), Some(end)) => {
-                return Ok(ConditionTruth::from(
-                    actual >= start && actual <= end,
-                ));
+                return Ok(ConditionTruth::from(actual >= start && actual <= end));
             }
             _ => {
                 return Err(ConditionalError::InvalidPredicate(
@@ -1905,14 +1859,11 @@ fn compare_time(
     }
 
     Ok(ConditionTruth::from(
-        actual.value() >= start.value()
-            && actual.value() <= end.value(),
+        actual.value() >= start.value() && actual.value() <= end.value(),
     ))
 }
 
-fn validate_predicate(
-    predicate: &ConditionalPredicate,
-) -> ConditionalResult<()> {
+fn validate_predicate(predicate: &ConditionalPredicate) -> ConditionalResult<()> {
     match predicate {
         ConditionalPredicate::Always
         | ConditionalPredicate::Never
@@ -1983,9 +1934,7 @@ fn validate_predicate(
         }
 
         ConditionalPredicate::TimeInRange { start, end } => {
-            if start.value() > end.value()
-                && start.unit() == end.unit()
-            {
+            if start.value() > end.value() && start.unit() == end.unit() {
                 return Err(ConditionalError::InvalidPredicate(
                     "time interval start exceeds end".to_owned(),
                 ));
@@ -1994,8 +1943,7 @@ fn validate_predicate(
             Ok(())
         }
 
-        ConditionalPredicate::All(children)
-        | ConditionalPredicate::Any(children) => {
+        ConditionalPredicate::All(children) | ConditionalPredicate::Any(children) => {
             if children.is_empty() {
                 return Err(ConditionalError::EmptyPredicate(
                     "logical predicate".to_owned(),
@@ -2016,10 +1964,7 @@ fn validate_predicate(
             kind,
             value,
         } => {
-            if namespace.trim().is_empty()
-                || kind.trim().is_empty()
-                || value.trim().is_empty()
-            {
+            if namespace.trim().is_empty() || kind.trim().is_empty() || value.trim().is_empty() {
                 return Err(ConditionalError::InvalidPredicate(
                     "extension predicate identity cannot be empty".to_owned(),
                 ));
@@ -2059,11 +2004,9 @@ pub fn evaluate_specification_condition(
             ConditionalDependencies::default(),
         )),
 
-        NoiseCondition::ModelActive(model) => evaluate(
-            &ConditionalPredicate::ModelActive(*model),
-            context,
-            policy,
-        ),
+        NoiseCondition::ModelActive(model) => {
+            evaluate(&ConditionalPredicate::ModelActive(*model), context, policy)
+        }
 
         NoiseCondition::All(values) => {
             if values.is_empty() {
@@ -2076,8 +2019,7 @@ pub fn evaluate_specification_condition(
             let mut dependencies = ConditionalDependencies::default();
 
             for value in values {
-                let result =
-                    evaluate_specification_condition(value, context, policy)?;
+                let result = evaluate_specification_condition(value, context, policy)?;
 
                 truth = truth.and(result.truth());
 
@@ -2102,8 +2044,7 @@ pub fn evaluate_specification_condition(
             let mut dependencies = ConditionalDependencies::default();
 
             for value in values {
-                let result =
-                    evaluate_specification_condition(value, context, policy)?;
+                let result = evaluate_specification_condition(value, context, policy)?;
 
                 truth = truth.or(result.truth());
 
@@ -2134,9 +2075,7 @@ pub fn from_specification_condition(
     match condition {
         NoiseCondition::Always => Ok(ConditionalPredicate::Always),
 
-        NoiseCondition::ModelActive(model) => {
-            Ok(ConditionalPredicate::ModelActive(*model))
-        }
+        NoiseCondition::ModelActive(model) => Ok(ConditionalPredicate::ModelActive(*model)),
 
         NoiseCondition::All(values) => {
             if values.is_empty() {
@@ -2222,9 +2161,8 @@ mod tests {
     fn always_is_true() {
         let context = ConditionalEvaluationContext::new();
 
-        let result =
-            evaluate_default(&ConditionalPredicate::Always, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&ConditionalPredicate::Always, &context)
+            .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
@@ -2233,23 +2171,19 @@ mod tests {
     fn never_is_false() {
         let context = ConditionalEvaluationContext::new();
 
-        let result =
-            evaluate_default(&ConditionalPredicate::Never, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&ConditionalPredicate::Never, &context)
+            .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::False);
     }
 
     #[test]
     fn operation_uses_canonical_operation_id() {
-        let context =
-            ConditionalEvaluationContext::new().with_operation(operation());
+        let context = ConditionalEvaluationContext::new().with_operation(operation());
 
         let predicate = ConditionalPredicate::operation(operation());
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
         assert!(result.dependencies().operations().contains(&operation()));
@@ -2257,48 +2191,33 @@ mod tests {
 
     #[test]
     fn logical_resource_uses_canonical_qubit_id() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_logical_resource(logical_qubit());
+        let context = ConditionalEvaluationContext::new().with_logical_resource(logical_qubit());
 
-        let predicate =
-            ConditionalPredicate::logical_resource(logical_qubit());
+        let predicate = ConditionalPredicate::logical_resource(logical_qubit());
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn physical_resource_uses_canonical_physical_qubit_id() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_physical_resource(physical_qubit());
+        let context = ConditionalEvaluationContext::new().with_physical_resource(physical_qubit());
 
-        let predicate =
-            ConditionalPredicate::physical_resource(physical_qubit());
+        let predicate = ConditionalPredicate::physical_resource(physical_qubit());
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn measurement_uses_canonical_classical_bit_id() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_measurement(classical_bit(), true);
+        let context = ConditionalEvaluationContext::new().with_measurement(classical_bit(), true);
 
-        let predicate =
-            ConditionalPredicate::measurement(classical_bit(), true);
+        let predicate = ConditionalPredicate::measurement(classical_bit(), true);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
@@ -2307,12 +2226,9 @@ mod tests {
     fn missing_measurement_is_unknown() {
         let context = ConditionalEvaluationContext::new();
 
-        let predicate =
-            ConditionalPredicate::measurement(classical_bit(), true);
+        let predicate = ConditionalPredicate::measurement(classical_bit(), true);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_unknown());
     }
@@ -2321,52 +2237,38 @@ mod tests {
     fn missing_measurement_can_fail_closed() {
         let context = ConditionalEvaluationContext::new();
 
-        let predicate =
-            ConditionalPredicate::measurement(classical_bit(), true);
+        let predicate = ConditionalPredicate::measurement(classical_bit(), true);
 
         let policy =
-            ConditionalEvaluationPolicy::default()
-                .with_unknown_policy(UnknownPolicy::False);
+            ConditionalEvaluationPolicy::default().with_unknown_policy(UnknownPolicy::False);
 
-        let result =
-            evaluate(&predicate, &context, policy)
-                .expect("evaluation must succeed");
+        let result = evaluate(&predicate, &context, policy).expect("evaluation must succeed");
 
         assert!(result.is_false());
     }
 
     #[test]
     fn value_equality_works() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_value(
-                    "temperature",
-                    ConditionalValue::real(42.0)
-                        .expect("finite value"),
-                )
-                .expect("context construction must succeed");
+        let context = ConditionalEvaluationContext::new()
+            .with_value(
+                "temperature",
+                ConditionalValue::real(42.0).expect("finite value"),
+            )
+            .expect("context construction must succeed");
 
-        let predicate = ConditionalPredicate::value_equals(
-            "temperature",
-            ConditionalValue::Real(42.0),
-        );
+        let predicate =
+            ConditionalPredicate::value_equals("temperature", ConditionalValue::Real(42.0));
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn real_range_works() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_value(
-                    "temperature",
-                    ConditionalValue::Real(5.0),
-                )
-                .expect("context construction must succeed");
+        let context = ConditionalEvaluationContext::new()
+            .with_value("temperature", ConditionalValue::Real(5.0))
+            .expect("context construction must succeed");
 
         let predicate = ConditionalPredicate::RealInRange {
             name: "temperature".to_owned(),
@@ -2374,22 +2276,16 @@ mod tests {
             maximum: 10.0,
         };
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn approximate_real_comparison_is_explicit() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_value(
-                    "error_rate",
-                    ConditionalValue::Real(0.1000001),
-                )
-                .expect("context construction must succeed");
+        let context = ConditionalEvaluationContext::new()
+            .with_value("error_rate", ConditionalValue::Real(0.1000001))
+            .expect("context construction must succeed");
 
         let predicate = ConditionalPredicate::RealApproximately {
             name: "error_rate".to_owned(),
@@ -2397,9 +2293,7 @@ mod tests {
             tolerance: 0.000001,
         };
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
@@ -2407,56 +2301,37 @@ mod tests {
     #[test]
     fn calibration_condition_is_explicit() {
         let context =
-            ConditionalEvaluationContext::new()
-                .with_calibration(CalibrationValidity::Valid);
+            ConditionalEvaluationContext::new().with_calibration(CalibrationValidity::Valid);
 
-        let predicate =
-            ConditionalPredicate::Calibration(CalibrationValidity::Valid);
+        let predicate = ConditionalPredicate::Calibration(CalibrationValidity::Valid);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn time_condition_does_not_assume_hardware_unit() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_time(
-                    ConditionalTime::new(
-                        10.0,
-                        ConditionalTimeUnit::Nanoseconds,
-                    )
-                    .expect("time must be valid"),
-                );
+        let context = ConditionalEvaluationContext::new().with_time(
+            ConditionalTime::new(10.0, ConditionalTimeUnit::Nanoseconds)
+                .expect("time must be valid"),
+        );
 
         let predicate = ConditionalPredicate::TimeInRange {
-            start: ConditionalTime::new(
-                5.0,
-                ConditionalTimeUnit::Nanoseconds,
-            )
-            .expect("time must be valid"),
-            end: ConditionalTime::new(
-                15.0,
-                ConditionalTimeUnit::Nanoseconds,
-            )
-            .expect("time must be valid"),
+            start: ConditionalTime::new(5.0, ConditionalTimeUnit::Nanoseconds)
+                .expect("time must be valid"),
+            end: ConditionalTime::new(15.0, ConditionalTimeUnit::Nanoseconds)
+                .expect("time must be valid"),
         };
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert!(result.is_true());
     }
 
     #[test]
     fn all_uses_three_valued_logic() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_operation(operation());
+        let context = ConditionalEvaluationContext::new().with_operation(operation());
 
         let predicate = ConditionalPredicate::All(vec![
             ConditionalPredicate::Operation(operation()),
@@ -2466,17 +2341,14 @@ mod tests {
             },
         ]);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::Unknown);
     }
 
     #[test]
     fn any_short_circuits_true() {
-        let context =
-            ConditionalEvaluationContext::new();
+        let context = ConditionalEvaluationContext::new();
 
         let predicate = ConditionalPredicate::Any(vec![
             ConditionalPredicate::Always,
@@ -2487,9 +2359,7 @@ mod tests {
             },
         ]);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
@@ -2498,12 +2368,9 @@ mod tests {
     fn not_reverses_truth() {
         let context = ConditionalEvaluationContext::new();
 
-        let predicate =
-            ConditionalPredicate::not(ConditionalPredicate::Always);
+        let predicate = ConditionalPredicate::not(ConditionalPredicate::Always);
 
-        let result =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let result = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::False);
     }
@@ -2512,13 +2379,12 @@ mod tests {
     fn specification_always_is_supported() {
         let context = ConditionalEvaluationContext::new();
 
-        let result =
-            evaluate_specification_condition(
-                &NoiseCondition::Always,
-                &context,
-                ConditionalEvaluationPolicy::default(),
-            )
-            .expect("evaluation must succeed");
+        let result = evaluate_specification_condition(
+            &NoiseCondition::Always,
+            &context,
+            ConditionalEvaluationPolicy::default(),
+        )
+        .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
@@ -2527,17 +2393,14 @@ mod tests {
     fn specification_model_active_is_supported() {
         let model = NoiseModelId::new(9);
 
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_active_model(model);
+        let context = ConditionalEvaluationContext::new().with_active_model(model);
 
-        let result =
-            evaluate_specification_condition(
-                &NoiseCondition::ModelActive(model),
-                &context,
-                ConditionalEvaluationPolicy::default(),
-            )
-            .expect("evaluation must succeed");
+        let result = evaluate_specification_condition(
+            &NoiseCondition::ModelActive(model),
+            &context,
+            ConditionalEvaluationPolicy::default(),
+        )
+        .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
@@ -2546,22 +2409,19 @@ mod tests {
     fn specification_all_is_supported() {
         let model = NoiseModelId::new(9);
 
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_active_model(model);
+        let context = ConditionalEvaluationContext::new().with_active_model(model);
 
         let condition = NoiseCondition::All(vec![
             NoiseCondition::Always,
             NoiseCondition::ModelActive(model),
         ]);
 
-        let result =
-            evaluate_specification_condition(
-                &condition,
-                &context,
-                ConditionalEvaluationPolicy::default(),
-            )
-            .expect("evaluation must succeed");
+        let result = evaluate_specification_condition(
+            &condition,
+            &context,
+            ConditionalEvaluationPolicy::default(),
+        )
+        .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
@@ -2577,25 +2437,23 @@ mod tests {
             NoiseCondition::Always,
         ]);
 
-        let result =
-            evaluate_specification_condition(
-                &condition,
-                &context,
-                ConditionalEvaluationPolicy::default(),
-            )
-            .expect("evaluation must succeed");
+        let result = evaluate_specification_condition(
+            &condition,
+            &context,
+            ConditionalEvaluationPolicy::default(),
+        )
+        .expect("evaluation must succeed");
 
         assert_eq!(result.truth(), ConditionTruth::True);
     }
 
     #[test]
     fn dependency_collection_is_deterministic() {
-        let context =
-            ConditionalEvaluationContext::new()
-                .with_operation(operation())
-                .with_logical_resource(logical_qubit())
-                .with_physical_resource(physical_qubit())
-                .with_measurement(classical_bit(), true);
+        let context = ConditionalEvaluationContext::new()
+            .with_operation(operation())
+            .with_logical_resource(logical_qubit())
+            .with_physical_resource(physical_qubit())
+            .with_measurement(classical_bit(), true);
 
         let predicate = ConditionalPredicate::All(vec![
             ConditionalPredicate::Operation(operation()),
@@ -2607,13 +2465,9 @@ mod tests {
             },
         ]);
 
-        let first =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let first = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
-        let second =
-            evaluate_default(&predicate, &context)
-                .expect("evaluation must succeed");
+        let second = evaluate_default(&predicate, &context).expect("evaluation must succeed");
 
         assert_eq!(first, second);
     }
@@ -2626,16 +2480,9 @@ mod tests {
             maximum: 1.0,
         };
 
-        let result =
-            evaluate_default(
-                &predicate,
-                &ConditionalEvaluationContext::new(),
-            );
+        let result = evaluate_default(&predicate, &ConditionalEvaluationContext::new());
 
-        assert!(matches!(
-            result,
-            Err(ConditionalError::InvalidPredicate(_))
-        ));
+        assert!(matches!(result, Err(ConditionalError::InvalidPredicate(_))));
     }
 
     #[test]
@@ -2646,20 +2493,10 @@ mod tests {
             ConditionalPredicate::Always,
         ]);
 
-        let policy =
-            ConditionalEvaluationPolicy::default()
-                .with_node_budget(1);
+        let policy = ConditionalEvaluationPolicy::default().with_node_budget(1);
 
-        let result =
-            evaluate(
-                &predicate,
-                &ConditionalEvaluationContext::new(),
-                policy,
-            );
+        let result = evaluate(&predicate, &ConditionalEvaluationContext::new(), policy);
 
-        assert_eq!(
-            result,
-            Err(ConditionalError::EvaluationBudgetExceeded)
-        );
+        assert_eq!(result, Err(ConditionalError::EvaluationBudgetExceeded));
     }
 }

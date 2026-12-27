@@ -341,30 +341,39 @@
 // -----------------------------------------------------------------------------
 
 /// Immutable calibration snapshots and their validity/provenance state.
+#[cfg(feature = "full")]
 pub mod snapshot;
 
 /// Generic calibrated parameters, units, uncertainty and validity.
+#[cfg(feature = "full")]
 pub mod parameter;
 
 /// Device/resource-scoped calibration.
+#[cfg(feature = "full")]
 pub mod device;
 
 /// Gate-operation calibration.
+#[cfg(feature = "full")]
 pub mod gate;
 
 /// Readout-specific calibration.
+#[cfg(feature = "full")]
 pub mod readout;
 
 /// Measurement-specific calibration.
+#[cfg(feature = "full")]
 pub mod measurement;
 
 /// Deterministic analytic calibration drift models.
+#[cfg(feature = "full")]
 pub mod drift;
 
 /// Interpolation of discrete calibration observations.
+#[cfg(feature = "full")]
 pub mod interpolation;
 
 /// Cross-object and cross-snapshot calibration validation.
+#[cfg(feature = "full")]
 pub mod validation;
 
 // -----------------------------------------------------------------------------
@@ -385,8 +394,7 @@ pub use self::parameter::CalibrationParameter;
 // Validation API
 
 pub use self::validation::{
-    CalibrationValidationLimits, CalibrationValidationPolicy, CalibrationValidationReport,
-    CalibrationValidator, LineagePolicy, OverlapPolicy, SnapshotStatusPolicy,
+    CalibrationValidationPolicy, CalibrationValidationReport, CalibrationValidator,
 };
 
 // -----------------------------------------------------------------------------

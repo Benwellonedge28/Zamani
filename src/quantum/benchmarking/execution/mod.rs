@@ -496,15 +496,15 @@
 //! ```
 //!
 //! It already consumes the canonical core execution types rather than
-//! defining a separate execution contract. 
+//! defining a separate execution contract.
 //!
 //! The canonical core contract explicitly separates execution from circuit
 //! generation, compilation, routing, scheduling, statistics and provider
-//! communication. 
+//! communication.
 //!
 //! The execution timing implementation is also designed as a lower-level
 //! timing primitive and explicitly separates timing from throughput and
-//! benchmark mathematics. 
+//! benchmark mathematics.
 //!
 //! # Important repository correction
 //!
@@ -518,7 +518,7 @@
 //! Those files currently duplicate concepts already owned by
 //! `core::execution`. In particular, the response implementation imports
 //! request-local identity types, while the production orchestrator imports
-//! the canonical core types. 
+//! the canonical core types.
 //!
 //! Therefore this module deliberately does NOT make those duplicate modules
 //! part of the authoritative execution API.
@@ -652,16 +652,19 @@
 /// Production execution orchestration.
 ///
 /// This is the primary implementation module used by benchmark protocols.
+#[cfg(feature = "full")]
 pub mod executor;
 
 /// Execution cancellation policy and coordination.
 ///
 /// Uses the canonical `core::execution::CancellationToken`.
+#[cfg(feature = "full")]
 pub mod cancellation;
 
 /// Backend-independent request batching.
 ///
 /// Batching changes transport/execution grouping, not benchmark semantics.
+#[cfg(feature = "full")]
 pub mod batching;
 
 /// Sampling-oriented execution helpers.
@@ -674,6 +677,14 @@ pub mod sampler;
 /// This module records timing; it does not calculate performance metrics.
 pub mod timing;
 
+/// Production execution-request boundary for the quantum benchmarking.
+#[cfg(feature = "full")]
+pub mod request;
+
+/// Production execution-response boundary for the quantum benchmarking.
+#[cfg(feature = "full")]
+pub mod response;
+
 // =============================================================================
 // Canonical execution-contract re-exports
 // =============================================================================
@@ -684,26 +695,11 @@ pub mod timing;
 // semantic contract.
 
 pub use super::core::execution::{
-    BenchmarkExecutor,
-    CancellationToken,
-    ExecutionBackendId,
-    ExecutionCapabilities,
-    ExecutionError,
-    ExecutionGuard,
-    ExecutionMode,
-    ExecutionRequest,
-    ExecutionRequestId,
-    ExecutionRequirements,
-    ExecutionResponse,
-    ExecutionStatus,
-    ExecutionTimeout,
-    MeasurementMode,
-    ShotCount,
-    DEFAULT_EXECUTION_TIMEOUT,
-    DEFAULT_SHOTS,
-    EXECUTION_CONTRACT_VERSION,
-    EXECUTION_REQUEST_SCHEMA_VERSION,
-    EXECUTION_RESPONSE_SCHEMA_VERSION,
+    BenchmarkExecutor, CancellationToken, ExecutionBackendId, ExecutionCapabilities,
+    ExecutionError, ExecutionGuard, ExecutionMode, ExecutionRequest, ExecutionRequestId,
+    ExecutionRequirements, ExecutionResponse, ExecutionStatus, ExecutionTimeout, MeasurementMode,
+    ShotCount, DEFAULT_EXECUTION_TIMEOUT, DEFAULT_SHOTS, EXECUTION_CONTRACT_VERSION,
+    EXECUTION_REQUEST_SCHEMA_VERSION, EXECUTION_RESPONSE_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -714,10 +710,7 @@ pub use super::core::execution::{
 // orchestration API directly under `benchmarking::execution`.
 
 pub use self::executor::{
-    ExecutionOrchestrator,
-    ExecutionOutcome,
-    ExecutionPolicy,
-    ExecutionReport,
+    ExecutionOrchestrator, ExecutionOutcome, ExecutionPolicy, ExecutionReport,
     EXECUTION_ORCHESTRATOR_VERSION,
 };
 
@@ -726,16 +719,9 @@ pub use self::executor::{
 // =============================================================================
 
 pub use self::cancellation::{
-    CancellationCapability,
-    CancellationCheckpoint,
-    CancellationController,
-    CancellationError,
-    CancellationObservation,
-    CancellationPolicy,
-    CancellationReason,
-    CancellationSource,
-    CancellationState,
-    CANCELLATION_API_VERSION,
+    CancellationCapability, CancellationCheckpoint, CancellationController, CancellationError,
+    CancellationObservation, CancellationPolicy, CancellationReason, CancellationSource,
+    CancellationState, CANCELLATION_API_VERSION,
 };
 
 // =============================================================================
@@ -745,15 +731,10 @@ pub use self::cancellation::{
 // Timing is kept in its own namespace because it is also useful to backend
 // adapters and test infrastructure without requiring the full orchestrator.
 
+#[cfg(feature = "full")]
 pub use self::timing::{
-    ExecutionTiming as RecordedExecutionTiming,
-    PhaseTiming,
-    TimingHandle,
-    TimingPhase,
-    TimingRecorder,
-    TimingTimestamp,
-    TimingValue,
-    EXECUTION_TIMING_SCHEMA_VERSION,
+    ExecutionTiming as RecordedExecutionTiming, PhaseTiming, TimingHandle, TimingPhase,
+    TimingRecorder, TimingTimestamp, TimingValue, EXECUTION_TIMING_SCHEMA_VERSION,
     TIMING_RECORDER_VERSION,
 };
 
@@ -862,10 +843,7 @@ mod tests {
             ExecutionOrchestrator::new()
         );
 
-        assert_eq!(
-            EXECUTION_ORCHESTRATOR_VERSION,
-            1
-        );
+        assert_eq!(EXECUTION_ORCHESTRATOR_VERSION, 1);
     }
 
     #[test]

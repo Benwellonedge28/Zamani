@@ -128,7 +128,7 @@
 //! The legacy/non-canonical spelling:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! must not be introduced here.
@@ -538,7 +538,7 @@ pub use super::operation::{
 //
 // They remain the exact canonical identity types from `identity.rs`.
 
-pub use super::identity::OperationId;
+pub use super::super::identity::OperationId;
 
 // -----------------------------------------------------------------------------
 // Canonical qubit identity re-export
@@ -566,7 +566,7 @@ mod tests {
     #[test]
     fn program_operation_is_the_canonical_operation_type() {
         let id = OperationId::new(1);
-        let pulse = super::super::identity::PulseId::new(1);
+        let pulse = super::super::super::identity::PulseId::new(1);
 
         let operation =
             Operation::pulse(id, pulse).expect("canonical pulse operation must be constructible");

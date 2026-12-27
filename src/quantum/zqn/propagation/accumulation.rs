@@ -17,15 +17,21 @@
 //!
 //! Some quantities accumulate additively:
 //!
-//!     a_total = a_1 + a_2 + ... + a_n
+//! ```text
+//! a_total = a_1 + a_2 + ... + a_n
+//! ```
 //!
 //! Some independent uncertainty contributions accumulate in quadrature:
 //!
-//!     u_total = sqrt(u_1² + u_2² + ... + u_n²)
+//! ```text
+//! u_total = sqrt(u_1² + u_2² + ... + u_n²)
+//! ```
 //!
 //! Some survival probabilities compose multiplicatively:
 //!
-//!     p_total = p_1 * p_2 * ... * p_n
+//! ```text
+//! p_total = p_1 * p_2 * ... * p_n
+//! ```
 //!
 //! Some error probabilities require a domain-specific composition law.
 //!
@@ -199,7 +205,9 @@
 //!
 //! A sum such as:
 //!
-//!     e_total = e_1 + e_2 + ... + e_n
+//! ```text
+//! e_total = e_1 + e_2 + ... + e_n
+//! ```
 //!
 //! is generally only an approximation or bound for a physical error quantity.
 //!
@@ -210,16 +218,22 @@
 //!
 //! If local sensitivity is represented by:
 //!
-//!     s_i = ∂y_i / ∂x
+//! ```text
+//! s_i = ∂y_i / ∂x
+//! ```
 //!
 //! then first-order additive sensitivity can be accumulated as:
 //!
-//!     s_total = Σ_i s_i
+//! ```text
+//! s_total = Σ_i s_i
+//! ```
 //!
 //! For a sequence of transformations, however, the chain rule may instead
 //! require:
 //!
-//!     dy_n/dx = Σ_i (∂y_n/∂y_i)(∂y_i/∂x)
+//! ```text
+//! dy_n/dx = Σ_i (∂y_n/∂y_i)(∂y_i/∂x)
+//! ```
 //!
 //! This module therefore provides scalar accumulation primitives but does not
 //! pretend to replace a general Jacobian/automatic-differentiation system.
@@ -228,7 +242,9 @@
 //!
 //! Independent standard uncertainties may be accumulated using root-sum-square:
 //!
-//!     u = sqrt(Σ_i u_i²)
+//! ```text
+//! u = sqrt(Σ_i u_i²)
+//! ```
 //!
 //! This is appropriate only under the caller's independence assumptions.
 //!
@@ -289,8 +305,10 @@
 //! When a higher-level integration layer associates an accumulation with a
 //! quantum resource, it must use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! rather than creating ZQN-specific duplicate identities.
 //!
@@ -302,7 +320,9 @@
 //!
 //! Versioned serialization belongs under:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! # Security
 //!
@@ -358,8 +378,7 @@
 use core::fmt;
 
 /// Stable semantic identifier for this module.
-pub const ACCUMULATION_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.propagation.accumulation";
+pub const ACCUMULATION_SCHEMA_ID: &str = "zamani.quantum.zqn.propagation.accumulation";
 
 /// Semantic version of this module's public contract.
 pub const ACCUMULATION_SCHEMA_VERSION: u32 = 1;
@@ -523,9 +542,7 @@ impl AccumulationRule {
     pub const fn requires_non_negative_terms(self) -> bool {
         matches!(
             self,
-            Self::RootSumSquare
-                | Self::WorstCase
-                | Self::WeightedRootSumSquare
+            Self::RootSumSquare | Self::WorstCase | Self::WeightedRootSumSquare
         )
     }
 
@@ -731,10 +748,7 @@ pub struct Accumulator {
 
 impl Accumulator {
     /// Creates an accumulator with the supplied rule and resource policy.
-    pub fn new(
-        rule: AccumulationRule,
-        limits: AccumulationLimits,
-    ) -> AccumulationResult<Self> {
+    pub fn new(rule: AccumulationRule, limits: AccumulationLimits) -> AccumulationResult<Self> {
         limits.validate()?;
 
         Ok(Self {
@@ -772,20 +786,13 @@ impl Accumulator {
     }
 
     /// Adds one weighted contribution.
-    pub fn add_weighted(
-        &mut self,
-        value: f64,
-        weight: f64,
-    ) -> AccumulationResult<()> {
+    pub fn add_weighted(&mut self, value: f64, weight: f64) -> AccumulationResult<()> {
         self.weighted = true;
         self.add_term(AccumulationTerm::weighted(value, weight))
     }
 
     /// Adds a contribution according to the selected rule.
-    pub fn add_term(
-        &mut self,
-        term: AccumulationTerm,
-    ) -> AccumulationResult<()> {
+    pub fn add_term(&mut self, term: AccumulationTerm) -> AccumulationResult<()> {
         term.validate(self.rule)?;
         self.limits.check_term(self.terms)?;
 
@@ -813,10 +820,7 @@ impl Accumulator {
             diagnostics: AccumulationDiagnostics {
                 term_count: self.terms,
                 rule: self.rule,
-                is_worst_case: matches!(
-                    self.rule,
-                    AccumulationRule::WorstCase
-                ),
+                is_worst_case: matches!(self.rule, AccumulationRule::WorstCase),
                 weighted: self.weighted,
             },
         })
@@ -850,11 +854,7 @@ pub fn accumulate_values<I>(
 where
     I: IntoIterator<Item = f64>,
 {
-    accumulate(
-        rule,
-        values.into_iter().map(AccumulationTerm::new),
-        limits,
-    )
+    accumulate(rule, values.into_iter().map(AccumulationTerm::new), limits)
 }
 
 /// Accumulates weighted values.
@@ -913,9 +913,7 @@ where
         current = compose(current, value);
 
         if !current.is_finite() {
-            return Err(AccumulationError::InvalidCompositionResult {
-                value: current,
-            });
+            return Err(AccumulationError::InvalidCompositionResult { value: current });
         }
 
         count = count
@@ -940,11 +938,10 @@ where
 ///
 /// This is mathematically:
 ///
-///     Σ x_i
-pub fn sum<I>(
-    values: I,
-    limits: AccumulationLimits,
-) -> AccumulationResult<AccumulationSummary>
+/// ```text
+/// Σ x_i
+/// ```
+pub fn sum<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<AccumulationSummary>
 where
     I: IntoIterator<Item = f64>,
 {
@@ -955,14 +952,13 @@ where
 ///
 /// This is mathematically:
 ///
-///     Π x_i
+/// ```text
+/// Π x_i
+/// ```
 ///
 /// It is appropriate for quantities such as survival/reliability factors when
 /// the factors have that physical meaning.
-pub fn product<I>(
-    values: I,
-    limits: AccumulationLimits,
-) -> AccumulationResult<AccumulationSummary>
+pub fn product<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<AccumulationSummary>
 where
     I: IntoIterator<Item = f64>,
 {
@@ -973,7 +969,9 @@ where
 ///
 /// This is:
 ///
-///     sqrt(Σ x_i²)
+/// ```text
+/// sqrt(Σ x_i²)
+/// ```
 ///
 /// It should only be used when the caller's statistical/physical assumptions
 /// justify independent quadratic accumulation.
@@ -991,7 +989,9 @@ where
 ///
 /// This is:
 ///
-///     Σ |x_i|
+/// ```text
+/// Σ |x_i|
+/// ```
 pub fn worst_case<I>(
     values: I,
     limits: AccumulationLimits,
@@ -999,8 +999,7 @@ pub fn worst_case<I>(
 where
     I: IntoIterator<Item = f64>,
 {
-    let mut accumulator =
-        Accumulator::new(AccumulationRule::WorstCase, limits)?;
+    let mut accumulator = Accumulator::new(AccumulationRule::WorstCase, limits)?;
 
     for value in values {
         validate_finite("term", value)?;
@@ -1014,7 +1013,9 @@ where
 ///
 /// The result is:
 ///
-///     Σ w_i x_i
+/// ```text
+/// Σ w_i x_i
+/// ```
 ///
 /// with non-negative weights.
 pub fn weighted_sum<I>(
@@ -1024,18 +1025,16 @@ pub fn weighted_sum<I>(
 where
     I: IntoIterator<Item = (f64, f64)>,
 {
-    accumulate_weighted(
-        AccumulationRule::WeightedAdditive,
-        values,
-        limits,
-    )
+    accumulate_weighted(AccumulationRule::WeightedAdditive, values, limits)
 }
 
 /// Performs weighted root-sum-square accumulation.
 ///
 /// The result is:
 ///
-///     sqrt(Σ w_i x_i²)
+/// ```text
+/// sqrt(Σ w_i x_i²)
+/// ```
 ///
 /// with non-negative weights.
 pub fn weighted_root_sum_square<I>(
@@ -1045,11 +1044,7 @@ pub fn weighted_root_sum_square<I>(
 where
     I: IntoIterator<Item = (f64, f64)>,
 {
-    accumulate_weighted(
-        AccumulationRule::WeightedRootSumSquare,
-        values,
-        limits,
-    )
+    accumulate_weighted(AccumulationRule::WeightedRootSumSquare, values, limits)
 }
 
 /// Performs first-order additive sensitivity accumulation.
@@ -1073,7 +1068,9 @@ where
 /// Given local sensitivities `s_i` and parameter perturbation magnitudes
 /// `δx_i`, this computes:
 ///
-///     Σ |s_i δx_i|
+/// ```text
+/// Σ |s_i δx_i|
+/// ```
 ///
 /// This is a conservative first-order bound and is not an exact nonlinear
 /// propagation result.
@@ -1099,8 +1096,7 @@ where
         Ok(contribution.abs())
     });
 
-    let mut accumulator =
-        Accumulator::new(AccumulationRule::Additive, limits)?;
+    let mut accumulator = Accumulator::new(AccumulationRule::Additive, limits)?;
 
     for contribution in mapped {
         accumulator.add(contribution?)?;
@@ -1113,11 +1109,15 @@ where
 ///
 /// Given:
 ///
-///     contribution_i = sensitivity_i * uncertainty_i
+/// ```text
+/// contribution_i = sensitivity_i * uncertainty_i
+/// ```
 ///
 /// the result is:
 ///
-///     sqrt(Σ contribution_i²)
+/// ```text
+/// sqrt(Σ contribution_i²)
+/// ```
 ///
 /// This function assumes the supplied contributions are independent. It does
 /// not attempt to detect or infer correlation.
@@ -1149,8 +1149,7 @@ where
         Ok(contribution)
     });
 
-    let mut accumulator =
-        Accumulator::new(AccumulationRule::RootSumSquare, limits)?;
+    let mut accumulator = Accumulator::new(AccumulationRule::RootSumSquare, limits)?;
 
     for contribution in mapped {
         accumulator.add(contribution?)?;
@@ -1207,17 +1206,13 @@ where
 ///
 /// Returns an error for an empty input because there is no unique semantic
 /// mean for an empty sequence.
-pub fn mean<I>(
-    values: I,
-    limits: AccumulationLimits,
-) -> AccumulationResult<f64>
+pub fn mean<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<f64>
 where
     I: IntoIterator<Item = f64>,
 {
     limits.validate()?;
 
-    let mut accumulator =
-        Accumulator::new(AccumulationRule::Additive, limits)?;
+    let mut accumulator = Accumulator::new(AccumulationRule::Additive, limits)?;
 
     for value in values {
         accumulator.add(value)?;
@@ -1243,20 +1238,18 @@ where
 ///
 /// Returns:
 ///
-///     Σ(w_i x_i) / Σw_i
+/// ```text
+/// Σ(w_i x_i) / Σw_i
+/// ```
 ///
 /// Zero total weight is rejected.
-pub fn weighted_mean<I>(
-    values: I,
-    limits: AccumulationLimits,
-) -> AccumulationResult<f64>
+pub fn weighted_mean<I>(values: I, limits: AccumulationLimits) -> AccumulationResult<f64>
 where
     I: IntoIterator<Item = (f64, f64)>,
 {
     limits.validate()?;
 
-    let mut weighted_total =
-        Accumulator::new(AccumulationRule::WeightedAdditive, limits)?;
+    let mut weighted_total = Accumulator::new(AccumulationRule::WeightedAdditive, limits)?;
 
     let mut weight_total = 0.0_f64;
 
@@ -1296,10 +1289,7 @@ where
 ///
 /// This function is intentionally strict. Numerical invalidity is never
 /// repaired silently.
-pub fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> AccumulationResult<()> {
+pub fn validate_finite(field: &'static str, value: f64) -> AccumulationResult<()> {
     if !value.is_finite() {
         return Err(AccumulationError::NonFinite { field, value });
     }
@@ -1405,9 +1395,7 @@ fn compose_builtin(
             let weight = term.weight.unwrap_or(1.0);
 
             if weight < 0.0 {
-                return Err(AccumulationError::InvalidWeight {
-                    value: weight,
-                });
+                return Err(AccumulationError::InvalidWeight { value: weight });
             }
 
             let contribution = weight * term.value;
@@ -1433,9 +1421,7 @@ fn compose_builtin(
             let weight = term.weight.unwrap_or(1.0);
 
             if weight < 0.0 {
-                return Err(AccumulationError::InvalidWeight {
-                    value: weight,
-                });
+                return Err(AccumulationError::InvalidWeight { value: weight });
             }
 
             let weighted_square = weight * term.value * term.value;
@@ -1477,8 +1463,7 @@ mod tests {
 
     #[test]
     fn additive_accumulation_is_correct() {
-        let result = sum([1.0, 2.0, 3.0], unlimited())
-            .expect("valid accumulation");
+        let result = sum([1.0, 2.0, 3.0], unlimited()).expect("valid accumulation");
 
         assert_eq!(result.value(), 6.0);
         assert_eq!(result.term_count(), 3);
@@ -1486,76 +1471,60 @@ mod tests {
 
     #[test]
     fn multiplicative_accumulation_is_correct() {
-        let result = product([0.5, 0.8, 0.9], unlimited())
-            .expect("valid accumulation");
+        let result = product([0.5, 0.8, 0.9], unlimited()).expect("valid accumulation");
 
         assert!((result.value() - 0.36).abs() < 1.0e-14);
     }
 
     #[test]
     fn root_sum_square_is_correct() {
-        let result = root_sum_square([3.0, 4.0], unlimited())
-            .expect("valid accumulation");
+        let result = root_sum_square([3.0, 4.0], unlimited()).expect("valid accumulation");
 
         assert!((result.value() - 5.0).abs() < 1.0e-14);
     }
 
     #[test]
     fn worst_case_uses_absolute_magnitude() {
-        let result = worst_case([-2.0, 3.0, -4.0], unlimited())
-            .expect("valid accumulation");
+        let result = worst_case([-2.0, 3.0, -4.0], unlimited()).expect("valid accumulation");
 
         assert_eq!(result.value(), 9.0);
     }
 
     #[test]
     fn weighted_sum_is_correct() {
-        let result = weighted_sum(
-            [(2.0, 0.5), (4.0, 2.0)],
-            unlimited(),
-        )
-        .expect("valid accumulation");
+        let result =
+            weighted_sum([(2.0, 0.5), (4.0, 2.0)], unlimited()).expect("valid accumulation");
 
         assert!((result.value() - 9.0).abs() < 1.0e-14);
     }
 
     #[test]
     fn weighted_mean_is_correct() {
-        let result = weighted_mean(
-            [(2.0, 1.0), (4.0, 3.0)],
-            unlimited(),
-        )
-        .expect("valid weighted mean");
+        let result =
+            weighted_mean([(2.0, 1.0), (4.0, 3.0)], unlimited()).expect("valid weighted mean");
 
         assert!((result - 3.5).abs() < 1.0e-14);
     }
 
     #[test]
     fn mean_is_correct() {
-        let result = mean([2.0, 4.0, 6.0], unlimited())
-            .expect("valid mean");
+        let result = mean([2.0, 4.0, 6.0], unlimited()).expect("valid mean");
 
         assert!((result - 4.0).abs() < 1.0e-14);
     }
 
     #[test]
     fn first_order_worst_case_is_correct() {
-        let result = first_order_worst_case(
-            [(2.0, 0.1), (-3.0, 0.2)],
-            unlimited(),
-        )
-        .expect("valid first-order bound");
+        let result = first_order_worst_case([(2.0, 0.1), (-3.0, 0.2)], unlimited())
+            .expect("valid first-order bound");
 
         assert!((result.value() - 0.8).abs() < 1.0e-14);
     }
 
     #[test]
     fn first_order_independent_uncertainty_is_correct() {
-        let result = first_order_independent_uncertainty(
-            [(2.0, 0.1), (3.0, 0.2)],
-            unlimited(),
-        )
-        .expect("valid uncertainty");
+        let result = first_order_independent_uncertainty([(2.0, 0.1), (3.0, 0.2)], unlimited())
+            .expect("valid uncertainty");
 
         let expected = (0.04 + 0.36_f64).sqrt();
 
@@ -1564,24 +1533,15 @@ mod tests {
 
     #[test]
     fn maximum_absolute_is_correct() {
-        let result = maximum_absolute(
-            [-1.0, 7.0, -3.0],
-            unlimited(),
-        )
-        .expect("valid maximum");
+        let result = maximum_absolute([-1.0, 7.0, -3.0], unlimited()).expect("valid maximum");
 
         assert_eq!(result.value(), 7.0);
     }
 
     #[test]
     fn custom_composition_is_supported() {
-        let result = accumulate_with(
-            1.0,
-            [2.0, 3.0],
-            unlimited(),
-            |current, next| current * next,
-        )
-        .expect("valid custom composition");
+        let result = accumulate_with(1.0, [2.0, 3.0], unlimited(), |current, next| current * next)
+            .expect("valid custom composition");
 
         assert_eq!(result.value(), 6.0);
     }
@@ -1590,8 +1550,7 @@ mod tests {
     fn streaming_does_not_require_materializing_terms() {
         let values = (1_u64..=10_000).map(|value| value as f64);
 
-        let result = sum(values, unlimited())
-            .expect("valid streaming accumulation");
+        let result = sum(values, unlimited()).expect("valid streaming accumulation");
 
         assert_eq!(result.term_count(), 10_000);
     }
@@ -1618,48 +1577,33 @@ mod tests {
     fn nan_is_rejected() {
         let result = sum([1.0, f64::NAN], unlimited());
 
-        assert!(matches!(
-            result,
-            Err(AccumulationError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(AccumulationError::NonFinite { .. })));
     }
 
     #[test]
     fn positive_infinity_is_rejected() {
         let result = sum([1.0, f64::INFINITY], unlimited());
 
-        assert!(matches!(
-            result,
-            Err(AccumulationError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(AccumulationError::NonFinite { .. })));
     }
 
     #[test]
     fn negative_infinity_is_rejected() {
         let result = sum([f64::NEG_INFINITY], unlimited());
 
-        assert!(matches!(
-            result,
-            Err(AccumulationError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(AccumulationError::NonFinite { .. })));
     }
 
     #[test]
     fn zero_weight_mean_is_rejected() {
-        let result = weighted_mean(
-            [(1.0, 0.0), (2.0, 0.0)],
-            unlimited(),
-        );
+        let result = weighted_mean([(1.0, 0.0), (2.0, 0.0)], unlimited());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn negative_weight_is_rejected() {
-        let result = weighted_sum(
-            [(1.0, -1.0)],
-            unlimited(),
-        );
+        let result = weighted_sum([(1.0, -1.0)], unlimited());
 
         assert!(matches!(
             result,
@@ -1686,12 +1630,7 @@ mod tests {
 
     #[test]
     fn custom_composition_rejects_non_finite_result() {
-        let result = accumulate_with(
-            1.0,
-            [2.0],
-            unlimited(),
-            |_current, _next| f64::INFINITY,
-        );
+        let result = accumulate_with(1.0, [2.0], unlimited(), |_current, _next| f64::INFINITY);
 
         assert!(matches!(
             result,
@@ -1701,11 +1640,9 @@ mod tests {
 
     #[test]
     fn deterministic_order_is_preserved() {
-        let first = sum([1.0, 2.0, 3.0], unlimited())
-            .expect("valid accumulation");
+        let first = sum([1.0, 2.0, 3.0], unlimited()).expect("valid accumulation");
 
-        let second = sum([1.0, 2.0, 3.0], unlimited())
-            .expect("valid accumulation");
+        let second = sum([1.0, 2.0, 3.0], unlimited()).expect("valid accumulation");
 
         assert_eq!(first, second);
     }

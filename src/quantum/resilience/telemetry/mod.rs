@@ -607,18 +607,28 @@ pub mod event;
 ///
 /// Canonical health semantics remain owned by
 /// `crate::quantum::resilience::model::health`.
+#[cfg(feature = "full")]
 pub mod health;
 
 /// Quantitative resilience telemetry.
 ///
 /// This module defines metric semantics and values without imposing universal
 /// hardware or workload limits.
+#[cfg(feature = "full")]
 pub mod metric;
 
 /// Execution and correlation tracing.
 ///
 /// Trace identity remains distinct from event and metric identity.
 pub mod trace;
+
+/// src/quantum/resilience/telemetry/collector.rs.
+#[cfg(feature = "full")]
+pub mod collector;
+
+/// src/quantum/resilience/telemetry/exporter.rs.
+#[cfg(feature = "full")]
+pub mod exporter;
 
 /// Stable namespace for the telemetry subsystem.
 ///
@@ -634,7 +644,7 @@ pub const TELEMETRY_MODULE_PATH: &str = "crate::quantum::resilience::telemetry";
 /// child modules and the canonical resilience serialization layer.
 pub const TELEMETRY_MODULE_VERSION: u32 = 1;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

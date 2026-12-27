@@ -10,26 +10,28 @@
 //!
 //! Architectural ownership:
 //!
-//!     quantum::zqn::fault
-//!         owns canonical realized quantum-fault semantics.
+//! ```text
+//! quantum::zqn::fault
+//!     owns canonical realized quantum-fault semantics.
 //!
-//!     quantum::resilience::model::fault
-//!         adapts canonical faults into the resilience fault contract.
+//! quantum::resilience::model::fault
+//!     adapts canonical faults into the resilience fault contract.
 //!
-//!     quantum::resilience::model::incident
-//!         groups resilience faults into an incident.
+//! quantum::resilience::model::incident
+//!     groups resilience faults into an incident.
 //!
-//!     quantum::resilience::diagnosis
-//!         determines what the incident means.
+//! quantum::resilience::diagnosis
+//!     determines what the incident means.
 //!
-//!     quantum::resilience::policy
-//!         determines what is permitted.
+//! quantum::resilience::policy
+//!     determines what is permitted.
 //!
-//!     quantum::resilience::planning
-//!         determines what should be done.
+//! quantum::resilience::planning
+//!     determines what should be done.
 //!
-//!     quantum::resilience::recovery
-//!         executes an approved recovery.
+//! quantum::resilience::recovery
+//!     executes an approved recovery.
+//! ```
 //!
 //! This module deliberately does NOT perform diagnosis, recovery,
 //! mitigation, verification, scheduling, routing, QEC, hardware control,

@@ -36,7 +36,7 @@
 //! - `crate::quantum::ir::QuantumCircuit`;
 //! - `crate::quantum::ir::Gate`;
 //! - `crate::quantum::ir::gate::GateKind`;
-//! - `crate::quantum::ir::qubits::QubitId`.
+//! - `crate::quantum::ir::qubit::QubitId`.
 //!
 //! # Counting semantics
 //!
@@ -1490,7 +1490,7 @@ mod tests {
 
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)

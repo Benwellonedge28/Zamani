@@ -391,9 +391,8 @@ use std::time::Duration;
 
 use crate::quantum::resilience::detection::detector::{
     DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
-    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionPayload, DetectionSequence,
-    DetectionSignal, Detector, DetectorIdentity, ObservationFreshness, ObservationId,
-    ObservationPayload, SignalId,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
+    Detector, DetectorIdentity, ObservationFreshness, ObservationId, ObservationPayload, SignalId,
 };
 
 use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};

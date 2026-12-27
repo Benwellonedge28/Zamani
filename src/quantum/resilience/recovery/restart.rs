@@ -9,33 +9,35 @@
 //!
 //! Architectural position:
 //!
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planning
-//!         |
-//!         v
-//!     RecoveryAction::Restart
-//!         |
-//!         v
-//!     RestartController
-//!         |
-//!         +--> Execution boundary
-//!         +--> Runtime
-//!         +--> Hardware HAL
-//!         +--> Compiler / IR
-//!         +--> Routing
-//!         +--> Scheduling
-//!         +--> QEC
-//!         |
-//!         v
-//!     Verification
+//! ```text
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planning
+//!     |
+//!     v
+//! RecoveryAction::Restart
+//!     |
+//!     v
+//! RestartController
+//!     |
+//!     +--> Execution boundary
+//!     +--> Runtime
+//!     +--> Hardware HAL
+//!     +--> Compiler / IR
+//!     +--> Routing
+//!     +--> Scheduling
+//!     +--> QEC
+//!     |
+//!     v
+//! Verification
+//! ```
 //!
 //! This module owns the ORCHESTRATION CONTRACT for restarting an execution.
 //!
@@ -127,21 +129,23 @@
 //!
 //! A restart may only be accepted when:
 //!
-//!     action is authorized
-//!         AND
-//!     restart boundary is valid
-//!         AND
-//!     execution identity is valid
-//!         AND
-//!     target capabilities are compatible
-//!         AND
-//!     semantic requirements are preserved
-//!         AND
-//!     required provenance is retained
-//!         AND
-//!     execution succeeds
-//!         AND
-//!     post-restart verification succeeds
+//! ```text
+//! action is authorized
+//!     AND
+//! restart boundary is valid
+//!     AND
+//! execution identity is valid
+//!     AND
+//! target capabilities are compatible
+//!     AND
+//! semantic requirements are preserved
+//!     AND
+//! required provenance is retained
+//!     AND
+//! execution succeeds
+//!     AND
+//! post-restart verification succeeds
+//! ```
 //!
 //! Availability alone is never sufficient for accepting a restarted result.
 //!
@@ -256,7 +260,9 @@
 //! Whenever an integration implementation needs to refer to quantum resources,
 //! it MUST use the canonical repository identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and other canonical quantum IR identities as appropriate.
 //!
@@ -1122,10 +1128,12 @@ impl RestartObserver for NoopRestartObserver {
 ///
 /// Long-lived execution/recovery state belongs in:
 ///
-///     state/recovery.rs
-///     state/execution.rs
-///     checkpoint/*
-///     history/*
+/// ```text
+/// state/recovery.rs
+/// state/execution.rs
+/// checkpoint/*
+/// history/*
+/// ```
 ///
 /// This design allows a caller to scale across arbitrary numbers of
 /// simultaneous executions without this object maintaining a fixed-size

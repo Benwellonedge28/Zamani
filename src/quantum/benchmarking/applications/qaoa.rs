@@ -452,17 +452,11 @@ use std::fmt;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::limits::BenchmarkLimits;
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
-    WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError, WorkloadId,
 };
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 use crate::quantum::ir::{
@@ -561,11 +555,7 @@ pub struct QaoaEdge {
 
 impl QaoaEdge {
     /// Creates and validates an edge.
-    pub fn new(
-        u: usize,
-        v: usize,
-        weight: f64,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(u: usize, v: usize, weight: f64) -> BenchmarkResult<Self> {
         if u == v {
             return Err(invalid_configuration(
                 "edges",
@@ -611,10 +601,7 @@ pub struct QaoaGraph {
 
 impl QaoaGraph {
     /// Creates and validates a weighted graph.
-    pub fn new(
-        qubits: usize,
-        edges: Vec<QaoaEdge>,
-    ) -> BenchmarkResult<Self> {
+    pub fn new(qubits: usize, edges: Vec<QaoaEdge>) -> BenchmarkResult<Self> {
         if qubits < 2 {
             return Err(invalid_configuration(
                 "problem_size",
@@ -703,11 +690,7 @@ impl QaoaGraph {
         let mut edges = Vec::with_capacity(qubits - 1);
 
         for vertex in 0..(qubits - 1) {
-            edges.push(QaoaEdge::new(
-                vertex,
-                vertex + 1,
-                1.0,
-            )?);
+            edges.push(QaoaEdge::new(vertex, vertex + 1, 1.0)?);
         }
 
         Self::new(qubits, edges)
@@ -722,14 +705,9 @@ impl QaoaGraph {
             ));
         }
 
-        let edge_count = if qubits == 2 {
-            1
-        } else {
-            qubits
-        };
+        let edge_count = if qubits == 2 { 1 } else { qubits };
 
-        let mut edges =
-            Vec::with_capacity(edge_count);
+        let mut edges = Vec::with_capacity(edge_count);
 
         for vertex in 0..qubits {
             let next = (vertex + 1) % qubits;
@@ -738,27 +716,20 @@ impl QaoaGraph {
                 continue;
             }
 
-            let (u, v) =
-                if vertex < next {
-                    (vertex, next)
-                } else {
-                    (next, vertex)
-                };
+            let (u, v) = if vertex < next {
+                (vertex, next)
+            } else {
+                (next, vertex)
+            };
 
             if edges
                 .iter()
-                .any(|edge: &QaoaEdge| {
-                    edge.u == u && edge.v == v
-                })
+                .any(|edge: &QaoaEdge| edge.u == u && edge.v == v)
             {
                 continue;
             }
 
-            edges.push(QaoaEdge::new(
-                u,
-                v,
-                1.0,
-            )?);
+            edges.push(QaoaEdge::new(u, v, 1.0)?);
         }
 
         Self::new(qubits, edges)
@@ -775,11 +746,7 @@ impl QaoaGraph {
 
         let edge_count = qubits
             .checked_mul(qubits - 1)
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "complete graph edge count",
-                )
-            })?
+            .ok_or_else(|| numerical_overflow("complete graph edge count"))?
             / 2;
 
         if edge_count > MAX_QAOA_EDGES {
@@ -790,16 +757,11 @@ impl QaoaGraph {
             });
         }
 
-        let mut edges =
-            Vec::with_capacity(edge_count);
+        let mut edges = Vec::with_capacity(edge_count);
 
         for u in 0..qubits {
             for v in (u + 1)..qubits {
-                edges.push(QaoaEdge::new(
-                    u,
-                    v,
-                    1.0,
-                )?);
+                edges.push(QaoaEdge::new(u, v, 1.0)?);
             }
         }
 
@@ -814,9 +776,7 @@ impl QaoaGraph {
             total += edge.weight;
 
             if !total.is_finite() {
-                return Err(numerical_overflow(
-                    "total graph weight",
-                ));
+                return Err(numerical_overflow("total graph weight"));
             }
         }
 
@@ -826,14 +786,8 @@ impl QaoaGraph {
     /// Evaluates the MaxCut objective for one bit string.
     ///
     /// `bit i = 0` and `bit i = 1` represent the two partitions.
-    pub fn cut_value(
-        &self,
-        bits: &str,
-    ) -> BenchmarkResult<f64> {
-        validate_bitstring(
-            bits,
-            self.qubits,
-        )?;
+    pub fn cut_value(&self, bits: &str) -> BenchmarkResult<f64> {
+        validate_bitstring(bits, self.qubits)?;
 
         let bytes = bits.as_bytes();
         let mut value = 0.0;
@@ -843,9 +797,7 @@ impl QaoaGraph {
                 value += edge.weight;
 
                 if !value.is_finite() {
-                    return Err(numerical_overflow(
-                        "MaxCut bitstring value",
-                    ));
+                    return Err(numerical_overflow("MaxCut bitstring value"));
                 }
             }
         }
@@ -903,10 +855,7 @@ impl QaoaAngleSchedule {
     }
 
     /// Validates the schedule for a QAOA depth.
-    pub fn validate(
-        &self,
-        depth: usize,
-    ) -> BenchmarkResult<()> {
+    pub fn validate(&self, depth: usize) -> BenchmarkResult<()> {
         if depth == 0 {
             return Err(invalid_configuration(
                 "p",
@@ -953,9 +902,7 @@ impl QaoaAngleSchedule {
                 delta_gamma,
                 delta_beta,
             } => {
-                if !delta_gamma.is_finite()
-                    || !delta_beta.is_finite()
-                {
+                if !delta_gamma.is_finite() || !delta_beta.is_finite() {
                     return Err(invalid_configuration(
                         "delta_gamma/delta_beta",
                         "LR-QAOA slope values must be finite",
@@ -971,52 +918,30 @@ impl QaoaAngleSchedule {
     ///
     /// This allocation is bounded by MAX_QAOA_DEPTH because callers validate
     /// depth before invoking this function.
-    pub fn angles(
-        &self,
-        depth: usize,
-    ) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
+    pub fn angles(&self, depth: usize) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
         self.validate(depth)?;
 
         match self {
-            Self::Explicit { gamma, beta } => {
-                Ok((gamma.clone(), beta.clone()))
-            }
+            Self::Explicit { gamma, beta } => Ok((gamma.clone(), beta.clone())),
 
             Self::LinearRamp {
                 delta_gamma,
                 delta_beta,
             } => {
-                let denominator =
-                    depth as f64;
+                let denominator = depth as f64;
 
-                let mut gamma =
-                    Vec::with_capacity(depth);
-                let mut beta =
-                    Vec::with_capacity(depth);
+                let mut gamma = Vec::with_capacity(depth);
+                let mut beta = Vec::with_capacity(depth);
 
                 for index in 0..depth {
-                    let index_f =
-                        index as f64;
+                    let index_f = index as f64;
 
-                    let gamma_value =
-                        ((index_f + 1.0)
-                            / denominator)
-                            * *delta_gamma;
+                    let gamma_value = ((index_f + 1.0) / denominator) * *delta_gamma;
 
-                    let beta_value =
-                        (1.0
-                            - index_f
-                                / denominator)
-                            * *delta_beta;
+                    let beta_value = (1.0 - index_f / denominator) * *delta_beta;
 
-                    if !gamma_value.is_finite()
-                        || !beta_value.is_finite()
-                    {
-                        return Err(
-                            numerical_overflow(
-                                "QAOA angle schedule",
-                            ),
-                        );
+                    if !gamma_value.is_finite() || !beta_value.is_finite() {
+                        return Err(numerical_overflow("QAOA angle schedule"));
                     }
 
                     gamma.push(gamma_value);
@@ -1081,10 +1006,7 @@ impl QaoaProblem {
             });
         }
 
-        if !approximation_threshold.is_finite()
-            || !(0.0..=1.0)
-                .contains(&approximation_threshold)
-        {
+        if !approximation_threshold.is_finite() || !(0.0..=1.0).contains(&approximation_threshold) {
             return Err(invalid_configuration(
                 "approximation_threshold",
                 "approximation threshold must be finite and within [0,1]",
@@ -1102,9 +1024,7 @@ impl QaoaProblem {
     }
 
     /// Returns the materialized gamma/beta vectors.
-    pub fn angles(
-        &self,
-    ) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
+    pub fn angles(&self) -> BenchmarkResult<(Vec<f64>, Vec<f64>)> {
         self.schedule.angles(self.depth)
     }
 
@@ -1130,76 +1050,43 @@ impl QaoaProblem {
     /// n H gates
     /// n measurement gates
     /// ```
-    pub fn logical_gate_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
-        let edge_gates =
-            self.graph
-                .edges
-                .len()
-                .checked_mul(3)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAOA cost-layer gate count",
-                    )
-                })?;
+    pub fn logical_gate_count(&self) -> BenchmarkResult<usize> {
+        let edge_gates = self
+            .graph
+            .edges
+            .len()
+            .checked_mul(3)
+            .ok_or_else(|| numerical_overflow("QAOA cost-layer gate count"))?;
 
-        let layer_gates =
-            edge_gates
-                .checked_add(self.graph.qubits)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAOA layer gate count",
-                    )
-                })?;
+        let layer_gates = edge_gates
+            .checked_add(self.graph.qubits)
+            .ok_or_else(|| numerical_overflow("QAOA layer gate count"))?;
 
-        let repeated =
-            layer_gates
-                .checked_mul(self.depth)
-                .ok_or_else(|| {
-                    numerical_overflow(
-                        "QAOA repeated layer gate count",
-                    )
-                })?;
+        let repeated = layer_gates
+            .checked_mul(self.depth)
+            .ok_or_else(|| numerical_overflow("QAOA repeated layer gate count"))?;
 
         self.graph
             .qubits
             .checked_mul(2)
-            .and_then(|value| {
-                value.checked_add(repeated)
-            })
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAOA total logical gate count",
-                )
-            })
+            .and_then(|value| value.checked_add(repeated))
+            .ok_or_else(|| numerical_overflow("QAOA total logical gate count"))
     }
 
     /// Returns the logical two-qubit gate count.
-    pub fn logical_two_qubit_gate_count(
-        &self,
-    ) -> BenchmarkResult<usize> {
+    pub fn logical_two_qubit_gate_count(&self) -> BenchmarkResult<usize> {
         self.graph
             .edges
             .len()
             .checked_mul(2)
-            .and_then(|value| {
-                value.checked_mul(self.depth)
-            })
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "QAOA two-qubit gate count",
-                )
-            })
+            .and_then(|value| value.checked_mul(self.depth))
+            .ok_or_else(|| numerical_overflow("QAOA two-qubit gate count"))
     }
 
     /// Returns the expected random approximation ratio when an exact optimum
     /// exists.
-    pub fn random_approximation_ratio(
-        &self,
-    ) -> BenchmarkResult<Option<f64>> {
-        let optimum =
-            exact_maxcut_if_available(&self.graph)?;
+    pub fn random_approximation_ratio(&self) -> BenchmarkResult<Option<f64>> {
+        let optimum = exact_maxcut_if_available(&self.graph)?;
 
         let Some(optimum) = optimum else {
             return Ok(None);
@@ -1212,8 +1099,7 @@ impl QaoaProblem {
             ));
         }
 
-        let random =
-            self.graph.random_expected_cut()?;
+        let random = self.graph.random_expected_cut()?;
 
         Ok(Some(random / optimum))
     }
@@ -1253,53 +1139,36 @@ pub struct QaoaWorkloadDescription {
 
 impl QaoaWorkloadDescription {
     /// Constructs and validates a static description.
-    pub fn new(
-        problem: QaoaProblem,
-        limits: &BenchmarkLimits,
-    ) -> BenchmarkResult<Self> {
-        limits
-            .validate()
-            .map_err(limit_error)?;
+    pub fn new(problem: QaoaProblem, limits: &BenchmarkLimits) -> BenchmarkResult<Self> {
+        limits.validate().map_err(limit_error)?;
 
         limits
             .check_qubits(problem.graph.qubits)
             .map_err(limit_error)?;
 
-        let logical_gate_count =
-            problem.logical_gate_count()?;
+        let logical_gate_count = problem.logical_gate_count()?;
 
-        let logical_two_qubit_gate_count =
-            problem.logical_two_qubit_gate_count()?;
+        let logical_two_qubit_gate_count = problem.logical_two_qubit_gate_count()?;
 
         limits
             .check_gate_count(logical_gate_count)
             .map_err(limit_error)?;
 
         limits
-            .check_two_qubit_gates(
-                logical_two_qubit_gate_count,
-            )
+            .check_two_qubit_gates(logical_two_qubit_gate_count)
             .map_err(limit_error)?;
 
-        let exact_optimum =
-            exact_maxcut_if_available(
-                &problem.graph,
-            )?;
+        let exact_optimum = exact_maxcut_if_available(&problem.graph)?;
 
-        let random_expected_cut =
-            problem.graph.random_expected_cut()?;
+        let random_expected_cut = problem.graph.random_expected_cut()?;
 
         if !random_expected_cut.is_finite() {
-            return Err(numerical_overflow(
-                "QAOA random expected cut",
-            ));
+            return Err(numerical_overflow("QAOA random expected cut"));
         }
 
         Ok(Self {
-            cost_edge_blocks:
-                problem.graph.edges.len(),
-            mixer_gates_per_layer:
-                problem.graph.qubits,
+            cost_edge_blocks: problem.graph.edges.len(),
+            mixer_gates_per_layer: problem.graph.qubits,
             problem,
             exact_optimum,
             random_expected_cut,
@@ -1392,195 +1261,105 @@ pub struct QaoaBenchmarkResult {
 impl QaoaBenchmarkResult {
     /// Validates the result.
     pub fn validate(&self) -> BenchmarkResult<()> {
-        if self.benchmark_id
-            != QAOA_BENCHMARK_ID
-        {
-            return Err(
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        QAOA_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        "QAOA result contains an invalid benchmark identifier"
-                            .to_owned(),
-                },
-            );
+        if self.benchmark_id != QAOA_BENCHMARK_ID {
+            return Err(BenchmarkError::InvalidWorkload {
+                workload: QAOA_APPLICATION_ID.to_owned(),
+                reason: "QAOA result contains an invalid benchmark identifier".to_owned(),
+            });
         }
 
-        if self.schema_version
-            != QAOA_RESULT_SCHEMA_VERSION
-        {
-            return Err(
-                BenchmarkError::ReproducibilityFailure {
-                    component:
-                        "qaoa_result_schema"
-                            .to_owned(),
-                    expected:
-                        QAOA_RESULT_SCHEMA_VERSION
-                            .to_string(),
-                    actual:
-                        self.schema_version
-                            .to_string(),
-                },
-            );
+        if self.schema_version != QAOA_RESULT_SCHEMA_VERSION {
+            return Err(BenchmarkError::ReproducibilityFailure {
+                component: "qaoa_result_schema".to_owned(),
+                expected: QAOA_RESULT_SCHEMA_VERSION.to_string(),
+                actual: self.schema_version.to_string(),
+            });
         }
 
-        if self.qubits < 2
-            || self.qubits
-                > MAX_QAOA_QUBITS
-        {
-            return Err(
-                invalid_configuration(
-                    "result.qubits",
-                    "QAOA result contains an invalid qubit count",
-                ),
-            );
+        if self.qubits < 2 || self.qubits > MAX_QAOA_QUBITS {
+            return Err(invalid_configuration(
+                "result.qubits",
+                "QAOA result contains an invalid qubit count",
+            ));
         }
 
-        if self.depth == 0
-            || self.depth
-                > MAX_QAOA_DEPTH
-        {
-            return Err(
-                invalid_configuration(
-                    "result.depth",
-                    "QAOA result contains an invalid depth",
-                ),
-            );
+        if self.depth == 0 || self.depth > MAX_QAOA_DEPTH {
+            return Err(invalid_configuration(
+                "result.depth",
+                "QAOA result contains an invalid depth",
+            ));
         }
 
         if self.edges == 0 {
-            return Err(
-                invalid_configuration(
-                    "result.edges",
-                    "QAOA result requires at least one edge",
-                ),
-            );
+            return Err(invalid_configuration(
+                "result.edges",
+                "QAOA result requires at least one edge",
+            ));
         }
 
-        validate_non_negative_finite(
-            "total_edge_weight",
-            self.total_edge_weight,
-        )?;
+        validate_non_negative_finite("total_edge_weight", self.total_edge_weight)?;
 
-        validate_non_negative_finite(
-            "random_expected_cut",
-            self.random_expected_cut,
-        )?;
+        validate_non_negative_finite("random_expected_cut", self.random_expected_cut)?;
 
-        validate_non_negative_finite(
-            "observed_expected_cut",
-            self.observed_expected_cut,
-        )?;
+        validate_non_negative_finite("observed_expected_cut", self.observed_expected_cut)?;
 
-        validate_non_negative_finite(
-            "best_observed_cut",
-            self.best_observed_cut,
-        )?;
+        validate_non_negative_finite("best_observed_cut", self.best_observed_cut)?;
 
-        if let Some(value) =
-            self.exact_optimum
-        {
-            validate_non_negative_finite(
-                "exact_optimum",
-                value,
-            )?;
+        if let Some(value) = self.exact_optimum {
+            validate_non_negative_finite("exact_optimum", value)?;
 
             if value <= 0.0 {
-                return Err(
-                    invalid_configuration(
-                        "result.exact_optimum",
-                        "exact MaxCut optimum must be positive",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "result.exact_optimum",
+                    "exact MaxCut optimum must be positive",
+                ));
             }
         }
 
-        if let Some(value) =
-            self.random_approximation_ratio
-        {
-            validate_probability_or_nonnegative(
-                "random_approximation_ratio",
-                value,
-            )?;
+        if let Some(value) = self.random_approximation_ratio {
+            validate_probability_or_nonnegative("random_approximation_ratio", value)?;
         }
 
-        if let Some(value) =
-            self.approximation_ratio
-        {
-            validate_probability_or_nonnegative(
-                "approximation_ratio",
-                value,
-            )?;
+        if let Some(value) = self.approximation_ratio {
+            validate_probability_or_nonnegative("approximation_ratio", value)?;
         }
 
-        if let Some(value) =
-            self.effective_approximation_ratio
-        {
+        if let Some(value) = self.effective_approximation_ratio {
             if !value.is_finite() {
-                return Err(
-                    BenchmarkError::NumericalInstability {
-                        operation:
-                            "qaoa_result_validation"
-                                .to_owned(),
-                        message:
-                            "effective approximation ratio is not finite"
-                                .to_owned(),
-                    },
-                );
+                return Err(BenchmarkError::NumericalInstability {
+                    operation: "qaoa_result_validation".to_owned(),
+                    message: "effective approximation ratio is not finite".to_owned(),
+                });
             }
         }
 
-        if let Some(value) =
-            self.best_observed_approximation_ratio
-        {
-            validate_probability_or_nonnegative(
-                "best_observed_approximation_ratio",
-                value,
-            )?;
+        if let Some(value) = self.best_observed_approximation_ratio {
+            validate_probability_or_nonnegative("best_observed_approximation_ratio", value)?;
         }
 
-        if let Some(value) =
-            self.optimal_solution_probability
-        {
-            validate_probability(
-                "optimal_solution_probability",
-                value,
-            )?;
+        if let Some(value) = self.optimal_solution_probability {
+            validate_probability("optimal_solution_probability", value)?;
         }
 
-        if let Some(value) =
-            self.threshold_success_probability
-        {
-            validate_probability(
-                "threshold_success_probability",
-                value,
-            )?;
+        if let Some(value) = self.threshold_success_probability {
+            validate_probability("threshold_success_probability", value)?;
         }
 
-        if let Some(optimal_shots) =
-            self.optimal_solution_shots
-        {
+        if let Some(optimal_shots) = self.optimal_solution_shots {
             if optimal_shots > self.shots {
-                return Err(
-                    invalid_configuration(
-                        "result.optimal_solution_shots",
-                        "optimal solution shots cannot exceed total shots",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "result.optimal_solution_shots",
+                    "optimal solution shots cannot exceed total shots",
+                ));
             }
         }
 
-        if let Some(threshold_shots) =
-            self.threshold_success_shots
-        {
+        if let Some(threshold_shots) = self.threshold_success_shots {
             if threshold_shots > self.shots {
-                return Err(
-                    invalid_configuration(
-                        "result.threshold_success_shots",
-                        "threshold success shots cannot exceed total shots",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "result.threshold_success_shots",
+                    "threshold success shots cannot exceed total shots",
+                ));
             }
         }
 
@@ -1595,8 +1374,7 @@ impl QaoaBenchmarkResult {
 /// Stateless production QAOA application benchmark generator.
 #[derive(Debug, Clone)]
 pub struct QaoaBenchmarkGenerator {
-    descriptor:
-        ApplicationGeneratorDescriptor,
+    descriptor: ApplicationGeneratorDescriptor,
 
     limits: BenchmarkLimits,
 }
@@ -1605,52 +1383,40 @@ impl QaoaBenchmarkGenerator {
     /// Creates the canonical production generator using production resource
     /// limits.
     pub fn new() -> BenchmarkResult<Self> {
-        Self::with_limits(
-            BenchmarkLimits::production(),
-        )
+        Self::with_limits(BenchmarkLimits::production())
     }
 
     /// Creates a generator with an explicit resource policy.
     ///
     /// This is useful for CI, simulator profiles, embedded environments, and
     /// controlled test environments.
-    pub fn with_limits(
-        limits: BenchmarkLimits,
-    ) -> BenchmarkResult<Self> {
-        limits
-            .validate()
-            .map_err(limit_error)?;
+    pub fn with_limits(limits: BenchmarkLimits) -> BenchmarkResult<Self> {
+        limits.validate().map_err(limit_error)?;
 
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                QAOA_BENCHMARK_ID,
-                QAOA_APPLICATION_ID,
-                QAOA_GENERATOR_VERSION,
-                "Production QAOA/MaxCut application benchmark generator",
-            )?
-            .with_capabilities([
-                ApplicationGeneratorCapability::GeneratesCircuit,
-                ApplicationGeneratorCapability::Deterministic,
-                ApplicationGeneratorCapability::BatchGeneration,
-                ApplicationGeneratorCapability::ScalableProblemSize,
-                ApplicationGeneratorCapability::Parameterized,
-                ApplicationGeneratorCapability::ExactSmallInstanceReference,
-                ApplicationGeneratorCapability::ClassicallyVerifiable,
-                ApplicationGeneratorCapability::ResourceEstimation,
-                ApplicationGeneratorCapability::HardwareExecutable,
-            ]);
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            QAOA_BENCHMARK_ID,
+            QAOA_APPLICATION_ID,
+            QAOA_GENERATOR_VERSION,
+            "Production QAOA/MaxCut application benchmark generator",
+        )?
+        .with_capabilities([
+            ApplicationGeneratorCapability::GeneratesCircuit,
+            ApplicationGeneratorCapability::Deterministic,
+            ApplicationGeneratorCapability::BatchGeneration,
+            ApplicationGeneratorCapability::ScalableProblemSize,
+            ApplicationGeneratorCapability::Parameterized,
+            ApplicationGeneratorCapability::ExactSmallInstanceReference,
+            ApplicationGeneratorCapability::ClassicallyVerifiable,
+            ApplicationGeneratorCapability::ResourceEstimation,
+            ApplicationGeneratorCapability::HardwareExecutable,
+        ]);
 
-        Ok(Self {
-            descriptor,
-            limits,
-        })
+        Ok(Self { descriptor, limits })
     }
 
     /// Returns the configured benchmark resource policy.
     #[must_use]
-    pub const fn limits(
-        &self,
-    ) -> &BenchmarkLimits {
+    pub const fn limits(&self) -> &BenchmarkLimits {
         &self.limits
     }
 
@@ -1662,29 +1428,15 @@ impl QaoaBenchmarkGenerator {
         request.validate()?;
         self.ensure_application(request)?;
 
-        let depth =
-            parse_depth(request)?;
+        let depth = parse_depth(request)?;
 
-        let graph =
-            parse_graph(request)?;
+        let graph = parse_graph(request)?;
 
-        let schedule =
-            parse_schedule(
-                request,
-                depth,
-            )?;
+        let schedule = parse_schedule(request, depth)?;
 
-        let threshold =
-            parse_approximation_threshold(
-                request,
-            )?;
+        let threshold = parse_approximation_threshold(request)?;
 
-        QaoaProblem::new(
-            graph,
-            depth,
-            schedule,
-            threshold,
-        )
+        QaoaProblem::new(graph, depth, schedule, threshold)
     }
 
     /// Describes the benchmark without allocating Quantum IR.
@@ -1692,15 +1444,9 @@ impl QaoaBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QaoaWorkloadDescription> {
-        let problem =
-            self.problem_from_request(
-                request,
-            )?;
+        let problem = self.problem_from_request(request)?;
 
-        QaoaWorkloadDescription::new(
-            problem,
-            &self.limits,
-        )
+        QaoaWorkloadDescription::new(problem, &self.limits)
     }
 
     /// Generates the canonical logical QAOA circuit.
@@ -1726,65 +1472,31 @@ impl QaoaBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<QuantumCircuit> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        let (
-            gamma,
-            beta,
-        ) = description.problem.angles()?;
+        let (gamma, beta) = description.problem.angles()?;
 
-        let qubits =
-            description.problem.graph.qubits;
+        let qubits = description.problem.graph.qubits;
 
-        let mut circuit =
-            QuantumCircuit::new(
-                qubits,
-                qubits,
-            )
-            .map_err(|error| {
-                circuit_error(
-                    "unable to construct QAOA Quantum IR circuit",
-                    error,
-                )
-            })?;
+        let mut circuit = QuantumCircuit::new(qubits, qubits)
+            .map_err(|error| circuit_error("unable to construct QAOA Quantum IR circuit", error))?;
 
         circuit
-            .set_name(Some(format!(
-                "qaoa_{}",
-                request
-                    .instance_id()
-                    .as_str()
-            )))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QAOA circuit name",
-                    error,
-                )
-            })?;
+            .set_name(Some(format!("qaoa_{}", request.instance_id().as_str())))
+            .map_err(|error| circuit_error("unable to assign QAOA circuit name", error))?;
 
         circuit
             .set_source(Some(
-                "zamani.quantum.benchmarking.applications.qaoa"
-                    .to_owned(),
+                "zamani.quantum.benchmarking.applications.qaoa".to_owned(),
             ))
-            .map_err(|error| {
-                circuit_error(
-                    "unable to assign QAOA circuit source",
-                    error,
-                )
-            })?;
+            .map_err(|error| circuit_error("unable to assign QAOA circuit source", error))?;
 
         // ---------------------------------------------------------------------
         // Initial |+>^n state.
         // ---------------------------------------------------------------------
 
         for qubit in 0..qubits {
-            push_single(
-                &mut circuit,
-                GateKind::H,
-                qubit,
-            )?;
+            push_single(&mut circuit, GateKind::H, qubit)?;
         }
 
         // ---------------------------------------------------------------------
@@ -1792,17 +1504,9 @@ impl QaoaBenchmarkGenerator {
         // ---------------------------------------------------------------------
 
         for layer in 0..description.problem.depth {
-            append_cost_layer(
-                &mut circuit,
-                &description.problem.graph,
-                gamma[layer],
-            )?;
+            append_cost_layer(&mut circuit, &description.problem.graph, gamma[layer])?;
 
-            append_mixer_layer(
-                &mut circuit,
-                qubits,
-                beta[layer],
-            )?;
+            append_mixer_layer(&mut circuit, qubits, beta[layer])?;
         }
 
         // ---------------------------------------------------------------------
@@ -1810,21 +1514,12 @@ impl QaoaBenchmarkGenerator {
         // ---------------------------------------------------------------------
 
         for qubit in 0..qubits {
-            push_measurement(
-                &mut circuit,
-                qubit,
-                qubit,
-            )?;
+            push_measurement(&mut circuit, qubit, qubit)?;
         }
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                circuit_error(
-                    "generated QAOA circuit failed final IR validation",
-                    error,
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            circuit_error("generated QAOA circuit failed final IR validation", error)
+        })?;
 
         Ok(circuit)
     }
@@ -1834,141 +1529,71 @@ impl QaoaBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        let circuit =
-            self.generate_circuit(request)?;
+        let circuit = self.generate_circuit(request)?;
 
         let circuit_workload =
-            CircuitWorkload::from_circuit(
-                circuit,
-                request.instance_id().clone(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create QAOA circuit workload",
-                    error,
-                )
-            })?;
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone())
+                .map_err(|error| workload_error("unable to create QAOA circuit workload", error))?;
 
-        let mut workload =
-            ApplicationWorkload::new(
-                QAOA_APPLICATION_ID,
-                request
-                    .instance_id()
-                    .clone(),
-                request.problem_size(),
-            )
-            .map_err(|error| {
-                workload_error(
-                    "unable to create QAOA application workload",
-                    error,
-                )
-            })?
-            .with_circuit(
-                circuit_workload,
-            );
-
-        add_parameter(
-            &mut workload,
-            "application",
+        let mut workload = ApplicationWorkload::new(
             QAOA_APPLICATION_ID,
-        )?;
+            request.instance_id().clone(),
+            request.problem_size(),
+        )
+        .map_err(|error| workload_error("unable to create QAOA application workload", error))?
+        .with_circuit(circuit_workload);
 
-        add_parameter(
-            &mut workload,
-            "benchmark",
-            QAOA_BENCHMARK_ID,
-        )?;
+        add_parameter(&mut workload, "application", QAOA_APPLICATION_ID)?;
+
+        add_parameter(&mut workload, "benchmark", QAOA_BENCHMARK_ID)?;
 
         add_parameter(
             &mut workload,
             "schema_version",
-            &QAOA_RESULT_SCHEMA_VERSION
-                .to_string(),
+            &QAOA_RESULT_SCHEMA_VERSION.to_string(),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "generator_version",
-            QAOA_GENERATOR_VERSION,
-        )?;
+        add_parameter(&mut workload, "generator_version", QAOA_GENERATOR_VERSION)?;
 
         add_parameter(
             &mut workload,
             "generator_revision",
-            &QAOA_GENERATOR_REVISION
-                .to_string(),
+            &QAOA_GENERATOR_REVISION.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "qubits",
-            &description
-                .problem
-                .graph
-                .qubits
-                .to_string(),
+            &description.problem.graph.qubits.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "edges",
-            &description
-                .problem
-                .graph
-                .edges
-                .len()
-                .to_string(),
+            &description.problem.graph.edges.len().to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "total_edge_weight",
-            &format_float(
-                description
-                    .problem
-                    .graph
-                    .total_weight()?,
-            ),
+            &format_float(description.problem.graph.total_weight()?),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "p",
-            &description
-                .problem
-                .depth
-                .to_string(),
-        )?;
+        add_parameter(&mut workload, "p", &description.problem.depth.to_string())?;
 
         add_parameter(
             &mut workload,
             "schedule",
-            description
-                .problem
-                .schedule
-                .kind_id(),
+            description.problem.schedule.kind_id(),
         )?;
 
-        add_parameter(
-            &mut workload,
-            "mixer",
-            "x",
-        )?;
+        add_parameter(&mut workload, "mixer", "x")?;
 
-        add_parameter(
-            &mut workload,
-            "cost_convention",
-            "maxcut_positive_cut",
-        )?;
+        add_parameter(&mut workload, "cost_convention", "maxcut_positive_cut")?;
 
-        add_parameter(
-            &mut workload,
-            "cost_hamiltonian",
-            "sum_w_I_minus_ZZ_over_2",
-        )?;
+        add_parameter(&mut workload, "cost_hamiltonian", "sum_w_I_minus_ZZ_over_2")?;
 
         add_parameter(
             &mut workload,
@@ -1976,76 +1601,40 @@ impl QaoaBenchmarkGenerator {
             "cx_rz_negative_gamma_weight_cx",
         )?;
 
-        add_parameter(
-            &mut workload,
-            "mixer_ir_decomposition",
-            "rx_2_beta",
-        )?;
+        add_parameter(&mut workload, "mixer_ir_decomposition", "rx_2_beta")?;
 
         add_parameter(
             &mut workload,
             "logical_gate_count",
-            &description
-                .logical_gate_count
-                .to_string(),
+            &description.logical_gate_count.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "logical_two_qubit_gate_count",
-            &description
-                .logical_two_qubit_gate_count
-                .to_string(),
+            &description.logical_two_qubit_gate_count.to_string(),
         )?;
 
         add_parameter(
             &mut workload,
             "random_expected_cut",
-            &format_float(
-                description
-                    .random_expected_cut,
-            ),
+            &format_float(description.random_expected_cut),
         )?;
 
-        if let Some(optimum) =
-            description.exact_optimum
-        {
-            add_parameter(
-                &mut workload,
-                "exact_optimum",
-                &format_float(optimum),
-            )?;
+        if let Some(optimum) = description.exact_optimum {
+            add_parameter(&mut workload, "exact_optimum", &format_float(optimum))?;
         }
 
-        let (
-            gamma,
-            beta,
-        ) = description.problem.angles()?;
+        let (gamma, beta) = description.problem.angles()?;
 
-        add_parameter(
-            &mut workload,
-            "gamma",
-            &format_angle_vector(
-                &gamma,
-            ),
-        )?;
+        add_parameter(&mut workload, "gamma", &format_angle_vector(&gamma))?;
 
-        add_parameter(
-            &mut workload,
-            "beta",
-            &format_angle_vector(
-                &beta,
-            ),
-        )?;
+        add_parameter(&mut workload, "beta", &format_angle_vector(&beta))?;
 
         add_parameter(
             &mut workload,
             "approximation_threshold",
-            &format_float(
-                description
-                    .problem
-                    .approximation_threshold,
-            ),
+            &format_float(description.problem.approximation_threshold),
         )?;
 
         Ok(workload)
@@ -2060,13 +1649,9 @@ impl QaoaBenchmarkGenerator {
         request: &ApplicationGenerationRequest,
         counts: &BTreeMap<String, u64>,
     ) -> BenchmarkResult<QaoaBenchmarkResult> {
-        let description =
-            self.describe(request)?;
+        let description = self.describe(request)?;
 
-        analyze_counts_for_description(
-            &description,
-            counts,
-        )
+        analyze_counts_for_description(&description, counts)
     }
 
     /// Returns the exact MaxCut optimum when the problem is within the bounded
@@ -2075,66 +1660,36 @@ impl QaoaBenchmarkGenerator {
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<Option<f64>> {
-        let problem =
-            self.problem_from_request(request)?;
+        let problem = self.problem_from_request(request)?;
 
-        exact_maxcut_if_available(
-            &problem.graph,
-        )
+        exact_maxcut_if_available(&problem.graph)
     }
 
-    fn ensure_application(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
-        if request.application_id()
-            != QAOA_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "request.application_id"
-                            .to_owned(),
-                    second:
-                        "qaoa.application_id"
-                            .to_owned(),
-                    reason:
-                        "QAOA generator requires application_id `qaoa`"
-                            .to_owned(),
-                },
-            );
+    fn ensure_application(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
+        if request.application_id() != QAOA_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "qaoa.application_id".to_owned(),
+                reason: "QAOA generator requires application_id `qaoa`".to_owned(),
+            });
         }
 
         Ok(())
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for QaoaBenchmarkGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for QaoaBenchmarkGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
         self.ensure_application(request)?;
 
-        let problem =
-            self.problem_from_request(
-                request,
-            )?;
+        let problem = self.problem_from_request(request)?;
 
-        let _ =
-            QaoaWorkloadDescription::new(
-                problem,
-                &self.limits,
-            )?;
+        let _ = QaoaWorkloadDescription::new(problem, &self.limits)?;
 
         Ok(())
     }
@@ -2143,9 +1698,7 @@ impl ApplicationBenchmarkGenerator
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        self.generate_application_workload(
-            request,
-        )
+        self.generate_application_workload(request)
     }
 }
 
@@ -2153,21 +1706,15 @@ impl ApplicationBenchmarkGenerator
 // Request parsing
 // =============================================================================
 
-fn parse_depth(
-    request: &ApplicationGenerationRequest,
-) -> BenchmarkResult<usize> {
+fn parse_depth(request: &ApplicationGenerationRequest) -> BenchmarkResult<usize> {
     let mut depth: Option<usize> = None;
 
     for parameter in request.parameters() {
-        if parameter.value().len()
-            > MAX_QAOA_PARAMETER_VALUE_BYTES
-        {
-            return Err(
-                invalid_configuration(
-                    "application_parameter",
-                    "QAOA application parameter value is too large",
-                ),
-            );
+        if parameter.value().len() > MAX_QAOA_PARAMETER_VALUE_BYTES {
+            return Err(invalid_configuration(
+                "application_parameter",
+                "QAOA application parameter value is too large",
+            ));
         }
 
         if parameter.name() != "p" {
@@ -2175,193 +1722,114 @@ fn parse_depth(
         }
 
         if depth.is_some() {
-            return Err(
-                invalid_configuration(
-                    "p",
-                    "duplicate p parameter",
-                ),
-            );
+            return Err(invalid_configuration("p", "duplicate p parameter"));
         }
 
-        let value =
-            parameter
-                .value()
-                .parse::<usize>()
-                .map_err(|_| {
-                    invalid_configuration(
-                        "p",
-                        "p must be a positive integer",
-                    )
-                })?;
+        let value = parameter
+            .value()
+            .parse::<usize>()
+            .map_err(|_| invalid_configuration("p", "p must be a positive integer"))?;
 
         if value == 0 {
-            return Err(
-                invalid_configuration(
-                    "p",
-                    "p must be greater than zero",
-                ),
-            );
+            return Err(invalid_configuration("p", "p must be greater than zero"));
         }
 
         if value > MAX_QAOA_DEPTH {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "qaoa_depth"
-                            .to_owned(),
-                    requested:
-                        value as u64,
-                    maximum:
-                        MAX_QAOA_DEPTH
-                            as u64,
-                },
-            );
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "qaoa_depth".to_owned(),
+                requested: value as u64,
+                maximum: MAX_QAOA_DEPTH as u64,
+            });
         }
 
         depth = Some(value);
     }
 
-    Ok(depth.unwrap_or(
-        DEFAULT_QAOA_DEPTH,
-    ))
+    Ok(depth.unwrap_or(DEFAULT_QAOA_DEPTH))
 }
 
-fn parse_graph(
-    request: &ApplicationGenerationRequest,
-) -> BenchmarkResult<QaoaGraph> {
-    let mut graph_kind: Option<String> =
-        None;
+fn parse_graph(request: &ApplicationGenerationRequest) -> BenchmarkResult<QaoaGraph> {
+    let mut graph_kind: Option<String> = None;
 
-    let mut edge_parameter: Option<String> =
-        None;
+    let mut edge_parameter: Option<String> = None;
 
     for parameter in request.parameters() {
         match parameter.name() {
             "graph" => {
                 if graph_kind.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "graph",
-                            "duplicate graph parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration("graph", "duplicate graph parameter"));
                 }
 
-                graph_kind =
-                    Some(
-                        parameter
-                            .value()
-                            .to_owned(),
-                    );
+                graph_kind = Some(parameter.value().to_owned());
             }
 
             "edges" => {
                 if edge_parameter.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "edges",
-                            "duplicate edges parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration("edges", "duplicate edges parameter"));
                 }
 
-                if parameter.value().len()
-                    > MAX_EDGE_PARAMETER_BYTES
-                {
-                    return Err(
-                        invalid_configuration(
-                            "edges",
-                            "custom edge list is too large",
-                        ),
-                    );
+                if parameter.value().len() > MAX_EDGE_PARAMETER_BYTES {
+                    return Err(invalid_configuration(
+                        "edges",
+                        "custom edge list is too large",
+                    ));
                 }
 
-                edge_parameter =
-                    Some(
-                        parameter
-                            .value()
-                            .to_owned(),
-                    );
+                edge_parameter = Some(parameter.value().to_owned());
             }
 
             _ => {}
         }
     }
 
-    let kind =
-        graph_kind
-            .unwrap_or_else(|| {
-                "ring".to_owned()
-            });
+    let kind = graph_kind.unwrap_or_else(|| "ring".to_owned());
 
     match kind.as_str() {
         "path" => {
             if edge_parameter.is_some() {
-                return Err(
-                    invalid_configuration(
-                        "edges",
-                        "edges cannot be supplied with graph=path",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "edges",
+                    "edges cannot be supplied with graph=path",
+                ));
             }
 
-            QaoaGraph::path(
-                request.problem_size(),
-            )
+            QaoaGraph::path(request.problem_size())
         }
 
         "ring" => {
             if edge_parameter.is_some() {
-                return Err(
-                    invalid_configuration(
-                        "edges",
-                        "edges cannot be supplied with graph=ring",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "edges",
+                    "edges cannot be supplied with graph=ring",
+                ));
             }
 
-            QaoaGraph::ring(
-                request.problem_size(),
-            )
+            QaoaGraph::ring(request.problem_size())
         }
 
         "complete" => {
             if edge_parameter.is_some() {
-                return Err(
-                    invalid_configuration(
-                        "edges",
-                        "edges cannot be supplied with graph=complete",
-                    ),
-                );
+                return Err(invalid_configuration(
+                    "edges",
+                    "edges cannot be supplied with graph=complete",
+                ));
             }
 
-            QaoaGraph::complete(
-                request.problem_size(),
-            )
+            QaoaGraph::complete(request.problem_size())
         }
 
         "custom" => {
-            let encoded =
-                edge_parameter
-                    .ok_or_else(|| {
-                        invalid_configuration(
-                            "edges",
-                            "graph=custom requires an edges parameter",
-                        )
-                    })?;
+            let encoded = edge_parameter.ok_or_else(|| {
+                invalid_configuration("edges", "graph=custom requires an edges parameter")
+            })?;
 
-            parse_custom_edges(
-                request.problem_size(),
-                &encoded,
-            )
+            parse_custom_edges(request.problem_size(), &encoded)
         }
 
-        _ => Err(
-            invalid_configuration(
-                "graph",
-                "graph must be path, ring, complete, or custom",
-            ),
-        ),
+        _ => Err(invalid_configuration(
+            "graph",
+            "graph must be path, ring, complete, or custom",
+        )),
     }
 }
 
@@ -2369,514 +1837,292 @@ fn parse_schedule(
     request: &ApplicationGenerationRequest,
     depth: usize,
 ) -> BenchmarkResult<QaoaAngleSchedule> {
-    let mut schedule: Option<String> =
-        None;
+    let mut schedule: Option<String> = None;
 
-    let mut delta_gamma: Option<f64> =
-        None;
+    let mut delta_gamma: Option<f64> = None;
 
-    let mut delta_beta: Option<f64> =
-        None;
+    let mut delta_beta: Option<f64> = None;
 
-    let mut gamma: Option<Vec<f64>> =
-        None;
+    let mut gamma: Option<Vec<f64>> = None;
 
-    let mut beta: Option<Vec<f64>> =
-        None;
+    let mut beta: Option<Vec<f64>> = None;
 
     for parameter in request.parameters() {
         match parameter.name() {
             "schedule" => {
                 if schedule.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "schedule",
-                            "duplicate schedule parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration(
+                        "schedule",
+                        "duplicate schedule parameter",
+                    ));
                 }
 
-                schedule =
-                    Some(
-                        parameter
-                            .value()
-                            .to_owned(),
-                    );
+                schedule = Some(parameter.value().to_owned());
             }
 
             "delta_gamma" => {
                 if delta_gamma.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "delta_gamma",
-                            "duplicate delta_gamma parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration(
+                        "delta_gamma",
+                        "duplicate delta_gamma parameter",
+                    ));
                 }
 
-                delta_gamma =
-                    Some(parse_finite_f64(
-                        parameter.value(),
-                        "delta_gamma",
-                    )?);
+                delta_gamma = Some(parse_finite_f64(parameter.value(), "delta_gamma")?);
             }
 
             "delta_beta" => {
                 if delta_beta.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "delta_beta",
-                            "duplicate delta_beta parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration(
+                        "delta_beta",
+                        "duplicate delta_beta parameter",
+                    ));
                 }
 
-                delta_beta =
-                    Some(parse_finite_f64(
-                        parameter.value(),
-                        "delta_beta",
-                    )?);
+                delta_beta = Some(parse_finite_f64(parameter.value(), "delta_beta")?);
             }
 
             "gamma" => {
                 if gamma.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "gamma",
-                            "duplicate gamma parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration("gamma", "duplicate gamma parameter"));
                 }
 
-                gamma =
-                    Some(parse_angle_vector(
-                        parameter.value(),
-                        "gamma",
-                    )?);
+                gamma = Some(parse_angle_vector(parameter.value(), "gamma")?);
             }
 
             "beta" => {
                 if beta.is_some() {
-                    return Err(
-                        invalid_configuration(
-                            "beta",
-                            "duplicate beta parameter",
-                        ),
-                    );
+                    return Err(invalid_configuration("beta", "duplicate beta parameter"));
                 }
 
-                beta =
-                    Some(parse_angle_vector(
-                        parameter.value(),
-                        "beta",
-                    )?);
+                beta = Some(parse_angle_vector(parameter.value(), "beta")?);
             }
 
             _ => {}
         }
     }
 
-    let schedule_kind =
-        schedule.unwrap_or_else(|| {
-            "linear_ramp".to_owned()
-        });
+    let schedule_kind = schedule.unwrap_or_else(|| "linear_ramp".to_owned());
 
     match schedule_kind.as_str() {
         "linear_ramp" => {
-            if gamma.is_some()
-                || beta.is_some()
-            {
-                return Err(
-                    invalid_configuration(
-                        "gamma/beta",
-                        "explicit gamma and beta cannot be combined with schedule=linear_ramp",
-                    ),
-                );
+            if gamma.is_some() || beta.is_some() {
+                return Err(invalid_configuration(
+                    "gamma/beta",
+                    "explicit gamma and beta cannot be combined with schedule=linear_ramp",
+                ));
             }
 
-            Ok(
-                QaoaAngleSchedule::LinearRamp {
-                    delta_gamma:
-                        delta_gamma
-                            .unwrap_or(
-                                DEFAULT_DELTA_GAMMA,
-                            ),
-                    delta_beta:
-                        delta_beta
-                            .unwrap_or(
-                                DEFAULT_DELTA_BETA,
-                            ),
-                },
-            )
+            Ok(QaoaAngleSchedule::LinearRamp {
+                delta_gamma: delta_gamma.unwrap_or(DEFAULT_DELTA_GAMMA),
+                delta_beta: delta_beta.unwrap_or(DEFAULT_DELTA_BETA),
+            })
         }
 
         "explicit" => {
-            if delta_gamma.is_some()
-                || delta_beta.is_some()
-            {
-                return Err(
-                    invalid_configuration(
-                        "delta_gamma/delta_beta",
-                        "LR-QAOA slope parameters cannot be combined with schedule=explicit",
-                    ),
-                );
+            if delta_gamma.is_some() || delta_beta.is_some() {
+                return Err(invalid_configuration(
+                    "delta_gamma/delta_beta",
+                    "LR-QAOA slope parameters cannot be combined with schedule=explicit",
+                ));
             }
 
-            let gamma =
-                gamma.ok_or_else(|| {
-                    invalid_configuration(
-                        "gamma",
-                        "schedule=explicit requires gamma",
-                    )
-                })?;
+            let gamma = gamma.ok_or_else(|| {
+                invalid_configuration("gamma", "schedule=explicit requires gamma")
+            })?;
 
-            let beta =
-                beta.ok_or_else(|| {
-                    invalid_configuration(
-                        "beta",
-                        "schedule=explicit requires beta",
-                    )
-                })?;
+            let beta = beta
+                .ok_or_else(|| invalid_configuration("beta", "schedule=explicit requires beta"))?;
 
-            if gamma.len() != depth
-                || beta.len() != depth
-            {
-                return Err(
-                    invalid_configuration(
-                        "gamma/beta",
-                        "explicit angle vectors must contain exactly p values",
-                    ),
-                );
+            if gamma.len() != depth || beta.len() != depth {
+                return Err(invalid_configuration(
+                    "gamma/beta",
+                    "explicit angle vectors must contain exactly p values",
+                ));
             }
 
-            Ok(
-                QaoaAngleSchedule::Explicit {
-                    gamma,
-                    beta,
-                },
-            )
+            Ok(QaoaAngleSchedule::Explicit { gamma, beta })
         }
 
-        _ => Err(
-            invalid_configuration(
-                "schedule",
-                "schedule must be linear_ramp or explicit",
-            ),
-        ),
+        _ => Err(invalid_configuration(
+            "schedule",
+            "schedule must be linear_ramp or explicit",
+        )),
     }
 }
 
-fn parse_approximation_threshold(
-    request: &ApplicationGenerationRequest,
-) -> BenchmarkResult<f64> {
-    let mut value: Option<f64> =
-        None;
+fn parse_approximation_threshold(request: &ApplicationGenerationRequest) -> BenchmarkResult<f64> {
+    let mut value: Option<f64> = None;
 
     for parameter in request.parameters() {
-        if parameter.name()
-            != "approximation_threshold"
-        {
+        if parameter.name() != "approximation_threshold" {
             continue;
         }
 
         if value.is_some() {
-            return Err(
-                invalid_configuration(
-                    "approximation_threshold",
-                    "duplicate approximation_threshold parameter",
-                ),
-            );
+            return Err(invalid_configuration(
+                "approximation_threshold",
+                "duplicate approximation_threshold parameter",
+            ));
         }
 
-        value =
-            Some(parse_finite_f64(
-                parameter.value(),
-                "approximation_threshold",
-            )?);
+        value = Some(parse_finite_f64(
+            parameter.value(),
+            "approximation_threshold",
+        )?);
     }
 
-    let threshold =
-        value.unwrap_or(
-            DEFAULT_APPROXIMATION_THRESHOLD,
-        );
+    let threshold = value.unwrap_or(DEFAULT_APPROXIMATION_THRESHOLD);
 
-    if !(0.0..=1.0)
-        .contains(&threshold)
-    {
-        return Err(
-            invalid_configuration(
-                "approximation_threshold",
-                "approximation threshold must be within [0,1]",
-            ),
-        );
+    if !(0.0..=1.0).contains(&threshold) {
+        return Err(invalid_configuration(
+            "approximation_threshold",
+            "approximation threshold must be within [0,1]",
+        ));
     }
 
     Ok(threshold)
 }
 
-fn parse_custom_edges(
-    qubits: usize,
-    encoded: &str,
-) -> BenchmarkResult<QaoaGraph> {
+fn parse_custom_edges(qubits: usize, encoded: &str) -> BenchmarkResult<QaoaGraph> {
     if encoded.is_empty() {
-        return Err(
-            invalid_configuration(
-                "edges",
-                "custom edge list cannot be empty",
-            ),
-        );
+        return Err(invalid_configuration(
+            "edges",
+            "custom edge list cannot be empty",
+        ));
     }
 
-    let mut edges =
-        Vec::new();
+    let mut edges = Vec::new();
 
-    for token in
-        encoded.split(',')
-    {
-        let token =
-            token.trim();
+    for token in encoded.split(',') {
+        let token = token.trim();
 
         if token.is_empty() {
-            return Err(
-                invalid_configuration(
-                    "edges",
-                    "custom edge list contains an empty edge",
-                ),
-            );
+            return Err(invalid_configuration(
+                "edges",
+                "custom edge list contains an empty edge",
+            ));
         }
 
-        let mut parts =
-            token.split(':');
+        let mut parts = token.split(':');
 
-        let endpoints =
-            parts.next().ok_or_else(
-                || {
-                    invalid_configuration(
-                        "edges",
-                        "custom edge is missing endpoints",
-                    )
-                },
-            )?;
+        let endpoints = parts
+            .next()
+            .ok_or_else(|| invalid_configuration("edges", "custom edge is missing endpoints"))?;
 
-        let weight_text =
-            parts.next().ok_or_else(
-                || {
-                    invalid_configuration(
-                        "edges",
-                        "custom edge is missing weight",
-                    )
-                },
-            )?;
+        let weight_text = parts
+            .next()
+            .ok_or_else(|| invalid_configuration("edges", "custom edge is missing weight"))?;
 
         if parts.next().is_some() {
-            return Err(
-                invalid_configuration(
-                    "edges",
-                    "custom edge contains too many ':' separators",
-                ),
-            );
+            return Err(invalid_configuration(
+                "edges",
+                "custom edge contains too many ':' separators",
+            ));
         }
 
-        let mut endpoint_parts =
-            endpoints.split('-');
+        let mut endpoint_parts = endpoints.split('-');
 
-        let u =
-            endpoint_parts
-                .next()
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "edges",
-                        "edge is missing first endpoint",
-                    )
-                })?
-                .trim()
-                .parse::<usize>()
-                .map_err(|_| {
-                    invalid_configuration(
-                        "edges",
-                        "edge endpoint must be an unsigned integer",
-                    )
-                })?;
-
-        let v =
-            endpoint_parts
-                .next()
-                .ok_or_else(|| {
-                    invalid_configuration(
-                        "edges",
-                        "edge is missing second endpoint",
-                    )
-                })?
-                .trim()
-                .parse::<usize>()
-                .map_err(|_| {
-                    invalid_configuration(
-                        "edges",
-                        "edge endpoint must be an unsigned integer",
-                    )
-                })?;
-
-        if endpoint_parts
+        let u = endpoint_parts
             .next()
-            .is_some()
-        {
-            return Err(
-                invalid_configuration(
-                    "edges",
-                    "edge contains too many '-' separators",
-                ),
-            );
+            .ok_or_else(|| invalid_configuration("edges", "edge is missing first endpoint"))?
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| {
+                invalid_configuration("edges", "edge endpoint must be an unsigned integer")
+            })?;
+
+        let v = endpoint_parts
+            .next()
+            .ok_or_else(|| invalid_configuration("edges", "edge is missing second endpoint"))?
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| {
+                invalid_configuration("edges", "edge endpoint must be an unsigned integer")
+            })?;
+
+        if endpoint_parts.next().is_some() {
+            return Err(invalid_configuration(
+                "edges",
+                "edge contains too many '-' separators",
+            ));
         }
 
-        let weight =
-            weight_text
-                .trim()
-                .parse::<f64>()
-                .map_err(|_| {
-                    invalid_configuration(
-                        "edges",
-                        "edge weight must be a finite floating-point number",
-                    )
-                })?;
+        let weight = weight_text.trim().parse::<f64>().map_err(|_| {
+            invalid_configuration(
+                "edges",
+                "edge weight must be a finite floating-point number",
+            )
+        })?;
 
-        edges.push(
-            QaoaEdge::new(
-                u,
-                v,
-                weight,
-            )?,
-        );
+        edges.push(QaoaEdge::new(u, v, weight)?);
 
-        if edges.len()
-            > MAX_QAOA_EDGES
-        {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "qaoa_edges"
-                            .to_owned(),
-                    requested:
-                        edges.len()
-                            as u64,
-                    maximum:
-                        MAX_QAOA_EDGES
-                            as u64,
-                },
-            );
+        if edges.len() > MAX_QAOA_EDGES {
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "qaoa_edges".to_owned(),
+                requested: edges.len() as u64,
+                maximum: MAX_QAOA_EDGES as u64,
+            });
         }
     }
 
-    edges.sort_by(
-        |left, right| {
-            left.u
-                .cmp(&right.u)
-                .then_with(
-                    || left.v.cmp(&right.v),
-                )
-        },
-    );
+    edges.sort_by(|left, right| left.u.cmp(&right.u).then_with(|| left.v.cmp(&right.v)));
 
-    QaoaGraph::new(
-        qubits,
-        edges,
-    )
+    QaoaGraph::new(qubits, edges)
 }
 
-fn parse_angle_vector(
-    value: &str,
-    field: &'static str,
-) -> BenchmarkResult<Vec<f64>> {
+fn parse_angle_vector(value: &str, field: &'static str) -> BenchmarkResult<Vec<f64>> {
     if value.trim().is_empty() {
-        return Err(
-            invalid_configuration(
-                field,
-                "angle vector cannot be empty",
-            ),
-        );
+        return Err(invalid_configuration(field, "angle vector cannot be empty"));
     }
 
-    let mut values =
-        Vec::new();
+    let mut values = Vec::new();
 
-    for token in
-        value.split(',')
-    {
-        let token =
-            token.trim();
+    for token in value.split(',') {
+        let token = token.trim();
 
         if token.is_empty() {
-            return Err(
-                invalid_configuration(
-                    field,
-                    "angle vector contains an empty element",
-                ),
-            );
+            return Err(invalid_configuration(
+                field,
+                "angle vector contains an empty element",
+            ));
         }
 
-        let parsed =
-            token.parse::<f64>().map_err(
-                |_| {
-                    invalid_configuration(
-                        field,
-                        "angle vector contains an invalid floating-point value",
-                    )
-                },
-            )?;
+        let parsed = token.parse::<f64>().map_err(|_| {
+            invalid_configuration(
+                field,
+                "angle vector contains an invalid floating-point value",
+            )
+        })?;
 
         if !parsed.is_finite() {
-            return Err(
-                invalid_configuration(
-                    field,
-                    "angle vector contains a non-finite value",
-                ),
-            );
+            return Err(invalid_configuration(
+                field,
+                "angle vector contains a non-finite value",
+            ));
         }
 
         values.push(parsed);
 
-        if values.len()
-            > MAX_QAOA_DEPTH
-        {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "qaoa_angle_count"
-                            .to_owned(),
-                    requested:
-                        values.len()
-                            as u64,
-                    maximum:
-                        MAX_QAOA_DEPTH
-                            as u64,
-                },
-            );
+        if values.len() > MAX_QAOA_DEPTH {
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "qaoa_angle_count".to_owned(),
+                requested: values.len() as u64,
+                maximum: MAX_QAOA_DEPTH as u64,
+            });
         }
     }
 
     Ok(values)
 }
 
-fn parse_finite_f64(
-    value: &str,
-    field: &'static str,
-) -> BenchmarkResult<f64> {
-    let parsed =
-        value.parse::<f64>().map_err(
-            |_| {
-                invalid_configuration(
-                    field,
-                    "value must be a finite floating-point number",
-                )
-            },
-        )?;
+fn parse_finite_f64(value: &str, field: &'static str) -> BenchmarkResult<f64> {
+    let parsed = value.parse::<f64>().map_err(|_| {
+        invalid_configuration(field, "value must be a finite floating-point number")
+    })?;
 
     if !parsed.is_finite() {
-        return Err(
-            invalid_configuration(
-                field,
-                "value must be finite",
-            ),
-        );
+        return Err(invalid_configuration(field, "value must be finite"));
     }
 
     Ok(parsed)
@@ -2892,46 +2138,21 @@ fn append_cost_layer(
     gamma: f64,
 ) -> BenchmarkResult<()> {
     if !gamma.is_finite() {
-        return Err(
-            invalid_configuration(
-                "gamma",
-                "QAOA gamma must be finite",
-            ),
-        );
+        return Err(invalid_configuration("gamma", "QAOA gamma must be finite"));
     }
 
     for edge in &graph.edges {
-        let angle =
-            -(gamma * edge.weight);
+        let angle = -(gamma * edge.weight);
 
         if !angle.is_finite() {
-            return Err(
-                numerical_overflow(
-                    "QAOA cost rotation angle",
-                ),
-            );
+            return Err(numerical_overflow("QAOA cost rotation angle"));
         }
 
-        push_two_qubit(
-            circuit,
-            GateKind::CX,
-            edge.u,
-            edge.v,
-        )?;
+        push_two_qubit(circuit, GateKind::CX, edge.u, edge.v)?;
 
-        push_parameterized_single(
-            circuit,
-            GateKind::RZ,
-            edge.v,
-            angle,
-        )?;
+        push_parameterized_single(circuit, GateKind::RZ, edge.v, angle)?;
 
-        push_two_qubit(
-            circuit,
-            GateKind::CX,
-            edge.u,
-            edge.v,
-        )?;
+        push_two_qubit(circuit, GateKind::CX, edge.u, edge.v)?;
     }
 
     Ok(())
@@ -2943,32 +2164,17 @@ fn append_mixer_layer(
     beta: f64,
 ) -> BenchmarkResult<()> {
     if !beta.is_finite() {
-        return Err(
-            invalid_configuration(
-                "beta",
-                "QAOA beta must be finite",
-            ),
-        );
+        return Err(invalid_configuration("beta", "QAOA beta must be finite"));
     }
 
-    let angle =
-        2.0 * beta;
+    let angle = 2.0 * beta;
 
     if !angle.is_finite() {
-        return Err(
-            numerical_overflow(
-                "QAOA mixer rotation angle",
-            ),
-        );
+        return Err(numerical_overflow("QAOA mixer rotation angle"));
     }
 
     for qubit in 0..qubits {
-        push_parameterized_single(
-            circuit,
-            GateKind::RX,
-            qubit,
-            angle,
-        )?;
+        push_parameterized_single(circuit, GateKind::RX, qubit, angle)?;
     }
 
     Ok(())
@@ -2978,36 +2184,13 @@ fn append_mixer_layer(
 // Circuit helpers
 // =============================================================================
 
-fn push_single(
-    circuit: &mut QuantumCircuit,
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<()> {
-    let gate =
-        Gate::new(
-            kind,
-            vec![
-                QubitId::new(qubit),
-            ],
-            Vec::new(),
-            None,
-            None,
-        )
-        .map_err(|error| {
-            invalid_workload(
-                "QAOA generated invalid single-qubit gate",
-                error,
-            )
-        })?;
+fn push_single(circuit: &mut QuantumCircuit, kind: GateKind, qubit: usize) -> BenchmarkResult<()> {
+    let gate = Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None)
+        .map_err(|error| invalid_workload("QAOA generated invalid single-qubit gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QAOA single-qubit gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append QAOA single-qubit gate", error))
 }
 
 fn push_parameterized_single(
@@ -3017,48 +2200,21 @@ fn push_parameterized_single(
     value: f64,
 ) -> BenchmarkResult<()> {
     if !value.is_finite() {
-        return Err(
-            invalid_configuration(
-                "gate_parameter",
-                "QAOA gate parameter must be finite",
-            ),
-        );
+        return Err(invalid_configuration(
+            "gate_parameter",
+            "QAOA gate parameter must be finite",
+        ));
     }
 
-    let parameter =
-        Parameter::constant(value)
-            .map_err(|error| {
-                invalid_workload(
-                    "QAOA generated invalid gate parameter",
-                    error,
-                )
-            })?;
+    let parameter = Parameter::constant(value)
+        .map_err(|error| invalid_workload("QAOA generated invalid gate parameter", error))?;
 
-    let gate =
-        Gate::new(
-            kind,
-            vec![
-                QubitId::new(qubit),
-            ],
-            vec![parameter],
-            None,
-            None,
-        )
-        .map_err(|error| {
-            invalid_workload(
-                "QAOA generated invalid parameterized gate",
-                error,
-            )
-        })?;
+    let gate = Gate::new(kind, vec![QubitId::new(qubit)], vec![parameter], None, None)
+        .map_err(|error| invalid_workload("QAOA generated invalid parameterized gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QAOA parameterized gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append QAOA parameterized gate", error))
 }
 
 fn push_two_qubit(
@@ -3068,40 +2224,24 @@ fn push_two_qubit(
     second: usize,
 ) -> BenchmarkResult<()> {
     if first == second {
-        return Err(
-            invalid_configuration(
-                "gate",
-                "QAOA two-qubit gate cannot target the same qubit",
-            ),
-        );
+        return Err(invalid_configuration(
+            "gate",
+            "QAOA two-qubit gate cannot target the same qubit",
+        ));
     }
 
-    let gate =
-        Gate::new(
-            kind,
-            vec![
-                QubitId::new(first),
-                QubitId::new(second),
-            ],
-            Vec::new(),
-            None,
-            None,
-        )
-        .map_err(|error| {
-            invalid_workload(
-                "QAOA generated invalid two-qubit gate",
-                error,
-            )
-        })?;
+    let gate = Gate::new(
+        kind,
+        vec![QubitId::new(first), QubitId::new(second)],
+        Vec::new(),
+        None,
+        None,
+    )
+    .map_err(|error| invalid_workload("QAOA generated invalid two-qubit gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QAOA two-qubit gate",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append QAOA two-qubit gate", error))
 }
 
 fn push_measurement(
@@ -3109,38 +2249,21 @@ fn push_measurement(
     qubit: usize,
     classical_bit: usize,
 ) -> BenchmarkResult<()> {
-    let gate =
-        Gate::new(
-            GateKind::Measure,
-            vec![
-                QubitId::new(qubit),
-            ],
-            Vec::new(),
-            Some(classical_bit),
-            Some(
-                Measurement::new(
-                    QubitId::new(qubit),
-                    ClassicalBitId::new(
-                        classical_bit,
-                    ),
-                ),
-            ),
-        )
-        .map_err(|error| {
-            invalid_workload(
-                "QAOA generated invalid measurement gate",
-                error,
-            )
-        })?;
+    let gate = Gate::new(
+        GateKind::Measure,
+        vec![QubitId::new(qubit)],
+        Vec::new(),
+        Some(classical_bit),
+        Some(Measurement::new(
+            QubitId::new(qubit),
+            ClassicalBitId::new(classical_bit),
+        )),
+    )
+    .map_err(|error| invalid_workload("QAOA generated invalid measurement gate", error))?;
 
     circuit
         .push(gate)
-        .map_err(|error| {
-            circuit_error(
-                "unable to append QAOA measurement",
-                error,
-            )
-        })
+        .map_err(|error| circuit_error("unable to append QAOA measurement", error))
 }
 
 // =============================================================================
@@ -3149,48 +2272,29 @@ fn push_measurement(
 
 /// Returns the exact MaxCut optimum when the graph is within the bounded
 /// classical reference domain.
-fn exact_maxcut_if_available(
-    graph: &QaoaGraph,
-) -> BenchmarkResult<Option<f64>> {
-    if graph.qubits
-        > MAX_EXACT_REFERENCE_QUBITS
-    {
+fn exact_maxcut_if_available(graph: &QaoaGraph) -> BenchmarkResult<Option<f64>> {
+    if graph.qubits > MAX_EXACT_REFERENCE_QUBITS {
         return Ok(None);
     }
 
-    let state_count =
-        1usize
-            .checked_shl(
-                graph.qubits as u32,
-            )
-            .ok_or_else(|| {
-                numerical_overflow(
-                    "exact MaxCut state count",
-                )
-            })?;
+    let state_count = 1usize
+        .checked_shl(graph.qubits as u32)
+        .ok_or_else(|| numerical_overflow("exact MaxCut state count"))?;
 
-    let mut best =
-        0.0_f64;
+    let mut best = 0.0_f64;
 
     for state in 0..state_count {
-        let mut value =
-            0.0_f64;
+        let mut value = 0.0_f64;
 
         for edge in &graph.edges {
-            let u_bit =
-                (state >> edge.u) & 1usize;
-            let v_bit =
-                (state >> edge.v) & 1usize;
+            let u_bit = (state >> edge.u) & 1usize;
+            let v_bit = (state >> edge.v) & 1usize;
 
             if u_bit != v_bit {
                 value += edge.weight;
 
                 if !value.is_finite() {
-                    return Err(
-                        numerical_overflow(
-                            "exact MaxCut objective",
-                        ),
-                    );
+                    return Err(numerical_overflow("exact MaxCut objective"));
                 }
             }
         }
@@ -3201,12 +2305,10 @@ fn exact_maxcut_if_available(
     }
 
     if best <= 0.0 {
-        return Err(
-            invalid_configuration(
-                "graph",
-                "exact MaxCut optimum must be positive",
-            ),
-        );
+        return Err(invalid_configuration(
+            "graph",
+            "exact MaxCut optimum must be positive",
+        ));
     }
 
     Ok(Some(best))
@@ -3221,140 +2323,73 @@ fn analyze_counts_for_description(
     counts: &BTreeMap<String, u64>,
 ) -> BenchmarkResult<QaoaBenchmarkResult> {
     if counts.is_empty() {
-        return Err(
-            invalid_configuration(
-                "counts",
-                "QAOA analysis requires at least one measurement outcome",
-            ),
-        );
+        return Err(invalid_configuration(
+            "counts",
+            "QAOA analysis requires at least one measurement outcome",
+        ));
     }
 
-    let total_shots =
-        counts.values().try_fold(
-            0u64,
-            |total, &count| {
-                total.checked_add(count)
-                    .ok_or_else(|| {
-                        numerical_overflow(
-                            "QAOA total shot count",
-                        )
-                    })
-            },
-        )?;
+    let total_shots = counts.values().try_fold(0u64, |total, &count| {
+        total
+            .checked_add(count)
+            .ok_or_else(|| numerical_overflow("QAOA total shot count"))
+    })?;
 
     if total_shots == 0 {
-        return Err(
-            invalid_configuration(
-                "counts",
-                "QAOA analysis requires at least one measured shot",
-            ),
-        );
+        return Err(invalid_configuration(
+            "counts",
+            "QAOA analysis requires at least one measured shot",
+        ));
     }
 
-    let mut weighted_cut_sum =
-        0.0_f64;
+    let mut weighted_cut_sum = 0.0_f64;
 
-    let mut best_cut =
-        0.0_f64;
+    let mut best_cut = 0.0_f64;
 
-    let mut optimal_shots =
-        0u64;
+    let mut optimal_shots = 0u64;
 
-    let mut threshold_shots =
-        0u64;
+    let mut threshold_shots = 0u64;
 
     for (bitstring, &count) in counts {
-        validate_bitstring(
-            bitstring,
-            description
-                .problem
-                .graph
-                .qubits,
-        )?;
+        validate_bitstring(bitstring, description.problem.graph.qubits)?;
 
         if count == 0 {
             continue;
         }
 
-        let cut =
-            description
-                .problem
-                .graph
-                .cut_value(
-                    bitstring,
-                )?;
+        let cut = description.problem.graph.cut_value(bitstring)?;
 
-        weighted_cut_sum +=
-            cut * count as f64;
+        weighted_cut_sum += cut * count as f64;
 
-        if !weighted_cut_sum
-            .is_finite()
-        {
-            return Err(
-                numerical_overflow(
-                    "QAOA observed cut-value sum",
-                ),
-            );
+        if !weighted_cut_sum.is_finite() {
+            return Err(numerical_overflow("QAOA observed cut-value sum"));
         }
 
         if cut > best_cut {
             best_cut = cut;
         }
 
-        if let Some(optimum) =
-            description.exact_optimum
-        {
-            if approx_equal_cut(
-                cut,
-                optimum,
-            ) {
-                optimal_shots =
-                    optimal_shots
-                        .checked_add(
-                            count,
-                        )
-                        .ok_or_else(|| {
-                            numerical_overflow(
-                                "QAOA optimal-shot count",
-                            )
-                        })?;
+        if let Some(optimum) = description.exact_optimum {
+            if approx_equal_cut(cut, optimum) {
+                optimal_shots = optimal_shots
+                    .checked_add(count)
+                    .ok_or_else(|| numerical_overflow("QAOA optimal-shot count"))?;
             }
 
-            let ratio =
-                cut / optimum;
+            let ratio = cut / optimum;
 
-            if ratio
-                + f64::EPSILON
-                >= description
-                    .problem
-                    .approximation_threshold
-            {
-                threshold_shots =
-                    threshold_shots
-                        .checked_add(
-                            count,
-                        )
-                        .ok_or_else(|| {
-                            numerical_overflow(
-                                "QAOA threshold-shot count",
-                            )
-                        })?;
+            if ratio + f64::EPSILON >= description.problem.approximation_threshold {
+                threshold_shots = threshold_shots
+                    .checked_add(count)
+                    .ok_or_else(|| numerical_overflow("QAOA threshold-shot count"))?;
             }
         }
     }
 
-    let observed_expected_cut =
-        weighted_cut_sum
-            / total_shots as f64;
+    let observed_expected_cut = weighted_cut_sum / total_shots as f64;
 
-    if !observed_expected_cut
-        .is_finite()
-    {
-        return Err(
-            numerical_overflow(
-                "QAOA observed expected cut",
-            ),
-        );
+    if !observed_expected_cut.is_finite() {
+        return Err(numerical_overflow("QAOA observed expected cut"));
     }
 
     let (
@@ -3364,140 +2399,66 @@ fn analyze_counts_for_description(
         threshold_success_probability,
         effective_approximation_ratio,
         random_approximation_ratio,
-    ) =
-        if let Some(optimum) =
-            description.exact_optimum
-        {
-            let ratio =
-                observed_expected_cut
-                    / optimum;
+    ) = if let Some(optimum) = description.exact_optimum {
+        let ratio = observed_expected_cut / optimum;
 
-            let best_ratio =
-                best_cut / optimum;
+        let best_ratio = best_cut / optimum;
 
-            let random_ratio =
-                description
-                    .random_expected_cut
-                    / optimum;
+        let random_ratio = description.random_expected_cut / optimum;
 
-            if random_ratio >= 1.0 {
-                return Err(
-                    invalid_configuration(
-                        "graph",
-                        "random MaxCut baseline cannot equal or exceed the exact optimum",
-                    ),
-                );
-            }
+        if random_ratio >= 1.0 {
+            return Err(invalid_configuration(
+                "graph",
+                "random MaxCut baseline cannot equal or exceed the exact optimum",
+            ));
+        }
 
-            let effective =
-                if (1.0 - random_ratio)
-                    .abs()
-                    <= f64::EPSILON
-                {
-                    None
-                } else {
-                    Some(
-                        (ratio
-                            - random_ratio)
-                            / (1.0
-                                - random_ratio),
-                    )
-                };
-
-            let optimal_probability =
-                optimal_shots as f64
-                    / total_shots as f64;
-
-            let threshold_probability =
-                threshold_shots as f64
-                    / total_shots as f64;
-
-            (
-                Some(ratio),
-                Some(best_ratio),
-                Some(optimal_probability),
-                Some(threshold_probability),
-                effective,
-                Some(random_ratio),
-            )
+        let effective = if (1.0 - random_ratio).abs() <= f64::EPSILON {
+            None
         } else {
-            (
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
+            Some((ratio - random_ratio) / (1.0 - random_ratio))
         };
 
-    let result =
-        QaoaBenchmarkResult {
-            benchmark_id:
-                QAOA_BENCHMARK_ID
-                    .to_owned(),
-            schema_version:
-                QAOA_RESULT_SCHEMA_VERSION,
-            qubits:
-                description
-                    .problem
-                    .graph
-                    .qubits,
-            depth:
-                description
-                    .problem
-                    .depth,
-            edges:
-                description
-                    .problem
-                    .graph
-                    .edges
-                    .len(),
-            total_edge_weight:
-                description
-                    .problem
-                    .graph
-                    .total_weight()?,
-            exact_optimum:
-                description
-                    .exact_optimum,
-            random_expected_cut:
-                description
-                    .random_expected_cut,
-            random_approximation_ratio:
-                random_approximation_ratio,
-            shots:
-                total_shots,
-            observed_expected_cut,
-            approximation_ratio,
-            effective_approximation_ratio:
-                effective_approximation_ratio,
-            best_observed_cut:
-                best_cut,
-            best_observed_approximation_ratio,
-            optimal_solution_probability,
-            threshold_success_probability,
-            optimal_solution_shots:
-                description
-                    .exact_optimum
-                    .map(|_| optimal_shots),
-            threshold_success_shots:
-                description
-                    .exact_optimum
-                    .map(|_| threshold_shots),
-            schedule:
-                description
-                    .problem
-                    .schedule
-                    .kind_id()
-                    .to_owned(),
-            logical_gate_count:
-                description
-                    .logical_gate_count,
-            logical_two_qubit_gate_count:
-                description
-                    .logical_two_qubit_gate_count,
-        };
+        let optimal_probability = optimal_shots as f64 / total_shots as f64;
+
+        let threshold_probability = threshold_shots as f64 / total_shots as f64;
+
+        (
+            Some(ratio),
+            Some(best_ratio),
+            Some(optimal_probability),
+            Some(threshold_probability),
+            effective,
+            Some(random_ratio),
+        )
+    } else {
+        (None, None, None, None, None, None)
+    };
+
+    let result = QaoaBenchmarkResult {
+        benchmark_id: QAOA_BENCHMARK_ID.to_owned(),
+        schema_version: QAOA_RESULT_SCHEMA_VERSION,
+        qubits: description.problem.graph.qubits,
+        depth: description.problem.depth,
+        edges: description.problem.graph.edges.len(),
+        total_edge_weight: description.problem.graph.total_weight()?,
+        exact_optimum: description.exact_optimum,
+        random_expected_cut: description.random_expected_cut,
+        random_approximation_ratio: random_approximation_ratio,
+        shots: total_shots,
+        observed_expected_cut,
+        approximation_ratio,
+        effective_approximation_ratio: effective_approximation_ratio,
+        best_observed_cut: best_cut,
+        best_observed_approximation_ratio,
+        optimal_solution_probability,
+        threshold_success_probability,
+        optimal_solution_shots: description.exact_optimum.map(|_| optimal_shots),
+        threshold_success_shots: description.exact_optimum.map(|_| threshold_shots),
+        schedule: description.problem.schedule.kind_id().to_owned(),
+        logical_gate_count: description.logical_gate_count,
+        logical_two_qubit_gate_count: description.logical_two_qubit_gate_count,
+    };
 
     result.validate()?;
 
@@ -3508,109 +2469,63 @@ fn analyze_counts_for_description(
 // Validation helpers
 // =============================================================================
 
-fn validate_bitstring(
-    bits: &str,
-    expected_len: usize,
-) -> BenchmarkResult<()> {
-    if bits.len()
-        != expected_len
-    {
-        return Err(
-            invalid_configuration(
-                "counts",
-                "QAOA bitstring length does not equal the logical qubit count",
-            ),
-        );
+fn validate_bitstring(bits: &str, expected_len: usize) -> BenchmarkResult<()> {
+    if bits.len() != expected_len {
+        return Err(invalid_configuration(
+            "counts",
+            "QAOA bitstring length does not equal the logical qubit count",
+        ));
     }
 
-    if !bits
-        .bytes()
-        .all(|byte| {
-            byte == b'0'
-                || byte == b'1'
-        })
-    {
-        return Err(
-            invalid_configuration(
-                "counts",
-                "QAOA bitstrings must contain only 0 and 1",
-            ),
-        );
+    if !bits.bytes().all(|byte| byte == b'0' || byte == b'1') {
+        return Err(invalid_configuration(
+            "counts",
+            "QAOA bitstrings must contain only 0 and 1",
+        ));
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || !(0.0..=1.0)
-            .contains(&value)
-    {
-        return Err(
-            invalid_configuration(
-                field,
-                "value must be a finite probability in [0,1]",
-            ),
-        );
+fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return Err(invalid_configuration(
+            field,
+            "value must be a finite probability in [0,1]",
+        ));
     }
 
     Ok(())
 }
 
-fn validate_probability_or_nonnegative(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || value < 0.0
-    {
-        return Err(
-            invalid_configuration(
-                field,
-                "value must be finite and non-negative",
-            ),
-        );
+fn validate_probability_or_nonnegative(field: &'static str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(invalid_configuration(
+            field,
+            "value must be finite and non-negative",
+        ));
     }
 
     Ok(())
 }
 
-fn validate_non_negative_finite(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || value < 0.0
-    {
-        return Err(
-            invalid_configuration(
-                field,
-                "value must be finite and non-negative",
-            ),
-        );
+fn validate_non_negative_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(invalid_configuration(
+            field,
+            "value must be finite and non-negative",
+        ));
     }
 
     Ok(())
 }
 
-fn approx_equal_cut(
-    left: f64,
-    right: f64,
-) -> bool {
-    let scale =
-        left.abs().max(
-            right.abs(),
-        );
+fn approx_equal_cut(left: f64, right: f64) -> bool {
+    let scale = left.abs().max(right.abs());
 
-    let tolerance =
-        1.0e-12
-            * scale.max(1.0);
+    let tolerance = 1.0e-12 * scale.max(1.0);
 
-    (left - right).abs()
-        <= tolerance
+    (left - right).abs() <= tolerance
 }
 
 // =============================================================================
@@ -3622,76 +2537,41 @@ fn add_parameter(
     name: &str,
     value: &str,
 ) -> BenchmarkResult<()> {
-    let parameter =
-        ApplicationParameter::new(
-            name,
-            value,
-        )
-        .map_err(|error| {
-            workload_error(
-                "unable to encode QAOA application metadata",
-                error,
-            )
-        })?;
+    let parameter = ApplicationParameter::new(name, value)
+        .map_err(|error| workload_error("unable to encode QAOA application metadata", error))?;
 
     workload
         .add_parameter(parameter)
-        .map_err(|error| {
-            workload_error(
-                "unable to attach QAOA application metadata",
-                error,
-            )
-        })
+        .map_err(|error| workload_error("unable to attach QAOA application metadata", error))
 }
 
-fn format_float(
-    value: f64,
-) -> String {
+fn format_float(value: f64) -> String {
     format!("{value:.17}")
 }
 
-fn format_angle_vector(
-    values: &[f64],
-) -> String {
-    let mut output =
-        String::new();
+fn format_angle_vector(values: &[f64]) -> String {
+    let mut output = String::new();
 
-    for (index, value) in
-        values.iter().enumerate()
-    {
+    for (index, value) in values.iter().enumerate() {
         if index != 0 {
             output.push(',');
         }
 
-        output.push_str(
-            &format!("{value:.17}"),
-        );
+        output.push_str(&format!("{value:.17}"));
     }
 
     output
 }
 
-fn format_edge_list(
-    graph: &QaoaGraph,
-) -> String {
-    let mut output =
-        String::new();
+fn format_edge_list(graph: &QaoaGraph) -> String {
+    let mut output = String::new();
 
-    for (index, edge) in
-        graph.edges.iter().enumerate()
-    {
+    for (index, edge) in graph.edges.iter().enumerate() {
         if index != 0 {
             output.push(',');
         }
 
-        output.push_str(
-            &format!(
-                "{}-{}:{:.17}",
-                edge.u,
-                edge.v,
-                edge.weight
-            ),
-        );
+        output.push_str(&format!("{}-{}:{:.17}", edge.u, edge.v, edge.weight));
     }
 
     output
@@ -3701,72 +2581,44 @@ fn format_edge_list(
 // Error helpers
 // =============================================================================
 
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
     }
 }
 
-fn invalid_workload(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn invalid_workload(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            QAOA_APPLICATION_ID
-                .to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: QAOA_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn workload_error(
-    reason: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            QAOA_APPLICATION_ID
-                .to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: QAOA_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn circuit_error(
-    reason: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn circuit_error(reason: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            QAOA_APPLICATION_ID
-                .to_owned(),
-        reason:
-            format!("{reason}: {error}"),
+        workload: QAOA_APPLICATION_ID.to_owned(),
+        reason: format!("{reason}: {error}"),
     }
 }
 
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
-        operation:
-            operation.to_owned(),
+        operation: operation.to_owned(),
         value: None,
     }
 }
 
-fn limit_error(
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn limit_error(error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::ResourceLimitExceeded {
-        resource:
-            "benchmark_limits"
-                .to_owned(),
+        resource: "benchmark_limits".to_owned(),
         requested: 1,
         maximum: 0,
     }
@@ -3782,49 +2634,27 @@ mod tests {
 
     use super::super::super::core::workload::WorkloadId;
 
-    fn request(
-        problem_size: usize,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             QAOA_APPLICATION_ID,
-            WorkloadId::new(
-                "qaoa_instance_0",
-            )
-            .expect(
-                "test workload ID must be valid",
-            ),
+            WorkloadId::new("qaoa_instance_0").expect("test workload ID must be valid"),
             problem_size,
             42,
         )
-        .expect(
-            "test request must be valid",
-        )
-        .with_generator_revision(
-            QAOA_GENERATOR_REVISION,
-        )
+        .expect("test request must be valid")
+        .with_generator_revision(QAOA_GENERATOR_REVISION)
     }
 
     fn request_with_parameters(
         problem_size: usize,
-        parameters:
-            &[(&str, &str)],
+        parameters: &[(&str, &str)],
     ) -> ApplicationGenerationRequest {
-        let mut request =
-            request(problem_size);
+        let mut request = request(problem_size);
 
-        for &(name, value) in
-            parameters
-        {
-            request =
-                request.with_parameter(
-                    ApplicationParameter::new(
-                        name,
-                        value,
-                    )
-                    .expect(
-                        "test parameter must be valid",
-                    ),
-                );
+        for &(name, value) in parameters {
+            request = request.with_parameter(
+                ApplicationParameter::new(name, value).expect("test parameter must be valid"),
+            );
         }
 
         request
@@ -3832,581 +2662,253 @@ mod tests {
 
     #[test]
     fn ring_graph_has_expected_edges() {
-        let graph =
-            QaoaGraph::ring(4)
-                .expect(
-                    "ring graph must build",
-                );
+        let graph = QaoaGraph::ring(4).expect("ring graph must build");
 
-        assert_eq!(
-            graph.edges.len(),
-            4
-        );
+        assert_eq!(graph.edges.len(), 4);
 
-        assert_eq!(
-            graph.total_weight()
-                .expect(
-                    "weight must calculate",
-                ),
-            4.0
-        );
+        assert_eq!(graph.total_weight().expect("weight must calculate",), 4.0);
     }
 
     #[test]
     fn two_vertex_ring_has_one_edge() {
-        let graph =
-            QaoaGraph::ring(2)
-                .expect(
-                    "two-vertex ring must build",
-                );
+        let graph = QaoaGraph::ring(2).expect("two-vertex ring must build");
 
-        assert_eq!(
-            graph.edges.len(),
-            1
-        );
+        assert_eq!(graph.edges.len(), 1);
     }
 
     #[test]
     fn duplicate_edges_are_rejected() {
-        let result =
-            QaoaGraph::new(
-                3,
-                vec![
-                    QaoaEdge::new(
-                        0,
-                        1,
-                        1.0,
-                    )
-                    .expect("edge"),
-                    QaoaEdge::new(
-                        1,
-                        0,
-                        1.0,
-                    )
-                    .expect("edge"),
-                ],
-            );
-
-        assert!(
-            result.is_err()
+        let result = QaoaGraph::new(
+            3,
+            vec![
+                QaoaEdge::new(0, 1, 1.0).expect("edge"),
+                QaoaEdge::new(1, 0, 1.0).expect("edge"),
+            ],
         );
+
+        assert!(result.is_err());
     }
 
     #[test]
     fn self_loop_is_rejected() {
-        assert!(
-            QaoaEdge::new(
-                0,
-                0,
-                1.0,
-            )
-            .is_err()
-        );
+        assert!(QaoaEdge::new(0, 0, 1.0,).is_err());
     }
 
     #[test]
     fn negative_weight_is_rejected() {
-        assert!(
-            QaoaEdge::new(
-                0,
-                1,
-                -1.0,
-            )
-            .is_err()
-        );
+        assert!(QaoaEdge::new(0, 1, -1.0,).is_err());
     }
 
     #[test]
     fn linear_ramp_is_deterministic() {
-        let schedule =
-            QaoaAngleSchedule::LinearRamp {
-                delta_gamma: 0.6,
-                delta_beta: 0.3,
-            };
+        let schedule = QaoaAngleSchedule::LinearRamp {
+            delta_gamma: 0.6,
+            delta_beta: 0.3,
+        };
 
-        let (
-            gamma,
-            beta,
-        ) = schedule
-            .angles(4)
-            .expect(
-                "angles must generate",
-            );
+        let (gamma, beta) = schedule.angles(4).expect("angles must generate");
 
-        assert_eq!(
-            gamma.len(),
-            4
-        );
+        assert_eq!(gamma.len(), 4);
 
-        assert_eq!(
-            beta.len(),
-            4
-        );
+        assert_eq!(beta.len(), 4);
 
-        assert!(
-            (gamma[0] - 0.15)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((gamma[0] - 0.15).abs() < 1.0e-12);
 
-        assert!(
-            (gamma[3] - 0.6)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((gamma[3] - 0.6).abs() < 1.0e-12);
 
-        assert!(
-            (beta[0] - 0.3)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((beta[0] - 0.3).abs() < 1.0e-12);
 
-        assert!(
-            (beta[3] - 0.075)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((beta[3] - 0.075).abs() < 1.0e-12);
     }
 
     #[test]
     fn explicit_angles_require_exact_depth() {
-        let schedule =
-            QaoaAngleSchedule::Explicit {
-                gamma: vec![
-                    0.1,
-                    0.2,
-                ],
-                beta: vec![
-                    0.3,
-                    0.4,
-                ],
-            };
+        let schedule = QaoaAngleSchedule::Explicit {
+            gamma: vec![0.1, 0.2],
+            beta: vec![0.3, 0.4],
+        };
 
-        assert!(
-            schedule
-                .validate(2)
-                .is_ok()
-        );
+        assert!(schedule.validate(2).is_ok());
 
-        assert!(
-            schedule
-                .validate(1)
-                .is_err()
-        );
+        assert!(schedule.validate(1).is_err());
     }
 
     #[test]
     fn exact_maxcut_triangle_is_two() {
-        let graph =
-            QaoaGraph::complete(3)
-                .expect(
-                    "triangle must build",
-                );
+        let graph = QaoaGraph::complete(3).expect("triangle must build");
 
-        let optimum =
-            exact_maxcut_if_available(
-                &graph,
-            )
-            .expect(
-                "exact calculation must succeed",
-            )
-            .expect(
-                "triangle must be exactly verifiable",
-            );
+        let optimum = exact_maxcut_if_available(&graph)
+            .expect("exact calculation must succeed")
+            .expect("triangle must be exactly verifiable");
 
-        assert!(
-            (optimum - 2.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((optimum - 2.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn exact_maxcut_path_is_two_for_four_vertices() {
-        let graph =
-            QaoaGraph::path(4)
-                .expect(
-                    "path must build",
-                );
+        let graph = QaoaGraph::path(4).expect("path must build");
 
-        let optimum =
-            exact_maxcut_if_available(
-                &graph,
-            )
-            .expect(
-                "exact calculation must succeed",
-            )
-            .expect(
-                "path must be exactly verifiable",
-            );
+        let optimum = exact_maxcut_if_available(&graph)
+            .expect("exact calculation must succeed")
+            .expect("path must be exactly verifiable");
 
-        assert!(
-            (optimum - 3.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((optimum - 3.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn random_expected_cut_is_half_total_weight() {
-        let graph =
-            QaoaGraph::path(4)
-                .expect(
-                    "path must build",
-                );
+        let graph = QaoaGraph::path(4).expect("path must build");
 
         assert!(
-            (
-                graph
-                    .random_expected_cut()
-                    .expect(
-                        "random baseline must calculate",
-                    )
-                    - 1.5
-            )
-            .abs()
+            (graph
+                .random_expected_cut()
+                .expect("random baseline must calculate",)
+                - 1.5)
+                .abs()
                 < 1.0e-12
         );
     }
 
     #[test]
     fn custom_weighted_graph_parses() {
-        let request =
-            request_with_parameters(
-                3,
-                &[
-                    (
-                        "graph",
-                        "custom",
-                    ),
-                    (
-                        "edges",
-                        "0-1:2.0,1-2:3.0,0-2:1.5",
-                    ),
-                ],
-            );
-
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
-
-        let graph =
-            generator
-                .problem_from_request(
-                    &request,
-                )
-                .expect(
-                    "custom graph must parse",
-                )
-                .graph;
-
-        assert_eq!(
-            graph.edges.len(),
-            3
+        let request = request_with_parameters(
+            3,
+            &[("graph", "custom"), ("edges", "0-1:2.0,1-2:3.0,0-2:1.5")],
         );
 
-        assert!(
-            (
-                graph
-                    .total_weight()
-                    .expect(
-                        "weight must calculate",
-                    )
-                    - 6.5
-            )
-            .abs()
-                < 1.0e-12
-        );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
+
+        let graph = generator
+            .problem_from_request(&request)
+            .expect("custom graph must parse")
+            .graph;
+
+        assert_eq!(graph.edges.len(), 3);
+
+        assert!((graph.total_weight().expect("weight must calculate",) - 6.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn default_request_uses_lr_qaoa() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let description =
-            generator
-                .describe(
-                    &request(4),
-                )
-                .expect(
-                    "default description must build",
-                );
+        let description = generator
+            .describe(&request(4))
+            .expect("default description must build");
 
-        assert_eq!(
-            description
-                .problem
-                .depth,
-            DEFAULT_QAOA_DEPTH
-        );
+        assert_eq!(description.problem.depth, DEFAULT_QAOA_DEPTH);
 
-        assert_eq!(
-            description
-                .problem
-                .schedule
-                .kind_id(),
-            "linear_ramp"
-        );
+        assert_eq!(description.problem.schedule.kind_id(), "linear_ramp");
     }
 
     #[test]
     fn generated_circuit_is_valid() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let circuit =
-            generator
-                .generate_circuit(
-                    &request(3),
-                )
-                .expect(
-                    "QAOA circuit must generate",
-                );
+        let circuit = generator
+            .generate_circuit(&request(3))
+            .expect("QAOA circuit must generate");
 
-        assert_eq!(
-            circuit.qubit_count(),
-            3
-        );
+        assert_eq!(circuit.qubit_count(), 3);
 
-        assert_eq!(
-            circuit.classical_bit_count(),
-            3
-        );
+        assert_eq!(circuit.classical_bit_count(), 3);
 
-        assert!(
-            circuit
-                .validate()
-                .is_ok()
-        );
+        assert!(circuit.validate().is_ok());
     }
 
     #[test]
     fn generated_workload_contains_metadata() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let workload =
-            generator
-                .generate_application_workload(
-                    &request(3),
-                )
-                .expect(
-                    "workload must generate",
-                );
+        let workload = generator
+            .generate_application_workload(&request(3))
+            .expect("workload must generate");
 
-        assert_eq!(
-            workload.application_id(),
-            QAOA_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), QAOA_APPLICATION_ID);
 
-        assert!(
-            workload
-                .circuit()
-                .is_some()
-        );
+        assert!(workload.circuit().is_some());
     }
 
     #[test]
     fn exact_optimal_counts_produce_perfect_metrics() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request =
-            request_with_parameters(
-                3,
-                &[
-                    (
-                        "graph",
-                        "complete",
-                    ),
-                    (
-                        "p",
-                        "1",
-                    ),
-                    (
-                        "schedule",
-                        "explicit",
-                    ),
-                    (
-                        "gamma",
-                        "1.0",
-                    ),
-                    (
-                        "beta",
-                        "0.1",
-                    ),
-                ],
-            );
-
-        let mut counts =
-            BTreeMap::new();
-
-        counts.insert(
-            "001".to_owned(),
-            500,
+        let request = request_with_parameters(
+            3,
+            &[
+                ("graph", "complete"),
+                ("p", "1"),
+                ("schedule", "explicit"),
+                ("gamma", "1.0"),
+                ("beta", "0.1"),
+            ],
         );
 
-        counts.insert(
-            "010".to_owned(),
-            500,
-        );
+        let mut counts = BTreeMap::new();
 
-        let result =
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .expect(
-                    "analysis must succeed",
-                );
+        counts.insert("001".to_owned(), 500);
 
-        assert_eq!(
-            result.shots,
-            1_000
-        );
+        counts.insert("010".to_owned(), 500);
+
+        let result = generator
+            .analyze_counts(&request, &counts)
+            .expect("analysis must succeed");
+
+        assert_eq!(result.shots, 1_000);
+
+        assert!((result.approximation_ratio.expect("ratio must exist",) - 1.0).abs() < 1.0e-12);
 
         assert!(
-            (
-                result
-                    .approximation_ratio
-                    .expect(
-                        "ratio must exist",
-                    )
-                    - 1.0
-            )
-            .abs()
-                < 1.0e-12
-        );
-
-        assert!(
-            (
-                result
-                    .optimal_solution_probability
-                    .expect(
-                        "optimal probability must exist",
-                    )
-                    - 1.0
-            )
-            .abs()
+            (result
+                .optimal_solution_probability
+                .expect("optimal probability must exist",)
+                - 1.0)
+                .abs()
                 < 1.0e-12
         );
     }
 
     #[test]
     fn malformed_bitstring_is_rejected() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request =
-            request(3);
+        let request = request(3);
 
-        let mut counts =
-            BTreeMap::new();
+        let mut counts = BTreeMap::new();
 
-        counts.insert(
-            "01x".to_owned(),
-            10,
-        );
+        counts.insert("01x".to_owned(), 10);
 
-        assert!(
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .is_err()
-        );
+        assert!(generator.analyze_counts(&request, &counts,).is_err());
     }
 
     #[test]
     fn zero_shots_are_rejected() {
-        let generator =
-            QaoaBenchmarkGenerator::new()
-                .expect(
-                    "generator must construct",
-                );
+        let generator = QaoaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request =
-            request(3);
+        let request = request(3);
 
-        let mut counts =
-            BTreeMap::new();
+        let mut counts = BTreeMap::new();
 
-        counts.insert(
-            "000".to_owned(),
-            0,
-        );
+        counts.insert("000".to_owned(), 0);
 
-        assert!(
-            generator
-                .analyze_counts(
-                    &request,
-                    &counts,
-                )
-                .is_err()
-        );
+        assert!(generator.analyze_counts(&request, &counts,).is_err());
     }
 
     #[test]
     fn large_problem_does_not_attempt_exact_enumeration() {
-        let graph =
-            QaoaGraph::path(
-                MAX_EXACT_REFERENCE_QUBITS
-                    + 1,
-            )
-            .expect(
-                "graph must build",
-            );
+        let graph = QaoaGraph::path(MAX_EXACT_REFERENCE_QUBITS + 1).expect("graph must build");
 
-        let result =
-            exact_maxcut_if_available(
-                &graph,
-            )
-            .expect(
-                "reference calculation must return",
-            );
+        let result = exact_maxcut_if_available(&graph).expect("reference calculation must return");
 
-        assert!(
-            result.is_none()
-        );
+        assert!(result.is_none());
     }
 
     #[test]
     fn resource_count_matches_formula() {
-        let graph =
-            QaoaGraph::ring(4)
-                .expect(
-                    "graph must build",
-                );
+        let graph = QaoaGraph::ring(4).expect("graph must build");
 
-        let problem =
-            QaoaProblem::new(
-                graph,
-                2,
-                QaoaAngleSchedule::default_linear_ramp(),
-                1.0,
-            )
-            .expect(
-                "problem must build",
-            );
+        let problem = QaoaProblem::new(graph, 2, QaoaAngleSchedule::default_linear_ramp(), 1.0)
+            .expect("problem must build");
 
         // n initial H + p * (3E + n) + n measurements
         //
@@ -4414,9 +2916,7 @@ mod tests {
         assert_eq!(
             problem
                 .logical_gate_count()
-                .expect(
-                    "resource count must calculate",
-                ),
+                .expect("resource count must calculate",),
             36
         );
 
@@ -4424,9 +2924,7 @@ mod tests {
         assert_eq!(
             problem
                 .logical_two_qubit_gate_count()
-                .expect(
-                    "two-qubit resource count must calculate",
-                ),
+                .expect("two-qubit resource count must calculate",),
             16
         );
     }

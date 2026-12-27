@@ -259,9 +259,10 @@ pub const MAX_LABEL_COUNT: usize = 64;
 /// Preferred quantum execution model.
 ///
 /// This is deliberately independent of physical technology and backend kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExecutionModel {
     /// Conventional gate-model quantum circuit execution.
+    #[default]
     GateModel,
 
     /// Gate-model circuits that may contain measurement-dependent control flow.
@@ -288,6 +289,7 @@ pub enum ExecutionModel {
 
 impl ExecutionModel {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -299,12 +301,6 @@ impl ExecutionModel {
             Self::Sampling => "sampling",
             Self::Custom => "custom",
         }
-    }
-}
-
-impl Default for ExecutionModel {
-    fn default() -> Self {
-        Self::GateModel
     }
 }
 
@@ -340,6 +336,10 @@ pub struct EndpointReference(String);
 
 impl EndpointReference {
     /// Creates and validates an endpoint reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_endpoint_reference` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
         validate_endpoint_reference(&value)?;
@@ -348,24 +348,27 @@ impl EndpointReference {
     }
 
     /// Returns the canonical endpoint reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the wrapper and returns its string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
 
     /// Returns whether this endpoint uses HTTPS.
+    #[must_use]
     pub fn is_https(&self) -> bool {
         self.0
             .get(..8)
-            .map(|prefix| prefix.eq_ignore_ascii_case("https://"))
-            .unwrap_or(false)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"))
     }
 
     /// Returns whether this endpoint is explicitly local.
+    #[must_use]
     pub fn is_local(&self) -> bool {
         self.0.starts_with("local://")
             || self.0.starts_with("unix://")
@@ -406,10 +409,10 @@ pub struct TimeoutPolicy {
 impl Default for TimeoutPolicy {
     fn default() -> Self {
         Self {
-            submission: Duration::from_secs(60),
-            execution: Duration::from_secs(24 * 60 * 60),
-            result: Duration::from_secs(10 * 60),
-            cancellation: Duration::from_secs(60),
+            submission: Duration::from_mins(1),
+            execution: Duration::from_hours(24),
+            result: Duration::from_mins(10),
+            cancellation: Duration::from_mins(1),
             control: Duration::from_secs(30),
         }
     }
@@ -417,6 +420,10 @@ impl Default for TimeoutPolicy {
 
 impl TimeoutPolicy {
     /// Creates a timeout policy using one timeout for every operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_duration` fails.
     pub fn uniform(timeout: Duration) -> Result<Self, BackendConfigError> {
         validate_duration(
             "uniform timeout",
@@ -435,6 +442,10 @@ impl TimeoutPolicy {
     }
 
     /// Validates all timeout values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_duration(
             "submission timeout",
@@ -531,6 +542,7 @@ impl Default for RetryPolicy {
 
 impl RetryPolicy {
     /// Creates a policy with no retries.
+    #[must_use]
     pub const fn disabled() -> Self {
         Self {
             max_retries: 0,
@@ -544,11 +556,15 @@ impl RetryPolicy {
     }
 
     /// Validates the retry policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: configuration value exceeds a numeric bound; configuration value has invalid syntax; or when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         if self.max_retries > MAX_RETRY_ATTEMPTS {
             return Err(BackendConfigError::OutOfRange {
                 field: "retry.max_retries",
-                message: format!("maximum is {}", MAX_RETRY_ATTEMPTS),
+                message: format!("maximum is {MAX_RETRY_ATTEMPTS}"),
             });
         }
 
@@ -595,6 +611,11 @@ impl RetryPolicy {
     /// This function does not add jitter.
     ///
     /// Runtime layers may apply bounded jitter externally when appropriate.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn backoff_for_retry(&self, retry_number: u32) -> Duration {
         if retry_number == 0 || self.max_retries == 0 {
             return Duration::from_secs(0);
@@ -605,13 +626,14 @@ impl RetryPolicy {
         for _ in 1..retry_number {
             let millis = current.as_millis();
 
-            let multiplied = millis.saturating_mul(self.backoff_multiplier_milli as u128) / 1_000;
+            let multiplied =
+                millis.saturating_mul(u128::from(self.backoff_multiplier_milli)) / 1_000;
 
             let max_millis = self.max_backoff.as_millis();
 
             let bounded = multiplied.min(max_millis);
 
-            current = Duration::from_millis(bounded.min(u64::MAX as u128) as u64);
+            current = Duration::from_millis(bounded.min(u128::from(u64::MAX)) as u64);
 
             if current >= self.max_backoff {
                 break;
@@ -654,7 +676,7 @@ impl Default for QueuePolicy {
         Self {
             observe_queue: true,
             wait_for_queue: true,
-            max_queue_wait: Duration::from_secs(24 * 60 * 60),
+            max_queue_wait: Duration::from_hours(24),
             priority: QueuePriority::Normal,
             poll_queue: true,
         }
@@ -663,6 +685,10 @@ impl Default for QueuePolicy {
 
 impl QueuePolicy {
     /// Validates queue policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_duration(
             "queue.max_queue_wait",
@@ -674,12 +700,13 @@ impl QueuePolicy {
 }
 
 /// Requested job priority.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QueuePriority {
     /// Lowest normal priority.
     Low,
 
     /// Normal priority.
+    #[default]
     Normal,
 
     /// Elevated priority.
@@ -691,6 +718,7 @@ pub enum QueuePriority {
 
 impl QueuePriority {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
@@ -698,12 +726,6 @@ impl QueuePriority {
             Self::High => "high",
             Self::Urgent => "urgent",
         }
-    }
-}
-
-impl Default for QueuePriority {
-    fn default() -> Self {
-        Self::Normal
     }
 }
 
@@ -734,7 +756,7 @@ impl Default for CalibrationPolicy {
         Self {
             require_calibration: true,
             allow_stale: false,
-            max_age: Duration::from_secs(60 * 60),
+            max_age: Duration::from_hours(1),
             require_provenance: true,
         }
     }
@@ -742,16 +764,21 @@ impl Default for CalibrationPolicy {
 
 impl CalibrationPolicy {
     /// Strict production calibration policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             require_calibration: true,
             allow_stale: false,
-            max_age: Duration::from_secs(60 * 60),
+            max_age: Duration::from_hours(1),
             require_provenance: true,
         }
     }
 
     /// Validates the calibration policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: configuration value has invalid syntax.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         if self.require_calibration && self.max_age.is_zero() {
             return Err(BackendConfigError::InvalidValue {
@@ -785,6 +812,10 @@ impl CalibrationPolicy {
 /// This controls how much pre-execution validation the execution pipeline
 /// requires. It does not perform the validation itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ValidationPolicy {
     /// Validate backend identity/configuration before submission.
     pub validate_backend: bool,
@@ -824,6 +855,7 @@ impl Default for ValidationPolicy {
 
 impl ValidationPolicy {
     /// Maximum-safety production policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             validate_backend: true,
@@ -844,12 +876,12 @@ impl ValidationPolicy {
 /// Preferred representation for provider interoperability.
 ///
 /// This does NOT perform serialization. `serialization.rs` owns that work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SerializationFormat {
     /// Zamani's canonical internal representation.
     Zamani,
 
-    /// OpenQASM 3 interoperability format.
+    /// `OpenQASM` 3 interoperability format.
     OpenQasm3,
 
     /// QIR interoperability format.
@@ -859,11 +891,13 @@ pub enum SerializationFormat {
     ProviderNative,
 
     /// Provider-selected format.
+    #[default]
     Auto,
 }
 
 impl SerializationFormat {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Zamani => "zamani",
@@ -872,12 +906,6 @@ impl SerializationFormat {
             Self::ProviderNative => "provider_native",
             Self::Auto => "auto",
         }
-    }
-}
-
-impl Default for SerializationFormat {
-    fn default() -> Self {
-        Self::Auto
     }
 }
 
@@ -953,6 +981,10 @@ pub struct BackendReference(String);
 
 impl BackendReference {
     /// Creates a validated backend reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -962,11 +994,13 @@ impl BackendReference {
     }
 
     /// Returns the reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the reference.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -984,6 +1018,10 @@ pub struct ProviderReference(String);
 
 impl ProviderReference {
     /// Creates a validated provider reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -993,11 +1031,13 @@ impl ProviderReference {
     }
 
     /// Returns the reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the reference.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -1096,6 +1136,10 @@ pub struct BackendConfig {
 
 impl BackendConfig {
     /// Creates a production-oriented configuration with strict defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate` fails.
     pub fn new(
         backend_id: BackendReference,
         provider_id: ProviderReference,
@@ -1129,6 +1173,10 @@ impl BackendConfig {
     ///
     /// Local configuration remains fully validated but does not require
     /// provider credentials.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate` fails.
     pub fn local(
         backend_id: BackendReference,
         endpoint: EndpointReference,
@@ -1148,6 +1196,10 @@ impl BackendConfig {
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: remote endpoint uses insecure HTTP; production policy was violated; or when `validate_identifier`, `validate_endpoint_reference`, `validate` or `validate_scope_reference` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_identifier(
             "backend_id",
@@ -1228,6 +1280,7 @@ impl BackendConfig {
     /// This is intentionally not JSON and is not the responsibility of the
     /// serialization subsystem. It exists for deterministic comparisons,
     /// cache keys and tests.
+    #[must_use]
     pub fn canonical_key(&self) -> String {
         let region = self.region.as_deref().unwrap_or("");
         let account = self.account.as_deref().unwrap_or("");
@@ -1327,21 +1380,25 @@ impl BackendConfig {
     }
 
     /// Returns whether the endpoint is safe for production transport.
+    #[must_use]
     pub fn is_production_transport(&self) -> bool {
         self.endpoint.is_https() || self.endpoint.is_local()
     }
 
     /// Returns whether this configuration references a remote endpoint.
+    #[must_use]
     pub fn is_remote(&self) -> bool {
         !self.endpoint.is_local()
     }
 
     /// Returns whether stale calibration is explicitly permitted.
-    pub fn permits_stale_calibration(&self) -> bool {
+    #[must_use]
+    pub const fn permits_stale_calibration(&self) -> bool {
         self.calibration.allow_stale
     }
 
     /// Returns the configured execution model.
+    #[must_use]
     pub const fn execution_model(&self) -> ExecutionModel {
         self.execution_model
     }
@@ -1377,6 +1434,7 @@ pub struct BackendConfigBuilder {
 
 impl BackendConfigBuilder {
     /// Creates a builder with strict production defaults.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             execution_model: ExecutionModel::GateModel,
@@ -1393,72 +1451,96 @@ impl BackendConfigBuilder {
     }
 
     /// Sets the backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
     pub fn backend_id(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         self.backend_id = Some(BackendReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the provider identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
     pub fn provider_id(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         self.provider_id = Some(ProviderReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
     pub fn endpoint(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         self.endpoint = Some(EndpointReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the execution model.
-    pub fn execution_model(mut self, model: ExecutionModel) -> Self {
+    #[must_use]
+    pub const fn execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_model = model;
         self
     }
 
     /// Sets the timeout policy.
-    pub fn timeout(mut self, policy: TimeoutPolicy) -> Self {
+    #[must_use]
+    pub const fn timeout(mut self, policy: TimeoutPolicy) -> Self {
         self.timeout = policy;
         self
     }
 
     /// Sets the retry policy.
-    pub fn retry(mut self, policy: RetryPolicy) -> Self {
+    #[must_use]
+    pub const fn retry(mut self, policy: RetryPolicy) -> Self {
         self.retry = policy;
         self
     }
 
     /// Sets the queue policy.
-    pub fn queue(mut self, policy: QueuePolicy) -> Self {
+    #[must_use]
+    pub const fn queue(mut self, policy: QueuePolicy) -> Self {
         self.queue = policy;
         self
     }
 
     /// Sets the calibration policy.
-    pub fn calibration(mut self, policy: CalibrationPolicy) -> Self {
+    #[must_use]
+    pub const fn calibration(mut self, policy: CalibrationPolicy) -> Self {
         self.calibration = policy;
         self
     }
 
     /// Sets the validation policy.
-    pub fn validation(mut self, policy: ValidationPolicy) -> Self {
+    #[must_use]
+    pub const fn validation(mut self, policy: ValidationPolicy) -> Self {
         self.validation = policy;
         self
     }
 
     /// Sets the serialization policy.
-    pub fn serialization(mut self, policy: SerializationPolicy) -> Self {
+    #[must_use]
+    pub const fn serialization(mut self, policy: SerializationPolicy) -> Self {
         self.serialization = policy;
         self
     }
 
     /// Sets the cost policy.
-    pub fn cost(mut self, policy: CostPolicy) -> Self {
+    #[must_use]
+    pub const fn cost(mut self, policy: CostPolicy) -> Self {
         self.cost = policy;
         self
     }
 
     /// Sets the region.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
     pub fn region(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -1469,6 +1551,10 @@ impl BackendConfigBuilder {
     }
 
     /// Sets the account reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
     pub fn account(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -1479,6 +1565,10 @@ impl BackendConfigBuilder {
     }
 
     /// Sets the project/workspace reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
     pub fn project(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -1489,6 +1579,10 @@ impl BackendConfigBuilder {
     }
 
     /// Sets a human-readable label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
     pub fn label(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
@@ -1499,12 +1593,17 @@ impl BackendConfigBuilder {
     }
 
     /// Marks the configuration as production.
-    pub fn production(mut self, value: bool) -> Self {
+    #[must_use]
+    pub const fn production(mut self, value: bool) -> Self {
         self.production = value;
         self
     }
 
     /// Builds and validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: required configuration field is missing; or when `validate` fails.
     pub fn build(self) -> Result<BackendConfig, BackendConfigError> {
         let backend_id = self.backend_id.ok_or(BackendConfigError::MissingField {
             field: "backend_id",
@@ -1673,15 +1772,15 @@ impl Error for BackendConfigError {}
 // Validation helpers
 // =============================================================================
 
-fn max_timeout() -> Duration {
+const fn max_timeout() -> Duration {
     Duration::from_secs(MAX_TIMEOUT_SECONDS)
 }
 
-fn max_retry_backoff() -> Duration {
+const fn max_retry_backoff() -> Duration {
     Duration::from_secs(MAX_RETRY_BACKOFF_SECONDS)
 }
 
-fn max_queue_wait() -> Duration {
+const fn max_queue_wait() -> Duration {
     Duration::from_secs(MAX_QUEUE_WAIT_SECONDS)
 }
 
@@ -1844,7 +1943,7 @@ fn validate_endpoint_reference(value: &str) -> Result<(), BackendConfigError> {
 fn validate_http_endpoint(value: &str) -> Result<(), BackendConfigError> {
     let lower = value.to_ascii_lowercase();
 
-    if lower.contains("@") {
+    if lower.contains('@') {
         return Err(BackendConfigError::CredentialBearingUrl);
     }
 
@@ -1860,7 +1959,7 @@ fn validate_http_endpoint(value: &str) -> Result<(), BackendConfigError> {
         return Err(BackendConfigError::CredentialBearingUrl);
     }
 
-    let after_scheme = value.split_once("://").map(|(_, rest)| rest).unwrap_or("");
+    let after_scheme = value.split_once("://").map_or("", |(_, rest)| rest);
 
     if after_scheme.is_empty() {
         return Err(BackendConfigError::InvalidValue {
@@ -1906,6 +2005,10 @@ fn validate_reference_endpoint(value: &str) -> Result<(), BackendConfigError> {
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
 

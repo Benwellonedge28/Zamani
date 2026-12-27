@@ -503,10 +503,7 @@ impl fmt::Display for SerializationError {
                 )
             }
 
-            Self::UnexpectedEnd {
-                needed,
-                available,
-            } => {
+            Self::UnexpectedEnd { needed, available } => {
                 write!(
                     formatter,
                     "unexpected end of serialized IR: needed {needed} bytes, available {available}"
@@ -517,10 +514,7 @@ impl fmt::Display for SerializationError {
                 write!(
                     formatter,
                     "invalid Zamani Quantum IR magic: {:02x}{:02x}{:02x}{:02x}",
-                    found[0],
-                    found[1],
-                    found[2],
-                    found[3]
+                    found[0], found[1], found[2], found[3]
                 )
             }
 
@@ -588,10 +582,7 @@ impl fmt::Display for SerializationError {
                 )
             }
 
-            Self::NestingLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::NestingLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "serialization nesting depth {requested} exceeds maximum {maximum}"
@@ -599,10 +590,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidBoolean { value } => {
-                write!(
-                    formatter,
-                    "invalid canonical boolean byte {value:#04x}"
-                )
+                write!(formatter, "invalid canonical boolean byte {value:#04x}")
             }
 
             Self::InvalidUtf8 => {
@@ -687,26 +675,23 @@ pub fn serialize_with_version<T: IrEncode>(
 
     let payload = payload_encoder.into_bytes();
 
-    let payload_len = u64::try_from(payload.len()).map_err(|_| {
-        SerializationError::LengthOverflow {
+    let payload_len =
+        u64::try_from(payload.len()).map_err(|_| SerializationError::LengthOverflow {
             context: "serialized payload",
             value: payload.len() as u64,
-        }
-    })?;
-
-    let document_len = (HEADER_LEN as u64)
-        .checked_add(payload_len)
-        .ok_or(SerializationError::ArithmeticOverflow {
-            context: "document length",
         })?;
 
-    let mut output = Vec::with_capacity(
-        HEADER_LEN
-            .checked_add(payload.len())
-            .ok_or(SerializationError::ArithmeticOverflow {
-                context: "output capacity",
-            })?,
-    );
+    let document_len = (HEADER_LEN as u64).checked_add(payload_len).ok_or(
+        SerializationError::ArithmeticOverflow {
+            context: "document length",
+        },
+    )?;
+
+    let mut output = Vec::with_capacity(HEADER_LEN.checked_add(payload.len()).ok_or(
+        SerializationError::ArithmeticOverflow {
+            context: "output capacity",
+        },
+    )?);
 
     output.extend_from_slice(&MAGIC);
     output.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
@@ -741,12 +726,11 @@ pub fn deserialize_with_limits<T: IrDecode>(
 ) -> SerializationResult<T> {
     limits.validate()?;
 
-    let document_size = u64::try_from(bytes.len()).map_err(|_| {
-        SerializationError::LengthOverflow {
+    let document_size =
+        u64::try_from(bytes.len()).map_err(|_| SerializationError::LengthOverflow {
             context: "document size",
             value: bytes.len() as u64,
-        }
-    })?;
+        })?;
 
     if document_size > limits.max_document_bytes {
         return Err(SerializationError::DocumentTooLarge {
@@ -782,11 +766,7 @@ pub fn deserialize_with_limits<T: IrDecode>(
     let ir_minor = decoder.read_u16()?;
     let ir_patch = decoder.read_u16()?;
 
-    let ir_version = IrVersion::new(
-        ir_major,
-        ir_minor,
-        ir_patch,
-    );
+    let ir_version = IrVersion::new(ir_major, ir_minor, ir_patch);
 
     if !ir_version.is_supported_by_current() {
         return Err(SerializationError::UnsupportedIrVersion {
@@ -804,18 +784,17 @@ pub fn deserialize_with_limits<T: IrDecode>(
         });
     }
 
-    let payload_length_usize = usize::try_from(payload_length).map_err(|_| {
-        SerializationError::LengthOverflow {
+    let payload_length_usize =
+        usize::try_from(payload_length).map_err(|_| SerializationError::LengthOverflow {
             context: "payload length",
             value: payload_length,
-        }
-    })?;
-
-    let expected_document_size = HEADER_LEN
-        .checked_add(payload_length_usize)
-        .ok_or(SerializationError::ArithmeticOverflow {
-            context: "expected document size",
         })?;
+
+    let expected_document_size = HEADER_LEN.checked_add(payload_length_usize).ok_or(
+        SerializationError::ArithmeticOverflow {
+            context: "expected document size",
+        },
+    )?;
 
     if expected_document_size > bytes.len() {
         return Err(SerializationError::UnexpectedEnd {
@@ -867,9 +846,7 @@ pub struct Encoder {
 impl Encoder {
     /// Creates an empty payload encoder.
     pub fn new() -> Self {
-        Self {
-            bytes: Vec::new(),
-        }
+        Self { bytes: Vec::new() }
     }
 
     /// Creates an encoder with a caller-supplied capacity.
@@ -956,12 +933,11 @@ impl Encoder {
 
     /// Encodes a byte slice with a u64 length prefix.
     pub fn write_bytes(&mut self, value: &[u8]) -> SerializationResult<()> {
-        let length = u64::try_from(value.len()).map_err(|_| {
-            SerializationError::LengthOverflow {
+        let length =
+            u64::try_from(value.len()).map_err(|_| SerializationError::LengthOverflow {
                 context: "byte field",
                 value: value.len() as u64,
-            }
-        })?;
+            })?;
 
         self.write_u64(length);
         self.bytes.extend_from_slice(value);
@@ -975,10 +951,7 @@ impl Encoder {
     }
 
     /// Encodes an optional value.
-    pub fn write_option<T: IrEncode>(
-        &mut self,
-        value: Option<&T>,
-    ) -> SerializationResult<()> {
+    pub fn write_option<T: IrEncode>(&mut self, value: Option<&T>) -> SerializationResult<()> {
         match value {
             None => {
                 self.write_bool(false);
@@ -995,22 +968,18 @@ impl Encoder {
     /// Encodes a sequence with a u64 element count.
     ///
     /// The sequence order is preserved exactly.
-    pub fn write_sequence<T, I>(
-        &mut self,
-        values: I,
-    ) -> SerializationResult<()>
+    pub fn write_sequence<T, I>(&mut self, values: I) -> SerializationResult<()>
     where
         T: IrEncode,
         I: IntoIterator<Item = T>,
     {
         let values: Vec<T> = values.into_iter().collect();
 
-        let count = u64::try_from(values.len()).map_err(|_| {
-            SerializationError::LengthOverflow {
+        let count =
+            u64::try_from(values.len()).map_err(|_| SerializationError::LengthOverflow {
                 context: "sequence element count",
                 value: values.len() as u64,
-            }
-        })?;
+            })?;
 
         self.write_u64(count);
 
@@ -1022,10 +991,7 @@ impl Encoder {
     }
 
     /// Encodes a sequence from references without requiring ownership.
-    pub fn write_sequence_ref<T, I>(
-        &mut self,
-        values: I,
-    ) -> SerializationResult<()>
+    pub fn write_sequence_ref<T, I>(&mut self, values: I) -> SerializationResult<()>
     where
         T: IrEncode,
         I: IntoIterator<Item = T>,
@@ -1058,10 +1024,7 @@ pub struct Decoder<'a> {
 
 impl<'a> Decoder<'a> {
     /// Creates a decoder over a complete payload.
-    pub fn new(
-        bytes: &'a [u8],
-        limits: DecodeLimits,
-    ) -> Self {
+    pub fn new(bytes: &'a [u8], limits: DecodeLimits) -> Self {
         Self {
             bytes,
             position: 0,
@@ -1157,9 +1120,7 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a fixed-size byte array.
-    pub fn read_fixed<const N: usize>(
-        &mut self,
-    ) -> SerializationResult<[u8; N]> {
+    pub fn read_fixed<const N: usize>(&mut self) -> SerializationResult<[u8; N]> {
         let bytes = self.read_exact(N)?;
 
         let mut output = [0u8; N];
@@ -1169,15 +1130,13 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads an exact byte slice.
-    pub fn read_exact(
-        &mut self,
-        length: usize,
-    ) -> SerializationResult<&'a [u8]> {
-        let end = self.position.checked_add(length).ok_or(
-            SerializationError::ArithmeticOverflow {
-                context: "decoder position",
-            },
-        )?;
+    pub fn read_exact(&mut self, length: usize) -> SerializationResult<&'a [u8]> {
+        let end =
+            self.position
+                .checked_add(length)
+                .ok_or(SerializationError::ArithmeticOverflow {
+                    context: "decoder position",
+                })?;
 
         if end > self.bytes.len() {
             return Err(SerializationError::UnexpectedEnd {
@@ -1193,10 +1152,7 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a u64 length and checks it against the field policy.
-    pub fn read_length(
-        &mut self,
-        context: &'static str,
-    ) -> SerializationResult<u64> {
+    pub fn read_length(&mut self, context: &'static str) -> SerializationResult<u64> {
         let length = self.read_u64()?;
 
         if length > self.limits.max_field_bytes {
@@ -1216,19 +1172,14 @@ impl<'a> Decoder<'a> {
         length: u64,
         context: &'static str,
     ) -> SerializationResult<usize> {
-        usize::try_from(length).map_err(|_| {
-            SerializationError::LengthOverflow {
-                context,
-                value: length,
-            }
+        usize::try_from(length).map_err(|_| SerializationError::LengthOverflow {
+            context,
+            value: length,
         })
     }
 
     /// Reads a length-prefixed byte field.
-    pub fn read_bytes(
-        &mut self,
-        context: &'static str,
-    ) -> SerializationResult<Vec<u8>> {
+    pub fn read_bytes(&mut self, context: &'static str) -> SerializationResult<Vec<u8>> {
         let length = self.read_length(context)?;
 
         let length = self.length_to_usize(length, context)?;
@@ -1237,20 +1188,14 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a UTF-8 string.
-    pub fn read_string(
-        &mut self,
-        context: &'static str,
-    ) -> SerializationResult<String> {
+    pub fn read_string(&mut self, context: &'static str) -> SerializationResult<String> {
         let bytes = self.read_bytes(context)?;
 
-        String::from_utf8(bytes)
-            .map_err(|_| SerializationError::InvalidUtf8)
+        String::from_utf8(bytes).map_err(|_| SerializationError::InvalidUtf8)
     }
 
     /// Reads an optional value.
-    pub fn read_option<T: IrDecode>(
-        &mut self,
-    ) -> SerializationResult<Option<T>> {
+    pub fn read_option<T: IrDecode>(&mut self) -> SerializationResult<Option<T>> {
         if self.read_bool()? {
             Ok(Some(T::decode(self)?))
         } else {
@@ -1259,10 +1204,7 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a collection count and checks it against the active policy.
-    pub fn read_collection_count(
-        &mut self,
-        context: &'static str,
-    ) -> SerializationResult<usize> {
+    pub fn read_collection_count(&mut self, context: &'static str) -> SerializationResult<usize> {
         let count = self.read_u64()?;
 
         if count > self.limits.max_collection_elements {
@@ -1280,10 +1222,7 @@ impl<'a> Decoder<'a> {
     ///
     /// Allocation occurs only after the count has passed the policy and host
     /// conversion checks.
-    pub fn read_vec<T: IrDecode>(
-        &mut self,
-        context: &'static str,
-    ) -> SerializationResult<Vec<T>> {
+    pub fn read_vec<T: IrDecode>(&mut self, context: &'static str) -> SerializationResult<Vec<T>> {
         let count = self.read_collection_count(context)?;
 
         let mut values = Vec::with_capacity(count);
@@ -1299,11 +1238,12 @@ impl<'a> Decoder<'a> {
     ///
     /// The returned guard restores the previous depth when dropped.
     pub fn enter_scope(&mut self) -> SerializationResult<DecodeScope<'_>> {
-        let requested = self.depth.checked_add(1).ok_or(
-            SerializationError::ArithmeticOverflow {
-                context: "decoder nesting depth",
-            },
-        )?;
+        let requested =
+            self.depth
+                .checked_add(1)
+                .ok_or(SerializationError::ArithmeticOverflow {
+                    context: "decoder nesting depth",
+                })?;
 
         if requested > self.limits.max_nesting_depth {
             return Err(SerializationError::NestingLimitExceeded {
@@ -1620,11 +1560,11 @@ where
     for value in values {
         value.encode(encoder)?;
 
-        actual = actual.checked_add(1).ok_or(
-            SerializationError::ArithmeticOverflow {
+        actual = actual
+            .checked_add(1)
+            .ok_or(SerializationError::ArithmeticOverflow {
                 context: "sequence element count",
-            },
-        )?;
+            })?;
     }
 
     if actual != count {
@@ -1653,11 +1593,11 @@ where
     for value in values {
         value.encode(encoder)?;
 
-        actual = actual.checked_add(1).ok_or(
-            SerializationError::ArithmeticOverflow {
+        actual = actual
+            .checked_add(1)
+            .ok_or(SerializationError::ArithmeticOverflow {
                 context: "sequence element count",
-            },
-        )?;
+            })?;
     }
 
     if actual != count {
@@ -1685,10 +1625,7 @@ mod tests {
     }
 
     impl IrEncode for TestObject {
-        fn encode(
-            &self,
-            encoder: &mut Encoder,
-        ) -> SerializationResult<()> {
+        fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
             self.id.encode(encoder)?;
             self.enabled.encode(encoder)?;
             self.name.encode(encoder)?;
@@ -1698,9 +1635,7 @@ mod tests {
     }
 
     impl IrDecode for TestObject {
-        fn decode(
-            decoder: &mut Decoder<'_>,
-        ) -> SerializationResult<Self> {
+        fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
             Ok(Self {
                 id: QubitId::decode(decoder)?,
                 enabled: bool::decode(decoder)?,
@@ -1719,8 +1654,7 @@ mod tests {
 
         let bytes = serialize(&original).expect("serialization must succeed");
 
-        let decoded: TestObject =
-            deserialize(&bytes).expect("deserialization must succeed");
+        let decoded: TestObject = deserialize(&bytes).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -1753,11 +1687,9 @@ mod tests {
             name: String::from("a"),
         };
 
-        let first_bytes =
-            serialize(&first).expect("first serialization");
+        let first_bytes = serialize(&first).expect("first serialization");
 
-        let second_bytes =
-            serialize(&second).expect("second serialization");
+        let second_bytes = serialize(&second).expect("second serialization");
 
         assert_ne!(first_bytes, second_bytes);
     }
@@ -1770,13 +1702,11 @@ mod tests {
             name: String::from("x"),
         };
 
-        let mut bytes =
-            serialize(&original).expect("serialization");
+        let mut bytes = serialize(&original).expect("serialization");
 
         bytes[0] ^= 0xff;
 
-        let result: SerializationResult<TestObject> =
-            deserialize(&bytes);
+        let result: SerializationResult<TestObject> = deserialize(&bytes);
 
         assert!(matches!(
             result,
@@ -1792,13 +1722,11 @@ mod tests {
             name: String::from("x"),
         };
 
-        let mut bytes =
-            serialize(&original).expect("serialization");
+        let mut bytes = serialize(&original).expect("serialization");
 
         bytes.pop();
 
-        let result: SerializationResult<TestObject> =
-            deserialize(&bytes);
+        let result: SerializationResult<TestObject> = deserialize(&bytes);
 
         assert!(matches!(
             result,
@@ -1814,13 +1742,11 @@ mod tests {
             name: String::from("x"),
         };
 
-        let mut bytes =
-            serialize(&original).expect("serialization");
+        let mut bytes = serialize(&original).expect("serialization");
 
         bytes.push(0);
 
-        let result: SerializationResult<TestObject> =
-            deserialize(&bytes);
+        let result: SerializationResult<TestObject> = deserialize(&bytes);
 
         assert!(matches!(
             result,
@@ -1836,14 +1762,12 @@ mod tests {
             name: String::from("x"),
         };
 
-        let mut bytes =
-            serialize(&original).expect("serialization");
+        let mut bytes = serialize(&original).expect("serialization");
 
         let last = bytes.len() - 1;
         bytes[last] ^= 1;
 
-        let result: SerializationResult<TestObject> =
-            deserialize(&bytes);
+        let result: SerializationResult<TestObject> = deserialize(&bytes);
 
         assert!(matches!(
             result,
@@ -1853,8 +1777,7 @@ mod tests {
 
     #[test]
     fn invalid_boolean_is_rejected() {
-        let mut decoder =
-            Decoder::new(&[2], DecodeLimits::default());
+        let mut decoder = Decoder::new(&[2], DecodeLimits::default());
 
         let result = decoder.read_bool();
 
@@ -1868,21 +1791,15 @@ mod tests {
     fn invalid_utf8_is_rejected() {
         let mut encoder = Encoder::new();
 
-        encoder
-            .write_bytes(&[0xff])
-            .expect("encoding must succeed");
+        encoder.write_bytes(&[0xff]).expect("encoding must succeed");
 
         let bytes = encoder.into_bytes();
 
-        let mut decoder =
-            Decoder::new(&bytes, DecodeLimits::default());
+        let mut decoder = Decoder::new(&bytes, DecodeLimits::default());
 
         let result = decoder.read_string("test");
 
-        assert!(matches!(
-            result,
-            Err(SerializationError::InvalidUtf8)
-        ));
+        assert!(matches!(result, Err(SerializationError::InvalidUtf8)));
     }
 
     #[test]
@@ -1893,16 +1810,9 @@ mod tests {
 
         let bytes = encoder.into_bytes();
 
-        let limits = DecodeLimits::new(
-            1024,
-            1024,
-            1024,
-            5,
-            16,
-        );
+        let limits = DecodeLimits::new(1024, 1024, 1024, 5, 16);
 
-        let mut decoder =
-            Decoder::new(&bytes, limits);
+        let mut decoder = Decoder::new(&bytes, limits);
 
         let result = decoder.read_collection_count("test");
 
@@ -1924,16 +1834,9 @@ mod tests {
 
         let bytes = encoder.into_bytes();
 
-        let limits = DecodeLimits::new(
-            1024,
-            1024,
-            10,
-            100,
-            16,
-        );
+        let limits = DecodeLimits::new(1024, 1024, 10, 100, 16);
 
-        let mut decoder =
-            Decoder::new(&bytes, limits);
+        let mut decoder = Decoder::new(&bytes, limits);
 
         let result = decoder.read_bytes("test");
 
@@ -1951,11 +1854,9 @@ mod tests {
     fn qubit_identity_round_trips() {
         let qubit = QubitId::new(u64::MAX);
 
-        let bytes =
-            serialize(&qubit).expect("serialization");
+        let bytes = serialize(&qubit).expect("serialization");
 
-        let decoded: QubitId =
-            deserialize(&bytes).expect("deserialization");
+        let decoded: QubitId = deserialize(&bytes).expect("deserialization");
 
         assert_eq!(decoded, qubit);
         assert_eq!(decoded.value(), u64::MAX);
@@ -1965,11 +1866,9 @@ mod tests {
     fn physical_qubit_identity_round_trips() {
         let qubit = PhysicalQubitId::new(u64::MAX);
 
-        let bytes =
-            serialize(&qubit).expect("serialization");
+        let bytes = serialize(&qubit).expect("serialization");
 
-        let decoded: PhysicalQubitId =
-            deserialize(&bytes).expect("deserialization");
+        let decoded: PhysicalQubitId = deserialize(&bytes).expect("deserialization");
 
         assert_eq!(decoded, qubit);
         assert_eq!(decoded.value(), u64::MAX);
@@ -1981,18 +1880,13 @@ mod tests {
 
         let mut encoder = Encoder::new();
 
-        version
-            .encode(&mut encoder)
-            .expect("version encoding");
+        version.encode(&mut encoder).expect("version encoding");
 
         let bytes = encoder.into_bytes();
 
-        let mut decoder =
-            Decoder::new(&bytes, DecodeLimits::default());
+        let mut decoder = Decoder::new(&bytes, DecodeLimits::default());
 
-        let decoded =
-            IrVersion::decode(&mut decoder)
-                .expect("version decoding");
+        let decoded = IrVersion::decode(&mut decoder).expect("version decoding");
 
         assert_eq!(decoded, version);
     }
@@ -2001,10 +1895,7 @@ mod tests {
     fn checksum_is_deterministic() {
         let bytes = b"zamani quantum ir";
 
-        assert_eq!(
-            crc32(bytes),
-            crc32(bytes)
-        );
+        assert_eq!(crc32(bytes), crc32(bytes));
     }
 
     #[test]
@@ -2017,19 +1908,11 @@ mod tests {
 
     #[test]
     fn unbounded_policy_is_valid() {
-        assert!(
-            DecodeLimits::unbounded()
-                .validate()
-                .is_ok()
-        );
+        assert!(DecodeLimits::unbounded().validate().is_ok());
     }
 
     #[test]
     fn conservative_policy_is_valid() {
-        assert!(
-            DecodeLimits::conservative()
-                .validate()
-                .is_ok()
-        );
+        assert!(DecodeLimits::conservative().validate().is_ok());
     }
 }

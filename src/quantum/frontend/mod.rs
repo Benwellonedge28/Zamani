@@ -544,15 +544,19 @@ pub mod core {
 // =============================================================================
 
 /// Format identity, version, compatibility, and capability contracts.
+#[cfg(feature = "full")]
 pub mod format;
 
 /// Format-independent import contract and importer registry.
+#[cfg(feature = "full")]
 pub mod importer;
 
 /// Format-independent export contract and exporter registry.
+#[cfg(feature = "full")]
 pub mod exporter;
 
 /// Controlled lowering contract from external representations to Quantum IR.
+#[cfg(feature = "full")]
 pub mod lowering;
 
 // =============================================================================
@@ -576,41 +580,43 @@ pub mod formats {
 //
 // Preserve the existing public exporter names. In particular, do not introduce
 // an alternate `ExportConfig`/`FormatExporter` API merely for naming symmetry.
+#[cfg(feature = "full")]
 pub use exporter::{
     validate_export_request, validate_exported_artifact, ExportOptions, ExportVersionPolicy,
     ExportedArtifact, QuantumExporter, DEFAULT_MAX_OUTPUT_BYTES,
 };
 
 // Format contract.
+#[cfg(feature = "full")]
 pub use format::{
     FormatCapabilities, FormatCapability, FormatError, FormatId, FormatResult, FormatVersion,
     FrontendFormat,
 };
 
 // Import contract.
+#[cfg(feature = "full")]
 pub use importer::{
     BoxedImporter, FormatImporter, ImportConfig, ImportInput, ImportOutput, ImportResult,
     ImportSelection, ImporterRegistry,
 };
 
 // Lowering contract.
+#[cfg(feature = "full")]
 pub use lowering::{
-    LoweredGateResult, LoweringConfig, LoweringContext, LoweringOperation, LoweringResult,
-    LoweringSource,
+    LoweringConfig, LoweringContext, LoweringOperation, LoweringResult, LoweringSource,
 };
 
 // =============================================================================
 // Stable core API
 // =============================================================================
 
-pub use core::diagnostics::{
-    Diagnostic, DiagnosticBag, DiagnosticHelp, DiagnosticLabel, DiagnosticNote, DiagnosticSeverity,
-};
+pub use core::diagnostics::{Diagnostic, DiagnosticBag, DiagnosticLabel, DiagnosticSeverity};
 
 pub use core::errors::{FrontendError, FrontendErrorKind, FrontendResult};
 
 pub use core::limits::FrontendLimits;
 
+#[cfg(feature = "full")]
 pub use core::source::{LineColumn, SourceFile, SourceId, SourceMap, SourcePosition, SourceSpan};
 
 // =============================================================================
@@ -623,6 +629,7 @@ pub use core::source::{LineColumn, SourceFile, SourceId, SourceMap, SourcePositi
 // This also guarantees that a consumer does not need to know that the
 // implementation lives under `formats/openqasm`.
 
+#[cfg(feature = "full")]
 pub use formats::openqasm::{
     OpenQasmExporter, OpenQasmImporter, ValidationConfig, OPENQASM_3_0, OPENQASM_3_1,
     OPENQASM_FORMAT_ID, OPENQASM_MEDIA_TYPE, STANDARD_LIBRARY_INCLUDE,
@@ -637,6 +644,7 @@ pub use formats::openqasm::{
 /// The prelude intentionally contains contracts and stable format facades,
 /// rather than lexer/parser/AST implementation types.
 pub mod prelude {
+    #[cfg(feature = "full")]
     pub use super::{
         // Export.
         validate_export_request,
@@ -646,7 +654,6 @@ pub mod prelude {
         // Diagnostics.
         Diagnostic,
         DiagnosticBag,
-        DiagnosticHelp,
         DiagnosticLabel,
         DiagnosticNote,
         DiagnosticSeverity,
@@ -714,7 +721,7 @@ pub mod prelude {
 // Public API smoke tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -102,7 +102,10 @@ impl SourceOffset {
     }
 
     /// Converts a platform-sized byte offset into the compact frontend type.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceSpanError`] in these cases: a platform-sized offset cannot fit into the frontend's 32-bit offset.
     pub fn try_from_usize(value: usize) -> Result<Self, SourceSpanError> {
         u32::try_from(value)
             .map(Self)
@@ -287,6 +290,10 @@ pub struct SourceSpan {
 
 impl SourceSpan {
     /// Creates a span after checking its ordering invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceSpanError`] in these cases: start is greater than end.
     pub const fn new(
         source_id: SourceId,
         start: SourceOffset,
@@ -304,6 +311,10 @@ impl SourceSpan {
     }
 
     /// Creates a span from platform-sized byte offsets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceSpanError`] when `try_from_usize` fails.
     pub fn from_usize(
         source_id: SourceId,
         start: usize,
@@ -337,7 +348,7 @@ impl SourceSpan {
 
     /// Returns this span as a platform-sized range.
     #[must_use]
-    pub fn as_range_usize(self) -> Range<usize> {
+    pub const fn as_range_usize(self) -> Range<usize> {
         self.start.as_usize()..self.end.as_usize()
     }
 
@@ -380,15 +391,19 @@ impl SourceSpan {
     /// Returns whether `other` is fully contained by this span.
     #[must_use]
     pub const fn contains_span(self, other: Self) -> bool {
-        self.source_id == other.source_id
+        self.source_id.as_raw() == other.source_id.as_raw()
             && other.start.as_raw() >= self.start.as_raw()
             && other.end.as_raw() <= self.end.as_raw()
     }
 
     /// Returns whether two non-empty spans overlap.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     pub const fn overlaps(self, other: Self) -> bool {
-        self.source_id == other.source_id
+        self.source_id.as_raw() == other.source_id.as_raw()
             && self.start.as_raw() < other.end.as_raw()
             && other.start.as_raw() < self.end.as_raw()
     }
@@ -398,7 +413,7 @@ impl SourceSpan {
     /// The operation requires the spans to belong to the same source.
     #[must_use]
     pub const fn union(self, other: Self) -> Option<Self> {
-        if self.source_id != other.source_id {
+        if self.source_id.as_raw() != other.source_id.as_raw() {
             return None;
         }
 
@@ -546,6 +561,10 @@ pub struct SourceFile {
 
 impl SourceFile {
     /// Constructs a source file and validates the compact coordinate limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceFileError`] in these cases: source bytes cannot be represented by the compact 32-bit offset model; or when `build_line_index` fails.
     pub fn new(
         id: SourceId,
         name: impl Into<Arc<str>>,
@@ -588,6 +607,10 @@ impl SourceFile {
 
     /// Returns the source length in bytes.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn len_bytes(&self) -> u32 {
         // Construction guarantees that this conversion cannot truncate.
         self.text.len() as u32
@@ -606,6 +629,10 @@ impl SourceFile {
     ///
     /// A source ending in a line terminator has a final empty logical line.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn line_count(&self) -> u32 {
         self.line_starts.len() as u32
     }
@@ -798,13 +825,13 @@ impl SourceMap {
 
     /// Returns the number of registered sources.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.files.len()
     }
 
     /// Returns whether no sources are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.files.is_empty()
     }
 
@@ -813,6 +840,10 @@ impl SourceMap {
     /// IDs are assigned monotonically and are never reused while the map
     /// remains alive. Identical source text may be registered more than once;
     /// such registrations intentionally receive different IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceFileError`] in these cases: a source line-start index would exceed the supported representation.
     pub fn add(
         &mut self,
         name: impl Into<Arc<str>>,
@@ -835,6 +866,10 @@ impl SourceMap {
     }
 
     /// Returns a source or a structured lookup error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLookupError`] in these cases: the requested source does not exist.
     pub fn require(&self, id: SourceId) -> Result<&SourceFile, SourceLookupError> {
         self.get(id).ok_or(SourceLookupError::UnknownSource(id))
     }
@@ -901,15 +936,11 @@ fn build_line_index(text: &str) -> Result<Vec<u32>, SourceFileError> {
     while index < bytes.len() {
         let next =
             match bytes[index] {
-                b'\n' => index
-                    .checked_add(1)
-                    .ok_or(SourceFileError::SourceTooLarge)?,
-
                 b'\r' if index + 1 < bytes.len() && bytes[index + 1] == b'\n' => index
                     .checked_add(2)
                     .ok_or(SourceFileError::SourceTooLarge)?,
 
-                b'\r' => index
+                b'\n' | b'\r' => index
                     .checked_add(1)
                     .ok_or(SourceFileError::SourceTooLarge)?,
 
@@ -1213,7 +1244,10 @@ mod tests {
 
         assert!(map.get(id).is_none());
 
-        assert_eq!(map.require(id), Err(SourceLookupError::UnknownSource(id)));
+        assert_eq!(
+            map.require(id).err(),
+            Some(SourceLookupError::UnknownSource(id))
+        );
     }
 
     #[test]

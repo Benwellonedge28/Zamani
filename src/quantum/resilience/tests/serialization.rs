@@ -8,80 +8,94 @@
 //!
 //! This test module verifies the contracts shared by:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! and, indirectly:
 //!
-//!     quantum::resilience::serialization::schema
-//!     quantum::resilience::serialization::encode
-//!     quantum::resilience::serialization::decode
-//!     quantum::resilience::serialization::version
+//! ```text
+//! quantum::resilience::serialization::schema
+//! quantum::resilience::serialization::encode
+//! quantum::resilience::serialization::decode
+//! quantum::resilience::serialization::version
+//! ```
 //!
 //! Design goals:
 //!
-//!     - deterministic serialization;
-//!     - deterministic deserialization;
-//!     - schema identity preservation;
-//!     - schema-version preservation;
-//!     - document-kind preservation;
-//!     - round-trip correctness;
-//!     - payload preservation;
-//!     - streaming writer/reader compatibility;
-//!     - bounded decoding behavior;
-//!     - truncation detection;
-//!     - trailing-data detection;
-//!     - malformed-input rejection;
-//!     - incompatible-version rejection;
-//!     - empty-payload handling;
-//!     - large dynamically generated collections;
-//!     - sparse quantum identifiers;
-//!     - canonical QubitId ownership;
-//!     - no fixed machine-size assumptions;
-//!     - no backend/provider assumptions;
-//!     - no unsafe code;
-//!     - deterministic replay.
+//! ```text
+//! - deterministic serialization;
+//! - deterministic deserialization;
+//! - schema identity preservation;
+//! - schema-version preservation;
+//! - document-kind preservation;
+//! - round-trip correctness;
+//! - payload preservation;
+//! - streaming writer/reader compatibility;
+//! - bounded decoding behavior;
+//! - truncation detection;
+//! - trailing-data detection;
+//! - malformed-input rejection;
+//! - incompatible-version rejection;
+//! - empty-payload handling;
+//! - large dynamically generated collections;
+//! - sparse quantum identifiers;
+//! - canonical QubitId ownership;
+//! - no fixed machine-size assumptions;
+//! - no backend/provider assumptions;
+//! - no unsafe code;
+//! - deterministic replay.
+//! ```
 //!
 //! Important architectural rule:
 //!
-//!     These tests test serialization.
+//! ```text
+//! These tests test serialization.
 //!
-//!     They do NOT:
+//! They do NOT:
 //!
-//!         - execute quantum programs;
-//!         - access hardware;
-//!         - select a backend;
-//!         - perform recovery;
-//!         - perform QEC;
-//!         - perform routing;
-//!         - perform scheduling;
-//!         - perform optimization;
-//!         - redefine quantum identifiers.
+//!     - execute quantum programs;
+//!     - access hardware;
+//!     - select a backend;
+//!     - perform recovery;
+//!     - perform QEC;
+//!     - perform routing;
+//!     - perform scheduling;
+//!     - perform optimization;
+//!     - redefine quantum identifiers.
+//! ```
 //!
 //! Canonical quantum identity remains owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! The tests intentionally use `QubitId` from that module where quantum
 //! identity needs to be exercised.
 //!
 //! Scalability:
 //!
-//!     No production test assumes a maximum qubit count.
+//! ```text
+//! No production test assumes a maximum qubit count.
 //!
-//!     Generated collection sizes are derived from the test itself and are
-//!     used only to exercise behavior. They are not architecture limits.
+//! Generated collection sizes are derived from the test itself and are
+//! used only to exercise behavior. They are not architecture limits.
 //!
-//!     Boundary tests also exercise sparse identifiers, including the largest
-//!     representable `usize` value where the canonical QubitId contract permits
-//!     it.
+//! Boundary tests also exercise sparse identifiers, including the largest
+//! representable `usize` value where the canonical QubitId contract permits
+//! it.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -1070,7 +1084,7 @@ fn zero_is_a_valid_qubit_identifier_when_supported_by_canonical_ir() {
 }
 
 #[test]
-fn_max_usize_qubit_identifier_is_not_replaced_by_fixed_width_test_assumption() {
+fn max_usize_qubit_identifier_is_not_replaced_by_fixed_width_test_assumption() {
     let qubit = QubitId::new(usize::MAX);
 
     assert_eq!(qubit, QubitId::new(usize::MAX));

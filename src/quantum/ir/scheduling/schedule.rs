@@ -10,7 +10,9 @@
 //!
 //! A schedule answers:
 //!
-//!     WHEN
+//! ```text
+//! WHEN
+//! ```
 //!
 //! semantic IR operations are intended to occur, and which abstract resources
 //! they occupy during that interval.
@@ -93,7 +95,9 @@
 //!
 //! "Infinity" in the architectural requirement means:
 //!
-//!     no semantic fixed upper bound
+//! ```text
+//! no semantic fixed upper bound
+//! ```
 //!
 //! rather than an impossible promise that a finite machine or finite address
 //! space can contain infinitely many objects.
@@ -160,11 +164,15 @@
 //!
 //! Therefore moving an operation from:
 //!
-//!     [0, 10)
+//! ```text
+//! [0, 10)
+//! ```
 //!
 //! to:
 //!
-//!     [100, 110)
+//! ```text
+//! [100, 110)
+//! ```
 //!
 //! does not change its `OperationId`.
 //!
@@ -172,7 +180,9 @@
 //!
 //! Logical and physical qubit identities are imported from:
 //!
-//!     quantum::ir::qubit
+//! ```text
+//! quantum::ir::qubit
+//! ```
 //!
 //! They are never recreated here.
 //!
@@ -215,7 +225,9 @@
 //!
 //! It consumes the canonical timing model from:
 //!
-//!     quantum::ir::timing
+//! ```text
+//! quantum::ir::timing
+//! ```
 //!
 //! In particular:
 //!
@@ -231,16 +243,22 @@
 //!
 //! Two entries conflict when:
 //!
-//!     resource(A) == resource(B)
+//! ```text
+//! resource(A) == resource(B)
+//! ```
 //!
 //! and:
 //!
-//!     interval(A).overlaps(interval(B))
+//! ```text
+//! interval(A).overlaps(interval(B))
+//! ```
 //!
 //! Under half-open interval semantics:
 //!
-//!     [0, 10)
-//!     [10, 20)
+//! ```text
+//! [0, 10)
+//! [10, 20)
+//! ```
 //!
 //! do not conflict.
 //!
@@ -373,11 +391,7 @@ use std::fmt;
 
 use super::super::identity::{IrVersion, OperationId, ScheduleId};
 use super::super::qubit::{PhysicalQubitId, QubitId};
-use super::super::timing::{
-    Duration,
-    TimeInterval,
-    TimePoint,
-};
+use super::super::timing::{Duration, TimeInterval, TimePoint};
 
 // =============================================================================
 // Public result type
@@ -450,10 +464,7 @@ impl ScheduleResource {
     /// Returns whether the resource is a qubit resource.
     #[must_use]
     pub const fn is_qubit(self) -> bool {
-        matches!(
-            self,
-            Self::LogicalQubit(_) | Self::PhysicalQubit(_)
-        )
+        matches!(self, Self::LogicalQubit(_) | Self::PhysicalQubit(_))
     }
 }
 
@@ -538,10 +549,7 @@ impl ScheduledOperation {
     }
 
     /// Creates a zero-duration scheduled operation.
-    pub fn at(
-        operation_id: OperationId,
-        point: TimePoint,
-    ) -> ScheduleResult<Self> {
+    pub fn at(operation_id: OperationId, point: TimePoint) -> ScheduleResult<Self> {
         let interval = TimeInterval::at(point);
 
         Self::new(operation_id, interval, std::iter::empty())
@@ -782,10 +790,7 @@ impl Schedule {
     ///
     /// It is never a semantic limit.
     #[must_use]
-    pub fn with_capacity(
-        id: ScheduleId,
-        capacity: usize,
-    ) -> Self {
+    pub fn with_capacity(id: ScheduleId, capacity: usize) -> Self {
         Self {
             id,
             ir_version: IrVersion::CURRENT,
@@ -836,10 +841,7 @@ impl Schedule {
     /// Sets an explicit schedule span.
     ///
     /// The span must contain every existing entry.
-    pub fn set_declared_span(
-        &mut self,
-        span: TimeInterval,
-    ) -> ScheduleResult<()> {
+    pub fn set_declared_span(&mut self, span: TimeInterval) -> ScheduleResult<()> {
         if let Some(first) = self.entries.first() {
             if span.start() > first.start() {
                 return Err(ScheduleError::SpanDoesNotContainEntry {
@@ -907,18 +909,12 @@ impl Schedule {
     ///
     /// Use [`Schedule::insert_checked`] when resource conflicts must be
     /// rejected during insertion.
-    pub fn insert(
-        &mut self,
-        operation: ScheduledOperation,
-    ) -> ScheduleResult<()> {
+    pub fn insert(&mut self, operation: ScheduledOperation) -> ScheduleResult<()> {
         self.insert_internal(operation, false)
     }
 
     /// Adds a scheduled operation and rejects overlapping resource use.
-    pub fn insert_checked(
-        &mut self,
-        operation: ScheduledOperation,
-    ) -> ScheduleResult<()> {
+    pub fn insert_checked(&mut self, operation: ScheduledOperation) -> ScheduleResult<()> {
         self.insert_internal(operation, true)
     }
 
@@ -940,9 +936,7 @@ impl Schedule {
         }
 
         if let Some(span) = self.declared_span {
-            if operation.start() < span.start()
-                || operation.end() > span.end()
-            {
+            if operation.start() < span.start() || operation.end() > span.end() {
                 return Err(ScheduleError::SpanDoesNotContainEntry {
                     start: operation.start(),
                     end: operation.end(),
@@ -960,23 +954,13 @@ impl Schedule {
     /// Adds a synchronization marker.
     ///
     /// Synchronization IDs must be unique within the schedule.
-    pub fn insert_synchronization(
-        &mut self,
-        point: SynchronizationPoint,
-    ) -> ScheduleResult<()> {
-        if self
-            .synchronization_index
-            .contains_key(&point.id())
-        {
-            return Err(ScheduleError::DuplicateSynchronization {
-                id: point.id(),
-            });
+    pub fn insert_synchronization(&mut self, point: SynchronizationPoint) -> ScheduleResult<()> {
+        if self.synchronization_index.contains_key(&point.id()) {
+            return Err(ScheduleError::DuplicateSynchronization { id: point.id() });
         }
 
         if let Some(span) = self.declared_span {
-            if point.time() < span.start()
-                || point.time() > span.end()
-            {
+            if point.time() < span.start() || point.time() > span.end() {
                 return Err(ScheduleError::SpanDoesNotContainEntry {
                     start: point.time(),
                     end: point.time(),
@@ -993,10 +977,7 @@ impl Schedule {
 
     /// Returns a scheduled operation by semantic operation identity.
     #[must_use]
-    pub fn operation(
-        &self,
-        id: OperationId,
-    ) -> Option<&ScheduledOperation> {
+    pub fn operation(&self, id: OperationId) -> Option<&ScheduledOperation> {
         self.operation_index
             .get(&id)
             .and_then(|index| self.entries.get(*index))
@@ -1008,10 +989,7 @@ impl Schedule {
 
     /// Returns the schedule entry associated with an operation.
     #[must_use]
-    pub fn entry_for_operation(
-        &self,
-        id: OperationId,
-    ) -> Option<&ScheduleEntry> {
+    pub fn entry_for_operation(&self, id: OperationId) -> Option<&ScheduleEntry> {
         self.operation_index
             .get(&id)
             .and_then(|index| self.entries.get(*index))
@@ -1022,10 +1000,7 @@ impl Schedule {
     /// The returned indexes refer to the schedule's canonical `entries()`
     /// ordering.
     #[must_use]
-    pub fn entries_using_resource(
-        &self,
-        resource: ScheduleResource,
-    ) -> &[usize] {
+    pub fn entries_using_resource(&self, resource: ScheduleResource) -> &[usize] {
         match self.resource_index.get(&resource) {
             Some(indexes) => indexes.as_slice(),
             None => &[],
@@ -1034,13 +1009,8 @@ impl Schedule {
 
     /// Returns the number of entries occupying a resource.
     #[must_use]
-    pub fn resource_use_count(
-        &self,
-        resource: ScheduleResource,
-    ) -> usize {
-        self.resource_index
-            .get(&resource)
-            .map_or(0, Vec::len)
+    pub fn resource_use_count(&self, resource: ScheduleResource) -> usize {
+        self.resource_index.get(&resource).map_or(0, Vec::len)
     }
 
     /// Returns all resources referenced by this schedule in deterministic order.
@@ -1073,15 +1043,11 @@ impl Schedule {
     /// The operation set is represented by an iterator of canonical
     /// `OperationId` values, allowing callers to avoid materializing another
     /// operation representation here.
-    pub fn validate_against_operations<I>(
-        &self,
-        operation_ids: I,
-    ) -> ScheduleResult<()>
+    pub fn validate_against_operations<I>(&self, operation_ids: I) -> ScheduleResult<()>
     where
         I: IntoIterator<Item = OperationId>,
     {
-        let known: BTreeSet<OperationId> =
-            operation_ids.into_iter().collect();
+        let known: BTreeSet<OperationId> = operation_ids.into_iter().collect();
 
         self.validate_internal(Some(&known), false)
     }
@@ -1094,8 +1060,7 @@ impl Schedule {
     where
         I: IntoIterator<Item = OperationId>,
     {
-        let known: BTreeSet<OperationId> =
-            operation_ids.into_iter().collect();
+        let known: BTreeSet<OperationId> = operation_ids.into_iter().collect();
 
         self.validate_internal(Some(&known), true)
     }
@@ -1123,32 +1088,24 @@ impl Schedule {
 
                     if let Some(known) = known_operations {
                         if !known.contains(&operation.operation_id()) {
-                            return Err(
-                                ScheduleError::UnknownOperation {
-                                    operation: operation.operation_id(),
-                                },
-                            );
+                            return Err(ScheduleError::UnknownOperation {
+                                operation: operation.operation_id(),
+                            });
                         }
                     }
 
                     for pair in operation.resources().windows(2) {
                         if pair[0] >= pair[1] {
-                            return Err(
-                                ScheduleError::NonCanonicalResources {
-                                    operation: operation.operation_id(),
-                                },
-                            );
+                            return Err(ScheduleError::NonCanonicalResources {
+                                operation: operation.operation_id(),
+                            });
                         }
                     }
                 }
 
                 ScheduleEntry::Synchronization(point) => {
                     if !synchronization_ids.insert(point.id()) {
-                        return Err(
-                            ScheduleError::DuplicateSynchronization {
-                                id: point.id(),
-                            },
-                        );
+                        return Err(ScheduleError::DuplicateSynchronization { id: point.id() });
                     }
                 }
             }
@@ -1156,9 +1113,7 @@ impl Schedule {
 
         if let Some(span) = self.declared_span {
             for entry in &self.entries {
-                if entry.start() < span.start()
-                    || entry.end() > span.end()
-                {
+                if entry.start() < span.start() || entry.end() > span.end() {
                     return Err(ScheduleError::SpanDoesNotContainEntry {
                         start: entry.start(),
                         end: entry.end(),
@@ -1226,9 +1181,7 @@ impl Schedule {
         conflicts
     }
 
-    fn validate_no_resource_conflicts(
-        &self,
-    ) -> ScheduleResult<()> {
+    fn validate_no_resource_conflicts(&self) -> ScheduleResult<()> {
         if let Some(conflict) = self.conflicts().into_iter().next() {
             return Err(ScheduleError::ResourceConflict {
                 first: conflict.first,
@@ -1240,10 +1193,7 @@ impl Schedule {
         Ok(())
     }
 
-    fn check_operation_conflicts(
-        &self,
-        operation: &ScheduledOperation,
-    ) -> ScheduleResult<()> {
+    fn check_operation_conflicts(&self, operation: &ScheduledOperation) -> ScheduleResult<()> {
         for resource in operation.resources() {
             let indexes = match self.resource_index.get(resource) {
                 Some(indexes) => indexes,
@@ -1287,10 +1237,7 @@ impl Schedule {
     /// Removes an operation by identity.
     ///
     /// Returns `true` if an operation was removed.
-    pub fn remove_operation(
-        &mut self,
-        operation_id: OperationId,
-    ) -> bool {
+    pub fn remove_operation(&mut self, operation_id: OperationId) -> bool {
         let original_len = self.entries.len();
 
         self.entries.retain(|entry| {
@@ -1353,8 +1300,7 @@ impl Schedule {
         for (index, entry) in self.entries.iter().enumerate() {
             match entry {
                 ScheduleEntry::Operation(operation) => {
-                    self.operation_index
-                        .insert(operation.operation_id(), index);
+                    self.operation_index.insert(operation.operation_id(), index);
 
                     for resource in operation.resources() {
                         self.resource_index
@@ -1365,8 +1311,7 @@ impl Schedule {
                 }
 
                 ScheduleEntry::Synchronization(point) => {
-                    self.synchronization_index
-                        .insert(point.id(), index);
+                    self.synchronization_index.insert(point.id(), index);
                 }
             }
         }
@@ -1418,10 +1363,7 @@ impl Ord for ScheduleConflict {
 }
 
 impl PartialOrd for ScheduleConflict {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1493,23 +1435,14 @@ pub enum ScheduleError {
 }
 
 impl fmt::Display for ScheduleError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateOperation { operation } => {
-                write!(
-                    formatter,
-                    "operation {operation} is already scheduled"
-                )
+                write!(formatter, "operation {operation} is already scheduled")
             }
 
             Self::DuplicateSynchronization { id } => {
-                write!(
-                    formatter,
-                    "synchronization point {id} is already present"
-                )
+                write!(formatter, "synchronization point {id} is already present")
             }
 
             Self::DuplicateResource {
@@ -1543,9 +1476,7 @@ impl fmt::Display for ScheduleError {
             }
 
             Self::NonCanonicalOrder => {
-                formatter.write_str(
-                    "schedule entries are not in canonical order",
-                )
+                formatter.write_str("schedule entries are not in canonical order")
             }
 
             Self::NonCanonicalResources { operation } => {
@@ -1574,41 +1505,27 @@ impl Error for ScheduleError {}
 // =============================================================================
 
 /// Compares schedule entries without depending on insertion order.
-fn compare_entries(
-    left: &ScheduleEntry,
-    right: &ScheduleEntry,
-) -> Ordering {
+fn compare_entries(left: &ScheduleEntry, right: &ScheduleEntry) -> Ordering {
     left.start()
         .cmp(&right.start())
         .then_with(|| left.end().cmp(&right.end()))
-        .then_with(|| {
-            match (
-                left.operation_id(),
-                right.operation_id(),
-            ) {
-                (Some(left_id), Some(right_id)) => {
-                    left_id.cmp(&right_id)
-                }
+        .then_with(|| match (left.operation_id(), right.operation_id()) {
+            (Some(left_id), Some(right_id)) => left_id.cmp(&right_id),
 
-                (Some(_), None) => Ordering::Greater,
+            (Some(_), None) => Ordering::Greater,
 
-                (None, Some(_)) => Ordering::Less,
+            (None, Some(_)) => Ordering::Less,
 
-                (None, None) => {
-                    match (left, right) {
-                        (
-                            ScheduleEntry::Synchronization(left_point),
-                            ScheduleEntry::Synchronization(right_point),
-                        ) => left_point.id().cmp(&right_point.id()),
+            (None, None) => match (left, right) {
+                (
+                    ScheduleEntry::Synchronization(left_point),
+                    ScheduleEntry::Synchronization(right_point),
+                ) => left_point.id().cmp(&right_point.id()),
 
-                        _ => Ordering::Equal,
-                    }
-                }
-            }
+                _ => Ordering::Equal,
+            },
         })
-        .then_with(|| {
-            left.resources().cmp(right.resources())
-        })
+        .then_with(|| left.resources().cmp(right.resources()))
 }
 
 /// Computes shared resources between two already-canonical resource slices.
@@ -1637,10 +1554,7 @@ fn shared_resources(
 }
 
 /// Computes positive-duration interval overlap.
-fn overlap_interval(
-    left: TimeInterval,
-    right: TimeInterval,
-) -> Option<TimeInterval> {
+fn overlap_interval(left: TimeInterval, right: TimeInterval) -> Option<TimeInterval> {
     let start = if left.start() > right.start() {
         left.start()
     } else {
@@ -1680,12 +1594,8 @@ mod tests {
         TimePoint::from_attoseconds(value)
     }
 
-    fn interval(
-        start: u128,
-        end: u128,
-    ) -> TimeInterval {
-        TimeInterval::new(time(start), time(end))
-            .expect("test interval must be valid")
+    fn interval(start: u128, end: u128) -> TimeInterval {
+        TimeInterval::new(time(start), time(end)).expect("test interval must be valid")
     }
 
     #[test]
@@ -1709,16 +1619,10 @@ mod tests {
         )
         .expect("operation should be valid");
 
-        assert_eq!(
-            operation.operation_id(),
-            OperationId::new(42)
-        );
+        assert_eq!(operation.operation_id(), OperationId::new(42));
         assert_eq!(operation.start(), time(100));
         assert_eq!(operation.end(), time(200));
-        assert_eq!(
-            operation.duration().attoseconds(),
-            100
-        );
+        assert_eq!(operation.duration().attoseconds(), 100);
     }
 
     #[test]
@@ -1765,19 +1669,9 @@ mod tests {
     fn duplicate_operation_is_rejected() {
         let mut schedule = schedule(1);
 
-        let first = ScheduledOperation::new(
-            operation(7),
-            interval(0, 10),
-            [],
-        )
-        .expect("valid");
+        let first = ScheduledOperation::new(operation(7), interval(0, 10), []).expect("valid");
 
-        let second = ScheduledOperation::new(
-            operation(7),
-            interval(10, 20),
-            [],
-        )
-        .expect("valid");
+        let second = ScheduledOperation::new(operation(7), interval(10, 20), []).expect("valid");
 
         schedule
             .insert(first)
@@ -1881,19 +1775,9 @@ mod tests {
 
     #[test]
     fn canonical_order_is_insertion_independent() {
-        let first = ScheduledOperation::new(
-            operation(1),
-            interval(10, 20),
-            [],
-        )
-        .expect("valid");
+        let first = ScheduledOperation::new(operation(1), interval(10, 20), []).expect("valid");
 
-        let second = ScheduledOperation::new(
-            operation(2),
-            interval(0, 10),
-            [],
-        )
-        .expect("valid");
+        let second = ScheduledOperation::new(operation(2), interval(0, 10), []).expect("valid");
 
         let mut left = schedule(1);
         left.insert(first.clone()).expect("valid");
@@ -1912,15 +1796,11 @@ mod tests {
         let mut schedule = schedule(1);
 
         schedule
-            .insert_synchronization(
-                SynchronizationPoint::new(2, time(10)),
-            )
+            .insert_synchronization(SynchronizationPoint::new(2, time(10)))
             .expect("valid");
 
         schedule
-            .insert_synchronization(
-                SynchronizationPoint::new(1, time(10)),
-            )
+            .insert_synchronization(SynchronizationPoint::new(1, time(10)))
             .expect("valid");
 
         let ids = schedule.synchronization_ids();
@@ -1933,14 +1813,10 @@ mod tests {
         let mut schedule = schedule(1);
 
         schedule
-            .insert_synchronization(
-                SynchronizationPoint::new(5, time(10)),
-            )
+            .insert_synchronization(SynchronizationPoint::new(5, time(10)))
             .expect("valid");
 
-        let result = schedule.insert_synchronization(
-            SynchronizationPoint::new(5, time(20)),
-        );
+        let result = schedule.insert_synchronization(SynchronizationPoint::new(5, time(20)));
 
         assert!(matches!(
             result,
@@ -1956,21 +1832,13 @@ mod tests {
             .set_declared_span(interval(0, 100))
             .expect("valid span");
 
-        let operation = ScheduledOperation::new(
-            operation(1),
-            interval(10, 20),
-            [],
-        )
-        .expect("valid");
+        let operation = ScheduledOperation::new(operation(1), interval(10, 20), []).expect("valid");
 
         schedule
             .insert(operation)
             .expect("operation is inside span");
 
-        assert_eq!(
-            schedule.span(),
-            Some(interval(0, 100))
-        );
+        assert_eq!(schedule.span(), Some(interval(0, 100)));
     }
 
     #[test]
@@ -1981,12 +1849,8 @@ mod tests {
             .set_declared_span(interval(0, 100))
             .expect("valid span");
 
-        let operation = ScheduledOperation::new(
-            operation(1),
-            interval(90, 110),
-            [],
-        )
-        .expect("valid operation");
+        let operation =
+            ScheduledOperation::new(operation(1), interval(90, 110), []).expect("valid operation");
 
         let result = schedule.insert(operation);
 
@@ -2000,66 +1864,40 @@ mod tests {
     fn resource_index_is_deterministic() {
         let mut schedule = schedule(1);
 
-        let resource =
-            ScheduleResource::LogicalQubit(QubitId::new(3));
+        let resource = ScheduleResource::LogicalQubit(QubitId::new(3));
 
         schedule
             .insert(
-                ScheduledOperation::new(
-                    operation(1),
-                    interval(0, 10),
-                    [resource],
-                )
-                .expect("valid"),
+                ScheduledOperation::new(operation(1), interval(0, 10), [resource]).expect("valid"),
             )
             .expect("insert");
 
         schedule
             .insert(
-                ScheduledOperation::new(
-                    operation(2),
-                    interval(10, 20),
-                    [resource],
-                )
-                .expect("valid"),
+                ScheduledOperation::new(operation(2), interval(10, 20), [resource]).expect("valid"),
             )
             .expect("insert");
 
-        assert_eq!(
-            schedule.resource_use_count(resource),
-            2
-        );
+        assert_eq!(schedule.resource_use_count(resource), 2);
     }
 
     #[test]
     fn remove_operation_rebuilds_indexes() {
         let mut schedule = schedule(1);
 
-        let resource =
-            ScheduleResource::LogicalQubit(QubitId::new(0));
+        let resource = ScheduleResource::LogicalQubit(QubitId::new(0));
 
         schedule
             .insert(
-                ScheduledOperation::new(
-                    operation(1),
-                    interval(0, 10),
-                    [resource],
-                )
-                .expect("valid"),
+                ScheduledOperation::new(operation(1), interval(0, 10), [resource]).expect("valid"),
             )
             .expect("insert");
 
-        assert_eq!(
-            schedule.resource_use_count(resource),
-            1
-        );
+        assert_eq!(schedule.resource_use_count(resource), 1);
 
         assert!(schedule.remove_operation(operation(1)));
 
-        assert_eq!(
-            schedule.resource_use_count(resource),
-            0
-        );
+        assert_eq!(schedule.resource_use_count(resource), 0);
         assert!(schedule.operation(operation(1)).is_none());
     }
 
@@ -2067,28 +1905,17 @@ mod tests {
     fn conflict_reporting_is_deterministic() {
         let mut schedule = schedule(1);
 
-        let resource =
-            ScheduleResource::LogicalQubit(QubitId::new(0));
+        let resource = ScheduleResource::LogicalQubit(QubitId::new(0));
 
         schedule
             .insert(
-                ScheduledOperation::new(
-                    operation(2),
-                    interval(5, 15),
-                    [resource],
-                )
-                .expect("valid"),
+                ScheduledOperation::new(operation(2), interval(5, 15), [resource]).expect("valid"),
             )
             .expect("insert");
 
         schedule
             .insert(
-                ScheduledOperation::new(
-                    operation(1),
-                    interval(0, 10),
-                    [resource],
-                )
-                .expect("valid"),
+                ScheduledOperation::new(operation(1), interval(0, 10), [resource]).expect("valid"),
             )
             .expect("insert");
 
@@ -2097,21 +1924,14 @@ mod tests {
         assert_eq!(conflicts.len(), 1);
         assert_eq!(conflicts[0].first, operation(1));
         assert_eq!(conflicts[0].second, operation(2));
-        assert_eq!(
-            conflicts[0].overlap,
-            Some(interval(5, 10))
-        );
+        assert_eq!(conflicts[0].overlap, Some(interval(5, 10)));
     }
 
     #[test]
     fn logical_and_physical_qubits_remain_distinct() {
-        let logical =
-            ScheduleResource::LogicalQubit(QubitId::new(7));
+        let logical = ScheduleResource::LogicalQubit(QubitId::new(7));
 
-        let physical =
-            ScheduleResource::PhysicalQubit(
-                PhysicalQubitId::new(7),
-            );
+        let physical = ScheduleResource::PhysicalQubit(PhysicalQubitId::new(7));
 
         assert_ne!(logical, physical);
         assert_ne!(logical.kind(), physical.kind());
@@ -2122,31 +1942,16 @@ mod tests {
         let mut schedule = schedule(1);
 
         schedule
-            .insert(
-                ScheduledOperation::new(
-                    operation(10),
-                    interval(0, 10),
-                    [],
-                )
-                .expect("valid"),
-            )
+            .insert(ScheduledOperation::new(operation(10), interval(0, 10), []).expect("valid"))
             .expect("insert");
 
-        assert!(
-            schedule
-                .validate_against_operations(
-                    [operation(10)],
-                )
-                .is_ok()
-        );
+        assert!(schedule
+            .validate_against_operations([operation(10)],)
+            .is_ok());
 
-        assert!(
-            schedule
-                .validate_against_operations(
-                    [operation(11)],
-                )
-                .is_err()
-        );
+        assert!(schedule
+            .validate_against_operations([operation(11)],)
+            .is_err());
     }
 
     #[test]
@@ -2154,36 +1959,15 @@ mod tests {
         let mut schedule = schedule(1);
 
         schedule
-            .insert(
-                ScheduledOperation::new(
-                    operation(3),
-                    interval(20, 30),
-                    [],
-                )
-                .expect("valid"),
-            )
+            .insert(ScheduledOperation::new(operation(3), interval(20, 30), []).expect("valid"))
             .expect("insert");
 
         schedule
-            .insert(
-                ScheduledOperation::new(
-                    operation(1),
-                    interval(0, 10),
-                    [],
-                )
-                .expect("valid"),
-            )
+            .insert(ScheduledOperation::new(operation(1), interval(0, 10), []).expect("valid"))
             .expect("insert");
 
         schedule
-            .insert(
-                ScheduledOperation::new(
-                    operation(2),
-                    interval(10, 20),
-                    [],
-                )
-                .expect("valid"),
-            )
+            .insert(ScheduledOperation::new(operation(2), interval(10, 20), []).expect("valid"))
             .expect("insert");
 
         schedule
@@ -2192,11 +1976,7 @@ mod tests {
 
         assert_eq!(
             schedule.operation_ids(),
-            vec![
-                operation(1),
-                operation(2),
-                operation(3)
-            ]
+            vec![operation(1), operation(2), operation(3)]
         );
     }
 }

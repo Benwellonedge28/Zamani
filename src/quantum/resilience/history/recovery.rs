@@ -73,11 +73,15 @@
 //!
 //! It must never silently convert:
 //!
-//!     attempted recovery
+//! ```text
+//! attempted recovery
+//! ```
 //!
 //! into:
 //!
-//!     successful recovery
+//! ```text
+//! successful recovery
+//! ```
 //!
 //! merely because an action completed.
 //!
@@ -102,7 +106,9 @@
 //!
 //! In particular:
 //!
-//!     availability != correctness
+//! ```text
+//! availability != correctness
+//! ```
 //!
 //! A recovery record therefore MUST be capable of representing:
 //!
@@ -155,7 +161,9 @@
 //!
 //! "Infinite scale" therefore means:
 //!
-//!     no artificial quantum-machine-size ceiling in the semantic model.
+//! ```text
+//! no artificial quantum-machine-size ceiling in the semantic model.
+//! ```
 //!
 //! It does NOT mean infinite memory, infinite storage, or infinite execution
 //! capacity.
@@ -174,18 +182,24 @@
 //! When affected quantum resources are eventually required in recovery history,
 //! they MUST be represented using the canonical identities owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! Specifically, depending on the canonical IR contract:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The history layer must never introduce:
 //!
-//!     RecoveryQubitId
-//!     HistoryQubitId
-//!     ResilienceQubitId
+//! ```text
+//! RecoveryQubitId
+//! HistoryQubitId
+//! ResilienceQubitId
+//! ```
 //!
 //! or any other competing identity.
 //!
@@ -195,17 +209,21 @@
 //!
 //! An incident is owned by:
 //!
-//!     quantum::resilience::model::incident
+//! ```text
+//! quantum::resilience::model::incident
+//! ```
 //!
 //! Recovery history therefore records the stable incident identity rather than
 //! copying the complete incident/fault model.
 //!
 //! This preserves the distinction:
 //!
-//!     Fault       = canonical observed fault
-//!     Incident    = resilience grouping of faults
-//!     Recovery    = response to an incident
-//!     History     = immutable record of that response
+//! ```text
+//! Fault       = canonical observed fault
+//! Incident    = resilience grouping of faults
+//! Recovery    = response to an incident
+//! History     = immutable record of that response
+//! ```
 //!
 //! ============================================================================
 //! PLAN IDENTITY
@@ -213,7 +231,9 @@
 //!
 //! Recovery plans are owned by:
 //!
-//!     quantum::resilience::planning::plan
+//! ```text
+//! quantum::resilience::planning::plan
+//! ```
 //!
 //! This module deliberately records the stable plan identity and plan revision
 //! as opaque values instead of embedding a RecoveryPlan.
@@ -257,13 +277,15 @@
 //!
 //! If recovery state changes:
 //!
-//!     old record
-//!         |
-//!         +--> remains historically true
+//! ```text
+//! old record
+//!     |
+//!     +--> remains historically true
 //!
-//!     new state
-//!         |
-//!         +--> new historical record
+//! new state
+//!     |
+//!     +--> new historical record
+//! ```
 //!
 //! A history record must never be edited to rewrite history.
 //!
@@ -382,8 +404,8 @@
 use core::fmt;
 use std::sync::Arc;
 
-use super::super::errors::codes::ResilienceErrorCode;
 use super::super::model::incident::IncidentId;
+use crate::quantum::resilience::errors::codes::ResilienceErrorCode;
 
 // ============================================================================
 // Schema
@@ -524,7 +546,9 @@ impl fmt::Display for RecoveryAttemptNumber {
 ///
 /// The representation is:
 ///
-///     signed Unix seconds + nanoseconds
+/// ```text
+/// signed Unix seconds + nanoseconds
+/// ```
 ///
 /// The nanosecond component must be less than one billion.
 ///
