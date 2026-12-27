@@ -274,12 +274,18 @@ pub mod parser;
 /// Canonical target-independent semantic analysis.
 pub mod semantic;
 
+/// Checking a source file end to end: parse, then semantic checks.
+pub mod check;
+
 // =============================================================================
 // Convenience exports
 // =============================================================================
 //
 // Re-export canonical definitions instead of introducing wrapper types.
 // Subsystem-specific APIs remain available through their owning modules.
+
+/// One-call checking of a source file.
+pub use check::{check_source, CheckDiagnostic, CheckReport};
 
 /// Canonical source-level program type.
 pub use ast::node::program::Program;

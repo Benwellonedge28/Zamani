@@ -163,12 +163,7 @@ fn with_tokens<T>(
     parse: impl FnOnce(&[Token<'_>]) -> ParseResult<T>,
 ) -> ParseResult<T> {
     if let Err(error) = config.validate() {
-        return failed_with(ParseError::new(
-            ParseErrorKind::ConfigurationFailure {
-                message: error.to_string(),
-            },
-            ParseErrorClass::Fatal,
-        ));
+        return failed_with(configuration_error(&error));
     }
 
     match tokenize(source) {
@@ -183,6 +178,10 @@ fn run_parser<T>(
     config: &ParserConfig,
     parse: impl FnOnce(&mut SourceParser<'_, '_>) -> PResult<T>,
 ) -> ParseResult<T> {
+    if let Err(error) = config.validate() {
+        return failed_with(configuration_error(&error));
+    }
+
     let mut parser = match SourceParser::new(tokens, config) {
         Ok(parser) => parser,
         Err(error) => return failed_with(error),
@@ -205,6 +204,15 @@ fn run_parser<T>(
     }
 
     result
+}
+
+fn configuration_error(error: &dyn std::error::Error) -> ParseError {
+    ParseError::new(
+        ParseErrorKind::ConfigurationFailure {
+            message: error.to_string(),
+        },
+        ParseErrorClass::Fatal,
+    )
 }
 
 fn failed_with<T>(error: ParseError) -> ParseResult<T> {

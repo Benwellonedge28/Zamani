@@ -19,6 +19,10 @@ path = "src/main.rs"
 required-features = ["full"]
 
 [[bin]]
+name = "zamani-check"
+path = "src/bin/zamani_check.rs"
+
+[[bin]]
 name = "zamani-lsp"
 path = "src/bin/zamani_lsp_main.rs"
 required-features = ["lsp"]
