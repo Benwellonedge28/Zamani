@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -39,10 +38,10 @@
 //!
 //! This module owns:
 //!
-//! - CapabilityParser and CapabilityParserLimits.
-//! - CapabilityItem, CapabilityClause, and CapabilityClauseKind.
-//! - CapabilitySyntaxToken.
-//! - CapabilityParseError and CapabilityParseErrorKind.
+//! - `CapabilityParser` and `CapabilityParserLimits`.
+//! - `CapabilityItem`, `CapabilityClause`, and `CapabilityClauseKind`.
+//! - `CapabilitySyntaxToken`.
+//! - `CapabilityParseError` and `CapabilityParseErrorKind`.
 //! - Local token-stream validation and balanced-delimiter collection.
 //!
 //! This module does not own:
@@ -206,7 +205,7 @@ impl CapabilityClauseKind {
     ///
     /// Returns `None` for an unrecognized introducer.
     #[must_use]
-    pub fn from_introducer(introducer: &str) -> Option<Self> {
+    pub const fn from_introducer(introducer: &str) -> Option<Self> {
         if introducer.eq_ignore_ascii_case("capability") {
             Some(Self::Assertion)
         } else if introducer.eq_ignore_ascii_case("requires")
@@ -337,18 +336,14 @@ pub struct CapabilityParseError {
     pub span: Option<Span>,
 
     /// Expected syntax, when relevant.
-    pub expected: Option<String>,
+    pub expected: Option<Box<str>>,
 
     /// Actual syntax, when relevant.
-    pub found: Option<String>,
+    pub found: Option<Box<str>>,
 }
 
 impl CapabilityParseError {
-    fn new(
-        kind: CapabilityParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: CapabilityParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -358,13 +353,9 @@ impl CapabilityParseError {
         }
     }
 
-    fn with_expected(
-        mut self,
-        expected: impl Into<String>,
-        found: Option<String>,
-    ) -> Self {
-        self.expected = Some(expected.into());
-        self.found = found;
+    fn with_expected(mut self, expected: impl Into<String>, found: Option<String>) -> Self {
+        self.expected = Some(Into::<String>::into(expected).into_boxed_str());
+        self.found = found.map(String::into_boxed_str);
         self
     }
 }
@@ -400,6 +391,10 @@ pub struct CapabilityParser<'tokens, 'source> {
 
 impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
     /// Validate a token stream and create a parser at its beginning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityParseError`] when the token stream is empty or its end-of-input token is missing, repeated or not last.
     pub fn new(
         tokens: &'tokens [Token<'source>],
         limits: CapabilityParserLimits,
@@ -462,9 +457,11 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
     /// The parent parser must call this only at a grammar position where a
     /// capability clause is valid. Unknown introducers are errors, not
     /// silently accepted extension syntax.
-    pub fn parse_next(
-        &mut self,
-    ) -> Result<Option<CapabilityItem>, CapabilityParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
+    pub fn parse_next(&mut self) -> Result<Option<CapabilityItem>, CapabilityParseError> {
         self.skip_trivia();
 
         if self.index >= self.eof_index {
@@ -545,9 +542,11 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
     ///
     /// Embedded use should normally call `parse_next`, leaving outer grammar
     /// dispatch and token ownership to the shared parser.
-    pub fn parse_all(
-        &mut self,
-    ) -> Result<Vec<CapabilityItem>, CapabilityParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityParseError`] when any construct in the stream is malformed, unbalanced or over the configured limits.
+    pub fn parse_all(&mut self) -> Result<Vec<CapabilityItem>, CapabilityParseError> {
         let mut items = Vec::new();
 
         loop {
@@ -724,7 +723,7 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
         index
     }
 
-    fn is_trivia(token: &Token<'_>) -> bool {
+    const fn is_trivia(token: &Token<'_>) -> bool {
         token.is_trivia_channel()
             || matches!(
                 token.kind(),
@@ -735,21 +734,21 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
             )
     }
 
-    fn is_open_delimiter(kind: TokenKind) -> bool {
+    const fn is_open_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace
         )
     }
 
-    fn is_close_delimiter(kind: TokenKind) -> bool {
+    const fn is_close_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
         )
     }
 
-    fn matching_open(close: TokenKind) -> Option<TokenKind> {
+    const fn matching_open(close: TokenKind) -> Option<TokenKind> {
         match close {
             TokenKind::RightParen => Some(TokenKind::LeftParen),
             TokenKind::RightBracket => Some(TokenKind::LeftBracket),
@@ -758,9 +757,7 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
         }
     }
 
-    fn compose_span(
-        tokens: &[CapabilitySyntaxToken],
-    ) -> Result<Span, CapabilityParseError> {
+    fn compose_span(tokens: &[CapabilitySyntaxToken]) -> Result<Span, CapabilityParseError> {
         let first = tokens.first().ok_or_else(|| {
             CapabilityParseError::new(
                 CapabilityParseErrorKind::InvalidSpan,
@@ -794,8 +791,8 @@ impl<'tokens, 'source> CapabilityParser<'tokens, 'source> {
 #[cfg(test)]
 mod tests {
     use super::{
-        CapabilityClauseKind, CapabilityItem, CapabilityParseErrorKind,
-        CapabilityParser, CapabilityParserLimits,
+        CapabilityClauseKind, CapabilityItem, CapabilityParseErrorKind, CapabilityParser,
+        CapabilityParserLimits,
     };
     use crate::frontend::lexer::span::Span;
     use crate::frontend::lexer::token::Token;
@@ -811,9 +808,6 @@ mod tests {
             let start = byte;
             let end = start + part.len();
             let kind = match part {
-                "capability" => TokenKind::Identifier,
-                "requires" | "require" | "constraint" | "constrain" | "prefer"
-                | "hint" | "target" | "availability" | "property" => TokenKind::Identifier,
                 "(" => TokenKind::LeftParen,
                 ")" => TokenKind::RightParen,
                 "[" => TokenKind::LeftBracket,
@@ -822,6 +816,8 @@ mod tests {
                 "}" => TokenKind::RightBrace,
                 ";" => TokenKind::Semicolon,
                 "," => TokenKind::Comma,
+                // Keywords such as `capability` and `requires` are contextual
+                // identifiers, like any other word.
                 _ => TokenKind::Identifier,
             };
 
@@ -840,7 +836,10 @@ mod tests {
         let mut parser =
             CapabilityParser::new(&input, CapabilityParserLimits::default()).expect("valid input");
 
-        let item = parser.parse_next().expect("parse succeeds").expect("one clause");
+        let item = parser
+            .parse_next()
+            .expect("parse succeeds")
+            .expect("one clause");
         let CapabilityItem::Clause(clause) = item;
 
         assert_eq!(clause.kind, CapabilityClauseKind::Assertion);
@@ -856,8 +855,14 @@ mod tests {
         let mut parser =
             CapabilityParser::new(&input, CapabilityParserLimits::default()).expect("valid input");
 
-        let first = parser.parse_next().expect("parse succeeds").expect("first clause");
-        let second = parser.parse_next().expect("parse succeeds").expect("second clause");
+        let first = parser
+            .parse_next()
+            .expect("parse succeeds")
+            .expect("first clause");
+        let second = parser
+            .parse_next()
+            .expect("parse succeeds")
+            .expect("second clause");
 
         let CapabilityItem::Clause(first) = first;
         let CapabilityItem::Clause(second) = second;
@@ -872,12 +877,21 @@ mod tests {
         let mut parser =
             CapabilityParser::new(&input, CapabilityParserLimits::default()).expect("valid input");
 
-        let item = parser.parse_next().expect("parse succeeds").expect("one clause");
+        let item = parser
+            .parse_next()
+            .expect("parse succeeds")
+            .expect("one clause");
         let CapabilityItem::Clause(clause) = item;
 
         assert_eq!(clause.kind, CapabilityClauseKind::Assertion);
-        assert!(clause.tokens.iter().any(|token| token.kind == TokenKind::LeftBrace));
-        assert!(clause.tokens.iter().any(|token| token.kind == TokenKind::RightBrace));
+        assert!(clause
+            .tokens
+            .iter()
+            .any(|token| token.kind == TokenKind::LeftBrace));
+        assert!(clause
+            .tokens
+            .iter()
+            .any(|token| token.kind == TokenKind::RightBrace));
         assert!(parser.is_eof());
     }
 
@@ -897,7 +911,9 @@ mod tests {
         let mut parser =
             CapabilityParser::new(&input, CapabilityParserLimits::default()).expect("valid stream");
 
-        let error = parser.parse_next().expect_err("mismatched delimiter must fail");
+        let error = parser
+            .parse_next()
+            .expect_err("mismatched delimiter must fail");
         assert_eq!(error.kind, CapabilityParseErrorKind::MismatchedDelimiter);
     }
 
@@ -911,14 +927,19 @@ mod tests {
         let mut parser = CapabilityParser::new(&input, limits).expect("valid stream");
 
         let error = parser.parse_next().expect_err("token budget must fail");
-        assert_eq!(error.kind, CapabilityParseErrorKind::ClauseTokenBudgetExceeded);
+        assert_eq!(
+            error.kind,
+            CapabilityParseErrorKind::ClauseTokenBudgetExceeded
+        );
     }
 
     #[test]
     fn rejects_stream_without_eof() {
-        let input = [
-            Token::borrowed(TokenKind::Identifier, "capability", Span::default()),
-        ];
+        let input = [Token::borrowed(
+            TokenKind::Identifier,
+            "capability",
+            Span::default(),
+        )];
 
         let error = CapabilityParser::new(&input, CapabilityParserLimits::default())
             .expect_err("EOF is required");
@@ -934,6 +955,9 @@ mod tests {
         let mut second =
             CapabilityParser::new(&input, CapabilityParserLimits::default()).expect("valid input");
 
-        assert_eq!(first.parse_all().expect("parse"), second.parse_all().expect("parse"));
+        assert_eq!(
+            first.parse_all().expect("parse"),
+            second.parse_all().expect("parse")
+        );
     }
 }

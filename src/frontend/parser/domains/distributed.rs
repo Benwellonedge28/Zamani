@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Distributed-domain syntax boundary for the Zamani parser.
@@ -123,9 +122,7 @@ pub struct DistributedRegion {
 #[non_exhaustive]
 pub enum DistributedDiagnosticKind {
     /// An opening delimiter did not have a matching closing delimiter.
-    UnclosedDelimiter {
-        opener: &'static str,
-    },
+    UnclosedDelimiter { opener: &'static str },
 
     /// A closing delimiter did not match the most recent opener.
     MismatchedDelimiter {
@@ -134,10 +131,7 @@ pub enum DistributedDiagnosticKind {
     },
 
     /// A configured safety budget was exhausted.
-    BudgetExceeded {
-        budget: &'static str,
-        limit: usize,
-    },
+    BudgetExceeded { budget: &'static str, limit: usize },
 
     /// The input ended while a declaration was structurally incomplete.
     IncompleteConstruct,
@@ -162,17 +156,17 @@ impl fmt::Display for DistributedDiagnostic {
             DistributedDiagnosticKind::UnclosedDelimiter { opener } => {
                 write!(f, "unclosed delimiter `{opener}`")
             }
-            DistributedDiagnosticKind::MismatchedDelimiter {
-                expected,
-                found,
-            } => {
+            DistributedDiagnosticKind::MismatchedDelimiter { expected, found } => {
                 write!(
                     f,
                     "mismatched delimiter: expected `{expected}`, found `{found}`"
                 )
             }
             DistributedDiagnosticKind::BudgetExceeded { budget, limit } => {
-                write!(f, "distributed scanner budget `{budget}` exceeded ({limit})")
+                write!(
+                    f,
+                    "distributed scanner budget `{budget}` exceeded ({limit})"
+                )
             }
             DistributedDiagnosticKind::IncompleteConstruct => {
                 f.write_str("incomplete distributed construct")
@@ -232,6 +226,7 @@ pub struct DistributedScan {
 ///
 /// This is not a complete grammar parser. Concrete syntax and nested
 /// declaration validation remain owned by the shared parser and grammar.
+#[must_use]
 pub fn scan_distributed_regions(
     tokens: &[Token<'_>],
     limits: DistributedScanLimits,
@@ -327,6 +322,10 @@ struct OneRegionScan {
 /// brace of its top-level body. Parentheses and brackets are balanced along
 /// the way. This is intentionally structural; expression grammar is delegated
 /// to the shared parser.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+)]
 fn scan_one_region(
     tokens: &[Token<'_>],
     start: usize,
@@ -498,7 +497,7 @@ fn push_delimiter(
     true
 }
 
-fn closes(open: TokenKind, close: TokenKind) -> bool {
+const fn closes(open: TokenKind, close: TokenKind) -> bool {
     matches!(
         (open, close),
         (TokenKind::LeftParen, TokenKind::RightParen)
@@ -507,7 +506,7 @@ fn closes(open: TokenKind, close: TokenKind) -> bool {
     )
 }
 
-fn delimiter_name(kind: TokenKind) -> &'static str {
+const fn delimiter_name(kind: TokenKind) -> &'static str {
     match kind {
         TokenKind::LeftParen => "(",
         TokenKind::RightParen => ")",
@@ -525,9 +524,7 @@ fn delimiter_name(kind: TokenKind) -> &'static str {
 /// as `"actor"` and comments containing `topology` cannot trigger a match.
 /// New technologies remain ordinary identifiers until the language
 /// specification gives them a concrete syntax role.
-fn classify_introducer(
-    token: &Token<'_>,
-) -> Option<(DistributedConstructKind, &str)> {
+fn classify_introducer<'a>(token: &'a Token<'_>) -> Option<(DistributedConstructKind, &'a str)> {
     let kind = token.kind();
 
     if kind != TokenKind::Identifier && !kind.is_keyword() {
@@ -550,13 +547,9 @@ fn classify_introducer(
         "placement" => DistributedConstructKind::Placement,
         "partitioning" => DistributedConstructKind::Partitioning,
         "topology" => DistributedConstructKind::Topology,
-        "remote_execution" | "remoteExecution" => {
-            DistributedConstructKind::RemoteExecution
-        }
+        "remote_execution" | "remoteExecution" => DistributedConstructKind::RemoteExecution,
         "deployment" => DistributedConstructKind::Deployment,
-        "fault_tolerance" | "faultTolerance" => {
-            DistributedConstructKind::FaultTolerance
-        }
+        "fault_tolerance" | "faultTolerance" => DistributedConstructKind::FaultTolerance,
         "contract" => DistributedConstructKind::Contract,
         "transaction" => DistributedConstructKind::Transaction,
         _ => return None,

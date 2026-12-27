@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -176,7 +175,7 @@ impl ContractClauseKind {
     /// Keyword spelling remains governed by the active language grammar and
     /// lexer configuration. This helper does not reserve new keywords.
     #[must_use]
-    pub fn from_introducer(introducer: &str) -> Option<Self> {
+    pub const fn from_introducer(introducer: &str) -> Option<Self> {
         if introducer.eq_ignore_ascii_case("requires") {
             Some(Self::Requires)
         } else if introducer.eq_ignore_ascii_case("ensures") {
@@ -248,10 +247,9 @@ impl ContractClause {
     /// reconstruction API. The lexer may have discarded trivia.
     #[must_use]
     pub fn compact_condition(&self) -> String {
-        let capacity = self.condition_tokens.iter().fold(
-            0usize,
-            |total, token| total.saturating_add(token.spelling.len()),
-        );
+        let capacity = self.condition_tokens.iter().fold(0usize, |total, token| {
+            total.saturating_add(token.spelling.len())
+        });
 
         let mut output = String::with_capacity(capacity);
         for token in &self.condition_tokens {
@@ -332,18 +330,14 @@ pub struct ContractParseError {
     pub span: Option<Span>,
 
     /// Expected syntax, when applicable.
-    pub expected: Option<String>,
+    pub expected: Option<Box<str>>,
 
     /// Actual syntax, when applicable.
-    pub found: Option<String>,
+    pub found: Option<Box<str>>,
 }
 
 impl ContractParseError {
-    fn new(
-        kind: ContractParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: ContractParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -353,13 +347,9 @@ impl ContractParseError {
         }
     }
 
-    fn with_expected(
-        mut self,
-        expected: impl Into<String>,
-        found: Option<String>,
-    ) -> Self {
-        self.expected = Some(expected.into());
-        self.found = found;
+    fn with_expected(mut self, expected: impl Into<String>, found: Option<String>) -> Self {
+        self.expected = Some(Into::<String>::into(expected).into_boxed_str());
+        self.found = found.map(String::into_boxed_str);
         self
     }
 }
@@ -396,6 +386,10 @@ pub struct ContractParser<'tokens, 'source> {
 
 impl<'tokens, 'source> ContractParser<'tokens, 'source> {
     /// Validate a token stream and create a parser at its beginning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractParseError`] when the token stream is empty or its end-of-input token is missing, repeated or not last.
     pub fn new(
         tokens: &'tokens [Token<'source>],
         limits: ContractParserLimits,
@@ -458,9 +452,11 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
     ///
     /// This method does not accept function-attached `contract { ... }`
     /// blocks. Those are dispatched by the function grammar.
-    pub fn parse_next(
-        &mut self,
-    ) -> Result<Option<ContractItem>, ContractParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
+    pub fn parse_next(&mut self) -> Result<Option<ContractItem>, ContractParseError> {
         self.skip_trivia();
 
         if self.index >= self.eof_index {
@@ -479,16 +475,15 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
 
         match self.parse_clause_inner() {
             Ok(clause) => {
-                self.parsed_clauses = match self.parsed_clauses.checked_add(1) {
-                    Some(count) => count,
-                    None => {
-                        self.index = start_index;
-                        return Err(ContractParseError::new(
-                            ContractParseErrorKind::ClauseCountBudgetExceeded,
-                            "contract statement counter overflowed",
-                            Some(clause.span),
-                        ));
-                    }
+                self.parsed_clauses = if let Some(count) = self.parsed_clauses.checked_add(1) {
+                    count
+                } else {
+                    self.index = start_index;
+                    return Err(ContractParseError::new(
+                        ContractParseErrorKind::ClauseCountBudgetExceeded,
+                        "contract statement counter overflowed",
+                        Some(clause.span),
+                    ));
                 };
 
                 Ok(Some(ContractItem::Clause(clause)))
@@ -506,9 +501,11 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
     ///
     /// For normal source parsing, prefer `parse_next` and let the parent
     /// grammar dispatch among statements and declarations.
-    pub fn parse_all(
-        &mut self,
-    ) -> Result<Vec<ContractItem>, ContractParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractParseError`] when any construct in the stream is malformed, unbalanced or over the configured limits.
+    pub fn parse_all(&mut self) -> Result<Vec<ContractItem>, ContractParseError> {
         let mut items = Vec::new();
 
         loop {
@@ -545,6 +542,10 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
     // Statement parsing
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+    )]
     fn parse_clause_inner(&mut self) -> Result<ContractClause, ContractParseError> {
         let first = self.tokens.get(self.index).ok_or_else(|| {
             ContractParseError::new(
@@ -657,7 +658,10 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
                     if condition_tokens.is_empty() {
                         return Err(ContractParseError::new(
                             ContractParseErrorKind::EmptyCondition,
-                            format!("contract `{}` requires a non-empty condition", kind.as_str()),
+                            format!(
+                                "contract `{}` requires a non-empty condition",
+                                kind.as_str()
+                            ),
                             Some(*token.span()),
                         ));
                     }
@@ -773,7 +777,7 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
         index
     }
 
-    fn is_trivia(token: &Token<'_>) -> bool {
+    const fn is_trivia(token: &Token<'_>) -> bool {
         token.is_trivia_channel()
             || matches!(
                 token.kind(),
@@ -796,21 +800,21 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
         Ok(())
     }
 
-    fn is_open_delimiter(kind: TokenKind) -> bool {
+    const fn is_open_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace
         )
     }
 
-    fn is_close_delimiter(kind: TokenKind) -> bool {
+    const fn is_close_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
         )
     }
 
-    fn matching_open(close: TokenKind) -> Option<TokenKind> {
+    const fn matching_open(close: TokenKind) -> Option<TokenKind> {
         match close {
             TokenKind::RightParen => Some(TokenKind::LeftParen),
             TokenKind::RightBracket => Some(TokenKind::LeftBracket),
@@ -819,9 +823,7 @@ impl<'tokens, 'source> ContractParser<'tokens, 'source> {
         }
     }
 
-    fn compose_span(
-        tokens: &[ContractSyntaxToken],
-    ) -> Result<Span, ContractParseError> {
+    fn compose_span(tokens: &[ContractSyntaxToken]) -> Result<Span, ContractParseError> {
         let first = tokens.first().ok_or_else(|| {
             ContractParseError::new(
                 ContractParseErrorKind::InvalidSpan,
@@ -946,7 +948,10 @@ mod tests {
                     .expect("offset remains on a character boundary");
 
                 if next.is_whitespace()
-                    || matches!(next, '(' | ')' | '[' | ']' | '{' | '}' | ';' | ',' | '"' | '\'')
+                    || matches!(
+                        next,
+                        '(' | ')' | '[' | ']' | '{' | '}' | ';' | ',' | '"' | '\''
+                    )
                 {
                     break;
                 }
@@ -969,18 +974,17 @@ mod tests {
 
     fn parse_one(source: &str) -> Result<ContractItem, super::ContractParseError> {
         let tokens = tokenize_for_test(source);
-        let mut parser =
-            ContractParser::new(&tokens, ContractParserLimits::default())?;
+        let mut parser = ContractParser::new(&tokens, ContractParserLimits::default())?;
 
-        parser.parse_next()?.ok_or_else(|| {
-            super::ContractParseError {
+        parser
+            .parse_next()?
+            .ok_or_else(|| super::ContractParseError {
                 kind: ContractParseErrorKind::NoProgress,
                 message: "expected one contract statement".to_owned(),
                 span: None,
                 expected: None,
                 found: None,
-            }
-        })
+            })
     }
 
     #[test]
@@ -988,10 +992,19 @@ mod tests {
         let cases = [
             ("requires(x > 0);", ContractClauseKind::Requires),
             ("ensures(result >= 0);", ContractClauseKind::Ensures),
-            ("invariant(state.is_valid());", ContractClauseKind::Invariant),
+            (
+                "invariant(state.is_valid());",
+                ContractClauseKind::Invariant,
+            ),
             ("assume(input.is_normalized());", ContractClauseKind::Assume),
-            ("guarantee(output.is_valid());", ContractClauseKind::Guarantee),
-            ("property(result.is_consistent());", ContractClauseKind::Property),
+            (
+                "guarantee(output.is_valid());",
+                ContractClauseKind::Guarantee,
+            ),
+            (
+                "property(result.is_consistent());",
+                ContractClauseKind::Property,
+            ),
         ];
 
         for (source, expected_kind) in cases {
@@ -1004,27 +1017,23 @@ mod tests {
 
     #[test]
     fn preserves_cross_domain_conditions_without_target_assumptions() {
-        let item = parse_one(
-            r#"requires(capability("quantum.measurement"));"#,
-        )
-        .expect("valid condition");
+        let item =
+            parse_one(r#"requires(capability("quantum.measurement"));"#).expect("valid condition");
 
         let ContractItem::Clause(clause) = item;
         assert_eq!(clause.kind, ContractClauseKind::Requires);
         assert!(clause.compact_condition().contains("quantum.measurement"));
 
-        let item = parse_one("requires(memory >= required_memory);")
-            .expect("valid resource condition");
+        let item =
+            parse_one("requires(memory >= required_memory);").expect("valid resource condition");
         let ContractItem::Clause(clause) = item;
         assert!(clause.compact_condition().contains("required_memory"));
     }
 
     #[test]
     fn parses_nested_delimiters_iteratively() {
-        let item = parse_one(
-            "invariant(state.is_valid((left + right), [index]));",
-        )
-        .expect("balanced nested condition");
+        let item = parse_one("invariant(state.is_valid((left + right), [index]));")
+            .expect("balanced nested condition");
 
         let ContractItem::Clause(clause) = item;
         assert_eq!(clause.kind, ContractClauseKind::Invariant);
@@ -1038,8 +1047,7 @@ mod tests {
 
     #[test]
     fn rejects_missing_terminator() {
-        let error =
-            parse_one("ensures(result >= 0)").expect_err("semicolon is required");
+        let error = parse_one("ensures(result >= 0)").expect_err("semicolon is required");
         assert_eq!(error.kind, ContractParseErrorKind::MissingTerminator);
     }
 
@@ -1052,15 +1060,14 @@ mod tests {
 
     #[test]
     fn rejects_mismatched_delimiters() {
-        let error = parse_one("requires(items[0));")
-            .expect_err("mismatched delimiters must be rejected");
+        let error =
+            parse_one("requires(items[0));").expect_err("mismatched delimiters must be rejected");
         assert_eq!(error.kind, ContractParseErrorKind::MismatchedDelimiter);
     }
 
     #[test]
     fn rejects_missing_closing_delimiter() {
-        let error = parse_one("requires((x > 0);")
-            .expect_err("outer condition must close");
+        let error = parse_one("requires((x > 0);").expect_err("outer condition must close");
         assert_eq!(error.kind, ContractParseErrorKind::UnclosedDelimiter);
     }
 
@@ -1086,7 +1093,9 @@ mod tests {
         };
 
         let mut parser = ContractParser::new(&tokens, limits).expect("valid token stream");
-        let error = parser.parse_next().expect_err("nested delimiters exceed budget");
+        let error = parser
+            .parse_next()
+            .expect_err("nested delimiters exceed budget");
         assert_eq!(error.kind, ContractParseErrorKind::NestingBudgetExceeded);
     }
 
@@ -1101,16 +1110,20 @@ mod tests {
         let mut parser = ContractParser::new(&tokens, limits).expect("valid token stream");
         parser.parse_next().expect("first statement");
 
-        let error = parser.parse_next().expect_err("second statement exceeds budget");
-        assert_eq!(error.kind, ContractParseErrorKind::ClauseCountBudgetExceeded);
+        let error = parser
+            .parse_next()
+            .expect_err("second statement exceeds budget");
+        assert_eq!(
+            error.kind,
+            ContractParseErrorKind::ClauseCountBudgetExceeded
+        );
     }
 
     #[test]
     fn failed_parse_rolls_back_to_statement_start() {
         let tokens = tokenize_for_test("requires();");
-        let mut parser =
-            ContractParser::new(&tokens, ContractParserLimits::default())
-                .expect("valid token stream");
+        let mut parser = ContractParser::new(&tokens, ContractParserLimits::default())
+            .expect("valid token stream");
 
         let before = parser.position();
         assert!(parser.parse_next().is_err());
@@ -1136,9 +1149,8 @@ mod tests {
         let tokens = tokenize_for_test(
             "requires(x > 0); ensures(result >= 0); invariant(state.is_valid());",
         );
-        let mut parser =
-            ContractParser::new(&tokens, ContractParserLimits::default())
-                .expect("valid token stream");
+        let mut parser = ContractParser::new(&tokens, ContractParserLimits::default())
+            .expect("valid token stream");
 
         let items = parser.parse_all().expect("all statements parse");
         assert_eq!(items.len(), 3);

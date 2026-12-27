@@ -29,7 +29,7 @@
 //! - the canonical frontend AST;
 //! - expression/type semantic analysis;
 //! - quantum operation definitions or gate catalogs;
-//! - QubitId or physical-resource identity;
+//! - `QubitId` or physical-resource identity;
 //! - capability resolution or resource allocation;
 //! - quantum IR, routing, scheduling, QEC, or execution.
 //!
@@ -250,16 +250,12 @@ pub struct QuantumParseError {
     pub kind: QuantumParseErrorKind,
     pub message: String,
     pub span: Option<Span>,
-    pub expected: Option<String>,
-    pub found: Option<String>,
+    pub expected: Option<Box<str>>,
+    pub found: Option<Box<str>>,
 }
 
 impl QuantumParseError {
-    fn new(
-        kind: QuantumParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: QuantumParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -276,17 +272,17 @@ impl QuantumParseError {
         span: Option<Span>,
     ) -> Self {
         let expected = expected.into();
-        let message = match found.as_deref() {
-            Some(actual) => format!("expected {expected}, found {actual}"),
-            None => format!("expected {expected}, found end of input"),
-        };
+        let message = found.as_deref().map_or_else(
+            || format!("expected {expected}, found end of input"),
+            |actual| format!("expected {expected}, found {actual}"),
+        );
 
         Self {
             kind,
             message,
             span,
-            expected: Some(expected),
-            found,
+            expected: Some(expected.into_boxed_str()),
+            found: found.map(String::into_boxed_str),
         }
     }
 }
@@ -325,10 +321,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     /// Tokens may include trivia. Trivia is skipped using the canonical token
     /// channel, while source spans and spellings remain unchanged.
     #[must_use]
-    pub fn new(
-        tokens: &'tokens [Token<'src>],
-        limits: QuantumParserLimits,
-    ) -> Self {
+    pub const fn new(tokens: &'tokens [Token<'src>], limits: QuantumParserLimits) -> Self {
         Self {
             tokens,
             index: 0,
@@ -347,6 +340,10 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     ///
     /// This operation is checked. It never accepts an index beyond the token
     /// slice and never modifies the underlying token stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumParseError`] when `position` is past the end of the token stream.
     pub fn set_position(&mut self, position: usize) -> Result<(), QuantumParseError> {
         if position > self.tokens.len() {
             return Err(QuantumParseError::new(
@@ -368,6 +365,10 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     ///
     /// This method parses exactly one construct. It does not require EOF,
     /// because it is designed for use as a sub-parser inside a shared parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
     pub fn parse_next(&mut self) -> Result<Option<QuantumItem>, QuantumParseError> {
         self.skip_trivia();
 
@@ -424,6 +425,10 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     /// already established a quantum-only region. It intentionally does not
     /// accept arbitrary ordinary-language statements unless the explicit
     /// extension policy permits them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantumParseError`] when any construct in the region is malformed, unbalanced or over the configured limits.
     pub fn parse_region(&mut self) -> Result<Vec<QuantumItem>, QuantumParseError> {
         let mut items = Vec::new();
 
@@ -436,34 +441,27 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
 
             let before = self.index;
 
-            if let Some(item) = self.parse_next()? {
-                items.push(item);
-                continue;
-            }
+            let item = if let Some(item) = self.parse_next()? {
+                item
+            } else if self.limits.allow_opaque_extension_statements {
+                QuantumItem::Extension(self.parse_opaque_extension_statement()?)
+            } else {
+                return Err(self
+                    .unexpected_current(
+                        QuantumParseErrorKind::UnsupportedStatement,
+                        "a supported quantum statement or an explicitly enabled extension",
+                    )
+                    .unwrap_or_else(|| {
+                        QuantumParseError::new(
+                            QuantumParseErrorKind::UnexpectedToken,
+                            "unexpected end of quantum region",
+                            None,
+                        )
+                    }));
+            };
 
-            if self.limits.allow_opaque_extension_statements {
-                items.push(QuantumItem::Extension(
-                    self.parse_opaque_extension_statement()?,
-                ));
-                continue;
-            }
-
-            return Err(self.unexpected_current(
-                QuantumParseErrorKind::UnsupportedStatement,
-                "a supported quantum statement or an explicitly enabled extension",
-            )
-            .unwrap_or_else(|| {
-                QuantumParseError::new(
-                    QuantumParseErrorKind::UnexpectedToken,
-                    "unexpected end of quantum region",
-                    None,
-                )
-            }));
-
-            // Progress is guaranteed by successful parse methods or by an
-            // error. `before` is retained as an invariant marker for future
-            // recovery integration.
-            #[allow(unreachable_code)]
+            // Every production consumes at least one token or fails; this
+            // keeps a future production that breaks that rule from looping.
             if self.index <= before {
                 return Err(QuantumParseError::new(
                     QuantumParseErrorKind::InvalidTokenStream,
@@ -471,6 +469,8 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                     self.current_span(),
                 ));
             }
+
+            items.push(item);
         }
 
         Ok(items)
@@ -480,9 +480,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     // Declarations and circuits
     // -------------------------------------------------------------------------
 
-    fn parse_declaration_after_introducer(
-        &mut self,
-    ) -> Result<QuantumItem, QuantumParseError> {
+    fn parse_declaration_after_introducer(&mut self) -> Result<QuantumItem, QuantumParseError> {
         let header = self.collect_header()?;
 
         if header.is_empty() {
@@ -501,7 +499,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             None
         };
 
-        let span = self.span_from(self.construct_start, self.index);
+        let span = self.construct_span(self.construct_start, self.index);
 
         Ok(QuantumItem::Declaration(QuantumDeclaration {
             header,
@@ -510,9 +508,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
         }))
     }
 
-    fn parse_circuit_after_introducer(
-        &mut self,
-    ) -> Result<QuantumItem, QuantumParseError> {
+    fn parse_circuit_after_introducer(&mut self) -> Result<QuantumItem, QuantumParseError> {
         let header = self.collect_header()?;
 
         if header.is_empty() {
@@ -533,13 +529,9 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
 
         self.bump();
         let body = self.parse_block_items(1)?;
-        let span = self.span_from(self.construct_start, self.index);
+        let span = self.construct_span(self.construct_start, self.index);
 
-        Ok(QuantumItem::Circuit(QuantumCircuit {
-            header,
-            body,
-            span,
-        }))
+        Ok(QuantumItem::Circuit(QuantumCircuit { header, body, span }))
     }
 
     /// Consume declaration-header syntax up to a top-level body or terminator.
@@ -565,8 +557,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
 
             if parens == 0
                 && brackets == 0
-                && (token.kind() == TokenKind::LeftBrace
-                    || token.kind() == TokenKind::Semicolon)
+                && (token.kind() == TokenKind::LeftBrace || token.kind() == TokenKind::Semicolon)
             {
                 break;
             }
@@ -579,14 +570,14 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                 TokenKind::LeftParen => parens = parens.saturating_add(1),
                 TokenKind::RightParen => {
                     if parens == 0 {
-                        return Err(self.unbalanced(token));
+                        return Err(Self::unbalanced(token));
                     }
                     parens -= 1;
                 }
                 TokenKind::LeftBracket => brackets = brackets.saturating_add(1),
                 TokenKind::RightBracket => {
                     if brackets == 0 {
-                        return Err(self.unbalanced(token));
+                        return Err(Self::unbalanced(token));
                     }
                     brackets -= 1;
                 }
@@ -608,10 +599,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
         Ok(output)
     }
 
-    fn parse_block_items(
-        &mut self,
-        depth: usize,
-    ) -> Result<Vec<QuantumItem>, QuantumParseError> {
+    fn parse_block_items(&mut self, depth: usize) -> Result<Vec<QuantumItem>, QuantumParseError> {
         if depth > self.limits.max_nesting_depth {
             return Err(QuantumParseError::new(
                 QuantumParseErrorKind::NestingBudgetExceeded,
@@ -660,9 +648,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             } else if self.current_is_word("apply") {
                 self.construct_start = self.index;
                 items.push(self.parse_operation()?);
-            } else if self.current_is_word("measure")
-                || self.current_is_word("measurement")
-            {
+            } else if self.current_is_word("measure") || self.current_is_word("measurement") {
                 self.construct_start = self.index;
                 items.push(self.parse_measurement()?);
             } else if self.current_is_word("reset") {
@@ -673,17 +659,18 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                     self.parse_opaque_extension_statement()?,
                 ));
             } else {
-                return Err(self.unexpected_current(
-                    QuantumParseErrorKind::UnsupportedStatement,
-                    "a supported quantum construct",
-                )
-                .unwrap_or_else(|| {
-                    QuantumParseError::new(
-                        QuantumParseErrorKind::UnexpectedToken,
-                        "unexpected end of quantum block",
-                        self.current_span(),
+                return Err(self
+                    .unexpected_current(
+                        QuantumParseErrorKind::UnsupportedStatement,
+                        "a supported quantum construct",
                     )
-                }));
+                    .unwrap_or_else(|| {
+                        QuantumParseError::new(
+                            QuantumParseErrorKind::UnexpectedToken,
+                            "unexpected end of quantum block",
+                            self.current_span(),
+                        )
+                    }));
             }
 
             if self.index <= before {
@@ -714,8 +701,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             ));
         }
 
-        let (designator, argument_groups, trailing) =
-            Self::split_operation_payload(&payload);
+        let (designator, argument_groups, trailing) = Self::split_operation_payload(&payload);
 
         if designator.is_empty() {
             return Err(QuantumParseError::new(
@@ -725,7 +711,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             ));
         }
 
-        let span = self.span_from(start, self.index);
+        let span = self.construct_span(start, self.index);
 
         Ok(QuantumItem::Operation(QuantumOperation {
             designator,
@@ -750,7 +736,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             ));
         }
 
-        let span = self.span_from(start, self.index);
+        let span = self.construct_span(start, self.index);
 
         Ok(QuantumItem::Measurement(QuantumMeasurement {
             payload,
@@ -772,7 +758,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             ));
         }
 
-        let span = self.span_from(start, self.index);
+        let span = self.construct_span(start, self.index);
 
         Ok(QuantumItem::Reset(QuantumReset { payload, span }))
     }
@@ -781,9 +767,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     ///
     /// Parentheses, brackets, and nested braces protect embedded semicolons.
     /// The terminating semicolon is consumed but is not included in payload.
-    fn collect_statement_payload(
-        &mut self,
-    ) -> Result<Vec<QuantumSyntaxToken>, QuantumParseError> {
+    fn collect_statement_payload(&mut self) -> Result<Vec<QuantumSyntaxToken>, QuantumParseError> {
         let start = self.index;
         let mut output = Vec::new();
         let mut parens = 0usize;
@@ -809,10 +793,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                 ));
             }
 
-            if token.kind() == TokenKind::RightBrace
-                && parens == 0
-                && brackets == 0
-                && braces == 0
+            if token.kind() == TokenKind::RightBrace && parens == 0 && brackets == 0 && braces == 0
             {
                 return Err(QuantumParseError::new(
                     QuantumParseErrorKind::MissingStatementTerminator,
@@ -821,11 +802,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                 ));
             }
 
-            if token.kind() == TokenKind::Semicolon
-                && parens == 0
-                && brackets == 0
-                && braces == 0
-            {
+            if token.kind() == TokenKind::Semicolon && parens == 0 && brackets == 0 && braces == 0 {
                 self.bump();
                 return Ok(output);
             }
@@ -834,21 +811,21 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
                 TokenKind::LeftParen => parens = parens.saturating_add(1),
                 TokenKind::RightParen => {
                     if parens == 0 {
-                        return Err(self.unbalanced(token));
+                        return Err(Self::unbalanced(token));
                     }
                     parens -= 1;
                 }
                 TokenKind::LeftBracket => brackets = brackets.saturating_add(1),
                 TokenKind::RightBracket => {
                     if brackets == 0 {
-                        return Err(self.unbalanced(token));
+                        return Err(Self::unbalanced(token));
                     }
                     brackets -= 1;
                 }
                 TokenKind::LeftBrace => braces = braces.saturating_add(1),
                 TokenKind::RightBrace => {
                     if braces == 0 {
-                        return Err(self.unbalanced(token));
+                        return Err(Self::unbalanced(token));
                     }
                     braces -= 1;
                 }
@@ -924,13 +901,13 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     ) -> Result<QuantumExtensionSyntax, QuantumParseError> {
         let start = self.index;
         let tokens = self.collect_statement_payload()?;
-        let span = self.span_from(start, self.index);
+        let span = self.construct_span(start, self.index);
 
         if tokens.is_empty() {
             return Err(QuantumParseError::new(
                 QuantumParseErrorKind::UnsupportedStatement,
                 "empty extension statement",
-                span,
+                Some(span),
             ));
         }
 
@@ -976,13 +953,11 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
     }
 
     fn current_is_kind(&self, kind: TokenKind) -> bool {
-        self.current()
-            .is_some_and(|token| token.kind() == kind)
+        self.current().is_some_and(|token| token.kind() == kind)
     }
 
     fn current_is_word(&self, word: &str) -> bool {
-        self.current()
-            .is_some_and(|token| token.lexeme() == word)
+        self.current().is_some_and(|token| token.lexeme() == word)
     }
 
     fn expect_word(&mut self, word: &str) -> Result<(), QuantumParseError> {
@@ -990,18 +965,16 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             self.bump();
             Ok(())
         } else {
-            Err(self.unexpected_current(
-                QuantumParseErrorKind::UnexpectedToken,
-                word,
-            )
-            .unwrap_or_else(|| {
-                QuantumParseError::expected(
-                    QuantumParseErrorKind::UnexpectedToken,
-                    word,
-                    None,
-                    self.current_span(),
-                )
-            }))
+            Err(self
+                .unexpected_current(QuantumParseErrorKind::UnexpectedToken, word)
+                .unwrap_or_else(|| {
+                    QuantumParseError::expected(
+                        QuantumParseErrorKind::UnexpectedToken,
+                        word,
+                        None,
+                        self.current_span(),
+                    )
+                }))
         }
     }
 
@@ -1011,18 +984,19 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
             return Ok(());
         }
 
-        Err(self.unexpected_current(
-            QuantumParseErrorKind::UnexpectedToken,
-            "`;` or a braced body",
-        )
-        .unwrap_or_else(|| {
-            QuantumParseError::expected(
+        Err(self
+            .unexpected_current(
                 QuantumParseErrorKind::UnexpectedToken,
                 "`;` or a braced body",
-                None,
-                self.current_span(),
             )
-        }))
+            .unwrap_or_else(|| {
+                QuantumParseError::expected(
+                    QuantumParseErrorKind::UnexpectedToken,
+                    "`;` or a braced body",
+                    None,
+                    self.current_span(),
+                )
+            }))
     }
 
     fn unexpected_current(
@@ -1040,7 +1014,7 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
         ))
     }
 
-    fn unbalanced(&self, token: &Token<'_>) -> QuantumParseError {
+    fn unbalanced(token: &Token<'_>) -> QuantumParseError {
         QuantumParseError::new(
             QuantumParseErrorKind::UnbalancedDelimiter,
             format!("unexpected closing delimiter `{}`", token.lexeme()),
@@ -1052,11 +1026,26 @@ impl<'tokens, 'src> QuantumDomainParser<'tokens, 'src> {
         self.current().map(|token| *token.span())
     }
 
+    /// The span a finished construct covers, from token `start` up to `end`.
+    ///
+    /// A construct always holds at least one token, so the fallback to the
+    /// stream's last token (or the start of the source) only guards against
+    /// a misuse of the indices.
+    fn construct_span(&self, start: usize, end: usize) -> Span {
+        self.span_from(start, end)
+            .or_else(|| self.tokens.last().map(|token| *token.span()))
+            .unwrap_or_default()
+    }
+
     fn span_from(&self, start: usize, end: usize) -> Option<Span> {
         let first = self.tokens.get(start)?;
         let last = self.tokens.get(end.saturating_sub(1))?;
 
-        first.span().cover(*last.span()).ok().or(Some(*first.span()))
+        first
+            .span()
+            .cover(*last.span())
+            .ok()
+            .or_else(|| Some(*first.span()))
     }
 
     fn check_construct_budget(&self, start: usize) -> Result<(), QuantumParseError> {

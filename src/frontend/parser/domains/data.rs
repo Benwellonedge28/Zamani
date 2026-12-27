@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani frontend — data-domain syntax boundary.
@@ -120,7 +119,7 @@ impl DataConstructKind {
 /// `None` means this module does not impose that particular budget. In a
 /// production parser, the shared `ParserLimits` should normally supply the
 /// values so budgets are coordinated across the whole parse.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DataScanConfig {
     /// Maximum number of tokens to examine in one data region.
     pub max_tokens: Option<usize>,
@@ -133,16 +132,6 @@ pub struct DataScanConfig {
     /// These names extend recognition only. A registered name does not
     /// automatically define the syntax or semantics of that construct.
     pub extension_keywords: Vec<String>,
-}
-
-impl Default for DataScanConfig {
-    fn default() -> Self {
-        Self {
-            max_tokens: None,
-            max_nesting: None,
-            extension_keywords: Vec::new(),
-        }
-    }
 }
 
 /// A recognized construct in the supplied token slice.
@@ -208,7 +197,7 @@ pub struct DataScanReport {
 
 impl DataScanReport {
     #[must_use]
-    pub fn is_clean(&self) -> bool {
+    pub const fn is_clean(&self) -> bool {
         self.errors.is_empty()
     }
 }
@@ -239,10 +228,8 @@ struct OpenDelimiter {
 /// `config.max_tokens` and `config.max_nesting` are optional safeguards, not
 /// language-level limits. They should be coordinated with the shared parser's
 /// resource-budget policy.
-pub fn parse_data_region(
-    tokens: &[Token<'_>],
-    config: &DataScanConfig,
-) -> DataScanReport {
+#[must_use]
+pub fn parse_data_region(tokens: &[Token<'_>], config: &DataScanConfig) -> DataScanReport {
     let mut report = DataScanReport::default();
     let extensions = config
         .extension_keywords
@@ -348,10 +335,7 @@ pub fn parse_data_region(
     report
 }
 
-fn classify_token(
-    token: &Token<'_>,
-    extension_keywords: &[String],
-) -> Option<DataConstructKind> {
+fn classify_token(token: &Token<'_>, extension_keywords: &[String]) -> Option<DataConstructKind> {
     if let Some(kind) = DataConstructKind::from_keyword(token.lexeme()) {
         return Some(kind);
     }
@@ -364,6 +348,10 @@ fn classify_token(
     None
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+)]
 fn scan_construct(
     tokens: &[Token<'_>],
     start: usize,
@@ -422,12 +410,9 @@ fn scan_construct(
         }
 
         match token.kind() {
-            TokenKind::LeftParen
-            | TokenKind::LeftBracket
-            | TokenKind::LeftBrace => {
-                let expected_closer = matching_closer(token.kind()).expect(
-                    "opening delimiter must have a matching closing delimiter",
-                );
+            TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
+                let expected_closer = matching_closer(token.kind())
+                    .expect("opening delimiter must have a matching closing delimiter");
 
                 if token.kind() == TokenKind::LeftBrace && stack.is_empty() {
                     saw_block_body = true;
@@ -451,9 +436,7 @@ fn scan_construct(
                 });
             }
 
-            TokenKind::RightParen
-            | TokenKind::RightBracket
-            | TokenKind::RightBrace => {
+            TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
                 let Some(open) = stack.pop() else {
                     return Err(make_error(
                         tokens,
@@ -509,16 +492,13 @@ fn scan_construct(
     Err(DataScanError {
         kind: DataScanErrorKind::MissingTerminator,
         token_index: tokens.len(),
-        span: *tokens
-            .last()
-            .map(Token::span)
-            .unwrap_or(keyword.span()),
+        span: *tokens.last().map_or_else(|| keyword.span(), Token::span),
         message: "data construct reached the end of the token slice without a terminator"
             .to_owned(),
     })
 }
 
-fn matching_closer(kind: TokenKind) -> Option<TokenKind> {
+const fn matching_closer(kind: TokenKind) -> Option<TokenKind> {
     match kind {
         TokenKind::LeftParen => Some(TokenKind::RightParen),
         TokenKind::LeftBracket => Some(TokenKind::RightBracket),
@@ -548,9 +528,7 @@ fn recover_construct(tokens: &[Token<'_>], start: usize) -> usize {
             TokenKind::LeftBracket => stack.push(TokenKind::RightBracket),
             TokenKind::LeftBrace => stack.push(TokenKind::RightBrace),
 
-            TokenKind::RightParen
-            | TokenKind::RightBracket
-            | TokenKind::RightBrace => {
+            TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
                 if stack.last().copied() == Some(token.kind()) {
                     stack.pop();
                 } else if stack.is_empty() {
@@ -632,11 +610,7 @@ mod tests {
     #[test]
     fn allows_open_extension_vocabulary() {
         let extensions = vec!["future_store".to_owned()];
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            "future_store",
-            Span::default(),
-        );
+        let token = Token::borrowed(TokenKind::Identifier, "future_store", Span::default());
 
         assert_eq!(
             classify_token(&token, &extensions),

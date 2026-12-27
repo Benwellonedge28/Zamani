@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -209,7 +208,7 @@ impl AiSyntaxRegistry {
     /// Use this when an embedding parser owns the complete registration
     /// policy or when testing extension behavior.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             names: BTreeSet::new(),
         }
@@ -222,10 +221,11 @@ impl AiSyntaxRegistry {
     /// normalized.
     ///
     /// Empty names are rejected.
-    pub fn register(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<bool, AiRegistryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`AiRegistryError::EmptyName`] when the name is empty or only whitespace.
+    pub fn register(&mut self, name: impl Into<String>) -> Result<bool, AiRegistryError> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -269,9 +269,7 @@ pub enum AiRegistryError {
 impl fmt::Display for AiRegistryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => f.write_str(
-                "an AI syntax registration name must not be empty",
-            ),
+            Self::EmptyName => f.write_str("an AI syntax registration name must not be empty"),
         }
     }
 }
@@ -373,16 +371,12 @@ pub struct AiParseError {
     pub kind: AiParseErrorKind,
     pub message: String,
     pub span: Option<Span>,
-    pub expected: Option<String>,
-    pub found: Option<String>,
+    pub expected: Option<Box<str>>,
+    pub found: Option<Box<str>>,
 }
 
 impl AiParseError {
-    fn new(
-        kind: AiParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: AiParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -399,21 +393,17 @@ impl AiParseError {
         span: Option<Span>,
     ) -> Self {
         let expected = expected.into();
-        let message = match found.as_deref() {
-            Some(actual) => {
-                format!("expected {expected}, found {actual}")
-            }
-            None => {
-                format!("expected {expected}, found end of input")
-            }
-        };
+        let message = found.as_deref().map_or_else(
+            || format!("expected {expected}, found end of input"),
+            |actual| format!("expected {expected}, found {actual}"),
+        );
 
         Self {
             kind,
             message,
             span,
-            expected: Some(expected),
-            found,
+            expected: Some(expected.into_boxed_str()),
+            found: found.map(String::into_boxed_str),
         }
     }
 }
@@ -448,16 +438,13 @@ pub struct AiDomainParser<'tokens, 'src> {
 impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     /// Construct a parser using the standard AI construct registry.
     #[must_use]
-    pub fn new(
-        tokens: &'tokens [Token<'src>],
-        limits: AiParserLimits,
-    ) -> Self {
+    pub fn new(tokens: &'tokens [Token<'src>], limits: AiParserLimits) -> Self {
         Self::with_registry(tokens, limits, AiSyntaxRegistry::default())
     }
 
     /// Construct a parser with an explicitly supplied registry.
     #[must_use]
-    pub fn with_registry(
+    pub const fn with_registry(
         tokens: &'tokens [Token<'src>],
         limits: AiParserLimits,
         registry: AiSyntaxRegistry,
@@ -486,10 +473,11 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     ///
     /// The position is checked against the token slice. An invalid position
     /// never changes the existing cursor.
-    pub fn set_position(
-        &mut self,
-        position: usize,
-    ) -> Result<(), AiParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AiParseError`] when `position` is past the end of the token stream.
+    pub fn set_position(&mut self, position: usize) -> Result<(), AiParseError> {
         if position > self.tokens.len() {
             return Err(AiParseError::new(
                 AiParseErrorKind::InvalidTokenStream,
@@ -509,9 +497,11 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     /// of ordinary annotations, statements, and other computing domains.
     ///
     /// This method consumes at most one construct and does not require EOF.
-    pub fn parse_next(
-        &mut self,
-    ) -> Result<Option<AiConstruct>, AiParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AiParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
+    pub fn parse_next(&mut self) -> Result<Option<AiConstruct>, AiParseError> {
         self.skip_trivia();
 
         let Some(token) = self.current() else {
@@ -538,9 +528,11 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     ///
     /// Unlike `parse_next()`, this method is intended for use after the
     /// shared grammar has already selected the AI extension point.
-    pub fn parse_annotation(
-        &mut self,
-    ) -> Result<AiConstruct, AiParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AiParseError`] when the annotation at the cursor is malformed or unclosed.
+    pub fn parse_annotation(&mut self) -> Result<AiConstruct, AiParseError> {
         self.skip_trivia();
 
         let Some(name) = self.annotation_name_at(self.index) else {
@@ -569,9 +561,11 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     /// An unrecognized construct is not silently swallowed. The shared
     /// parser can call `parse_next()` instead when it needs mixed-domain
     /// dispatch at each item boundary.
-    pub fn parse_region(
-        &mut self,
-    ) -> Result<Vec<AiConstruct>, AiParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AiParseError`] when any construct in the region is malformed, unbalanced or over the configured limits.
+    pub fn parse_region(&mut self) -> Result<Vec<AiConstruct>, AiParseError> {
         let mut constructs = Vec::new();
 
         loop {
@@ -609,31 +603,27 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     // Construct parsing
     // -------------------------------------------------------------------------
 
-    fn parse_construct(
-        &mut self,
-        name: String,
-        opaque: bool,
-    ) -> Result<AiConstruct, AiParseError> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+    )]
+    fn parse_construct(&mut self, name: String, opaque: bool) -> Result<AiConstruct, AiParseError> {
         self.skip_trivia();
 
         let start_index = self.index;
-        let start_span = self
-            .current_span()
-            .ok_or_else(|| {
-                AiParseError::new(
-                    AiParseErrorKind::InvalidTokenStream,
-                    "expected an annotation at the end of the token stream",
-                    None,
-                )
-            })?;
+        let start_span = self.current_span().ok_or_else(|| {
+            AiParseError::new(
+                AiParseErrorKind::InvalidTokenStream,
+                "expected an annotation at the end of the token stream",
+                None,
+            )
+        })?;
 
         let first_kind = self.current().map(Token::kind);
 
         let form = match first_kind {
             Some(TokenKind::At) => AiConstructForm::AtAnnotation,
-            Some(TokenKind::NanoAnnotation) => {
-                AiConstructForm::LexicalAnnotation
-            }
+            Some(TokenKind::NanoAnnotation) => AiConstructForm::LexicalAnnotation,
             _ if opaque => AiConstructForm::OpaqueAnnotation,
             _ => {
                 return Err(self.expected_current(
@@ -650,15 +640,17 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
         // NanoAnnotation may already contain both in a single token.
         match form {
             AiConstructForm::AtAnnotation => {
-                tokens.push(self.bump_snapshot().ok_or_else(|| {
-                    self.invalid_stream("missing annotation introducer")
-                })?);
+                tokens.push(
+                    self.bump_snapshot()
+                        .ok_or_else(|| self.invalid_stream("missing annotation introducer"))?,
+                );
 
                 self.skip_trivia();
 
-                if !self.current().is_some_and(|token| {
-                    token.kind() == TokenKind::Identifier
-                }) {
+                if self
+                    .current()
+                    .is_none_or(|token| token.kind() != TokenKind::Identifier)
+                {
                     return Err(self.expected_current(
                         AiParseErrorKind::MissingAnnotationName,
                         "an identifier after `@`",
@@ -678,15 +670,16 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
                     ));
                 }
 
-                tokens.push(self.bump_snapshot().ok_or_else(|| {
-                    self.invalid_stream("missing annotation name")
-                })?);
+                tokens.push(
+                    self.bump_snapshot()
+                        .ok_or_else(|| self.invalid_stream("missing annotation name"))?,
+                );
             }
-            AiConstructForm::LexicalAnnotation
-            | AiConstructForm::OpaqueAnnotation => {
-                tokens.push(self.bump_snapshot().ok_or_else(|| {
-                    self.invalid_stream("missing annotation token")
-                })?);
+            AiConstructForm::LexicalAnnotation | AiConstructForm::OpaqueAnnotation => {
+                tokens.push(
+                    self.bump_snapshot()
+                        .ok_or_else(|| self.invalid_stream("missing annotation token"))?,
+                );
             }
         }
 
@@ -699,7 +692,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
 
             let Some(token) = self.current() else {
                 if !delimiters.is_empty() {
-                    return Err(self.unclosed_delimiter(&delimiters));
+                    return Err(Self::unclosed_delimiter(&delimiters));
                 }
 
                 break;
@@ -709,15 +702,13 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
 
             if kind == TokenKind::Eof {
                 if !delimiters.is_empty() {
-                    return Err(self.unclosed_delimiter(&delimiters));
+                    return Err(Self::unclosed_delimiter(&delimiters));
                 }
 
                 break;
             }
 
-            if self.index.saturating_sub(start_index)
-                >= self.limits.max_tokens_per_construct
-            {
+            if self.index.saturating_sub(start_index) >= self.limits.max_tokens_per_construct {
                 return Err(AiParseError::new(
                     AiParseErrorKind::ConstructTokenBudgetExceeded,
                     "AI construct exceeded its configured token budget",
@@ -727,9 +718,10 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
 
             // A top-level semicolon terminates an annotation-led construct.
             if delimiters.is_empty() && kind == TokenKind::Semicolon {
-                tokens.push(self.bump_snapshot().ok_or_else(|| {
-                    self.invalid_stream("missing statement terminator")
-                })?);
+                tokens.push(
+                    self.bump_snapshot()
+                        .ok_or_else(|| self.invalid_stream("missing statement terminator"))?,
+                );
                 break;
             }
 
@@ -747,25 +739,22 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
 
                 let span = *token.span();
 
-                if kind == TokenKind::LeftBrace
-                    && delimiters.is_empty()
-                    && body_start.is_none()
-                {
+                if kind == TokenKind::LeftBrace && delimiters.is_empty() && body_start.is_none() {
                     body_start = Some(tokens.len());
                 }
 
                 delimiters.push((kind, span));
 
-                tokens.push(self.bump_snapshot().ok_or_else(|| {
-                    self.invalid_stream("missing opening delimiter")
-                })?);
+                tokens.push(
+                    self.bump_snapshot()
+                        .ok_or_else(|| self.invalid_stream("missing opening delimiter"))?,
+                );
 
                 continue;
             }
 
             if Self::is_close_delimiter(kind) {
-                let Some((open_kind, _open_span)) = delimiters.last().copied()
-                else {
+                let Some((open_kind, _open_span)) = delimiters.last().copied() else {
                     return Err(AiParseError::new(
                         AiParseErrorKind::UnbalancedDelimiter,
                         "unexpected closing delimiter in AI construct",
@@ -782,20 +771,16 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
                     ));
                 }
 
-                let closing_snapshot =
-                    self.bump_snapshot().ok_or_else(|| {
-                        self.invalid_stream("missing closing delimiter")
-                    })?;
+                let closing_snapshot = self
+                    .bump_snapshot()
+                    .ok_or_else(|| self.invalid_stream("missing closing delimiter"))?;
 
                 delimiters.pop();
                 tokens.push(closing_snapshot);
 
                 // A complete top-level braced body ends this construct.
                 // Nested braces inside expressions do not end it early.
-                if kind == TokenKind::RightBrace
-                    && delimiters.is_empty()
-                    && body_start.is_some()
-                {
+                if kind == TokenKind::RightBrace && delimiters.is_empty() && body_start.is_some() {
                     body_end = Some(tokens.len() - 1);
 
                     // A semicolon after the body is permitted and belongs
@@ -803,9 +788,10 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
                     self.skip_trivia();
 
                     if self.current_is(TokenKind::Semicolon) {
-                        tokens.push(self.bump_snapshot().ok_or_else(|| {
-                            self.invalid_stream("missing trailing semicolon")
-                        })?);
+                        tokens
+                            .push(self.bump_snapshot().ok_or_else(|| {
+                                self.invalid_stream("missing trailing semicolon")
+                            })?);
                     }
 
                     break;
@@ -814,13 +800,14 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
                 continue;
             }
 
-            tokens.push(self.bump_snapshot().ok_or_else(|| {
-                self.invalid_stream("token disappeared during parsing")
-            })?);
+            tokens.push(
+                self.bump_snapshot()
+                    .ok_or_else(|| self.invalid_stream("token disappeared during parsing"))?,
+            );
         }
 
         if !delimiters.is_empty() {
-            return Err(self.unclosed_delimiter(&delimiters));
+            return Err(Self::unclosed_delimiter(&delimiters));
         }
 
         if tokens.len() < 2 {
@@ -831,13 +818,9 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
             ));
         }
 
-        let end_span = tokens
-            .last()
-            .map(|token| token.span)
-            .unwrap_or(start_span);
+        let end_span = tokens.last().map_or(start_span, |token| token.span);
 
-        let span = Span::try_new(start_span.start(), end_span.end())
-            .unwrap_or(start_span);
+        let span = Span::try_new(start_span.start(), end_span.end()).unwrap_or(start_span);
 
         if let (Some(start), Some(end)) = (body_start, body_end) {
             if start < end && end <= tokens.len() {
@@ -874,9 +857,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
 
                 Some(name_token.lexeme().to_owned())
             }
-            TokenKind::NanoAnnotation => {
-                Self::extract_annotation_name(token.lexeme())
-            }
+            TokenKind::NanoAnnotation => Self::extract_annotation_name(token.lexeme()),
             _ => None,
         }
     }
@@ -884,10 +865,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     fn extract_annotation_name(spelling: &str) -> Option<String> {
         let spelling = spelling.trim().strip_prefix('@')?;
         let name = spelling
-            .split(|ch: char| {
-                ch.is_whitespace()
-                    || matches!(ch, '(' | '{' | '[' | ':' | ';')
-            })
+            .split(|ch: char| ch.is_whitespace() || matches!(ch, '(' | '{' | '[' | ':' | ';'))
             .next()?
             .trim();
 
@@ -911,8 +889,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     }
 
     fn current_is(&self, kind: TokenKind) -> bool {
-        self.current()
-            .is_some_and(|token| token.kind() == kind)
+        self.current().is_some_and(|token| token.kind() == kind)
     }
 
     fn at_eof(&self) -> bool {
@@ -934,10 +911,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     }
 
     fn skip_trivia(&mut self) {
-        while self
-            .current()
-            .is_some_and(Token::is_trivia_channel)
-        {
+        while self.current().is_some_and(Token::is_trivia_channel) {
             self.index = match self.index.checked_add(1) {
                 Some(index) => index,
                 None => self.tokens.len(),
@@ -954,21 +928,10 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
         Some(snapshot)
     }
 
-    fn expected_current(
-        &self,
-        kind: AiParseErrorKind,
-        expected: &str,
-    ) -> AiParseError {
-        let found = self
-            .current()
-            .map(|token| token.lexeme().to_owned());
+    fn expected_current(&self, kind: AiParseErrorKind, expected: &str) -> AiParseError {
+        let found = self.current().map(|token| token.lexeme().to_owned());
 
-        AiParseError::expected(
-            kind,
-            expected,
-            found,
-            self.current_span(),
-        )
+        AiParseError::expected(kind, expected, found, self.current_span())
     }
 
     fn invalid_stream(&self, message: &str) -> AiParseError {
@@ -979,14 +942,10 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
         )
     }
 
-    fn unclosed_delimiter(
-        &self,
-        delimiters: &[(TokenKind, Span)],
-    ) -> AiParseError {
+    fn unclosed_delimiter(delimiters: &[(TokenKind, Span)]) -> AiParseError {
         let expected = delimiters
             .last()
-            .map(|(kind, _)| Self::closing_name(*kind))
-            .unwrap_or("a closing delimiter");
+            .map_or("a closing delimiter", |(kind, _)| Self::closing_name(*kind));
 
         AiParseError::expected(
             AiParseErrorKind::MissingDelimiter,
@@ -1000,25 +959,21 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
     // Delimiter utilities
     // -------------------------------------------------------------------------
 
-    fn is_open_delimiter(kind: TokenKind) -> bool {
+    const fn is_open_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
-            TokenKind::LeftParen
-                | TokenKind::LeftBracket
-                | TokenKind::LeftBrace
+            TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace
         )
     }
 
-    fn is_close_delimiter(kind: TokenKind) -> bool {
+    const fn is_close_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
-            TokenKind::RightParen
-                | TokenKind::RightBracket
-                | TokenKind::RightBrace
+            TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
         )
     }
 
-    fn delimiters_match(open: TokenKind, close: TokenKind) -> bool {
+    const fn delimiters_match(open: TokenKind, close: TokenKind) -> bool {
         matches!(
             (open, close),
             (TokenKind::LeftParen, TokenKind::RightParen)
@@ -1027,7 +982,7 @@ impl<'tokens, 'src> AiDomainParser<'tokens, 'src> {
         )
     }
 
-    fn closing_name(kind: TokenKind) -> &'static str {
+    const fn closing_name(kind: TokenKind) -> &'static str {
         match kind {
             TokenKind::LeftParen => "`)`",
             TokenKind::LeftBracket => "`]`",
@@ -1060,14 +1015,8 @@ mod tests {
     fn registry_accepts_future_construct_names() {
         let mut registry = AiSyntaxRegistry::new();
 
-        assert_eq!(
-            registry.register("future_computing_domain"),
-            Ok(true)
-        );
-        assert_eq!(
-            registry.register("future_computing_domain"),
-            Ok(false)
-        );
+        assert_eq!(registry.register("future_computing_domain"), Ok(true));
+        assert_eq!(registry.register("future_computing_domain"), Ok(false));
 
         assert!(registry.contains("future_computing_domain"));
     }
@@ -1076,10 +1025,7 @@ mod tests {
     fn registry_rejects_empty_names() {
         let mut registry = AiSyntaxRegistry::new();
 
-        assert_eq!(
-            registry.register("  "),
-            Err(AiRegistryError::EmptyName)
-        );
+        assert_eq!(registry.register("  "), Err(AiRegistryError::EmptyName));
     }
 
     #[test]
@@ -1098,16 +1044,12 @@ mod tests {
     #[test]
     fn annotation_name_extraction_preserves_identifier_spelling() {
         assert_eq!(
-            AiDomainParser::<'static, 'static>::extract_annotation_name(
-                "@model Example {"
-            ),
+            AiDomainParser::<'static, 'static>::extract_annotation_name("@model Example {"),
             Some("model".to_owned())
         );
 
         assert_eq!(
-            AiDomainParser::<'static, 'static>::extract_annotation_name(
-                "@future_domain(value)"
-            ),
+            AiDomainParser::<'static, 'static>::extract_annotation_name("@future_domain(value)"),
             Some("future_domain".to_owned())
         );
     }
@@ -1115,9 +1057,7 @@ mod tests {
     #[test]
     fn annotation_name_extraction_rejects_non_annotation_text() {
         assert_eq!(
-            AiDomainParser::<'static, 'static>::extract_annotation_name(
-                "model Example"
-            ),
+            AiDomainParser::<'static, 'static>::extract_annotation_name("model Example"),
             None
         );
 

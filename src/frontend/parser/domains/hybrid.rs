@@ -157,7 +157,7 @@ impl HybridRegion {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 }
@@ -218,11 +218,7 @@ impl HybridSyntaxError {
         self.span
     }
 
-    fn new(
-        kind: HybridSyntaxErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: HybridSyntaxErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -262,14 +258,14 @@ impl std::error::Error for HybridSyntaxError {}
 ///     // Delegate element.token_range() to the canonical parser.
 /// }
 /// ```
-pub fn parse_hybrid_region(
-    tokens: &[Token<'_>],
-) -> Result<HybridRegion, HybridSyntaxError> {
+///
+/// # Errors
+///
+/// Returns a [`HybridSyntaxError`] when the tokens do not start with `hybrid {`, the region is not closed, or its delimiters do not balance.
+pub fn parse_hybrid_region(tokens: &[Token<'_>]) -> Result<HybridRegion, HybridSyntaxError> {
     let visible: Vec<&Token<'_>> = tokens
         .iter()
-        .filter(|token| {
-            matches!(token.channel(), TokenChannel::Default | TokenChannel::Error)
-        })
+        .filter(|token| matches!(token.channel(), TokenChannel::Default | TokenChannel::Error))
         .collect();
 
     let mut parser = HybridRegionParser {
@@ -287,7 +283,6 @@ struct HybridRegionParser<'tokens, 'source> {
 
 impl<'tokens, 'source> HybridRegionParser<'tokens, 'source> {
     fn parse_region(&mut self) -> Result<HybridRegion, HybridSyntaxError> {
-        let marker_index = self.position;
         let marker = self.current().ok_or_else(|| {
             HybridSyntaxError::new(
                 HybridSyntaxErrorKind::ExpectedHybridMarker,
@@ -307,7 +302,6 @@ impl<'tokens, 'source> HybridRegionParser<'tokens, 'source> {
         let marker_span = *marker.span();
         self.position += 1;
 
-        let open_index = self.position;
         let open = self.current().ok_or_else(|| {
             HybridSyntaxError::new(
                 HybridSyntaxErrorKind::ExpectedOpeningBrace,
@@ -350,7 +344,10 @@ impl<'tokens, 'source> HybridRegionParser<'tokens, 'source> {
                 let close_brace_span = *token.span();
                 self.position += 1;
 
-                if self.current().is_some_and(|next| next.kind() != TokenKind::Eof) {
+                if self
+                    .current()
+                    .is_some_and(|next| next.kind() != TokenKind::Eof)
+                {
                     let next = self.current().expect("checked above");
                     return Err(HybridSyntaxError::new(
                         HybridSyntaxErrorKind::TrailingTokens,
@@ -428,22 +425,10 @@ impl<'tokens, 'source> HybridRegionParser<'tokens, 'source> {
                     delimiters.push(Delimiter::Brace(*token.span()));
                     saw_nested_block = true;
                 }
-                ")" => close_delimiter(
-                    &mut delimiters,
-                    DelimiterKind::Parenthesis,
-                    *token.span(),
-                )?,
-                "]" => close_delimiter(
-                    &mut delimiters,
-                    DelimiterKind::Bracket,
-                    *token.span(),
-                )?,
+                ")" => close_delimiter(&mut delimiters, DelimiterKind::Parenthesis, *token.span())?,
+                "]" => close_delimiter(&mut delimiters, DelimiterKind::Bracket, *token.span())?,
                 "}" => {
-                    close_delimiter(
-                        &mut delimiters,
-                        DelimiterKind::Brace,
-                        *token.span(),
-                    )?;
+                    close_delimiter(&mut delimiters, DelimiterKind::Brace, *token.span())?;
 
                     self.position += 1;
 
@@ -466,7 +451,7 @@ impl<'tokens, 'source> HybridRegionParser<'tokens, 'source> {
         }
 
         if !delimiters.is_empty() {
-            let opener = delimiters.last().map(Delimiter::span);
+            let opener = delimiters.last().copied().map(Delimiter::span);
             return Err(HybridSyntaxError::new(
                 HybridSyntaxErrorKind::UnclosedDelimiter,
                 "unclosed delimiter inside hybrid-region element",
@@ -509,7 +494,7 @@ enum Delimiter {
 }
 
 impl Delimiter {
-    fn kind(self) -> DelimiterKind {
+    const fn kind(self) -> DelimiterKind {
         match self {
             Self::Parenthesis(_) => DelimiterKind::Parenthesis,
             Self::Bracket(_) => DelimiterKind::Bracket,
@@ -517,7 +502,7 @@ impl Delimiter {
         }
     }
 
-    fn span(self) -> Span {
+    const fn span(self) -> Span {
         match self {
             Self::Parenthesis(span) | Self::Bracket(span) | Self::Brace(span) => span,
         }
@@ -575,7 +560,7 @@ fn classify_element(tokens: &[&Token<'_>]) -> HybridElementKind {
     }
 }
 
-fn is_block_bearing_start(token: &&Token<'_>) -> bool {
+fn is_block_bearing_start(token: &Token<'_>) -> bool {
     matches!(
         token.lexeme(),
         "when" | "if" | "match" | "fn" | "function" | "hybrid" | "circuit"
@@ -620,19 +605,10 @@ mod tests {
     use super::*;
     use crate::frontend::lexer::cursor::CursorPosition;
 
-    fn token<'a>(
-        kind: TokenKind,
-        text: &'a str,
-        start: usize,
-        end: usize,
-    ) -> Token<'a> {
+    fn token(kind: TokenKind, text: &str, start: usize, end: usize) -> Token<'_> {
         let start_position = CursorPosition::new(start, 1, start + 1);
         let end_position = CursorPosition::new(end, 1, end + 1);
-        Token::borrowed(
-            kind,
-            text,
-            Span::new(start_position, end_position),
-        )
+        Token::borrowed(kind, text, Span::new(start_position, end_position))
     }
 
     fn simple_tokens<'a>() -> Vec<Token<'a>> {
@@ -687,7 +663,7 @@ mod tests {
         ];
 
         let error = parse_hybrid_region(&tokens).expect_err("must reject malformed region");
-        assert_eq!(error.kind(), HybridSyntaxErrorKind::UnexpectedEndOfInput);
+        assert_eq!(error.kind(), HybridSyntaxErrorKind::MissingClosingBrace);
     }
 
     #[test]

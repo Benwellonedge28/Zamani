@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani parser — concurrency-domain token adapter.
@@ -133,6 +132,18 @@ impl TokenRange {
             Some(Self { start, end })
         } else {
             None
+        }
+    }
+
+    /// The range from `start` to `end`, clamped so that it is never
+    /// reversed. Scanners use this where the bounds are ordered by
+    /// construction, so that no code path can panic.
+    #[must_use]
+    pub const fn spanning(start: usize, end: usize) -> Self {
+        if start <= end {
+            Self { start, end }
+        } else {
+            Self { start, end: start }
         }
     }
 
@@ -319,9 +330,7 @@ impl std::error::Error for ConcurrencyBoundaryError {}
 /// Spelling-based recognition is limited to identifier tokens, preventing
 /// string and numeric literal contents from being mistaken for keywords.
 #[must_use]
-pub fn classify_start(
-    token: &Token<'_>,
-) -> Option<ConcurrencyConstructKind> {
+pub fn classify_start(token: &Token<'_>) -> Option<ConcurrencyConstructKind> {
     if !token.is_default_channel() {
         return None;
     }
@@ -347,12 +356,8 @@ fn classify_identifier(spelling: &str) -> Option<ConcurrencyConstructKind> {
         "send" => Some(ConcurrencyConstructKind::Send),
         "receive" => Some(ConcurrencyConstructKind::Receive),
         "select" => Some(ConcurrencyConstructKind::Select),
-        "synchronize" | "synchronization" => {
-            Some(ConcurrencyConstructKind::Synchronization)
-        }
-        "cancel" | "cancellation" => {
-            Some(ConcurrencyConstructKind::Cancellation)
-        }
+        "synchronize" | "synchronization" => Some(ConcurrencyConstructKind::Synchronization),
+        "cancel" | "cancellation" => Some(ConcurrencyConstructKind::Cancellation),
         _ => None,
     }
 }
@@ -365,7 +370,7 @@ enum Delimiter {
 }
 
 impl Delimiter {
-    fn opening(kind: TokenKind) -> Option<Self> {
+    const fn opening(kind: TokenKind) -> Option<Self> {
         match kind {
             TokenKind::LeftParen => Some(Self::Parenthesis),
             TokenKind::LeftBracket => Some(Self::Bracket),
@@ -374,7 +379,7 @@ impl Delimiter {
         }
     }
 
-    fn closing(kind: TokenKind) -> Option<Self> {
+    const fn closing(kind: TokenKind) -> Option<Self> {
         match kind {
             TokenKind::RightParen => Some(Self::Parenthesis),
             TokenKind::RightBracket => Some(Self::Bracket),
@@ -397,23 +402,29 @@ impl Delimiter {
 /// A grammar handler must still validate the candidate against its canonical
 /// production. For complete source parsing, the caller must separately
 /// enforce the expected EOF/terminator policy for the selected production.
-pub fn scan_candidate<'src>(
-    tokens: &[Token<'src>],
+///
+/// # Errors
+///
+/// Returns a [`ConcurrencyBoundaryError`] when `start` is out of bounds, the
+/// token there does not begin a concurrency construct, or the construct's
+/// delimiters do not balance before EOF.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+)]
+pub fn scan_candidate(
+    tokens: &[Token<'_>],
     start: usize,
 ) -> Result<ConcurrencyConstruct, ConcurrencyBoundaryError> {
     let first = tokens.get(start).ok_or_else(|| {
-        ConcurrencyBoundaryError::new(
-            ConcurrencyBoundaryErrorKind::StartOutOfBounds,
-            start,
-            None,
-        )
+        ConcurrencyBoundaryError::new(ConcurrencyBoundaryErrorKind::StartOutOfBounds, start, None)
     })?;
 
     let kind = classify_start(first).ok_or_else(|| {
         ConcurrencyBoundaryError::new(
             ConcurrencyBoundaryErrorKind::NotConcurrencyConstruct,
             start,
-            Some(first.span().clone()),
+            Some(*first.span()),
         )
     })?;
 
@@ -431,9 +442,7 @@ pub fn scan_candidate<'src>(
 
         if token_kind == TokenKind::Eof {
             if let Some((_, opening_index)) = delimiters.last().copied() {
-                let opening_span = tokens
-                    .get(opening_index)
-                    .map(|opening| opening.span().clone());
+                let opening_span = tokens.get(opening_index).map(|opening| *opening.span());
 
                 return Err(ConcurrencyBoundaryError::new(
                     ConcurrencyBoundaryErrorKind::UnclosedDelimiter,
@@ -446,16 +455,16 @@ pub fn scan_candidate<'src>(
                 return Err(ConcurrencyBoundaryError::new(
                     ConcurrencyBoundaryErrorKind::UnterminatedConstruct,
                     index,
-                    Some(token.span().clone()),
+                    Some(*token.span()),
                 ));
             }
 
             let last = tokens.get(index.saturating_sub(1)).unwrap_or(first);
             return Ok(ConcurrencyConstruct::new(
                 kind,
-                TokenRange::new(start, index).expect("ordered token range"),
-                first.span().clone(),
-                last.span().clone(),
+                TokenRange::spanning(start, index),
+                *first.span(),
+                *last.span(),
             ));
         }
 
@@ -475,13 +484,12 @@ pub fn scan_candidate<'src>(
                     index += 1;
 
                     if delimiters.is_empty() && saw_outer_brace {
-                        let last = &tokens[index - 1];
+                        let last = tokens.get(index - 1).unwrap_or(first);
                         return Ok(ConcurrencyConstruct::new(
                             kind,
-                            TokenRange::new(start, index)
-                                .expect("ordered token range"),
-                            first.span().clone(),
-                            last.span().clone(),
+                            TokenRange::spanning(start, index),
+                            *first.span(),
+                            *last.span(),
                         ));
                     }
 
@@ -491,7 +499,7 @@ pub fn scan_candidate<'src>(
                     return Err(ConcurrencyBoundaryError::new(
                         ConcurrencyBoundaryErrorKind::UnexpectedClosingDelimiter,
                         index,
-                        Some(token.span().clone()),
+                        Some(*token.span()),
                     ));
                 }
             }
@@ -503,9 +511,9 @@ pub fn scan_candidate<'src>(
 
             return Ok(ConcurrencyConstruct::new(
                 kind,
-                TokenRange::new(start, index).expect("ordered token range"),
-                first.span().clone(),
-                last.span().clone(),
+                TokenRange::spanning(start, index),
+                *first.span(),
+                *last.span(),
             ));
         }
 
@@ -513,9 +521,7 @@ pub fn scan_candidate<'src>(
     }
 
     if let Some((_, opening_index)) = delimiters.last().copied() {
-        let opening_span = tokens
-            .get(opening_index)
-            .map(|opening| opening.span().clone());
+        let opening_span = tokens.get(opening_index).map(|opening| *opening.span());
 
         return Err(ConcurrencyBoundaryError::new(
             ConcurrencyBoundaryErrorKind::UnclosedDelimiter,
@@ -529,9 +535,9 @@ pub fn scan_candidate<'src>(
 
     Ok(ConcurrencyConstruct::new(
         kind,
-        TokenRange::new(start, tokens.len()).expect("ordered token range"),
-        first.span().clone(),
-        last.span().clone(),
+        TokenRange::spanning(start, tokens.len()),
+        *first.span(),
+        *last.span(),
     ))
 }
 
@@ -544,9 +550,8 @@ pub fn scan_candidate<'src>(
 ///
 /// This is a discovery helper, not a replacement for the canonical program,
 /// statement, expression, or concurrency grammar.
-pub fn discover_candidates<'src>(
-    tokens: &[Token<'src>],
-) -> Vec<ConcurrencyConstruct> {
+#[must_use]
+pub fn discover_candidates(tokens: &[Token<'_>]) -> Vec<ConcurrencyConstruct> {
     let mut candidates = Vec::new();
     let mut index = 0;
 
@@ -555,18 +560,14 @@ pub fn discover_candidates<'src>(
             break;
         }
 
-        if let Some(_) = classify_start(token) {
+        if classify_start(token).is_some() {
             match scan_candidate(tokens, index) {
                 Ok(candidate) => {
-                    let end = candidate.token_range().end();
                     candidates.push(candidate);
 
                     // Continue inside the candidate as well, so nested
                     // await/spawn/task constructs can be discovered.
                     index = index.saturating_add(1);
-                    if end <= index {
-                        continue;
-                    }
                 }
                 Err(_) => {
                     // Discovery is intentionally non-fatal. The owning
@@ -586,7 +587,8 @@ pub fn discover_candidates<'src>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::lexer::span::{CursorPosition, Span};
+    use crate::frontend::lexer::cursor::CursorPosition;
+    use crate::frontend::lexer::span::Span;
 
     fn span_at(byte: usize) -> Span {
         let position = CursorPosition::new(byte, 1, byte.saturating_add(1));

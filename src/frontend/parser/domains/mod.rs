@@ -82,6 +82,23 @@
 //! it immutably with parsing sessions. Do not mutate the collection during a
 //! parse.
 
+// Domain syntax adapters. Each recognizes its domain's syntax over the shared
+// token stream; this module only composes their extension handlers.
+pub mod ai;
+pub mod capabilities;
+pub mod classical;
+pub mod concurrency;
+pub mod contracts;
+pub mod data;
+pub mod distributed;
+pub mod effects;
+pub mod extensions;
+pub mod hdl;
+pub mod hybrid;
+pub mod metaprogramming;
+pub mod quantum;
+pub mod resources;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

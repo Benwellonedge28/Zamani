@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -278,10 +277,7 @@ pub struct MetaprogrammingDomainParser<'tokens, 'src> {
 impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
     /// Create an adapter over the canonical lexer token stream.
     #[must_use]
-    pub fn new(
-        tokens: &'tokens [Token<'src>],
-        config: MetaprogrammingParserConfig,
-    ) -> Self {
+    pub const fn new(tokens: &'tokens [Token<'src>], config: MetaprogrammingParserConfig) -> Self {
         Self {
             tokens,
             index: 0,
@@ -300,10 +296,11 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
     /// This is intended for integration with the shared parser's checkpoint
     /// and dispatch machinery. It does not validate that the position is a
     /// grammar boundary.
-    pub fn set_position(
-        &mut self,
-        position: usize,
-    ) -> Result<(), MetaprogrammingParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetaprogrammingParseError`] when `position` is past the end of the token stream.
+    pub fn set_position(&mut self, position: usize) -> Result<(), MetaprogrammingParseError> {
         if position > self.tokens.len() {
             return Err(MetaprogrammingParseError::new(
                 MetaprogrammingParseErrorKind::InvalidCursorPosition,
@@ -332,6 +329,10 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
     /// This method does not require EOF because it is designed for use inside
     /// a larger parser. Syntax-specific validation remains the responsibility
     /// of the authoritative grammar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetaprogrammingParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
     pub fn parse_next(
         &mut self,
     ) -> Result<Option<MetaprogrammingConstruct>, MetaprogrammingParseError> {
@@ -366,6 +367,10 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
     /// Parsing stops at the first significant token that is not recognized by
     /// this adapter, or at EOF. The containing parser remains responsible for
     /// consuming the rest of the source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetaprogrammingParseError`] when any construct in the region is malformed, unbalanced or over the configured limits.
     pub fn parse_region(
         &mut self,
     ) -> Result<MetaprogrammingSyntaxRegion, MetaprogrammingParseError> {
@@ -411,9 +416,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
         // compile-time execution block merely because it begins with `const`.
         if spelling.eq_ignore_ascii_case("const") {
             let next = self.next_significant_token(self.index.saturating_add(1));
-            if next.is_some_and(|next| {
-                next.lexeme() == "(" || next.lexeme() == "{"
-            }) {
+            if next.is_some_and(|next| next.lexeme() == "(" || next.lexeme() == "{") {
                 return Some(MetaprogrammingConstructKind::CompileTimeExecution);
             }
         }
@@ -434,9 +437,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
             return Some(MetaprogrammingConstructKind::Quotation);
         }
 
-        if spelling.eq_ignore_ascii_case("unquote")
-            || spelling.eq_ignore_ascii_case("splice")
-        {
+        if spelling.eq_ignore_ascii_case("unquote") || spelling.eq_ignore_ascii_case("splice") {
             return Some(MetaprogrammingConstructKind::Unquotation);
         }
 
@@ -444,8 +445,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
             return Some(MetaprogrammingConstructKind::Specialization);
         }
 
-        if spelling.eq_ignore_ascii_case("typelevel")
-            || spelling.eq_ignore_ascii_case("type_level")
+        if spelling.eq_ignore_ascii_case("typelevel") || spelling.eq_ignore_ascii_case("type_level")
         {
             return Some(MetaprogrammingConstructKind::TypeLevel);
         }
@@ -476,15 +476,17 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
             .extension_introducers
             .iter()
             .find(|registered| registered.eq_ignore_ascii_case(spelling))
-            .map(|registered| {
-                MetaprogrammingConstructKind::Extension(registered.clone())
-            })
+            .map(|registered| MetaprogrammingConstructKind::Extension(registered.clone()))
     }
 
     // -------------------------------------------------------------------------
     // Loss-preserving construct scanner
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+    )]
     fn scan_construct(
         &mut self,
         kind: MetaprogrammingConstructKind,
@@ -542,9 +544,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
                 break;
             }
 
-            if token.kind() == TokenKind::Invalid
-                || token.channel() == TokenChannel::Error
-            {
+            if token.kind() == TokenKind::Invalid || token.channel() == TokenChannel::Error {
                 return Err(MetaprogrammingParseError::new(
                     MetaprogrammingParseErrorKind::InvalidToken,
                     "invalid token encountered inside a metaprogramming construct",
@@ -583,7 +583,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
             }
 
             if is_closing_delimiter(token_kind) {
-                let Some((opening_kind, opening_span)) = delimiters.last().copied() else {
+                let Some((opening_kind, _)) = delimiters.last().copied() else {
                     return Err(MetaprogrammingParseError::new(
                         MetaprogrammingParseErrorKind::UnexpectedClosingDelimiter,
                         "unexpected closing delimiter in metaprogramming construct",
@@ -596,8 +596,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
                     return Err(MetaprogrammingParseError::new(
                         MetaprogrammingParseErrorKind::MismatchedClosingDelimiter,
                         format!(
-                            "closing delimiter {:?} does not match opening delimiter {:?}",
-                            token_kind, opening_kind
+                            "closing delimiter {token_kind:?} does not match opening delimiter {opening_kind:?}"
                         ),
                         Some(token_span),
                         Some(self.index),
@@ -665,7 +664,7 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
             .is_none_or(|token| token.kind() == TokenKind::Eof)
     }
 
-    fn bump(&mut self) {
+    const fn bump(&mut self) {
         if self.index < self.tokens.len() {
             self.index += 1;
         }
@@ -701,21 +700,21 @@ impl<'tokens, 'src> MetaprogrammingDomainParser<'tokens, 'src> {
 // Delimiter and span helpers
 // =============================================================================
 
-fn is_opening_delimiter(kind: TokenKind) -> bool {
+const fn is_opening_delimiter(kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace
     )
 }
 
-fn is_closing_delimiter(kind: TokenKind) -> bool {
+const fn is_closing_delimiter(kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
     )
 }
 
-fn matches_delimiters(opening: TokenKind, closing: TokenKind) -> bool {
+const fn matches_delimiters(opening: TokenKind, closing: TokenKind) -> bool {
     matches!(
         (opening, closing),
         (TokenKind::LeftParen, TokenKind::RightParen)
@@ -742,26 +741,17 @@ mod tests {
 
     fn test_span(offset: usize) -> Span {
         let start = CursorPosition::new(offset, 1, offset.saturating_add(1));
-        let end = CursorPosition::new(
-            offset.saturating_add(1),
-            1,
-            offset.saturating_add(2),
-        );
+        let end = CursorPosition::new(offset.saturating_add(1), 1, offset.saturating_add(2));
 
         Span::try_new(start, end).expect("test span must be valid")
     }
 
-    fn token<'a>(kind: TokenKind, spelling: &'a str, offset: usize) -> Token<'a> {
+    fn token(kind: TokenKind, spelling: &str, offset: usize) -> Token<'_> {
         Token::borrowed(kind, spelling, test_span(offset))
     }
 
-    fn parser<'a>(
-        tokens: &'a [Token<'a>],
-    ) -> MetaprogrammingDomainParser<'a, 'a> {
-        MetaprogrammingDomainParser::new(
-            tokens,
-            MetaprogrammingParserConfig::default(),
-        )
+    fn parser<'a>(tokens: &'a [Token<'a>]) -> MetaprogrammingDomainParser<'a, 'a> {
+        MetaprogrammingDomainParser::new(tokens, MetaprogrammingParserConfig::default())
     }
 
     #[test]
@@ -889,7 +879,9 @@ mod tests {
         ];
 
         let mut parser = parser(&tokens);
-        let error = parser.parse_next().expect_err("delimiter mismatch expected");
+        let error = parser
+            .parse_next()
+            .expect_err("delimiter mismatch expected");
 
         assert_eq!(
             error.kind,
