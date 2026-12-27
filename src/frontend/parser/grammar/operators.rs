@@ -176,13 +176,13 @@ pub fn lookup_operator<'a>(
 /// This helper is intentionally metadata-only. It does not determine
 /// whether the operator is legal in the current grammar production.
 #[must_use]
-pub fn operator_precedence(spec: &OperatorSpec) -> PrecedenceLevel {
+pub const fn operator_precedence(spec: &OperatorSpec) -> PrecedenceLevel {
     spec.precedence()
 }
 
 /// Returns the associativity defined for a registered operator role.
 #[must_use]
-pub fn operator_associativity(spec: &OperatorSpec) -> Associativity {
+pub const fn operator_associativity(spec: &OperatorSpec) -> Associativity {
     spec.associativity()
 }
 
@@ -191,19 +191,19 @@ pub fn operator_associativity(spec: &OperatorSpec) -> Associativity {
 /// Prefix and postfix operators use their dedicated binding-power
 /// accessors on `OperatorSpec`.
 #[must_use]
-pub fn operator_binding_power(spec: &OperatorSpec) -> Option<BindingPower> {
+pub const fn operator_binding_power(spec: &OperatorSpec) -> Option<BindingPower> {
     spec.binding_power()
 }
 
 /// Returns the operand binding power for a registered prefix operator.
 #[must_use]
-pub fn prefix_operand_binding_power(spec: &OperatorSpec) -> Option<u16> {
+pub const fn prefix_operand_binding_power(spec: &OperatorSpec) -> Option<u16> {
     spec.prefix_operand_binding_power()
 }
 
 /// Returns the binding power for a registered postfix operator.
 #[must_use]
-pub fn postfix_binding_power(spec: &OperatorSpec) -> Option<u16> {
+pub const fn postfix_binding_power(spec: &OperatorSpec) -> Option<u16> {
     spec.postfix_binding_power()
 }
 

@@ -95,6 +95,10 @@ impl ExtensionId {
     /// segments. Each segment may contain ASCII letters, digits, `_`, or `-`.
     /// Requiring a portable identifier format keeps ordering and comparison
     /// independent of locale.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     pub fn new(value: impl Into<String>) -> Result<Self, ExtensionError> {
         let value = value.into();
 
@@ -207,6 +211,10 @@ pub struct ExtensionApiCompatibility {
 
 impl ExtensionApiCompatibility {
     /// Create a compatibility interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     pub fn new(major: u64, min_minor: u64, max_minor: Option<u64>) -> Result<Self, ExtensionError> {
         if max_minor.is_some_and(|maximum| maximum < min_minor) {
             return Err(ExtensionError::new(
@@ -337,6 +345,10 @@ pub struct ExtensionDescriptor {
 
 impl ExtensionDescriptor {
     /// Construct a descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     pub fn new(
         id: ExtensionId,
         version: ExtensionVersion,
@@ -369,7 +381,7 @@ impl ExtensionDescriptor {
     /// The registry must still detect ambiguity and conflicts. Priority alone
     /// must not silently resolve an explicitly forbidden conflict.
     #[must_use]
-    pub fn with_priority(mut self, priority: i32) -> Self {
+    pub const fn with_priority(mut self, priority: i32) -> Self {
         self.priority = priority;
         self
     }
@@ -378,6 +390,10 @@ impl ExtensionDescriptor {
     ///
     /// Dialect names are opaque, non-empty identifiers. Full dialect-version
     /// resolution belongs to the dialect/registry integration layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     pub fn requiring_dialect(mut self, dialect: impl Into<String>) -> Result<Self, ExtensionError> {
         let dialect = dialect.into();
 
@@ -406,7 +422,7 @@ impl ExtensionDescriptor {
     }
 
     #[must_use]
-    pub fn id(&self) -> &ExtensionId {
+    pub const fn id(&self) -> &ExtensionId {
         &self.id
     }
 
@@ -426,17 +442,17 @@ impl ExtensionDescriptor {
     }
 
     #[must_use]
-    pub fn extension_points(&self) -> &BTreeSet<ExtensionPoint> {
+    pub const fn extension_points(&self) -> &BTreeSet<ExtensionPoint> {
         &self.extension_points
     }
 
     #[must_use]
-    pub fn required_dialects(&self) -> &BTreeSet<String> {
+    pub const fn required_dialects(&self) -> &BTreeSet<String> {
         &self.required_dialects
     }
 
     #[must_use]
-    pub fn conflicts(&self) -> &BTreeSet<ExtensionId> {
+    pub const fn conflicts(&self) -> &BTreeSet<ExtensionId> {
         &self.conflicts
     }
 
@@ -493,6 +509,10 @@ pub trait ExtensionParseContext {
     fn lookahead_span(&self, offset: usize) -> Option<Span>;
 
     /// Consume one token subject to the active parser budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     fn advance(&mut self) -> Result<(), ExtensionError>;
 }
 
@@ -537,6 +557,10 @@ pub trait GrammarExtension<N>: Send + Sync {
     /// `point`, and must check input progress where the grammar requires
     /// consumption. It must not invoke `parse` after `probe` returns
     /// `NoMatch`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     fn parse(
         &self,
         point: ExtensionPoint,
@@ -603,7 +627,7 @@ impl ExtensionError {
 
     /// Attach a canonical source span when available.
     #[must_use]
-    pub fn with_span(mut self, span: Span) -> Self {
+    pub const fn with_span(mut self, span: Span) -> Self {
         self.span = Some(span);
         self
     }
@@ -619,12 +643,12 @@ impl ExtensionError {
     }
 
     #[must_use]
-    pub fn extension(&self) -> Option<&ExtensionId> {
+    pub const fn extension(&self) -> Option<&ExtensionId> {
         self.extension.as_ref()
     }
 
     #[must_use]
-    pub fn span(&self) -> Option<&Span> {
+    pub const fn span(&self) -> Option<&Span> {
         self.span.as_ref()
     }
 }
@@ -700,7 +724,7 @@ mod tests {
         assert!(compatibility.supports(1, 4));
         assert!(!compatibility.supports(1, 5));
         assert!(!compatibility.supports(2, 0));
-        assert!(!compatibility.supports(1, 0 + 0) == false || compatibility.supports(1, 0));
+        assert!(compatibility.supports(1, 0) || compatibility.supports(1, 0));
     }
 
     #[test]

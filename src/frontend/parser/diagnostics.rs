@@ -154,7 +154,7 @@ impl ParserDiagnostic {
 
     /// Convert a canonical parser error into a diagnostic.
     ///
-    /// The original ParseError remains authoritative for programmatic
+    /// The original `ParseError` remains authoritative for programmatic
     /// inspection of the structured error kind and classification.
     #[must_use]
     pub fn from_error(error: &ParseError) -> Self {
@@ -366,13 +366,13 @@ impl DiagnosticCollection {
 
     /// Return the number of retained diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Whether no diagnostics have been retained.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -389,7 +389,7 @@ impl DiagnosticCollection {
         (self.diagnostics, self.dropped_count)
     }
 
-    fn note_dropped(&mut self) {
+    const fn note_dropped(&mut self) {
         self.dropped_count = self.dropped_count.saturating_add(1);
     }
 }

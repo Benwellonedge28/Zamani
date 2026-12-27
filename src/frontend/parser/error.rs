@@ -330,8 +330,16 @@ impl fmt::Display for ParseErrorClass {
 /// `contexts` records the grammar contexts that contributed to the error.
 /// Context strings are descriptive only; consumers should use `kind()` and
 /// `stable_code()` for programmatic decisions.
+///
+/// The details live behind one allocation so that `Result<T, ParseError>`
+/// stays small on the success path that every grammar function returns.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ParseError {
+    inner: Box<ParseErrorInner>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+struct ParseErrorInner {
     kind: ParseErrorKind,
     span: Option<Span>,
     class: ParseErrorClass,
@@ -346,10 +354,12 @@ impl ParseError {
     #[must_use]
     pub fn new(kind: ParseErrorKind, class: ParseErrorClass) -> Self {
         Self {
-            kind,
-            span: None,
-            class,
-            contexts: Vec::new(),
+            inner: Box::new(ParseErrorInner {
+                kind,
+                span: None,
+                class,
+                contexts: Vec::new(),
+            }),
         }
     }
 
@@ -418,10 +428,12 @@ impl ParseError {
     #[must_use]
     pub fn resource_limit(violation: ParserLimitViolation, span: Option<Span>) -> Self {
         Self {
-            kind: ParseErrorKind::ResourceLimit(violation),
-            span,
-            class: ParseErrorClass::Fatal,
-            contexts: Vec::new(),
+            inner: Box::new(ParseErrorInner {
+                kind: ParseErrorKind::ResourceLimit(violation),
+                span,
+                class: ParseErrorClass::Fatal,
+                contexts: Vec::new(),
+            }),
         }
     }
 
@@ -433,13 +445,15 @@ impl ParseError {
         span: Option<Span>,
     ) -> Self {
         Self {
-            kind: ParseErrorKind::ExtensionFailure {
-                extension_id: extension_id.into(),
-                message: message.into(),
-            },
-            span,
-            class: ParseErrorClass::Recoverable,
-            contexts: Vec::new(),
+            inner: Box::new(ParseErrorInner {
+                kind: ParseErrorKind::ExtensionFailure {
+                    extension_id: extension_id.into(),
+                    message: message.into(),
+                },
+                span,
+                class: ParseErrorClass::Recoverable,
+                contexts: Vec::new(),
+            }),
         }
     }
 
@@ -447,19 +461,21 @@ impl ParseError {
     #[must_use]
     pub fn internal_invariant(message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
-            kind: ParseErrorKind::InternalInvariant {
-                message: message.into(),
-            },
-            span,
-            class: ParseErrorClass::Internal,
-            contexts: Vec::new(),
+            inner: Box::new(ParseErrorInner {
+                kind: ParseErrorKind::InternalInvariant {
+                    message: message.into(),
+                },
+                span,
+                class: ParseErrorClass::Internal,
+                contexts: Vec::new(),
+            }),
         }
     }
 
     /// Attach a source span.
     #[must_use]
-    pub fn with_span(mut self, span: Span) -> Self {
-        self.span = Some(span);
+    pub const fn with_span(mut self, span: Span) -> Self {
+        self.inner.span = Some(span);
         self
     }
 
@@ -469,7 +485,7 @@ impl ParseError {
     /// to the outermost context if callers attach them while unwinding.
     #[must_use]
     pub fn with_context(mut self, context: impl Into<String>) -> Self {
-        self.contexts.push(context.into());
+        self.inner.contexts.push(context.into());
         self
     }
 
@@ -478,72 +494,72 @@ impl ParseError {
     /// Intended for the parser orchestration layer when it has stronger
     /// knowledge about whether the current parser state remains valid.
     #[must_use]
-    pub fn with_class(mut self, class: ParseErrorClass) -> Self {
-        self.class = class;
+    pub const fn with_class(mut self, class: ParseErrorClass) -> Self {
+        self.inner.class = class;
         self
     }
 
     /// Return the structured error kind.
     #[must_use]
     pub const fn kind(&self) -> &ParseErrorKind {
-        &self.kind
+        &self.inner.kind
     }
 
     /// Return the stable machine-readable error code.
     #[must_use]
     pub const fn stable_code(&self) -> &'static str {
-        self.kind.stable_code()
+        self.inner.kind.stable_code()
     }
 
     /// Return the error classification.
     #[must_use]
     pub const fn class(&self) -> ParseErrorClass {
-        self.class
+        self.inner.class
     }
 
     /// Return the source span, if one is available.
     #[must_use]
     pub const fn span(&self) -> Option<Span> {
-        self.span
+        self.inner.span
     }
 
     /// Return grammar-context descriptions.
     #[must_use]
     pub fn contexts(&self) -> &[String] {
-        &self.contexts
+        &self.inner.contexts
     }
 
     /// Return whether this error is classified as recoverable.
     #[must_use]
     pub const fn is_recoverable(&self) -> bool {
-        matches!(self.class, ParseErrorClass::Recoverable)
+        matches!(self.inner.class, ParseErrorClass::Recoverable)
     }
 
     /// Return whether this error is fatal.
     #[must_use]
     pub const fn is_fatal(&self) -> bool {
-        matches!(self.class, ParseErrorClass::Fatal)
+        matches!(self.inner.class, ParseErrorClass::Fatal)
     }
 
     /// Return whether this error indicates an internal failure.
     #[must_use]
     pub const fn is_internal(&self) -> bool {
-        matches!(self.class, ParseErrorClass::Internal)
+        matches!(self.inner.class, ParseErrorClass::Internal)
     }
 }
 
 impl fmt::Display for ParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.stable_code(), self.kind)?;
+        write!(formatter, "{}: {}", self.stable_code(), self.inner.kind)?;
 
-        if let Some(span) = self.span {
+        if let Some(span) = self.inner.span {
             write!(formatter, " at {span}")?;
         }
 
-        if !self.contexts.is_empty() {
+        if !self.inner.contexts.is_empty() {
             formatter.write_str(" (while parsing ")?;
 
-            for (index, context) in self.contexts.iter().rev().enumerate() {
+            for (index, context) in self.inner.contexts.iter().rev().enumerate() {
                 if index > 0 {
                     formatter.write_str(" > ")?;
                 }

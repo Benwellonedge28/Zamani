@@ -164,6 +164,10 @@ pub enum TokenKind {
     Dollar,
     Question,
     Tilde,
+    /// The apostrophe that opens a lifetime, as in `'a` (`lifetimeAnnotation`
+    /// in the reference grammar). A character literal such as `'a'` is still
+    /// a single [`TokenKind::CharacterLiteral`].
+    Apostrophe,
 
     // ------------------------------------------------------------------
     // Arithmetic operators
@@ -483,7 +487,8 @@ impl TokenKind {
             | Self::Hash
             | Self::Dollar
             | Self::Question
-            | Self::Tilde => C::Punctuation,
+            | Self::Tilde
+            | Self::Apostrophe => C::Punctuation,
 
             Self::Plus
             | Self::Minus
@@ -649,6 +654,7 @@ impl TokenKind {
             Self::Dollar => "Dollar",
             Self::Question => "Question",
             Self::Tilde => "Tilde",
+            Self::Apostrophe => "Apostrophe",
 
             Self::Plus => "Plus",
             Self::Minus => "Minus",

@@ -37,12 +37,17 @@ pub struct ExtensionId(String);
 
 impl ExtensionId {
     /// Creates an extension ID such as `zamani.quantum` or `vendor.dialect`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] describing why the request was rejected.
     pub fn new(value: impl Into<String>) -> Result<Self, RegistryError> {
         let value = value.into();
         validate_identifier("extension ID", &value)?;
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -72,6 +77,9 @@ pub struct DispatchKey {
 }
 
 impl DispatchKey {
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] describing why the request was rejected.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -85,10 +93,12 @@ impl DispatchKey {
         Ok(Self { namespace, name })
     }
 
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -109,6 +119,7 @@ pub struct ExtensionVersion {
 }
 
 impl ExtensionVersion {
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -132,7 +143,8 @@ pub struct ExtensionMetadata {
 }
 
 impl ExtensionMetadata {
-    pub fn new(id: ExtensionId, version: ExtensionVersion, registry_api_major: u32) -> Self {
+    #[must_use]
+    pub const fn new(id: ExtensionId, version: ExtensionVersion, registry_api_major: u32) -> Self {
         Self {
             id,
             version,
@@ -141,6 +153,7 @@ impl ExtensionMetadata {
         }
     }
 
+    #[must_use]
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
@@ -233,15 +246,18 @@ pub struct RegisteredExtension<E: ?Sized> {
 }
 
 impl<E: ?Sized> RegisteredExtension<E> {
-    pub fn metadata(&self) -> &ExtensionMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &ExtensionMetadata {
         &self.metadata
     }
 
+    #[must_use]
     pub fn dispatch_keys(&self) -> &[DispatchKey] {
         &self.dispatch_keys
     }
 
-    pub fn handler(&self) -> &Arc<E> {
+    #[must_use]
+    pub const fn handler(&self) -> &Arc<E> {
         &self.handler
     }
 }
@@ -257,7 +273,8 @@ pub struct GrammarRegistryBuilder<E: ?Sized> {
 }
 
 impl<E: ?Sized> GrammarRegistryBuilder<E> {
-    pub fn new(required_api_major: u32) -> Self {
+    #[must_use]
+    pub const fn new(required_api_major: u32) -> Self {
         Self {
             required_api_major,
             extensions: BTreeMap::new(),
@@ -265,7 +282,8 @@ impl<E: ?Sized> GrammarRegistryBuilder<E> {
         }
     }
 
-    pub fn required_api_major(&self) -> u32 {
+    #[must_use]
+    pub const fn required_api_major(&self) -> u32 {
         self.required_api_major
     }
 
@@ -274,6 +292,10 @@ impl<E: ?Sized> GrammarRegistryBuilder<E> {
     /// All keys must be unique both within this registration and across the
     /// registry. Conflicts are errors; there is no implicit priority-based
     /// override and no "last registration wins" behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] describing why the request was rejected.
     pub fn register(
         &mut self,
         metadata: ExtensionMetadata,
@@ -341,6 +363,10 @@ impl<E: ?Sized> GrammarRegistryBuilder<E> {
     }
 
     /// Checks internal consistency without consuming the builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] describing why the request was rejected.
     pub fn validate(&self) -> Result<(), RegistryError> {
         for (key, extension_id) in &self.dispatch {
             let Some(extension) = self.extensions.get(extension_id) else {
@@ -394,6 +420,10 @@ impl<E: ?Sized> GrammarRegistryBuilder<E> {
     }
 
     /// Freezes the builder into an immutable registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegistryError`] describing why the request was rejected.
     pub fn build(self) -> Result<GrammarRegistry<E>, RegistryError> {
         self.validate()?;
 
@@ -417,30 +447,37 @@ pub struct GrammarRegistry<E: ?Sized> {
 }
 
 impl<E: ?Sized> GrammarRegistry<E> {
-    pub fn builder(required_api_major: u32) -> GrammarRegistryBuilder<E> {
+    #[must_use]
+    pub const fn builder(required_api_major: u32) -> GrammarRegistryBuilder<E> {
         GrammarRegistryBuilder::new(required_api_major)
     }
 
-    pub fn required_api_major(&self) -> u32 {
+    #[must_use]
+    pub const fn required_api_major(&self) -> u32 {
         self.required_api_major
     }
 
+    #[must_use]
     pub fn extension_count(&self) -> usize {
         self.extensions.len()
     }
 
+    #[must_use]
     pub fn dispatch_key_count(&self) -> usize {
         self.dispatch.len()
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.extensions.is_empty()
     }
 
+    #[must_use]
     pub fn contains_extension(&self, id: &ExtensionId) -> bool {
         self.extensions.contains_key(id)
     }
 
+    #[must_use]
     pub fn extension(&self, id: &ExtensionId) -> Option<&RegisteredExtension<E>> {
         self.extensions.get(id)
     }
@@ -458,11 +495,13 @@ impl<E: ?Sized> GrammarRegistry<E> {
     }
 
     /// Returns the extension identity that owns a dispatch key.
+    #[must_use]
     pub fn owner_of(&self, key: &DispatchKey) -> Option<&ExtensionId> {
         self.dispatch.get(key)
     }
 
     /// Iterates extensions in deterministic identity order.
+    #[must_use]
     pub fn extensions(
         &self,
     ) -> impl ExactSizeIterator<Item = (&ExtensionId, &RegisteredExtension<E>)> {
@@ -470,6 +509,7 @@ impl<E: ?Sized> GrammarRegistry<E> {
     }
 
     /// Iterates dispatch mappings in deterministic key order.
+    #[must_use]
     pub fn dispatch_entries(&self) -> impl ExactSizeIterator<Item = (&DispatchKey, &ExtensionId)> {
         self.dispatch.iter()
     }
@@ -519,13 +559,13 @@ mod tests {
     #[test]
     fn registers_and_resolves_handler() {
         let handler = Arc::new(String::from("quantum handler"));
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         builder
             .register(
                 metadata("zamani.quantum"),
                 [key("quantum", "operation")],
-                handler.clone(),
+                handler,
             )
             .expect("registration succeeds");
 
@@ -541,7 +581,7 @@ mod tests {
 
     #[test]
     fn permits_one_extension_to_own_multiple_keys() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         builder
             .register(
@@ -566,7 +606,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_extension_ids() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         builder
             .register(
@@ -592,7 +632,7 @@ mod tests {
 
     #[test]
     fn rejects_dispatch_conflicts_without_partial_registration() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         builder
             .register(
@@ -620,7 +660,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_keys_within_one_registration() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
         let duplicate = key("core", "item");
 
         let result = builder.register(
@@ -639,7 +679,7 @@ mod tests {
 
     #[test]
     fn rejects_extensions_with_no_dispatch_keys() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         let result = builder.register(
             metadata("zamani.empty"),
@@ -655,7 +695,7 @@ mod tests {
 
     #[test]
     fn rejects_incompatible_registry_api_major() {
-        let mut builder = GrammarRegistry::builder::<String>(2);
+        let mut builder = GrammarRegistry::<String>::builder(2);
 
         let result = builder.register(
             metadata("vendor.extension"),
@@ -684,7 +724,7 @@ mod tests {
 
     #[test]
     fn registry_iteration_is_deterministic() {
-        let mut builder = GrammarRegistry::builder::<String>(1);
+        let mut builder = GrammarRegistry::<String>::builder(1);
 
         builder
             .register(

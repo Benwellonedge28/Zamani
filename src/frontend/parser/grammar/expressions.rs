@@ -274,8 +274,8 @@ impl Default for ExpressionParserConfig {
 ///
 /// Returns a structured error for malformed expressions, missing delimiters,
 /// trailing tokens, or exhausted nesting budget.
-pub fn parse_expression<'src>(
-    tokens: &[Token<'src>],
+pub fn parse_expression(
+    tokens: &[Token<'_>],
     config: ExpressionParserConfig,
 ) -> Result<ExpressionSyntax, ExpressionParseError> {
     validate_config(config)?;
@@ -309,8 +309,12 @@ pub fn parse_expression<'src>(
 /// expression, including any implementation-dependent trailing trivia only
 /// when it was consumed as part of a nested construct. The parser position is
 /// returned separately so the enclosing grammar can continue deterministically.
-pub fn parse_expression_prefix<'src>(
-    tokens: &[Token<'src>],
+///
+/// # Errors
+///
+/// Returns an [`ExpressionParseError`] when the tokens do not form this construct or a parser limit is reached.
+pub fn parse_expression_prefix(
+    tokens: &[Token<'_>],
     start: usize,
     config: ExpressionParserConfig,
 ) -> Result<(ExpressionSyntax, usize), ExpressionParseError> {
@@ -355,7 +359,7 @@ struct ExpressionParser<'tokens, 'src> {
     depth: usize,
 }
 
-impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
+impl<'src> ExpressionParser<'_, 'src> {
     fn parse_bp(
         &mut self,
         minimum_binding_power: u8,
@@ -464,7 +468,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         let start = self.position;
         let kind = self.current_kind();
 
-        if let Some(operator) = self.prefix_operator(kind) {
+        if let Some(operator) = Self::prefix_operator(kind) {
             let operator = operator.to_owned();
             self.advance();
 
@@ -758,7 +762,7 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         Some((left, right, operation))
     }
 
-    fn prefix_operator(&self, kind: TokenKind) -> Option<&'static str> {
+    const fn prefix_operator(kind: TokenKind) -> Option<&'static str> {
         use TokenKind as K;
 
         match kind {
@@ -787,18 +791,16 @@ impl<'tokens, 'src> ExpressionParser<'tokens, 'src> {
         Ok(())
     }
 
-    fn leave(&mut self) {
+    const fn leave(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 
     fn current_kind(&self) -> TokenKind {
-        self.current_token()
-            .map(Token::kind)
-            .unwrap_or(TokenKind::Eof)
+        self.current_token().map_or(TokenKind::Eof, Token::kind)
     }
 
     fn current_lexeme(&self) -> &str {
-        self.current_token().map(Token::lexeme).unwrap_or("")
+        self.current_token().map_or("", Token::lexeme)
     }
 
     fn current_token(&self) -> Option<&Token<'src>> {

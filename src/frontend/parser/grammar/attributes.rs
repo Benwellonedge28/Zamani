@@ -175,6 +175,10 @@ impl Error for AttributeParseError {}
 ///
 /// Nested attribute values require `AttributeValue::Nested` in the canonical
 /// AST as documented above.
+///
+/// # Errors
+///
+/// Returns an [`AttributeParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_attribute<'src>(
     tokens: &'src [Token<'src>],
     start: usize,
@@ -194,6 +198,10 @@ pub fn parse_attribute<'src>(
 ///
 /// Parsing stops at the first non-attribute token. The returned index points
 /// at that token after trivia has been skipped.
+///
+/// # Errors
+///
+/// Returns an [`AttributeParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_attribute_prefix<'src>(
     tokens: &'src [Token<'src>],
     start: usize,
@@ -226,7 +234,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         limits: AttributeParseLimits,
     ) -> Result<Self, AttributeParseError> {
         if start > tokens.len() {
-            let span = span_at(tokens, start, source_id)?;
+            let span = span_or_origin(tokens, start, source_id);
             return Err(AttributeParseError {
                 kind: AttributeParseErrorKind::InvalidTokenStream,
                 span,
@@ -244,7 +252,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         Ok(parser)
     }
 
-    fn position(&self) -> usize {
+    const fn position(&self) -> usize {
         self.index
     }
 
@@ -381,8 +389,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
 
         let end = self
             .previous_significant_token()
-            .map(|token| token.span().end_byte())
-            .unwrap_or(start);
+            .map_or(start, |token| token.span().end_byte());
 
         let span = self.make_span(start, end)?;
 
@@ -739,30 +746,21 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         )
         .map_err(|_| AttributeParseError {
             kind: AttributeParseErrorKind::InvalidSourceSpan,
-            span: span_at(self.tokens, self.index, self.source_id).unwrap_or_else(|_| {
-                AstSpan::point_usize(self.source_id, 0)
-                    .expect("zero is a representable source offset")
-            }),
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         })
     }
 
     fn make_span(&self, start: usize, end: usize) -> Result<AstSpan, AttributeParseError> {
         AstSpan::from_usize(self.source_id, start, end).map_err(|_| AttributeParseError {
             kind: AttributeParseErrorKind::InvalidSourceSpan,
-            span: span_at(self.tokens, self.index, self.source_id).unwrap_or_else(|_| {
-                AstSpan::point_usize(self.source_id, 0)
-                    .expect("zero is a representable source offset")
-            }),
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         })
     }
 
     fn error_here(&self, kind: AttributeParseErrorKind) -> AttributeParseError {
         AttributeParseError {
             kind,
-            span: span_at(self.tokens, self.index, self.source_id).unwrap_or_else(|_| {
-                AstSpan::point_usize(self.source_id, 0)
-                    .expect("zero is a representable source offset")
-            }),
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         }
     }
 
@@ -775,6 +773,14 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             }),
         }
     }
+}
+
+/// Like [`span_at`], falling back to offset zero when no span can be formed,
+/// so that an error always carries a location.
+fn span_or_origin(tokens: &[Token<'_>], index: usize, source_id: SourceId) -> AstSpan {
+    span_at(tokens, index, source_id).unwrap_or_else(|_| {
+        AstSpan::point_usize(source_id, 0).expect("zero is a representable source offset")
+    })
 }
 
 fn span_at(
@@ -790,8 +796,7 @@ fn span_at(
         .iter()
         .rev()
         .find(|token| token.channel() == TokenChannel::Default)
-        .map(|token| token.span().end_byte())
-        .unwrap_or(0);
+        .map_or(0, |token| token.span().end_byte());
 
     AstSpan::point_usize(source_id, end)
 }

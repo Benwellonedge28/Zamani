@@ -620,6 +620,7 @@ impl TokenSet {
     }
 
     /// Iterates over kinds in deterministic `TokenKind` ordering.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = TokenKind> + '_ {
         self.kinds.iter().copied()
     }

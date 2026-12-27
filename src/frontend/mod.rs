@@ -269,7 +269,6 @@ pub mod ast {
 pub mod lexer;
 
 /// Canonical parsing, grammar integration, recovery, and AST adaptation.
-#[cfg(feature = "full")]
 pub mod parser;
 
 /// Canonical target-independent semantic analysis.
@@ -284,7 +283,6 @@ pub mod semantic;
 // Subsystem-specific APIs remain available through their owning modules.
 
 /// Canonical source-level program type.
-#[cfg(feature = "full")]
 pub use ast::node::program::Program;
 
 /// Public semantic-analysis entry point and lifecycle contracts.
@@ -333,7 +331,6 @@ mod tests {
         assert_eq!(schema_version(), 1);
     }
 
-    #[cfg(feature = "full")]
     #[test]
     fn canonical_program_type_is_exported() {
         // Compile-time API check: the public Program alias must resolve to

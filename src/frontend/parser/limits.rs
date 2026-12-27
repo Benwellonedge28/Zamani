@@ -296,8 +296,11 @@ impl ParserLimits {
     }
 
     /// Checks a representable usage value without changing any counters.
-    #[must_use]
-    pub fn check(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserLimitViolation`] when the configured limit would be exceeded.
+    pub const fn check(
         &self,
         resource: ParserLimitKind,
         observed: usize,
@@ -469,7 +472,7 @@ impl ParserUsage {
         }
     }
 
-    fn set(&mut self, resource: ParserLimitKind, value: usize) {
+    const fn set(&mut self, resource: ParserLimitKind, value: usize) {
         match resource {
             ParserLimitKind::SourceBytes => self.source_bytes = value,
             ParserLimitKind::Tokens => self.tokens = value,
@@ -549,8 +552,11 @@ impl ParserBudget {
     }
 
     /// Checks a value against the configured budget without recording it.
-    #[must_use]
-    pub fn check(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserLimitViolation`] when the configured limit would be exceeded.
+    pub const fn check(
         &self,
         resource: ParserLimitKind,
         observed: usize,
@@ -562,6 +568,10 @@ impl ParserBudget {
     ///
     /// This is a setter, not an additive operation. Call it once per parse
     /// before any token consumption or AST construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserLimitViolation`] when the configured limit would be exceeded.
     pub fn set_source_bytes(&mut self, bytes: usize) -> Result<(), ParserLimitViolation> {
         let kind = ParserLimitKind::SourceBytes;
         self.check(kind, bytes)?;
@@ -573,6 +583,10 @@ impl ParserBudget {
     ///
     /// Only cumulative resources accept this operation. For depth and
     /// individual-item dimensions, use `observe_max` instead.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserLimitViolation`] when the configured limit would be exceeded.
     pub fn charge(
         &mut self,
         resource: ParserLimitKind,
@@ -599,6 +613,10 @@ impl ParserBudget {
     ///
     /// Shallower or smaller observations do not lower the previously
     /// recorded maximum. Cumulative resources are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserLimitViolation`] when the configured limit would be exceeded.
     pub fn observe_max(
         &mut self,
         resource: ParserLimitKind,

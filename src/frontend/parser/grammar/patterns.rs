@@ -311,8 +311,8 @@ impl std::error::Error for PatternParseError {}
 ///
 /// Returns an error for invalid syntax, unexpected trailing tokens, or an
 /// exhausted nesting budget.
-pub fn parse_pattern<'src>(
-    tokens: &[Token<'src>],
+pub fn parse_pattern(
+    tokens: &[Token<'_>],
     config: PatternParserConfig,
 ) -> Result<PatternSyntax, PatternParseError> {
     validate_config(config)?;
@@ -351,8 +351,8 @@ pub fn parse_pattern<'src>(
 ///
 /// Returns an error for malformed syntax, an invalid start index, or an
 /// exhausted nesting budget.
-pub fn parse_pattern_prefix<'src>(
-    tokens: &[Token<'src>],
+pub fn parse_pattern_prefix(
+    tokens: &[Token<'_>],
     start: usize,
     config: PatternParserConfig,
 ) -> Result<(PatternSyntax, usize), PatternParseError> {
@@ -397,7 +397,7 @@ struct PatternParser<'tokens, 'src> {
     config: PatternParserConfig,
 }
 
-impl<'tokens, 'src> PatternParser<'tokens, 'src> {
+impl PatternParser<'_, '_> {
     fn parse_nested(&mut self) -> Result<PatternSyntax, PatternParseError> {
         if self.depth >= self.config.max_nesting {
             return Err(self.error(
@@ -474,13 +474,12 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         self.skip_trivia();
 
         if !self.at_lexeme("..") && !self.at_lexeme("..=") {
-            return match lower {
-                Some(pattern) => Ok(pattern),
-                None => Err(self.error(
+            return lower.ok_or_else(|| {
+                self.error(
                     PatternParseErrorKind::InvalidRange,
                     "expected a range endpoint or pattern",
-                )),
-            };
+                )
+            });
         }
 
         let inclusive = self.at_lexeme("..=");
@@ -535,7 +534,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         self.skip_trivia();
 
         let type_start = self.position;
-        let type_end = self.scan_type_annotation_end()?;
+        let type_end = self.scan_type_annotation_end();
 
         if type_end == type_start {
             return Err(PatternParseError {
@@ -563,7 +562,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
 
     /// Scan a type annotation without pretending to implement the type
     /// grammar here. The canonical type parser remains the authority.
-    fn scan_type_annotation_end(&self) -> Result<usize, PatternParseError> {
+    fn scan_type_annotation_end(&self) -> usize {
         let mut index = self.position;
         let mut round = 0usize;
         let mut square = 0usize;
@@ -595,22 +594,21 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
             match text {
                 "(" => round = round.saturating_add(1),
                 ")" if round > 0 => round -= 1,
-                ")" => break,
                 "[" => square = square.saturating_add(1),
                 "]" if square > 0 => square -= 1,
-                "]" => break,
                 "<" => angle = angle.saturating_add(1),
                 ">" if angle > 0 => angle -= 1,
                 "{" => curly = curly.saturating_add(1),
                 "}" if curly > 0 => curly -= 1,
-                "}" => break,
+                // An unmatched closer ends the annotation.
+                ")" | "]" | "}" => break,
                 _ => {}
             }
 
             index += 1;
         }
 
-        Ok(index)
+        index
     }
 
     /// Parse `name @ pattern`.
@@ -622,14 +620,11 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
             return Ok(left);
         }
 
-        let name = match left.kind {
-            PatternSyntaxKind::Identifier { name } => name,
-            _ => {
-                return Err(self.error(
-                    PatternParseErrorKind::InvalidPattern,
-                    "the left side of '@' must be an identifier",
-                ));
-            }
+        let PatternSyntaxKind::Identifier { name } = left.kind else {
+            return Err(self.error(
+                PatternParseErrorKind::InvalidPattern,
+                "the left side of '@' must be an identifier",
+            ));
         };
 
         let start = left.tokens.start;
@@ -1050,10 +1045,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     fn current_lexeme(&self) -> &str {
-        self.tokens
-            .get(self.position)
-            .map(Token::lexeme)
-            .unwrap_or("")
+        self.tokens.get(self.position).map_or("", Token::lexeme)
     }
 
     fn at_lexeme(&self, expected: &str) -> bool {

@@ -185,7 +185,7 @@ pub struct ParserSession<'tokens, 'src> {
     diagnostics_truncated: bool,
 }
 
-impl<'tokens, 'src> fmt::Debug for ParserSession<'tokens, 'src> {
+impl fmt::Debug for ParserSession<'_, '_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ParserSession")
             .field("id", &self.id)
@@ -217,6 +217,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Source byte accounting is initialized from the final EOF span.
     /// The cursor validates that EOF is explicit and zero-width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn new(
         id: SessionId,
         cursor: TokenCursor<'tokens, 'src>,
@@ -250,6 +254,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// Create a session with unlimited explicit parser budgets.
     ///
     /// This does not promise infinite memory, stack, address space, or time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn unlimited(
         id: SessionId,
         cursor: TokenCursor<'tokens, 'src>,
@@ -279,7 +287,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// Production grammar code should prefer `advance_token()` so cumulative
     /// token usage cannot accidentally be bypassed.
     #[must_use]
-    pub fn cursor_mut(&mut self) -> &mut TokenCursor<'tokens, 'src> {
+    pub const fn cursor_mut(&mut self) -> &mut TokenCursor<'tokens, 'src> {
         &mut self.cursor
     }
 
@@ -297,7 +305,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
 
     /// Return the number of retained diagnostics.
     #[must_use]
-    pub fn diagnostic_count(&self) -> usize {
+    pub const fn diagnostic_count(&self) -> usize {
         self.diagnostics.len()
     }
 
@@ -372,6 +380,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// EOF observations do not consume a token budget. The cursor owns the
     /// exact token-consumption convention.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn advance_token(
         &mut self,
     ) -> Result<&'tokens crate::frontend::lexer::token::Token<'src>, ParseError> {
@@ -382,6 +394,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Callers must define and consistently apply their work-unit convention.
     /// A failed charge does not change the usage counter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn charge_work(&mut self, amount: usize) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::TotalWork, amount)
@@ -392,6 +408,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// The grammar or AST adapter must call this consistently. The session
     /// cannot infer allocations made by code outside its control.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn charge_ast_nodes(&mut self, amount: usize) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::AstNodes, amount)
@@ -402,6 +422,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// The current level is checked before being committed. If the budget
     /// rejects the new level, the session depth remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn enter_nesting(&mut self) -> Result<(), ParseError> {
         let next = self.nesting_depth.checked_add(1).ok_or_else(|| {
             ParseError::new(
@@ -425,6 +449,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// An underflow is an internal invariant error; it is never silently
     /// converted to zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a nesting counter cannot be decremented because it is already zero.
     pub fn leave_nesting(&mut self) -> Result<(), SessionError> {
         self.nesting_depth = self
             .nesting_depth
@@ -434,6 +462,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     }
 
     /// Enter one expression nesting level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn enter_expression(&mut self) -> Result<(), ParseError> {
         let next = self.expression_depth.checked_add(1).ok_or_else(|| {
             ParseError::new(
@@ -454,6 +486,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     }
 
     /// Leave one expression nesting level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a nesting counter cannot be decremented because it is already zero.
     pub fn leave_expression(&mut self) -> Result<(), SessionError> {
         self.expression_depth = self
             .expression_depth
@@ -467,6 +503,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// The error remains available in `errors()` even if diagnostic retention
     /// or diagnostic accounting prevents its corresponding diagnostic from
     /// being retained. Callers must inspect the returned outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn record_error(&mut self, error: ParseError) -> Result<DiagnosticOutcome, ParseError> {
         self.errors.try_reserve(1).map_err(|_| {
             ParseError::new(
@@ -477,14 +517,20 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
             )
         })?;
 
-        let class = error.class();
-        self.errors.push(error.clone());
-
-        if matches!(class, ParseErrorClass::Fatal | ParseErrorClass::Internal) {
+        if matches!(
+            error.class(),
+            ParseErrorClass::Fatal | ParseErrorClass::Internal
+        ) {
             self.failed = true;
         }
 
-        self.emit_error_diagnostic(&error)
+        let outcome = self.emit_error_diagnostic(&error);
+
+        // Storage was reserved above, so the error is kept even when the
+        // diagnostic budget rejects its emission.
+        self.errors.push(error);
+
+        outcome
     }
 
     /// Attempt to retain a structured diagnostic.
@@ -492,6 +538,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// The parser's diagnostic accounting budget and the collection's own
     /// retention policy are both enforced. The budget counts attempted
     /// emissions, including emissions rejected by the collection limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn emit_diagnostic(
         &mut self,
         diagnostic: ParserDiagnostic,
@@ -513,6 +563,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Recovery operations are charged before state changes. The recovery
     /// generation changes only after accounting succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn record_recovery(&mut self) -> Result<(), ParseError> {
         self.budget
             .charge(ParserLimitKind::TotalWork, 1)
@@ -548,6 +602,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     /// Diagnostic rollback is intentionally not supported by the current
     /// `DiagnosticCollection` contract; speculative branches should therefore
     /// defer emitting diagnostics until their branch commits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] describing why the request was rejected.
     pub fn begin_checkpoint(&mut self) -> Result<Checkpoint, SessionError> {
         let state = CheckpointState::new(
             self.cursor.raw_index(),
@@ -561,6 +619,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     }
 
     /// Commit the active checkpoint without restoring parser state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] describing why the request was rejected.
     pub fn commit_checkpoint(&mut self, checkpoint: Checkpoint) -> Result<(), SessionError> {
         self.checkpoints
             .commit(checkpoint)
@@ -574,6 +636,10 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Diagnostics and recovery history are not rolled back. A grammar
     /// production must not emit speculative diagnostics before it commits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: the requested operation violates a session invariant.
     pub fn rollback_checkpoint(&mut self, checkpoint: Checkpoint) -> Result<(), SessionError> {
         let state = self
             .checkpoints
@@ -601,7 +667,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
 
     /// Return the number of active speculative checkpoints.
     #[must_use]
-    pub fn checkpoint_depth(&self) -> usize {
+    pub const fn checkpoint_depth(&self) -> usize {
         self.checkpoints.depth()
     }
 
@@ -609,7 +675,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// This is useful when a grammar entry point cannot continue after a
     /// fatal condition that has already been reported through another channel.
-    pub fn mark_failed(&mut self) {
+    pub const fn mark_failed(&mut self) {
         self.failed = true;
     }
 
@@ -617,7 +683,7 @@ impl<'tokens, 'src> ParserSession<'tokens, 'src> {
     ///
     /// Use `record_recovery()` when the session must also account for the
     /// recovery operation.
-    pub fn mark_recovered(&mut self) {
+    pub const fn mark_recovered(&mut self) {
         self.recovered = true;
     }
 

@@ -209,6 +209,10 @@ impl<N> DomainExtensionSet<N> {
     ///
     /// The caller remains responsible for invoking this method only at
     /// grammar points where extensions are permitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] describing why the request was rejected.
     pub fn dispatch(
         &self,
         point: ExtensionPoint,

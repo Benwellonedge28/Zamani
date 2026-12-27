@@ -49,7 +49,7 @@
 use core::fmt;
 
 use crate::frontend::ast::node::types::type_expr::{
-    LifetimeName, TypeExpr, TypeName, TypeParameterName, TypePath, TypeValueExpr,
+    LifetimeName, TypeExpr, TypeName, TypePath, TypeValueExpr,
 };
 use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token_kind::TokenKind;
@@ -134,7 +134,7 @@ pub struct TypeParseError {
 }
 
 impl TypeParseError {
-    fn new(kind: TypeParseErrorKind, span: Span) -> Self {
+    const fn new(kind: TypeParseErrorKind, span: Span) -> Self {
         Self { kind, span }
     }
 }
@@ -188,6 +188,10 @@ impl std::error::Error for TypeParseError {}
 ///
 /// The first token after the type is not consumed. The caller remains
 /// responsible for delimiters, separators, and EOF enforcement.
+///
+/// # Errors
+///
+/// Returns a [`TypeParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_type<C: TypeTokenCursor + ?Sized>(
     cursor: &mut C,
     options: TypeParseOptions,
@@ -252,7 +256,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
         Ok(())
     }
 
-    fn leave(&mut self) {
+    const fn leave(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 
@@ -356,7 +360,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
             TokenKind::KeywordQuantum => {
                 // `quantum::Type` is a qualified name; `quantum<T>` is a
                 // source-level quantum type constructor.
-                if self.cursor_lookahead_is_double_colon() {
+                if Self::cursor_lookahead_is_double_colon() {
                     self.parse_postfix()
                 } else {
                     self.bump();
@@ -385,7 +389,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
         Err(self.error(kind))
     }
 
-    fn cursor_lookahead_is_double_colon(&self) -> bool {
+    const fn cursor_lookahead_is_double_colon() -> bool {
         // The shared cursor contract intentionally exposes no arbitrary
         // lookahead. The lexer's canonical spelling is enough only when the
         // cursor adapter exposes a contextual token view. By default, treat
@@ -674,7 +678,7 @@ impl<C: TypeTokenCursor + ?Sized> TypeParser<'_, C> {
         kind == TokenKind::Identifier || kind.is_keyword()
     }
 
-    fn starts_type(kind: TokenKind) -> bool {
+    const fn starts_type(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::Identifier
@@ -719,15 +723,13 @@ mod tests {
         fn current_kind(&self) -> TokenKind {
             self.tokens
                 .get(self.index)
-                .map(|token| token.0)
-                .unwrap_or(TokenKind::Eof)
+                .map_or(TokenKind::Eof, |token| token.0)
         }
 
         fn current_lexeme(&self) -> &str {
             self.tokens
                 .get(self.index)
-                .map(|token| token.1.as_str())
-                .unwrap_or("")
+                .map_or("", |token| token.1.as_str())
         }
 
         fn current_span(&self) -> Span {
@@ -754,7 +756,78 @@ mod tests {
         }
     }
 
-    // Span construction depends on the repository's canonical CursorPosition.
-    // The parser tests in the integrated crate should use the shared lexer
-    // test fixtures instead of duplicating source-coordinate conventions.
+    fn cursor(tokens: &[(TokenKind, &str)]) -> TestCursor {
+        use crate::frontend::lexer::cursor::CursorPosition;
+
+        let span = Span::at(CursorPosition::new(0, 1, 1));
+        let mut tokens: Vec<_> = tokens
+            .iter()
+            .map(|(kind, lexeme)| (*kind, (*lexeme).to_owned(), span))
+            .collect();
+        tokens.push((TokenKind::Eof, String::new(), span));
+
+        TestCursor { tokens, index: 0 }
+    }
+
+    fn parse(tokens: &[(TokenKind, &str)]) -> Result<TypeExpr, TypeParseError> {
+        parse_type(&mut cursor(tokens), TypeParseOptions::default())
+    }
+
+    #[test]
+    fn a_named_type_parses() {
+        assert_eq!(
+            parse(&[(TokenKind::Identifier, "Point")]),
+            Ok(TypeExpr::name("Point"))
+        );
+    }
+
+    #[test]
+    fn a_reference_with_a_lifetime_and_mut_parses() {
+        let parsed = parse(&[
+            (TokenKind::BitAnd, "&"),
+            (TokenKind::Apostrophe, "'"),
+            (TokenKind::Identifier, "a"),
+            (TokenKind::KeywordMut, "mut"),
+            (TokenKind::Identifier, "Buffer"),
+        ]);
+
+        assert_eq!(
+            parsed,
+            Ok(TypeExpr::reference(
+                true,
+                Some(LifetimeName::new("a")),
+                TypeExpr::name("Buffer"),
+            ))
+        );
+    }
+
+    #[test]
+    fn a_lifetime_without_a_name_is_rejected() {
+        let error = parse(&[
+            (TokenKind::BitAnd, "&"),
+            (TokenKind::Apostrophe, "'"),
+            (TokenKind::KeywordMut, "mut"),
+            (TokenKind::Identifier, "Buffer"),
+        ])
+        .expect_err("a lifetime needs a name");
+
+        assert_eq!(error.kind, TypeParseErrorKind::InvalidLifetime);
+    }
+
+    #[test]
+    fn a_question_mark_makes_a_type_optional() {
+        assert_eq!(
+            parse(&[(TokenKind::Identifier, "Point"), (TokenKind::Question, "?")]),
+            Ok(TypeExpr::optional(TypeExpr::name("Point")))
+        );
+    }
+
+    #[test]
+    fn the_type_parser_stops_before_the_following_token() {
+        let mut tokens = cursor(&[(TokenKind::Identifier, "Point"), (TokenKind::Comma, ",")]);
+
+        parse_type(&mut tokens, TypeParseOptions::default()).expect("type parses");
+
+        assert_eq!(tokens.current_kind(), TokenKind::Comma);
+    }
 }

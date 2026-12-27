@@ -322,7 +322,7 @@ impl ParserConfig {
     /// yet be supported by the implementation. The public parse API must
     /// resolve `language_version: None` against its supported-version policy.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             language_version: None,
             mode: ParseMode::Recovering,
@@ -337,7 +337,7 @@ impl ParserConfig {
 
     /// Creates a configuration builder.
     #[must_use]
-    pub fn builder() -> ParserConfigBuilder {
+    pub const fn builder() -> ParserConfigBuilder {
         ParserConfigBuilder {
             config: Self::new(),
         }
@@ -345,7 +345,7 @@ impl ParserConfig {
 
     /// Sets the requested language version.
     #[must_use]
-    pub fn with_language_version(mut self, version: LanguageVersion) -> Self {
+    pub const fn with_language_version(mut self, version: LanguageVersion) -> Self {
         self.language_version = Some(version);
         self
     }
@@ -355,7 +355,7 @@ impl ParserConfig {
     /// The public parser API then resolves the version using its documented
     /// default-version policy.
     #[must_use]
-    pub fn with_default_language_version(mut self) -> Self {
+    pub const fn with_default_language_version(mut self) -> Self {
         self.language_version = None;
         self
     }
@@ -427,6 +427,10 @@ impl ParserConfig {
     /// This method validates only values owned by this configuration.
     /// Whether a language version or extension is implemented is validated
     /// by the API/registry that has access to that information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserConfigError`] in these cases: an explicitly enabled extension identifier is empty; an extension identifier contains whitespace; `AllowRegistered` was selected together with an explicit allow-list.
     pub fn validate(&self) -> Result<(), ParserConfigError> {
         for extension_id in &self.enabled_extensions {
             if extension_id.trim().is_empty() {
@@ -468,14 +472,14 @@ pub struct ParserConfigBuilder {
 impl ParserConfigBuilder {
     /// Sets the language version.
     #[must_use]
-    pub fn language_version(mut self, version: LanguageVersion) -> Self {
+    pub const fn language_version(mut self, version: LanguageVersion) -> Self {
         self.config.language_version = Some(version);
         self
     }
 
     /// Uses the parser API's default language-version policy.
     #[must_use]
-    pub fn default_language_version(mut self) -> Self {
+    pub const fn default_language_version(mut self) -> Self {
         self.config.language_version = None;
         self
     }
@@ -537,6 +541,10 @@ impl ParserConfigBuilder {
     }
 
     /// Validates and returns the completed configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserConfigError`] describing why the request was rejected.
     pub fn build(self) -> Result<ParserConfig, ParserConfigError> {
         self.config.validate()?;
         Ok(self.config)

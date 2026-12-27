@@ -81,10 +81,9 @@
 
 use core::fmt;
 use std::collections::TryReserveError;
-use std::error::Error;
 
-use super::diagnostics::{ParserDiagnostic, ParserDiagnosticSeverity};
-use super::error::{ParseError, ParseErrorClass};
+use super::diagnostics::ParserDiagnostic;
+use super::error::ParseError;
 
 /// Overall outcome of one parser entry point.
 ///
@@ -226,7 +225,7 @@ impl<T> ParseResult<T> {
     /// The caller is responsible for selecting a status consistent with the
     /// parser's actual completion and recovery behavior.
     #[must_use]
-    pub fn new(value: Option<T>, status: ParseStatus) -> Self {
+    pub const fn new(value: Option<T>, status: ParseStatus) -> Self {
         Self {
             value,
             status,
@@ -239,31 +238,31 @@ impl<T> ParseResult<T> {
 
     /// Create a result for a parse that completed without recovery.
     #[must_use]
-    pub fn complete(value: T) -> Self {
+    pub const fn complete(value: T) -> Self {
         Self::new(Some(value), ParseStatus::Complete)
     }
 
     /// Create a result for a parse that completed after recovery.
     #[must_use]
-    pub fn recovered(value: T) -> Self {
+    pub const fn recovered(value: T) -> Self {
         Self::new(Some(value), ParseStatus::Recovered)
     }
 
     /// Create an incomplete result without a partial value.
     #[must_use]
-    pub fn incomplete() -> Self {
+    pub const fn incomplete() -> Self {
         Self::new(None, ParseStatus::Incomplete)
     }
 
     /// Create an incomplete result retaining partial syntax.
     #[must_use]
-    pub fn incomplete_with_partial(value: T) -> Self {
+    pub const fn incomplete_with_partial(value: T) -> Self {
         Self::new(Some(value), ParseStatus::Incomplete)
     }
 
     /// Create a failed result without a partial value.
     #[must_use]
-    pub fn failed() -> Self {
+    pub const fn failed() -> Self {
         Self::new(None, ParseStatus::Failed)
     }
 
@@ -271,7 +270,7 @@ impl<T> ParseResult<T> {
     ///
     /// The partial value is not a successful complete parse.
     #[must_use]
-    pub fn failed_with_partial(value: T) -> Self {
+    pub const fn failed_with_partial(value: T) -> Self {
         Self::new(Some(value), ParseStatus::Failed)
     }
 
@@ -291,7 +290,7 @@ impl<T> ParseResult<T> {
     ///
     /// Mutating the value does not change the recorded parse status.
     #[must_use]
-    pub fn value_mut(&mut self) -> Option<&mut T> {
+    pub const fn value_mut(&mut self) -> Option<&mut T> {
         self.value.as_mut()
     }
 
@@ -407,13 +406,13 @@ impl<T> ParseResult<T> {
 
     /// Whether any diagnostics have been retained.
     #[must_use]
-    pub fn has_diagnostics(&self) -> bool {
+    pub const fn has_diagnostics(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 
     /// Replace token-consumption information.
     #[must_use]
-    pub fn with_consumption(mut self, consumption: TokenConsumption) -> Self {
+    pub const fn with_consumption(mut self, consumption: TokenConsumption) -> Self {
         self.consumption = Some(consumption);
         self
     }
@@ -433,6 +432,10 @@ impl<T> ParseResult<T> {
     /// storage fails.
     ///
     /// The result is unchanged if reservation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TryReserveError`] when memory for the reservation cannot be allocated.
     pub fn try_push_diagnostic(
         &mut self,
         diagnostic: ParserDiagnostic,
@@ -455,6 +458,10 @@ impl<T> ParseResult<T> {
     /// The method reserves capacity for both collections before changing
     /// either collection. If reservation fails, neither collection's length
     /// changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TryReserveError`] when memory for the reservation cannot be allocated.
     pub fn try_push_error(&mut self, error: ParseError) -> Result<(), TryReserveError> {
         let diagnostic = ParserDiagnostic::from_error(&error);
 
@@ -594,6 +601,8 @@ impl<T> From<ParseResult<T>> for ParseStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::parser::diagnostics::ParserDiagnosticSeverity;
+    use crate::frontend::parser::error::ParseErrorClass;
 
     fn sample_error() -> ParseError {
         ParseError::new(
@@ -724,7 +733,10 @@ mod tests {
         let borrowed = result.as_ref();
 
         assert_eq!(borrowed.status(), ParseStatus::Complete);
-        assert_eq!(borrowed.value().map(Vec::as_slice), Some(&[1, 2][..]));
+        assert_eq!(
+            borrowed.value().map(|value| value.as_slice()),
+            Some(&[1, 2][..])
+        );
         assert_eq!(
             borrowed.consumption(),
             Some(TokenConsumption::new(2, Some(0)))

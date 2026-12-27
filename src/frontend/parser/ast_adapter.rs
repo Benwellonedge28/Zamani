@@ -56,7 +56,7 @@ use crate::frontend::ast::node::expressions::expression::{
 use crate::frontend::ast::node::statements::statement::{Statement, StatementError, StatementKind};
 use crate::frontend::ast::node::{
     validate_node, CoreNodeKind, Node, NodeId, NodeIdAllocationError, NodeIdAllocator, NodeKind,
-    NodeKindError, NodeMetadata, SourceId, SourceOffset, Span, SpanError,
+    NodeKindError, NodeMetadata, SourceId, Span, SpanError,
 };
 
 /// Errors that can occur while adapting parser output into the canonical AST.
@@ -192,7 +192,7 @@ impl AstAdapter {
 
     /// Returns the next node identity that would be allocated, if available.
     #[must_use]
-    pub fn next_node_id(&self) -> Option<NodeId> {
+    pub const fn next_node_id(&self) -> Option<NodeId> {
         self.ids.peek()
     }
 
@@ -219,6 +219,10 @@ impl AstAdapter {
     }
 
     /// Creates a zero-width canonical span, typically for an insertion point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn point_span(&self, offset: usize) -> Result<Span, AstAdapterError> {
         Span::point_usize(self.source_id, offset).map_err(AstAdapterError::from)
     }
@@ -228,6 +232,10 @@ impl AstAdapter {
     /// The lexer span stores source positions; the AST span stores a source ID
     /// and byte offsets. The source ID is supplied by this adapter because the
     /// lexer span itself is source-relative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn span_from_lexer(
         &self,
         span: &crate::frontend::lexer::span::Span,
@@ -240,6 +248,10 @@ impl AstAdapter {
     /// This is the common construction path for parser productions that use
     /// graph nodes directly. Typed expression and statement productions should
     /// normally use `build_expression` and `build_statement`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_node(
         &mut self,
         kind: NodeKind,
@@ -257,6 +269,10 @@ impl AstAdapter {
     }
 
     /// Creates a native node using the canonical core node classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn build_core_node(
         &mut self,
         kind: CoreNodeKind,
@@ -271,6 +287,10 @@ impl AstAdapter {
     /// The namespace and name identify source-level syntax, not a vendor
     /// device, physical operation, runtime handle, or backend instruction.
     /// Registration and extension-version checks belong to the parser registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn build_extension_node(
         &mut self,
         namespace: impl Into<String>,
@@ -287,6 +307,10 @@ impl AstAdapter {
     /// Child references in `kind` must refer to nodes created or managed by the
     /// same AST construction unit. This method validates local structure; it
     /// does not resolve those references against a complete AST graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_expression(
         &mut self,
         kind: ExpressionKind,
@@ -313,6 +337,10 @@ impl AstAdapter {
     /// Native statements receive their canonical core node kind. Extension
     /// statements receive a namespaced extension node kind so extension
     /// identity is preserved rather than reduced to a generic statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_statement(
         &mut self,
         kind: StatementKind,

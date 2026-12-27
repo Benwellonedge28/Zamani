@@ -196,6 +196,10 @@ impl OperatorKey {
     }
 
     /// Creates a spelling-specific key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn by_spelling(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -240,6 +244,10 @@ pub struct OperatorSpec {
 
 impl OperatorSpec {
     /// Creates a token-kind-wide precedence definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn new(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -254,6 +262,10 @@ impl OperatorSpec {
     }
 
     /// Creates a precedence definition for one exact operator spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn for_spelling(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -284,7 +296,7 @@ impl OperatorSpec {
 
     /// Returns this entry's key.
     #[must_use]
-    pub fn key(&self) -> &OperatorKey {
+    pub const fn key(&self) -> &OperatorKey {
         &self.key
     }
 
@@ -435,6 +447,10 @@ impl PrecedenceTable {
     /// access are grammar-level postfix productions and use the shared
     /// `POSTFIX_PRECEDENCE` constant instead of pretending they are tokens.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one entry per operator in the standard table"
+    )]
     pub fn standard() -> Self {
         let mut table = Self::new();
 
@@ -601,6 +617,10 @@ impl PrecedenceTable {
     ///
     /// Registration is atomic: on conflict, the table is unchanged.
     /// Existing definitions are never silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] in these cases: a key has already been registered.
     pub fn register(&mut self, spec: OperatorSpec) -> Result<(), PrecedenceError> {
         let key = spec.key.clone();
 
@@ -939,6 +959,6 @@ mod tests {
     fn postfix_and_primary_levels_are_shared_constants() {
         assert_eq!(POSTFIX_PRECEDENCE, PrecedenceLevel::Postfix.rank());
         assert_eq!(PRIMARY_PRECEDENCE, PrecedenceLevel::Primary.rank());
-        assert!(PRIMARY_PRECEDENCE > POSTFIX_PRECEDENCE);
+        const { assert!(PRIMARY_PRECEDENCE > POSTFIX_PRECEDENCE) };
     }
 }

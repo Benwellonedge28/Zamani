@@ -172,6 +172,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     /// A lexical error token is rejected separately so callers can preserve
     /// the original lexical diagnostic rather than receiving a generic
     /// parser error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn new(tokens: &'tokens [Token<'src>]) -> Result<Self, ParserError> {
         let Some(last) = tokens.last() else {
             return Err(ParserError::new(
@@ -287,6 +291,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     ///
     /// Returns the token that was current before advancement. Repeated calls
     /// at EOF return the EOF token and leave the cursor at EOF.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn advance(&mut self) -> Result<&'tokens Token<'src>, ParserError> {
         let token = self.current().ok_or_else(|| {
             ParserError::new(
@@ -310,6 +318,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     }
 
     /// Consume the current token if it has the expected kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn consume_if(
         &mut self,
         expected: TokenKind,
@@ -322,6 +334,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     }
 
     /// Consume the current token, requiring its kind to match `expected`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn expect(&mut self, expected: TokenKind) -> Result<&'tokens Token<'src>, ParserError> {
         let Some(token) = self.current() else {
             return Err(ParserError::new(
@@ -351,6 +367,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     /// Restore a previously saved position.
     ///
     /// The position must identify an existing token, including EOF.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn restore(&mut self, checkpoint: usize) -> Result<(), ParserError> {
         if checkpoint >= self.tokens.len() {
             let token = self.tokens.last().ok_or_else(|| {
@@ -373,6 +393,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     }
 
     /// Return the current token's source span.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn current_span(&self) -> Result<Span, ParserError> {
         self.current().map(|token| *token.span()).ok_or_else(|| {
             ParserError::new(
@@ -384,6 +408,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     }
 
     /// Require EOF without consuming any trailing input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn require_eof(&self) -> Result<(), ParserError> {
         let Some(token) = self.current() else {
             return Err(ParserError::new(
@@ -421,6 +449,10 @@ pub trait ParserGrammar<'tokens, 'src> {
     ///
     /// On success, the cursor must be positioned at EOF. The orchestrator
     /// verifies this postcondition independently.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_program(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -442,6 +474,10 @@ where
     G: ParserGrammar<'tokens, 'src>,
 {
     /// Create a parser after validating the token stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn new(tokens: &'tokens [Token<'src>], grammar: G) -> Result<Self, ParserError> {
         Ok(Self {
             cursor: TokenCursor::new(tokens)?,
@@ -454,6 +490,10 @@ where
     /// This function does not claim that the returned program is
     /// semantically valid. Type, effect, capability, resource, contract, and
     /// target checks belong to later compiler stages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn parse_program(mut self) -> Result<G::Program, ParserError> {
         let start = self.cursor.position();
 
@@ -483,7 +523,7 @@ where
     /// This is intended for parser orchestration and integration tests.
     /// Grammar code should ordinarily receive the cursor through
     /// `ParserGrammar::parse_program`.
-    pub fn cursor_mut(&mut self) -> &mut TokenCursor<'tokens, 'src> {
+    pub const fn cursor_mut(&mut self) -> &mut TokenCursor<'tokens, 'src> {
         &mut self.cursor
     }
 
@@ -494,7 +534,7 @@ where
     }
 
     /// Mutably borrow the grammar implementation.
-    pub fn grammar_mut(&mut self) -> &mut G {
+    pub const fn grammar_mut(&mut self) -> &mut G {
         &mut self.grammar
     }
 
@@ -510,7 +550,7 @@ where
 /// This helper uses the canonical span's zero-width constructor and the
 /// canonical cursor-position type. It is isolated here to keep all other
 /// parser code independent of coordinate construction details.
-fn empty_span() -> Span {
+const fn empty_span() -> Span {
     use crate::frontend::lexer::cursor::CursorPosition;
 
     Span::at(CursorPosition::new(0, 1, 1))

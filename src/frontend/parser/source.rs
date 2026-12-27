@@ -81,7 +81,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::super::ast::node::source::{SourceId, Span as AstSpan, SpanError as AstSpanError};
-use super::super::lexer::span::Span as LexerSpan;
+use crate::frontend::lexer::span::Span as LexerSpan;
 
 /// Canonical source span type used by parser-facing APIs.
 ///
@@ -195,6 +195,10 @@ impl SourceContext {
     /// Construct a zero-width canonical AST span at a byte offset.
     ///
     /// This is appropriate for EOF locations and insertion-point diagnostics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] describing why the request was rejected.
     pub fn point_span(&self, offset: usize) -> Result<SourceSpan, SourceError> {
         self.span_from_offsets(offset, offset)
     }
@@ -202,6 +206,10 @@ impl SourceContext {
     /// Construct a canonical AST span at the end of the source.
     ///
     /// For an empty source this returns the valid point span `[0, 0)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] describing why the request was rejected.
     pub fn eof_span(&self) -> Result<SourceSpan, SourceError> {
         self.point_span(self.text.len())
     }
@@ -216,6 +224,10 @@ impl SourceContext {
     /// This method verifies that the lexer range belongs to a valid range in
     /// this source text. Since a lexer span does not carry a source identity,
     /// the caller must ensure it originated from this context's source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] describing why the request was rejected.
     pub fn from_lexer_span(&self, span: &LexerSpan) -> Result<SourceSpan, SourceError> {
         self.span_from_offsets(span.start_byte(), span.end_byte())
     }
@@ -224,6 +236,10 @@ impl SourceContext {
     ///
     /// Rejects spans belonging to another source, spans outside this source,
     /// and ranges that do not end on UTF-8 boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] in these cases: a canonical offset cannot be represented by this platform's `usize`.
     pub fn byte_range(&self, span: SourceSpan) -> Result<Range<usize>, SourceError> {
         self.ensure_source(span)?;
 
@@ -244,6 +260,10 @@ impl SourceContext {
     ///
     /// The returned string borrows from this context and performs no
     /// allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] in these cases: an offset is not a UTF-8 character boundary.
     pub fn slice(&self, span: SourceSpan) -> Result<&str, SourceError> {
         let range = self.byte_range(span)?;
 
@@ -256,6 +276,10 @@ impl SourceContext {
     ///
     /// This is useful for parser diagnostics and internal source operations
     /// that need to validate offsets before creating a node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceError`] describing why the request was rejected.
     pub fn checked_range(&self, start: usize, end: usize) -> Result<Range<usize>, SourceError> {
         self.validate_range(start, end)?;
         Ok(start..end)
@@ -394,9 +418,9 @@ impl From<AstSpanError> for SourceError {
 
 #[cfg(test)]
 mod tests {
-    use super::super::lexer::cursor::CursorPosition;
-    use super::super::lexer::span::Span as LexerSpan;
     use super::*;
+    use crate::frontend::lexer::cursor::CursorPosition;
+    use crate::frontend::lexer::span::Span as LexerSpan;
 
     fn context(text: &str) -> SourceContext {
         SourceContext::new(SourceId::from_raw(7), Arc::<str>::from(text))

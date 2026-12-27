@@ -86,6 +86,10 @@ use crate::frontend::parser::extensions::{
 ///
 /// Registry construction should reject invalid descriptors before this
 /// function is called. Runtime checks remain as defense in depth.
+///
+/// # Errors
+///
+/// Returns an [`ExtensionError`] describing why the request was rejected.
 pub fn dispatch_extension<N>(
     extensions: &[Arc<dyn GrammarExtension<N>>],
     point: ExtensionPoint,
@@ -131,7 +135,7 @@ pub fn dispatch_extension<N>(
         match extension.probe(point, lookahead) {
             crate::frontend::parser::extensions::ExtensionMatch::NoMatch => {}
             crate::frontend::parser::extensions::ExtensionMatch::Match => {
-                matches.push(extension.as_ref())
+                matches.push(extension.as_ref());
             }
         }
     }

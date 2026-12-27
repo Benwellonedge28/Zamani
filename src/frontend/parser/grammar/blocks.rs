@@ -44,8 +44,10 @@
 //!
 //! The intended block contract follows the statement-block grammar:
 //!
-//!     blockExpression : LBRACE blockElement* RBRACE ;
-//!     blockElement    : statement ;
+//! ```text
+//! blockExpression : LBRACE blockElement* RBRACE ;
+//! blockElement    : statement ;
+//! ```
 //!
 //! The repository currently has overlapping block definitions under
 //! `grammar/core/`, `grammar/statements/`, and `grammar/expressions/`.
@@ -103,13 +105,13 @@ impl<T> BlockSyntax<T> {
 
     /// Return the number of statements in this block.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Return whether this block contains no statements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 

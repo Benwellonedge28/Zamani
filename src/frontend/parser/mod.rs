@@ -318,6 +318,10 @@ pub mod grammar;
 pub mod limits;
 
 /// Parser orchestration and token-stream integrity.
+#[allow(
+    clippy::module_inception,
+    reason = "`parser::parser` is the public path of the parser driver"
+)]
 pub mod parser;
 
 /// Canonical operator precedence and associativity.
@@ -408,12 +412,14 @@ mod module_contract_tests {
         // through the parser facade without constructing a particular AST.
         fn accepts_service<T: ParserService + ?Sized>(_: &T) {}
 
-        let _ = accepts_service::<dyn ParserService>;
+        let _ = accepts_service::<
+            dyn ParserService<Program = (), Expression = (), Type = (), Item = ()>,
+        >;
         let _ = core::mem::size_of::<ParserConfig>();
         let _ = core::mem::size_of::<ParserError>();
         let _ = core::mem::size_of::<ParserErrorKind>();
         let _ = core::mem::size_of::<ParseResult<()>>();
-        let _ = core::mem::size_of::<PARSER_MODULE_SCHEMA_VERSION>();
+        let _: u16 = PARSER_MODULE_SCHEMA_VERSION;
     }
 
     #[test]

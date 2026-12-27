@@ -602,6 +602,29 @@ impl<'src> Scanner<'src> {
                 .map(Some);
         }
 
+        // `'name` not closed by a second apostrophe right after one scalar
+        // is a lifetime (`lifetimeAnnotation : '\'' IDENTIFIER`): emit the
+        // apostrophe alone and let the identifier scan as usual. `'a'` and
+        // escapes such as `'\n'` remain character literals.
+        if ch == '\''
+            && self
+                .cursor
+                .peek_n(1)
+                .is_some_and(super::identifier::is_identifier_start)
+            && self.cursor.peek_n(2) != Some('\'')
+        {
+            self.cursor.consume();
+
+            return self
+                .make_token(
+                    TokenKind::Apostrophe,
+                    start,
+                    self.cursor.position(),
+                    TokenChannel::Default,
+                )
+                .map(Some);
+        }
+
         if ch == '\'' {
             let literal =
                 scan_character_with_limit(&mut self.cursor, self.config.limits.literal_bytes)?

@@ -637,3 +637,45 @@ fn scanner_error_ranges_are_ordered_and_within_source_bounds() {
     assert!(source.is_char_boundary(start));
     assert!(source.is_char_boundary(end));
 }
+
+#[test]
+fn an_apostrophe_before_a_name_starts_a_lifetime_not_a_character() {
+    let kinds = |source: &str| match scan_with(
+        source,
+        LexerConfig::default(),
+        KeywordRegistry::new(),
+        OperatorRegistry::new(),
+    ) {
+        ScanOutcome::Complete(tokens) => tokens
+            .into_iter()
+            .filter(|token| token.channel == TokenChannel::Default)
+            .map(|token| (token.kind, token.lexeme))
+            .collect::<Vec<_>>(),
+        ScanOutcome::Failed { message, .. } => panic!("{source:?} failed to scan: {message}"),
+    };
+
+    assert_eq!(
+        kinds("'a"),
+        vec![
+            (TokenKind::Apostrophe, "'".to_owned()),
+            (TokenKind::Identifier, "a".to_owned()),
+            (TokenKind::Eof, String::new()),
+        ]
+    );
+    assert_eq!(
+        kinds("'buffer"),
+        vec![
+            (TokenKind::Apostrophe, "'".to_owned()),
+            (TokenKind::Identifier, "buffer".to_owned()),
+            (TokenKind::Eof, String::new()),
+        ]
+    );
+    assert_eq!(
+        kinds("'a'")[0],
+        (TokenKind::CharacterLiteral, "'a'".to_owned())
+    );
+    assert_eq!(
+        kinds(r"'\n'")[0],
+        (TokenKind::CharacterLiteral, r"'\n'".to_owned())
+    );
+}

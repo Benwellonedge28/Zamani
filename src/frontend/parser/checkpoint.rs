@@ -262,13 +262,13 @@ impl CheckpointManager {
 
     /// Number of currently active nested checkpoints.
     #[must_use]
-    pub fn depth(&self) -> usize {
+    pub const fn depth(&self) -> usize {
         self.stack.len()
     }
 
     /// Whether any checkpoint is currently active.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.stack.is_empty()
     }
 
@@ -285,6 +285,10 @@ impl CheckpointManager {
     ///
     /// A successful call pushes a new checkpoint. On failure, the active
     /// checkpoint stack and sequence counter remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the sequence counter cannot represent another unique checkpoint; the checkpoint stack could not reserve storage for a new entry.
     pub fn begin(&mut self, state: CheckpointState) -> Result<Checkpoint, CheckpointError> {
         let sequence = self
             .next_sequence
@@ -315,6 +319,10 @@ impl CheckpointManager {
     ///
     /// The caller is responsible for deciding which diagnostics and parser
     /// state changes should survive the committed branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] describing why the request was rejected.
     pub fn commit(&mut self, checkpoint: Checkpoint) -> Result<(), CheckpointError> {
         self.validate_top(checkpoint)?;
         self.stack.pop();
@@ -327,6 +335,10 @@ impl CheckpointManager {
     /// cursor, diagnostic sink, nesting counters, or recovery state. The
     /// caller must restore the returned snapshot to the appropriate
     /// session-owned components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: no checkpoint is currently active.
     pub fn rollback(&mut self, checkpoint: Checkpoint) -> Result<CheckpointState, CheckpointError> {
         self.validate_top(checkpoint)?;
         let removed = self.stack.pop();
@@ -334,10 +346,9 @@ impl CheckpointManager {
         // `validate_top` established that the stack is non-empty and that
         // its last entry equals `checkpoint`. Keep this branch defensive
         // rather than relying on an unchecked unwrap.
-        match removed {
-            Some(active) => Ok(active.state),
-            None => Err(CheckpointError::NoActiveCheckpoint),
-        }
+        removed
+            .map(|active| active.state)
+            .ok_or(CheckpointError::NoActiveCheckpoint)
     }
 
     /// Discard the active top checkpoint without returning its snapshot.
@@ -345,6 +356,10 @@ impl CheckpointManager {
     /// This is useful when a caller has already captured or restored the
     /// state through a higher-level transaction. Prefer `commit` or
     /// `rollback` when their semantics apply.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] describing why the request was rejected.
     pub fn discard(&mut self, checkpoint: Checkpoint) -> Result<(), CheckpointError> {
         self.validate_top(checkpoint)?;
         self.stack.pop();

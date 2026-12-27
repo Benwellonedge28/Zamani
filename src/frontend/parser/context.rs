@@ -161,7 +161,7 @@ where
     ///
     /// The supplied `Arc` values are retained without copying their contents.
     #[must_use]
-    pub fn new(config: Arc<C>, registry: Arc<R>, sources: Arc<S>) -> Self {
+    pub const fn new(config: Arc<C>, registry: Arc<R>, sources: Arc<S>) -> Self {
         Self {
             config,
             registry,

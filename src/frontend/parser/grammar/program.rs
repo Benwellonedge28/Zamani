@@ -91,6 +91,10 @@ pub trait ProgramDriver {
     ///
     /// Calling this at EOF must be handled according to the session's cursor
     /// contract; this grammar consumes EOF at most once.
+    ///
+    /// # Errors
+    ///
+    /// Returns the driver's own error when it cannot advance or parse the item.
     fn advance(&mut self) -> Result<(), Self::Error>;
 
     /// Parse one complete top-level item.
@@ -100,6 +104,10 @@ pub trait ProgramDriver {
     /// It must not report success without making progress.
     ///
     /// It must not consume EOF as an ordinary item.
+    ///
+    /// # Errors
+    ///
+    /// Returns the driver's own error when it cannot advance or parse the item.
     fn parse_item(&mut self) -> Result<Self::Item, Self::Error>;
 }
 
@@ -120,7 +128,7 @@ impl<I> ParsedProgram<I> {
     /// This constructor is intended for integration and testing. The
     /// production entry point is [`parse_program`].
     #[must_use]
-    pub fn new(items: Vec<I>, eof_span: Span) -> Self {
+    pub const fn new(items: Vec<I>, eof_span: Span) -> Self {
         Self { items, eof_span }
     }
 
@@ -144,13 +152,13 @@ impl<I> ParsedProgram<I> {
 
     /// Return the number of top-level items.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.items.len()
     }
 
     /// Return whether the source unit contains no top-level items.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 }

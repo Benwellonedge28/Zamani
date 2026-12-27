@@ -69,6 +69,7 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
+use std::fmt::Write as _;
 use std::str::FromStr;
 
 /// Numeric Zamani language version.
@@ -210,6 +211,10 @@ impl FeatureId {
     /// Identifiers must be non-empty, have no surrounding whitespace, and
     /// contain no control characters. The naming convention beyond these
     /// basic checks is owned by the compatibility metadata contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureIdError`] describing why the request was rejected.
     pub fn new(value: impl Into<String>) -> Result<Self, FeatureIdError> {
         let value = value.into();
 
@@ -316,7 +321,7 @@ pub struct FeatureRule {
 impl FeatureRule {
     /// Create a rule with a required identifier and lifecycle status.
     #[must_use]
-    pub fn new(id: FeatureId, status: FeatureStatus) -> Self {
+    pub const fn new(id: FeatureId, status: FeatureStatus) -> Self {
         Self {
             id,
             status,
@@ -330,21 +335,21 @@ impl FeatureRule {
 
     /// Set the first language version in which this feature is available.
     #[must_use]
-    pub fn introduced_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn introduced_in(mut self, version: LanguageVersion) -> Self {
         self.introduced_in = Some(version);
         self
     }
 
     /// Set the version from which deprecation policy applies.
     #[must_use]
-    pub fn deprecated_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn deprecated_in(mut self, version: LanguageVersion) -> Self {
         self.deprecated_in = Some(version);
         self
     }
 
     /// Set the first version in which this feature is unavailable.
     #[must_use]
-    pub fn removed_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn removed_in(mut self, version: LanguageVersion) -> Self {
         self.removed_in = Some(version);
         self
     }
@@ -364,7 +369,7 @@ impl FeatureRule {
     }
 
     #[must_use]
-    pub fn id(&self) -> &FeatureId {
+    pub const fn id(&self) -> &FeatureId {
         &self.id
     }
 
@@ -485,14 +490,14 @@ impl CompatibilityPolicy {
 
     /// Configure treatment of deprecated syntax.
     #[must_use]
-    pub fn with_deprecation_policy(mut self, policy: DeprecationPolicy) -> Self {
+    pub const fn with_deprecation_policy(mut self, policy: DeprecationPolicy) -> Self {
         self.deprecated = policy;
         self
     }
 
     /// Configure treatment of feature IDs absent from the registry.
     #[must_use]
-    pub fn with_unknown_feature_policy(mut self, policy: UnknownFeaturePolicy) -> Self {
+    pub const fn with_unknown_feature_policy(mut self, policy: UnknownFeaturePolicy) -> Self {
         self.unknown_feature = policy;
         self
     }
@@ -540,7 +545,7 @@ pub struct FeatureUse {
 
 impl FeatureUse {
     #[must_use]
-    pub fn new(id: FeatureId) -> Self {
+    pub const fn new(id: FeatureId) -> Self {
         Self {
             id,
             source_range: None,
@@ -548,7 +553,7 @@ impl FeatureUse {
     }
 
     #[must_use]
-    pub fn at(id: FeatureId, source_range: std::ops::Range<usize>) -> Self {
+    pub const fn at(id: FeatureId, source_range: std::ops::Range<usize>) -> Self {
         Self {
             id,
             source_range: Some(source_range),
@@ -556,7 +561,7 @@ impl FeatureUse {
     }
 
     #[must_use]
-    pub fn id(&self) -> &FeatureId {
+    pub const fn id(&self) -> &FeatureId {
         &self.id
     }
 
@@ -613,7 +618,7 @@ impl CompatibilityIssue {
     }
 
     #[must_use]
-    pub fn feature(&self) -> &FeatureId {
+    pub const fn feature(&self) -> &FeatureId {
         &self.feature
     }
 
@@ -761,6 +766,10 @@ impl CompatibilityRegistry {
     /// Duplicate IDs are rejected rather than silently overwritten. This
     /// prevents extension registration order from changing compatibility
     /// behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityRegistryError`] describing why the request was rejected.
     pub fn register(&mut self, rule: FeatureRule) -> Result<(), CompatibilityRegistryError> {
         validate_rule(&rule)?;
 
@@ -822,6 +831,7 @@ impl CompatibilityRegistry {
         report
     }
 
+    #[allow(clippy::too_many_lines, reason = "one branch per compatibility rule")]
     fn check_into(
         &self,
         feature_use: &FeatureUse,
@@ -997,11 +1007,11 @@ fn deprecation_message(rule: &FeatureRule) -> String {
     let mut message = format!("feature {} is deprecated", rule.id);
 
     if let Some(version) = rule.deprecated_in {
-        message.push_str(&format!(" since language version {version}"));
+        let _ = write!(message, " since language version {version}");
     }
 
     if let Some(replacement) = rule.replacement.as_deref() {
-        message.push_str(&format!("; use {replacement} instead"));
+        let _ = write!(message, "; use {replacement} instead");
     }
 
     message

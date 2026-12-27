@@ -132,13 +132,13 @@ pub struct GenericFragment {
 impl GenericFragment {
     /// Return whether this fragment contains no tokens.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.tokens.is_empty()
     }
 
     /// Return the number of tokens retained in this fragment.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.tokens.len()
     }
 
@@ -271,8 +271,8 @@ pub struct WhereClause {
 ///
 /// Returns a structured parser error for missing delimiters, malformed
 /// parameters, unexpected EOF, unbalanced delimiters, or budget exhaustion.
-pub fn parse_generic_parameters<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+pub fn parse_generic_parameters(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<GenericParameters, ParserError> {
     let start = cursor.position();
@@ -339,8 +339,12 @@ pub fn parse_generic_parameters<'tokens, 'src>(
 /// which forms are legal in a particular generic application.
 ///
 /// Empty argument lists are rejected. Trailing commas are accepted.
-pub fn parse_generic_arguments<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+///
+/// # Errors
+///
+/// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
+pub fn parse_generic_arguments(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<GenericArguments, ParserError> {
     let start = cursor.position();
@@ -406,8 +410,12 @@ pub fn parse_generic_arguments<'tokens, 'src>(
 /// delimiter for the caller.
 ///
 /// The `where` token itself must already be present at the cursor.
-pub fn parse_where_clause<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+///
+/// # Errors
+///
+/// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
+pub fn parse_where_clause(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<WhereClause, ParserError> {
     let start = cursor.position();
@@ -419,7 +427,7 @@ pub fn parse_where_clause<'tokens, 'src>(
         ensure_total_budget(cursor, start, budget)?;
 
         match cursor.current_kind() {
-            Some(TokenKind::LeftBrace) | Some(TokenKind::Semicolon) => {
+            Some(TokenKind::LeftBrace | TokenKind::Semicolon) => {
                 if result.predicates.is_empty() {
                     return Err(error_at_current(
                         cursor,
@@ -453,7 +461,7 @@ pub fn parse_where_clause<'tokens, 'src>(
 
                 if matches!(
                     cursor.current_kind(),
-                    Some(TokenKind::LeftBrace) | Some(TokenKind::Semicolon) | Some(TokenKind::Eof)
+                    Some(TokenKind::LeftBrace | TokenKind::Semicolon | TokenKind::Eof)
                 ) {
                     return Err(error_at_current(
                         cursor,
@@ -461,7 +469,7 @@ pub fn parse_where_clause<'tokens, 'src>(
                     ));
                 }
             }
-            Some(TokenKind::LeftBrace) | Some(TokenKind::Semicolon) => {
+            Some(TokenKind::LeftBrace | TokenKind::Semicolon) => {
                 return Ok(result);
             }
             Some(TokenKind::Eof) | None => {
@@ -517,12 +525,12 @@ fn parse_parameter_fragment(fragment: GenericFragment) -> Result<GenericParamete
 
     let colon = separators
         .iter()
-        .find(|(index, kind)| *kind == TokenKind::Colon)
+        .find(|(_, kind)| *kind == TokenKind::Colon)
         .map(|(index, _)| *index);
 
     let assign = separators
         .iter()
-        .find(|(index, kind)| *kind == TokenKind::Assign)
+        .find(|(_, kind)| *kind == TokenKind::Assign)
         .map(|(index, _)| *index);
 
     if let (Some(colon), Some(assign)) = (colon, assign) {
@@ -603,7 +611,7 @@ fn top_level_separators(tokens: &[GenericToken]) -> Vec<(usize, TokenKind)> {
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
             TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
-                delimiters.push(token.kind)
+                delimiters.push(token.kind);
             }
 
             TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
@@ -645,8 +653,12 @@ enum FragmentStop {
 ///
 /// This routine is intentionally conservative: mismatched closing
 /// delimiters are reported rather than silently discarded.
-fn take_fragment<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+#[allow(
+    clippy::too_many_lines,
+    reason = "one scanning loop with a branch per delimiter"
+)]
+fn take_fragment(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
     stop: FragmentStop,
 ) -> Result<GenericFragment, ParserError> {
@@ -756,13 +768,16 @@ fn take_fragment<'tokens, 'src>(
     }
 
     if !delimiters.is_empty() || angle_depth != 0 {
-        let span = delimiters.last().map(|(_, span)| *span).unwrap_or_else(|| {
-            fragment
-                .tokens
-                .last()
-                .map(|token| token.span)
-                .unwrap_or_default()
-        });
+        let span = delimiters.last().map_or_else(
+            || {
+                fragment
+                    .tokens
+                    .last()
+                    .map(|token| token.span)
+                    .unwrap_or_default()
+            },
+            |(_, span)| *span,
+        );
 
         return Err(ParserError::new(
             ParserErrorKind::UnexpectedToken,
@@ -793,7 +808,7 @@ fn push_delimiter(
     Ok(())
 }
 
-fn matching_open(close: TokenKind) -> TokenKind {
+const fn matching_open(close: TokenKind) -> TokenKind {
     match close {
         TokenKind::RightParen => TokenKind::LeftParen,
         TokenKind::RightBracket => TokenKind::LeftBracket,

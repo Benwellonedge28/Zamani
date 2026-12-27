@@ -177,66 +177,110 @@ pub trait DeclarationProductions<'tokens, 'src> {
     type Output;
 
     /// Parse a function declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_function(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a variable binding (`let` or `var`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_variable(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a constant declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_constant(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a type declaration or type alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_type(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a structure declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_struct(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a record declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_record(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse an enumeration declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_enum(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a class declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_class(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse a trait declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_trait(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse an interface declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_interface(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, ParserError>;
 
     /// Parse an implementation declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_implementation(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -254,6 +298,10 @@ pub trait DeclarationProductions<'tokens, 'src> {
     ///
     /// Called only when no core production recognizes the current token and
     /// `recognizes_extension` returned true.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_extension(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -343,22 +391,26 @@ where
 }
 
 /// Construct an error for a token that cannot begin a declaration.
-fn unexpected_declaration<'tokens, 'src>(cursor: &TokenCursor<'tokens, 'src>) -> ParserError {
-    match cursor.current() {
-        Some(token) => ParserError::at_token(
-            ParserErrorKind::UnexpectedToken,
-            token,
-            format!(
-                "expected a declaration, found token kind {:?}",
-                token.kind()
-            ),
-        ),
-        None => ParserError::new(
-            ParserErrorKind::InvalidParserState,
-            empty_span(),
-            "cannot parse a declaration: cursor has no current token",
-        ),
-    }
+fn unexpected_declaration(cursor: &TokenCursor<'_, '_>) -> ParserError {
+    cursor.current().map_or_else(
+        || {
+            ParserError::new(
+                ParserErrorKind::InvalidParserState,
+                empty_span(),
+                "cannot parse a declaration: cursor has no current token",
+            )
+        },
+        |token| {
+            ParserError::at_token(
+                ParserErrorKind::UnexpectedToken,
+                token,
+                format!(
+                    "expected a declaration, found token kind {:?}",
+                    token.kind()
+                ),
+            )
+        },
+    )
 }
 
 /// Construct the canonical zero-width fallback span.
