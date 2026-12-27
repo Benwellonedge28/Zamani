@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -104,30 +103,6 @@ impl TestCursor {
         }
     }
 
-    fn current(&self) -> &TestToken {
-        if self.pending_type_closer {
-            // The pending logical `>` belongs to the original `>>` token.
-            // Its original span is retained because this adapter does not
-            // manufacture byte-accurate subspans for individual characters.
-            let index = self.index.saturating_sub(1);
-            return self.tokens.get(index).unwrap_or_else(|| {
-                self.tokens.last().expect("EOF token is always present")
-            });
-        }
-
-        self.tokens.get(self.index).unwrap_or_else(|| {
-            self.tokens.last().expect("EOF token is always present")
-        })
-    }
-
-    fn current_is_pending_closer(&self) -> bool {
-        self.pending_type_closer
-    }
-
-    fn position(&self) -> usize {
-        self.index
-    }
-
     fn is_at_eof(&self) -> bool {
         !self.pending_type_closer && self.current_kind() == TokenKind::Eof
     }
@@ -141,8 +116,7 @@ impl TypeTokenCursor for TestCursor {
 
         self.tokens
             .get(self.index)
-            .map(|token| token.kind)
-            .unwrap_or(TokenKind::Eof)
+            .map_or(TokenKind::Eof, |token| token.kind)
     }
 
     fn current_lexeme(&self) -> &str {
@@ -152,8 +126,7 @@ impl TypeTokenCursor for TestCursor {
 
         self.tokens
             .get(self.index)
-            .map(|token| token.lexeme.as_str())
-            .unwrap_or("")
+            .map_or("", |token| token.lexeme.as_str())
     }
 
     fn current_span(&self) -> Span {
@@ -163,8 +136,7 @@ impl TypeTokenCursor for TestCursor {
 
         self.tokens
             .get(self.index)
-            .map(|token| token.span)
-            .unwrap_or(self.eof_span)
+            .map_or(self.eof_span, |token| token.span)
     }
 
     fn advance(&mut self) {
@@ -206,7 +178,9 @@ fn token(kind: TokenKind, lexeme: &'static str) -> (TokenKind, &'static str) {
     (kind, lexeme)
 }
 
-fn parse(tokens: &[(TokenKind, &str)]) -> Result<TypeExpr, crate::frontend::parser::grammar::types::TypeParseError> {
+fn parse(
+    tokens: &[(TokenKind, &str)],
+) -> Result<TypeExpr, crate::frontend::parser::grammar::types::TypeParseError> {
     let mut cursor = TestCursor::new(tokens);
     let result = parse_type(&mut cursor, TypeParseOptions::default());
 
@@ -227,7 +201,9 @@ fn named(name: &str) -> TypeExpr {
     TypeExpr::name(name)
 }
 
-fn assert_missing_type(result: Result<TypeExpr, crate::frontend::parser::grammar::types::TypeParseError>) {
+fn assert_missing_type(
+    result: Result<TypeExpr, crate::frontend::parser::grammar::types::TypeParseError>,
+) {
     assert!(matches!(
         result,
         Err(error) if matches!(error.kind, TypeParseErrorKind::MissingType)
@@ -268,7 +244,14 @@ fn parses_qualified_type_names() {
     ]);
 
     let ty = result.expect("qualified type path should parse");
-    assert_eq!(ty.name(), Some("Map"));
+    let segments: Vec<&str> = ty
+        .path()
+        .expect("a qualified name is a path type")
+        .segments()
+        .iter()
+        .map(crate::frontend::ast::node::types::type_expr::TypeName::as_str)
+        .collect();
+    assert_eq!(segments, ["collections", "maps", "Map"]);
 }
 
 #[test]
@@ -310,10 +293,7 @@ fn parses_nested_generics_with_separate_closers() {
     match result {
         TypeExpr::Generic { arguments, .. } => {
             assert_eq!(arguments.len(), 2);
-            assert!(matches!(
-                arguments.get(1),
-                Some(TypeExpr::Generic { .. })
-            ));
+            assert!(matches!(arguments.get(1), Some(TypeExpr::Generic { .. })));
         }
         other => panic!("expected outer generic type, got {other:?}"),
     }
@@ -472,7 +452,10 @@ fn parses_numeric_array_lengths_without_converting_them_to_usize() {
         token(TokenKind::LeftBracket, "["),
         token(TokenKind::Identifier, "Qubit"),
         token(TokenKind::Semicolon, ";"),
-        token(TokenKind::IntegerLiteral, "999999999999999999999999999999999999"),
+        token(
+            TokenKind::IntegerLiteral,
+            "999999999999999999999999999999999999",
+        ),
         token(TokenKind::RightBracket, "]"),
     ])
     .expect("large source-level array length should remain representable");
@@ -688,8 +671,8 @@ fn parser_does_not_consume_the_callers_following_separator() {
         token(TokenKind::Identifier, "Next"),
     ]);
 
-    let result = parse_type(&mut cursor, TypeParseOptions::default())
-        .expect("the first type should parse");
+    let result =
+        parse_type(&mut cursor, TypeParseOptions::default()).expect("the first type should parse");
 
     assert_eq!(result, named("Value"));
     assert_eq!(cursor.current_kind(), TokenKind::Comma);

@@ -349,6 +349,12 @@ where
         (token.kind(), cursor.position())
     };
 
+    // The end of input never begins a declaration, and no extension may
+    // claim it.
+    if kind == TokenKind::Eof {
+        return Err(unexpected_declaration(cursor));
+    }
+
     // Core syntax always wins over extension dispatch. In particular,
     // registration order cannot change the meaning of a core declaration.
     let core_kind = DeclarationKind::from_token_kind(kind);

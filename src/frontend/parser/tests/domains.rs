@@ -10,7 +10,7 @@
 //! # Contract
 //!
 //! These tests exercise the existing domain adapters through the canonical
-//! lexer Token, TokenKind, and Span types. They test syntax recognition and
+//! lexer Token, `TokenKind`, and Span types. They test syntax recognition and
 //! preservation, not semantic validity or target feasibility.
 //!
 //! # Ownership
@@ -57,9 +57,7 @@ use crate::frontend::parser::domains::distributed::{
 use crate::frontend::parser::domains::effects::{
     parse_effect_reference, parse_effect_set, EffectParseLimits,
 };
-use crate::frontend::parser::domains::hdl::{
-    HdlConstructKind, HdlDomainParser, HdlParserLimits,
-};
+use crate::frontend::parser::domains::hdl::{HdlConstructKind, HdlDomainParser, HdlParserLimits};
 use crate::frontend::parser::domains::hybrid::{
     parse_hybrid_region, HybridElementKind, HybridSyntaxErrorKind,
 };
@@ -76,13 +74,6 @@ use crate::frontend::parser::domains::resources::{
 /// cursor calculation still handles line boundaries so future multiline
 /// fixtures can reuse the helper.
 fn span_for(source: &str, start: usize, end: usize) -> Span {
-    assert!(start <= end, "span start must not exceed span end");
-    assert!(end <= source.len(), "span must remain inside the source");
-    assert!(
-        source.is_char_boundary(start) && source.is_char_boundary(end),
-        "span boundaries must be UTF-8 character boundaries"
-    );
-
     fn position(source: &str, offset: usize) -> CursorPosition {
         let prefix = &source[..offset];
         let line = prefix.bytes().filter(|byte| *byte == b'\n').count() + 1;
@@ -93,6 +84,13 @@ fn span_for(source: &str, start: usize, end: usize) -> Span {
 
         CursorPosition::new(offset, line, column)
     }
+
+    assert!(start <= end, "span start must not exceed span end");
+    assert!(end <= source.len(), "span must remain inside the source");
+    assert!(
+        source.is_char_boundary(start) && source.is_char_boundary(end),
+        "span boundaries must be UTF-8 character boundaries"
+    );
 
     Span::new(position(source, start), position(source, end))
 }
@@ -256,8 +254,7 @@ fn classical_dispatch_does_not_claim_unknown_future_token_kinds() {
 fn quantum_adapter_preserves_open_world_operation_names() {
     let source = "apply vendor_future_interaction(theta)(target);";
     let stream = tokens(source);
-    let mut parser =
-        QuantumDomainParser::new(&stream, QuantumParserLimits::default());
+    let mut parser = QuantumDomainParser::new(&stream, QuantumParserLimits::default());
 
     let item = parser
         .parse_next()
@@ -284,8 +281,7 @@ fn quantum_adapter_preserves_open_world_operation_names() {
 fn quantum_adapter_leaves_classical_input_for_the_parent_parser() {
     let source = "compute_value;";
     let stream = tokens(source);
-    let mut parser =
-        QuantumDomainParser::new(&stream, QuantumParserLimits::default());
+    let mut parser = QuantumDomainParser::new(&stream, QuantumParserLimits::default());
 
     let before = parser.position();
     let item = parser
@@ -322,8 +318,7 @@ fn quantum_adapter_supports_configurable_construct_budgets() {
 fn quantum_adapter_rejects_positions_beyond_the_token_stream() {
     let source = "apply operation(target);";
     let stream = tokens(source);
-    let mut parser =
-        QuantumDomainParser::new(&stream, QuantumParserLimits::default());
+    let mut parser = QuantumDomainParser::new(&stream, QuantumParserLimits::default());
 
     assert!(
         parser.set_position(stream.len() + 1).is_err(),
@@ -350,7 +345,10 @@ fn hdl_adapter_recognizes_a_module_without_target_assumptions() {
     assert_eq!(construct.kind, HdlConstructKind::Module);
     assert!(construct.body.is_some());
     assert!(
-        construct.header.iter().any(|token| token.spelling == "fabric"),
+        construct
+            .header
+            .iter()
+            .any(|token| token.spelling == "fabric"),
         "module identity should be preserved"
     );
 }
@@ -414,8 +412,7 @@ fn hdl_adapter_rejects_zero_work_budgets() {
 fn hybrid_adapter_preserves_domain_invocations_and_spans() {
     let source = "hybrid { quantum::measure(state); }";
     let stream = tokens(source);
-    let region = parse_hybrid_region(&stream)
-        .expect("balanced hybrid region should parse");
+    let region = parse_hybrid_region(&stream).expect("balanced hybrid region should parse");
 
     assert_eq!(region.elements().len(), 1);
     assert_eq!(
@@ -433,8 +430,7 @@ fn hybrid_adapter_preserves_domain_invocations_and_spans() {
 fn hybrid_adapter_accepts_an_empty_region() {
     let source = "hybrid {}";
     let stream = tokens(source);
-    let region =
-        parse_hybrid_region(&stream).expect("empty hybrid region is structurally valid");
+    let region = parse_hybrid_region(&stream).expect("empty hybrid region is structurally valid");
 
     assert!(region.is_empty());
     assert!(region.elements().is_empty());
@@ -444,18 +440,16 @@ fn hybrid_adapter_accepts_an_empty_region() {
 fn hybrid_adapter_rejects_missing_closing_brace() {
     let source = "hybrid { quantum::measure(state);";
     let stream = tokens(source);
-    let error =
-        parse_hybrid_region(&stream).expect_err("missing brace must be rejected");
+    let error = parse_hybrid_region(&stream).expect_err("missing brace must be rejected");
 
-    assert_eq!(error.kind(), HybridSyntaxErrorKind::UnexpectedEndOfInput);
+    assert_eq!(error.kind(), HybridSyntaxErrorKind::MissingClosingBrace);
 }
 
 #[test]
 fn hybrid_adapter_rejects_trailing_nontrivia_tokens() {
     let source = "hybrid {} unexpected";
     let stream = tokens(source);
-    let error =
-        parse_hybrid_region(&stream).expect_err("trailing tokens must be rejected");
+    let error = parse_hybrid_region(&stream).expect_err("trailing tokens must be rejected");
 
     assert_eq!(error.kind(), HybridSyntaxErrorKind::TrailingTokens);
 }
@@ -468,9 +462,8 @@ fn hybrid_adapter_rejects_trailing_nontrivia_tokens() {
 fn resource_adapter_preserves_portable_requirements() {
     let source = "requires qubits >= required_qubits;";
     let stream = tokens(source);
-    let mut parser =
-        ResourceParser::new(&stream, ResourceParserLimits::default())
-            .expect("stream must contain a final EOF token");
+    let mut parser = ResourceParser::new(&stream, ResourceParserLimits::default())
+        .expect("stream must contain a final EOF token");
 
     let items = parser
         .parse_all()
@@ -491,9 +484,8 @@ fn resource_adapter_preserves_portable_requirements() {
 fn resource_adapter_accepts_future_resource_names_without_a_catalogue() {
     let source = "requires vendor_future_resource >= needed;";
     let stream = tokens(source);
-    let mut parser =
-        ResourceParser::new(&stream, ResourceParserLimits::default())
-            .expect("stream must contain a final EOF token");
+    let mut parser = ResourceParser::new(&stream, ResourceParserLimits::default())
+        .expect("stream must contain a final EOF token");
 
     let items = parser
         .parse_all()
@@ -523,8 +515,7 @@ fn resource_adapter_enforces_configured_item_budgets() {
         max_tokens_per_item: 1,
         ..ResourceParserLimits::default()
     };
-    let mut parser =
-        ResourceParser::new(&stream, limits).expect("token stream should be valid");
+    let mut parser = ResourceParser::new(&stream, limits).expect("token stream should be valid");
 
     assert!(
         parser.parse_next().is_err(),
@@ -540,9 +531,8 @@ fn resource_adapter_enforces_configured_item_budgets() {
 fn capability_adapter_accepts_open_world_capability_names() {
     let source = "requires capability(\"vendor.future.compute\");";
     let stream = tokens(source);
-    let mut parser =
-        CapabilityParser::new(&stream, CapabilityParserLimits::default())
-            .expect("stream must contain a final EOF token");
+    let mut parser = CapabilityParser::new(&stream, CapabilityParserLimits::default())
+        .expect("stream must contain a final EOF token");
 
     let items = parser
         .parse_all()
@@ -563,9 +553,8 @@ fn capability_adapter_preserves_resource_and_compute_requirements() {
         "requires capability(\"quantum.measurement\");",
     );
     let stream = tokens(source);
-    let mut parser =
-        CapabilityParser::new(&stream, CapabilityParserLimits::default())
-            .expect("stream must contain a final EOF token");
+    let mut parser = CapabilityParser::new(&stream, CapabilityParserLimits::default())
+        .expect("stream must contain a final EOF token");
 
     let items = parser
         .parse_all()
@@ -596,8 +585,7 @@ fn capability_adapter_enforces_configured_clause_budgets() {
         max_tokens_per_clause: 1,
         ..CapabilityParserLimits::default()
     };
-    let mut parser =
-        CapabilityParser::new(&stream, limits).expect("token stream should be valid");
+    let mut parser = CapabilityParser::new(&stream, limits).expect("token stream should be valid");
 
     assert!(
         parser.parse_next().is_err(),
@@ -614,12 +602,8 @@ fn effect_parser_preserves_qualified_effect_references() {
     let source = "quantum::Measurement";
     let stream = tokens(source);
 
-    let (reference, end) = parse_effect_reference(
-        &stream,
-        0,
-        unlimited_effect_limits(),
-    )
-    .expect("qualified effect reference should parse");
+    let (reference, end) = parse_effect_reference(&stream, 0, unlimited_effect_limits())
+        .expect("qualified effect reference should parse");
 
     assert_eq!(
         reference.segments(),
@@ -632,23 +616,15 @@ fn effect_parser_preserves_qualified_effect_references() {
 fn effect_parser_supports_empty_and_extensible_effect_sets() {
     let empty_source = "{}";
     let empty_stream = tokens(empty_source);
-    let (empty_set, _) = parse_effect_set(
-        &empty_stream,
-        0,
-        unlimited_effect_limits(),
-    )
-    .expect("empty effect set should parse");
+    let (empty_set, _) = parse_effect_set(&empty_stream, 0, unlimited_effect_limits())
+        .expect("empty effect set should parse");
 
     assert!(empty_set.is_empty());
 
     let source = "{ IO, quantum::Measurement, vendor::FutureEffect, }";
     let stream = tokens(source);
-    let (set, end) = parse_effect_set(
-        &stream,
-        0,
-        unlimited_effect_limits(),
-    )
-    .expect("qualified effect set with trailing comma should parse");
+    let (set, end) = parse_effect_set(&stream, 0, unlimited_effect_limits())
+        .expect("qualified effect set with trailing comma should parse");
 
     assert_eq!(set.references().len(), 3);
     assert!(end > 0);
@@ -675,9 +651,8 @@ fn effect_parser_reports_budget_exhaustion() {
 fn contract_adapter_parses_standalone_contract_clauses() {
     let source = "requires (input > 0);";
     let stream = tokens(source);
-    let mut parser =
-        ContractParser::new(&stream, ContractParserLimits::default())
-            .expect("contract token stream should be valid");
+    let mut parser = ContractParser::new(&stream, ContractParserLimits::default())
+        .expect("contract token stream should be valid");
 
     let items = parser
         .parse_all()
@@ -695,9 +670,8 @@ fn contract_adapter_parses_standalone_contract_clauses() {
 fn contract_adapter_rejects_an_empty_condition() {
     let source = "requires ();";
     let stream = tokens(source);
-    let mut parser =
-        ContractParser::new(&stream, ContractParserLimits::default())
-            .expect("token stream should be valid");
+    let mut parser = ContractParser::new(&stream, ContractParserLimits::default())
+        .expect("token stream should be valid");
 
     assert!(
         parser.parse_next().is_err(),
@@ -713,8 +687,7 @@ fn contract_adapter_enforces_configured_work_budgets() {
         max_tokens_per_clause: 1,
         ..ContractParserLimits::default()
     };
-    let mut parser =
-        ContractParser::new(&stream, limits).expect("token stream should be valid");
+    let mut parser = ContractParser::new(&stream, limits).expect("token stream should be valid");
 
     assert!(
         parser.parse_next().is_err(),
@@ -779,11 +752,9 @@ fn domain_adapter_outputs_are_deterministic_for_identical_inputs() {
     let stream = tokens(source);
 
     let mut first =
-        HdlDomainParser::new(&stream, HdlParserLimits::default())
-            .expect("limits should be valid");
+        HdlDomainParser::new(&stream, HdlParserLimits::default()).expect("limits should be valid");
     let mut second =
-        HdlDomainParser::new(&stream, HdlParserLimits::default())
-            .expect("limits should be valid");
+        HdlDomainParser::new(&stream, HdlParserLimits::default()).expect("limits should be valid");
 
     let first_item = first
         .parse_next()
@@ -808,9 +779,8 @@ fn domain_adapters_do_not_encode_physical_capacity_limits() {
     );
     let stream = tokens(source);
 
-    let mut resource_parser =
-        ResourceParser::new(&stream, ResourceParserLimits::default())
-            .expect("token stream should be valid");
+    let mut resource_parser = ResourceParser::new(&stream, ResourceParserLimits::default())
+        .expect("token stream should be valid");
 
     let resource = resource_parser
         .parse_next()

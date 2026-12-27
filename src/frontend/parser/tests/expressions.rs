@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Production expression-parser conformance tests for Zamani.
@@ -66,13 +65,8 @@ use crate::frontend::lexer::token::Token;
 use crate::frontend::lexer::token_kind::TokenKind;
 
 use crate::frontend::parser::grammar::expressions::{
-    parse_expression,
-    parse_expression_prefix,
-    ExpressionParseErrorKind,
-    ExpressionParserConfig,
-    ExpressionSyntax,
-    ExpressionSyntaxKind,
-    TokenRange,
+    parse_expression, parse_expression_prefix, ExpressionParseErrorKind, ExpressionParserConfig,
+    ExpressionSyntax, ExpressionSyntaxKind, TokenRange,
 };
 
 /// Create a borrowed token using the canonical lexer token representation.
@@ -98,7 +92,9 @@ fn stream(mut tokens: Vec<Token<'static>>) -> Vec<Token<'static>> {
 }
 
 /// Parse an expression using the standard expression-parser configuration.
-fn parse(tokens: &[Token<'_>]) -> Result<ExpressionSyntax, crate::frontend::parser::grammar::expressions::ExpressionParseError> {
+fn parse(
+    tokens: &[Token<'_>],
+) -> Result<ExpressionSyntax, crate::frontend::parser::grammar::expressions::ExpressionParseError> {
     parse_expression(tokens, ExpressionParserConfig::default())
 }
 
@@ -108,10 +104,10 @@ fn parsed(tokens: &[Token<'static>]) -> ExpressionSyntax {
 }
 
 /// Assert that a syntax node is a binary expression and return its children.
-fn binary(
-    expression: &ExpressionSyntax,
+fn binary<'a>(
+    expression: &'a ExpressionSyntax,
     expected_operator: &str,
-) -> (&ExpressionSyntax, &ExpressionSyntax) {
+) -> (&'a ExpressionSyntax, &'a ExpressionSyntax) {
     match &expression.kind {
         ExpressionSyntaxKind::Binary {
             operator,
@@ -185,10 +181,7 @@ fn parses_boolean_and_nil_literals() {
         let expression = parsed(&tokens);
 
         assert!(
-            matches!(
-                expression.kind,
-                ExpressionSyntaxKind::Literal { .. }
-            ),
+            matches!(expression.kind, ExpressionSyntaxKind::Literal { .. }),
             "expected literal syntax for {spelling}"
         );
     }
@@ -278,11 +271,7 @@ fn assignment_is_right_associative() {
     let expression = parsed(&tokens);
 
     match &expression.kind {
-        ExpressionSyntaxKind::Assignment {
-            target,
-            value,
-            ..
-        } => {
+        ExpressionSyntaxKind::Assignment { target, value, .. } => {
             identifier(target, "a");
 
             match &value.kind {
@@ -712,12 +701,9 @@ fn prefix_parser_leaves_enclosing_grammar_input_unconsumed() {
         eof(),
     ];
 
-    let (expression, next_position) = parse_expression_prefix(
-        &tokens,
-        0,
-        ExpressionParserConfig::default(),
-    )
-    .expect("expression prefix should parse");
+    let (expression, next_position) =
+        parse_expression_prefix(&tokens, 0, ExpressionParserConfig::default())
+            .expect("expression prefix should parse");
 
     identifier(&expression, "value");
     assert_eq!(next_position, 1);
@@ -728,12 +714,9 @@ fn prefix_parser_leaves_enclosing_grammar_input_unconsumed() {
 fn prefix_parser_rejects_start_beyond_token_slice() {
     let tokens = vec![ident("value"), eof()];
 
-    let error = parse_expression_prefix(
-        &tokens,
-        tokens.len() + 1,
-        ExpressionParserConfig::default(),
-    )
-    .expect_err("out-of-range starting position must be rejected");
+    let error =
+        parse_expression_prefix(&tokens, tokens.len() + 1, ExpressionParserConfig::default())
+            .expect_err("out-of-range starting position must be rejected");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::UnexpectedToken);
 }
@@ -742,16 +725,10 @@ fn prefix_parser_rejects_start_beyond_token_slice() {
 fn rejects_zero_nesting_budget() {
     let tokens = stream(vec![ident("value")]);
 
-    let error = parse_expression(
-        &tokens,
-        ExpressionParserConfig { max_nesting: 0 },
-    )
-    .expect_err("zero nesting budget must be rejected");
+    let error = parse_expression(&tokens, ExpressionParserConfig { max_nesting: 0 })
+        .expect_err("zero nesting budget must be rejected");
 
-    assert_eq!(
-        error.kind,
-        ExpressionParseErrorKind::InvalidConfiguration
-    );
+    assert_eq!(error.kind, ExpressionParseErrorKind::InvalidConfiguration);
 }
 
 // ---------------------------------------------------------------------------
@@ -760,10 +737,7 @@ fn rejects_zero_nesting_budget() {
 
 #[test]
 fn rejects_missing_right_operand() {
-    let tokens = stream(vec![
-        ident("left"),
-        token(TokenKind::Plus, "+"),
-    ]);
+    let tokens = stream(vec![ident("left"), token(TokenKind::Plus, "+")]);
 
     let error = parse(&tokens).expect_err("missing operand must be rejected");
 
@@ -772,10 +746,7 @@ fn rejects_missing_right_operand() {
 
 #[test]
 fn rejects_missing_closing_parenthesis() {
-    let tokens = stream(vec![
-        token(TokenKind::LeftParen, "("),
-        ident("value"),
-    ]);
+    let tokens = stream(vec![token(TokenKind::LeftParen, "("), ident("value")]);
 
     let error = parse(&tokens).expect_err("missing ')' must be rejected");
 
@@ -796,11 +767,31 @@ fn rejects_missing_closing_bracket() {
 }
 
 #[test]
+fn accepts_one_trailing_comma_in_a_call() {
+    // The calls grammar accepts a trailing comma after the last argument.
+    let tokens = stream(vec![
+        ident("call"),
+        token(TokenKind::LeftParen, "("),
+        ident("first"),
+        token(TokenKind::Comma, ","),
+        token(TokenKind::RightParen, ")"),
+    ]);
+
+    let expression = parse(&tokens).expect("a trailing comma is accepted");
+
+    match expression.kind {
+        ExpressionSyntaxKind::Call { arguments, .. } => assert_eq!(arguments.len(), 1),
+        other => panic!("expected a call, found {other:?}"),
+    }
+}
+
+#[test]
 fn rejects_call_with_missing_argument() {
     let tokens = stream(vec![
         ident("call"),
         token(TokenKind::LeftParen, "("),
         ident("first"),
+        token(TokenKind::Comma, ","),
         token(TokenKind::Comma, ","),
         token(TokenKind::RightParen, ")"),
     ]);
@@ -884,16 +875,10 @@ fn reports_nesting_budget_exhaustion() {
         token(TokenKind::RightParen, ")"),
     ]);
 
-    let error = parse_expression(
-        &tokens,
-        ExpressionParserConfig { max_nesting: 2 },
-    )
-    .expect_err("nested input must respect the configured budget");
+    let error = parse_expression(&tokens, ExpressionParserConfig { max_nesting: 2 })
+        .expect_err("nested input must respect the configured budget");
 
-    assert_eq!(
-        error.kind,
-        ExpressionParseErrorKind::NestingBudgetExceeded
-    );
+    assert_eq!(error.kind, ExpressionParseErrorKind::NestingBudgetExceeded);
 }
 
 #[test]

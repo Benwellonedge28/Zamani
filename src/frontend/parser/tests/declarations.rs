@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Declaration-dispatch conformance tests for the Zamani frontend parser.
@@ -79,12 +78,9 @@ use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token::Token;
 use crate::frontend::lexer::token_kind::TokenKind;
 use crate::frontend::parser::grammar::declarations::{
-    is_declaration_start, parse_declaration, DeclarationKind,
-    DeclarationProductions,
+    is_declaration_start, parse_declaration, DeclarationKind, DeclarationProductions,
 };
-use crate::frontend::parser::parser::{
-    ParserError, ParserErrorKind, TokenCursor,
-};
+use crate::frontend::parser::parser::{ParserError, ParserErrorKind, TokenCursor};
 
 /// Test-only result identifying which production was called.
 ///
@@ -253,17 +249,6 @@ fn token_stream(kind: TokenKind, lexeme: &'static str) -> Vec<Token<'static>> {
         token(kind, lexeme),
         Token::synthetic(TokenKind::Eof, Span::default()),
     ]
-}
-
-/// Construct a cursor over a valid one-token declaration stream.
-fn cursor_for(
-    kind: TokenKind,
-    lexeme: &'static str,
-) -> (Vec<Token<'static>>, TokenCursor<'static, 'static>) {
-    // This helper cannot safely return a cursor borrowing a locally owned
-    // vector. Call `TokenCursor::new(&tokens)` directly in each test instead.
-    let _ = (kind, lexeme);
-    unreachable!("use the local-stream cursor helper in each test")
 }
 
 /// Run one core declaration-dispatch case and verify the chosen production.
@@ -505,9 +490,7 @@ fn failed_production_error_is_propagated_without_extension_fallback() {
         calls: Vec<Production>,
     }
 
-    impl<'tokens, 'src> DeclarationProductions<'tokens, 'src>
-        for FailingProductions
-    {
+    impl<'tokens, 'src> DeclarationProductions<'tokens, 'src> for FailingProductions {
         type Output = Production;
 
         fn parse_function(

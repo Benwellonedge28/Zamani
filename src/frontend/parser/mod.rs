@@ -327,6 +327,9 @@ pub mod parser;
 /// Canonical operator precedence and associativity.
 pub mod precedence;
 
+/// Panic-mode syntax recovery at grammar synchronization boundaries.
+pub mod recovery;
+
 /// Deterministic extension registry.
 pub mod registry;
 
@@ -394,6 +397,10 @@ pub const fn schema_version() -> u16 {
 // =============================================================================
 // Contract tests
 // =============================================================================
+
+// Parser test suites and their shared fixtures.
+#[cfg(test)]
+mod tests;
 
 #[cfg(test)]
 mod module_contract_tests {

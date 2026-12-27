@@ -470,7 +470,9 @@ impl CompatibilityPolicy {
         lifecycle.insert(FeatureStatus::Proposed, FeatureDisposition::Reject);
         lifecycle.insert(FeatureStatus::Experimental, FeatureDisposition::Warn);
         lifecycle.insert(FeatureStatus::Planned, FeatureDisposition::Reject);
-        lifecycle.insert(FeatureStatus::Deprecated, FeatureDisposition::Warn);
+        // Deprecation has its own policy (`deprecated`), so the lifecycle
+        // table allows it rather than warning a second time.
+        lifecycle.insert(FeatureStatus::Deprecated, FeatureDisposition::Allow);
         lifecycle.insert(FeatureStatus::Historical, FeatureDisposition::Reject);
         lifecycle.insert(FeatureStatus::Rejected, FeatureDisposition::Reject);
 
@@ -928,12 +930,15 @@ impl CompatibilityRegistry {
             }
         }
 
-        let deprecated_by_status = rule.status == FeatureStatus::Deprecated;
-        let deprecated_by_version = rule
+        // A declared deprecation version decides when the deprecation takes
+        // effect; without one, the deprecated status applies everywhere.
+        let deprecated = rule
             .deprecated_in
-            .is_some_and(|deprecated| version >= deprecated);
+            .map_or(rule.status == FeatureStatus::Deprecated, |deprecated| {
+                version >= deprecated
+            });
 
-        if deprecated_by_status || deprecated_by_version {
+        if deprecated {
             match policy.deprecated {
                 DeprecationPolicy::Allow => {}
                 DeprecationPolicy::Warn => report.push(issue(

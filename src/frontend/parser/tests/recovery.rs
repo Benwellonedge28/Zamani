@@ -79,18 +79,11 @@ use core::num::NonZeroUsize;
 
 use crate::frontend::lexer::cursor::CursorPosition;
 use crate::frontend::lexer::span::Span;
-use crate::frontend::lexer::token::{Token, TokenChannel};
+use crate::frontend::lexer::token::Token;
 use crate::frontend::lexer::token_kind::TokenKind;
 
-use crate::frontend::parser::recovery::{
-    RecoveryEngine,
-    RecoveryPolicy,
-    RecoveryStopReason,
-};
-use crate::frontend::parser::session::{
-    ParserSession,
-    SessionId,
-};
+use crate::frontend::parser::recovery::{RecoveryEngine, RecoveryPolicy, RecoveryStopReason};
+use crate::frontend::parser::session::{ParserSession, SessionId};
 use crate::frontend::parser::token_cursor::TokenCursor;
 use crate::frontend::parser::token_sets::TokenSet;
 
@@ -176,10 +169,7 @@ fn skips_unexpected_tokens_until_the_requested_boundary() {
         outcome.stop_reason(),
         RecoveryStopReason::SynchronizationToken
     );
-    assert_eq!(
-        outcome.synchronization_token(),
-        Some(TokenKind::Semicolon)
-    );
+    assert_eq!(outcome.synchronization_token(), Some(TokenKind::Semicolon));
     assert!(!outcome.synchronization_token_consumed());
 
     assert_eq!(session.cursor().peek().kind(), TokenKind::Semicolon);
@@ -218,8 +208,7 @@ fn optionally_consumes_the_synchronization_token() {
     let mut session = make_session(3, &tokens);
     let synchronization = sync_set("statement terminator", &[TokenKind::Semicolon]);
 
-    let policy = RecoveryPolicy::default()
-        .with_consume_synchronization_token(true);
+    let policy = RecoveryPolicy::default().with_consume_synchronization_token(true);
 
     let mut recovery = RecoveryEngine::new(policy);
 
@@ -235,10 +224,7 @@ fn optionally_consumes_the_synchronization_token() {
 
 #[test]
 fn stops_at_eof_when_no_synchronization_token_remains() {
-    let tokens = make_tokens(&[
-        (TokenKind::Identifier, "broken"),
-        (TokenKind::Plus, "+"),
-    ]);
+    let tokens = make_tokens(&[(TokenKind::Identifier, "broken"), (TokenKind::Plus, "+")]);
 
     let mut session = make_session(4, &tokens);
     let synchronization = sync_set(
@@ -295,10 +281,7 @@ fn eof_is_never_consumed_or_skipped_as_source() {
 
 #[test]
 fn does_not_skip_a_boundary_already_at_the_cursor() {
-    let tokens = make_tokens(&[
-        (TokenKind::Semicolon, ";"),
-        (TokenKind::Identifier, "next"),
-    ]);
+    let tokens = make_tokens(&[(TokenKind::Semicolon, ";"), (TokenKind::Identifier, "next")]);
 
     let mut session = make_session(6, &tokens);
     let synchronization = sync_set("statement terminator", &[TokenKind::Semicolon]);
@@ -377,6 +360,42 @@ fn skip_budget_of_one_allows_at_most_one_skipped_token() {
 
 #[test]
 fn recovery_does_not_depend_on_hardware_or_domain_specific_token_counts() {
-    let tokens = make_tokens(&[
+    // Domain words such as `requires`, `qubit` and `gpu` are ordinary
+    // identifiers to recovery: it skips the same tokens whatever their
+    // spelling, and never consults hardware or target information.
+    let domain = make_tokens(&[
         (TokenKind::Identifier, "requires"),
-        (TokenKind::Identifier, "
+        (TokenKind::Identifier, "qubit"),
+        (TokenKind::Identifier, "gpu"),
+        (TokenKind::Semicolon, ";"),
+    ]);
+    let plain = make_tokens(&[
+        (TokenKind::Identifier, "a"),
+        (TokenKind::Identifier, "b"),
+        (TokenKind::Identifier, "c"),
+        (TokenKind::Semicolon, ";"),
+    ]);
+
+    let synchronization = sync_set("statement terminator", &[TokenKind::Semicolon]);
+
+    let mut domain_session = make_session(1, &domain);
+    let domain_outcome = default_engine()
+        .synchronize(&mut domain_session, &synchronization)
+        .expect("recovery should reach the terminator");
+
+    let mut plain_session = make_session(2, &plain);
+    let plain_outcome = default_engine()
+        .synchronize(&mut plain_session, &synchronization)
+        .expect("recovery should reach the terminator");
+
+    assert_eq!(domain_outcome.skipped_tokens(), 3);
+    assert_eq!(
+        domain_outcome.skipped_tokens(),
+        plain_outcome.skipped_tokens()
+    );
+    assert_eq!(domain_outcome.stop_reason(), plain_outcome.stop_reason());
+    assert_eq!(
+        domain_session.cursor().peek().kind(),
+        plain_session.cursor().peek().kind()
+    );
+}

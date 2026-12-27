@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Production stress and robustness tests for the Zamani frontend parser.
@@ -12,7 +11,7 @@
 //! Exercise parser token-stream handling under large, deeply indexed,
 //! malformed, Unicode-containing, and resource-constrained workloads.
 //!
-//! These tests focus on the canonical frontend TokenCursor and its integration
+//! These tests focus on the canonical frontend `TokenCursor` and its integration
 //! with the lexer token model and parser resource accounting. They do not
 //! pretend that testing a cursor alone proves that every grammar production,
 //! AST conversion, or compiler integration is production-ready.
@@ -21,7 +20,7 @@
 //!
 //! - The lexer owns tokenization and canonical token representations.
 //! - The parser cursor owns validated token traversal.
-//! - ParserLimits and ParserBudget own configurable parser-work accounting.
+//! - `ParserLimits` and `ParserBudget` own configurable parser-work accounting.
 //! - Grammar productions own syntax recognition.
 //! - AST construction and semantic analysis remain downstream concerns.
 //!
@@ -39,13 +38,13 @@
 //!
 //! This module expects the following canonical types:
 //!
-//! - crate::frontend::lexer::cursor::CursorPosition
-//! - crate::frontend::lexer::span::Span
-//! - crate::frontend::lexer::token::{Token, TokenChannel}
-//! - crate::frontend::lexer::token_kind::TokenKind
-//! - crate::frontend::parser::limits::{ParserBudget, ParserLimitKind,
-//!   ParserLimits, ResourceLimit}
-//! - crate::frontend::parser::token_cursor::TokenCursor
+//! - `crate::frontend::lexer::cursor::CursorPosition`
+//! - `crate::frontend::lexer::span::Span`
+//! - `crate::frontend::lexer::token::{Token`, `TokenChannel`}
+//! - `crate::frontend::lexer::token_kind::TokenKind`
+//! - `crate::frontend::parser::limits::{ParserBudget`, `ParserLimitKind`,
+//!   `ParserLimits`, `ResourceLimit`}
+//! - `crate::frontend::parser::token_cursor::TokenCursor`
 //!
 //! Wire this file into the parser test module as described after the code.
 //!
@@ -61,12 +60,7 @@ use crate::frontend::lexer::cursor::CursorPosition;
 use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token::{Token, TokenChannel};
 use crate::frontend::lexer::token_kind::TokenKind;
-use crate::frontend::parser::limits::{
-    ParserBudget,
-    ParserLimitKind,
-    ParserLimits,
-    ResourceLimit,
-};
+use crate::frontend::parser::limits::{ParserBudget, ParserLimitKind, ParserLimits, ResourceLimit};
 use crate::frontend::parser::token_cursor::TokenCursor;
 
 /// Build a span from UTF-8 byte offsets.
@@ -123,10 +117,7 @@ fn arithmetic_tokens(operand_count: usize) -> Vec<Token<'static>> {
         }
     }
 
-    tokens.push(Token::synthetic(
-        TokenKind::Eof,
-        span(offset, offset),
-    ));
+    tokens.push(Token::synthetic(TokenKind::Eof, span(offset, offset)));
 
     tokens
 }
@@ -154,7 +145,7 @@ fn empty_source_token_stream_with_only_eof_is_valid() {
 #[test]
 fn large_token_stream_preserves_order_and_progress() {
     // This is a repeatable regression workload, not a parser capacity limit.
-    let operand_count = 25_000;
+    let operand_count: usize = 25_000;
     let expected_token_count = operand_count
         .checked_mul(2)
         .expect("test workload must fit usize")
@@ -177,7 +168,7 @@ fn large_token_stream_preserves_order_and_progress() {
             "the cursor must not report a non-EOF position as EOF"
         );
 
-        let expected_kind = if consumed % 2 == 0 {
+        let expected_kind = if consumed.is_multiple_of(2) {
             TokenKind::Identifier
         } else {
             TokenKind::Plus
@@ -190,7 +181,8 @@ fn large_token_stream_preserves_order_and_progress() {
         let before = cursor.raw_index();
         let advanced = cursor.advance();
 
-        assert_eq!(advanced.kind(), expected_kind);
+        // `advance` returns the token that is current after the move.
+        assert_eq!(advanced.span(), cursor.peek().span());
         assert!(
             cursor.raw_index() > before,
             "advancing a non-EOF token must make progress"
@@ -209,7 +201,7 @@ fn large_token_stream_preserves_order_and_progress() {
 #[test]
 fn lookahead_is_stable_for_large_distances() {
     let tokens = arithmetic_tokens(512);
-    let mut cursor = TokenCursor::new(&tokens).expect("valid stream");
+    let cursor = TokenCursor::new(&tokens).expect("valid stream");
 
     assert_eq!(cursor.peek_n(0).kind(), TokenKind::Identifier);
     assert_eq!(cursor.peek_n(1).kind(), TokenKind::Plus);
@@ -301,12 +293,8 @@ fn trivia_heavy_stream_remains_bounded_and_deterministic() {
         offset += 1;
 
         tokens.push(
-            Token::borrowed(
-                TokenKind::Whitespace,
-                " ",
-                span(offset, offset + 1),
-            )
-            .with_channel(TokenChannel::Trivia),
+            Token::borrowed(TokenKind::Whitespace, " ", span(offset, offset + 1))
+                .with_channel(TokenChannel::Trivia),
         );
         offset += 1;
 
@@ -318,10 +306,7 @@ fn trivia_heavy_stream_remains_bounded_and_deterministic() {
         offset += 1;
     }
 
-    tokens.push(Token::synthetic(
-        TokenKind::Eof,
-        span(offset, offset),
-    ));
+    tokens.push(Token::synthetic(TokenKind::Eof, span(offset, offset)));
 
     let mut cursor = TokenCursor::new(&tokens).expect("valid trivia-heavy stream");
 
@@ -431,11 +416,7 @@ fn eof_does_not_consume_the_token_budget() {
 
 #[test]
 fn malformed_missing_eof_stream_is_rejected() {
-    let tokens = vec![Token::borrowed(
-        TokenKind::Identifier,
-        "x",
-        span(0, 1),
-    )];
+    let tokens = vec![Token::borrowed(TokenKind::Identifier, "x", span(0, 1))];
 
     assert!(
         TokenCursor::new(&tokens).is_err(),

@@ -1,5 +1,3 @@
-"src/frontend/parser/tests/determinism.rs"
-
 #![forbid(unsafe_code)]
 
 //! Determinism and reproducibility tests for the Zamani frontend parser.
@@ -30,7 +28,7 @@
 //!
 //! These tests exercise the existing parser orchestration and registry
 //! contracts. They do not pretend that a complete source-to-AST parser,
-//! production grammar, or public ParserService implementation exists.
+//! production grammar, or public `ParserService` implementation exists.
 //!
 //! The canonical lexer owns tokenization. The parser owns syntax recognition.
 //! AST and semantic integration tests belong with the actual grammar and AST
@@ -66,9 +64,7 @@ use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token::{Token, TokenChannel};
 use crate::frontend::lexer::token_kind::TokenKind;
 
-use super::super::parser::{
-    Parser, ParserError, ParserErrorKind, ParserGrammar, TokenCursor,
-};
+use super::super::parser::{Parser, ParserError, ParserErrorKind, ParserGrammar, TokenCursor};
 use super::super::registry::{
     DispatchKey, ExtensionId, ExtensionMetadata, ExtensionVersion, GrammarRegistry,
 };
@@ -134,12 +130,7 @@ impl<'tokens, 'src> ParserGrammar<'tokens, 'src> for SnapshotGrammar {
 /// Test inputs use ASCII text, so byte offsets and one-based scalar columns
 /// correspond directly. Production Unicode coordinate calculation remains
 /// the responsibility of the canonical lexer cursor.
-fn source_token<'src>(
-    source: &'src str,
-    kind: TokenKind,
-    start: usize,
-    end: usize,
-) -> Token<'src> {
+fn source_token(source: &str, kind: TokenKind, start: usize, end: usize) -> Token<'_> {
     assert!(start <= end, "test token range must be ordered");
     assert!(end <= source.len(), "test token range must be in bounds");
 
@@ -149,8 +140,7 @@ fn source_token<'src>(
 
     let start_position = CursorPosition::new(start, 1, start + 1);
     let end_position = CursorPosition::new(end, 1, end + 1);
-    let span = Span::try_new(start_position, end_position)
-        .expect("test token span must be valid");
+    let span = Span::try_new(start_position, end_position).expect("test token span must be valid");
 
     Token::borrowed(kind, lexeme, span)
 }
@@ -171,45 +161,38 @@ fn representative_tokens(source: &str) -> Vec<Token<'_>> {
 ///
 /// Every registration has a unique dispatch key, so the order of registration
 /// is the only intentional difference between equivalent registry builds.
-fn build_registry(
-    registrations: &[(&str, &str, &str)],
-) -> GrammarRegistry<String> {
+fn build_registry(registrations: &[(&str, &str, &str)]) -> GrammarRegistry<String> {
     let mut builder = GrammarRegistry::<String>::builder(1);
 
     for &(extension_name, namespace, dispatch_name) in registrations {
-        let id = ExtensionId::new(extension_name)
-            .expect("test extension identity must be valid");
-        let key = DispatchKey::new(namespace, dispatch_name)
-            .expect("test dispatch key must be valid");
-        let metadata = ExtensionMetadata::new(
-            id,
-            ExtensionVersion::new(1, 0, 0),
-            1,
-        );
+        let id = ExtensionId::new(extension_name).expect("test extension identity must be valid");
+        let key =
+            DispatchKey::new(namespace, dispatch_name).expect("test dispatch key must be valid");
+        let metadata = ExtensionMetadata::new(id, ExtensionVersion::new(1, 0, 0), 1);
 
         builder
             .register(metadata, [key], Arc::new(extension_name.to_owned()))
             .expect("test registration must not conflict");
     }
 
-    builder.build().expect("test registry must be internally consistent")
+    builder
+        .build()
+        .expect("test registry must be internally consistent")
 }
 
 /// Produce a stable representation of registry metadata and dispatch
 /// ownership. This is test-only comparison data, not a public serialization
 /// format.
 fn registry_snapshot(registry: &GrammarRegistry<String>) -> Vec<String> {
-    let extensions = registry
-        .extensions()
-        .map(|(id, registered)| {
-            format!(
-                "extension:{}:{}:{}:{}",
-                id.as_str(),
-                registered.metadata().version.major,
-                registered.metadata().version.minor,
-                registered.metadata().version.patch,
-            )
-        });
+    let extensions = registry.extensions().map(|(id, registered)| {
+        format!(
+            "extension:{}:{}:{}:{}",
+            id.as_str(),
+            registered.metadata().version.major,
+            registered.metadata().version.minor,
+            registered.metadata().version.patch,
+        )
+    });
 
     let dispatch = registry
         .dispatch_entries()
@@ -265,15 +248,10 @@ fn parsing_preserves_token_spelling_and_source_spans() {
 #[test]
 fn malformed_stream_without_eof_fails_deterministically() {
     let source = "alpha";
-    let tokens = vec![source_token(
-        source,
-        TokenKind::Identifier,
-        0,
-        source.len(),
-    )];
+    let tokens = vec![source_token(source, TokenKind::Identifier, 0, source.len())];
 
-    let first = Parser::new(&tokens, SnapshotGrammar)
-        .expect_err("a stream without EOF must be rejected");
+    let first =
+        Parser::new(&tokens, SnapshotGrammar).expect_err("a stream without EOF must be rejected");
     let second = Parser::new(&tokens, SnapshotGrammar)
         .expect_err("the same malformed stream must be rejected");
 
@@ -290,10 +268,9 @@ fn eof_before_the_last_token_fails_deterministically() {
         source_token(source, TokenKind::Identifier, 2, 3),
     ];
 
-    let first = TokenCursor::new(&tokens)
-        .expect_err("EOF before the final token must be rejected");
-    let second = TokenCursor::new(&tokens)
-        .expect_err("the same malformed stream must fail identically");
+    let first = TokenCursor::new(&tokens).expect_err("EOF before the final token must be rejected");
+    let second =
+        TokenCursor::new(&tokens).expect_err("the same malformed stream must fail identically");
 
     assert_eq!(first, second);
     assert_eq!(first.kind, ParserErrorKind::EofNotLast);
@@ -302,15 +279,14 @@ fn eof_before_the_last_token_fails_deterministically() {
 #[test]
 fn lexical_error_channel_is_rejected_consistently() {
     let source = "alpha";
-    let invalid = source_token(source, TokenKind::Identifier, 0, 5)
-        .with_channel(TokenChannel::Error);
+    let invalid =
+        source_token(source, TokenKind::Identifier, 0, 5).with_channel(TokenChannel::Error);
     let eof = source_token(source, TokenKind::Eof, 5, 5);
     let tokens = vec![invalid, eof];
 
-    let first = TokenCursor::new(&tokens)
-        .expect_err("error-channel tokens must not enter normal parsing");
-    let second = TokenCursor::new(&tokens)
-        .expect_err("error-channel rejection must be repeatable");
+    let first =
+        TokenCursor::new(&tokens).expect_err("error-channel tokens must not enter normal parsing");
+    let second = TokenCursor::new(&tokens).expect_err("error-channel rejection must be repeatable");
 
     assert_eq!(first, second);
     assert_eq!(first.kind, ParserErrorKind::InvalidToken);
@@ -325,7 +301,10 @@ fn cursor_lookahead_and_advancement_are_repeatable() {
     let mut second = TokenCursor::new(&tokens).expect("identical valid stream");
 
     assert_eq!(first.current_kind(), second.current_kind());
-    assert_eq!(first.current().map(Token::lexeme), second.current().map(Token::lexeme));
+    assert_eq!(
+        first.current().map(Token::lexeme),
+        second.current().map(Token::lexeme)
+    );
 
     assert_eq!(
         first.lookahead(1).map(Token::kind),
@@ -378,7 +357,9 @@ fn checkpoint_restore_is_deterministic() {
     cursor.advance().expect("advance to operator");
     assert_eq!(cursor.current_kind(), Some(TokenKind::Plus));
 
-    cursor.restore(initial_checkpoint).expect("restore initial position");
+    cursor
+        .restore(initial_checkpoint)
+        .expect("restore initial position");
     assert_eq!(cursor.current_kind(), Some(TokenKind::Identifier));
 
     cursor.advance().expect("advance after restore");
@@ -407,8 +388,8 @@ fn equivalent_registry_definitions_are_independent_of_registration_order() {
     assert_eq!(registry_snapshot(&forward), registry_snapshot(&reverse));
 
     for (_, namespace, dispatch_name) in registrations {
-        let key = DispatchKey::new(namespace, dispatch_name)
-            .expect("test dispatch key must be valid");
+        let key =
+            DispatchKey::new(namespace, dispatch_name).expect("test dispatch key must be valid");
 
         assert_eq!(
             forward.owner_of(&key).map(ExtensionId::as_str),
@@ -421,16 +402,11 @@ fn equivalent_registry_definitions_are_independent_of_registration_order() {
 fn conflicting_dispatch_ownership_is_rejected_not_order_dependent() {
     let mut builder = GrammarRegistry::<String>::builder(1);
 
-    let shared_key = DispatchKey::new("custom", "construct")
-        .expect("test dispatch key must be valid");
+    let shared_key =
+        DispatchKey::new("custom", "construct").expect("test dispatch key must be valid");
 
-    let first_id = ExtensionId::new("vendor.first")
-        .expect("test extension ID must be valid");
-    let first_metadata = ExtensionMetadata::new(
-        first_id,
-        ExtensionVersion::new(1, 0, 0),
-        1,
-    );
+    let first_id = ExtensionId::new("vendor.first").expect("test extension ID must be valid");
+    let first_metadata = ExtensionMetadata::new(first_id, ExtensionVersion::new(1, 0, 0), 1);
 
     builder
         .register(
@@ -440,13 +416,8 @@ fn conflicting_dispatch_ownership_is_rejected_not_order_dependent() {
         )
         .expect("first owner must register");
 
-    let second_id = ExtensionId::new("vendor.second")
-        .expect("test extension ID must be valid");
-    let second_metadata = ExtensionMetadata::new(
-        second_id,
-        ExtensionVersion::new(1, 0, 0),
-        1,
-    );
+    let second_id = ExtensionId::new("vendor.second").expect("test extension ID must be valid");
+    let second_metadata = ExtensionMetadata::new(second_id, ExtensionVersion::new(1, 0, 0), 1);
 
     let result = builder.register(
         second_metadata,
@@ -470,10 +441,10 @@ fn independent_parser_instances_do_not_share_cursor_state() {
     let source = "alpha + 42";
     let tokens = representative_tokens(source);
 
-    let mut first = Parser::new(&tokens, SnapshotGrammar)
-        .expect("first parser construction succeeds");
-    let second = Parser::new(&tokens, SnapshotGrammar)
-        .expect("second parser construction succeeds");
+    let mut first =
+        Parser::new(&tokens, SnapshotGrammar).expect("first parser construction succeeds");
+    let second =
+        Parser::new(&tokens, SnapshotGrammar).expect("second parser construction succeeds");
 
     first.cursor_mut().advance().expect("advance first cursor");
 
