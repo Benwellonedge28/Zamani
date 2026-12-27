@@ -211,17 +211,7 @@ pub const MIN_SUPPORTED_SERIALIZATION_FORMAT_MAJOR: u16 = 1;
 ///
 /// The type is intentionally independent from the language's public version.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserialize,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
+    Clone, Copy, Debug, Default, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize,
 )]
 pub struct AstSchemaVersion {
     major: u16,
@@ -231,6 +221,7 @@ pub struct AstSchemaVersion {
 
 impl AstSchemaVersion {
     /// Creates an AST schema version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u32) -> Self {
         Self {
             major,
@@ -241,24 +232,28 @@ impl AstSchemaVersion {
 
     /// Returns the major version.
     #[inline]
+    #[must_use]
     pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version.
     #[inline]
+    #[must_use]
     pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version.
     #[inline]
+    #[must_use]
     pub const fn patch(self) -> u32 {
         self.patch
     }
 
     /// Returns the version as `(major, minor, patch)`.
     #[inline]
+    #[must_use]
     pub const fn components(self) -> (u16, u16, u32) {
         (self.major, self.minor, self.patch)
     }
@@ -268,16 +263,16 @@ impl AstSchemaVersion {
     /// Same-major versions are candidates for compatibility, but this method
     /// does not by itself guarantee compatibility.
     #[inline]
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns true when this version is exactly equal to `other`.
     #[inline]
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 }
 
@@ -295,17 +290,7 @@ impl fmt::Display for AstSchemaVersion {
 /// representation gains a new framing mechanism. That is a serialization
 /// format change, not necessarily an AST schema change.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Deserialize,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
+    Clone, Copy, Debug, Default, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize,
 )]
 pub struct SerializationFormatVersion {
     major: u16,
@@ -315,6 +300,7 @@ pub struct SerializationFormatVersion {
 
 impl SerializationFormatVersion {
     /// Creates a serialization-format version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u32) -> Self {
         Self {
             major,
@@ -325,40 +311,44 @@ impl SerializationFormatVersion {
 
     /// Returns the major version.
     #[inline]
+    #[must_use]
     pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version.
     #[inline]
+    #[must_use]
     pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version.
     #[inline]
+    #[must_use]
     pub const fn patch(self) -> u32 {
         self.patch
     }
 
     /// Returns the version as `(major, minor, patch)`.
     #[inline]
+    #[must_use]
     pub const fn components(self) -> (u16, u16, u32) {
         (self.major, self.minor, self.patch)
     }
 
     /// Returns true when the versions have the same major version.
     #[inline]
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns true when the versions are exactly equal.
     #[inline]
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 }
 
@@ -407,6 +397,7 @@ impl Compatibility {
     /// is structurally eligible for compatibility, but callers must still
     /// obey their unknown-field/extension policy.
     #[inline]
+    #[must_use]
     pub const fn is_compatible(self) -> bool {
         matches!(
             self,
@@ -416,12 +407,14 @@ impl Compatibility {
 
     /// Returns true only when the versions are exactly equal.
     #[inline]
+    #[must_use]
     pub const fn is_exact(self) -> bool {
         matches!(self, Self::Exact)
     }
 
     /// Returns true when explicit migration is required.
     #[inline]
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::IncompatibleMajor | Self::UnsupportedMinor)
     }
@@ -455,6 +448,7 @@ pub enum CompatibilityDirection {
 ///
 /// The final serializer/deserializer remains responsible for validating
 /// unknown fields, required fields, extensions, and node-local schemas.
+#[must_use]
 pub const fn ast_schema_compatibility(
     serialized: AstSchemaVersion,
     consumer: AstSchemaVersion,
@@ -467,7 +461,10 @@ pub const fn ast_schema_compatibility(
         return Compatibility::IncompatibleMajor;
     }
 
-    match compare_minor_patch(serialized, consumer) {
+    match compare_minor_patch(
+        (serialized.minor, serialized.patch),
+        (consumer.minor, consumer.patch),
+    ) {
         Ordering::Greater => Compatibility::CompatibleNewer,
         Ordering::Less => Compatibility::CompatibleOlder,
         Ordering::Equal => Compatibility::Exact,
@@ -480,6 +477,7 @@ pub const fn ast_schema_compatibility(
 /// schemas. A same-major format version is structurally eligible for
 /// compatibility, but the concrete serializer must still validate its framing,
 /// encoding, flags, and required fields.
+#[must_use]
 pub const fn serialization_format_compatibility(
     serialized: SerializationFormatVersion,
     consumer: SerializationFormatVersion,
@@ -492,7 +490,10 @@ pub const fn serialization_format_compatibility(
         return Compatibility::IncompatibleMajor;
     }
 
-    match compare_minor_patch(serialized, consumer) {
+    match compare_minor_patch(
+        (serialized.minor, serialized.patch),
+        (consumer.minor, consumer.patch),
+    ) {
         Ordering::Greater => Compatibility::CompatibleNewer,
         Ordering::Less => Compatibility::CompatibleOlder,
         Ordering::Equal => Compatibility::Exact,
@@ -500,45 +501,19 @@ pub const fn serialization_format_compatibility(
 }
 
 /// Compares minor and patch components without allocating.
-const fn compare_minor_patch<A, B>(left: A, right: B) -> Ordering
-where
-    A: VersionComponents,
-    B: VersionComponents,
-{
-    match left.minor().cmp(&right.minor()) {
-        Ordering::Equal => left.patch().cmp(&right.patch()),
-        ordering => ordering,
-    }
-}
-
-/// Internal abstraction used only to share comparison logic between the two
-/// public version types.
-trait VersionComponents {
-    fn minor(self) -> u16;
-    fn patch(self) -> u32;
-}
-
-impl VersionComponents for AstSchemaVersion {
-    #[inline]
-    fn minor(self) -> u16 {
-        self.minor
-    }
-
-    #[inline]
-    fn patch(self) -> u32 {
-        self.patch
-    }
-}
-
-impl VersionComponents for SerializationFormatVersion {
-    #[inline]
-    fn minor(self) -> u16 {
-        self.minor
-    }
-
-    #[inline]
-    fn patch(self) -> u32 {
-        self.patch
+///
+/// Takes `(minor, patch)` pairs so it can stay a `const fn`.
+const fn compare_minor_patch(left: (u16, u32), right: (u16, u32)) -> Ordering {
+    if left.0 < right.0 {
+        Ordering::Less
+    } else if left.0 > right.0 {
+        Ordering::Greater
+    } else if left.1 < right.1 {
+        Ordering::Less
+    } else if left.1 > right.1 {
+        Ordering::Greater
+    } else {
+        Ordering::Equal
     }
 }
 
@@ -556,15 +531,7 @@ impl VersionComponents for SerializationFormatVersion {
 /// - target information.
 ///
 /// Those belong to other contracts.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Deserialize,
-    Eq,
-    PartialEq,
-    Serialize,
-)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct AstSerializationVersion {
     /// Logical AST schema version.
     pub ast_schema: AstSchemaVersion,
@@ -575,6 +542,7 @@ pub struct AstSerializationVersion {
 
 impl AstSerializationVersion {
     /// Creates a version descriptor.
+    #[must_use]
     pub const fn new(
         ast_schema: AstSchemaVersion,
         serialization_format: SerializationFormatVersion,
@@ -586,6 +554,7 @@ impl AstSerializationVersion {
     }
 
     /// Returns the repository's current version descriptor.
+    #[must_use]
     pub const fn current() -> Self {
         Self {
             ast_schema: CURRENT_AST_SCHEMA_VERSION,
@@ -597,6 +566,7 @@ impl AstSerializationVersion {
     ///
     /// Both the logical AST schema and serialization protocol must be
     /// compatible.
+    #[must_use]
     pub const fn compatibility(self, other: Self) -> SerializationCompatibility {
         SerializationCompatibility {
             ast_schema: ast_schema_compatibility(self.ast_schema, other.ast_schema),
@@ -628,22 +598,23 @@ pub struct SerializationCompatibility {
 impl SerializationCompatibility {
     /// Returns true only when both layers are compatible.
     #[inline]
+    #[must_use]
     pub const fn is_compatible(self) -> bool {
-        self.ast_schema.is_compatible()
-            && self.serialization_format.is_compatible()
+        self.ast_schema.is_compatible() && self.serialization_format.is_compatible()
     }
 
     /// Returns true only when both layers are exact.
     #[inline]
+    #[must_use]
     pub const fn is_exact(self) -> bool {
         self.ast_schema.is_exact() && self.serialization_format.is_exact()
     }
 
     /// Returns true if either layer requires migration.
     #[inline]
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
-        self.ast_schema.requires_migration()
-            || self.serialization_format.requires_migration()
+        self.ast_schema.requires_migration() || self.serialization_format.requires_migration()
     }
 }
 
@@ -748,9 +719,11 @@ impl std::error::Error for VersionError {}
 /// Concrete deserializers should call this function before constructing an AST
 /// from untrusted serialized data whenever the version envelope has already
 /// been decoded.
-pub const fn validate_version(
-    serialized: AstSerializationVersion,
-) -> Result<(), VersionError> {
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] in these cases: the serialized AST schema is from an unsupported major version; the serialization protocol is from an unsupported major version.
+pub const fn validate_version(serialized: AstSerializationVersion) -> Result<(), VersionError> {
     if serialized.ast_schema.major() < MIN_SUPPORTED_AST_SCHEMA_MAJOR
         || serialized.ast_schema.major() > CURRENT_AST_SCHEMA_VERSION.major()
     {
@@ -761,10 +734,8 @@ pub const fn validate_version(
         });
     }
 
-    if serialized.serialization_format.major()
-        < MIN_SUPPORTED_SERIALIZATION_FORMAT_MAJOR
-        || serialized.serialization_format.major()
-            > CURRENT_SERIALIZATION_FORMAT_VERSION.major()
+    if serialized.serialization_format.major() < MIN_SUPPORTED_SERIALIZATION_FORMAT_MAJOR
+        || serialized.serialization_format.major() > CURRENT_SERIALIZATION_FORMAT_VERSION.major()
     {
         return Err(VersionError::UnsupportedSerializationMajor {
             found: serialized.serialization_format.major(),
@@ -783,25 +754,28 @@ pub const fn validate_version(
 ///
 /// A serializer/deserializer can use this function as the final version gate
 /// before AST materialization.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] in these cases: the version relationship is structurally same-major but the current compatibility policy does not allow the requested operation.
 pub const fn validate_for_current_consumer(
     serialized: AstSerializationVersion,
 ) -> Result<(), VersionError> {
-    match validate_version(serialized) {
-        Err(error) => Err(error),
-        Ok(()) => {
-            let current = AstSerializationVersion::current();
-            let compatibility = serialized.compatibility(current);
+    if let Err(error) = validate_version(serialized) {
+        Err(error)
+    } else {
+        let current = AstSerializationVersion::current();
+        let compatibility = serialized.compatibility(current);
 
-            if compatibility.is_compatible() {
-                Ok(())
-            } else {
-                Err(VersionError::UnsupportedCompatibility {
-                    serialized_ast_schema: serialized.ast_schema,
-                    consumer_ast_schema: current.ast_schema,
-                    serialized_serialization_format: serialized.serialization_format,
-                    consumer_serialization_format: current.serialization_format,
-                })
-            }
+        if compatibility.is_compatible() {
+            Ok(())
+        } else {
+            Err(VersionError::UnsupportedCompatibility {
+                serialized_ast_schema: serialized.ast_schema,
+                consumer_ast_schema: current.ast_schema,
+                serialized_serialization_format: serialized.serialization_format,
+                consumer_serialization_format: current.serialization_format,
+            })
         }
     }
 }
@@ -811,6 +785,7 @@ pub const fn validate_for_current_consumer(
 /// Keeping this as a function instead of duplicating the constants throughout
 /// `json.rs`, `binary.rs`, or `schema.rs` provides a single integration point.
 #[inline]
+#[must_use]
 pub const fn current_version() -> AstSerializationVersion {
     AstSerializationVersion::current()
 }
@@ -912,10 +887,7 @@ mod tests {
 
     #[test]
     fn version_display_is_stable() {
-        assert_eq!(
-            AstSchemaVersion::new(7, 12, 34).to_string(),
-            "7.12.34"
-        );
+        assert_eq!(AstSchemaVersion::new(7, 12, 34).to_string(), "7.12.34");
 
         assert_eq!(
             SerializationFormatVersion::new(8, 9, 10).to_string(),
@@ -960,11 +932,7 @@ mod tests {
     fn unsupported_serialization_major_is_rejected() {
         let version = AstSerializationVersion::new(
             CURRENT_AST_SCHEMA_VERSION,
-            SerializationFormatVersion::new(
-                CURRENT_SERIALIZATION_FORMAT_VERSION.major() + 1,
-                0,
-                0,
-            ),
+            SerializationFormatVersion::new(CURRENT_SERIALIZATION_FORMAT_VERSION.major() + 1, 0, 0),
         );
 
         assert_eq!(

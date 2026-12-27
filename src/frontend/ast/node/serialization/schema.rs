@@ -212,12 +212,10 @@ use core::fmt;
 pub const SCHEMA_NAMESPACE: &str = "zamani.frontend.ast.serialization";
 
 /// Stable identifier for the complete native AST serialization document.
-pub const DOCUMENT_SCHEMA_ID: &str =
-    "zamani.frontend.ast.serialization.document";
+pub const DOCUMENT_SCHEMA_ID: &str = "zamani.frontend.ast.serialization.document";
 
 /// Stable identifier for the serialized AST payload.
-pub const PAYLOAD_SCHEMA_ID: &str =
-    "zamani.frontend.ast.serialization.payload";
+pub const PAYLOAD_SCHEMA_ID: &str = "zamani.frontend.ast.serialization.payload";
 
 /// Current schema major version.
 ///
@@ -262,6 +260,7 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Creates a schema version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -271,31 +270,37 @@ impl SchemaVersion {
     }
 
     /// Returns the major version.
+    #[must_use]
     pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version.
+    #[must_use]
     pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version.
+    #[must_use]
     pub const fn patch(self) -> u16 {
         self.patch
     }
 
     /// Returns the current schema version.
+    #[must_use]
     pub const fn current() -> Self {
         CURRENT_SCHEMA_VERSION
     }
 
     /// Returns true when this version exactly matches the current schema.
+    #[must_use]
     pub const fn is_current(self) -> bool {
         self.is_exact(CURRENT_SCHEMA_VERSION)
     }
 
     /// Returns true when two versions have the same major contract.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -311,21 +316,21 @@ impl SchemaVersion {
     ///
     /// This prevents a newer schema from being silently interpreted by an
     /// older reader.
+    #[must_use]
     pub const fn supports(self, incoming: Self) -> bool {
         self.major == incoming.major
             && (incoming.minor < self.minor
-                || (incoming.minor == self.minor
-                    && incoming.patch <= self.patch))
+                || (incoming.minor == self.minor && incoming.patch <= self.patch))
     }
 
     /// Returns whether two versions are exactly equal.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether an explicit migration is required.
+    #[must_use]
     pub const fn requires_migration(self, other: Self) -> bool {
         !self.is_exact(other)
     }
@@ -339,13 +344,7 @@ impl Default for SchemaVersion {
 
 impl fmt::Display for SchemaVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -374,6 +373,7 @@ pub enum SchemaKind {
 
 impl SchemaKind {
     /// Stable discriminant used by schema metadata.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Document => 1,
@@ -463,6 +463,7 @@ pub enum WireKind {
 
 impl WireKind {
     /// Stable discriminant for the wire-kind metadata.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Unit => 0,
@@ -492,6 +493,7 @@ impl WireKind {
     /// Returns the fixed byte width when one exists.
     ///
     /// `None` means that the value has variable size.
+    #[must_use]
     pub const fn fixed_width(self) -> Option<u8> {
         match self {
             Self::Unit => Some(0),
@@ -511,11 +513,9 @@ impl WireKind {
     }
 
     /// Returns whether this wire kind can carry an extension payload.
+    #[must_use]
     pub const fn supports_extension_payload(self) -> bool {
-        matches!(
-            self,
-            Self::Bytes | Self::Object | Self::Extension
-        )
+        matches!(self, Self::Bytes | Self::Object | Self::Extension)
     }
 }
 
@@ -537,16 +537,19 @@ impl FieldId {
     ///
     /// Zero is reserved for schema-level absence/invalidity and is rejected
     /// by schema validation.
+    #[must_use]
     pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn value(self) -> u32 {
         self.0
     }
 
     /// Returns whether this is a valid non-zero field identifier.
+    #[must_use]
     pub const fn is_valid(self) -> bool {
         self.0 != 0
     }
@@ -592,6 +595,7 @@ pub enum FieldCardinality {
 
 impl FieldCardinality {
     /// Stable discriminant.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Required => 1,
@@ -602,11 +606,9 @@ impl FieldCardinality {
     }
 
     /// Returns whether an empty collection is structurally valid.
+    #[must_use]
     pub const fn allows_empty(self) -> bool {
-        matches!(
-            self,
-            Self::Optional | Self::Repeated
-        )
+        matches!(self, Self::Optional | Self::Repeated)
     }
 }
 
@@ -629,6 +631,7 @@ pub enum UnknownFieldPolicy {
 
 impl UnknownFieldPolicy {
     /// Stable discriminant.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Reject => 1,
@@ -658,6 +661,7 @@ pub enum ExtensionPolicy {
 
 impl ExtensionPolicy {
     /// Stable discriminant.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Required => 1,
@@ -716,17 +720,17 @@ impl FieldDescriptor {
     }
 
     /// Returns whether the descriptor is structurally valid by itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: field identifier is zero; field name is empty; field name contains invalid content; field documentation contains invalid content.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if !self.id.is_valid() {
-            return Err(SchemaError::InvalidFieldId {
-                field_id: self.id,
-            });
+            return Err(SchemaError::InvalidFieldId { field_id: self.id });
         }
 
         if self.name.is_empty() {
-            return Err(SchemaError::EmptyFieldName {
-                field_id: self.id,
-            });
+            return Err(SchemaError::EmptyFieldName { field_id: self.id });
         }
 
         if self.name.contains('\0') {
@@ -737,9 +741,7 @@ impl FieldDescriptor {
         }
 
         if self.documentation.contains('\0') {
-            return Err(SchemaError::InvalidDocumentation {
-                field_id: self.id,
-            });
+            return Err(SchemaError::InvalidDocumentation { field_id: self.id });
         }
 
         Ok(())
@@ -786,6 +788,10 @@ impl ExtensionDescriptor {
     }
 
     /// Validates the extension descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: extension identifier is empty; extension identifier contains invalid content; extension documentation contains invalid content.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if self.id.is_empty() {
             return Err(SchemaError::EmptyExtensionId);
@@ -867,6 +873,7 @@ impl SchemaDescriptor {
     ///
     /// This descriptor intentionally contains only generic serialization
     /// metadata. Concrete node schemas can be defined independently.
+    #[must_use]
     pub fn document() -> Self {
         Self::new(
             DOCUMENT_SCHEMA_ID,
@@ -880,16 +887,19 @@ impl SchemaDescriptor {
     }
 
     /// Returns the number of fields.
-    pub fn field_count(&self) -> usize {
+    #[must_use]
+    pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns the number of registered extensions.
-    pub fn extension_count(&self) -> usize {
+    #[must_use]
+    pub const fn extension_count(&self) -> usize {
         self.extensions.len()
     }
 
     /// Finds a field by stable field identifier.
+    #[must_use]
     pub fn field(&self, id: FieldId) -> Option<&FieldDescriptor> {
         self.fields
             .binary_search_by_key(&id, |field| field.id)
@@ -898,11 +908,13 @@ impl SchemaDescriptor {
     }
 
     /// Finds a field by its stable name.
+    #[must_use]
     pub fn field_by_name(&self, name: &str) -> Option<&FieldDescriptor> {
         self.fields.iter().find(|field| field.name == name)
     }
 
     /// Finds an extension by stable identifier.
+    #[must_use]
     pub fn extension(&self, id: &str) -> Option<&ExtensionDescriptor> {
         self.extensions
             .binary_search_by(|extension| extension.id.as_str().cmp(id))
@@ -911,6 +923,10 @@ impl SchemaDescriptor {
     }
 
     /// Validates the complete schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: schema identifier is empty; schema identifier contains invalid content; schema documentation contains an invalid NUL character; field identifiers are not strictly increasing; extension identifiers are not strictly ordered; or when `validate` fails.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if self.id.is_empty() {
             return Err(SchemaError::EmptySchemaId);
@@ -950,12 +966,10 @@ impl SchemaDescriptor {
 
             if let Some(previous) = previous_extension {
                 if extension.id.as_str() <= previous {
-                    return Err(
-                        SchemaError::ExtensionsNotStrictlyOrdered {
-                            previous: previous.to_owned(),
-                            current: extension.id.clone(),
-                        },
-                    );
+                    return Err(SchemaError::ExtensionsNotStrictlyOrdered {
+                        previous: previous.to_owned(),
+                        current: extension.id.clone(),
+                    });
                 }
             }
 
@@ -966,10 +980,11 @@ impl SchemaDescriptor {
     }
 
     /// Returns whether another schema can be read by this schema contract.
-    pub fn supports_schema(
-        &self,
-        incoming: &SchemaDescriptor,
-    ) -> Result<bool, SchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate` fails.
+    pub fn supports_schema(&self, incoming: &Self) -> Result<bool, SchemaError> {
         self.validate()?;
         incoming.validate()?;
 
@@ -991,6 +1006,10 @@ impl SchemaDescriptor {
     /// - compatibility tests.
     ///
     /// It is deliberately independent from the binary serialization codec.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] when `validate` fails.
     pub fn canonical_manifest(&self) -> Result<String, SchemaError> {
         self.validate()?;
 
@@ -1009,12 +1028,7 @@ impl SchemaDescriptor {
         output.push('\n');
 
         output.push_str("unknown=");
-        output.push_str(
-            &self
-                .unknown_field_policy
-                .discriminant()
-                .to_string(),
-        );
+        output.push_str(&self.unknown_field_policy.discriminant().to_string());
         output.push('\n');
 
         output.push_str("documentation=");
@@ -1031,9 +1045,7 @@ impl SchemaDescriptor {
             output.push('|');
             output.push_str(&field.cardinality.discriminant().to_string());
             output.push('|');
-            output.push_str(
-                &field.unknown_policy.discriminant().to_string(),
-            );
+            output.push_str(&field.unknown_policy.discriminant().to_string());
             output.push('|');
             append_escaped(&mut output, &field.documentation);
             output.push('\n');
@@ -1173,10 +1185,7 @@ impl fmt::Display for SchemaError {
                 )
             }
 
-            Self::InvalidFieldName {
-                field_id,
-                reason,
-            } => {
+            Self::InvalidFieldName { field_id, reason } => {
                 write!(
                     formatter,
                     "invalid AST serialization field name for \
@@ -1191,10 +1200,7 @@ impl fmt::Display for SchemaError {
                 )
             }
 
-            Self::FieldsNotStrictlyOrdered {
-                previous,
-                current,
-            } => {
+            Self::FieldsNotStrictlyOrdered { previous, current } => {
                 write!(
                     formatter,
                     "AST serialization fields are not strictly ordered: \
@@ -1203,10 +1209,7 @@ impl fmt::Display for SchemaError {
             }
 
             Self::EmptyExtensionId => {
-                write!(
-                    formatter,
-                    "AST serialization extension identifier is empty"
-                )
+                write!(formatter, "AST serialization extension identifier is empty")
             }
 
             Self::InvalidExtensionId { id, reason } => {
@@ -1224,10 +1227,7 @@ impl fmt::Display for SchemaError {
                 )
             }
 
-            Self::ExtensionsNotStrictlyOrdered {
-                previous,
-                current,
-            } => {
+            Self::ExtensionsNotStrictlyOrdered { previous, current } => {
                 write!(
                     formatter,
                     "AST serialization extensions are not strictly ordered: \
@@ -1284,10 +1284,7 @@ mod tests {
 
     #[test]
     fn schema_version_display_is_deterministic() {
-        assert_eq!(
-            SchemaVersion::new(1, 2, 3).to_string(),
-            "1.2.3"
-        );
+        assert_eq!(SchemaVersion::new(1, 2, 3).to_string(), "1.2.3");
     }
 
     #[test]
@@ -1349,10 +1346,7 @@ mod tests {
 
         for left in 0..kinds.len() {
             for right in (left + 1)..kinds.len() {
-                assert_ne!(
-                    kinds[left].discriminant(),
-                    kinds[right].discriminant()
-                );
+                assert_ne!(kinds[left].discriminant(), kinds[right].discriminant());
             }
         }
     }
@@ -1592,7 +1586,9 @@ mod tests {
         );
 
         assert_eq!(
-            schema.field(FieldId::new(7)).map(|field| field.name.as_str()),
+            schema
+                .field(FieldId::new(7))
+                .map(|field| field.name.as_str()),
             Some("seventh")
         );
 
@@ -1625,7 +1621,9 @@ mod tests {
         );
 
         assert_eq!(
-            schema.extension("zamani.b").map(|extension| extension.id.as_str()),
+            schema
+                .extension("zamani.b")
+                .map(|extension| extension.id.as_str()),
             Some("zamani.b")
         );
 

@@ -664,6 +664,15 @@ use serde::Serialize;
 use std::fmt;
 use std::io;
 
+/// Versioned binary encoding with integrity checking.
+pub mod binary;
+/// JSON encoding with a versioned envelope.
+pub mod json;
+/// The serialization schema contract: which AST shapes are encoded and how.
+pub mod schema;
+/// Format versions and the compatibility policy between them.
+pub mod version;
+
 /// Current AST serialization format major version.
 ///
 /// This is deliberately independent of:
