@@ -1543,11 +1543,15 @@ fn build_recommendations(
     }
 
     // For every actionable finding, explicitly preserve the causal boundary.
+    // It is added last but must never be the one the size limit drops, so
+    // make room for it first.
     if finding.is_bottleneck() {
+        recommendations.truncate(MAX_RECOMMENDATIONS.saturating_sub(1));
+
         push_recommendation(
             &mut recommendations,
             "perform_causal_attribution_separately",
-            "Use controlled experiments or the attribution subsystem before claiming that a specific hardware, compiler, routing, scheduling, calibration, or runtime component caused the observed degradation.",
+            "Establish causal attribution separately: use controlled experiments or the attribution subsystem before claiming that a specific hardware, compiler, routing, scheduling, calibration, or runtime component caused the observed degradation.",
             DiagnosticDomain::General,
         )?;
     }
@@ -2076,10 +2080,6 @@ mod tests {
         assert!(!diagnosis.recommendations.is_empty());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn causal_claim_is_not_automatically_made() {
         let analyzer = DiagnosisAnalyzer::new();

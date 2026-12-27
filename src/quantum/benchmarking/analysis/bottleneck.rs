@@ -1531,7 +1531,19 @@ fn confidence_severity(
     let Some(confidence) = &metric.confidence else {
         let severity = limit.severity(metric.value.get())?;
 
-        return Ok((severity, severity, BottleneckConfidence::Unspecified));
+        // Without an interval there is no spread to report, but a metric
+        // that is itself marked uncertain or approximate is still low
+        // quality.
+        let label = if matches!(
+            metric.quality,
+            MetricQuality::Uncertain | MetricQuality::Approximate
+        ) {
+            BottleneckConfidence::LowQuality
+        } else {
+            BottleneckConfidence::Unspecified
+        };
+
+        return Ok((severity, severity, label));
     };
 
     let lower = confidence.lower.get();
@@ -1895,7 +1907,8 @@ mod tests {
     }
 
     fn throughput_metric(value: f64) -> Metric {
-        Metric::new(MetricKind::Throughput, MetricUnit::Operations, value)
+        // Throughput is a rate, so it is measured in operations per second.
+        Metric::new(MetricKind::Throughput, MetricUnit::Hertz, value)
             .expect("throughput metric should be valid")
     }
 
@@ -2055,17 +2068,13 @@ mod tests {
         assert_eq!(analysis.summary.healthy_count, 1);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn analyzer_identifies_higher_is_better_bottleneck() {
         let metric = throughput_metric(10.0);
 
         let limit = MetricLimit::new(
             "throughput",
-            MetricUnit::Operations,
+            MetricUnit::Hertz,
             MetricDirection::HigherIsBetter,
             100.0,
             20.0,
@@ -2220,10 +2229,6 @@ mod tests {
         );
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn uncertain_quality_is_explicitly_preserved() {
         let mut metric = runtime_metric(2.0);

@@ -2161,13 +2161,14 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn control_limits_detect_outlier_without_removing_it() {
-        let observations = series(&[10.0, 10.0, 10.0, 10.0, 20.0]);
+        // With n points, no point can sit more than (n - 1) / sqrt(n)
+        // sample deviations from the mean, so a three-sigma outlier needs
+        // at least 11 points. Use 19 steady values and one outlier.
+        let mut values = vec![10.0; 19];
+        values.push(20.0);
+        let observations = series(&values);
 
         let analysis =
             StabilityAnalysis::analyze(&observations, StabilityConfig::default()).unwrap();
@@ -2179,7 +2180,7 @@ mod tests {
             .unwrap();
 
         assert!(outside >= 1);
-        assert_eq!(analysis.observation_count, 5);
+        assert_eq!(analysis.observation_count, 20);
     }
 
     #[test]

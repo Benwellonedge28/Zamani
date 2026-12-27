@@ -196,6 +196,61 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+/// Serde adapter for `u128` counters.
+///
+/// TOML integers are signed 64-bit, so a `u128` cannot be written as one.
+/// Counters are written as plain integers whenever they fit, which covers
+/// every realistic count, and as a decimal string above that. Reading
+/// accepts either form, so JSON output is unchanged.
+mod wide_counter {
+    use serde::de::{self, Visitor};
+    use serde::{Deserializer, Serializer};
+    use std::fmt;
+
+    #[allow(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's `with` adapter passes fields by reference"
+    )]
+    pub fn serialize<S: Serializer>(value: &u128, serializer: S) -> Result<S::Ok, S::Error> {
+        match i64::try_from(*value) {
+            Ok(small) => serializer.serialize_i64(small),
+            Err(_) => serializer.serialize_str(&value.to_string()),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u128, D::Error> {
+        struct CounterVisitor;
+
+        impl Visitor<'_> for CounterVisitor {
+            type Value = u128;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a non-negative integer or a decimal string")
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<u128, E> {
+                Ok(u128::from(value))
+            }
+
+            fn visit_i64<E: de::Error>(self, value: i64) -> Result<u128, E> {
+                u128::try_from(value).map_err(|_| E::custom("counter cannot be negative"))
+            }
+
+            fn visit_u128<E: de::Error>(self, value: u128) -> Result<u128, E> {
+                Ok(value)
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<u128, E> {
+                value
+                    .parse()
+                    .map_err(|_| E::custom("counter string is not a decimal integer"))
+            }
+        }
+
+        deserializer.deserialize_any(CounterVisitor)
+    }
+}
+
 // =============================================================================
 // Result aliases
 // =============================================================================
@@ -904,12 +959,15 @@ pub struct PassProvenance {
     pub outcome: Option<PassProvenanceOutcome>,
 
     /// Number of rewrites attributed to this pass.
+    #[serde(with = "wide_counter")]
     pub rewrites: u128,
 
     /// Number of analyses requested by this pass.
+    #[serde(with = "wide_counter")]
     pub analyses: u128,
 
     /// Number of verification operations requested by this pass.
+    #[serde(with = "wide_counter")]
     pub verification_operations: u128,
 
     /// Optional pass configuration identity.
@@ -938,9 +996,11 @@ pub struct RuleApplication {
     pub pass_handle: u64,
 
     /// Number of operations before the rewrite.
+    #[serde(with = "wide_counter")]
     pub operations_before: u128,
 
     /// Number of operations after the rewrite.
+    #[serde(with = "wide_counter")]
     pub operations_after: u128,
 
     /// Optional semantic-equivalence verification reference.
@@ -1013,6 +1073,7 @@ pub struct AnalysisProvenance {
     pub cache_hit: bool,
 
     /// Number of logical work units reported.
+    #[serde(with = "wide_counter")]
     pub work_units: u128,
 }
 
@@ -1110,12 +1171,15 @@ pub struct VerificationProvenance {
     pub status: VerificationProvenanceStatus,
 
     /// Number of operations examined.
+    #[serde(with = "wide_counter")]
     pub operations_examined: u128,
 
     /// Number of qubits examined.
+    #[serde(with = "wide_counter")]
     pub qubits_examined: u128,
 
     /// Number of samples used, where applicable.
+    #[serde(with = "wide_counter")]
     pub samples: u128,
 
     /// Optional verifier-specific reference.
@@ -1556,24 +1620,31 @@ pub enum ProvenanceStatus {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvenanceCounters {
     /// Number of passes recorded.
+    #[serde(with = "wide_counter")]
     pub passes: u128,
 
     /// Number of rewrites recorded.
+    #[serde(with = "wide_counter")]
     pub rewrites: u128,
 
     /// Number of analyses recorded.
+    #[serde(with = "wide_counter")]
     pub analyses: u128,
 
     /// Number of verification records.
+    #[serde(with = "wide_counter")]
     pub verifications: u128,
 
     /// Number of pipeline stages.
+    #[serde(with = "wide_counter")]
     pub pipeline_stages: u128,
 
     /// Number of generic events.
+    #[serde(with = "wide_counter")]
     pub events: u128,
 
     /// Number of retained bytes in optional metadata estimates.
+    #[serde(with = "wide_counter")]
     pub metadata_bytes: u128,
 }
 

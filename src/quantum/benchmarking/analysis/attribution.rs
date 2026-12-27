@@ -1836,10 +1836,6 @@ mod tests {
             .is_err());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn delta_detects_fidelity_degradation() {
         let baseline = metric("fidelity", 0.99, MetricDirection::HigherIsBetter);
@@ -1850,7 +1846,11 @@ mod tests {
 
         assert!(delta.is_degradation);
         assert!(delta.absolute_change < 0.0);
-        assert_eq!(delta.relative_change, Some(-0.09 / 0.99));
+        let relative = delta.relative_change.expect("relative change");
+        assert!(
+            (relative - (0.90 - 0.99) / 0.99).abs() < 1.0e-12,
+            "got {relative}"
+        );
     }
 
     #[test]

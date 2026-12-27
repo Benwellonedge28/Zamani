@@ -869,6 +869,13 @@ mod tests {
         Probability::new(value).expect("test probability must be valid")
     }
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     #[test]
     fn full_domain_is_zero_to_one() {
         let bounds = ProbabilityBounds::FULL;
@@ -1100,31 +1107,23 @@ mod tests {
         assert_eq!(left.hull(right), right.hull(left));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn complement_reflects_interval() {
         let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
         let complement = bounds.complement();
 
-        assert_eq!(
-            complement,
-            ProbabilityBounds::new(probability(0.3), probability(0.8),).unwrap()
-        );
+        assert_close(complement.lower().value(), 0.3);
+        assert_close(complement.upper().value(), 0.8);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn complement_is_involution() {
         let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
+        let twice = bounds.complement().complement();
 
-        assert_eq!(bounds.complement().complement(), bounds);
+        assert_close(twice.lower().value(), bounds.lower().value());
+        assert_close(twice.upper().value(), bounds.upper().value());
     }
 
     #[test]
@@ -1275,15 +1274,11 @@ mod tests {
         assert!(!left.overlaps(right));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn distance_to_one_is_correct() {
         let bounds = ProbabilityBounds::new(probability(0.2), probability(0.7)).unwrap();
 
-        assert_eq!(bounds.distance_to_one(), probability(0.3));
+        assert_close(bounds.distance_to_one().value(), 0.3);
     }
 
     #[test]

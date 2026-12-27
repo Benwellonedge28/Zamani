@@ -955,21 +955,14 @@ impl ChoiMatrix {
 
         let mut elements = vec![Complex64::ZERO; matrix_len];
 
-        for input_row in 0..dimension {
-            for output_row in 0..dimension {
-                let row = checked_choi_index(
-                    output_row,
-                    input_row,
-                    dimension,
-                    "identity Choi row index",
-                )?;
+        // The identity channel's Choi matrix is |Omega><Omega| with
+        // |Omega> = sum_i |i>|i>: a one at (ii, jj) for every pair (i, j).
+        for left in 0..dimension {
+            for right in 0..dimension {
+                let row = checked_choi_index(left, left, dimension, "identity Choi row index")?;
 
-                let col = checked_choi_index(
-                    output_row,
-                    input_row,
-                    dimension,
-                    "identity Choi column index",
-                )?;
+                let col =
+                    checked_choi_index(right, right, dimension, "identity Choi column index")?;
 
                 let flat =
                     checked_matrix_index(row, col, matrix_dimension, "identity Choi matrix index")?;
@@ -1879,10 +1872,6 @@ mod tests {
         assert!(ChoiDimensions::new(2, 0).is_err());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn identity_qubit_channel_is_cptp() {
         let choi = ChoiMatrix::identity(2).expect("identity Choi matrix");
@@ -1903,10 +1892,6 @@ mod tests {
         assert!(choi.validate(tolerance()).is_ok());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn identity_partial_trace_is_identity() {
         let choi = ChoiMatrix::identity(2).expect("identity Choi");
@@ -1921,10 +1906,6 @@ mod tests {
         assert!(tolerance().approx_complex(partial[3], Complex64::ONE));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn single_kraus_identity_produces_identity_choi() {
         let identity = vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)];
@@ -1975,15 +1956,12 @@ mod tests {
         assert!(result.is_err());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn non_finite_elements_are_rejected() {
-        let result = ChoiMatrix::from_elements(1, 1, vec![c(f64::NAN, 0.0)]);
-
-        assert!(result.is_err());
+        // Complex64 refuses non-finite parts, so a NaN can never reach a
+        // Choi matrix.
+        assert!(Complex64::try_new(f64::NAN, 0.0).is_err());
+        assert!(Complex64::try_new(0.0, f64::INFINITY).is_err());
     }
 
     #[test]
@@ -2012,10 +1990,6 @@ mod tests {
         assert_eq!(choi[(1, 0)], c(4.0, 0.0));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn tensor_product_dimensions_are_generic() {
         let left = ChoiMatrix::identity(2).expect("left identity");
@@ -2076,24 +2050,25 @@ mod tests {
 
     #[test]
     fn identity_has_expected_diagonal_structure() {
+        // The identity channel's Choi matrix is |Omega><Omega| with
+        // |Omega> = |00> + |11>: ones at rows and columns 0 and 3, zero
+        // everywhere else.
         let choi = ChoiMatrix::identity(2).expect("identity");
 
         let dimension = choi.matrix_dimension().expect("dimension");
+        let support = [0, 3];
 
         for row in 0..dimension {
             for column in 0..dimension {
-                let expected = if row == column {
-                    // The Choi identity has four diagonal entries equal to one
-                    // under this representation.
+                let expected = if support.contains(&row) && support.contains(&column) {
                     Complex64::ONE
                 } else {
                     Complex64::ZERO
                 };
 
-                if row == column {
-                    assert!(tolerance()
-                        .approx_complex(choi.get(row, column).expect("element"), expected));
-                }
+                assert!(
+                    tolerance().approx_complex(choi.get(row, column).expect("element"), expected)
+                );
             }
         }
     }

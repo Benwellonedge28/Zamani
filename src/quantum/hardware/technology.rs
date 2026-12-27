@@ -431,7 +431,13 @@ impl QuantumTechnology {
     pub fn parse(value: &str) -> Result<Self, TechnologyParseError> {
         let normalized = normalize_identifier(value)?;
 
-        match normalized.as_str() {
+        // "QPU spin" and "spin QPU" name the same technology as "spin".
+        let name = normalized
+            .strip_prefix("qpu_")
+            .or_else(|| normalized.strip_suffix("_qpu"))
+            .unwrap_or(&normalized);
+
+        match name {
             "superconducting" | "superconductors" => Ok(Self::Superconducting),
 
             "trapped_ion" | "trappedion" | "ion_trap" | "iontrap" => Ok(Self::TrappedIon),
@@ -1103,10 +1109,6 @@ mod tests {
         );
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn technology_parsing_accepts_known_aliases() {
         assert_eq!(

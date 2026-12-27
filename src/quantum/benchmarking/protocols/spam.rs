@@ -462,6 +462,31 @@ fn validate_binary_state(state: &str, prepared: bool) -> Result<usize, SpamError
     Ok(state.len())
 }
 
+/// Checks the prepared state and every measured state: each must be a
+/// non-empty bit string, and every measured state must be as wide as the
+/// prepared one.
+fn validate_measured_states(
+    prepared_state: &str,
+    counts: &BTreeMap<String, usize>,
+) -> Result<(), SpamError> {
+    let prepared_width = validate_binary_state(prepared_state, true)?;
+
+    for measured_state in counts.keys() {
+        let measured_width = validate_binary_state(measured_state, false)?;
+
+        if measured_width != prepared_width {
+            return Err(SpamError::PreparedMeasuredWidthMismatch {
+                prepared_state: prepared_state.to_owned(),
+                measured_state: measured_state.clone(),
+                prepared_width,
+                measured_width,
+            });
+        }
+    }
+
+    Ok(())
+}
+
 fn validate_probability(value: f64, context: &'static str) -> Result<(), SpamError> {
     if !value.is_finite() || !(-PROBABILITY_EPSILON..=1.0 + PROBABILITY_EPSILON).contains(&value) {
         return Err(SpamError::InvalidProbability { value, context });
@@ -517,7 +542,7 @@ impl PreparedStateObservation {
     ) -> Result<Self, SpamError> {
         let prepared_state = prepared_state.into();
 
-        validate_binary_state(&prepared_state, true)?;
+        validate_measured_states(&prepared_state, &counts)?;
 
         let shots = checked_sum_counts(&prepared_state, &counts)?;
 
@@ -544,7 +569,7 @@ impl PreparedStateObservation {
     ) -> Result<Self, SpamError> {
         let prepared_state = prepared_state.into();
 
-        validate_binary_state(&prepared_state, true)?;
+        validate_measured_states(&prepared_state, &counts)?;
 
         if shots < MIN_SHOTS {
             return Err(SpamError::InvalidShotCount { prepared_state });
@@ -848,6 +873,12 @@ impl AssignmentMatrix {
                 return Err(SpamError::NonFiniteStatistic {
                     statistic: "assignment-matrix column sum",
                 });
+            }
+
+            // An all-zero column marks a state that was not prepared: the
+            // complete outcome space includes it, but there is no data.
+            if sum == 0.0 {
+                continue;
             }
 
             if (sum - 1.0).abs() > tolerance.max(NORMALIZATION_EPSILON) {
@@ -1732,10 +1763,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn invalid_measured_state_is_rejected() {
         let result = PreparedStateObservation::from_counts("0", counts(&[("2", 10)]));
@@ -1746,10 +1773,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn inconsistent_width_is_rejected() {
         let result = PreparedStateObservation::from_counts("00", counts(&[("0", 10)]));
@@ -1786,10 +1809,6 @@ mod tests {
         assert!(matches!(result, Err(SpamError::ZeroCount { .. })));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn complete_outcome_space_adds_missing_outcomes() {
         let observations = vec![observation("0", &[("0", 100)])];
@@ -1831,10 +1850,6 @@ mod tests {
         assert!(result.complete_assignment_matrix);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn incomplete_preparation_basis_is_detected() {
         let observations = vec![
@@ -1894,10 +1909,6 @@ mod tests {
         assert!((result.balanced_accuracy - expected).abs() < 1.0e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn total_variation_error_equals_assignment_error_for_deterministic_target() {
         let observations = vec![observation("0", &[("0", 700), ("1", 300)])];
@@ -1912,10 +1923,11 @@ mod tests {
 
     #[test]
     fn most_likely_wrong_state_is_reported() {
-        let observations = vec![observation("0", &[("0", 700), ("1", 200), ("00", 100)])];
-
-        // The above deliberately has inconsistent width and must fail.
-        let result = SpamResult::analyze(&observations, SpamConfig::default());
+        // Inconsistent widths are now rejected when the observation is built.
+        let result = PreparedStateObservation::from_counts(
+            "0",
+            counts(&[("0", 700), ("1", 200), ("00", 100)]),
+        );
 
         assert!(result.is_err());
     }

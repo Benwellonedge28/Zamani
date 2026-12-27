@@ -274,13 +274,17 @@ impl InstructionId {
             return Err(InstructionIdError::NonAscii);
         }
 
-        if !is_valid_instruction_identifier(value) {
+        // Identifiers are case-insensitive: check the canonical lowercase
+        // form, so "CX" is accepted as "cx".
+        let canonical = value.to_ascii_lowercase();
+
+        if !is_valid_instruction_identifier(&canonical) {
             return Err(InstructionIdError::InvalidCharacters {
                 value: value.to_owned(),
             });
         }
 
-        Ok(Self(value.to_ascii_lowercase()))
+        Ok(Self(canonical))
     }
 
     /// Returns the canonical identifier.
@@ -2520,10 +2524,6 @@ pub fn rz_instruction() -> Result<Instruction, InstructionError> {
 mod tests {
     use super::*;
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn instruction_ids_are_canonicalized() {
         let id = InstructionId::new("CX").expect("valid ID");
@@ -2880,10 +2880,6 @@ mod tests {
         assert!(set.validate().is_ok());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn aliases_are_normalized() {
         let mut set = InstructionSet::new();
@@ -2957,10 +2953,6 @@ mod tests {
         assert_eq!(result, Err(InstructionError::RequiredOperandAfterOptional));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn instruction_set_lookup_is_case_insensitive() {
         let set = InstructionSet::standard_gate_model().expect("standard set");

@@ -2017,10 +2017,6 @@ mod tests {
         assert!(matches!(result, Err(BaselineError::MissingMetric { .. })));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn comparison_delegates_to_authoritative_compare_module() {
         let baseline = Baseline::builder("baseline-001")
@@ -2041,7 +2037,14 @@ mod tests {
             )
             .expect("comparison");
 
-        assert!(result.is_improvement());
+        // With no uncertainty given, the compare module reports a
+        // difference but makes no statistical claim; the baseline must
+        // pass that conclusion through unchanged.
+        assert!(!result.is_improvement());
+        assert_eq!(
+            result.comparison.conclusion,
+            crate::quantum::benchmarking::analysis::compare::ComparisonConclusion::DifferenceWithoutStatisticalConclusion
+        );
         assert_eq!(result.comparison.absolute_difference, 32.0);
     }
 

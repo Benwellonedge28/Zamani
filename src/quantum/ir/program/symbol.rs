@@ -1971,7 +1971,7 @@ impl SymbolTable {
     /// Returns a [`SymbolError`] in these cases: export references an unknown symbol; alias target does not exist; or when `validate_symbol_for_insert` or `resolve_alias` fails.
     pub fn validate(&self) -> SymbolResult<()> {
         for symbol in self.symbols.values() {
-            self.validate_symbol_for_insert(symbol)?;
+            self.validate_symbol_shape(symbol)?;
         }
 
         for export in self.exports.values() {
@@ -2072,6 +2072,12 @@ impl SymbolTable {
             return Err(SymbolError::DuplicateSymbolId { id: symbol.id() });
         }
 
+        self.validate_symbol_shape(symbol)
+    }
+
+    /// Checks one symbol's own rules, without asking whether its ID is
+    /// already taken, so stored symbols can be checked too.
+    fn validate_symbol_shape(&self, symbol: &Symbol) -> SymbolResult<()> {
         validate_target_kind(symbol.kind(), symbol.target())?;
 
         if symbol.short_name().is_empty() {
@@ -2096,7 +2102,9 @@ impl SymbolTable {
         }
 
         if let Some(ids) = self.by_name.get(symbol.name()) {
-            for existing_id in ids {
+            // A stored symbol is in the name index too; it is not its own
+            // overload.
+            for existing_id in ids.iter().filter(|id| **id != symbol.id()) {
                 let existing = self
                     .symbols
                     .get(existing_id)
@@ -2735,10 +2743,6 @@ mod tests {
         assert_eq!(symbol.kind(), SymbolKind::Qubit);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn symbol_table_validation_succeeds_for_valid_table() {
         let mut table = SymbolTable::new();

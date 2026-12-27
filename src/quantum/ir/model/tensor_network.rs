@@ -1292,6 +1292,15 @@ impl TensorNetwork {
             .get_mut(&index)
             .ok_or(TensorNetworkError::UnknownIndex { index })?;
 
+        // An open index (physical, input, output and the like) leaves the
+        // network, so only one tensor may attach to it.
+        if index_value.role().is_open_role()
+            && !index_value.endpoints().is_empty()
+            && !index_value.endpoints().contains(&tensor)
+        {
+            return Err(TensorNetworkError::TooManyEndpoints { index });
+        }
+
         index_value.add_endpoint(tensor)?;
 
         Ok(())
@@ -1645,7 +1654,9 @@ pub fn product_state(
     let mut network = TensorNetwork::new(
         network_id,
         TensorNetworkKind::State,
-        TensorNetworkTopology::MatrixProduct,
+        // A product state has no bonds between its tensors, so it is not a
+        // connected matrix-product chain.
+        TensorNetworkTopology::General,
     );
 
     let mut next_tensor = 0u64;
@@ -1671,14 +1682,17 @@ pub fn product_state(
             TensorId::new(next_tensor),
             TensorKind::State,
             vec![physical_id],
-            TensorValue::symbol(format!("|0>_{qubit}"))?,
+            TensorValue::symbol(format!("ket0_{qubit}"))?,
         )?;
 
         next_tensor = next_tensor
             .checked_add(1)
             .ok_or(TensorNetworkError::IdentifierOverflow)?;
 
+        let tensor_id = tensor.id();
+
         network.add_tensor(tensor)?;
+        network.connect(tensor_id, physical_id)?;
     }
 
     network.validate()?;
@@ -2121,10 +2135,6 @@ mod tests {
         assert!(IndexDimension::symbolic("1bad").is_err());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn product_state_uses_canonical_qubit_ids() {
         let q0 = QubitId::new(0);
@@ -2186,10 +2196,6 @@ mod tests {
         assert!(network.validate().is_ok());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn open_physical_index_cannot_have_two_endpoints() {
         let mut network = empty_network(TensorNetworkId::new(0), TensorNetworkKind::State);

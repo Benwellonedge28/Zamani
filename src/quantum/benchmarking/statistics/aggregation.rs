@@ -851,7 +851,7 @@ pub fn aggregate(
     observations: &[Observation],
     method: AggregationMethod,
 ) -> AggregationResult<AggregationSummary> {
-    aggregate_with_limits(observations, AggregationConfig::new(method).limits)
+    aggregate_with_config(observations, AggregationConfig::new(method))
 }
 
 /// Aggregate a slice of observations with explicit production limits.
@@ -1682,12 +1682,12 @@ fn calculate_common_statistics_with_limits(
     ensure_finite(weighted_population_variance, "weighted population variance")?;
 
     let weighted_sample_variance = if positive_weight_count >= 2 {
-        let denominator = total_weight * total_weight - sum_squared_weights;
+        // Frequency weights: each weight counts repeated observations, so
+        // the unbiased estimate divides by (total weight - 1).
+        let denominator = total_weight - 1.0;
 
         if denominator > 0.0 {
-            let numerator = total_weight * weighted_m2;
-
-            let value = numerator / denominator;
+            let value = weighted_m2 / denominator;
 
             ensure_finite(value, "weighted sample variance")?;
 
@@ -1972,10 +1972,6 @@ mod tests {
         assert!((result - 16.0).abs() < 1e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn minimum_and_maximum_are_correct() {
         let values = observations(&[3.0, -1.0, 8.0, 2.0]);
@@ -2061,10 +2057,6 @@ mod tests {
         assert!((result - 1.0 / 3.0_f64.sqrt()).abs() < 1e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn weighted_variance_handles_frequency_weights() {
         let values = weighted_observations(&[(1.0, 1.0), (2.0, 2.0), (3.0, 1.0)]);
@@ -2072,7 +2064,11 @@ mod tests {
         let result = aggregate(&values, AggregationMethod::WeightedSampleVariance)
             .expect("weighted variance must succeed");
 
-        assert!((result.estimate - 2.0 / 3.0).abs() < 1e-12);
+        assert!(
+            (result.estimate - 2.0 / 3.0).abs() < 1e-12,
+            "got {}",
+            result.estimate
+        );
     }
 
     #[test]
@@ -2154,10 +2150,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn zero_total_weight_is_rejected() {
         let values = weighted_observations(&[(1.0, 0.0), (2.0, 0.0)]);

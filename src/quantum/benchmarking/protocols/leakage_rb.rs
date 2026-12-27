@@ -1041,9 +1041,18 @@ impl LeakageRbConfig {
     ///
     /// Returns a [`LeakageRbError`] in these cases: arithmetic overflow occurred; or when `total_sequences` fails.
     pub fn total_shots(&self) -> LeakageRbResult<u128> {
-        self.total_sequences()?
+        let total = self
+            .total_sequences()?
             .checked_mul(self.shots_per_sequence as u128)
-            .ok_or(LeakageRbError::ResourceCalculationOverflow)
+            .ok_or(LeakageRbError::ResourceCalculationOverflow)?;
+
+        // Observations count shots in u64, so a plan above that cannot be
+        // recorded.
+        if total > u128::from(u64::MAX) {
+            return Err(LeakageRbError::ResourceCalculationOverflow);
+        }
+
+        Ok(total)
     }
 
     /// Returns the total computational Hilbert-space dimension.
@@ -1933,10 +1942,13 @@ fn aggregate_observations(
 
             LeakageMeasurementMode::DirectLeakage => {
                 // Convert directly measured leakage population into the
-                // complementary computational population only when the
-                // measurement is complete. Unclassified outcomes make that
-                // complement invalid as a normalized computational probability.
-                if observation.unclassified_count == 0 {
+                // complementary computational population. A direct leakage
+                // measurement only tells leaked from not leaked, so when no
+                // shot was classed as computational the shots that did not
+                // leak are exactly that complement. When computational shots
+                // were classified too, unclassified outcomes make the
+                // complement invalid as a normalized probability.
+                if observation.unclassified_count == 0 || observation.computational_count == 0 {
                     observation.computational_probability = 1.0 - observation.leakage_probability;
 
                     validate_probability(
@@ -2600,10 +2612,6 @@ mod tests {
         );
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn resource_overflow_is_checked() {
         let mut config = LeakageRbConfig::production();
@@ -2632,10 +2640,6 @@ mod tests {
         assert!((observation.leakage_probability() - 0.1).abs() < 1.0e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn direct_leakage_can_be_complemented() {
         let observation =
@@ -2648,6 +2652,7 @@ mod tests {
         config.sequences_per_length = 1;
 
         config.max_sequences_per_length = 1;
+        config.measurement_mode = LeakageMeasurementMode::DirectLeakage;
 
         let result = aggregate_observations(
             &config,
@@ -2665,7 +2670,11 @@ mod tests {
             .find(|item| item.sequence_length == 11)
             .expect("length 11");
 
-        assert!((eleven.computational_probability - 0.9).abs() < 1.0e-12);
+        assert!(
+            (eleven.computational_probability - 0.9).abs() < 1.0e-12,
+            "got {}",
+            eleven.computational_probability
+        );
     }
 
     #[test]

@@ -2235,6 +2235,13 @@ fn validate_positive_finite(field: &'static str, value: f64) -> Result<(), Sensi
 mod tests {
     use super::*;
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     struct LinearModel;
 
     impl SensitivityModel for LinearModel {
@@ -2444,10 +2451,6 @@ mod tests {
         assert_eq!(report.parameter_ranking[1].parameter, 1);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn uncertainty_contributions_are_recorded() {
         let jacobian = SensitivityMatrix::exact(1, 2, vec![2.0, 3.0]).expect("valid jacobian");
@@ -2455,9 +2458,19 @@ mod tests {
         let report = SensitivityReport::from_jacobian(jacobian, None, None, Some(&[0.1, 0.2]))
             .expect("valid report");
 
-        assert_eq!(report.influences[0].uncertainty_contribution, Some(0.2));
+        assert_close(
+            report.influences[0]
+                .uncertainty_contribution
+                .expect("value"),
+            0.2,
+        );
 
-        assert_eq!(report.influences[1].uncertainty_contribution, Some(0.6));
+        assert_close(
+            report.influences[1]
+                .uncertainty_contribution
+                .expect("value"),
+            0.6,
+        );
     }
 
     #[test]

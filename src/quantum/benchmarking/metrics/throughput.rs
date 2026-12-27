@@ -1180,25 +1180,17 @@ mod tests {
         assert!((observation.rate_per_second().unwrap() - 5.0).abs() < 1e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn clops_calculation_is_correct() {
         let workload = ClopsWorkload::new(100, 10, 100, 5, Duration::from_secs(10))
             .expect("valid CLOPS workload");
 
-        // 100 * 10 * 100 * 5 / 10 = 5,000.
+        // 100 * 10 * 100 * 5 = 500,000 layers in 10 s = 50,000 per second.
         let rate = workload.rate().expect("valid CLOPS");
 
-        assert!((rate - 5_000.0).abs() < 1e-12);
+        assert!((rate - 50_000.0).abs() < 1e-9, "got {rate}");
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn clops_metric_uses_layer_throughput_kind() {
         let workload = ClopsWorkload::new(100, 10, 100, 5, Duration::from_secs(10))
@@ -1208,7 +1200,7 @@ mod tests {
 
         assert_eq!(metric.kind, MetricKind::LayersPerSecond);
 
-        assert!((metric.value.get() - 5_000.0).abs() < 1e-12);
+        assert!((metric.value.get() - 50_000.0).abs() < 1e-9);
     }
 
     #[test]

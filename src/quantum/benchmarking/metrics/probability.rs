@@ -780,12 +780,10 @@ pub fn is_normalized(probabilities: &[f64], tolerance: f64) -> bool {
     validate_distribution(probabilities, tolerance).is_ok()
 }
 
-/// Normalizes non-negative probability weights into a probability
-/// distribution.
+/// Normalizes non-negative weights into a probability distribution.
 ///
-/// This function accepts values in `[0, 1]` because the source is still
-/// interpreted as probability-domain data. It does not accept arbitrary
-/// negative or non-finite weights.
+/// Any finite, non-negative weights are accepted (for example raw counts
+/// or relative weights); negative or non-finite weights are rejected.
 ///
 /// # Errors
 ///
@@ -795,7 +793,23 @@ pub fn normalize(probabilities: &[f64]) -> Result<Vec<f64>, ProbabilityError> {
         return Err(ProbabilityError::EmptyDistribution);
     }
 
-    let sum = sum_probabilities(probabilities)?;
+    let mut sum = 0.0;
+
+    for &weight in probabilities {
+        if !weight.is_finite() {
+            return Err(ProbabilityError::NonFinite { value: weight });
+        }
+
+        if weight < 0.0 {
+            return Err(ProbabilityError::InvalidWeight { weight });
+        }
+
+        sum += weight;
+    }
+
+    if !sum.is_finite() {
+        return Err(ProbabilityError::NonFinite { value: sum });
+    }
 
     if sum <= 0.0 {
         return Err(ProbabilityError::ZeroTotalWeight);
@@ -1988,10 +2002,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn normalization_produces_unit_sum() {
         let normalized = normalize(&[1.0, 2.0, 3.0]).expect("valid weights");

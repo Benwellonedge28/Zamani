@@ -411,6 +411,8 @@ impl BenchmarkError {
     /// benchmark request/configuration.
     #[must_use]
     pub fn is_user_correctable(&self) -> bool {
+        // An invalid probability is a statistics error, but it comes from
+        // input the caller supplied, so the caller can correct it.
         matches!(
             self.kind(),
             BenchmarkErrorKind::Configuration
@@ -420,7 +422,7 @@ impl BenchmarkError {
                 | BenchmarkErrorKind::ResourceLimit
                 | BenchmarkErrorKind::Unsupported
                 | BenchmarkErrorKind::Validation
-        )
+        ) || matches!(self.root(), Self::InvalidProbability { .. })
     }
 
     /// Whether retrying the same experiment may succeed.
@@ -746,10 +748,6 @@ impl std::error::Error for BenchmarkError {
 mod tests {
     use super::*;
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn error_categories_are_stable() {
         let error = BenchmarkError::InvalidProbability {

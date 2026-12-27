@@ -1109,13 +1109,16 @@ impl FeedbackState {
             return Err(FeedbackError::UnexpectedSignal(signal));
         }
 
-        self.readiness.unresolved_signals.insert(signal);
-        self.readiness.refresh(&required);
-        self.phase = FeedbackPhase::RuntimeDeferred;
-
+        // Check before changing anything, so a refused deferral leaves the
+        // state as it was.
         if !self.request.runtime_allowed() {
             return Err(FeedbackError::RuntimeResolutionForbidden);
         }
+
+        self.readiness.unresolved_signals.insert(signal);
+        self.readiness.refresh(&required);
+        self.phase = FeedbackPhase::RuntimeDeferred;
+        self.outcome = FeedbackOutcome::RuntimeDeferred;
 
         Ok(FeedbackEvent::RuntimeDeferred(self.request.id()))
     }
@@ -1818,10 +1821,6 @@ mod tests {
         assert!(state.readiness().missing_signals().is_empty());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn runtime_unresolved_feedback_is_deferred() {
         let dependency =

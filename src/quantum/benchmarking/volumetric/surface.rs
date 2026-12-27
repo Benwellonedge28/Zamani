@@ -1943,14 +1943,10 @@ mod tests {
         assert_eq!(copied[0].quality, 0.91);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn quality_direction_margin_is_correct() {
-        assert_eq!(QualityDirection::HigherIsBetter.margin(0.9, 0.8), 0.1);
+        assert!((QualityDirection::HigherIsBetter.margin(0.9, 0.8) - 0.1).abs() < 1.0e-12);
 
-        assert_eq!(QualityDirection::LowerIsBetter.margin(0.1, 0.2), 0.1);
+        assert!((QualityDirection::LowerIsBetter.margin(0.1, 0.2) - 0.1).abs() < 1.0e-12);
     }
 }

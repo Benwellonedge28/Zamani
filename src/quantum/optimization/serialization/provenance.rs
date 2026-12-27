@@ -1464,10 +1464,6 @@ mod tests {
         assert_eq!(decoded, snapshot);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn toml_round_trip_preserves_snapshot() {
         let snapshot = sample_snapshot();
@@ -1544,10 +1540,6 @@ mod tests {
         assert_eq!(decoded, snapshot);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn reader_toml_matches_string_toml() {
         let snapshot = sample_snapshot();
@@ -1665,10 +1657,6 @@ mod tests {
         assert_eq!(actual, expected);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn toml_writer_produces_valid_document() {
         let snapshot = sample_snapshot();

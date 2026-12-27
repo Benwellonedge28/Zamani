@@ -1418,6 +1418,12 @@ fn evaluate_predicate(predicate: &Predicate, state: &ClassicalState) -> Predicat
 
             let ordering = compare_values(left, right);
 
+            // Values that cannot be compared yet (such as symbolic runtime
+            // values) leave the predicate unknown rather than false.
+            if ordering.is_none() {
+                return PredicateEvaluation::Unknown;
+            }
+
             let result = match predicate.operator() {
                 PredicateOperator::Equal => ordering == Some(std::cmp::Ordering::Equal),
 
@@ -1839,10 +1845,6 @@ mod tests {
         );
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn symbolic_values_remain_unknown() {
         let mut state = ClassicalState::new();

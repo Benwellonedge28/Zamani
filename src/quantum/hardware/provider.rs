@@ -2180,10 +2180,17 @@ fn validate_endpoint(value: &str) -> Result<(), ProviderError> {
     //
     // We deliberately do not parse arbitrary URLs here. The transport layer
     // owns URL semantics.
-    if !value.contains("://") {
+    let Some((_, rest)) = value.split_once("://") else {
         return Err(ProviderError::InvalidEndpoint {
             value: value.to_owned(),
         });
+    };
+
+    // `user:password@host` puts credentials in the authority part.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+
+    if authority.contains('@') {
+        return Err(ProviderError::EndpointContainsSecret);
     }
 
     Ok(())
@@ -2439,10 +2446,6 @@ mod tests {
         assert!(capabilities.supports_experimental_feature("experimental-x"));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn endpoint_rejects_embedded_credentials() {
         let result = EndpointReference::new("https://user:password@example.com");

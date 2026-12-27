@@ -1649,6 +1649,13 @@ pub fn remaining_budget(
 mod tests {
     use super::*;
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     fn dimension(name: &str) -> BudgetDimension {
         BudgetDimension::new(name).expect("valid dimension")
     }
@@ -1819,10 +1826,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn repeated_consumptions_are_aggregated() {
         let mut budget = ErrorBudget::new(ErrorBudgetIdentity::new(1));
@@ -1843,8 +1846,8 @@ mod tests {
             .get(&dimension("gate"))
             .expect("dimension");
 
-        assert_eq!(result.consumed().value(), 0.7);
-        assert_eq!(result.remaining().value(), 0.3);
+        assert_close(result.consumed().value(), 0.7);
+        assert_close(result.remaining().value(), 0.3);
     }
 
     #[test]

@@ -282,7 +282,8 @@ impl ConfidenceLevel {
             return Err(ConfidenceError::NonFiniteConfidenceLevel { value });
         }
 
-        if !(MIN_CONFIDENCE_LEVEL_EXCLUSIVE..MAX_CONFIDENCE_LEVEL_EXCLUSIVE).contains(&value) {
+        // Both ends are excluded: a level of 0 or 1 has no finite interval.
+        if value <= MIN_CONFIDENCE_LEVEL_EXCLUSIVE || value >= MAX_CONFIDENCE_LEVEL_EXCLUSIVE {
             return Err(ConfidenceError::InvalidConfidenceLevel { value });
         }
 
@@ -1311,10 +1312,6 @@ mod tests {
         assert!((level.alpha() - 0.05).abs() < 1e-12);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn confidence_level_rejects_zero() {
         assert!(matches!(

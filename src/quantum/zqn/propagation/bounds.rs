@@ -1793,9 +1793,11 @@ pub fn product_error_bound(
     validate_finite("left nominal", left_nominal)?;
     validate_finite("right nominal", right_nominal)?;
 
-    let left_factor = left_error.checked_mul_scalar(left_nominal.abs())?;
+    // (a + da)(b + db) - ab = b*da + a*db + da*db, so each error is scaled
+    // by the other factor's nominal value.
+    let left_factor = left_error.checked_mul_scalar(right_nominal.abs())?;
 
-    let right_factor = right_error.checked_mul_scalar(right_nominal.abs())?;
+    let right_factor = right_error.checked_mul_scalar(left_nominal.abs())?;
 
     let cross = left_error.checked_mul_scalar(1.0)?;
 
@@ -2022,6 +2024,13 @@ const fn budget_error_context(error: &ErrorBudgetError) -> &'static str {
 mod tests {
     use super::*;
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     fn finite(value: f64) -> ConservativeErrorBound {
         ConservativeErrorBound::exact(value).expect("valid finite bound")
     }
@@ -2091,10 +2100,6 @@ mod tests {
         assert!(!bound.contains(0.6));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn finite_addition_is_conservative() {
         let first = ConservativeErrorBound::finite(0.1, 0.2).expect("valid bound");
@@ -2103,14 +2108,10 @@ mod tests {
 
         let result = first.checked_add(second).expect("valid addition");
 
-        assert_eq!(result.lower(), 0.3);
-        assert_eq!(result.finite_upper().expect("finite"), 0.5);
+        assert_close(result.lower(), 0.3);
+        assert_close(result.finite_upper().expect("finite"), 0.5);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn unbounded_addition_remains_unbounded() {
         let first = finite(0.1);
@@ -2120,7 +2121,7 @@ mod tests {
         let result = first.checked_add(second).expect("valid addition");
 
         assert!(result.is_unbounded());
-        assert_eq!(result.lower(), 0.3);
+        assert_close(result.lower(), 0.3);
     }
 
     #[test]
@@ -2265,10 +2266,6 @@ mod tests {
         assert_eq!(bound.finite_upper().expect("finite"), 0.4);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn product_error_bound_is_conservative() {
         let left = finite(0.1);
@@ -2278,20 +2275,17 @@ mod tests {
 
         // |3|*0.1 + |2|*0.2 + 0.1*0.2
         // = 0.3 + 0.4 + 0.02
-        assert!((result.finite_upper().expect("finite") - 0.72).abs() < 1.0e-12);
+        let upper = result.finite_upper().expect("finite");
+        assert!((upper - 0.72).abs() < 1.0e-12, "got {upper}");
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn affine_error_bound_scales_magnitude() {
         let error = finite(0.2);
 
         let result = affine_error_bound(10.0, error, -3.0).expect("valid affine error");
 
-        assert_eq!(result.finite_upper().expect("finite"), 0.6);
+        assert_close(result.finite_upper().expect("finite"), 0.6);
     }
 
     #[test]

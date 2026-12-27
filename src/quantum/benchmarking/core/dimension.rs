@@ -349,7 +349,11 @@ impl DimensionSet {
     /// Returns stable machine identifiers in deterministic order.
     #[must_use]
     pub fn ids(&self) -> Vec<&str> {
-        self.dimensions.iter().map(BenchmarkDimension::id).collect()
+        // Sorted by identifier so reports read the same whatever the
+        // enum's declaration order.
+        let mut ids: Vec<&str> = self.dimensions.iter().map(BenchmarkDimension::id).collect();
+        ids.sort_unstable();
+        ids
     }
 }
 
@@ -541,10 +545,6 @@ mod tests {
         ));
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn dimension_set_is_deterministic_and_deduplicated() {
         let mut set = DimensionSet::new();
@@ -563,10 +563,6 @@ mod tests {
         assert_eq!(set.ids(), vec!["depth", "problem_size", "qubits"]);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn dimension_set_from_iter_deduplicates() {
         let set = DimensionSet::from_iter([

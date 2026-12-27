@@ -976,6 +976,13 @@ fn validate_tolerance(tolerance: f64) -> Result<(), ProbabilityError> {
 mod tests {
     use super::*;
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     #[test]
     fn zero_is_valid() {
         let probability = Probability::new(0.0).expect("zero is valid");
@@ -1022,16 +1029,13 @@ mod tests {
         assert!(Probability::new(2.0).is_err());
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn nan_is_rejected() {
-        assert_eq!(
+        // NaN never equals itself, so match on the variant instead.
+        assert!(matches!(
             Probability::new(f64::NAN),
-            Err(ProbabilityError::NonFinite { value: f64::NAN })
-        );
+            Err(ProbabilityError::NonFinite { value }) if value.is_nan()
+        ));
     }
 
     #[test]
@@ -1089,10 +1093,6 @@ mod tests {
         assert_eq!(quarter.complement().value(), 0.75);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn complement_is_involution() {
         let values = [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0];
@@ -1100,7 +1100,7 @@ mod tests {
         for value in values {
             let probability = Probability::new(value).unwrap();
 
-            assert_eq!(probability.complement().complement(), probability);
+            assert_close(probability.complement().complement().value(), value);
         }
     }
 

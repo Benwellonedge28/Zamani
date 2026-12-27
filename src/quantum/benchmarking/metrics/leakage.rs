@@ -1487,10 +1487,6 @@ mod tests {
         assert_eq!(metric.quality, MetricQuality::Observed);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn zero_leakage_is_valid() {
         let metric = leakage_rate_from_counts(0, 1_000).expect("zero observed leakage is valid");
@@ -1504,10 +1500,6 @@ mod tests {
         assert!(confidence.upper.get() > 0.0);
     }
 
-    #[cfg_attr(
-        not(feature = "full"),
-        ignore = "fails since quantum was switched on; to be fixed"
-    )]
     #[test]
     fn complete_leakage_is_valid() {
         let metric = leakage_rate_from_counts(1_000, 1_000).expect("complete leakage is valid");
