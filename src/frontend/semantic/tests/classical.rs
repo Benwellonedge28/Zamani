@@ -95,6 +95,13 @@ use std::cell::Cell;
 const CLASSICAL_GRAMMAR: &str = include_str!("../../../../grammar/classical/classical.g4");
 const EXPRESSION_GRAMMAR: &str = include_str!("../../../../grammar/expressions/expressions.g4");
 
+/// Whether `grammar` contains `needle`, ignoring the line-ending style the
+/// checkout used. Git may check grammar files out with CRLF line endings on
+/// Windows, while the needles are written with `\n`.
+fn grammar_contains(grammar: &str, needle: &str) -> bool {
+    grammar.replace("\r\n", "\n").contains(needle)
+}
+
 // =============================================================================
 // Canonical AST test helpers
 // =============================================================================
@@ -674,12 +681,12 @@ fn classical_expression_delegates_to_the_canonical_expression_rule() {
     );
 
     assert!(
-        CLASSICAL_GRAMMAR.contains("classicalExpression\n    : expression"),
+        grammar_contains(CLASSICAL_GRAMMAR, "classicalExpression\n    : expression"),
         "classical expressions must delegate to the canonical expression rule"
     );
 
     assert!(
-        EXPRESSION_GRAMMAR.contains("expression\n    : assignmentExpression"),
+        grammar_contains(EXPRESSION_GRAMMAR, "expression\n    : assignmentExpression"),
         "the canonical expression composition root must own the expression entry point"
     );
 }
@@ -692,7 +699,10 @@ fn classical_grammar_reuses_canonical_statement_syntax() {
     );
 
     assert!(
-        CLASSICAL_GRAMMAR.contains("classicalStatementSequence\n    : statement*"),
+        grammar_contains(
+            CLASSICAL_GRAMMAR,
+            "classicalStatementSequence\n    : statement*"
+        ),
         "classical statement sequences must reuse canonical statement syntax"
     );
 }
