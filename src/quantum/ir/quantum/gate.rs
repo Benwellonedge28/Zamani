@@ -288,6 +288,12 @@ pub enum GateError {
     InvalidStructure { message: &'static str },
 }
 
+impl fmt::Display for GateKind {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
 impl fmt::Display for GateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -556,6 +562,46 @@ pub enum GateKind {
 }
 
 impl GateKind {
+    /// Returns the canonical lowercase mnemonic, as used by `OpenQASM` 3
+    /// (`V` and `Vdg` are written `sx` and `sxdg`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::I => "id",
+            Self::X => "x",
+            Self::Y => "y",
+            Self::Z => "z",
+            Self::H => "h",
+            Self::S => "s",
+            Self::Sdg => "sdg",
+            Self::T => "t",
+            Self::Tdg => "tdg",
+            Self::V => "sx",
+            Self::Vdg => "sxdg",
+            Self::RX => "rx",
+            Self::RY => "ry",
+            Self::RZ => "rz",
+            Self::Phase => "p",
+            Self::U1 => "u1",
+            Self::U2 => "u2",
+            Self::U3 => "u3",
+            Self::CX => "cx",
+            Self::CY => "cy",
+            Self::CZ => "cz",
+            Self::CH => "ch",
+            Self::SWAP => "swap",
+            Self::ISWAP => "iswap",
+            Self::ECR => "ecr",
+            Self::CRX => "crx",
+            Self::CRY => "cry",
+            Self::CRZ => "crz",
+            Self::CCX => "ccx",
+            Self::CSWAP => "cswap",
+            Self::Measure => "measure",
+            Self::Barrier => "barrier",
+            Self::Reset => "reset",
+        }
+    }
     /// Returns the number of logical qubits required by this standard gate.
     #[must_use]
     pub const fn operand_count(self) -> OperandCount {

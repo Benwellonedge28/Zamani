@@ -283,7 +283,7 @@
     since = "1.1.0",
     note = "use quantum::ir::qubit::QubitId; this compatibility alias will be removed in a future breaking release"
 )]
-pub type QubitId = super::super::qubit::QubitId;
+pub type QubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Historical compatibility alias for the canonical physical-qubit identity.
 ///
@@ -304,31 +304,31 @@ pub type QubitId = super::super::qubit::QubitId;
     since = "1.1.0",
     note = "use quantum::ir::qubit::PhysicalQubitId; this compatibility alias will be removed in a future breaking release"
 )]
-pub type PhysicalQubitId = super::super::qubit::PhysicalQubitId;
+pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 
 /// Historical compatibility alias for the canonical logical/physical qubit
 /// reference.
 ///
 /// New code should use `quantum::ir::qubit::QubitRef`.
 #[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRef")]
-pub type QubitRef = super::super::qubit::QubitRef;
+pub type QubitRef = crate::quantum::ir::qubit::QubitRef;
 
 /// Historical compatibility alias for the canonical logical qubit value.
 ///
 /// New code should use `quantum::ir::qubit::Qubit`.
 #[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::Qubit")]
-pub type Qubit = super::super::qubit::Qubit;
+pub type Qubit = crate::quantum::ir::qubit::Qubit;
 
 /// Historical compatibility alias for the canonical logical-qubit state
 /// bookkeeping type.
 ///
 /// This is compiler/IR bookkeeping and is not a quantum state-vector type.
 #[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitState")]
-pub type QubitState = super::super::qubit::QubitState;
+pub type QubitState = crate::quantum::ir::qubit::QubitState;
 
 /// Historical compatibility alias for the canonical logical-qubit register.
 #[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRegister")]
-pub type QubitRegister = super::super::qubit::QubitRegister;
+pub type QubitRegister = crate::quantum::ir::qubit::QubitRegister;
 
 // =============================================================================
 // Gate compatibility
@@ -529,6 +529,7 @@ pub struct LegacyPathMapping {
 
 impl LegacyPathMapping {
     /// Creates a compatibility mapping.
+    #[must_use]
     pub const fn new(legacy: &'static str, canonical: &'static str) -> Self {
         Self { legacy, canonical }
     }
@@ -633,8 +634,8 @@ pub const fn legacy_physical_qubit_id_path() -> &'static str {
 #[inline]
 #[must_use]
 pub const fn canonicalize_qubit_id(
-    qubit: super::super::qubit::QubitId,
-) -> super::super::qubit::QubitId {
+    qubit: crate::quantum::ir::qubit::QubitId,
+) -> crate::quantum::ir::qubit::QubitId {
     qubit
 }
 
@@ -642,8 +643,8 @@ pub const fn canonicalize_qubit_id(
 #[inline]
 #[must_use]
 pub const fn canonicalize_physical_qubit_id(
-    qubit: super::super::qubit::PhysicalQubitId,
-) -> super::super::qubit::PhysicalQubitId {
+    qubit: crate::quantum::ir::qubit::PhysicalQubitId,
+) -> crate::quantum::ir::qubit::PhysicalQubitId {
     qubit
 }
 
@@ -657,7 +658,7 @@ mod tests {
 
     #[test]
     fn legacy_qubit_id_is_the_canonical_type() {
-        let canonical = super::super::qubit::QubitId::new(17);
+        let canonical = crate::quantum::ir::qubit::QubitId::new(17);
 
         let through_legacy = canonicalize_qubit_id(canonical);
 
@@ -666,7 +667,7 @@ mod tests {
 
     #[test]
     fn legacy_physical_qubit_id_is_the_canonical_type() {
-        let canonical = super::super::qubit::PhysicalQubitId::new(23);
+        let canonical = crate::quantum::ir::qubit::PhysicalQubitId::new(23);
 
         let through_legacy = canonicalize_physical_qubit_id(canonical);
 

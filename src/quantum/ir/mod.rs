@@ -378,7 +378,6 @@ pub mod core;
 pub mod dialect;
 
 /// Canonical deterministic content-hashing boundary.
-#[cfg(feature = "full")]
 pub mod hashing;
 
 /// Provenance, source-location and debugging metadata.
@@ -386,6 +385,9 @@ pub mod metadata;
 
 /// Universal quantum computational-model taxonomy and implementations.
 pub mod model;
+
+/// Canonical IR operations and operation sequences.
+pub mod operation;
 
 /// Structured universal quantum-program representation.
 pub mod program;
@@ -402,16 +404,13 @@ pub mod pulse;
 pub mod quantum;
 
 /// Abstract resource, capability, topology and requirement semantics.
-#[cfg(feature = "full")]
 pub mod resources;
 
 /// Semantic scheduling representation.
 ///
 /// Scheduling algorithms remain outside the IR.
-#[cfg(feature = "full")]
 pub mod scheduling;
 /// Canonical encoding and decoding of IR programs.
-#[cfg(feature = "full")]
 pub mod serialization;
 /// Durations, instants, intervals and timing constraints.
 pub mod timing;
@@ -452,9 +451,9 @@ pub use self::core::parameter;
 /// `ir::value` and the rest name the one canonical module.
 pub use self::core::{attribute, extension, types, value, version};
 
-/// Flat path for logical-to-physical qubit mapping.
-#[cfg(feature = "full")]
-pub use self::resources::mapping;
+/// Flat paths for logical-to-physical qubit mapping, resource quantities and
+/// capability requirements.
+pub use self::resources::{capability, mapping, resource};
 
 // -----------------------------------------------------------------------------
 // Quantum semantic aliases
@@ -491,7 +490,6 @@ pub use quantum::waveform;
 /// Compatibility path for the canonical gate-oriented circuit model.
 ///
 /// The implementation is owned by `model::circuit`.
-#[cfg(feature = "full")]
 pub use model::circuit;
 
 // -----------------------------------------------------------------------------
@@ -503,7 +501,6 @@ pub use model::circuit;
 /// The implementation remains owned by `hashing`.
 ///
 /// New code should prefer `quantum::ir::hashing`.
-#[cfg(feature = "full")]
 pub use hashing as hash;
 
 // =============================================================================
@@ -574,14 +571,12 @@ pub use core::errors::{IrError, IrResult};
 // Canonical circuit model
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use model::circuit::{CircuitError, CircuitMetadata, QuantumCircuit};
 
 // -----------------------------------------------------------------------------
 // Universal program model
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use program::QuantumProgram;
 
 // -----------------------------------------------------------------------------
@@ -597,7 +592,6 @@ pub use model::ModelKind;
 // These are the stable circuit-analysis APIs already exposed by the analysis
 // subsystem. Specialized analysis remains under `quantum::ir::analysis`.
 
-#[cfg(feature = "full")]
 pub use analysis::{
     analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
     BasicCircuitStatistics, CircuitStatistics,
@@ -621,7 +615,6 @@ pub use analysis::{
 /// Specialized functionality remains available through the canonical module
 /// hierarchy.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
         analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
         BasicCircuitStatistics, CircuitError, CircuitId, CircuitMetadata, CircuitStatistics,

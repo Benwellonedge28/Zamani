@@ -444,6 +444,10 @@ impl MappingDomain {
     /// identifiers.
     ///
     /// The final identifier must fit in the canonical `QubitId` namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: A supplied domain is invalid.
     pub const fn new(start: QubitId, length: usize) -> Result<Self, MappingError> {
         if length == 0 {
             return Ok(Self { start, length });
@@ -515,7 +519,8 @@ impl MappingDomain {
     }
 
     /// Returns a lazy iterator over the domain.
-    pub fn iter(self) -> MappingDomainIter {
+    #[must_use]
+    pub const fn iter(self) -> MappingDomainIter {
         MappingDomainIter {
             next_index: self.start.index(),
             remaining: self.length,
@@ -722,6 +727,10 @@ impl QubitMapping {
     /// without changing the mapping.
     ///
     /// The mapping is unchanged when an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit is already mapped to another physical qubit; the physical qubit is already owned by another logical qubit.
     pub fn insert(
         &mut self,
         logical: QubitId,
@@ -772,6 +781,10 @@ impl QubitMapping {
     ///
     /// If the requested physical qubit belongs to another logical qubit,
     /// the mapping remains unchanged and an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the physical qubit is already owned by another logical qubit.
     pub fn remap(
         &mut self,
         logical: QubitId,
@@ -808,6 +821,10 @@ impl QubitMapping {
     ///
     /// This is the operation normally useful to routing passes that are
     /// constructing a new placement incrementally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_or_replace(
         &mut self,
         logical: QubitId,
@@ -851,6 +868,10 @@ impl QubitMapping {
     ///
     /// This method is therefore useful to routing algorithms without coupling
     /// this IR layer to routing implementation details.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit has no mapping.
     pub fn swap_logical_assignments(
         &mut self,
         first: QubitId,
@@ -881,12 +902,20 @@ impl QubitMapping {
     }
 
     /// Returns the mapping for a logical qubit or an explicit error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit has no mapping.
     pub fn require_physical(&self, logical: QubitId) -> Result<PhysicalQubitId, MappingError> {
         self.physical_for(logical)
             .ok_or(MappingError::LogicalNotMapped { logical })
     }
 
     /// Returns the logical owner of a physical qubit or an explicit error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the physical qubit has no logical owner.
     pub fn require_logical(&self, physical: PhysicalQubitId) -> Result<QubitId, MappingError> {
         self.logical_for(physical)
             .ok_or(MappingError::PhysicalNotMapped { physical })
@@ -921,6 +950,10 @@ impl QubitMapping {
     }
 
     /// Verifies that the mapping is complete for a domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: A requested mapping is incomplete for the supplied domain.
     pub fn require_complete(&self, domain: MappingDomain) -> Result<(), MappingError> {
         match self.completeness(domain) {
             MappingCompleteness::Complete => Ok(()),
@@ -953,6 +986,10 @@ impl QubitMapping {
     /// This method is intentionally provided as a separate operation instead
     /// of changing the meaning of `QubitMapping`, whose canonical direction
     /// remains logical -> physical.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `validate` fails.
     pub fn inverse(&self) -> Result<BTreeMap<PhysicalQubitId, QubitId>, MappingError> {
         self.validate()?;
 
@@ -970,6 +1007,10 @@ impl QubitMapping {
     /// - fuzzing;
     /// - integration testing;
     /// - future representation changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: an internal mapping invariant has been violated.
     pub fn validate(&self) -> Result<(), MappingError> {
         if self.logical_to_physical.len() != self.physical_to_logical.len() {
             return Err(MappingError::InvariantViolation {
@@ -1009,6 +1050,10 @@ impl QubitMapping {
     ///
     /// The operation is fail-fast and never returns a partially constructed
     /// mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `insert` or `validate` fails.
     pub fn from_entries<I>(entries: I) -> Result<Self, MappingError>
     where
         I: IntoIterator<Item = MappingEntry>,
@@ -1028,6 +1073,10 @@ impl QubitMapping {
     ///
     /// This is convenient for routing and lowering code while preserving all
     /// insertion invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `insert` or `validate` fails.
     pub fn from_pairs<I>(pairs: I) -> Result<Self, MappingError>
     where
         I: IntoIterator<Item = (QubitId, PhysicalQubitId)>,
@@ -1065,7 +1114,7 @@ impl<'a> IntoIterator for &'a QubitMapping {
     >;
 
     fn into_iter(self) -> Self::IntoIter {
-        fn make_entry(pair: (&QubitId, &PhysicalQubitId)) -> MappingEntry {
+        const fn make_entry(pair: (&QubitId, &PhysicalQubitId)) -> MappingEntry {
             MappingEntry::new(*pair.0, *pair.1)
         }
 

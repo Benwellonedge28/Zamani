@@ -583,7 +583,6 @@ pub mod angle;
 pub mod array;
 
 /// Classical assignment semantics.
-#[cfg(feature = "full")]
 pub mod assignment;
 
 /// Canonical logical classical-bit identity.
@@ -593,7 +592,6 @@ pub mod bit;
 pub mod boolean;
 
 /// Classical symbolic expression semantics.
-#[cfg(feature = "full")]
 pub mod expression;
 
 /// Declarative external-call semantics.
@@ -679,7 +677,6 @@ pub use float::{ClassicalFloat, ClassicalFloatError};
 // Expressions are intentionally exported from their canonical child module.
 // The exact expression vocabulary belongs to expression.rs.
 
-#[cfg(feature = "full")]
 pub use expression::ClassicalExpression;
 
 // =============================================================================

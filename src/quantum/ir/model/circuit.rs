@@ -290,6 +290,15 @@ pub enum CircuitError {
         num_qubits: usize,
     },
 
+    /// An operation references a classical bit outside the circuit namespace.
+    ClassicalBitOutOfRange {
+        /// Referenced classical bit index.
+        bit: usize,
+
+        /// Number of classical bits declared by the circuit.
+        num_classical_bits: usize,
+    },
+
     /// An operation identity already exists in the circuit.
     DuplicateOperationId {
         /// Duplicated identity.
@@ -379,6 +388,14 @@ impl fmt::Display for CircuitError {
                     "logical qubit {qubit} is outside circuit namespace 0..{num_qubits}"
                 )
             }
+
+            Self::ClassicalBitOutOfRange {
+                bit,
+                num_classical_bits,
+            } => write!(
+                formatter,
+                "classical bit {bit} is outside circuit namespace 0..{num_classical_bits}"
+            ),
 
             Self::DuplicateOperationId { id } => {
                 write!(
@@ -501,6 +518,23 @@ impl CircuitMetadata {
         }
     }
 
+    /// Returns the number of text bytes the metadata stores, for limit
+    /// checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CircuitError::ArithmeticOverflow`] if the sum does not fit in
+    /// `usize`.
+    pub fn byte_size(&self) -> CircuitResult<usize> {
+        [&self.name, &self.source, &self.compiler_version]
+            .into_iter()
+            .flatten()
+            .try_fold(0usize, |total, text| total.checked_add(text.len()))
+            .ok_or(CircuitError::ArithmeticOverflow {
+                calculation: "circuit metadata byte size",
+            })
+    }
+
     /// Returns the optional circuit name.
     #[must_use]
     pub fn name(&self) -> Option<&str> {
@@ -572,24 +606,24 @@ impl CircuitMetadata {
     }
 
     /// Validates metadata-local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: metadata input is invalid.
     pub fn validate(&self) -> CircuitResult<()> {
-        if self.name.as_deref().is_some_and(|value| value.is_empty()) {
+        if self.name.as_deref().is_some_and(str::is_empty) {
             return Err(CircuitError::InvalidMetadata {
                 message: "circuit name cannot be an empty string",
             });
         }
 
-        if self.source.as_deref().is_some_and(|value| value.is_empty()) {
+        if self.source.as_deref().is_some_and(str::is_empty) {
             return Err(CircuitError::InvalidMetadata {
                 message: "source identifier cannot be an empty string",
             });
         }
 
-        if self
-            .compiler_version
-            .as_deref()
-            .is_some_and(|value| value.is_empty())
-        {
+        if self.compiler_version.as_deref().is_some_and(str::is_empty) {
             return Err(CircuitError::InvalidMetadata {
                 message: "compiler version cannot be an empty string",
             });
@@ -637,7 +671,7 @@ pub struct CircuitStatistics {
 /// to the larger program/control-flow IR.
 ///
 /// The circuit contains no physical hardware state and no execution state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuantumCircuit {
     id: CircuitId,
     version: IrVersion,
@@ -673,6 +707,10 @@ impl QuantumCircuit {
     ///
     /// For externally supplied or untrusted counts, prefer
     /// [`Self::try_new_with_limits`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the arguments are invalid.
     pub fn new(id: CircuitId, num_qubits: usize, num_classical_bits: usize) -> CircuitResult<Self> {
         Self::try_new_with_limits(
             id,
@@ -686,6 +724,10 @@ impl QuantumCircuit {
     ///
     /// No allocation proportional to `num_qubits` or
     /// `num_classical_bits` is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: the supplied IR version is not supported by this implementation; or when `validate`, `check_qubits` or `check_classical_bits` fails.
     pub fn try_new_with_limits(
         id: CircuitId,
         num_qubits: usize,
@@ -722,6 +764,10 @@ impl QuantumCircuit {
     /// Creates an empty circuit with an explicitly selected IR version.
     ///
     /// The version must be supported by this implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: the supplied IR version is not supported by this implementation; or when `validate`, `check_qubits` or `check_classical_bits` fails.
     pub fn try_new_versioned(
         id: CircuitId,
         version: IrVersion,
@@ -828,6 +874,10 @@ impl QuantumCircuit {
     ///
     /// The candidate metadata is validated and checked against the explicit
     /// metadata policy before being committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when `validate` or `check_metadata_bytes` fails.
     pub fn set_metadata(&mut self, metadata: CircuitMetadata) -> CircuitResult<()> {
         metadata.validate()?;
 
@@ -843,6 +893,10 @@ impl QuantumCircuit {
     }
 
     /// Updates the circuit name atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the new value is rejected.
     pub fn set_name(&mut self, name: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
@@ -852,6 +906,10 @@ impl QuantumCircuit {
     }
 
     /// Updates the source identifier atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the new value is rejected.
     pub fn set_source(&mut self, source: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
@@ -861,6 +919,10 @@ impl QuantumCircuit {
     }
 
     /// Updates the compiler version atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the new value is rejected.
     pub fn set_compiler_version(&mut self, compiler_version: Option<String>) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
@@ -870,6 +932,10 @@ impl QuantumCircuit {
     }
 
     /// Marks this circuit as fault tolerant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the new value is rejected.
     pub fn set_fault_tolerant(&mut self, value: bool) -> CircuitResult<()> {
         let mut candidate = self.metadata.clone();
 
@@ -882,15 +948,22 @@ impl QuantumCircuit {
     // Operations
     // =========================================================================
 
+    /// Returns the number of operations; the same as
+    /// [`QuantumCircuit::operation_count`].
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.operations.len()
+    }
+
     /// Returns the number of operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the circuit contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -904,8 +977,14 @@ impl QuantumCircuit {
     ///
     /// The iterator does not expose mutable access, preserving circuit
     /// invariants.
-    pub fn operations(&self) -> impl ExactSizeIterator<Item = &Operation> + DoubleEndedIterator {
+    pub fn operations(&self) -> std::slice::Iter<'_, Operation> {
         self.operations.iter()
+    }
+
+    /// Returns the operations as a slice, in program order.
+    #[must_use]
+    pub fn operation_slice(&self) -> &[Operation] {
+        self.operations.as_slice()
     }
 
     /// Returns the first operation, if any.
@@ -925,6 +1004,10 @@ impl QuantumCircuit {
     /// This is the primary circuit mutation API.
     ///
     /// The candidate is fully checked before the sequence is changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when `validate_operation_for_circuit` or `push` fails.
     pub fn append_operation(&mut self, operation: Operation) -> CircuitResult<()> {
         self.validate_operation_for_circuit(&operation)?;
 
@@ -942,6 +1025,10 @@ impl QuantumCircuit {
     ///
     /// The identity is stable for the returned operation and independent of
     /// sequence position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: operation-count arithmetic overflowed.
     pub fn allocate_operation_id(&mut self) -> CircuitResult<OperationId> {
         let value = self.next_operation_id;
 
@@ -957,6 +1044,10 @@ impl QuantumCircuit {
     /// Appends an operation using the circuit-local identity allocator.
     ///
     /// The caller supplies the semantic operation body.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when `allocate_operation_id` or `append_operation` fails.
     pub fn append_with_new_id(
         &mut self,
         body: crate::quantum::ir::operation::OperationBody,
@@ -970,6 +1061,43 @@ impl QuantumCircuit {
         Ok(id)
     }
 
+    /// Appends a gate under a newly allocated identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the gate is invalid, references a
+    /// qubit or classical bit outside the namespace, or exceeds a limit.
+    pub fn append_gate(
+        &mut self,
+        gate: crate::quantum::ir::gate::Gate,
+    ) -> CircuitResult<OperationId> {
+        self.append_with_new_id(crate::quantum::ir::operation::OperationBody::Gate(gate))
+    }
+
+    /// Appends a measurement under a newly allocated identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the measurement is invalid or
+    /// references a qubit or classical bit outside the namespace.
+    pub fn append_measurement(
+        &mut self,
+        measurement: crate::quantum::ir::measurement::Measurement,
+    ) -> CircuitResult<OperationId> {
+        self.append_with_new_id(crate::quantum::ir::operation::OperationBody::Measurement(
+            measurement,
+        ))
+    }
+
+    /// Appends a reset of one qubit under a newly allocated identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] when the qubit is outside the namespace.
+    pub fn append_reset(&mut self, qubit: QubitId) -> CircuitResult<OperationId> {
+        self.append_with_new_id(crate::quantum::ir::operation::OperationBody::Reset { qubit })
+    }
+
     // =========================================================================
     // Validation
     // =========================================================================
@@ -977,6 +1105,10 @@ impl QuantumCircuit {
     /// Validates the complete circuit-local invariant set.
     ///
     /// This validation is deterministic and side-effect free.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: the supplied IR version is not supported by this implementation; an operation identity already exists in the circuit; or when `validate`, `check_qubits`, `check_classical_bits` or `check_operations` fails.
     pub fn validate(&self) -> CircuitResult<()> {
         if !self.version.is_supported_by_current() {
             return Err(CircuitError::UnsupportedVersion {
@@ -998,7 +1130,7 @@ impl QuantumCircuit {
 
         let mut operation_ids = BTreeSet::new();
 
-        for operation in self.operations.iter() {
+        for operation in &self.operations {
             if !operation_ids.insert(operation.id()) {
                 return Err(CircuitError::DuplicateOperationId { id: operation.id() });
             }
@@ -1024,11 +1156,7 @@ impl QuantumCircuit {
 
         self.validate_operation_for_namespace(operation)?;
 
-        if self
-            .operations
-            .iter()
-            .any(|existing| existing.id() == operation.id())
-        {
+        if self.operations.contains(operation.id()) {
             return Err(CircuitError::DuplicateOperationId { id: operation.id() });
         }
 
@@ -1042,6 +1170,15 @@ impl QuantumCircuit {
                 return Err(CircuitError::QubitOutOfRange {
                     qubit,
                     num_qubits: self.num_qubits,
+                });
+            }
+        }
+
+        for &bit in operation.classical_bits() {
+            if bit >= self.num_classical_bits {
+                return Err(CircuitError::ClassicalBitOutOfRange {
+                    bit,
+                    num_classical_bits: self.num_classical_bits,
                 });
             }
         }
@@ -1073,7 +1210,7 @@ impl QuantumCircuit {
     ///
     /// `QuantumIrLimits` owns the actual metadata policy. This helper keeps
     /// the translation boundary in one place.
-    fn check_metadata_bytes(&self, bytes: usize) -> CircuitResult<()> {
+    const fn check_metadata_bytes(&self, bytes: usize) -> CircuitResult<()> {
         match self.limits.check_metadata_bytes(bytes) {
             Ok(()) => Ok(()),
 
@@ -1098,10 +1235,14 @@ impl QuantumCircuit {
     /// Computes deterministic circuit statistics.
     ///
     /// The calculation is read-only and does not alter the circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: arithmetic overflow occurred while calculating circuit statistics.
     pub fn statistics(&self) -> CircuitResult<CircuitStatistics> {
         let mut referenced = BTreeSet::new();
 
-        for operation in self.operations.iter() {
+        for operation in &self.operations {
             for qubit in operation.qubits() {
                 referenced.insert(qubit);
             }
@@ -1130,10 +1271,14 @@ impl QuantumCircuit {
     /// Returns the set of logical qubits referenced by the circuit.
     ///
     /// The returned set is deterministic and sorted by `QubitId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: A logical qubit referenced by an operation is outside this circuit's logical namespace.
     pub fn referenced_qubits(&self) -> CircuitResult<BTreeSet<QubitId>> {
         let mut result = BTreeSet::new();
 
-        for operation in self.operations.iter() {
+        for operation in &self.operations {
             for qubit in operation.qubits() {
                 if !self.contains_qubit(qubit) {
                     return Err(CircuitError::QubitOutOfRange {
@@ -1158,6 +1303,10 @@ impl QuantumCircuit {
     /// Existing operations remain unchanged.
     ///
     /// This operation never allocates one object per new qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: arithmetic overflow occurred while calculating circuit statistics; or when `check_qubits` fails.
     pub fn extend_qubits(&mut self, additional: usize) -> CircuitResult<()> {
         let new_count =
             self.num_qubits
@@ -1178,6 +1327,10 @@ impl QuantumCircuit {
     /// Expands the classical-bit namespace.
     ///
     /// Existing operations remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: arithmetic overflow occurred while calculating circuit statistics; or when `check_classical_bits` fails.
     pub fn extend_classical_bits(&mut self, additional: usize) -> CircuitResult<()> {
         let new_count = self.num_classical_bits.checked_add(additional).ok_or(
             CircuitError::ArithmeticOverflow {
@@ -1203,10 +1356,18 @@ impl QuantumCircuit {
     /// The replacement must preserve all circuit-local invariants.
     ///
     /// This method deliberately does not expose a mutable operation reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CircuitError`] in these cases: an operation sequence index is invalid; an operation identity already exists in the circuit; A circuit-wide invariant failed; or when `operation`, `validate_operation_for_namespace` or `validate` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn replace_operation(&mut self, index: usize, replacement: Operation) -> CircuitResult<()> {
         let existing = self
             .operation(index)
-            .ok_or(CircuitError::OperationOutOfRange {
+            .ok_or_else(|| CircuitError::OperationOutOfRange {
                 index,
                 len: self.operation_count(),
             })?;

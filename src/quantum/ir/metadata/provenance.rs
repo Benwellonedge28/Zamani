@@ -354,6 +354,10 @@ impl ProvenanceDigest {
     /// Parses a hexadecimal digest.
     ///
     /// Both uppercase and lowercase hexadecimal characters are accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A digest has an invalid textual or binary length; A lineage relationship violates a provenance invariant; or when `hex_value` fails.
     pub fn from_hex(value: &str) -> Result<Self, ProvenanceError> {
         if value.len() != DIGEST_BYTES * 2 {
             return Err(ProvenanceError::InvalidDigestLength {
@@ -423,7 +427,7 @@ impl fmt::Display for ProvenanceDigest {
     }
 }
 
-fn hex_digit(value: u8) -> char {
+const fn hex_digit(value: u8) -> char {
     match value & 0x0f {
         0 => '0',
         1 => '1',
@@ -444,7 +448,7 @@ fn hex_digit(value: u8) -> char {
     }
 }
 
-fn hex_value(value: u8) -> Option<u8> {
+const fn hex_value(value: u8) -> Option<u8> {
     match value {
         b'0'..=b'9' => Some(value - b'0'),
         b'a'..=b'f' => Some(value - b'a' + 10),
@@ -598,6 +602,10 @@ pub struct ArtifactReference {
 
 impl ArtifactReference {
     /// Creates an artifact reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn new(kind: ArtifactKind, name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
@@ -611,6 +619,10 @@ impl ArtifactReference {
     }
 
     /// Creates an artifact reference with content identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the value is rejected.
     pub fn with_content(
         kind: ArtifactKind,
         name: impl Into<String>,
@@ -640,7 +652,7 @@ impl ArtifactReference {
     }
 
     /// Attaches content identity.
-    pub fn set_content(&mut self, content: ContentReference) {
+    pub const fn set_content(&mut self, content: ContentReference) {
         self.content = Some(content);
     }
 }
@@ -662,6 +674,10 @@ pub struct SourceReference {
 
 impl SourceReference {
     /// Creates a source reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
@@ -679,12 +695,16 @@ impl SourceReference {
 
     /// Sets source content identity.
     #[must_use]
-    pub fn with_content(mut self, content: ContentReference) -> Self {
+    pub const fn with_content(mut self, content: ContentReference) -> Self {
         self.content = Some(content);
         self
     }
 
     /// Sets source language.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_language(&mut self, language: impl Into<String>) -> Result<(), ProvenanceError> {
         let language = language.into();
         validate_non_empty("source.language", &language)?;
@@ -693,6 +713,10 @@ impl SourceReference {
     }
 
     /// Sets source-language version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_language_version(
         &mut self,
         version: impl Into<String>,
@@ -704,6 +728,10 @@ impl SourceReference {
     }
 
     /// Sets source revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_revision(&mut self, revision: impl Into<String>) -> Result<(), ProvenanceError> {
         let revision = revision.into();
         validate_non_empty("source.revision", &revision)?;
@@ -712,6 +740,10 @@ impl SourceReference {
     }
 
     /// Sets source location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_location(&mut self, location: impl Into<String>) -> Result<(), ProvenanceError> {
         let location = location.into();
         validate_non_empty("source.location", &location)?;
@@ -771,6 +803,10 @@ pub struct CompilerIdentity {
 
 impl CompilerIdentity {
     /// Creates a compiler identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn new(
         name: impl Into<String>,
         version: impl Into<String>,
@@ -790,6 +826,10 @@ impl CompilerIdentity {
     }
 
     /// Sets build identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_build(&mut self, build: impl Into<String>) -> Result<(), ProvenanceError> {
         let build = build.into();
         validate_non_empty("compiler.build", &build)?;
@@ -798,6 +838,10 @@ impl CompilerIdentity {
     }
 
     /// Sets compiler source revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_source_revision(
         &mut self,
         revision: impl Into<String>,
@@ -899,6 +943,10 @@ pub struct TransformationRecord {
 
 impl TransformationRecord {
     /// Creates a transformation record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn new(
         sequence: u64,
         kind: TransformationKind,
@@ -922,6 +970,10 @@ impl TransformationRecord {
     }
 
     /// Sets transformation version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_version(&mut self, version: impl Into<String>) -> Result<(), ProvenanceError> {
         let version = version.into();
         validate_non_empty("transformation.version", &version)?;
@@ -938,28 +990,28 @@ impl TransformationRecord {
 
     /// Records the input content.
     #[must_use]
-    pub fn with_input(mut self, input: ContentReference) -> Self {
+    pub const fn with_input(mut self, input: ContentReference) -> Self {
         self.input = Some(input);
         self
     }
 
     /// Records the output content.
     #[must_use]
-    pub fn with_output(mut self, output: ContentReference) -> Self {
+    pub const fn with_output(mut self, output: ContentReference) -> Self {
         self.output = Some(output);
         self
     }
 
     /// Associates an operation.
     #[must_use]
-    pub fn with_operation(mut self, operation: OperationId) -> Self {
+    pub const fn with_operation(mut self, operation: OperationId) -> Self {
         self.parent_operation = Some(operation);
         self
     }
 
     /// Records a deterministic seed.
     #[must_use]
-    pub fn with_deterministic_seed(mut self, seed: u64) -> Self {
+    pub const fn with_deterministic_seed(mut self, seed: u64) -> Self {
         self.deterministic_seed = Some(seed);
         self
     }
@@ -1071,6 +1123,10 @@ pub struct TargetReference {
 
 impl TargetReference {
     /// Creates a target reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn new(name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = name.into();
 
@@ -1084,6 +1140,10 @@ impl TargetReference {
     }
 
     /// Sets target version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_version(&mut self, version: impl Into<String>) -> Result<(), ProvenanceError> {
         let version = version.into();
         validate_non_empty("target.version", &version)?;
@@ -1093,7 +1153,7 @@ impl TargetReference {
 
     /// Associates target descriptor content.
     #[must_use]
-    pub fn with_descriptor(mut self, descriptor: ContentReference) -> Self {
+    pub const fn with_descriptor(mut self, descriptor: ContentReference) -> Self {
         self.descriptor = Some(descriptor);
         self
     }
@@ -1143,6 +1203,10 @@ impl CalibrationReference {
     }
 
     /// Sets a human-readable name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ProvenanceError> {
         let name = name.into();
         validate_non_empty("calibration.name", &name)?;
@@ -1152,7 +1216,7 @@ impl CalibrationReference {
 
     /// Associates calibration content identity.
     #[must_use]
-    pub fn with_content(mut self, content: ContentReference) -> Self {
+    pub const fn with_content(mut self, content: ContentReference) -> Self {
         self.content = Some(content);
         self
     }
@@ -1202,6 +1266,10 @@ impl ExecutionReference {
     }
 
     /// Sets an external job ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn set_job_id(&mut self, job_id: impl Into<String>) -> Result<(), ProvenanceError> {
         let job_id = job_id.into();
         validate_non_empty("execution.job_id", &job_id)?;
@@ -1211,14 +1279,14 @@ impl ExecutionReference {
 
     /// Sets execution attempt.
     #[must_use]
-    pub fn with_attempt(mut self, attempt: u64) -> Self {
+    pub const fn with_attempt(mut self, attempt: u64) -> Self {
         self.attempt = Some(attempt);
         self
     }
 
     /// Associates execution-result content.
     #[must_use]
-    pub fn with_result(mut self, result: ContentReference) -> Self {
+    pub const fn with_result(mut self, result: ContentReference) -> Self {
         self.result = Some(result);
         self
     }
@@ -1263,6 +1331,10 @@ pub struct ProvenanceTimestamp {
 
 impl ProvenanceTimestamp {
     /// Creates a timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A timestamp contains an invalid nanosecond component.
     pub const fn new(
         seconds_since_unix_epoch: u64,
         nanoseconds: u32,
@@ -1283,6 +1355,10 @@ impl ProvenanceTimestamp {
     /// Captures current system time.
     ///
     /// This must only be used for observational provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A lineage relationship violates a provenance invariant; or when `duration_since` fails.
     pub fn now() -> Result<Self, ProvenanceError> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1339,6 +1415,10 @@ impl ProvenanceMetadata {
     }
 
     /// Inserts or replaces metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_non_empty` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1502,14 +1582,14 @@ impl Provenance {
 
     /// Sets input artifact.
     #[must_use]
-    pub fn with_input_artifact(mut self, artifact: ContentReference) -> Self {
+    pub const fn with_input_artifact(mut self, artifact: ContentReference) -> Self {
         self.input_artifact = Some(artifact);
         self
     }
 
     /// Sets output artifact.
     #[must_use]
-    pub fn with_output_artifact(mut self, artifact: ContentReference) -> Self {
+    pub const fn with_output_artifact(mut self, artifact: ContentReference) -> Self {
         self.output_artifact = Some(artifact);
         self
     }
@@ -1523,7 +1603,7 @@ impl Provenance {
 
     /// Sets deterministic seed.
     #[must_use]
-    pub fn with_deterministic_seed(mut self, seed: u64) -> Self {
+    pub const fn with_deterministic_seed(mut self, seed: u64) -> Self {
         self.deterministic_seed = Some(seed);
         self
     }
@@ -1532,7 +1612,7 @@ impl Provenance {
     ///
     /// This makes provenance observational.
     #[must_use]
-    pub fn with_created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+    pub const fn with_created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
         self.created_at = Some(timestamp);
         self
     }
@@ -1541,7 +1621,7 @@ impl Provenance {
     ///
     /// This makes provenance observational.
     #[must_use]
-    pub fn with_completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+    pub const fn with_completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
         self.completed_at = Some(timestamp);
         self
     }
@@ -1558,6 +1638,10 @@ impl Provenance {
     /// Adds a transformation.
     ///
     /// Sequence numbers must be strictly increasing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A lineage relationship violates a provenance invariant.
     pub fn add_transformation(
         &mut self,
         record: TransformationRecord,
@@ -1586,8 +1670,10 @@ impl Provenance {
         if !self.calibrations.contains(&calibration) {
             self.calibrations.push(calibration);
 
-            self.calibrations
-                .sort_by_key(|entry| (entry.id(), entry.name().unwrap_or("")));
+            self.calibrations.sort_by(|left, right| {
+                (left.id(), left.name().unwrap_or(""))
+                    .cmp(&(right.id(), right.name().unwrap_or("")))
+            });
         }
     }
 
@@ -1595,10 +1681,14 @@ impl Provenance {
     ///
     /// Each logical qubit may have at most one mapping and each physical qubit
     /// may have at most one logical mapping within one provenance snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A lineage relationship violates a provenance invariant.
     pub fn add_mapping(&mut self, mapping: QubitMappingRecord) -> Result<(), ProvenanceError> {
         match self
             .mappings
-            .binary_search_by_key(&mapping.logical(), |entry| entry.logical())
+            .binary_search_by_key(&mapping.logical(), QubitMappingRecord::logical)
         {
             Ok(index) => {
                 let existing = self.mappings[index];
@@ -1648,6 +1738,10 @@ impl Provenance {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1757,6 +1851,10 @@ impl Provenance {
     }
 
     /// Validates the complete provenance object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A schema version is newer than this implementation understands; A lineage relationship violates a provenance invariant; A required field is empty; or when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
         if self.schema_version > PROVENANCE_SCHEMA_VERSION {
             return Err(ProvenanceError::UnsupportedSchemaVersion {
@@ -1859,19 +1957,19 @@ impl Provenance {
 
     /// Returns the number of recorded transformations.
     #[must_use]
-    pub fn transformation_count(&self) -> usize {
+    pub const fn transformation_count(&self) -> usize {
         self.transformations.len()
     }
 
     /// Returns the number of mapped logical qubits.
     #[must_use]
-    pub fn mapping_count(&self) -> usize {
+    pub const fn mapping_count(&self) -> usize {
         self.mappings.len()
     }
 
     /// Returns the number of associated operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
@@ -1885,7 +1983,7 @@ impl Provenance {
     #[must_use]
     pub fn physical_for_logical(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.mappings
-            .binary_search_by_key(&logical, |entry| entry.logical())
+            .binary_search_by_key(&logical, QubitMappingRecord::logical)
             .ok()
             .map(|index| self.mappings[index].physical())
     }
@@ -1938,14 +2036,14 @@ impl ProvenanceBuilder {
 
     /// Sets input artifact.
     #[must_use]
-    pub fn input_artifact(mut self, artifact: ContentReference) -> Self {
+    pub const fn input_artifact(mut self, artifact: ContentReference) -> Self {
         self.provenance.input_artifact = Some(artifact);
         self
     }
 
     /// Sets output artifact.
     #[must_use]
-    pub fn output_artifact(mut self, artifact: ContentReference) -> Self {
+    pub const fn output_artifact(mut self, artifact: ContentReference) -> Self {
         self.provenance.output_artifact = Some(artifact);
         self
     }
@@ -1958,6 +2056,10 @@ impl ProvenanceBuilder {
     }
 
     /// Adds transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `add_transformation` fails.
     pub fn transformation(
         mut self,
         transformation: TransformationRecord,
@@ -1976,6 +2078,10 @@ impl ProvenanceBuilder {
     }
 
     /// Adds mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `add_mapping` fails.
     pub fn mapping(mut self, mapping: QubitMappingRecord) -> Result<Self, ProvenanceError> {
         self.provenance.add_mapping(mapping)?;
 
@@ -1992,13 +2098,17 @@ impl ProvenanceBuilder {
 
     /// Adds deterministic seed.
     #[must_use]
-    pub fn deterministic_seed(mut self, seed: u64) -> Self {
+    pub const fn deterministic_seed(mut self, seed: u64) -> Self {
         self.provenance.deterministic_seed = Some(seed);
 
         self
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `add_metadata` fails.
     pub fn metadata(
         mut self,
         key: impl Into<String>,
@@ -2011,7 +2121,7 @@ impl ProvenanceBuilder {
 
     /// Adds creation timestamp.
     #[must_use]
-    pub fn created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+    pub const fn created_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
         self.provenance.created_at = Some(timestamp);
 
         self
@@ -2019,7 +2129,7 @@ impl ProvenanceBuilder {
 
     /// Adds completion timestamp.
     #[must_use]
-    pub fn completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
+    pub const fn completed_at(mut self, timestamp: ProvenanceTimestamp) -> Self {
         self.provenance.completed_at = Some(timestamp);
 
         self
@@ -2034,6 +2144,10 @@ impl ProvenanceBuilder {
     }
 
     /// Builds and validates provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn build(self) -> Result<Provenance, ProvenanceError> {
         self.provenance.validate()?;
         Ok(self.provenance)
@@ -2044,7 +2158,7 @@ impl ProvenanceBuilder {
 // Validation helpers
 // =============================================================================
 
-fn validate_non_empty(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
+const fn validate_non_empty(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.is_empty() {
         return Err(ProvenanceError::EmptyField { field });
     }
@@ -2056,7 +2170,11 @@ fn validate_non_empty(field: &'static str, value: &str) -> Result<(), Provenance
 ///
 /// This helper exists for integration with the IR limits subsystem. It does
 /// not establish an architectural limit.
-pub fn validate_field_size(
+///
+/// # Errors
+///
+/// Returns a [`ProvenanceError`] in these cases: A field exceeds a caller-selected policy limit.
+pub const fn validate_field_size(
     field: &'static str,
     value: &str,
     maximum_bytes: usize,
@@ -2087,6 +2205,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn digest_round_trip() {
         let mut bytes = [0u8; DIGEST_BYTES];
 

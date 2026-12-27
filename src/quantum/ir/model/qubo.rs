@@ -320,6 +320,10 @@ impl QuboInteraction {
     /// Creates a canonical interaction from two distinct variables.
     ///
     /// The arguments may be supplied in either order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] in these cases: A variable was paired with itself.
     pub fn new(first: QuboVariableId, second: QuboVariableId) -> Result<Self, QuboError> {
         if first == second {
             return Err(QuboError::SelfInteraction { variable: first });
@@ -380,6 +384,10 @@ pub enum QuboTerm {
 
 impl QuboTerm {
     /// Creates a linear term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `validate_finite` fails.
     pub fn linear(variable: QuboVariableId, coefficient: f64) -> Result<Self, QuboError> {
         validate_finite(coefficient, "linear coefficient")?;
 
@@ -392,6 +400,10 @@ impl QuboTerm {
     /// Creates a quadratic term.
     ///
     /// The variable order is canonicalized automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `validate_finite` fails.
     pub fn quadratic(
         first: QuboVariableId,
         second: QuboVariableId,
@@ -407,7 +419,7 @@ impl QuboTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> f64 {
+    pub const fn coefficient(&self) -> f64 {
         match self {
             Self::Linear { coefficient, .. } | Self::Quadratic { coefficient, .. } => *coefficient,
         }
@@ -481,7 +493,11 @@ pub struct QuboProblem {
 
 impl QuboProblem {
     /// Creates an empty QUBO containing `variable_count` variables.
-    pub fn new(variable_count: u64) -> Result<Self, QuboError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when the arguments are invalid.
+    pub const fn new(variable_count: u64) -> Result<Self, QuboError> {
         Ok(Self {
             variable_count,
             offset: 0.0,
@@ -506,13 +522,13 @@ impl QuboProblem {
 
     /// Returns the sparse linear coefficients.
     #[must_use]
-    pub fn linear_terms(&self) -> &BTreeMap<QuboVariableId, f64> {
+    pub const fn linear_terms(&self) -> &BTreeMap<QuboVariableId, f64> {
         &self.linear
     }
 
     /// Returns the sparse quadratic coefficients.
     #[must_use]
-    pub fn quadratic_terms(&self) -> &BTreeMap<QuboInteraction, f64> {
+    pub const fn quadratic_terms(&self) -> &BTreeMap<QuboInteraction, f64> {
         &self.quadratic
     }
 
@@ -524,11 +540,15 @@ impl QuboProblem {
 
     /// Returns deterministic metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Sets the constant offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `validate_finite` fails.
     pub fn set_offset(&mut self, offset: f64) -> Result<(), QuboError> {
         validate_finite(offset, "QUBO offset")?;
         self.offset = offset;
@@ -536,6 +556,10 @@ impl QuboProblem {
     }
 
     /// Builder-style offset setter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `set_offset` fails.
     pub fn with_offset(mut self, offset: f64) -> Result<Self, QuboError> {
         self.set_offset(offset)?;
         Ok(self)
@@ -547,6 +571,7 @@ impl QuboProblem {
     }
 
     /// Builder-style problem identifier setter.
+    #[must_use]
     pub fn with_problem_id(mut self, problem_id: impl Into<String>) -> Self {
         self.set_problem_id(problem_id);
         self
@@ -555,6 +580,10 @@ impl QuboProblem {
     /// Adds or accumulates a linear coefficient.
     ///
     /// If the resulting coefficient is zero, the canonical term is removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `validate_variable` or `validate_finite` fails.
     pub fn add_linear(
         &mut self,
         variable: QuboVariableId,
@@ -583,6 +612,10 @@ impl QuboProblem {
     ///
     /// `(i,j)` and `(j,i)` are automatically canonicalized to the same
     /// interaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when `validate_variable` or `validate_finite` fails.
     pub fn add_quadratic(
         &mut self,
         first: QuboVariableId,
@@ -612,6 +645,14 @@ impl QuboProblem {
     }
 
     /// Adds a generic canonical term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when the item cannot be added, for example because it is already present.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn add_term(&mut self, term: QuboTerm) -> Result<(), QuboError> {
         match term {
             QuboTerm::Linear {
@@ -633,7 +674,10 @@ impl QuboProblem {
     }
 
     /// Returns the coefficient of a quadratic interaction.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboError`] when the input violates this function's preconditions.
     pub fn quadratic_coefficient(
         &self,
         first: QuboVariableId,
@@ -649,6 +693,10 @@ impl QuboProblem {
     ///
     /// This API is useful for very large sparse QUBOs because it does not
     /// require allocating a dense vector of the entire variable space.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboEvaluationError`] in these cases: the QUBO itself is invalid; the same variable was assigned more than once; objective evaluation produced a non-finite value; or when `validate_variable` fails.
     pub fn evaluate_sparse<I>(&self, assignment: I) -> Result<f64, QuboEvaluationError>
     where
         I: IntoIterator<Item = (QuboVariableId, bool)>,
@@ -699,6 +747,10 @@ impl QuboProblem {
     /// ```
     ///
     /// No `usize`-based semantic dimension is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboEvaluationError`] in these cases: dense assignment contains more entries than the QUBO; the dense iterator exceeded the semantic ID range; dense assignment contains too few entries.
     pub fn evaluate_dense<I>(&self, assignment: I) -> Result<f64, QuboEvaluationError>
     where
         I: IntoIterator<Item = bool>,
@@ -750,6 +802,10 @@ impl QuboProblem {
     /// Returns the variables which occur in the objective.
     ///
     /// The result is deterministic.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn used_variables(&self) -> impl Iterator<Item = QuboVariableId> + '_ {
         let mut variables = BTreeMap::<QuboVariableId, ()>::new();
 
@@ -774,10 +830,14 @@ impl QuboProblem {
     /// Returns the largest variable ID referenced by the objective.
     #[must_use]
     pub fn max_used_variable(&self) -> Option<QuboVariableId> {
-        self.used_variables().next_back()
+        self.used_variables().max()
     }
 
     /// Validates the complete canonical representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), QuboValidationErrors> {
         let mut errors = QuboValidationErrors::new();
 
@@ -880,6 +940,10 @@ impl QuboProblem {
     /// ```
     ///
     /// under `x_i = (s_i + 1) / 2`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboConversionError`] in these cases: input QUBO is invalid; conversion produced an invalid coefficient; or when `validate`, `add_finite`, `add_finite_interaction` or `validate_finite` fails.
     pub fn to_ising(&self) -> Result<IsingModel, QuboConversionError> {
         self.validate().map_err(QuboConversionError::InvalidQubo)?;
 
@@ -899,7 +963,7 @@ impl QuboProblem {
         for (interaction, coefficient) in &self.quadratic {
             let quarter = *coefficient / 4.0;
 
-            add_finite(
+            add_finite_interaction(
                 &mut quadratic,
                 *interaction,
                 quarter,
@@ -938,6 +1002,10 @@ impl QuboProblem {
     /// Creates a canonical QUBO from a collection of terms.
     ///
     /// Duplicate linear or quadratic terms are accumulated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboValidationErrors`] when the input is invalid.
     pub fn from_terms<I>(variable_count: u64, terms: I) -> Result<Self, QuboValidationErrors>
     where
         I: IntoIterator<Item = QuboTerm>,
@@ -962,7 +1030,7 @@ impl QuboProblem {
         }
     }
 
-    fn validate_variable(&self, variable: QuboVariableId) -> Result<(), QuboError> {
+    const fn validate_variable(&self, variable: QuboVariableId) -> Result<(), QuboError> {
         if variable.value() >= self.variable_count {
             return Err(QuboError::VariableOutOfRange {
                 variable,
@@ -1029,19 +1097,23 @@ impl IsingModel {
 
     /// Returns the sparse linear fields.
     #[must_use]
-    pub fn linear_terms(&self) -> &BTreeMap<QuboVariableId, f64> {
+    pub const fn linear_terms(&self) -> &BTreeMap<QuboVariableId, f64> {
         &self.linear
     }
 
     /// Returns the sparse quadratic couplings.
     #[must_use]
-    pub fn quadratic_terms(&self) -> &BTreeMap<QuboInteraction, f64> {
+    pub const fn quadratic_terms(&self) -> &BTreeMap<QuboInteraction, f64> {
         &self.quadratic
     }
 
     /// Evaluates a sparse spin assignment.
     ///
     /// Variables absent from the assignment are interpreted as `+1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IsingEvaluationError`] in these cases: variable is outside the declared domain; spin value is neither -1 nor +1; variable assigned more than once; evaluation produced a non-finite value.
     pub fn evaluate_sparse<I>(&self, assignment: I) -> Result<f64, IsingEvaluationError>
     where
         I: IntoIterator<Item = (QuboVariableId, i8)>,
@@ -1069,7 +1141,7 @@ impl IsingModel {
 
         for (variable, coefficient) in &self.linear {
             let value = values.get(variable).copied().unwrap_or(1);
-            energy += *coefficient * f64::from(value);
+            energy = (*coefficient).mul_add(f64::from(value), energy);
         }
 
         for (interaction, coefficient) in &self.quadratic {
@@ -1077,7 +1149,7 @@ impl IsingModel {
 
             let second = values.get(&interaction.second).copied().unwrap_or(1);
 
-            energy += *coefficient * f64::from(first * second);
+            energy = (*coefficient).mul_add(f64::from(first * second), energy);
         }
 
         if !energy.is_finite() {
@@ -1088,6 +1160,10 @@ impl IsingModel {
     }
 
     /// Validates the complete Ising representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuboValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), QuboValidationErrors> {
         let mut errors = QuboValidationErrors::new();
 
@@ -1303,13 +1379,13 @@ impl QuboValidationErrors {
 
     /// Returns whether there are no errors.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 
     /// Returns the number of errors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.errors.len()
     }
 
@@ -1498,7 +1574,7 @@ impl Error for IsingEvaluationError {}
 // Numeric helpers
 // =============================================================================
 
-fn validate_finite(value: f64, field: &'static str) -> Result<(), QuboError> {
+const fn validate_finite(value: f64, field: &'static str) -> Result<(), QuboError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1555,6 +1631,10 @@ fn add_finite_interaction(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

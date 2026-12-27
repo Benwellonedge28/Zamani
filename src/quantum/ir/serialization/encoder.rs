@@ -273,7 +273,11 @@ impl EncodeLimits {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> Result<(), SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: the supplied decode policy is invalid.
+    pub const fn validate(self) -> Result<(), SerializationError> {
         if let Some(value) = self.max_payload_bytes {
             if value == 0 {
                 return Err(SerializationError::InvalidDecodeLimits {
@@ -352,7 +356,7 @@ impl Encoder {
     ///
     /// This is the canonical constructor used by trusted serialization paths.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             bytes: Vec::new(),
             limits: EncodeLimits::unlimited(),
@@ -360,6 +364,10 @@ impl Encoder {
     }
 
     /// Creates an encoder using an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `validate` fails.
     pub fn with_limits(limits: EncodeLimits) -> Result<Self, SerializationError> {
         limits.validate()?;
 
@@ -374,11 +382,19 @@ impl Encoder {
     /// The hint is not a semantic limit and does not affect the wire format.
     ///
     /// Allocation is still performed through fallible reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when the value is rejected.
     pub fn with_capacity(capacity: usize) -> Result<Self, SerializationError> {
         Self::with_capacity_and_limits(capacity, EncodeLimits::unlimited())
     }
 
     /// Creates an encoder with an allocation hint and explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow; opaque payload is too large; A user-defined codec rejected data; or when `validate` or `try_reserve_exact` fails.
     pub fn with_capacity_and_limits(
         capacity: usize,
         limits: EncodeLimits,
@@ -417,13 +433,13 @@ impl Encoder {
 
     /// Returns the currently encoded payload length.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the payload is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -517,6 +533,10 @@ impl Encoder {
     // =========================================================================
 
     /// Writes one byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_u8(&mut self, value: u8) -> Result<(), SerializationError> {
         self.write_raw(&[value], "u8")
     }
@@ -526,41 +546,77 @@ impl Encoder {
     /// `false` = `0`
     ///
     /// `true` = `1`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_bool(&mut self, value: bool) -> Result<(), SerializationError> {
-        self.write_u8(if value { 1 } else { 0 })
+        self.write_u8(u8::from(value))
     }
 
     /// Writes a little-endian unsigned 16-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_u16(&mut self, value: u16) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "u16")
     }
 
     /// Writes a little-endian unsigned 32-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_u32(&mut self, value: u32) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "u32")
     }
 
     /// Writes a little-endian unsigned 64-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_u64(&mut self, value: u64) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "u64")
     }
 
     /// Writes a little-endian signed 8-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i8(&mut self, value: i8) -> Result<(), SerializationError> {
         self.write_u8(value as u8)
     }
 
     /// Writes a little-endian signed 16-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_i16(&mut self, value: i16) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "i16")
     }
 
     /// Writes a little-endian signed 32-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_i32(&mut self, value: i32) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "i32")
     }
 
     /// Writes a little-endian signed 64-bit integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_i64(&mut self, value: i64) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "i64")
     }
@@ -569,6 +625,10 @@ impl Encoder {
     ///
     /// This is useful for the canonical IR value system, which uses `i128`
     /// semantic integers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_i128(&mut self, value: i128) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "i128")
     }
@@ -577,6 +637,10 @@ impl Encoder {
     ///
     /// This is useful for the canonical IR value system, which uses `u128`
     /// semantic integers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_u128(&mut self, value: u128) -> Result<(), SerializationError> {
         self.write_raw(&value.to_le_bytes(), "u128")
     }
@@ -589,6 +653,10 @@ impl Encoder {
     ///
     /// Non-finite values are rejected because the canonical Zamani semantic
     /// value layer uses finite floating-point values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: generic invalid IR object.
     pub fn write_f32(&mut self, value: f32) -> Result<(), SerializationError> {
         if !value.is_finite() {
             return Err(SerializationError::InvalidObject {
@@ -606,6 +674,10 @@ impl Encoder {
     /// Rejecting NaN is important because otherwise multiple NaN bit patterns
     /// could represent semantically equivalent "not-a-number" values while
     /// producing different canonical byte sequences.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: generic invalid IR object.
     pub fn write_f64(&mut self, value: f64) -> Result<(), SerializationError> {
         if !value.is_finite() {
             return Err(SerializationError::InvalidObject {
@@ -624,6 +696,10 @@ impl Encoder {
     ///
     /// `usize` is never emitted directly because its width is platform
     /// dependent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow.
     pub fn write_usize(&mut self, value: usize) -> Result<(), SerializationError> {
         let value = u64::try_from(value).map_err(|_| SerializationError::LengthOverflow {
             context: "usize",
@@ -634,6 +710,10 @@ impl Encoder {
     }
 
     /// Writes a platform `isize` as a stable wire-format `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow.
     pub fn write_isize(&mut self, value: isize) -> Result<(), SerializationError> {
         let value = i64::try_from(value).map_err(|_| SerializationError::LengthOverflow {
             context: "isize",
@@ -648,6 +728,10 @@ impl Encoder {
     // =========================================================================
 
     /// Writes a canonical collection length as `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow; or when `check_collection_length` fails.
     pub fn write_length(
         &mut self,
         length: usize,
@@ -664,6 +748,10 @@ impl Encoder {
     }
 
     /// Writes a caller-supplied `u64` collection length after policy checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `check_collection_length` fails.
     pub fn write_collection_length(
         &mut self,
         length: u64,
@@ -675,7 +763,11 @@ impl Encoder {
     }
 
     /// Checks a collection length against the active encoding policy.
-    pub fn check_collection_length(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: collection count exceeds the active policy.
+    pub const fn check_collection_length(
         &self,
         length: u64,
         context: &'static str,
@@ -694,6 +786,10 @@ impl Encoder {
     }
 
     /// Checks a byte/string field length against the active policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow; field length exceeds the active policy.
     pub fn check_field_length(
         &self,
         length: usize,
@@ -729,6 +825,10 @@ impl Encoder {
     /// u64 byte_length
     /// [byte_length bytes]
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `check_field_length` or `write_u64` fails.
     pub fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), SerializationError> {
         let length = self.check_field_length(bytes.len(), "byte field")?;
 
@@ -740,6 +840,10 @@ impl Encoder {
     ///
     /// Rust `str` is already guaranteed to contain valid UTF-8, so no
     /// additional encoding transformation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_string(&mut self, value: &str) -> Result<(), SerializationError> {
         self.write_bytes(value.as_bytes())
     }
@@ -755,6 +859,10 @@ impl Encoder {
     /// `quantum::ir::qubit::QubitId`
     ///
     /// It is encoded as its stable numeric index in `u64` wire form.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_qubit_id(&mut self, qubit: QubitId) -> Result<(), SerializationError> {
         self.write_usize(qubit.index())
     }
@@ -766,6 +874,10 @@ impl Encoder {
     /// `quantum::ir::qubit::PhysicalQubitId`
     ///
     /// It is encoded as its stable numeric index in `u64` wire form.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_physical_qubit_id(
         &mut self,
         qubit: PhysicalQubitId,
@@ -781,6 +893,10 @@ impl Encoder {
     ///
     /// The serialization framing version is owned by the parent serialization
     /// layer and MUST NOT be emitted here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `write_u16` fails.
     pub fn write_ir_version(&mut self, version: IrVersion) -> Result<(), SerializationError> {
         self.write_u16(version.major())?;
         self.write_u16(version.minor())?;
@@ -794,6 +910,10 @@ impl Encoder {
     /// Writes a canonical `u64` discriminant.
     ///
     /// Enum semantics remain owned by the calling IR type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_discriminant(&mut self, value: u64) -> Result<(), SerializationError> {
         self.write_u64(value)
     }
@@ -802,6 +922,10 @@ impl Encoder {
     ///
     /// This is useful for compact closed enums whose wire contract explicitly
     /// assigns one-byte discriminants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_discriminant_u8(&mut self, value: u8) -> Result<(), SerializationError> {
         self.write_u8(value)
     }
@@ -815,6 +939,10 @@ impl Encoder {
     /// The sequence's existing semantic ordering is preserved.
     ///
     /// The encoder does not sort values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `write_length` or `encode` fails.
     pub fn write_sequence<T, F>(
         &mut self,
         values: &[T],
@@ -839,6 +967,10 @@ impl Encoder {
     ///
     /// The iterator MUST yield exactly `length` elements. If it yields fewer
     /// or more elements, the encoder returns an explicit error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: generic invalid IR object; A checked arithmetic operation overflowed; or when `write_length` or `encode` fails.
     pub fn write_iter<I, T, F>(
         &mut self,
         length: usize,
@@ -887,6 +1019,10 @@ impl Encoder {
     /// The caller MUST provide entries in canonical semantic order.
     ///
     /// This method intentionally does not sort.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `write_length` or `encode` fails.
     pub fn write_entries<K, V, F>(
         &mut self,
         entries: &[(K, V)],
@@ -914,6 +1050,10 @@ impl Encoder {
     /// 0 = None
     /// 1 = Some
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `write_u8` fails.
     pub fn write_option<T, F>(
         &mut self,
         value: Option<&T>,
@@ -942,6 +1082,10 @@ impl Encoder {
     ///
     /// This is intended for fixed protocol fields whose width is already
     /// determined by the semantic type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_fixed<const N: usize>(
         &mut self,
         value: &[u8; N],
@@ -959,6 +1103,10 @@ impl Encoder {
     /// to encode semantic information.
     ///
     /// `alignment == 0` is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: generic invalid IR object; A checked arithmetic operation overflowed; or when `write_raw` fails.
     pub fn write_alignment_padding(&mut self, alignment: usize) -> Result<(), SerializationError> {
         if alignment == 0 {
             return Err(SerializationError::InvalidObject {

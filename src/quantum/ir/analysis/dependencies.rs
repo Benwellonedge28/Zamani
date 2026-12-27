@@ -427,7 +427,7 @@ impl DependencyReasonSet {
 
     /// Returns an iterator over the contained reasons.
     #[must_use]
-    pub fn iter(self) -> DependencyReasonIter {
+    pub const fn iter(self) -> DependencyReasonIter {
         DependencyReasonIter {
             set: self,
             index: 0,
@@ -436,7 +436,7 @@ impl DependencyReasonSet {
 }
 
 /// Iterator over dependency reasons in deterministic order.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct DependencyReasonIter {
     set: DependencyReasonSet,
     index: usize,
@@ -498,6 +498,10 @@ impl DependencyEdge {
     /// Creates an edge.
     ///
     /// The constructor rejects self-dependencies.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyError`] in these cases: an operation would depend directly on itself; an edge was created without a semantic reason.
     pub fn new(
         source: OperationId,
         target: OperationId,
@@ -581,7 +585,7 @@ pub struct DependencyGraph {
 impl DependencyGraph {
     /// Creates an empty dependency graph.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             nodes: Vec::new(),
             edges: Vec::new(),
@@ -594,19 +598,19 @@ impl DependencyGraph {
 
     /// Returns whether the graph contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
     /// Number of operation nodes.
     #[must_use]
-    pub fn node_count(&self) -> usize {
+    pub const fn node_count(&self) -> usize {
         self.nodes.len()
     }
 
     /// Number of dependency edges.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
@@ -771,33 +775,31 @@ impl DependencyGraph {
         self.node_index
             .get(&target)
             .and_then(|index| self.incoming.get(*index))
-            .map(|edges| {
+            .is_some_and(|edges| {
                 edges.iter().any(|edge_index| {
                     self.edges
                         .get(*edge_index)
-                        .map_or(false, |edge| edge.source == source)
+                        .is_some_and(|edge| edge.source == source)
                 })
             })
-            .unwrap_or(false)
     }
 
     /// Returns whether `target` transitively depends on `source`.
     ///
     /// This performs an iterative traversal and therefore does not recurse
     /// through the graph.
+    #[must_use]
     pub fn depends_transitively_on(&self, target: OperationId, source: OperationId) -> bool {
         if target == source {
             return false;
         }
 
-        let target_index = match self.node_index.get(&target).copied() {
-            Some(index) => index,
-            None => return false,
+        let Some(target_index) = self.node_index.get(&target).copied() else {
+            return false;
         };
 
-        let source_index = match self.node_index.get(&source).copied() {
-            Some(index) => index,
-            None => return false,
+        let Some(source_index) = self.node_index.get(&source).copied() else {
+            return false;
         };
 
         let mut stack = Vec::<usize>::new();
@@ -874,7 +876,7 @@ impl DependencyGraph {
             .find(|edge_index| {
                 self.edges
                     .get(*edge_index)
-                    .map_or(false, |edge| edge.target == target)
+                    .is_some_and(|edge| edge.target == target)
             })
         {
             let edge = self
@@ -1076,13 +1078,13 @@ impl DependencyAnalysis {
 
     /// Returns the number of operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.graph.node_count()
     }
 
     /// Returns the number of dependency edges.
     #[must_use]
-    pub fn dependency_count(&self) -> usize {
+    pub const fn dependency_count(&self) -> usize {
         self.graph.edge_count()
     }
 
@@ -1152,6 +1154,10 @@ impl LastUse {
 /// ```
 ///
 /// The function does not mutate the operation slice.
+///
+/// # Errors
+///
+/// Returns a [`DependencyError`] in these cases: internal graph invariants were violated; or when `add_node` or `add_or_merge_edge` fails.
 pub fn analyze_operations(operations: &[Operation]) -> Result<DependencyAnalysis, DependencyError> {
     let mut graph = DependencyGraph::new();
 
@@ -1310,6 +1316,10 @@ pub fn analyze_operations(operations: &[Operation]) -> Result<DependencyAnalysis
 ///
 /// This function is intentionally separate from `analyze_operations` so the
 /// returned type can evolve without changing the low-level analysis contract.
+///
+/// # Errors
+///
+/// Returns a [`DependencyError`] when the built value is invalid.
 pub fn build_dependency_graph(
     operations: &[Operation],
 ) -> Result<DependencyGraph, DependencyError> {
@@ -1378,6 +1388,10 @@ pub fn dependency_depth_of_graph(graph: &DependencyGraph) -> usize {
 ///
 /// The source operation must precede the target operation in the graph's
 /// canonical node ordering.
+///
+/// # Errors
+///
+/// Returns a [`DependencyError`] when the item cannot be added, for example because it is already present.
 pub fn add_program_order_dependency(
     graph: &mut DependencyGraph,
     source: OperationId,
@@ -1487,8 +1501,8 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(DependencyError::DuplicateOperationId { id })
-                if id == id(10)
+            Err(DependencyError::DuplicateOperationId { id: duplicate })
+                if duplicate == id(10)
         ));
     }
 

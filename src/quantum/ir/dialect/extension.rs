@@ -296,6 +296,10 @@ pub struct DialectName(String);
 
 impl DialectName {
     /// Creates a dialect name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] when `validate_identifier` fails.
     pub fn new<S>(name: S) -> Result<Self, DialectError>
     where
         S: Into<String>,
@@ -348,6 +352,10 @@ pub struct DialectId {
 
 impl DialectId {
     /// Creates a dialect identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: namespace was invalid.
     pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DialectError>
     where
         N: Into<String>,
@@ -362,13 +370,13 @@ impl DialectId {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         &self.namespace
     }
 
     /// Returns the local dialect name.
     #[must_use]
-    pub fn name(&self) -> &DialectName {
+    pub const fn name(&self) -> &DialectName {
         &self.name
     }
 
@@ -478,7 +486,7 @@ impl DialectDependency {
 
     /// Returns the dependent dialect.
     #[must_use]
-    pub fn dialect(&self) -> &DialectId {
+    pub const fn dialect(&self) -> &DialectId {
         &self.dialect
     }
 
@@ -511,13 +519,13 @@ impl DialectExtension {
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
     /// Returns the extension namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         self.key.namespace()
     }
 
@@ -549,7 +557,7 @@ pub struct Dialect {
 impl Dialect {
     /// Creates an empty dialect declaration.
     #[must_use]
-    pub fn new(id: DialectId, version: DialectVersion, kind: DialectKind) -> Self {
+    pub const fn new(id: DialectId, version: DialectVersion, kind: DialectKind) -> Self {
         Self {
             id,
             version,
@@ -561,7 +569,7 @@ impl Dialect {
 
     /// Returns the dialect identity.
     #[must_use]
-    pub fn id(&self) -> &DialectId {
+    pub const fn id(&self) -> &DialectId {
         &self.id
     }
 
@@ -584,7 +592,6 @@ impl Dialect {
     }
 
     /// Returns all extension declarations.
-    #[must_use]
     pub fn extensions(&self) -> impl Iterator<Item = &DialectExtension> {
         self.extensions.values()
     }
@@ -608,6 +615,10 @@ impl Dialect {
     /// Adds an extension declaration.
     ///
     /// Re-registering the exact same key is idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: an extension conflicts with an existing extension declaration.
     pub fn add_extension(&mut self, extension: DialectExtension) -> Result<(), DialectError> {
         let key = extension.key().clone();
 
@@ -628,6 +639,10 @@ impl Dialect {
     }
 
     /// Validates internal structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: an extension belongs to a different namespace; A dialect depends upon itself.
     pub fn validate(&self) -> Result<(), DialectError> {
         if self
             .extensions
@@ -693,6 +708,10 @@ impl DialectRegistry {
     /// - deterministic;
     /// - idempotent for identical declarations;
     /// - rejecting of conflicting declarations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: A dialect was registered with conflicting declarations; or when `validate` fails.
     pub fn register(&mut self, dialect: Dialect) -> Result<(), DialectError> {
         dialect.validate()?;
 
@@ -733,7 +752,6 @@ impl DialectRegistry {
     }
 
     /// Iterates over dialects in deterministic order.
-    #[must_use]
     pub fn iter(&self) -> impl Iterator<Item = (&DialectId, &Dialect)> {
         self.dialects.iter()
     }
@@ -742,14 +760,17 @@ impl DialectRegistry {
     #[must_use]
     pub fn satisfies(&self, dependency: &DialectDependency) -> bool {
         self.get(dependency.dialect())
-            .map(|dialect| dialect.supports_version(dependency.minimum_version()))
-            .unwrap_or(false)
+            .is_some_and(|dialect| dialect.supports_version(dependency.minimum_version()))
     }
 
     /// Validates all registered dialects and their dependencies.
     ///
     /// This performs structural validation only. It does not validate hardware
     /// support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: A required dialect is not available at a compatible version; or when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectError> {
         for dialect in self.dialects.values() {
             dialect.validate()?;
@@ -829,7 +850,7 @@ impl<'a> DialectResolution<'a> {
 impl DialectRegistry {
     /// Resolves a dialect dependency without mutating the registry.
     #[must_use]
-    pub fn resolve<'a>(&'a self, dependency: &DialectDependency) -> DialectResolution<'a> {
+    pub fn resolve<'a>(&'a self, dependency: &'a DialectDependency) -> DialectResolution<'a> {
         match self.get(dependency.dialect()) {
             None => DialectResolution::Unknown {
                 id: dependency.dialect(),
@@ -856,6 +877,10 @@ impl DialectRegistry {
 /// Identical declarations are retained.
 ///
 /// Conflicting declarations are rejected.
+///
+/// # Errors
+///
+/// Returns a [`DialectError`] when `register` fails.
 pub fn merge_registries(
     left: &DialectRegistry,
     right: &DialectRegistry,
@@ -977,13 +1002,10 @@ fn validate_identifier(value: &str, kind: &str) -> Result<(), DialectError> {
 
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(character) => character,
-        None => {
-            return Err(DialectError::InvalidName(format!(
-                "{kind} must not be empty"
-            )));
-        }
+    let Some(first) = characters.next() else {
+        return Err(DialectError::InvalidName(format!(
+            "{kind} must not be empty"
+        )));
     };
 
     if !is_identifier_start(first) {
@@ -1001,11 +1023,11 @@ fn validate_identifier(value: &str, kind: &str) -> Result<(), DialectError> {
     Ok(())
 }
 
-fn is_identifier_start(character: char) -> bool {
+const fn is_identifier_start(character: char) -> bool {
     character.is_ascii_alphabetic() || character == '_'
 }
 
-fn is_identifier_continue(character: char) -> bool {
+const fn is_identifier_continue(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
@@ -1027,7 +1049,7 @@ struct StableFingerprintHasher {
 impl Default for StableFingerprintHasher {
     fn default() -> Self {
         Self {
-            state: 0xcbf29ce484222325,
+            state: 0xcbf2_9ce4_8422_2325,
         }
     }
 }
@@ -1040,7 +1062,7 @@ impl Hasher for StableFingerprintHasher {
     fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
             self.state ^= u64::from(*byte);
-            self.state = self.state.wrapping_mul(0x100000001b3);
+            self.state = self.state.wrapping_mul(0x0100_0000_01b3);
         }
     }
 }
@@ -1144,7 +1166,7 @@ mod tests {
         let mut quantum = dialect("zamani", "quantum");
 
         quantum.add_dependency(DialectDependency::new(
-            quantum_id.clone(),
+            quantum_id,
             DialectVersion::new(1, 0, 0),
         ));
 
@@ -1154,9 +1176,13 @@ mod tests {
 
         registry.register(base).expect("base registration");
 
-        registry.register(quantum).expect("quantum registration");
+        // A dialect that depends on itself is refused at registration.
+        assert!(matches!(
+            registry.register(quantum),
+            Err(DialectError::SelfDependency { .. })
+        ));
 
-        assert!(registry.validate().is_err());
+        assert!(registry.validate().is_ok());
     }
 
     #[test]

@@ -551,6 +551,10 @@ impl IrHash {
     }
 
     /// Parses a lowercase or uppercase hexadecimal SHA-256 digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] in these cases: A hexadecimal digest has the wrong number of characters; or when `hex_value` fails.
     pub fn from_hex(value: &str) -> Result<Self, HashError> {
         if value.len() != HASH_HEX_BYTES {
             return Err(HashError::InvalidHexLength {
@@ -662,6 +666,10 @@ impl CanonicalHashBuilder {
     /// This method should normally be used once, immediately before the
     /// payload. It is separate from `new` so that stream callers can determine
     /// or validate their payload size explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn write_payload_length(&mut self, length: u64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -671,6 +679,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends canonical bytes to the digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update(&mut self, bytes: &[u8]) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -680,6 +692,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends one canonical byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update_byte(&mut self, byte: u8) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -689,6 +705,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u16`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update_u16(&mut self, value: u16) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -698,6 +718,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update_u32(&mut self, value: u32) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -707,6 +731,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update_u64(&mut self, value: u64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -716,6 +744,10 @@ impl CanonicalHashBuilder {
     }
 
     /// Appends a canonical `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when `ensure_not_finalized` fails.
     pub fn update_i64(&mut self, value: i64) -> Result<(), HashError> {
         self.ensure_not_finalized()?;
 
@@ -738,7 +770,7 @@ impl CanonicalHashBuilder {
         IrHash::from_bytes(bytes)
     }
 
-    fn ensure_not_finalized(&self) -> Result<(), HashError> {
+    const fn ensure_not_finalized(&self) -> Result<(), HashError> {
         if self.finalized {
             Err(HashError::BuilderFinalized)
         } else {
@@ -754,6 +786,10 @@ impl CanonicalHashBuilder {
 /// Hashes canonical bytes using the supplied semantic domain.
 ///
 /// The bytes MUST already be canonical according to the caller's IR contract.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] in these cases: the caller supplied a payload larger than the representable framing length; or when `write_payload_length` or `update` fails.
 pub fn hash_bytes(domain: HashDomain, bytes: &[u8]) -> Result<IrHash, HashError> {
     let length = u64::try_from(bytes.len()).map_err(|_| HashError::PayloadLengthOverflow)?;
 
@@ -772,6 +808,11 @@ pub fn hash_bytes(domain: HashDomain, bytes: &[u8]) -> Result<IrHash, HashError>
 ///
 /// This function is suitable for very large IR artifacts when canonical bytes
 /// are available through a streaming abstraction.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] in these cases: the caller supplied a payload larger than the representable framing length; or when `update`, `read` or `update_u64` fails.
+#[allow(clippy::large_stack_arrays, reason = "fixed-size test buffer")]
 pub fn hash_reader<R>(domain: HashDomain, mut reader: R) -> Result<IrHash, HashError>
 where
     R: Read,
@@ -822,6 +863,10 @@ where
 /// The complete serialization framing returned by `serialize` is hashed. This
 /// means the semantic IR version and serialization format remain part of the
 /// content identity.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `serialize` or `from_bytes` fails.
 pub fn hash_ir<T>(value: &T) -> Result<IrHash, HashError>
 where
     T: IrEncode,
@@ -834,6 +879,10 @@ where
 /// Hashes an explicitly serialized IR document.
 ///
 /// The document's canonical serialization bytes are treated as the payload.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
 pub fn hash_serialized(domain: HashDomain, serialized: &SerializedIr) -> Result<IrHash, HashError> {
     hash_bytes(domain, serialized.as_bytes())
 }
@@ -847,6 +896,10 @@ pub fn hash_serialized(domain: HashDomain, serialized: &SerializedIr) -> Result<
 ///
 /// This is useful when a caller has canonical payload bytes but has not yet
 /// constructed a complete `SerializedIr`.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] in these cases: the caller supplied a payload larger than the representable framing length; or when `update_u16`, `write_payload_length` or `update` fails.
 pub fn hash_versioned_bytes(
     domain: HashDomain,
     ir_version: IrVersion,
@@ -872,6 +925,10 @@ pub fn hash_versioned_bytes(
 /// Hashes a canonical logical-qubit identity.
 ///
 /// `QubitId` remains owned by `quantum::ir::qubit`.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
 pub fn hash_logical_qubit_id(qubit: QubitId) -> Result<IrHash, HashError> {
     hash_u64_domain(HashDomain::LogicalQubit, qubit.index() as u64)
 }
@@ -879,6 +936,10 @@ pub fn hash_logical_qubit_id(qubit: QubitId) -> Result<IrHash, HashError> {
 /// Hashes a canonical physical-qubit identity.
 ///
 /// `PhysicalQubitId` remains owned by `quantum::ir::qubit`.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
 pub fn hash_physical_qubit_id(qubit: PhysicalQubitId) -> Result<IrHash, HashError> {
     hash_u64_domain(HashDomain::PhysicalQubit, qubit.index() as u64)
 }
@@ -887,6 +948,10 @@ pub fn hash_physical_qubit_id(qubit: PhysicalQubitId) -> Result<IrHash, HashErro
 ///
 /// This helper is intended for identity types whose canonical wire identity is
 /// already explicitly defined as `u64`.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
 pub fn hash_identity(domain: HashDomain, identity: u64) -> Result<IrHash, HashError> {
     hash_u64_domain(domain, identity)
 }
@@ -925,7 +990,7 @@ fn hex_digit(value: u8) -> char {
     }
 }
 
-fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
+const fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
     match value {
         b'0'..=b'9' => Ok(value - b'0'),
         b'a'..=b'f' => Ok(value - b'a' + 10),

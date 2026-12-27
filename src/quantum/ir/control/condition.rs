@@ -204,9 +204,10 @@ pub type ConditionResult<T> = Result<T, ConditionError>;
 ///
 /// This separation prevents control-flow semantics from becoming coupled to
 /// the internal predicate AST.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum Condition {
     /// The controlled construct always executes.
+    #[default]
     Always,
 
     /// The controlled construct never executes.
@@ -335,6 +336,10 @@ impl Condition {
     /// !P      -> Predicate(!P)
     /// ```
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn not(self) -> Self {
         match self {
             Self::Always => Self::Never,
@@ -347,6 +352,10 @@ impl Condition {
     ///
     /// Constant folding is performed without attempting arbitrary Boolean
     /// theorem proving.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionError`] when `and` fails.
     pub fn and(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
             (Self::Never, _) | (_, Self::Never) => Ok(Self::Never),
@@ -354,8 +363,8 @@ impl Condition {
             (Self::Always, condition) | (condition, Self::Always) => Ok(condition),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
-                let predicate = ClassicalPredicate::and(vec![left, right])
-                    .map_err(ConditionError::Predicate)?;
+                let predicate =
+                    ClassicalPredicate::and(vec![left, right]).map_err(ConditionError::from)?;
 
                 Ok(Self::predicate(predicate))
             }
@@ -366,6 +375,10 @@ impl Condition {
     ///
     /// Constant folding is performed without attempting arbitrary Boolean
     /// theorem proving.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionError`] when `or` fails.
     pub fn or(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
             (Self::Always, _) | (_, Self::Always) => Ok(Self::Always),
@@ -374,7 +387,7 @@ impl Condition {
 
             (Self::Predicate(left), Self::Predicate(right)) => {
                 let predicate =
-                    ClassicalPredicate::or(vec![left, right]).map_err(ConditionError::Predicate)?;
+                    ClassicalPredicate::or(vec![left, right]).map_err(ConditionError::from)?;
 
                 Ok(Self::predicate(predicate))
             }
@@ -385,15 +398,24 @@ impl Condition {
     ///
     /// This operation is intentionally delegated to the canonical predicate
     /// layer rather than implementing a second XOR AST here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionError`] when `xor` fails.
     pub fn xor(self, other: Self) -> ConditionResult<Self> {
         match (self, other) {
             (Self::Always, Self::Always) | (Self::Never, Self::Never) => Ok(Self::Never),
 
             (Self::Always, Self::Never) | (Self::Never, Self::Always) => Ok(Self::Always),
 
+            // false XOR p is p, and true XOR p is not p.
+            (Self::Never, condition) | (condition, Self::Never) => Ok(condition),
+
+            (Self::Always, condition) | (condition, Self::Always) => Ok(condition.not()),
+
             (Self::Predicate(left), Self::Predicate(right)) => {
-                let predicate = ClassicalPredicate::xor(vec![left, right])
-                    .map_err(ConditionError::Predicate)?;
+                let predicate =
+                    ClassicalPredicate::xor(vec![left, right]).map_err(ConditionError::from)?;
 
                 Ok(Self::predicate(predicate))
             }
@@ -409,7 +431,7 @@ impl Condition {
         match (self, other) {
             (Self::Never, _) => Self::Always,
             (Self::Always, condition) => condition,
-            (condition, Self::Always) => Self::Always,
+            (_condition, Self::Always) => Self::Always,
             (condition, Self::Never) => condition.not(),
 
             (Self::Predicate(left), Self::Predicate(right)) => {
@@ -534,6 +556,10 @@ impl Condition {
     /// Validates the condition using the supplied explicit policy.
     ///
     /// This validation is structural. It does not inspect hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionError`] when validation finds a violated invariant.
     pub fn validate(&self, limits: &ConditionValidationLimits) -> ConditionResult<()> {
         match self {
             Self::Always | Self::Never => Ok(()),
@@ -543,6 +569,10 @@ impl Condition {
     }
 
     /// Validates the condition using production-oriented defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionError`] when validation finds a violated invariant.
     pub fn validate_production(&self) -> ConditionResult<()> {
         self.validate(&ConditionValidationLimits::production())
     }
@@ -562,12 +592,6 @@ impl Condition {
             Self::Never => "never".to_owned(),
             Self::Predicate(predicate) => canonical_predicate_string(predicate),
         }
-    }
-}
-
-impl Default for Condition {
-    fn default() -> Self {
-        Self::Always
     }
 }
 
@@ -797,6 +821,12 @@ pub enum ConditionError {
     },
 }
 
+impl From<crate::quantum::ir::classical::predicate::PredicateError> for ConditionError {
+    fn from(error: crate::quantum::ir::classical::predicate::PredicateError) -> Self {
+        Self::Predicate(error.to_string())
+    }
+}
+
 impl fmt::Display for ConditionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -871,6 +901,10 @@ impl std::error::Error for ConditionError {}
 /// This function deliberately uses an explicit stack instead of recursive
 /// descent. Very deeply nested predicates therefore cannot consume the Rust
 /// call stack merely because the input IR is deeply nested.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn validate_predicate(
     root: &ClassicalPredicate,
     limits: &ConditionValidationLimits,
@@ -1131,9 +1165,7 @@ fn collect_value_dependencies(
 
     while let Some(predicate) = stack.pop() {
         match predicate {
-            ClassicalPredicate::Constant(_) => {}
-
-            ClassicalPredicate::Bit(_) => {}
+            ClassicalPredicate::Constant(_) | ClassicalPredicate::Bit(_) => {}
 
             ClassicalPredicate::Compare { left, right, .. } => {
                 collect_operand_value_dependencies(left, output);

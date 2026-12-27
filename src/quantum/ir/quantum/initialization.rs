@@ -365,7 +365,7 @@ impl ComplexAmplitude {
 
     /// Returns whether both components are finite.
     #[must_use]
-    pub fn is_finite(self) -> bool {
+    pub const fn is_finite(self) -> bool {
         self.real.is_finite() && self.imaginary.is_finite()
     }
 
@@ -489,7 +489,8 @@ pub struct ComputationalBasisState {
 
 impl ComputationalBasisState {
     /// Creates a computational-basis state.
-    pub fn new(bits: Vec<BasisBit>) -> Self {
+    #[must_use]
+    pub const fn new(bits: Vec<BasisBit>) -> Self {
         Self { bits }
     }
 
@@ -504,6 +505,7 @@ impl ComputationalBasisState {
     }
 
     /// Creates the all-zero state for `count` targets.
+    #[must_use]
     pub fn zeros(count: usize) -> Self {
         Self {
             bits: vec![BasisBit::Zero; count],
@@ -511,6 +513,7 @@ impl ComputationalBasisState {
     }
 
     /// Creates the all-one state for `count` targets.
+    #[must_use]
     pub fn ones(count: usize) -> Self {
         Self {
             bits: vec![BasisBit::One; count],
@@ -519,13 +522,13 @@ impl ComputationalBasisState {
 
     /// Number of logical qubits represented.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether the state has no basis bits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -570,6 +573,10 @@ impl StateVector {
     /// - finite amplitudes.
     ///
     /// It intentionally does not choose a normalization tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: state-vector input is empty; state-vector length is not a power of two; A state-vector amplitude is non-finite.
     pub fn new(amplitudes: Vec<ComplexAmplitude>) -> InitializationResult<Self> {
         if amplitudes.is_empty() {
             return Err(InitializationError::EmptyStateVector);
@@ -599,13 +606,13 @@ impl StateVector {
 
     /// Returns the number of amplitudes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.amplitudes.len()
     }
 
     /// Returns whether the vector is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.amplitudes.is_empty()
     }
 
@@ -613,7 +620,7 @@ impl StateVector {
     ///
     /// Construction guarantees that the length is a power of two.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         self.amplitudes.len().trailing_zeros() as usize
     }
 
@@ -629,6 +636,10 @@ impl StateVector {
     /// Validates normalization using a caller-supplied absolute tolerance.
     ///
     /// No numerical tolerance is hard-coded into the IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: the caller supplied an invalid normalization tolerance; calculated state-vector norm is non-finite; state-vector normalization is invalid under the supplied tolerance.
     pub fn validate_normalized(&self, tolerance: f64) -> Result<(), InitializationError> {
         if !tolerance.is_finite() || tolerance < 0.0 {
             return Err(InitializationError::InvalidTolerance);
@@ -675,6 +686,10 @@ impl DensityOperator {
     ///
     /// The element count must be a perfect square whose dimension is a power
     /// of two.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: density operator is empty; density-operator element count is not a square; density-matrix dimension is not a power of two; A density-operator element is non-finite; or when `perfect_square_root` fails.
     pub fn new(elements: Vec<ComplexAmplitude>) -> InitializationResult<Self> {
         if elements.is_empty() {
             return Err(InitializationError::EmptyDensityOperator);
@@ -704,20 +719,30 @@ impl DensityOperator {
     }
 
     /// Returns the matrix dimension.
+    ///
+    /// Construction guarantees that the element count is a perfect square, so
+    /// the zero fallback is never reached for a validated operator.
     #[must_use]
-    pub fn dimension(&self) -> usize {
-        perfect_square_root(self.elements.len()).expect("DensityOperator invariant violated")
+    pub const fn dimension(&self) -> usize {
+        match perfect_square_root(self.elements.len()) {
+            Some(dimension) => dimension,
+            None => 0,
+        }
     }
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         self.dimension().trailing_zeros() as usize
     }
 
     /// Returns whether the diagonal entries sum to approximately one.
     ///
     /// The tolerance is explicitly supplied by the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: the caller supplied an invalid normalization tolerance; density trace contains an imaginary component; density trace is non-finite; density trace is not one within the supplied tolerance.
     pub fn validate_trace(&self, tolerance: f64) -> Result<(), InitializationError> {
         if !tolerance.is_finite() || tolerance < 0.0 {
             return Err(InitializationError::InvalidTolerance);
@@ -766,11 +791,12 @@ pub struct ProductState {
 impl ProductState {
     /// Creates a product-state description.
     #[must_use]
-    pub fn new(states: Vec<SingleQubitState>) -> Self {
+    pub const fn new(states: Vec<SingleQubitState>) -> Self {
         Self { states }
     }
 
     /// Creates an all-zero product state.
+    #[must_use]
     pub fn zeros(count: usize) -> Self {
         Self {
             states: vec![SingleQubitState::Zero; count],
@@ -785,13 +811,13 @@ impl ProductState {
 
     /// Number of logical qubits represented.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.states.len()
     }
 
     /// Returns whether the product state is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.states.is_empty()
     }
 }
@@ -813,6 +839,10 @@ pub struct StabilizerState {
 
 impl StabilizerState {
     /// Creates a stabilizer-state reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: A symbolic state identifier is empty.
     pub fn new(identifier: impl Into<String>) -> InitializationResult<Self> {
         let identifier = identifier.into();
 
@@ -850,6 +880,14 @@ impl GraphState {
     /// Creates a graph-state description.
     ///
     /// Vertex indices refer to positions in the initialization target list.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: graph contains a self-edge; graph contains the same undirected edge twice.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn new(edges: Vec<(usize, usize)>) -> InitializationResult<Self> {
         let mut seen = BTreeSet::new();
 
@@ -884,6 +922,10 @@ impl GraphState {
     }
 
     /// Validates all graph vertices against the target count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: graph references a target position that does not exist.
     pub fn validate_target_count(&self, target_count: usize) -> Result<(), InitializationError> {
         for &(left, right) in &self.edges {
             if left >= target_count {
@@ -921,6 +963,10 @@ pub struct EncodedState {
 
 impl EncodedState {
     /// Creates an encoded-state reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: A symbolic state identifier is empty.
     pub fn new(identifier: impl Into<String>) -> InitializationResult<Self> {
         let identifier = identifier.into();
 
@@ -959,6 +1005,10 @@ pub struct CustomPreparation {
 
 impl CustomPreparation {
     /// Creates an explicit custom preparation description.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: A symbolic state identifier is empty.
     pub fn new(identifier: impl Into<String>, payload: Vec<u8>) -> InitializationResult<Self> {
         let identifier = identifier.into();
 
@@ -993,9 +1043,10 @@ impl CustomPreparation {
 ///
 /// This is intentionally extensible and is not equivalent to a finite gate
 /// list.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum PreparationSpec {
     /// Prepare every target in |0>.
+    #[default]
     Zero,
 
     /// Prepare every target in |1>.
@@ -1043,12 +1094,6 @@ impl PreparationSpec {
             Self::Encoded(_) => "encoded",
             Self::Custom(_) => "custom",
         }
-    }
-}
-
-impl Default for PreparationSpec {
-    fn default() -> Self {
-        Self::Zero
     }
 }
 
@@ -1140,11 +1185,19 @@ impl Initialization {
     /// Target order is preserved.
     ///
     /// Duplicate targets are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the arguments are invalid.
     pub fn new(targets: Vec<QubitId>, preparation: PreparationSpec) -> InitializationResult<Self> {
         Self::with_options(targets, preparation, InitializationOptions::default())
     }
 
     /// Creates an initialization operation with explicit semantic options.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when `validate_targets` or `validate` fails.
     pub fn with_options(
         targets: Vec<QubitId>,
         preparation: PreparationSpec,
@@ -1164,16 +1217,28 @@ impl Initialization {
     }
 
     /// Creates all-zero initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn zero(targets: Vec<QubitId>) -> InitializationResult<Self> {
         Self::new(targets, PreparationSpec::Zero)
     }
 
     /// Creates all-one initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn one(targets: Vec<QubitId>) -> InitializationResult<Self> {
         Self::new(targets, PreparationSpec::One)
     }
 
     /// Creates computational-basis initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn computational_basis(
         targets: Vec<QubitId>,
         bits: Vec<BasisBit>,
@@ -1185,6 +1250,10 @@ impl Initialization {
     }
 
     /// Creates product-state initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn product(
         targets: Vec<QubitId>,
         states: Vec<SingleQubitState>,
@@ -1193,6 +1262,10 @@ impl Initialization {
     }
 
     /// Creates dense state-vector initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn state_vector(
         targets: Vec<QubitId>,
         amplitudes: Vec<ComplexAmplitude>,
@@ -1204,6 +1277,10 @@ impl Initialization {
     }
 
     /// Creates density-operator initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn density_operator(
         targets: Vec<QubitId>,
         elements: Vec<ComplexAmplitude>,
@@ -1215,6 +1292,10 @@ impl Initialization {
     }
 
     /// Creates stabilizer-state initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn stabilizer(
         targets: Vec<QubitId>,
         identifier: impl Into<String>,
@@ -1226,11 +1307,19 @@ impl Initialization {
     }
 
     /// Creates graph-state initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn graph(targets: Vec<QubitId>, edges: Vec<(usize, usize)>) -> InitializationResult<Self> {
         Self::new(targets, PreparationSpec::Graph(GraphState::new(edges)?))
     }
 
     /// Creates encoded/logical-state initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn encoded(
         targets: Vec<QubitId>,
         identifier: impl Into<String>,
@@ -1242,6 +1331,10 @@ impl Initialization {
     }
 
     /// Creates extension-defined initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] when the input violates this function's preconditions.
     pub fn custom(
         targets: Vec<QubitId>,
         identifier: impl Into<String>,
@@ -1261,7 +1354,7 @@ impl Initialization {
 
     /// Returns the number of initialization targets.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.targets.len()
     }
 
@@ -1269,13 +1362,13 @@ impl Initialization {
     ///
     /// Normally always false because construction rejects empty targets.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.targets.is_empty()
     }
 
     /// Returns the preparation specification.
     #[must_use]
-    pub fn preparation(&self) -> &PreparationSpec {
+    pub const fn preparation(&self) -> &PreparationSpec {
         &self.preparation
     }
 
@@ -1294,12 +1387,14 @@ impl Initialization {
     }
 
     /// Validates the complete locally knowable initialization contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: the preparation arity does not match the number of targets; or when `validate_targets` fails.
     pub fn validate(&self) -> Result<(), InitializationError> {
         validate_targets(&self.targets)?;
 
         match &self.preparation {
-            PreparationSpec::Zero | PreparationSpec::One => Ok(()),
-
             PreparationSpec::ComputationalBasis(state) => {
                 if state.len() != self.target_count() {
                     return Err(InitializationError::TargetPreparationArityMismatch {
@@ -1324,9 +1419,9 @@ impl Initialization {
 
             PreparationSpec::StateVector(state) => {
                 if state.qubit_count() != self.target_count() {
-                    return Err(InitializationError::StateVectorQubitCountMismatch {
+                    return Err(InitializationError::TargetPreparationArityMismatch {
                         targets: self.target_count(),
-                        state_qubits: state.qubit_count(),
+                        preparation: state.qubit_count(),
                     });
                 }
 
@@ -1335,28 +1430,32 @@ impl Initialization {
 
             PreparationSpec::DensityOperator(state) => {
                 if state.qubit_count() != self.target_count() {
-                    return Err(InitializationError::DensityOperatorQubitCountMismatch {
+                    return Err(InitializationError::TargetPreparationArityMismatch {
                         targets: self.target_count(),
-                        state_qubits: state.qubit_count(),
+                        preparation: state.qubit_count(),
                     });
                 }
 
                 Ok(())
             }
 
-            PreparationSpec::Stabilizer(_) => Ok(()),
-
             PreparationSpec::Graph(graph) => graph.validate_target_count(self.target_count()),
 
-            PreparationSpec::Encoded(_) => Ok(()),
-
-            PreparationSpec::Custom(_) => Ok(()),
+            PreparationSpec::Zero
+            | PreparationSpec::One
+            | PreparationSpec::Stabilizer(_)
+            | PreparationSpec::Encoded(_)
+            | PreparationSpec::Custom(_) => Ok(()),
         }
     }
 
     /// Validates logical targets against an explicitly declared namespace.
     ///
     /// `logical_qubits` is a policy/context value, not an architectural limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InitializationError`] in these cases: A target is outside an explicitly supplied logical namespace.
     pub fn validate_namespace(&self, logical_qubits: usize) -> Result<(), InitializationError> {
         for &qubit in &self.targets {
             if qubit.index() >= logical_qubits {
@@ -1503,6 +1602,10 @@ pub enum InitializationError {
 }
 
 impl fmt::Display for InitializationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyTargets => {
@@ -1664,7 +1767,7 @@ fn validate_targets(targets: &[QubitId]) -> Result<(), InitializationError> {
 ///
 /// This implementation avoids floating-point conversion and therefore avoids
 /// architecture-dependent rounding behavior.
-fn perfect_square_root(value: usize) -> Option<usize> {
+const fn perfect_square_root(value: usize) -> Option<usize> {
     if value == 0 {
         return Some(0);
     }
@@ -1825,7 +1928,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(InitializationError::StateVectorQubitCountMismatch { .. })
+            Err(InitializationError::TargetPreparationArityMismatch { .. })
         ));
     }
 

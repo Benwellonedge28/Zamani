@@ -179,13 +179,13 @@
 //!
 //! The intended integration is:
 //!
-//! ```rust
+//! ```text
 //! pub mod structural;
 //! ```
 //!
 //! followed by:
 //!
-//! ```rust
+//! ```text
 //! structural::validate_circuit(circuit)?;
 //! ```
 //!
@@ -292,10 +292,14 @@ use crate::quantum::ir::qubit::QubitId;
 /// - O(C) namespace checks.
 ///
 /// No storage proportional to the declared machine size is allocated.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_namespace_sizes`, `validate_unique_operation_ids` or `validate_operation_in_namespace` fails.
 pub fn validate_circuit(circuit: &crate::quantum::ir::circuit::QuantumCircuit) -> IrResult<()> {
     validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
-    validate_unique_operation_ids(circuit.operations())?;
+    validate_unique_operation_ids(circuit.operation_slice())?;
 
     for operation in circuit.operations() {
         validate_operation_in_namespace(
@@ -324,7 +328,14 @@ pub fn validate_circuit(circuit: &crate::quantum::ir::circuit::QuantumCircuit) -
 ///
 /// Whether a particular higher-level program requires at least one resource is
 /// a semantic/program policy question.
-pub fn validate_namespace_sizes(num_qubits: usize, num_classical_bits: usize) -> IrResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub const fn validate_namespace_sizes(
+    num_qubits: usize,
+    num_classical_bits: usize,
+) -> IrResult<()> {
     // The values are already represented by usize and therefore are
     // representable by the host language. There is deliberately no additional
     // machine-size ceiling here.
@@ -352,6 +363,10 @@ pub fn validate_namespace_sizes(num_qubits: usize, num_classical_bits: usize) ->
 ///
 /// This is essential for transformations that preserve operation identity
 /// across insertion, deletion, cloning or replacement.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_unique_operation_ids(operations: &[Operation]) -> IrResult<()> {
     let mut seen = BTreeSet::new();
 
@@ -389,6 +404,10 @@ pub fn validate_unique_operation_ids(operations: &[Operation]) -> IrResult<()> {
 /// It does not validate whether referenced IDs such as a pulse, waveform,
 /// schedule or resource exist in their respective registries; that belongs to
 /// resource/reference validation once those registries are available.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_namespace_sizes` fails.
 pub fn validate_operation(
     operation: &Operation,
     num_qubits: usize,
@@ -481,17 +500,9 @@ fn validate_operation_in_namespace(
             validate_qubit_collection("qubit release", qubits, num_qubits, true)
         }
 
-        OperationBody::Logical { .. } => {
-            // Resource identity existence is deliberately outside this layer.
-            Ok(())
-        }
-
-        OperationBody::Analog { .. } => {
-            // Resource identity existence is deliberately outside this layer.
-            Ok(())
-        }
-
-        OperationBody::Annealing { .. } => {
+        OperationBody::Logical { .. }
+        | OperationBody::Analog { .. }
+        | OperationBody::Annealing { .. } => {
             // Resource identity existence is deliberately outside this layer.
             Ok(())
         }
@@ -527,6 +538,10 @@ fn validate_operation_in_namespace(
 ///
 /// This wrapper exists so that the structural validation layer has a stable
 /// public API without duplicating gate semantics.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_gate(gate: &Gate, num_qubits: usize, num_classical_bits: usize) -> IrResult<()> {
     gate.validate_complete(
         &crate::quantum::ir::limits::QuantumIrLimits::unbounded(),
@@ -556,6 +571,10 @@ pub fn validate_gate(gate: &Gate, num_qubits: usize, num_classical_bits: usize) 
 ///
 /// The function explicitly checks every qubit touched by a joint measurement,
 /// not merely the measurement's primary qubit.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_unique_qubits`, `validate_qubit` or `validate_classical_bit` fails.
 pub fn validate_measurement(
     measurement: &Measurement,
     num_qubits: usize,
@@ -563,7 +582,7 @@ pub fn validate_measurement(
 ) -> IrResult<()> {
     measurement
         .validate(num_qubits, num_classical_bits)
-        .map_err(|error| IrError::invalid_structure(format!("invalid measurement: {}", error)))?;
+        .map_err(|error| IrError::invalid_structure(format!("invalid measurement: {error}")))?;
 
     let qubits = measurement.qubits();
 
@@ -599,6 +618,10 @@ fn validate_reset(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
 /// ```text
 /// crate::quantum::ir::qubit::QubitId
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
     if qubit.index() >= num_qubits {
         return Err(IrError::invalid_structure(format!(
@@ -614,6 +637,10 @@ pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
 // =============================================================================
 
 /// Validates that a classical bit belongs to the supplied classical namespace.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_classical_bit(bit: ClassicalBitId, num_classical_bits: usize) -> IrResult<()> {
     if bit.index() >= num_classical_bits {
         return Err(IrError::invalid_structure(format!(
@@ -638,6 +665,10 @@ pub fn validate_classical_bit(bit: ClassicalBitId, num_classical_bits: usize) ->
 /// The implementation uses `BTreeSet` rather than a fixed-size bitmap or
 /// vector, so validation memory is proportional to operands actually present
 /// in the operation rather than the declared machine size.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_unique_qubits` or `validate_qubit` fails.
 pub fn validate_qubit_collection(
     operation_kind: &str,
     qubits: &[QubitId],
@@ -665,6 +696,10 @@ pub fn validate_qubit_collection(
 
 /// Validates that no logical qubit occurs more than once in one structural
 /// operand collection.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_unique_qubits(operation_kind: &str, qubits: &[QubitId]) -> IrResult<()> {
     let mut seen = BTreeSet::new();
 
@@ -703,6 +738,10 @@ fn validate_conditional_target(
 // Circuit-level conditional references
 // =============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_conditional_targets_exist(operations: &[Operation]) -> IrResult<()> {
     let mut ids = BTreeSet::new();
 
@@ -733,12 +772,16 @@ fn validate_conditional_targets_exist(operations: &[Operation]) -> IrResult<()> 
 ///
 /// This is kept separate from [`validate_circuit`] internally so the order of
 /// checks is explicit and stable.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_circuit_complete(
     circuit: &crate::quantum::ir::circuit::QuantumCircuit,
 ) -> IrResult<()> {
     validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
-    let operations = circuit.operations();
+    let operations = circuit.operation_slice();
 
     validate_unique_operation_ids(operations)?;
 
@@ -913,7 +956,7 @@ mod tests {
 
     #[test]
     fn circuit_conditional_reference_must_exist() {
-        let condition = super::super::operation::OperationCondition::when_true(c(0));
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
         let operation = Operation::new(
             operation_id(0),
@@ -937,7 +980,7 @@ mod tests {
         )
         .expect("valid operation");
 
-        let condition = super::super::operation::OperationCondition::when_true(c(0));
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
         let conditional = Operation::new(
             operation_id(20),
@@ -955,7 +998,7 @@ mod tests {
 
     #[test]
     fn self_conditional_reference_is_rejected() {
-        let condition = super::super::operation::OperationCondition::when_true(c(0));
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
         let operation = Operation::new(
             operation_id(10),

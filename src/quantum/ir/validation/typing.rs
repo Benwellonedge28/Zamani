@@ -315,6 +315,10 @@
 //! without changing the validator's architecture.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "typing errors carry the expected and actual IR types by value so diagnostics can show both; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -322,7 +326,7 @@ use std::fmt;
 
 use super::super::core::identity::{TypeId, ValueId};
 use super::super::core::types::{
-    ArrayType, BitType, Dimension, FloatType, FunctionType, IrType, SignedIntegerType, StructType,
+    ArrayType, Dimension, FloatType, FunctionType, IrType, SignedIntegerType, StructType,
     UnsignedIntegerType,
 };
 use super::super::core::value::{Value, ValueArray, ValueKind, ValueTuple};
@@ -345,6 +349,10 @@ pub type TypingResult<T> = Result<T, TypingError>;
 ///
 /// The default is deliberately conservative.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TypingPolicy {
     /// Permit implicit numeric widening.
     ///
@@ -458,12 +466,15 @@ pub enum TypeConstraint {
     /// Classical predicate-compatible type.
     Predicate,
 
-    /// Type compatible with another operand/result constraint.
+    /// Type compatible with an earlier matched type. For operands the index
+    /// counts operands; for results it counts all operands, then the results
+    /// before this one.
     SameAs(usize),
 }
 
 impl TypeConstraint {
     /// Tests the constraint against a type.
+    #[must_use]
     pub fn accepts(
         &self,
         actual: &IrType,
@@ -493,8 +504,7 @@ impl TypeConstraint {
 
             Self::SameAs(index) => already_matched
                 .get(*index)
-                .map(|expected| type_compatible(actual, expected, policy))
-                .unwrap_or(false),
+                .is_some_and(|expected| type_compatible(actual, expected, policy)),
         }
     }
 }
@@ -549,6 +559,10 @@ pub struct OperationTypeSignature {
 
 impl OperationTypeSignature {
     /// Creates an operation signature.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] in these cases: an invalid operation signature was supplied.
     pub fn new(
         name: impl Into<String>,
         operands: Vec<TypeConstraint>,
@@ -589,13 +603,13 @@ impl OperationTypeSignature {
 
     /// Returns operand arity.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operands.len()
     }
 
     /// Returns result arity.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 }
@@ -630,6 +644,10 @@ impl TypeEnvironment {
     /// Registers a value type.
     ///
     /// Rebinding an existing value to a different type is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] in these cases: A value was assigned two incompatible types; or when `validate_type` fails.
     pub fn bind_value(&mut self, id: ValueId, ty: IrType) -> TypingResult<()> {
         validate_type(&ty)?;
 
@@ -653,6 +671,10 @@ impl TypeEnvironment {
     /// Registers a named type declaration.
     ///
     /// Redeclaration with a different structural type is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] in these cases: A type identity was assigned two incompatible declarations; or when `validate_type` fails.
     pub fn bind_type(&mut self, id: TypeId, ty: IrType) -> TypingResult<()> {
         validate_type(&ty)?;
 
@@ -742,26 +764,46 @@ impl<'a> TypingContext<'a> {
     }
 
     /// Validates one type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] when validation finds a violated invariant.
     pub fn validate_type(&self, ty: &IrType) -> TypingResult<()> {
         validate_type_with_environment(ty, self.environment, self.policy)
     }
 
     /// Infers the semantic type of a value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] when the input violates this function's preconditions.
     pub fn value_type(&self, value: &Value) -> TypingResult<IrType> {
         infer_value_type(value, self.environment, self.policy)
     }
 
     /// Checks a value against an expected type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] when the check fails.
     pub fn check_value(&self, value: &Value, expected: &IrType) -> TypingResult<()> {
         check_value_type(value, expected, self.environment, self.policy)
     }
 
     /// Checks an assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] when the check fails.
     pub fn check_assignment(&self, source: &IrType, target: &IrType) -> TypingResult<()> {
         check_assignment(source, target, self.policy)
     }
 
     /// Checks an operation signature.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypingError`] when the check fails.
     pub fn check_operation(
         &self,
         signature: &OperationTypeSignature,
@@ -992,6 +1034,10 @@ pub enum TypingError {
 }
 
 impl fmt::Display for TypingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidType { reason } => {
@@ -1182,11 +1228,19 @@ impl std::error::Error for TypingError {}
 /// Validates one canonical IR type.
 ///
 /// This is the preferred entry point when no named-type environment is needed.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] when validation finds a violated invariant.
 pub fn validate_type(ty: &IrType) -> TypingResult<()> {
     validate_type_with_environment(ty, &TypeEnvironment::new(), TypingPolicy::strict())
 }
 
 /// Validates one canonical IR type against a declaration environment.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: type contains an unresolved named declaration; opaque type was encountered where the active policy disallows it; physical qubit typing was disabled by policy; type declaration cycle detected; or when `validate_array_type`, `validate_struct_type` or `validate_function_type` fails.
 pub fn validate_type_with_environment(
     ty: &IrType,
     environment: &TypeEnvironment,
@@ -1276,10 +1330,10 @@ pub fn validate_type_with_environment(
 
                 IrType::PhysicalQubit
                 | IrType::PhysicalQubitRef(_)
-                | IrType::PhysicalQubitArray(_) => {
-                    if !policy.allow_physical_qubits {
-                        return Err(TypingError::PhysicalQubitNotAllowed);
-                    }
+                | IrType::PhysicalQubitArray(_)
+                    if !policy.allow_physical_qubits =>
+                {
+                    return Err(TypingError::PhysicalQubitNotAllowed);
                 }
 
                 _ => {}
@@ -1294,30 +1348,26 @@ pub fn validate_type_with_environment(
                 let mut current = declaration;
 
                 loop {
-                    match current {
-                        IrType::Named(named) => {
-                            let next_id = named.id();
+                    let IrType::Named(named) = current else {
+                        stack.push(TypeWorkItem::Visit(current));
+                        break;
+                    };
 
-                            if next_id == type_id || !seen.insert(next_id) {
-                                return Err(TypingError::TypeCycle { type_id: next_id });
-                            }
+                    let next_id = named.id();
 
-                            let Some(next) = environment.declared_type(&next_id) else {
-                                if policy.allow_unresolved_extensions {
-                                    break;
-                                }
+                    if next_id == type_id || !seen.insert(next_id) {
+                        return Err(TypingError::TypeCycle { type_id: next_id });
+                    }
 
-                                return Err(TypingError::UnknownType { type_id: next_id });
-                            };
-
-                            current = next;
-                        }
-
-                        _ => {
-                            stack.push(TypeWorkItem::Visit(current));
+                    let Some(next) = environment.declared_type(&next_id) else {
+                        if policy.allow_unresolved_extensions {
                             break;
                         }
-                    }
+
+                        return Err(TypingError::UnknownType { type_id: next_id });
+                    };
+
+                    current = next;
                 }
             }
         }
@@ -1340,7 +1390,11 @@ enum TypeWorkItem<'a> {
 // Type validation helpers
 // =============================================================================
 
-fn validate_array_type(array: &ArrayType) -> TypingResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_array_type(array: &ArrayType) -> TypingResult<()> {
     match array.dimension() {
         Dimension::Static(_) | Dimension::Symbol(_) | Dimension::Dynamic => Ok(()),
     }
@@ -1366,7 +1420,11 @@ fn validate_struct_type(structure: &StructType) -> TypingResult<()> {
     Ok(())
 }
 
-fn validate_function_type(function: &FunctionType) -> TypingResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_function_type(function: &FunctionType) -> TypingResult<()> {
     // Zero-parameter and zero-result functions are valid.
     //
     // The function type itself has no machine-size restriction.
@@ -1387,6 +1445,10 @@ fn validate_function_type(function: &FunctionType) -> TypingResult<()> {
 /// symbolic `Parameter`, cannot always be assigned a unique `IrType` without
 /// an expected type. Such values therefore return
 /// `TypingError::UndeterminedValueType`.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: physical qubit typing was disabled by policy; semantic type information cannot be inferred from a value alone; A value cannot be typed without an environment; or when `infer_value_type` fails.
 pub fn infer_value_type(
     value: &Value,
     environment: &TypeEnvironment,
@@ -1484,20 +1546,17 @@ fn infer_array_type(
 
         if !type_compatible(&actual, &element_type, policy) {
             return Err(TypingError::ArrayElementMismatch {
-                expected: element_type.clone(),
+                expected: element_type,
                 actual,
                 index,
             });
         }
     }
 
-    let length = match u64::try_from(array.len()) {
-        Ok(value) => value,
-        Err(_) => {
-            return Err(TypingError::InvalidType {
-                reason: "array length cannot be represented by the IR dimension type",
-            });
-        }
+    let Ok(length) = u64::try_from(array.len()) else {
+        return Err(TypingError::InvalidType {
+            reason: "array length cannot be represented by the IR dimension type",
+        });
     };
 
     Ok(IrType::array(element_type, Dimension::Static(length)))
@@ -1526,6 +1585,10 @@ fn infer_tuple_type(
 // =============================================================================
 
 /// Checks whether a concrete value satisfies an expected IR type.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] when `validate_type_with_environment` fails.
 pub fn check_value_type(
     value: &Value,
     expected: &IrType,
@@ -1537,6 +1600,10 @@ pub fn check_value_type(
     check_value_type_inner(value, expected, environment, policy)
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn check_value_type_inner(
     value: &Value,
     expected: &IrType,
@@ -1549,9 +1616,9 @@ fn check_value_type_inner(
                 return Ok(());
             }
 
-            return Err(TypingError::SymbolicValueNotAllowed {
+            Err(TypingError::SymbolicValueNotAllowed {
                 expected: expected.clone(),
-            });
+            })
         }
 
         Value::Reference(id) => {
@@ -1563,16 +1630,12 @@ fn check_value_type_inner(
                 return Err(TypingError::UnresolvedValueReference { value_id: *id });
             };
 
-            return check_assignment(actual, expected, policy);
+            check_assignment(actual, expected, policy)
         }
 
-        Value::Array(array) => {
-            return check_array_value(array, expected, environment, policy);
-        }
+        Value::Array(array) => check_array_value(array, expected, environment, policy),
 
-        Value::Tuple(tuple) => {
-            return check_tuple_value(tuple, expected, environment, policy);
-        }
+        Value::Tuple(tuple) => check_tuple_value(tuple, expected, environment, policy),
 
         Value::Optional(optional) => {
             let Some(inner_expected) = expected.option_inner() else {
@@ -1713,6 +1776,10 @@ fn check_tuple_value(
 // =============================================================================
 
 /// Checks whether a source type can be assigned to a target type.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: numeric implicit conversion is disabled; explicit conversion is semantically unavailable; or when `validate_type` fails.
 pub fn check_assignment(
     source: &IrType,
     target: &IrType,
@@ -1758,27 +1825,13 @@ pub fn type_compatible(source: &IrType, target: &IrType, policy: TypingPolicy) -
         // ---------------------------------------------------------------------
         // Logical qubits
         // ---------------------------------------------------------------------
-        (IrType::QubitRef(_), IrType::Qubit) => true,
-
-        (IrType::Qubit, IrType::QubitRef(_)) => false,
-
         // ---------------------------------------------------------------------
         // Physical qubits
         // ---------------------------------------------------------------------
-        (IrType::PhysicalQubitRef(_), IrType::PhysicalQubit) => true,
-
-        (IrType::PhysicalQubit, IrType::PhysicalQubitRef(_)) => false,
+        (IrType::QubitRef(_), IrType::Qubit)
+        | (IrType::PhysicalQubitRef(_), IrType::PhysicalQubit) => true,
 
         // Physical and logical qubits are NEVER implicitly interchangeable.
-        (
-            IrType::Qubit | IrType::QubitRef(_) | IrType::QubitArray(_),
-            IrType::PhysicalQubit | IrType::PhysicalQubitRef(_) | IrType::PhysicalQubitArray(_),
-        )
-        | (
-            IrType::PhysicalQubit | IrType::PhysicalQubitRef(_) | IrType::PhysicalQubitArray(_),
-            IrType::Qubit | IrType::QubitRef(_) | IrType::QubitArray(_),
-        ) => false,
-
         // ---------------------------------------------------------------------
         // Named types
         // ---------------------------------------------------------------------
@@ -1793,18 +1846,10 @@ pub fn type_compatible(source: &IrType, target: &IrType, policy: TypingPolicy) -
         // Same semantic families
         // ---------------------------------------------------------------------
         (IrType::SignedInteger(_), IrType::SignedInteger(_))
+        | (IrType::UnsignedInteger(_), IrType::UnsignedInteger(_))
+        | (IrType::Float(_), IrType::Float(_))
             if policy.allow_implicit_numeric_widening =>
         {
-            is_numeric_widening(source, target)
-        }
-
-        (IrType::UnsignedInteger(_), IrType::UnsignedInteger(_))
-            if policy.allow_implicit_numeric_widening =>
-        {
-            is_numeric_widening(source, target)
-        }
-
-        (IrType::Float(_), IrType::Float(_)) if policy.allow_implicit_numeric_widening => {
             is_numeric_widening(source, target)
         }
 
@@ -1867,21 +1912,15 @@ fn dimensions_compatible(source: &Dimension, target: &Dimension) -> bool {
 
         // A symbolic/dynamic target may accept a concrete source because the
         // target deliberately does not require compile-time resolution.
-        (Dimension::Static(_), Dimension::Symbol(_))
-        | (Dimension::Static(_), Dimension::Dynamic) => true,
+        (Dimension::Static(_), Dimension::Symbol(_) | Dimension::Dynamic)
+        | (Dimension::Symbol(_) | Dimension::Dynamic, Dimension::Dynamic) => true,
 
         (Dimension::Symbol(a), Dimension::Symbol(b)) => a == b,
 
-        (Dimension::Symbol(_), Dimension::Dynamic) => true,
-
-        (Dimension::Dynamic, Dimension::Dynamic) => true,
-
         // A source whose exact runtime size is unknown cannot be silently
         // assigned to a target requiring a specific static size.
-        (Dimension::Dynamic, Dimension::Static(_))
-        | (Dimension::Symbol(_), Dimension::Static(_)) => false,
-
-        (Dimension::Dynamic, Dimension::Symbol(_)) => false,
+        (Dimension::Dynamic | Dimension::Symbol(_), Dimension::Static(_))
+        | (Dimension::Dynamic, Dimension::Symbol(_)) => false,
     }
 }
 
@@ -1929,31 +1968,28 @@ fn is_numeric_widening(source: &IrType, target: &IrType) -> bool {
     match (source, target) {
         (IrType::SignedInteger(source), IrType::SignedInteger(target)) => integer_width(*source)
             .zip(integer_width_signed(*target))
-            .map(|(a, b)| a <= b)
-            .unwrap_or(false),
+            .is_some_and(|(a, b)| a <= b),
 
         (IrType::UnsignedInteger(source), IrType::UnsignedInteger(target)) => {
             integer_width_unsigned(*source)
                 .zip(integer_width_unsigned(*target))
-                .map(|(a, b)| a <= b)
-                .unwrap_or(false)
+                .is_some_and(|(a, b)| a <= b)
         }
 
         (IrType::Float(source), IrType::Float(target)) => source
             .precision_bits()
             .zip(target.precision_bits())
-            .map(|(a, b)| a <= b)
-            .unwrap_or(false),
+            .is_some_and(|(a, b)| a <= b),
 
         _ => false,
     }
 }
 
-fn integer_width(ty: SignedIntegerType) -> Option<u64> {
+const fn integer_width(ty: SignedIntegerType) -> Option<u64> {
     integer_width_signed(ty)
 }
 
-fn integer_width_signed(ty: SignedIntegerType) -> Option<u64> {
+const fn integer_width_signed(ty: SignedIntegerType) -> Option<u64> {
     match ty {
         SignedIntegerType::Size => None,
         SignedIntegerType::I8 => Some(8),
@@ -1965,7 +2001,7 @@ fn integer_width_signed(ty: SignedIntegerType) -> Option<u64> {
     }
 }
 
-fn integer_width_unsigned(ty: UnsignedIntegerType) -> Option<u64> {
+const fn integer_width_unsigned(ty: UnsignedIntegerType) -> Option<u64> {
     match ty {
         UnsignedIntegerType::Size => None,
         UnsignedIntegerType::U8 => Some(8),
@@ -1982,6 +2018,10 @@ fn integer_width_unsigned(ty: UnsignedIntegerType) -> Option<u64> {
 // =============================================================================
 
 /// Validates operand/result types against an operation signature.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: operation operand arity does not match its signature; operation result arity does not match its signature; one operation operand violates its constraint; one operation result violates its constraint; or when `validate_type` fails.
 pub fn validate_operation_signature(
     signature: &OperationTypeSignature,
     operands: &[IrType],
@@ -2023,7 +2063,10 @@ pub fn validate_operation_signature(
         matched_operands.push(actual.clone());
     }
 
-    let mut matched_results = Vec::with_capacity(results.len());
+    // Result constraints see the operands first, then the results matched so
+    // far, so `SameAs(0)` on a result means "the type of operand 0".
+    let mut matched_results = matched_operands;
+    matched_results.reserve(results.len());
 
     for (index, (constraint, actual)) in signature.results().iter().zip(results.iter()).enumerate()
     {
@@ -2119,6 +2162,10 @@ pub fn same_type_binary_signature(name: impl Into<String>) -> OperationTypeSigna
 /// Physical qubits are deliberately rejected by this helper because logical
 /// quantum operations must not accidentally accept post-mapping physical
 /// resources.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: A value has a type incompatible with the expected type.
 pub fn require_logical_qubit(ty: &IrType) -> TypingResult<()> {
     if ty.is_logical_qubit() {
         Ok(())
@@ -2131,6 +2178,10 @@ pub fn require_logical_qubit(ty: &IrType) -> TypingResult<()> {
 }
 
 /// Checks a physical qubit type.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: A value has a type incompatible with the expected type.
 pub fn require_physical_qubit(ty: &IrType) -> TypingResult<()> {
     if ty.is_physical_qubit() {
         Ok(())
@@ -2146,6 +2197,10 @@ pub fn require_physical_qubit(ty: &IrType) -> TypingResult<()> {
 /// as physical resources.
 ///
 /// This function exists as a narrow integration guard at mapping boundaries.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: A value has a type incompatible with the expected type.
 pub fn ensure_logical_identity(qubit: QubitId, ty: &IrType) -> TypingResult<()> {
     match ty {
         IrType::QubitRef(id) if *id == qubit => Ok(()),
@@ -2160,9 +2215,13 @@ pub fn ensure_logical_identity(qubit: QubitId, ty: &IrType) -> TypingResult<()> 
 }
 
 /// Checks a physical identity at a physical mapping boundary.
+///
+/// # Errors
+///
+/// Returns a [`TypingError`] in these cases: A value has a type incompatible with the expected type.
 pub fn ensure_physical_identity(qubit: PhysicalQubitId, ty: &IrType) -> TypingResult<()> {
     match ty {
-        IrType::PhysicalQubit | IrType::PhysicalQubitRef(id) if *id == qubit => Ok(()),
+        IrType::PhysicalQubitRef(id) if *id == qubit => Ok(()),
 
         IrType::PhysicalQubit => Ok(()),
 
@@ -2180,7 +2239,7 @@ pub fn ensure_physical_identity(qubit: PhysicalQubitId, ty: &IrType) -> TypingRe
 /// Returns the broad semantic `IrType` corresponding to a `ValueKind` when
 /// the mapping is unambiguous.
 #[must_use]
-pub fn type_for_value_kind(kind: ValueKind) -> Option<IrType> {
+pub const fn type_for_value_kind(kind: ValueKind) -> Option<IrType> {
     match kind {
         ValueKind::Bool => Some(IrType::Bool),
 
@@ -2233,7 +2292,7 @@ pub fn type_for_value_kind(kind: ValueKind) -> Option<IrType> {
 /// Returns whether a type is a classical scalar usable in ordinary classical
 /// expression typing.
 #[must_use]
-pub fn is_classical_scalar(ty: &IrType) -> bool {
+pub const fn is_classical_scalar(ty: &IrType) -> bool {
     matches!(
         ty,
         IrType::Bool
@@ -2252,25 +2311,25 @@ pub fn is_classical_scalar(ty: &IrType) -> bool {
 
 /// Returns whether a type can participate in a classical predicate.
 #[must_use]
-pub fn is_predicate_type(ty: &IrType) -> bool {
+pub const fn is_predicate_type(ty: &IrType) -> bool {
     ty.is_predicate_compatible()
 }
 
 /// Returns whether a type is a numeric semantic type.
 #[must_use]
-pub fn is_numeric_type(ty: &IrType) -> bool {
+pub const fn is_numeric_type(ty: &IrType) -> bool {
     ty.is_numeric()
 }
 
 /// Returns whether a type represents a logical quantum resource.
 #[must_use]
-pub fn is_logical_qubit_type(ty: &IrType) -> bool {
+pub const fn is_logical_qubit_type(ty: &IrType) -> bool {
     ty.is_logical_qubit()
 }
 
 /// Returns whether a type represents a physical quantum resource.
 #[must_use]
-pub fn is_physical_qubit_type(ty: &IrType) -> bool {
+pub const fn is_physical_qubit_type(ty: &IrType) -> bool {
     ty.is_physical_qubit()
 }
 

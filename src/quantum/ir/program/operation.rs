@@ -523,7 +523,7 @@
 //
 // Do not replace these with duplicate definitions.
 
-pub use super::operation::{
+pub use crate::quantum::ir::operation::{
     Operation, OperationBody, OperationClass, OperationCondition, OperationError, OperationResult,
     OperationSequence,
 };
@@ -579,7 +579,7 @@ mod tests {
     fn program_operation_uses_canonical_qubit_identity() {
         let qubit = QubitId::new(7);
 
-        let _: super::super::qubit::QubitId = qubit;
+        let _: crate::quantum::ir::qubit::QubitId = qubit;
 
         assert_eq!(qubit.index(), 7);
     }
@@ -605,7 +605,7 @@ mod tests {
     #[test]
     fn operation_condition_is_canonical() {
         let condition =
-            OperationCondition::when_true(super::super::classical::ClassicalBitId::new(0));
+            OperationCondition::when_true(crate::quantum::ir::classical::ClassicalBitId::new(0));
 
         assert!(condition.value());
     }

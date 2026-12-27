@@ -270,7 +270,7 @@
 //!
 //! as the parent analysis module, this file is declared from that module with:
 //!
-//! ```rust
+//! ```text
 //! pub mod resource_usage;
 //! ```
 //!
@@ -610,6 +610,10 @@ impl ResourceUsage {
 
     /// Returns the number of operations having the supplied quantum arity.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn operation_count_for_arity(&self, arity: usize) -> usize {
         match self
             .arity
@@ -622,6 +626,10 @@ impl ResourceUsage {
 
     /// Returns usage information for one logical qubit.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn usage_for_qubit(&self, qubit: QubitId) -> Option<LogicalQubitResourceUsage> {
         match self
             .logical_qubits
@@ -639,6 +647,10 @@ impl ResourceUsage {
     /// The value is informational only and must not be interpreted as hardware
     /// utilization.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn logical_qubit_utilization(&self) -> Option<f64> {
         if self.declared_logical_qubits == 0 {
             None
@@ -699,6 +711,10 @@ impl ResourceUsageAccumulator {
     ///
     /// No gate enumeration is required, so this method remains valid when new
     /// operation kinds are added to the canonical IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] in these cases: A resource counter could not be incremented safely; or when `checked_increment` or `increment_map_count` fails.
     pub fn observe_operation(&mut self, operation: &Operation) -> ResourceUsageResult<()> {
         self.operation_count = checked_increment(self.operation_count, "operation count")?;
 
@@ -754,7 +770,7 @@ impl ResourceUsageAccumulator {
     /// Finalizes the accumulator into an immutable deterministic report.
     #[must_use]
     pub fn finish(self, declared_logical_qubits: usize) -> ResourceUsage {
-        let logical_qubits = self
+        let logical_qubits: Vec<LogicalQubitResourceUsage> = self
             .logical_qubits
             .into_iter()
             .map(|(qubit, references)| LogicalQubitResourceUsage::new(qubit, references))
@@ -841,6 +857,10 @@ impl Default for ResourceUsageAccumulator {
 /// and reporting the declared logical-qubit count.
 ///
 /// No allocation proportional to `circuit.num_qubits()` occurs.
+///
+/// # Errors
+///
+/// Returns a [`ResourceUsageError`] when `validate_qubit_namespace` or `observe_operation` fails.
 pub fn analyze(circuit: &QuantumCircuit) -> ResourceUsageResult<ResourceUsage> {
     let declared_logical_qubits = circuit.num_qubits();
 
@@ -859,6 +879,10 @@ pub fn analyze(circuit: &QuantumCircuit) -> ResourceUsageResult<ResourceUsage> {
 ///
 /// This is useful at call sites where several kinds of resource analysis
 /// coexist.
+///
+/// # Errors
+///
+/// Returns a [`ResourceUsageError`] when the analysis input is invalid.
 pub fn analyze_circuit(circuit: &QuantumCircuit) -> ResourceUsageResult<ResourceUsage> {
     analyze(circuit)
 }

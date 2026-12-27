@@ -1120,10 +1120,35 @@ impl ClassicalPredicate {
         }
     }
 
-    /// Returns the number of predicate nodes.
-    ///
-    /// This operation is structural analysis and does not impose a semantic
-    /// maximum.
+    /// Returns the number of leaf terms (constants, bits, comparisons and
+    /// membership tests), not counting connectives.
+    #[must_use]
+    pub fn term_count(&self) -> usize {
+        match self {
+            Self::Not(predicate) => predicate.term_count(),
+
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
+                predicates.iter().fold(0usize, |total, predicate| {
+                    total.saturating_add(predicate.term_count())
+                })
+            }
+
+            Self::Implies {
+                antecedent,
+                consequent,
+            }
+            | Self::Equivalent {
+                left: antecedent,
+                right: consequent,
+            } => antecedent
+                .term_count()
+                .saturating_add(consequent.term_count()),
+
+            Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } | Self::InSet { .. } => 1,
+        }
+    }
+
+    /// Returns the total number of predicate nodes, connectives included.
     #[must_use]
     pub fn node_count(&self) -> usize {
         match self {

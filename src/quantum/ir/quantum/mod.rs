@@ -482,12 +482,10 @@ pub mod channel;
 pub mod gate;
 
 /// Canonical, hardware-independent representation of quantum initialization.
-#[cfg(feature = "full")]
 pub mod initialization;
 
 /// This module defines the canonical instruction-level semantic vocabulary for Zamani Quantum
 /// IR.
-#[cfg(feature = "full")]
 pub mod instruction;
 
 /// Canonical, hardware-independent representation of quantum measurement.

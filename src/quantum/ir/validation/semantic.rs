@@ -138,7 +138,7 @@
 //!
 //! and `mod.rs` should contain:
 //!
-//! ```rust
+//! ```text
 //! pub mod semantic;
 //! ```
 //!
@@ -191,6 +191,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::quantum::ir::operation::Operation;
 use std::collections::BTreeSet;
 
 use super::super::circuit::QuantumCircuit;
@@ -232,11 +233,15 @@ pub fn validate(circuit: &QuantumCircuit) -> IrResult<()> {
 /// Validates the semantic invariants of a complete canonical quantum circuit.
 ///
 /// This is the primary circuit-level semantic-validation entry point.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_circuit_namespace`, `validate_operation_in_circuit` or `validate_measurement_destinations` fails.
 pub fn validate_circuit(circuit: &QuantumCircuit) -> IrResult<()> {
     validate_circuit_namespace(circuit)?;
 
     for operation in circuit.operations() {
-        validate_gate(operation)?;
+        validate_operation_in_circuit(circuit, operation)?;
     }
 
     validate_measurement_destinations(circuit)?;
@@ -252,6 +257,10 @@ pub fn validate_circuit(circuit: &QuantumCircuit) -> IrResult<()> {
 ///
 /// It does validate all intrinsic semantic relationships represented by the
 /// `Gate` itself.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_gate_kind_contract`, `validate_gate_operands`, `validate_gate_parameters` or `validate_gate_auxiliary_state` fails.
 pub fn validate_gate(gate: &Gate) -> IrResult<()> {
     validate_gate_kind_contract(gate)?;
     validate_gate_operands(gate)?;
@@ -261,10 +270,49 @@ pub fn validate_gate(gate: &Gate) -> IrResult<()> {
     Ok(())
 }
 
+/// Validates one operation: its local invariants, the semantics of its gate
+/// if it has one, and every qubit and classical bit it references against
+/// the circuit namespace.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate`, `validate_gate` or `validate_qubit_in_namespace` fails.
+pub fn validate_operation_in_circuit(
+    circuit: &QuantumCircuit,
+    operation: &Operation,
+) -> IrResult<()> {
+    operation.validate().map_err(IrError::from)?;
+
+    if let Some(gate) = operation.as_gate() {
+        validate_gate(gate)?;
+    }
+
+    for qubit in operation.qubits() {
+        validate_qubit_in_namespace(qubit, circuit.num_qubits())?;
+    }
+
+    for &bit in operation.classical_bits() {
+        if bit >= circuit.num_classical_bits() {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrIdentifierError::classical_bit_out_of_range(
+                    bit,
+                    circuit.num_classical_bits(),
+                ),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 /// Validates one gate against a concrete circuit namespace.
 ///
 /// This is useful for compiler passes that construct or replace one operation
 /// at a time before committing it to a circuit.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_gate`, `validate_qubit_in_namespace` or `validate_classical_target_in_namespace` fails.
 pub fn validate_gate_in_circuit(circuit: &QuantumCircuit, gate: &Gate) -> IrResult<()> {
     validate_gate(gate)?;
 
@@ -281,7 +329,11 @@ pub fn validate_gate_in_circuit(circuit: &QuantumCircuit, gate: &Gate) -> IrResu
 // Circuit namespace semantics
 // ============================================================================
 
-fn validate_circuit_namespace(circuit: &QuantumCircuit) -> IrResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_circuit_namespace(circuit: &QuantumCircuit) -> IrResult<()> {
     // A namespace size of zero is semantically valid. It is useful for
     // classical-only IR, empty modules, generated intermediate states, and
     // future hybrid programs.
@@ -513,7 +565,7 @@ fn validate_qubit_in_namespace(qubit: QubitId, count: usize) -> IrResult<()> {
 
     if index >= count {
         return Err(IrError::from(
-            crate::quantum::ir::errors::IrIdentifierError::QubitOutOfRange { index, count },
+            crate::quantum::ir::errors::IrIdentifierError::qubit_out_of_range(index, count),
         ));
     }
 
@@ -524,10 +576,9 @@ fn validate_classical_target_in_namespace(gate: &Gate, count: usize) -> IrResult
     if let Some(target) = gate.classical_target() {
         if target >= count {
             return Err(IrError::from(
-                crate::quantum::ir::errors::IrIdentifierError::ClassicalBitOutOfRange {
-                    index: target,
-                    count,
-                },
+                crate::quantum::ir::errors::IrIdentifierError::classical_bit_out_of_range(
+                    target, count,
+                ),
             ));
         }
     }
@@ -542,18 +593,15 @@ fn validate_classical_target_in_namespace(gate: &Gate, count: usize) -> IrResult
 fn validate_measurement_destinations(circuit: &QuantumCircuit) -> IrResult<()> {
     let mut destinations = BTreeSet::<usize>::new();
 
-    for gate in circuit.operations() {
-        if !gate.kind().is_measurement() {
+    for operation in circuit.operations() {
+        if !operation.is_measurement() {
             continue;
         }
 
-        let target = match gate.classical_target() {
-            Some(value) => value,
-            None => {
-                return Err(IrError::from(
-                    crate::quantum::ir::errors::IrGateError::MissingClassicalTarget,
-                ));
-            }
+        let Some(target) = operation.classical_target() else {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrGateError::MissingClassicalTarget,
+            ));
         };
 
         if !destinations.insert(target) {

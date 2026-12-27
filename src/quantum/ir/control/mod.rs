@@ -360,7 +360,6 @@ pub mod branch;
 ///
 /// Owns condition construction and predicate semantics. It does not own
 /// hardware capabilities, scheduling, routing, or execution.
-#[cfg(feature = "full")]
 pub mod condition;
 
 /// Canonical structured control-flow model.
@@ -373,7 +372,6 @@ pub mod control_flow;
 pub mod classical_feedback;
 
 /// Production-grade, target-independent representation of conditional.
-#[cfg(feature = "full")]
 pub mod guard;
 
 /// Production-grade, hardware-independent representation of multi-way.

@@ -283,6 +283,7 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Creates a schema version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -292,26 +293,31 @@ impl SchemaVersion {
     }
 
     /// Returns the major version.
+    #[must_use]
     pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version.
+    #[must_use]
     pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version.
+    #[must_use]
     pub const fn patch(self) -> u16 {
         self.patch
     }
 
     /// Returns the current schema version.
+    #[must_use]
     pub const fn current() -> Self {
         CURRENT_SCHEMA_VERSION
     }
 
     /// Returns whether this is the current schema version.
+    #[must_use]
     pub const fn is_current(self) -> bool {
         self.major == CURRENT_SCHEMA_VERSION.major
             && self.minor == CURRENT_SCHEMA_VERSION.minor
@@ -319,6 +325,7 @@ impl SchemaVersion {
     }
 
     /// Returns whether both versions share the same major contract.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -328,6 +335,7 @@ impl SchemaVersion {
     ///
     /// Older minor/patch releases of the same major are potentially readable.
     /// Future releases are not assumed readable.
+    #[must_use]
     pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && (other.minor < self.minor
@@ -335,12 +343,14 @@ impl SchemaVersion {
     }
 
     /// Returns whether two schema versions are exactly equal.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
         self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether this version requires an explicit migration to reach
     /// `other`.
+    #[must_use]
     pub const fn requires_migration(self, other: Self) -> bool {
         !self.is_exact(other)
     }
@@ -389,6 +399,7 @@ impl SchemaKind {
     ///
     /// These values are part of the schema metadata contract and must not be
     /// reused for another meaning.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Document => 1,
@@ -483,6 +494,7 @@ pub enum WireKind {
 
 impl WireKind {
     /// Returns a stable numeric discriminant.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Unit => 0,
@@ -512,11 +524,11 @@ impl WireKind {
     /// Returns whether this kind has a fixed byte width.
     ///
     /// `None` means the value is variable length.
+    #[must_use]
     pub const fn fixed_width(self) -> Option<u8> {
         match self {
             Self::Unit => Some(0),
-            Self::Bool => Some(1),
-            Self::U8 | Self::I8 => Some(1),
+            Self::Bool | Self::U8 | Self::I8 => Some(1),
             Self::U16 | Self::I16 => Some(2),
             Self::U32 | Self::I32 | Self::F32 => Some(4),
             Self::U64 | Self::I64 | Self::F64 | Self::Identity => Some(8),
@@ -532,6 +544,7 @@ impl WireKind {
     }
 
     /// Returns whether this wire kind can carry arbitrary extension data.
+    #[must_use]
     pub const fn supports_extension_payload(self) -> bool {
         matches!(self, Self::Bytes | Self::Extension | Self::Object)
     }
@@ -558,11 +571,13 @@ impl FieldId {
     /// Zero is reserved and therefore rejected by schema validation rather than
     /// this constructor, because the constructor is intentionally infallible
     /// and useful in `const` declarations.
+    #[must_use]
     pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn value(self) -> u32 {
         self.0
     }
@@ -605,11 +620,13 @@ pub enum FieldCardinality {
 
 impl FieldCardinality {
     /// Returns whether the field must be present.
+    #[must_use]
     pub const fn is_required(self) -> bool {
         matches!(self, Self::Required)
     }
 
     /// Returns whether the field can occur multiple times.
+    #[must_use]
     pub const fn is_repeated(self) -> bool {
         matches!(self, Self::Repeated)
     }
@@ -635,11 +652,13 @@ pub enum UnknownFieldPolicy {
 
 impl UnknownFieldPolicy {
     /// Returns whether unknown fields are accepted.
+    #[must_use]
     pub const fn accepts_unknown(self) -> bool {
         !matches!(self, Self::Reject)
     }
 
     /// Returns whether unknown fields must be retained.
+    #[must_use]
     pub const fn preserves_unknown(self) -> bool {
         matches!(self, Self::Preserve)
     }
@@ -668,6 +687,7 @@ pub enum CompatibilityPolicy {
 
 impl CompatibilityPolicy {
     /// Returns whether a migration is mandatory by policy.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::MigrationRequired)
     }
@@ -707,6 +727,7 @@ pub struct FieldDescriptor {
 
 impl FieldDescriptor {
     /// Creates a field descriptor.
+    #[must_use]
     pub const fn new(
         id: FieldId,
         name: &'static str,
@@ -763,6 +784,7 @@ pub struct SchemaDescriptor {
 
 impl SchemaDescriptor {
     /// Creates a schema descriptor.
+    #[must_use]
     pub const fn new(
         id: &'static str,
         kind: SchemaKind,
@@ -784,6 +806,7 @@ impl SchemaDescriptor {
     }
 
     /// Finds a field by stable identifier.
+    #[must_use]
     pub fn field(&self, id: FieldId) -> Option<&FieldDescriptor> {
         let mut index = 0;
 
@@ -801,6 +824,7 @@ impl SchemaDescriptor {
     }
 
     /// Finds a field by its stable schema name.
+    #[must_use]
     pub fn field_by_name(&self, name: &str) -> Option<&FieldDescriptor> {
         let mut index = 0;
 
@@ -818,11 +842,13 @@ impl SchemaDescriptor {
     }
 
     /// Returns the number of declared fields.
+    #[must_use]
     pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the schema declares the supplied field.
+    #[must_use]
     pub fn contains_field(&self, id: FieldId) -> bool {
         self.field(id).is_some()
     }
@@ -831,6 +857,10 @@ impl SchemaDescriptor {
     ///
     /// This checks structural schema invariants without inspecting semantic IR
     /// values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: the schema identifier was empty; schema identifier contains a prohibited NUL byte; schema contains no fields; A field uses reserved identifier zero; field name is empty.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if self.id.is_empty() {
             return Err(SchemaError::EmptySchemaId);
@@ -1211,6 +1241,7 @@ pub static CORE_SCHEMA_IDS: [&str; 18] = [
 ///
 /// This function does not reject unknown schema IDs. Unknown schemas are a
 /// normal requirement for forward-compatible dialects and extensions.
+#[must_use]
 pub fn is_core_schema_id(id: &str) -> bool {
     let mut index = 0;
 
@@ -1410,13 +1441,18 @@ impl std::error::Error for SchemaError {}
 // =============================================================================
 
 /// Checks whether a reader schema can consume a writer schema.
+#[must_use]
 pub const fn is_schema_version_compatible(reader: SchemaVersion, writer: SchemaVersion) -> bool {
     reader.supports(writer)
 }
 
 /// Validates schema-version compatibility and returns a structured error when
 /// incompatible.
-pub fn require_schema_compatibility(
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: schema versions are incompatible.
+pub const fn require_schema_compatibility(
     reader: SchemaVersion,
     writer: SchemaVersion,
 ) -> Result<(), SchemaError> {
@@ -1431,11 +1467,13 @@ pub fn require_schema_compatibility(
 ///
 /// This function is useful to downstream serialization modules because it
 /// avoids duplicating the current-version constant.
+#[must_use]
 pub const fn current_schema_version() -> SchemaVersion {
     CURRENT_SCHEMA_VERSION
 }
 
 /// Returns the stable schema namespace.
+#[must_use]
 pub const fn schema_namespace() -> &'static str {
     SCHEMA_NAMESPACE
 }
@@ -1450,6 +1488,10 @@ pub const fn schema_namespace() -> &'static str {
 /// integration tests.
 ///
 /// It performs no allocation and does not mutate global state.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] when `validate` fails.
 pub fn validate_core_schemas() -> Result<(), SchemaError> {
     DOCUMENT_SCHEMA.validate()?;
     PAYLOAD_SCHEMA.validate()?;
@@ -1504,6 +1546,7 @@ pub struct SchemaManifest {
 
 impl SchemaManifest {
     /// Returns the canonical manifest.
+    #[must_use]
     pub const fn current() -> Self {
         Self {
             namespace: SCHEMA_NAMESPACE,
@@ -1562,6 +1605,7 @@ pub const RESERVED_FIELD_ID_MIN: u32 = 1;
 pub const RESERVED_FIELD_ID_MAX: u32 = 1024;
 
 /// Returns whether a field ID is in the structural reserved range.
+#[must_use]
 pub const fn is_reserved_structural_field(id: FieldId) -> bool {
     let value = id.value();
 
@@ -1576,6 +1620,10 @@ pub const fn is_reserved_structural_field(id: FieldId) -> bool {
 ///
 /// Schema identifiers are intentionally text-based so new dialects and
 /// extensions do not require modifying a central enum.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the schema identifier was empty; schema identifier contains a prohibited NUL byte.
 pub fn validate_schema_id(id: &str) -> Result<(), SchemaError> {
     if id.is_empty() {
         return Err(SchemaError::EmptySchemaId);
@@ -1596,6 +1644,7 @@ pub fn validate_schema_id(id: &str) -> Result<(), SchemaError> {
 ///
 /// This function returns the immutable descriptor by reference and therefore
 /// does not allocate.
+#[must_use]
 pub const fn document_schema() -> &'static SchemaDescriptor {
     &DOCUMENT_SCHEMA
 }
@@ -1604,6 +1653,7 @@ pub const fn document_schema() -> &'static SchemaDescriptor {
 ///
 /// This function returns the immutable descriptor by reference and therefore
 /// does not allocate.
+#[must_use]
 pub const fn payload_schema() -> &'static SchemaDescriptor {
     &PAYLOAD_SCHEMA
 }

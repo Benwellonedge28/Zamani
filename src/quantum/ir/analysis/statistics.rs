@@ -268,7 +268,7 @@ pub struct GateKindCount {
 }
 
 impl GateKindCount {
-    fn new(kind: GateKind) -> Self {
+    const fn new(kind: GateKind) -> Self {
         Self { kind, count: 1 }
     }
 
@@ -511,6 +511,10 @@ impl Statistics {
     /// This method does not store the declared qubit count because statistics
     /// can also be accumulated over a standalone operation stream.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn qubit_utilization(&self, declared_qubits: usize) -> Option<f64> {
         if declared_qubits == 0 {
             None
@@ -602,12 +606,16 @@ impl StatisticsAccumulator {
     /// The operation is borrowed and is never modified.
     ///
     /// All counters and depth calculations are checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `classify_arity`, `classify_semantics`, `observe_qubits` or `observe_classical_destination` fails.
     pub fn observe(&mut self, gate: &Gate) -> StatisticsResult<()> {
         self.classify_arity(gate)?;
         self.classify_semantics(gate)?;
         self.observe_qubits(gate)?;
         self.observe_classical_destination(gate)?;
-        self.observe_gate_kind(gate)?;
+        self.observe_gate_kind(gate.kind())?;
         self.observe_depth(gate)?;
 
         self.operation_count = checked_increment(self.operation_count, "operation count")?;
@@ -620,6 +628,10 @@ impl StatisticsAccumulator {
     /// This is intentionally iterator-based so callers can provide slices,
     /// vectors, streaming adapters, or other operation sources without this
     /// module owning the source collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] when `observe` fails.
     pub fn observe_iter<'a, I>(&mut self, operations: I) -> StatisticsResult<()>
     where
         I: IntoIterator<Item = &'a Gate>,
@@ -773,6 +785,10 @@ impl StatisticsAccumulator {
     /// Produces deterministic logical-qubit usage statistics.
     ///
     /// The result is sorted by ascending `QubitId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: dynamic storage could not be reserved; or when `try_reserve` fails.
     pub fn qubit_usage(&self) -> StatisticsResult<Vec<QubitUsage>> {
         let mut result = Vec::new();
 
@@ -796,6 +812,10 @@ impl StatisticsAccumulator {
     /// Produces deterministic classical-bit usage statistics.
     ///
     /// The result is sorted by ascending classical-bit index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticsError`] in these cases: dynamic storage could not be reserved; or when `try_reserve` fails.
     pub fn classical_bit_usage(&self) -> StatisticsResult<Vec<ClassicalBitUsage>> {
         let mut result = Vec::new();
 
@@ -830,6 +850,10 @@ impl Default for StatisticsAccumulator {
 /// Calculates complete statistics for a borrowed operation slice.
 ///
 /// No operation is cloned.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `observe_iter` fails.
 pub fn calculate(operations: &[Gate]) -> StatisticsResult<Statistics> {
     let mut accumulator = StatisticsAccumulator::new();
 
@@ -842,6 +866,10 @@ pub fn calculate(operations: &[Gate]) -> StatisticsResult<Statistics> {
 ///
 /// This is useful when the caller does not own the operations as a contiguous
 /// slice.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] when `observe_iter` fails.
 pub fn calculate_iter<'a, I>(operations: I) -> StatisticsResult<Statistics>
 where
     I: IntoIterator<Item = &'a Gate>,
@@ -856,6 +884,10 @@ where
 /// Calculates compact statistics without retaining usage maps or a histogram.
 ///
 /// This function is optimized for callers that only need aggregate counters.
+///
+/// # Errors
+///
+/// Returns a [`StatisticsError`] in these cases: A supplied operation has no logical qubit operands; or when `checked_increment` fails.
 pub fn calculate_basic(operations: &[Gate]) -> StatisticsResult<BasicStatistics> {
     let mut operation_count = 0usize;
     let mut logical_depth = 0usize;

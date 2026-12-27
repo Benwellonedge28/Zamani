@@ -239,7 +239,6 @@ pub mod aliases;
 /// an exact alias alone.
 ///
 /// Semantic conversions should remain explicit and documented.
-#[cfg(feature = "full")]
 pub mod legacy;
 
 /// Explicit migrations between historical representations and the canonical
@@ -247,7 +246,6 @@ pub mod legacy;
 ///
 /// Migrations are where semantic transformation belongs; aliases must remain
 /// lossless.
-#[cfg(feature = "full")]
 pub mod migration;
 
 #[cfg(all(test, feature = "full"))]

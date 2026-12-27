@@ -296,7 +296,6 @@
 // `hash.rs` is currently the implementation authority. Re-exporting it here
 // prevents a duplicate implementation and allows the new directory boundary
 // to be integrated independently from the rest of the IR migration.
-#[cfg(feature = "full")]
 pub use self::hash::{
     hash_bytes, hash_ir, hash_ir_with_version, hash_operation_id, hash_physical_qubit_id,
     hash_program_id, hash_qubit_id, hash_reader, hash_serialized, hash_u64_identity, hashes_differ,
@@ -380,16 +379,13 @@ pub fn hash_canonical_domain(domain: HashDomain, bytes: &[u8]) -> IrHash {
 
 /// Deterministic, streaming-capable SHA-256 hashing for canonical Zamani Quantum IR
 /// representations.
-#[cfg(feature = "full")]
 pub mod canonical_hash;
 
 /// Production-grade semantic fingerprinting built on the canonical Quantum IR.
-#[cfg(feature = "full")]
 pub mod fingerprints;
 
 /// Deterministic, streaming-capable content hashing for the canonical Zamani Quantum
 /// Intermediate Representation.
-#[cfg(feature = "full")]
 pub mod hash;
 
 #[cfg(test)]

@@ -178,6 +178,7 @@ use super::super::gate::Gate;
 use super::super::limits::QuantumIrLimits;
 use super::super::qubit::QubitId;
 use crate::quantum::ir::errors::{IrError, IrGateError, IrIdentifierError, IrResult};
+use crate::quantum::ir::operation::Operation;
 
 // =============================================================================
 // Configuration
@@ -207,6 +208,7 @@ pub struct ValidationConfig {
 
 impl ValidationConfig {
     /// Creates the normal production validation policy.
+    #[must_use]
     pub const fn new(limits: QuantumIrLimits) -> Self {
         Self {
             limits,
@@ -218,11 +220,12 @@ impl ValidationConfig {
 
     /// Creates the standard production configuration.
     #[must_use]
-    pub fn production() -> Self {
+    pub const fn production() -> Self {
         Self::new(QuantumIrLimits::production())
     }
 
     /// Creates strict validation using explicit limits.
+    #[must_use]
     pub const fn strict(limits: QuantumIrLimits) -> Self {
         Self {
             limits,
@@ -236,6 +239,7 @@ impl ValidationConfig {
     /// checks while retaining structural and resource checks.
     ///
     /// This should not normally be used at a trust boundary.
+    #[must_use]
     pub const fn permissive(limits: QuantumIrLimits) -> Self {
         Self {
             limits,
@@ -302,7 +306,7 @@ impl<'a> ValidationContext<'a> {
     }
 
     #[inline]
-    fn limits(&self) -> &QuantumIrLimits {
+    const fn limits(&self) -> &QuantumIrLimits {
         &self.config.limits
     }
 }
@@ -314,6 +318,10 @@ impl<'a> ValidationContext<'a> {
 /// Validates a complete circuit using the standard production policy.
 ///
 /// This is the preferred entry point for already-constructed canonical IR.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_circuit(circuit: &QuantumCircuit) -> IrResult<()> {
     let config = ValidationConfig::production();
 
@@ -324,6 +332,10 @@ pub fn validate_circuit(circuit: &QuantumCircuit) -> IrResult<()> {
 ///
 /// The policy is copied into the validation configuration. The circuit itself
 /// is never modified.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_circuit_with_limits(
     circuit: &QuantumCircuit,
     limits: &QuantumIrLimits,
@@ -346,6 +358,10 @@ pub fn validate_circuit_with_limits(
 /// - independent of optimization;
 /// - independent of routing;
 /// - independent of scheduling.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_limits`, `validate_namespace`, `validate_empty_policy` or `validate_operation_count` fails.
 pub fn validate_circuit_with_config(
     circuit: &QuantumCircuit,
     config: &ValidationConfig,
@@ -374,6 +390,10 @@ pub fn validate_circuit_with_config(
 /// Validates the supplied resource policy.
 ///
 /// This function intentionally performs no quantum-domain validation.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_limits(limits: &QuantumIrLimits) -> IrResult<()> {
     limits.validate().map_err(IrError::from)
 }
@@ -405,9 +425,9 @@ fn validate_empty_policy(
     circuit: &QuantumCircuit,
 ) -> IrResult<()> {
     if !context.config.allow_empty_circuit && circuit.is_empty() {
-        return Err(IrError::InvalidStructure {
-            message: "empty circuits are prohibited by validation policy",
-        });
+        return Err(IrError::invalid_structure(
+            "empty circuits are prohibited by validation policy",
+        ));
     }
 
     Ok(())
@@ -438,8 +458,8 @@ fn validate_operations(context: &ValidationContext<'_>, circuit: &QuantumCircuit
      * Memory therefore remains proportional to the validation state actually
      * required by the operations being inspected.
      */
-    for (operation_index, gate) in circuit.operations().iter().enumerate() {
-        validate_operation_at(context, gate, operation_index)?;
+    for (operation_index, operation) in circuit.operations().enumerate() {
+        validate_operation_at(context, operation, operation_index)?;
     }
 
     Ok(())
@@ -460,7 +480,34 @@ fn validate_operations(context: &ValidationContext<'_>, circuit: &QuantumCircuit
 /// - incremental validation.
 ///
 /// It does not assume that the gate was constructed through a safe constructor.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_limits` or `validate_namespace` fails.
 pub fn validate_operation(
+    operation: &Operation,
+    num_qubits: usize,
+    num_classical_bits: usize,
+    config: &ValidationConfig,
+) -> IrResult<()> {
+    validate_limits(&config.limits)?;
+
+    let context = ValidationContext::new(config, num_qubits, num_classical_bits);
+
+    validate_namespace(&context)?;
+
+    validate_operation_at(&context, operation, 0)
+}
+
+/// Explicit gate-oriented alias.
+///
+/// This exists because callers working at the gate layer often naturally
+/// describe the object as a gate rather than an operation.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_limits`, `validate_namespace` or `consume_validation_work` fails.
+pub fn validate_gate(
     gate: &Gate,
     num_qubits: usize,
     num_classical_bits: usize,
@@ -472,33 +519,52 @@ pub fn validate_operation(
 
     validate_namespace(&context)?;
 
-    validate_operation_at(&context, gate, 0)
-}
+    consume_validation_work(&context, 0, 1)?;
 
-/// Explicit gate-oriented alias.
-///
-/// This exists because callers working at the gate layer often naturally
-/// describe the object as a gate rather than an operation.
-pub fn validate_gate(
-    gate: &Gate,
-    num_qubits: usize,
-    num_classical_bits: usize,
-    config: &ValidationConfig,
-) -> IrResult<()> {
-    validate_operation(gate, num_qubits, num_classical_bits, config)
+    validate_gate_checks(&context, gate)
 }
 
 // =============================================================================
 // Single operation validation
 // =============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn validate_operation_at(
     context: &ValidationContext<'_>,
-    gate: &Gate,
+    operation: &Operation,
     operation_index: usize,
 ) -> IrResult<()> {
     consume_validation_work(context, operation_index, 1)?;
 
+    operation.validate().map_err(IrError::from)?;
+
+    for qubit in operation.qubits() {
+        if qubit.index() >= context.num_qubits {
+            return Err(IrError::from(IrIdentifierError::qubit_out_of_range(
+                qubit.index(),
+                context.num_qubits,
+            )));
+        }
+    }
+
+    for &bit in operation.classical_bits() {
+        if bit >= context.num_classical_bits {
+            return Err(IrError::from(
+                IrIdentifierError::classical_bit_out_of_range(bit, context.num_classical_bits),
+            ));
+        }
+    }
+
+    match operation.as_gate() {
+        Some(gate) => validate_gate_checks(context, gate),
+        None => Ok(()),
+    }
+}
+
+fn validate_gate_checks(context: &ValidationContext<'_>, gate: &Gate) -> IrResult<()> {
     validate_gate_structure(gate)?;
     validate_gate_operands(context, gate)?;
     validate_gate_parameters(context, gate)?;
@@ -592,10 +658,10 @@ fn validate_gate_operands(context: &ValidationContext<'_>, gate: &Gate) -> IrRes
         let index = qubit.index();
 
         if index >= context.num_qubits {
-            return Err(IrError::from(IrIdentifierError::QubitOutOfRange {
+            return Err(IrError::from(IrIdentifierError::qubit_out_of_range(
                 index,
-                count: context.num_qubits,
-            }));
+                context.num_qubits,
+            )));
         }
     }
 
@@ -622,14 +688,9 @@ fn validate_gate_parameters(context: &ValidationContext<'_>, gate: &Gate) -> IrR
          * This validator intentionally does not reinterpret parameters as
          * hardware quantities.
          */
-        if parameter.is_invalid() {
-            return Err(IrError::Parameter(
-                crate::quantum::ir::errors::IrParameterError::Invalid {
-                    index,
-                    parameter: parameter.clone(),
-                },
-            ));
-        }
+        parameter.validate().map_err(|error| {
+            IrError::invalid_value(format!("gate parameter {index} is invalid: {error}"))
+        })?;
     }
 
     Ok(())
@@ -650,10 +711,12 @@ fn validate_classical_target(context: &ValidationContext<'_>, gate: &Gate) -> Ir
             }
 
             if target >= context.num_classical_bits {
-                return Err(IrError::from(IrIdentifierError::ClassicalBitOutOfRange {
-                    index: target,
-                    count: context.num_classical_bits,
-                }));
+                return Err(IrError::from(
+                    IrIdentifierError::classical_bit_out_of_range(
+                        target,
+                        context.num_classical_bits,
+                    ),
+                ));
             }
         }
 
@@ -763,8 +826,8 @@ fn validate_measurement_namespace(
     let mut measurement_count = 0usize;
     let mut classical_targets = BTreeSet::<usize>::new();
 
-    for gate in circuit.operations() {
-        if !gate.kind().is_measurement() {
+    for operation in circuit.operations() {
+        if !operation.is_measurement() {
             continue;
         }
 
@@ -774,7 +837,7 @@ fn validate_measurement_namespace(
             })
         })?;
 
-        if let Some(target) = gate.classical_target() {
+        if let Some(target) = operation.classical_target() {
             /*
              * A classical destination can be written by more than one
              * measurement in some dynamic programs only if the surrounding
@@ -827,15 +890,16 @@ fn validate_circuit_depth_policy(
 
     let mut circuit_depth = 0usize;
 
-    for gate in circuit.operations() {
-        if gate.qubits().is_empty() {
+    for operation in circuit.operations() {
+        let qubits = operation.qubits();
+        if qubits.is_empty() {
             continue;
         }
 
         let mut operation_depth = 0usize;
 
-        for &qubit in gate.qubits() {
-            let current = depth_by_qubit.get(&qubit).copied().unwrap_or(0);
+        for qubit in &qubits {
+            let current = depth_by_qubit.get(qubit).copied().unwrap_or(0);
 
             operation_depth = operation_depth.max(current);
         }
@@ -846,7 +910,7 @@ fn validate_circuit_depth_policy(
             })
         })?;
 
-        for &qubit in gate.qubits() {
+        for &qubit in &qubits {
             depth_by_qubit.insert(qubit, next_depth);
         }
 

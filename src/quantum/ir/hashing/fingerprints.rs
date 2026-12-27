@@ -304,8 +304,8 @@
 use std::fmt;
 
 use super::super::hash::{
-    hash_bytes, hash_ir, hash_operation_id, hash_physical_qubit_id, hash_program_id, hash_qubit_id,
-    HashDomain, HashError, IrHash, HASH_ALGORITHM, HASH_SCHEMA_VERSION,
+    hash_bytes, hash_operation_id, hash_physical_qubit_id, hash_program_id, hash_qubit_id,
+    HashDomain, HashError, IrHash, HASH_ALGORITHM,
 };
 use super::super::identity::{OperationId, ProgramId};
 use super::super::qubit::{PhysicalQubitId, QubitId};
@@ -653,33 +653,6 @@ impl Fingerprint {
         self.hash.to_hex()
     }
 
-    /// Returns the stable textual fingerprint representation.
-    ///
-    /// Format:
-    ///
-    /// ```text
-    /// zqfp:<schema>:<algorithm>:<domain>:<digest>
-    /// ```
-    ///
-    /// Example shape:
-    ///
-    /// ```text
-    /// zqfp:1:1:program:<64 lowercase hex characters>
-    /// ```
-    ///
-    /// The exact digest is intentionally not embedded in source documentation.
-    #[must_use]
-    pub fn to_string(self) -> String {
-        format!(
-            "{prefix}:{schema}:{algorithm}:{domain}:{digest}",
-            prefix = FINGERPRINT_TEXT_PREFIX,
-            schema = FINGERPRINT_SCHEMA_VERSION,
-            algorithm = HASH_ALGORITHM.id(),
-            domain = self.domain.id(),
-            digest = self.hash.to_hex(),
-        )
-    }
-
     /// Parses the canonical textual representation.
     ///
     /// Parsing is strict:
@@ -691,7 +664,11 @@ impl Fingerprint {
     /// - digest must be exactly 32 bytes;
     /// - hexadecimal characters are case-insensitive on input.
     ///
-    /// Canonical output from [`Fingerprint::to_string`] is always lowercase.
+    /// Canonical output from the `Display` form is always lowercase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FingerprintError`] in these cases: A textual fingerprint had the wrong number of components; the textual fingerprint used an unsupported fingerprint schema; the textual fingerprint used an unsupported hash algorithm; or when `fingerprint_domain_from_id` or `parse_digest` fails.
     pub fn parse(value: &str) -> Result<Self, FingerprintError> {
         let mut parts = value.split(':');
 
@@ -750,9 +727,32 @@ impl fmt::Debug for Fingerprint {
     }
 }
 
+/// Writes the stable textual fingerprint representation.
+///
+/// Format:
+///
+/// ```text
+/// zqfp:<schema>:<algorithm>:<domain>:<digest>
+/// ```
+///
+/// Example shape:
+///
+/// ```text
+/// zqfp:1:1:<numeric domain id>:<64 lowercase hex characters>
+/// ```
+///
+/// The exact digest is intentionally not embedded in source documentation.
 impl fmt::Display for Fingerprint {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.to_string())
+        write!(
+            formatter,
+            "{prefix}:{schema}:{algorithm}:{domain}:{digest}",
+            prefix = FINGERPRINT_TEXT_PREFIX,
+            schema = FINGERPRINT_SCHEMA_VERSION,
+            algorithm = HASH_ALGORITHM.id(),
+            domain = self.domain.id(),
+            digest = self.hash.to_hex(),
+        )
     }
 }
 
@@ -793,6 +793,10 @@ where
 ///
 /// New semantic object types do not require this file to be modified unless a
 /// completely new domain must be introduced into `hash.rs`.
+///
+/// # Errors
+///
+/// Returns a [`FingerprintError`] when `serialize` fails.
 pub fn fingerprint_with_domain<T>(
     domain: FingerprintDomain,
     value: &T,
@@ -802,7 +806,7 @@ where
 {
     let serialized = serialize(value)?;
 
-    let hash = hash_bytes(domain.hash_domain(), serialized.as_bytes());
+    let hash = hash_bytes(domain.hash_domain(), &serialized);
 
     Ok(Fingerprint::new(domain, hash))
 }
@@ -880,7 +884,7 @@ pub fn fingerprint_operation_id(id: OperationId) -> Fingerprint {
 // =============================================================================
 
 /// Converts a canonical hash domain identifier into a fingerprint domain.
-fn fingerprint_domain_from_id(id: u16) -> Result<FingerprintDomain, FingerprintError> {
+const fn fingerprint_domain_from_id(id: u16) -> Result<FingerprintDomain, FingerprintError> {
     match id {
         1 => Ok(FingerprintDomain::Ir),
         2 => Ok(FingerprintDomain::Program),
@@ -926,18 +930,12 @@ fn parse_digest(value: &str) -> Result<IrHash, FingerprintError> {
         let high = hex_value(bytes[index * 2]);
         let low = hex_value(bytes[index * 2 + 1]);
 
-        let high = match high {
-            Some(value) => value,
-            None => {
-                return Err(FingerprintError::InvalidDigest(value.to_owned()));
-            }
+        let Some(high) = high else {
+            return Err(FingerprintError::InvalidDigest(value.to_owned()));
         };
 
-        let low = match low {
-            Some(value) => value,
-            None => {
-                return Err(FingerprintError::InvalidDigest(value.to_owned()));
-            }
+        let Some(low) = low else {
+            return Err(FingerprintError::InvalidDigest(value.to_owned()));
         };
 
         digest[index] = (high << 4) | low;
@@ -1032,7 +1030,8 @@ mod tests {
         assert!(text.starts_with("zqfp:1:1:5:"));
         assert_eq!(
             text.len(),
-            FINGERPRINT_TEXT_PREFIX.len() + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + FINGERPRINT_HEX_BYTES
+            // "zqfp" ":1" ":1" ":5" ":" then the digest.
+            FINGERPRINT_TEXT_PREFIX.len() + 2 + 2 + 2 + 1 + FINGERPRINT_HEX_BYTES
         );
     }
 

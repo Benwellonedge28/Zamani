@@ -92,6 +92,7 @@ pub struct CompatibilityVersion {
 
 impl CompatibilityVersion {
     /// Creates a compatibility version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -101,21 +102,25 @@ impl CompatibilityVersion {
     }
 
     /// Returns `true` when the version is exactly equal to another version.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
         self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns `true` when this version has the same major version as `other`.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether this version is newer than `other`.
+    #[must_use]
     pub fn is_newer_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Greater)
     }
 
     /// Returns whether this version is older than `other`.
+    #[must_use]
     pub fn is_older_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Less)
     }
@@ -159,10 +164,11 @@ impl fmt::Display for VersionKind {
 /// Unknown fields are important for forward compatibility. They must not be
 /// silently discarded when doing so could destroy information required by a
 /// newer producer.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownFieldPolicy {
     /// Preserve unknown fields exactly where the surrounding representation
     /// permits preservation.
+    #[default]
     Preserve,
 
     /// Reject an artifact containing unknown fields.
@@ -175,16 +181,11 @@ pub enum UnknownFieldPolicy {
     Discard,
 }
 
-impl Default for UnknownFieldPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for handling unknown extensions.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownExtensionPolicy {
     /// Preserve extensions without interpreting their semantics.
+    #[default]
     Preserve,
 
     /// Reject the artifact because the extension cannot be interpreted.
@@ -196,16 +197,11 @@ pub enum UnknownExtensionPolicy {
     Discard,
 }
 
-impl Default for UnknownExtensionPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for a compatibility operation that might lose semantic information.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum LossPolicy {
     /// Loss of information is forbidden.
+    #[default]
     Forbid,
 
     /// Loss is permitted only when the migration explicitly declares the
@@ -217,12 +213,6 @@ pub enum LossPolicy {
     /// This mode should normally only be exposed by tools explicitly intended
     /// for lossy export.
     Allow,
-}
-
-impl Default for LossPolicy {
-    fn default() -> Self {
-        Self::Forbid
-    }
 }
 
 /// Compatibility options.
@@ -279,16 +269,19 @@ pub enum CompatibilityClass {
 
 impl CompatibilityClass {
     /// Returns whether the class is directly readable without migration.
+    #[must_use]
     pub const fn is_readable_without_migration(self) -> bool {
         matches!(self, Self::Exact | Self::BackwardCompatible)
     }
 
     /// Returns whether the class requires migration.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::MigrationRequired)
     }
 
     /// Returns whether the class is incompatible.
+    #[must_use]
     pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::Incompatible)
     }
@@ -392,6 +385,7 @@ pub struct CompatibilityDecision {
 
 impl CompatibilityDecision {
     /// Constructs a compatibility decision.
+    #[must_use]
     pub const fn new(
         class: CompatibilityClass,
         reason: CompatibilityReason,
@@ -409,16 +403,19 @@ impl CompatibilityDecision {
     }
 
     /// Returns whether the artifact can be decoded directly.
+    #[must_use]
     pub const fn is_directly_readable(self) -> bool {
         self.class.is_readable_without_migration()
     }
 
     /// Returns whether migration is required.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         self.class.requires_migration()
     }
 
     /// Returns whether decoding must be rejected.
+    #[must_use]
     pub const fn must_reject(self) -> bool {
         self.class.is_incompatible()
     }
@@ -473,6 +470,7 @@ pub struct MigrationRequirement {
 
 impl MigrationRequirement {
     /// Creates an upgrade requirement.
+    #[must_use]
     pub const fn upgrade(
         kind: VersionKind,
         from: CompatibilityVersion,
@@ -489,6 +487,7 @@ impl MigrationRequirement {
     }
 
     /// Creates a downgrade requirement.
+    #[must_use]
     pub const fn downgrade(
         kind: VersionKind,
         from: CompatibilityVersion,
@@ -529,16 +528,19 @@ pub struct CompatibilityAssessment {
 
 impl CompatibilityAssessment {
     /// Returns true when the assessment permits direct decoding.
+    #[must_use]
     pub const fn can_decode_directly(self) -> bool {
         self.version.is_directly_readable() && self.migration.is_none() && self.lossless
     }
 
     /// Returns true when an explicit migration step is required.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         self.migration.is_some()
     }
 
     /// Returns true when the assessment is safe under its declared policies.
+    #[must_use]
     pub const fn is_acceptable(self) -> bool {
         !self.version.must_reject()
     }
@@ -604,15 +606,13 @@ impl fmt::Display for CompatibilityError {
         match self {
             Self::IrMajorVersionMismatch { producer, consumer } => write!(
                 formatter,
-                "incompatible IR major versions: producer={}, consumer={}",
-                producer, consumer
+                "incompatible IR major versions: producer={producer}, consumer={consumer}"
             ),
 
             Self::SerializationMajorVersionMismatch { producer, consumer } => write!(
                 formatter,
                 "incompatible serialization format major versions: \
-                 producer={}, consumer={}",
-                producer, consumer
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::FutureMinorVersion {
@@ -621,9 +621,8 @@ impl fmt::Display for CompatibilityError {
                 consumer,
             } => write!(
                 formatter,
-                "future {} minor version is not safely readable: \
-                 producer={}, consumer={}",
-                kind, producer, consumer
+                "future {kind} minor version is not safely readable: \
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::FuturePatchVersion {
@@ -632,9 +631,8 @@ impl fmt::Display for CompatibilityError {
                 consumer,
             } => write!(
                 formatter,
-                "future {} patch version is not safely readable: \
-                 producer={}, consumer={}",
-                kind, producer, consumer
+                "future {kind} patch version is not safely readable: \
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::MigrationNotAllowed(requirement) => write!(
@@ -690,6 +688,7 @@ pub struct CompatibilityRules {
 
 impl CompatibilityRules {
     /// Creates a compatibility rule set.
+    #[must_use]
     pub const fn new(
         kind: VersionKind,
         supported: CompatibilityVersion,
@@ -717,6 +716,7 @@ impl CompatibilityRules {
     /// This conservative behavior is intentional. A serializer must never
     /// infer that an unknown future schema is safe merely because its major
     /// number happens to match.
+    #[must_use]
     pub const fn check_version(&self, producer: CompatibilityVersion) -> CompatibilityDecision {
         if producer.is_exact(self.supported) {
             return CompatibilityDecision::new(
@@ -777,6 +777,7 @@ impl CompatibilityRules {
     ///
     /// This function is intentionally opt-in because patch versions can still
     /// introduce serialization behavior that a decoder does not understand.
+    #[must_use]
     pub const fn check_patch_compatible(
         &self,
         producer: CompatibilityVersion,
@@ -842,6 +843,10 @@ impl CompatibilityRules {
     }
 
     /// Checks whether an unknown field can be handled according to policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an unknown serialized field was encountered and preservation/rejection policy prevents safe processing.
     pub const fn check_unknown_field(&self) -> Result<bool, CompatibilityError> {
         match self.options.unknown_fields {
             UnknownFieldPolicy::Preserve => Ok(true),
@@ -851,6 +856,10 @@ impl CompatibilityRules {
     }
 
     /// Checks whether an unknown extension can be handled according to policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an unknown extension was encountered and preservation/rejection policy prevents safe processing.
     pub const fn check_unknown_extension(&self) -> Result<bool, CompatibilityError> {
         match self.options.unknown_extensions {
             UnknownExtensionPolicy::Preserve => Ok(true),
@@ -860,6 +869,10 @@ impl CompatibilityRules {
     }
 
     /// Checks whether a migration is permitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an explicit migration is required but the caller disallowed it; the required migration could be lossy but the caller forbids loss.
     pub const fn check_migration(
         &self,
         requirement: MigrationRequirement,
@@ -885,6 +898,7 @@ impl CompatibilityRules {
 ///
 /// This is the preferred simple API when the caller has already established
 /// the authoritative producer and consumer versions.
+#[must_use]
 pub fn check_version(
     kind: VersionKind,
     producer: CompatibilityVersion,
@@ -897,6 +911,7 @@ pub fn check_version(
 ///
 /// The caller should supply the authoritative version from
 /// `quantum::ir::identity`.
+#[must_use]
 pub fn check_ir_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -905,6 +920,7 @@ pub fn check_ir_version(
 }
 
 /// Performs a conservative serialization-format compatibility check.
+#[must_use]
 pub fn check_serialization_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -916,6 +932,7 @@ pub fn check_serialization_version(
 ///
 /// The actual transformation belongs in the migration implementation, not
 /// in this compatibility module.
+#[must_use]
 pub const fn require_upgrade(
     kind: VersionKind,
     from: CompatibilityVersion,
@@ -929,6 +946,7 @@ pub const fn require_upgrade(
 ///
 /// Downgrades should normally be considered potentially lossy unless the
 /// migration contract explicitly proves otherwise.
+#[must_use]
 pub const fn require_downgrade(
     kind: VersionKind,
     from: CompatibilityVersion,
@@ -942,6 +960,10 @@ pub const fn require_downgrade(
 ///
 /// This function is useful at the serialization boundary because it combines
 /// version compatibility with unknown-field/extension policy.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: the semantic IR major generation is incompatible; the serialization format major generation is incompatible; the producer uses a future minor representation; the producer uses a future patch representation that cannot be safely interpreted under the active compatibility contract; the compatibility contract was asked to compare an unsupported version kind; or when `check_migration` fails.
 pub fn assess(
     rules: &CompatibilityRules,
     producer: CompatibilityVersion,
@@ -992,9 +1014,7 @@ pub fn assess(
         UnknownExtensionPolicy::Preserve
     );
 
-    let lossless = !migration
-        .map(|requirement| requirement.potentially_lossy)
-        .unwrap_or(false);
+    let lossless = !migration.is_some_and(|requirement| requirement.potentially_lossy);
 
     Ok(CompatibilityAssessment {
         version: decision,
@@ -1008,6 +1028,7 @@ pub fn assess(
 /// Returns whether a version relationship can be read without migration.
 ///
 /// This intentionally uses the conservative compatibility policy.
+#[must_use]
 pub fn is_backward_compatible(
     kind: VersionKind,
     producer: CompatibilityVersion,
@@ -1017,6 +1038,7 @@ pub fn is_backward_compatible(
 }
 
 /// Returns whether the versions are exactly identical.
+#[must_use]
 pub const fn is_exact_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -1025,6 +1047,7 @@ pub const fn is_exact_version(
 }
 
 /// Returns whether a version has a compatible major generation.
+#[must_use]
 pub const fn has_compatible_major(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,

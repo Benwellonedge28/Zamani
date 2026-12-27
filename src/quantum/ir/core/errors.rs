@@ -857,6 +857,30 @@ pub enum IrIdentifierError {
     },
 }
 
+impl IrIdentifierError {
+    /// Creates an out-of-range error for a logical qubit index.
+    #[must_use]
+    pub fn qubit_out_of_range(index: usize, count: usize) -> Self {
+        Self::out_of_range("qubit", index, count)
+    }
+
+    /// Creates an out-of-range error for a classical bit index.
+    #[must_use]
+    pub fn classical_bit_out_of_range(index: usize, count: usize) -> Self {
+        Self::out_of_range("classical bit", index, count)
+    }
+
+    /// Creates an out-of-range error for any index domain.
+    #[must_use]
+    pub fn out_of_range(domain: &'static str, index: usize, count: usize) -> Self {
+        Self::OutOfRange {
+            value: u64::try_from(index).unwrap_or(u64::MAX),
+            count: u64::try_from(count).unwrap_or(u64::MAX),
+            domain,
+        }
+    }
+}
+
 impl fmt::Display for IrIdentifierError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -1092,7 +1116,9 @@ pub struct IrError {
     code: IrErrorCode,
     severity: IrErrorSeverity,
     message: String,
-    location: Option<IrLocation>,
+    // Boxed so that `IrError` stays small enough to return by value from
+    // every validator; a location is rare and cheap to allocate.
+    location: Option<Box<IrLocation>>,
     cause: Option<String>,
 }
 
@@ -1159,8 +1185,8 @@ impl IrError {
 
     /// Returns the optional diagnostic location.
     #[must_use]
-    pub const fn location(&self) -> Option<&IrLocation> {
-        self.location.as_ref()
+    pub fn location(&self) -> Option<&IrLocation> {
+        self.location.as_deref()
     }
 
     /// Returns the optional causal diagnostic.
@@ -1172,7 +1198,7 @@ impl IrError {
     /// Attaches a location.
     #[must_use]
     pub fn with_location(mut self, location: IrLocation) -> Self {
-        self.location = Some(location);
+        self.location = Some(Box::new(location));
         self
     }
 
@@ -1457,6 +1483,45 @@ impl From<crate::quantum::ir::core::limits::LimitsError> for IrError {
 impl From<IrIdentifierError> for IrError {
     fn from(error: IrIdentifierError) -> Self {
         Self::identifier(error)
+    }
+}
+
+impl From<crate::quantum::ir::core::parameter::ParameterError> for IrError {
+    fn from(error: crate::quantum::ir::core::parameter::ParameterError) -> Self {
+        use crate::quantum::ir::core::parameter::ParameterError;
+
+        let code = match &error {
+            ParameterError::NonFiniteValue { .. } | ParameterError::ArithmeticNonFinite { .. } => {
+                IrErrorCode::NonFiniteValue
+            }
+            ParameterError::UnboundSymbol { .. } => IrErrorCode::UnboundParameter,
+            ParameterError::ExpressionDepthExceeded { .. }
+            | ParameterError::ExpressionNodeCountExceeded { .. }
+            | ParameterError::SymbolCountExceeded { .. }
+            | ParameterError::SymbolTooLong { .. } => IrErrorCode::LimitExceeded,
+            _ => IrErrorCode::InvalidExpression,
+        };
+
+        Self::new(IrErrorKind::Parameter, code, error.to_string())
+    }
+}
+
+impl From<crate::quantum::ir::operation::OperationError> for IrError {
+    fn from(error: crate::quantum::ir::operation::OperationError) -> Self {
+        use crate::quantum::ir::operation::OperationError;
+
+        let code = match &error {
+            OperationError::InvalidGate { .. } => IrErrorCode::InvalidGate,
+            OperationError::InvalidMeasurement { .. } => IrErrorCode::InvalidMeasurement,
+            OperationError::EmptyQubitList { .. } => IrErrorCode::MissingOperand,
+            OperationError::DuplicateQubit { .. } => IrErrorCode::InvalidOperand,
+            OperationError::SelfConditional { .. } => IrErrorCode::InvalidControlFlow,
+            OperationError::DuplicateOperation { .. } => IrErrorCode::DuplicateIdentifier,
+            OperationError::UnknownTarget { .. } => IrErrorCode::InvalidIdentifier,
+            OperationError::IndexOutOfRange { .. } => IrErrorCode::IdentifierOutOfRange,
+        };
+
+        Self::new(IrErrorKind::Operation, code, error.to_string())
     }
 }
 

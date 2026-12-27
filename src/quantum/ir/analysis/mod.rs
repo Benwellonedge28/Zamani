@@ -522,31 +522,29 @@
 /// This is the migrated implementation of the former:
 ///
 /// `quantum::ir::analysis.rs`
-#[cfg(feature = "full")]
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod analysis;
 
 /// Sparse semantic dependency analysis.
 ///
 /// This module derives operation dependencies without introducing hardware
 /// topology or scheduling constraints.
-#[cfg(feature = "full")]
 pub mod dependencies;
 
 /// Production-grade logical-state liveness analysis for the canonical.
-#[cfg(feature = "full")]
 pub mod liveness;
 
 /// This module provides deterministic, read-only semantic-property analysis.
-#[cfg(feature = "full")]
 pub mod properties;
 
 /// Deterministic, read-only resource accounting for the canonical logical Quantum IR.
-#[cfg(feature = "full")]
 pub mod resource_usage;
 
 /// `statistics.rs` owns deterministic, read-only statistical aggregation for the canonical
 /// logical quantum IR.
-#[cfg(feature = "full")]
 pub mod statistics;
 
 // =============================================================================
@@ -577,7 +575,6 @@ pub mod statistics;
 //
 // Specialized consumers should use the child module path directly.
 
-#[cfg(feature = "full")]
 pub use analysis::{
     analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
     classical_bit_usage, classical_bit_usage_with_limits, qubit_usage, qubit_usage_with_limits,

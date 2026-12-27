@@ -652,7 +652,6 @@
 ///
 /// It owns dialect-to-extension relationships and registry semantics, while
 /// `core::extension` owns individual extension occurrences.
-#[cfg(feature = "full")]
 pub mod extension;
 
 // =============================================================================
@@ -697,7 +696,6 @@ pub mod vendor;
 // dialect module rather than expecting the root to mirror the entire dialect
 // API.
 
-#[cfg(feature = "full")]
 pub use extension::{
     Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
     DialectName, DialectRegistry, DialectVersion,
@@ -714,7 +712,6 @@ pub use extension::{
 /// This module is deliberately small. It is not a wildcard export of every
 /// standard, pulse, vendor, or fault-tolerant operation.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::extension::{
         Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
         DialectName, DialectRegistry, DialectVersion,

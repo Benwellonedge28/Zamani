@@ -671,12 +671,10 @@ impl InstructionKind {
             Self::Reset => InstructionClass::Reset,
             Self::Barrier => InstructionClass::Synchronization,
             Self::Delay => InstructionClass::Timing,
-            Self::Pulse => InstructionClass::Pulse,
+            Self::Pulse | Self::Channel => InstructionClass::Pulse,
             Self::Waveform => InstructionClass::Waveform,
             Self::Frame => InstructionClass::Frame,
-            Self::Channel => InstructionClass::Pulse,
-            Self::ClassicalFeedback => InstructionClass::Classical,
-            Self::Conditional => InstructionClass::Classical,
+            Self::ClassicalFeedback | Self::Conditional => InstructionClass::Classical,
             Self::Logical => InstructionClass::Logical,
             Self::Analog => InstructionClass::Analog,
             Self::Annealing => InstructionClass::Annealing,
@@ -823,7 +821,11 @@ impl ConditionalReference {
     ///
     /// `condition_id` is an opaque identity supplied by the classical/control
     /// subsystem. It is not interpreted by this module.
-    pub fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an instruction contains structurally inconsistent data.
+    pub const fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
         if condition_id == 0 {
             return Err(InstructionError::InvalidStructure {
                 message: "conditional condition identity must be non-zero",
@@ -849,6 +851,10 @@ impl ConditionalReference {
     }
 
     /// Validates the reference against the owning operation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A conditional instruction directly references itself.
     pub fn validate_against(&self, owner: OperationId) -> InstructionResult<()> {
         if self.target == owner {
             return Err(InstructionError::ConditionalSelfReference { operation: owner });
@@ -872,6 +878,10 @@ impl ResetInstruction {
     /// Creates a reset instruction.
     ///
     /// Multiple qubits are supported. There is deliberately no fixed maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A reset instruction must target at least one logical qubit; or when `validate_unique_qubits` fails.
     pub fn new(qubits: Vec<QubitId>) -> InstructionResult<Self> {
         if qubits.is_empty() {
             return Err(InstructionError::EmptyReset);
@@ -904,6 +914,10 @@ impl BarrierInstruction {
     ///
     /// A barrier does not choose hardware scheduling. It expresses semantic
     /// synchronization intent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A barrier instruction must target at least one logical qubit; or when `validate_unique_qubits` fails.
     pub fn new(qubits: Vec<QubitId>) -> InstructionResult<Self> {
         if qubits.is_empty() {
             return Err(InstructionError::EmptyBarrier);
@@ -946,6 +960,10 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from picoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an instruction contains structurally inconsistent data.
     pub fn from_picoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000)
@@ -956,6 +974,10 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from nanoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an instruction contains structurally inconsistent data.
     pub fn from_nanoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000)
@@ -966,6 +988,10 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from microseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an instruction contains structurally inconsistent data.
     pub fn from_microseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000_000)
@@ -1010,6 +1036,10 @@ impl DelayInstruction {
     ///
     /// An empty qubit set is allowed because a semantic delay can represent a
     /// program-level timing region rather than a qubit-local delay.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when `validate_unique_qubits` fails.
     pub fn new(duration: InstructionDuration, qubits: Vec<QubitId>) -> InstructionResult<Self> {
         validate_unique_qubits(&qubits)?;
 
@@ -1146,7 +1176,11 @@ pub struct ClassicalFeedbackInstruction {
 
 impl ClassicalFeedbackInstruction {
     /// Creates a classical-feedback reference.
-    pub fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an instruction contains structurally inconsistent data.
+    pub const fn new(condition_id: u64, target: OperationId) -> InstructionResult<Self> {
         if condition_id == 0 {
             return Err(InstructionError::InvalidStructure {
                 message: "classical feedback condition identity must be non-zero",
@@ -1172,6 +1206,10 @@ impl ClassicalFeedbackInstruction {
     }
 
     /// Validates against the containing operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A conditional instruction directly references itself.
     pub fn validate_against(&self, owner: OperationId) -> InstructionResult<()> {
         if self.target == owner {
             return Err(InstructionError::ConditionalSelfReference { operation: owner });
@@ -1400,7 +1438,7 @@ impl ExtensionInstruction {
 /// implementation objects.
 ///
 /// Standard gates remain delegated to `Gate`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InstructionBody {
     /// Standard logical gate.
     Gate(Gate),
@@ -1491,7 +1529,7 @@ impl InstructionBody {
 
     /// Returns the standard gate if this is a gate instruction.
     #[must_use]
-    pub fn gate(&self) -> Option<&Gate> {
+    pub const fn gate(&self) -> Option<&Gate> {
         match self {
             Self::Gate(gate) => Some(gate),
             _ => None,
@@ -1500,7 +1538,7 @@ impl InstructionBody {
 
     /// Returns measurement semantics if this is a measurement instruction.
     #[must_use]
-    pub fn measurement(&self) -> Option<&Measurement> {
+    pub const fn measurement(&self) -> Option<&Measurement> {
         match self {
             Self::Measurement(measurement) => Some(measurement),
             _ => None,
@@ -1516,7 +1554,7 @@ impl InstructionBody {
         match self {
             Self::Gate(gate) => gate.qubits().to_vec(),
 
-            Self::Measurement(measurement) => measurement.qubits().to_vec(),
+            Self::Measurement(measurement) => measurement.qubits(),
 
             Self::Reset(reset) => reset.qubits().to_vec(),
 
@@ -1530,16 +1568,15 @@ impl InstructionBody {
 
     /// Returns whether this body directly references a quantum resource.
     #[must_use]
-    pub fn references_qubits(&self) -> bool {
-        match self {
+    pub const fn references_qubits(&self) -> bool {
+        matches!(
+            self,
             Self::Gate(_)
-            | Self::Measurement(_)
-            | Self::Reset(_)
-            | Self::Barrier(_)
-            | Self::Delay(_) => true,
-
-            _ => false,
-        }
+                | Self::Measurement(_)
+                | Self::Reset(_)
+                | Self::Barrier(_)
+                | Self::Delay(_)
+        )
     }
 
     /// Returns whether the instruction is non-unitary.
@@ -1566,7 +1603,7 @@ impl InstructionBody {
 ///
 /// It does not own source locations, scheduling decisions, physical mapping or
 /// backend implementation details.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Instruction {
     id: OperationId,
     body: InstructionBody,
@@ -1577,6 +1614,10 @@ pub struct Instruction {
 
 impl Instruction {
     /// Creates a new instruction after checking local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when `validate` fails.
     pub fn new(id: OperationId, body: InstructionBody) -> InstructionResult<Self> {
         let instruction = Self {
             id,
@@ -1592,6 +1633,10 @@ impl Instruction {
     }
 
     /// Creates an instruction with explicit resource requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when `set_resources` fails.
     pub fn with_resources(
         id: OperationId,
         body: InstructionBody,
@@ -1603,6 +1648,10 @@ impl Instruction {
     }
 
     /// Creates an instruction with explicit capability requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when `set_capabilities` fails.
     pub fn with_capabilities(
         id: OperationId,
         body: InstructionBody,
@@ -1614,6 +1663,10 @@ impl Instruction {
     }
 
     /// Creates an instruction with explicit extension references.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when `set_extensions` fails.
     pub fn with_extensions(
         id: OperationId,
         body: InstructionBody,
@@ -1632,7 +1685,7 @@ impl Instruction {
 
     /// Returns the instruction body.
     #[must_use]
-    pub fn body(&self) -> &InstructionBody {
+    pub const fn body(&self) -> &InstructionBody {
         &self.body
     }
 
@@ -1737,6 +1790,10 @@ impl Instruction {
     }
 
     /// Replaces resource requirements after validating uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A resource requirement contains a duplicate identity.
     pub fn set_resources(&mut self, resources: Vec<InstructionResource>) -> InstructionResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1753,6 +1810,10 @@ impl Instruction {
     }
 
     /// Replaces capability requirements after validating uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A capability requirement contains a duplicate identity.
     pub fn set_capabilities(
         &mut self,
         capabilities: Vec<InstructionCapability>,
@@ -1772,6 +1833,10 @@ impl Instruction {
     }
 
     /// Replaces extension references after validating uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: an extension reference was duplicated.
     pub fn set_extensions(&mut self, extensions: Vec<ExtensionId>) -> InstructionResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1790,7 +1855,7 @@ impl Instruction {
     /// Returns whether the instruction references the supplied logical qubit.
     #[must_use]
     pub fn uses_qubit(&self, qubit: QubitId) -> bool {
-        self.qubits().iter().any(|candidate| *candidate == qubit)
+        self.qubits().contains(&qubit)
     }
 
     /// Returns whether the instruction is a measurement or reset operation.
@@ -1806,6 +1871,10 @@ impl Instruction {
     ///
     /// Namespace existence and target capability checks belong to
     /// `validation.rs` and `quantum::hardware`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] in these cases: A gate instruction contains an invalid logical-qubit collection; an instruction contains structurally inconsistent data; A barrier instruction must target at least one logical qubit; or when `validate_unique_qubits`, `validate_against`, `validate_resource_requirements` or `validate_capability_requirements` fails.
     pub fn validate(&self) -> InstructionResult<()> {
         match &self.body {
             InstructionBody::Gate(gate) => {
@@ -1827,9 +1896,7 @@ impl Instruction {
                     });
                 }
 
-                validate_unique_qubits(qubits)?;
-
-                validate_measurement_destinations(measurement)?;
+                validate_unique_qubits(&qubits)?;
             }
 
             InstructionBody::Reset(reset) => {
@@ -1880,20 +1947,6 @@ impl Instruction {
 // ============================================================================
 // MEASUREMENT DESTINATION VALIDATION
 // ============================================================================
-
-/// Validates measurement destination uniqueness without imposing a global
-/// classical-register size.
-fn validate_measurement_destinations(measurement: &Measurement) -> InstructionResult<()> {
-    let mut seen = BTreeSet::new();
-
-    for bit in measurement.classical_bits() {
-        if !seen.insert(*bit) {
-            return Err(InstructionError::DuplicateClassicalBit { bit: *bit });
-        }
-    }
-
-    Ok(())
-}
 
 // ============================================================================
 // QUANTUM OPERAND VALIDATION
@@ -1978,21 +2031,37 @@ fn validate_extension_references(extensions: &[ExtensionId]) -> InstructionResul
 
 impl Instruction {
     /// Creates a standard gate instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn gate(id: OperationId, gate: Gate) -> InstructionResult<Self> {
         Self::new(id, InstructionBody::Gate(gate))
     }
 
     /// Creates a measurement instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn measurement(id: OperationId, measurement: Measurement) -> InstructionResult<Self> {
         Self::new(id, InstructionBody::Measurement(measurement))
     }
 
     /// Creates a reset instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn reset(id: OperationId, qubits: Vec<QubitId>) -> InstructionResult<Self> {
         Self::new(id, InstructionBody::Reset(ResetInstruction::new(qubits)?))
     }
 
     /// Creates a barrier instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn barrier(id: OperationId, qubits: Vec<QubitId>) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2001,6 +2070,10 @@ impl Instruction {
     }
 
     /// Creates a delay instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn delay(
         id: OperationId,
         duration: InstructionDuration,
@@ -2013,11 +2086,19 @@ impl Instruction {
     }
 
     /// Creates a pulse instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn pulse(id: OperationId, pulse: PulseId) -> InstructionResult<Self> {
         Self::new(id, InstructionBody::Pulse(PulseInstruction::new(pulse)))
     }
 
     /// Creates a waveform instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn waveform(id: OperationId, waveform: WaveformId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2026,6 +2107,10 @@ impl Instruction {
     }
 
     /// Creates a channel instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn channel(id: OperationId, channel: ChannelId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2034,11 +2119,19 @@ impl Instruction {
     }
 
     /// Creates a frame instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn frame(id: OperationId, frame: FrameId) -> InstructionResult<Self> {
         Self::new(id, InstructionBody::Frame(FrameInstruction::new(frame)))
     }
 
     /// Creates a classical-feedback instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn classical_feedback(
         id: OperationId,
         condition_id: u64,
@@ -2054,6 +2147,10 @@ impl Instruction {
     }
 
     /// Creates a conditional instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn conditional(
         id: OperationId,
         condition_id: u64,
@@ -2066,6 +2163,10 @@ impl Instruction {
     }
 
     /// Creates a logical instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn logical(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2074,6 +2175,10 @@ impl Instruction {
     }
 
     /// Creates an analog instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn analog(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2082,6 +2187,10 @@ impl Instruction {
     }
 
     /// Creates an annealing instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn annealing(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2090,6 +2199,10 @@ impl Instruction {
     }
 
     /// Creates a distributed instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn distributed(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2098,6 +2211,10 @@ impl Instruction {
     }
 
     /// Creates an extension instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn extension(id: OperationId, extension: ExtensionId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2106,6 +2223,10 @@ impl Instruction {
     }
 
     /// Creates a resource-reference instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn resource(id: OperationId, resource: ResourceId) -> InstructionResult<Self> {
         Self::new(
             id,
@@ -2114,6 +2235,10 @@ impl Instruction {
     }
 
     /// Creates a schedule-reference instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InstructionError`] when the input violates this function's preconditions.
     pub fn schedule(id: OperationId, schedule: ScheduleId) -> InstructionResult<Self> {
         Self::new(
             id,

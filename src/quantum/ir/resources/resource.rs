@@ -235,6 +235,10 @@ impl ResourceQuantity {
     /// Checked addition.
     ///
     /// If either operand is unbounded, the result is unbounded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub const fn checked_add(self, rhs: Self) -> Result<Self, ResourceError> {
         match (self, rhs) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
@@ -246,6 +250,10 @@ impl ResourceQuantity {
     }
 
     /// Checked multiplication by a finite factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub const fn checked_mul(self, factor: u64) -> Result<Self, ResourceError> {
         match self {
             Self::Unbounded => Ok(Self::Unbounded),
@@ -341,7 +349,7 @@ impl fmt::Display for ResourceQuantity {
 /// ```text
 /// minimum <= capacity
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ResourceRange {
     minimum: u64,
     maximum: ResourceQuantity,
@@ -367,6 +375,10 @@ impl ResourceRange {
     }
 
     /// Creates a finite inclusive range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: A range has invalid bounds.
     pub const fn between(minimum: u64, maximum: u64) -> Result<Self, ResourceError> {
         if minimum > maximum {
             return Err(ResourceError::InvalidRange);
@@ -425,6 +437,10 @@ impl ResourceRange {
     ///
     /// This operation is useful when independent compilation policies impose
     /// multiple constraints on the same resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: two ranges have no intersection.
     pub const fn intersect(self, other: Self) -> Result<Self, ResourceError> {
         let minimum = if self.minimum >= other.minimum {
             self.minimum
@@ -494,6 +510,10 @@ impl ResourceNamespace {
     ///
     /// Empty namespaces are rejected because they cannot provide a stable
     /// identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource namespace is empty.
     pub fn new(namespace: impl Into<String>) -> Result<Self, ResourceError> {
         let namespace = namespace.into();
 
@@ -535,6 +555,10 @@ impl ResourceName {
     /// Creates a resource name.
     ///
     /// Empty names are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource name is empty.
     pub fn new(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -581,11 +605,16 @@ pub struct ResourceKind {
 
 impl ResourceKind {
     /// Creates a fully qualified resource kind.
-    pub fn new(namespace: ResourceNamespace, name: ResourceName) -> Self {
+    #[must_use]
+    pub const fn new(namespace: ResourceNamespace, name: ResourceName) -> Self {
         Self { namespace, name }
     }
 
     /// Creates a built-in Zamani resource kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn zamani(name: impl Into<String>) -> Result<Self, ResourceError> {
         Ok(Self {
             namespace: ResourceNamespace::zamani(),
@@ -595,13 +624,13 @@ impl ResourceKind {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ResourceNamespace {
+    pub const fn namespace(&self) -> &ResourceNamespace {
         &self.namespace
     }
 
     /// Returns the resource name.
     #[must_use]
-    pub fn name(&self) -> &ResourceName {
+    pub const fn name(&self) -> &ResourceName {
         &self.name
     }
 
@@ -770,9 +799,10 @@ impl fmt::Display for ResourceKind {
 ///
 /// `Named` supports extensible semantic scopes without introducing hardware
 /// identifiers.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceScope {
     /// Requirement applies globally.
+    #[default]
     Global,
 
     /// Requirement applies to one canonical logical qubit.
@@ -790,6 +820,10 @@ impl ResourceScope {
     }
 
     /// Creates a named semantic scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource scope name is empty.
     pub fn named(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -813,12 +847,6 @@ impl ResourceScope {
             Self::LogicalQubit(qubit) => Some(*qubit),
             _ => None,
         }
-    }
-}
-
-impl Default for ResourceScope {
-    fn default() -> Self {
-        Self::Global
     }
 }
 
@@ -849,7 +877,7 @@ pub struct ResourceRequirement {
 impl ResourceRequirement {
     /// Creates an exact global requirement.
     #[must_use]
-    pub fn exact(kind: ResourceKind, amount: u64) -> Self {
+    pub const fn exact(kind: ResourceKind, amount: u64) -> Self {
         Self {
             kind,
             range: ResourceRange::exact(amount),
@@ -860,7 +888,7 @@ impl ResourceRequirement {
 
     /// Creates a minimum global requirement.
     #[must_use]
-    pub fn at_least(kind: ResourceKind, amount: u64) -> Self {
+    pub const fn at_least(kind: ResourceKind, amount: u64) -> Self {
         Self {
             kind,
             range: ResourceRange::at_least(amount),
@@ -870,6 +898,10 @@ impl ResourceRequirement {
     }
 
     /// Creates a bounded global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `between` fails.
     pub fn between(kind: ResourceKind, minimum: u64, maximum: u64) -> Result<Self, ResourceError> {
         Ok(Self {
             kind,
@@ -904,7 +936,7 @@ impl ResourceRequirement {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -916,7 +948,7 @@ impl ResourceRequirement {
 
     /// Returns the semantic scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -928,7 +960,7 @@ impl ResourceRequirement {
 
     /// Checks whether a finite capacity satisfies this requirement.
     #[must_use]
-    pub fn accepts(&self, capacity: u64) -> bool {
+    pub const fn accepts(&self, capacity: u64) -> bool {
         self.range.accepts(capacity)
     }
 }
@@ -943,7 +975,7 @@ impl ResourceRequirement {
 ///
 /// Hardware integration code may translate device capabilities into this
 /// representation before performing resource compatibility checks.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ResourceCapacity {
     kind: ResourceKind,
     capacity: ResourceQuantity,
@@ -954,7 +986,7 @@ pub struct ResourceCapacity {
 impl ResourceCapacity {
     /// Creates a finite global capacity.
     #[must_use]
-    pub fn finite(kind: ResourceKind, capacity: u64) -> Self {
+    pub const fn finite(kind: ResourceKind, capacity: u64) -> Self {
         Self {
             kind,
             capacity: ResourceQuantity::Finite(capacity),
@@ -965,7 +997,7 @@ impl ResourceCapacity {
 
     /// Creates an unbounded global capacity.
     #[must_use]
-    pub fn unbounded(kind: ResourceKind) -> Self {
+    pub const fn unbounded(kind: ResourceKind) -> Self {
         Self {
             kind,
             capacity: ResourceQuantity::Unbounded,
@@ -990,7 +1022,7 @@ impl ResourceCapacity {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -1002,7 +1034,7 @@ impl ResourceCapacity {
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -1059,22 +1091,34 @@ impl QuantumResourceRequirements {
 
     /// Creates a requirement collection with pre-existing requirements.
     #[must_use]
-    pub fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
+    pub const fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
         Self { requirements }
     }
 
     /// Adds one requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the item cannot be added, for example because it is already present.
     pub fn add(&mut self, requirement: ResourceRequirement) -> Result<(), ResourceError> {
         self.requirements.push(requirement);
         Ok(())
     }
 
     /// Adds an exact global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn require_exact(&mut self, kind: ResourceKind, amount: u64) -> Result<(), ResourceError> {
         self.add(ResourceRequirement::exact(kind, amount))
     }
 
     /// Adds a minimum global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn require_at_least(
         &mut self,
         kind: ResourceKind,
@@ -1084,6 +1128,10 @@ impl QuantumResourceRequirements {
     }
 
     /// Adds a finite bounded global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `between` fails.
     pub fn require_between(
         &mut self,
         kind: ResourceKind,
@@ -1101,13 +1149,13 @@ impl QuantumResourceRequirements {
 
     /// Returns the number of requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns whether no requirements exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
@@ -1121,6 +1169,10 @@ impl QuantumResourceRequirements {
     /// Requirements remain separate. This is important because two ranges
     /// may represent independent resource consumers rather than one merged
     /// mathematical interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: memory allocation/reservation failed; or when `try_reserve` fails.
     pub fn merge(&mut self, other: &Self) -> Result<(), ResourceError> {
         self.requirements
             .try_reserve(other.requirements.len())
@@ -1146,6 +1198,10 @@ impl QuantumResourceRequirements {
     /// Independent requirements are additive.
     ///
     /// Checked arithmetic prevents wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn minimum_required(
         &self,
         kind: &ResourceKind,
@@ -1220,6 +1276,10 @@ impl QuantumResourceRequirements {
     ///
     /// This is deliberately lightweight; whole-program structural validation
     /// remains owned by `quantum::ir::validation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource label is empty; resource scope name is empty.
     pub fn validate(&self) -> Result<(), ResourceError> {
         for requirement in &self.requirements {
             if requirement

@@ -280,7 +280,7 @@ impl MigrationPayload {
     /// The caller must obtain the bytes from a trusted serializer/decoder
     /// boundary or explicitly validate them before migration.
     #[must_use]
-    pub fn new(version: IrVersion, bytes: Vec<u8>) -> Self {
+    pub const fn new(version: IrVersion, bytes: Vec<u8>) -> Self {
         Self { version, bytes }
     }
 
@@ -298,13 +298,13 @@ impl MigrationPayload {
 
     /// Returns the payload size in bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the payload contains no bytes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -318,6 +318,10 @@ impl MigrationPayload {
     ///
     /// This operation MUST only be used by an actual migration step.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub(crate) fn with_version(self, version: IrVersion) -> Self {
         Self {
             version,
@@ -329,7 +333,7 @@ impl MigrationPayload {
     ///
     /// This is restricted to migration-step implementations.
     #[must_use]
-    pub(crate) fn from_parts(version: IrVersion, bytes: Vec<u8>) -> Self {
+    pub(crate) const fn from_parts(version: IrVersion, bytes: Vec<u8>) -> Self {
         Self { version, bytes }
     }
 }
@@ -352,13 +356,12 @@ pub enum MigrationDirection {
 
 impl MigrationDirection {
     /// Determines the direction from source and target versions.
+    #[must_use]
     pub fn between(source: IrVersion, target: IrVersion) -> Option<Self> {
-        if source < target {
-            Some(Self::Upgrade)
-        } else if source > target {
-            Some(Self::Downgrade)
-        } else {
-            None
+        match source.cmp(&target) {
+            std::cmp::Ordering::Less => Some(Self::Upgrade),
+            std::cmp::Ordering::Greater => Some(Self::Downgrade),
+            std::cmp::Ordering::Equal => None,
         }
     }
 }
@@ -377,9 +380,10 @@ impl fmt::Display for MigrationDirection {
 // =============================================================================
 
 /// Policy controlling semantic information loss.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum LossPolicy {
     /// Any semantic information loss is forbidden.
+    #[default]
     Forbid,
 
     /// Loss is permitted only when the migration step explicitly declares the
@@ -393,20 +397,15 @@ pub enum LossPolicy {
     Allow,
 }
 
-impl Default for LossPolicy {
-    fn default() -> Self {
-        Self::Forbid
-    }
-}
-
 // =============================================================================
 // Unknown information policy
 // =============================================================================
 
 /// Policy for unknown fields carried by a migration representation.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownFieldPolicy {
     /// Preserve unknown fields.
+    #[default]
     Preserve,
 
     /// Reject when unknown fields are encountered.
@@ -418,16 +417,11 @@ pub enum UnknownFieldPolicy {
     Discard,
 }
 
-impl Default for UnknownFieldPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for unknown extensions carried by a migration representation.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownExtensionPolicy {
     /// Preserve unknown extensions.
+    #[default]
     Preserve,
 
     /// Reject unknown extensions.
@@ -437,12 +431,6 @@ pub enum UnknownExtensionPolicy {
     ///
     /// This is a lossy operation.
     Discard,
-}
-
-impl Default for UnknownExtensionPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
 }
 
 // =============================================================================
@@ -490,7 +478,11 @@ impl Default for MigrationOptions {
 
 impl MigrationOptions {
     /// Validates the resource policy itself.
-    pub fn validate(self) -> Result<(), MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: migration options are internally invalid.
+    pub const fn validate(self) -> Result<(), MigrationError> {
         if self.max_steps == 0 {
             return Err(MigrationError::InvalidOptions {
                 reason: "max_steps must be greater than zero",
@@ -502,7 +494,7 @@ impl MigrationOptions {
 
     /// Returns whether the supplied payload length is permitted.
     #[must_use]
-    pub fn payload_size_allowed(self, length: usize) -> bool {
+    pub const fn payload_size_allowed(self, length: usize) -> bool {
         match self.max_payload_bytes {
             Some(limit) => length <= limit,
             None => true,
@@ -526,6 +518,10 @@ impl MigrationId {
     ///
     /// Empty identifiers are rejected because they cannot provide useful
     /// provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration identifier is empty.
     pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
@@ -573,6 +569,10 @@ pub struct MigrationMetadata {
 
 impl MigrationMetadata {
     /// Constructs migration metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration declaration is invalid.
     pub fn new(
         id: MigrationId,
         description: String,
@@ -630,7 +630,7 @@ pub struct MigrationContext<'a> {
     pub total_steps: usize,
 }
 
-impl<'a> MigrationContext<'a> {
+impl MigrationContext<'_> {
     /// Returns whether loss is permitted for this migration.
     #[must_use]
     pub const fn loss_allowed(self) -> bool {
@@ -676,6 +676,10 @@ pub trait MigrationStep: Send + Sync {
     fn metadata(&self) -> &MigrationMetadata;
 
     /// Executes the migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] when the migration fails.
     fn migrate(
         &self,
         source: &MigrationPayload,
@@ -687,8 +691,11 @@ pub trait MigrationStep: Send + Sync {
 // Function-backed migration step
 // =============================================================================
 
-type MigrationFunction =
-    fn(&MigrationPayload, MigrationContext<'_>) -> Result<MigrationPayload, MigrationError>;
+type MigrationFunction = Box<
+    dyn Fn(&MigrationPayload, MigrationContext<'_>) -> Result<MigrationPayload, MigrationError>
+        + Send
+        + Sync,
+>;
 
 /// A lightweight migration step backed by a function.
 ///
@@ -701,8 +708,20 @@ pub struct FunctionMigration {
 
 impl FunctionMigration {
     /// Creates a function-backed migration.
-    pub fn new(metadata: MigrationMetadata, function: MigrationFunction) -> Self {
-        Self { metadata, function }
+    ///
+    /// The function may be a plain `fn` or a closure that captures what the
+    /// step needs, such as its target version.
+    pub fn new<F>(metadata: MigrationMetadata, function: F) -> Self
+    where
+        F: Fn(&MigrationPayload, MigrationContext<'_>) -> Result<MigrationPayload, MigrationError>
+            + Send
+            + Sync
+            + 'static,
+    {
+        Self {
+            metadata,
+            function: Box::new(function),
+        }
     }
 }
 
@@ -738,7 +757,7 @@ pub struct MigrationPath {
 impl MigrationPath {
     /// Creates an empty path for an exact-version conversion.
     #[must_use]
-    pub fn identity(version: IrVersion) -> Self {
+    pub const fn identity(version: IrVersion) -> Self {
         Self {
             source: version,
             target: version,
@@ -747,6 +766,10 @@ impl MigrationPath {
     }
 
     /// Creates a migration path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration path is malformed.
     pub fn new(
         source: IrVersion,
         target: IrVersion,
@@ -785,13 +808,13 @@ impl MigrationPath {
 
     /// Returns the number of migration steps.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.steps.len()
     }
 
     /// Returns whether this is an identity path.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
 
@@ -836,6 +859,10 @@ impl MigrationRegistry {
     /// Registers one migration step.
     ///
     /// Two different implementations may not own the same version transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration declaration is invalid; A duplicate source-to-target transition was registered.
     pub fn register(&mut self, step: Box<dyn MigrationStep>) -> Result<(), MigrationError> {
         let metadata = step.metadata();
 
@@ -894,6 +921,14 @@ impl MigrationRegistry {
     /// The search uses breadth-first traversal over explicitly registered
     /// migrations. Because every edge is explicit and traversal is deterministic,
     /// the resulting path is deterministic for a fixed registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the caller attempted to downgrade without explicit permission; the migration graph exceeded the configured traversal budget; no explicitly registered path exists; the migration path data became internally inconsistent; or when `validate` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn plan(
         &self,
         source: IrVersion,
@@ -990,6 +1025,10 @@ impl MigrationRegistry {
     }
 
     /// Executes a previously planned migration path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the source payload version differs from the path's declared source; the payload is larger than the configured migration budget; the planned path contains too many steps; the migration implementation was not registered; A migration step received an unexpected source version; or when `validate`, `find_by_id` or `migrate` fails.
     pub fn execute(
         &self,
         source: MigrationPayload,
@@ -1099,6 +1138,10 @@ impl MigrationRegistry {
     }
 
     /// Plans and executes a migration in one transactional operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] when `validate`, `plan` or `execute` fails.
     pub fn migrate(
         &self,
         source: MigrationPayload,
@@ -1127,7 +1170,7 @@ impl MigrationRegistry {
         self.steps
             .values()
             .find(|step| step.metadata().id == *id)
-            .map(|step| step.as_ref())
+            .map(std::convert::AsRef::as_ref)
     }
 }
 
@@ -1154,7 +1197,7 @@ impl MigrationResult {
 
     /// Returns whether any migration steps were executed.
     #[must_use]
-    pub fn migrated(&self) -> bool {
+    pub const fn migrated(&self) -> bool {
         !self.path.is_empty()
     }
 
@@ -1194,6 +1237,9 @@ pub enum MigrationError {
 
     /// The migration path data became internally inconsistent.
     CorruptMigrationPath,
+
+    /// A migration path is malformed.
+    InvalidPath { reason: &'static str },
 
     /// The migration graph exceeded the configured traversal budget.
     PathSearchLimitExceeded { max_steps: usize },
@@ -1272,6 +1318,8 @@ impl fmt::Display for MigrationError {
             }
 
             Self::CorruptMigrationPath => formatter.write_str("corrupt migration path"),
+
+            Self::InvalidPath { reason } => write!(formatter, "invalid migration path: {reason}"),
 
             Self::PathSearchLimitExceeded { max_steps } => {
                 write!(
@@ -1366,6 +1414,10 @@ impl std::error::Error for MigrationError {}
 /// representation is genuinely unchanged.
 ///
 /// It is deliberately not automatically registered.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] in these cases: A migration implementation failed; A migration identifier is empty; the payload is larger than the configured migration budget.
 pub fn lossless_retag(
     source: &MigrationPayload,
     context: MigrationContext<'_>,
@@ -1399,6 +1451,10 @@ pub fn lossless_retag(
 /// Creates metadata for a migration that is explicitly lossless.
 ///
 /// The function does not register the migration.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] when the input violates this function's preconditions.
 pub fn lossless_metadata(
     id: MigrationId,
     description: String,

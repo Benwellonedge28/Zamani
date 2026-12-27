@@ -759,14 +759,16 @@ pub mod operand;
 /// IMPORTANT:
 /// `program::operation::Operation` is a re-export of the canonical
 /// `quantum::ir::operation::Operation`; it is not a second operation type.
-#[cfg(feature = "full")]
 pub mod operation;
 
 /// Top-level universal quantum-program container.
 ///
 /// Owns program declarations, program structure, operation ownership and
 /// deterministic program-level relationships.
-#[cfg(feature = "full")]
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod program;
 
 /// Structured region representation.
@@ -851,7 +853,6 @@ pub use super::qubit::{PhysicalQubitId, QubitId};
 //
 // The central type is `QuantumProgram`.
 
-#[cfg(feature = "full")]
 pub use self::program::QuantumProgram;
 
 // =============================================================================

@@ -452,6 +452,10 @@ impl Guard {
     /// Creates a guard for an operation.
     ///
     /// The condition is normalized by the existing `Condition` abstraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `validate_local` fails.
     pub fn new(condition: Condition, target: OperationId) -> GuardResult<Self> {
         let guard = Self { condition, target };
 
@@ -464,6 +468,10 @@ impl Guard {
     ///
     /// This is useful when APIs require a guard object even though the
     /// operation itself is unconditional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
     pub fn always(target: OperationId) -> GuardResult<Self> {
         Self::new(Condition::always(), target)
     }
@@ -472,11 +480,19 @@ impl Guard {
     ///
     /// This is a valid semantic representation and is useful after compiler
     /// transformations that prove a branch unreachable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
     pub fn never(target: OperationId) -> GuardResult<Self> {
         Self::new(Condition::never(), target)
     }
 
     /// Creates a predicate guard.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
     pub fn predicate(
         predicate: crate::quantum::ir::classical::predicate::ClassicalPredicate,
         target: OperationId,
@@ -605,11 +621,19 @@ impl Guard {
     // =========================================================================
 
     /// Performs local structural validation with an unbounded policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when validation finds a violated invariant.
     pub fn validate_local(&self) -> GuardResult<()> {
         self.validate(&GuardValidationPolicy::unbounded())
     }
 
     /// Validates this guard against an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: the supplied condition exceeds an explicitly supplied policy.
     pub fn validate(&self, policy: &GuardValidationPolicy) -> GuardResult<()> {
         if self.condition.node_count() > policy.max_condition_nodes {
             return Err(GuardError::ConditionLimitExceeded {
@@ -625,7 +649,11 @@ impl Guard {
     ///
     /// This helper belongs here because guard collections may be represented
     /// by different higher-level program structures.
-    pub fn validate_count(count: usize, policy: &GuardValidationPolicy) -> GuardResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: the guard exceeds an explicitly supplied validation policy.
+    pub const fn validate_count(count: usize, policy: &GuardValidationPolicy) -> GuardResult<()> {
         if count > policy.max_guards {
             return Err(GuardError::GuardLimitExceeded {
                 requested: count,
@@ -641,6 +669,7 @@ impl Guard {
     // =========================================================================
 
     /// Returns a copy of this guard with its condition logically negated.
+    #[must_use]
     pub fn negate(self) -> Self {
         Self {
             condition: self.condition.not(),
@@ -648,8 +677,12 @@ impl Guard {
         }
     }
 
-    /// Returns a copy of this guard with its condition ANDed with another
+    /// Returns a copy of this guard with its condition `ANDed` with another
     /// condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `and` fails.
     pub fn with_condition_and(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.and(condition)?;
 
@@ -659,8 +692,12 @@ impl Guard {
         })
     }
 
-    /// Returns a copy of this guard with its condition ORed with another
+    /// Returns a copy of this guard with its condition `ORed` with another
     /// condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `or` fails.
     pub fn with_condition_or(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.or(condition)?;
 
@@ -670,8 +707,12 @@ impl Guard {
         })
     }
 
-    /// Returns a copy of this guard with its condition XORed with another
+    /// Returns a copy of this guard with its condition `XORed` with another
     /// condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `xor` fails.
     pub fn with_condition_xor(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.xor(condition)?;
 
@@ -688,6 +729,7 @@ impl Guard {
     /// ```text
     /// old_condition -> new_condition
     /// ```
+    #[must_use]
     pub fn implies_condition(self, condition: Condition) -> Self {
         Self {
             condition: self.condition.implies(condition),
@@ -697,6 +739,7 @@ impl Guard {
 
     /// Returns a copy of this guard whose condition is equivalent to another
     /// condition.
+    #[must_use]
     pub fn equivalent_condition(self, condition: Condition) -> Self {
         Self {
             condition: self.condition.equivalent(condition),
@@ -711,6 +754,7 @@ impl Guard {
     /// Returns a copy of this guard targeting another operation.
     ///
     /// This does not mutate the original guard.
+    #[must_use]
     pub fn with_target(self, target: OperationId) -> Self {
         Self {
             condition: self.condition,
@@ -757,6 +801,10 @@ impl Guard {
     ///
     /// Guards targeting different operations cannot be combined because doing
     /// so would silently change the operation association.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `and` fails.
     pub fn and(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
             return Err(GuardError::InvalidStructure {
@@ -779,6 +827,10 @@ impl Guard {
     /// ```text
     /// target executes when A OR B
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `or` fails.
     pub fn or(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
             return Err(GuardError::InvalidStructure {
@@ -795,6 +847,10 @@ impl Guard {
     }
 
     /// Combines two guards targeting the same operation using logical XOR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `xor` fails.
     pub fn xor(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
             return Err(GuardError::InvalidStructure {
@@ -845,19 +901,19 @@ impl GuardSet {
     /// information. Semantic combination is explicit through [`Guard::and`],
     /// [`Guard::or`], or [`Guard::xor`].
     #[must_use]
-    pub fn from_vec(guards: Vec<Guard>) -> Self {
+    pub const fn from_vec(guards: Vec<Guard>) -> Self {
         Self { guards }
     }
 
     /// Returns the number of guards.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.guards.len()
     }
 
     /// Returns whether the collection contains no guards.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.guards.is_empty()
     }
 
@@ -881,6 +937,10 @@ impl GuardSet {
     }
 
     /// Attempts to add a guard under an explicit validation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A composition operation overflowed its explicitly supplied accounting; the guard exceeds an explicitly supplied validation policy; or when `validate` fails.
     pub fn try_push(&mut self, guard: Guard, policy: &GuardValidationPolicy) -> GuardResult<()> {
         let next_len = self
             .guards
@@ -944,6 +1004,10 @@ impl GuardSet {
     }
 
     /// Validates every guard against an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `validate_count` or `validate` fails.
     pub fn validate(&self, policy: &GuardValidationPolicy) -> GuardResult<()> {
         Guard::validate_count(self.len(), policy)?;
 

@@ -285,6 +285,10 @@ const ASCII_UPPER_Z: u8 = b'Z';
 const ASCII_LOWER_A: u8 = b'a';
 const ASCII_LOWER_Z: u8 = b'z';
 const ASCII_UNDERSCORE: u8 = b'_';
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const ASCII_DOT: u8 = b'.';
 const ASCII_DASH: u8 = b'-';
 
@@ -446,6 +450,10 @@ pub struct AnnotationNamespace(String);
 
 impl AnnotationNamespace {
     /// Creates a validated namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when `validate_namespace` fails.
     pub fn new<S>(value: S) -> AnnotationResult<Self>
     where
         S: Into<String>,
@@ -525,6 +533,10 @@ pub struct AnnotationName(String);
 
 impl AnnotationName {
     /// Creates a validated local annotation name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> AnnotationResult<Self>
     where
         S: Into<String>,
@@ -598,6 +610,10 @@ pub struct AnnotationKey {
 
 impl AnnotationKey {
     /// Creates a validated annotation key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the arguments are invalid.
     pub fn new<N, S>(namespace: N, name: S) -> AnnotationResult<Self>
     where
         N: Into<String>,
@@ -610,6 +626,10 @@ impl AnnotationKey {
     }
 
     /// Creates a key in the canonical Zamani namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn zamani<S>(name: S) -> AnnotationResult<Self>
     where
         S: Into<String>,
@@ -619,13 +639,13 @@ impl AnnotationKey {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &AnnotationNamespace {
+    pub const fn namespace(&self) -> &AnnotationNamespace {
         &self.namespace
     }
 
     /// Returns the local name.
     #[must_use]
-    pub fn name(&self) -> &AnnotationName {
+    pub const fn name(&self) -> &AnnotationName {
         &self.name
     }
 
@@ -863,7 +883,7 @@ impl fmt::Display for AnnotationTargetKind {
 /// This deliberately does not reuse `value.rs`.
 ///
 /// Runtime values and metadata values are different architectural concepts.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AnnotationValue {
     /// Explicit null/unit-like value.
     Unit,
@@ -959,23 +979,17 @@ impl AnnotationValue {
 
     /// Creates an empty metadata map.
     #[must_use]
-    pub fn empty_map() -> Self {
+    pub const fn empty_map() -> Self {
         Self::Map(BTreeMap::new())
     }
 
     /// Validates recursively.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: A required string was empty; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> AnnotationResult<()> {
         match self {
-            Self::Unit
-            | Self::Boolean(_)
-            | Self::Integer(_)
-            | Self::UnsignedInteger(_)
-            | Self::LogicalQubit(_)
-            | Self::PhysicalQubit(_)
-            | Self::Value(_)
-            | Self::Parameter(_)
-            | Self::Type(_) => Ok(()),
-
             Self::String(value) | Self::Symbol(value) => {
                 if value.is_empty() {
                     return Err(AnnotationError::EmptyField {
@@ -1003,7 +1017,16 @@ impl AnnotationValue {
                 Ok(())
             }
 
-            Self::Bytes(_) => Ok(()),
+            Self::Unit
+            | Self::Boolean(_)
+            | Self::Integer(_)
+            | Self::UnsignedInteger(_)
+            | Self::LogicalQubit(_)
+            | Self::PhysicalQubit(_)
+            | Self::Value(_)
+            | Self::Parameter(_)
+            | Self::Type(_)
+            | Self::Bytes(_) => Ok(()),
         }
     }
 }
@@ -1184,29 +1207,27 @@ impl AnnotationLifecycle {
     #[must_use]
     pub const fn can_transition_to(self, requested: Self) -> bool {
         match (self, requested) {
-            (Self::Active, Self::Experimental)
-            | (Self::Active, Self::Deprecated)
-            | (Self::Active, Self::Disabled)
-            | (Self::Experimental, Self::Active)
-            | (Self::Experimental, Self::Deprecated)
-            | (Self::Experimental, Self::Disabled)
-            | (Self::Deprecated, Self::Legacy)
-            | (Self::Deprecated, Self::Disabled)
-            | (Self::Legacy, Self::Disabled)
-            | (Self::Disabled, Self::Disabled)
-            | (Self::Active, Self::Active)
-            | (Self::Experimental, Self::Experimental)
-            | (Self::Deprecated, Self::Deprecated)
-            | (Self::Legacy, Self::Legacy) => true,
+            (Self::Active | Self::Experimental, Self::Experimental | Self::Active)
+            | (Self::Active | Self::Experimental | Self::Deprecated, Self::Deprecated)
+            | (
+                Self::Active
+                | Self::Experimental
+                | Self::Deprecated
+                | Self::Legacy
+                | Self::Disabled,
+                Self::Disabled,
+            )
+            | (Self::Deprecated | Self::Legacy, Self::Legacy) => true,
 
             // Re-enabling an intentionally disabled annotation requires
             // explicit reconstruction rather than a silent state mutation.
-            (Self::Disabled, _) => false,
-
+            (Self::Disabled | Self::Legacy, _)
+            | (Self::Active | Self::Experimental, Self::Legacy)
+            | (Self::Deprecated, Self::Active | Self::Experimental) => false,
             // Legacy/deprecated annotations must not silently become active.
-            (Self::Legacy, _)
-            | (Self::Deprecated, Self::Active)
-            | (Self::Deprecated, Self::Experimental) => false,
+            //
+            // Likewise an annotation in use must be deprecated before it can
+            // become legacy.
         }
     }
 }
@@ -1243,6 +1264,10 @@ impl AnnotationApplicability {
     ///
     /// Duplicate kinds are rejected so the representation has one canonical
     /// meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: A required string was empty.
     pub fn new(kinds: impl IntoIterator<Item = AnnotationTargetKind>) -> AnnotationResult<Self> {
         let mut kinds: Vec<_> = kinds.into_iter().collect();
 
@@ -1296,6 +1321,10 @@ impl AnnotationApplicability {
     }
 
     /// Validates the applicability object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: A required string was empty; an annotation contained an invalid value.
     pub fn validate(&self) -> AnnotationResult<()> {
         if self.kinds.is_empty() {
             return Err(AnnotationError::EmptyField {
@@ -1334,6 +1363,10 @@ pub struct Annotation {
 
 impl Annotation {
     /// Creates an annotation with active lifecycle and unknown origin.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the arguments are invalid.
     pub fn new(
         id: AnnotationId,
         key: AnnotationKey,
@@ -1352,6 +1385,10 @@ impl Annotation {
     }
 
     /// Creates an annotation with complete metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: an annotation was attempted on a target it cannot apply to; or when `validate` fails.
     pub fn with_metadata(
         id: AnnotationId,
         key: AnnotationKey,
@@ -1393,7 +1430,7 @@ impl Annotation {
 
     /// Returns the semantic annotation key.
     #[must_use]
-    pub fn key(&self) -> &AnnotationKey {
+    pub const fn key(&self) -> &AnnotationKey {
         &self.key
     }
 
@@ -1405,13 +1442,13 @@ impl Annotation {
 
     /// Returns the annotation target.
     #[must_use]
-    pub fn target(&self) -> &AnnotationTarget {
+    pub const fn target(&self) -> &AnnotationTarget {
         &self.target
     }
 
     /// Returns the annotation value.
     #[must_use]
-    pub fn value(&self) -> &AnnotationValue {
+    pub const fn value(&self) -> &AnnotationValue {
         &self.value
     }
 
@@ -1429,7 +1466,7 @@ impl Annotation {
 
     /// Returns the optional applicability specification.
     #[must_use]
-    pub fn applicability(&self) -> Option<&AnnotationApplicability> {
+    pub const fn applicability(&self) -> Option<&AnnotationApplicability> {
         self.applicability.as_ref()
     }
 
@@ -1446,7 +1483,11 @@ impl Annotation {
     }
 
     /// Changes lifecycle explicitly.
-    pub fn transition(&mut self, requested: AnnotationLifecycle) -> AnnotationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: an annotation lifecycle transition was invalid.
+    pub const fn transition(&mut self, requested: AnnotationLifecycle) -> AnnotationResult<()> {
         if !self.lifecycle.can_transition_to(requested) {
             return Err(AnnotationError::InvalidLifecycleTransition {
                 current: self.lifecycle,
@@ -1461,6 +1502,10 @@ impl Annotation {
     /// Replaces the annotation value after validation.
     ///
     /// The annotation identity and target remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when `validate` fails.
     pub fn replace_value(&mut self, value: AnnotationValue) -> AnnotationResult<()> {
         value.validate()?;
         self.value = value;
@@ -1468,6 +1513,10 @@ impl Annotation {
     }
 
     /// Validates all annotation-local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: an annotation was attempted on a target it cannot apply to; or when `validate` fails.
     pub fn validate(&self) -> AnnotationResult<()> {
         self.value.validate()?;
 
@@ -1527,7 +1576,7 @@ pub struct AnnotationSet {
 impl AnnotationSet {
     /// Creates an empty annotation set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -1552,6 +1601,10 @@ impl AnnotationSet {
     /// - a new key is inserted;
     /// - an identical annotation is accepted idempotently;
     /// - a different annotation with the same key is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: two annotations with the same semantic key conflict; or when `validate` fails.
     pub fn insert(&mut self, annotation: Annotation) -> AnnotationResult<()> {
         annotation.validate()?;
 
@@ -1617,6 +1670,10 @@ impl AnnotationSet {
     /// Merges another set conservatively.
     ///
     /// Existing conflicts are rejected and no partial merge is committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] in these cases: two annotations with the same semantic key conflict; or when `insert` fails.
     pub fn merge(&mut self, other: &Self) -> AnnotationResult<()> {
         for annotation in other.values() {
             if let Some(existing) = self.get(annotation.key()) {
@@ -1637,6 +1694,10 @@ impl AnnotationSet {
     }
 
     /// Validates every annotation in the set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when `validate` fails.
     pub fn validate(&self) -> AnnotationResult<()> {
         for annotation in self.values() {
             annotation.validate()?;
@@ -1720,7 +1781,7 @@ pub struct AnnotationBuilder {
 impl AnnotationBuilder {
     /// Creates a builder.
     #[must_use]
-    pub fn new(id: AnnotationId, key: AnnotationKey, target: AnnotationTarget) -> Self {
+    pub const fn new(id: AnnotationId, key: AnnotationKey, target: AnnotationTarget) -> Self {
         Self {
             id,
             key,
@@ -1741,14 +1802,14 @@ impl AnnotationBuilder {
 
     /// Sets the annotation origin.
     #[must_use]
-    pub fn origin(mut self, origin: AnnotationOrigin) -> Self {
+    pub const fn origin(mut self, origin: AnnotationOrigin) -> Self {
         self.origin = origin;
         self
     }
 
     /// Sets the annotation lifecycle.
     #[must_use]
-    pub fn lifecycle(mut self, lifecycle: AnnotationLifecycle) -> Self {
+    pub const fn lifecycle(mut self, lifecycle: AnnotationLifecycle) -> Self {
         self.lifecycle = lifecycle;
         self
     }
@@ -1761,6 +1822,10 @@ impl AnnotationBuilder {
     }
 
     /// Builds and validates the annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the built value is invalid.
     pub fn build(self) -> AnnotationResult<Annotation> {
         Annotation::with_metadata(
             self.id,
@@ -1786,51 +1851,91 @@ pub mod standard {
     use super::{AnnotationKey, AnnotationResult};
 
     /// Marks an entity as native to a target dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn native() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("native")
     }
 
     /// Marks an entity as experimental.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn experimental() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("experimental")
     }
 
     /// Marks an entity as deprecated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn deprecated() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("deprecated")
     }
 
     /// Marks an entity as deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn deterministic() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("deterministic")
     }
 
     /// Marks an entity as semantically pure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn pure() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("pure")
     }
 
     /// Marks an operation as requiring preservation during optimization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn preserve() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("preserve")
     }
 
     /// Marks metadata as informational rather than semantic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn informational() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("informational")
     }
 
     /// Marks an annotation as a target-specific hint.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn target_hint() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("target_hint")
     }
 
     /// Marks an entity as logically identified.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn logical() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("logical")
     }
 
     /// Marks an entity as physically mapped.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationError`] when the input violates this function's preconditions.
     pub fn physical() -> AnnotationResult<AnnotationKey> {
         AnnotationKey::zamani("physical")
     }
@@ -1887,7 +1992,7 @@ fn validate_namespace(value: &str) -> AnnotationResult<()> {
     Ok(())
 }
 
-fn is_identifier_byte(byte: u8) -> bool {
+const fn is_identifier_byte(byte: u8) -> bool {
     matches!(
         byte,
         ASCII_ZERO..=ASCII_NINE
@@ -2018,7 +2123,7 @@ fn append_escaped_string(value: &str, output: &mut String) {
     output.push('"');
 }
 
-fn hex_digit(value: u8) -> char {
+const fn hex_digit(value: u8) -> char {
     match value & 0x0f {
         0 => '0',
         1 => '1',
@@ -2251,19 +2356,6 @@ mod tests {
 
     #[test]
     fn lifecycle_cannot_silently_reactivate_disabled_annotation() {
-        let key = AnnotationKey::zamani("temporary").expect("valid key");
-
-        let mut annotation = Annotation::new(
-            annotation_id(),
-            AnnotationTarget::Operation(OperationId::new(1)).into_key_placeholder(),
-            AnnotationTarget::Operation(OperationId::new(1)),
-            AnnotationValue::Unit,
-        );
-
-        // This branch exists only to keep the test construction explicit.
-        // The actual lifecycle contract is tested below.
-        let _ = annotation;
-
         let key = AnnotationKey::zamani("temporary").expect("valid key");
 
         let mut annotation = Annotation::new(

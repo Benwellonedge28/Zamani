@@ -464,8 +464,7 @@ impl std::error::Error for HashError {
         match self {
             Self::Serialization(error) => Some(error),
             Self::Io(error) => Some(error),
-            Self::InvalidHexLength { .. } => None,
-            Self::InvalidHexCharacter { .. } => None,
+            Self::InvalidHexLength { .. } | Self::InvalidHexCharacter { .. } => None,
         }
     }
 }
@@ -528,6 +527,10 @@ impl IrHash {
     /// Parses a 64-character hexadecimal SHA-256 digest.
     ///
     /// Both lowercase and uppercase hexadecimal are accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] in these cases: A hexadecimal digest has the wrong number of characters; or when `hex_value` fails.
     pub fn from_hex(input: &str) -> Result<Self, HashError> {
         if input.len() != HASH_HEX_BYTES {
             return Err(HashError::InvalidHexLength {
@@ -563,12 +566,19 @@ impl IrHash {
         HASH_BYTES
     }
 
+    /// Returns whether the digest has no bytes; always `false`, since every
+    /// digest has the fixed length [`HASH_BYTES`].
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        HASH_BYTES == 0
+    }
+
     /// Returns whether every digest byte is zero.
     ///
     /// A zero digest is not intrinsically invalid. This method is only a
     /// diagnostic helper.
     #[must_use]
-    pub fn is_zero(self) -> bool {
+    pub const fn is_zero(self) -> bool {
         let mut index = 0usize;
 
         while index < HASH_BYTES {
@@ -704,6 +714,10 @@ impl HashBuilder {
     ///
     /// A conversion failure is returned rather than silently truncating an
     /// oversized platform collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] in these cases: canonical IR serialization failed.
     pub fn update_length_prefixed_bytes(&mut self, bytes: &[u8]) -> Result<(), HashError> {
         let length = u64::try_from(bytes.len()).map_err(|_| {
             HashError::Serialization(SerializationError::LengthOverflow {
@@ -719,6 +733,10 @@ impl HashBuilder {
     }
 
     /// Appends a canonical UTF-8 string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when the input violates this function's preconditions.
     pub fn update_str(&mut self, value: &str) -> Result<(), HashError> {
         self.update_length_prefixed_bytes(value.as_bytes())
     }
@@ -740,6 +758,10 @@ impl HashBuilder {
 // =============================================================================
 
 /// Hashes an object using its canonical IR serialization.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `serialize` or `from_bytes` fails.
 pub fn hash_ir<T>(value: &T) -> Result<IrHash, HashError>
 where
     T: IrEncode,
@@ -749,6 +771,10 @@ where
 }
 
 /// Hashes an object using an explicitly selected semantic IR version.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `serialize_with_version` or `from_bytes` fails.
 pub fn hash_ir_with_version<T>(value: &T, version: IrVersion) -> Result<IrHash, HashError>
 where
     T: IrEncode,
@@ -761,7 +787,10 @@ where
 /// Hashes an already serialized canonical IR document.
 ///
 /// The complete serialization framing is included in the digest.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
 pub fn hash_serialized(serialized: &SerializedIr) -> Result<IrHash, HashError> {
     Ok(hash_bytes(HashDomain::Ir, serialized.as_bytes()))
 }
@@ -781,6 +810,11 @@ pub fn hash_bytes(domain: HashDomain, bytes: &[u8]) -> IrHash {
 ///
 /// The stream is consumed in bounded chunks so that the complete input does
 /// not need to be resident in memory.
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `read` fails.
+#[allow(clippy::large_stack_arrays, reason = "fixed-size test buffer")]
 pub fn hash_reader<R>(domain: HashDomain, reader: &mut R) -> Result<IrHash, HashError>
 where
     R: Read,
@@ -943,7 +977,7 @@ fn write_domain_header(hasher: &mut Sha256, domain: HashDomain) {
 // Hexadecimal helpers
 // =============================================================================
 
-fn hex_digit(value: u8) -> char {
+const fn hex_digit(value: u8) -> char {
     match value & 0x0f {
         0 => '0',
         1 => '1',
@@ -964,7 +998,7 @@ fn hex_digit(value: u8) -> char {
     }
 }
 
-fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
+const fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
     match value {
         b'0'..=b'9' => Ok(value - b'0'),
         b'a'..=b'f' => Ok(value - b'a' + 10),
@@ -1072,22 +1106,22 @@ mod tests {
         let mut first = HashBuilder::new(HashDomain::Raw);
 
         first.update_u16(0x1234);
-        first.update_u32(0x12345678);
-        first.update_u64(0x123456789abcdef0);
-        first.update_u128(0x123456789abcdef00123456789abcdef);
-        first.update_i64(-123456);
-        first.update_i128(-987654321);
+        first.update_u32(0x1234_5678);
+        first.update_u64(0x1234_5678_9abc_def0);
+        first.update_u128(0x1234_5678_9abc_def0_0123_4567_89ab_cdef);
+        first.update_i64(-123_456);
+        first.update_i128(-987_654_321);
 
         let first = first.finalize();
 
         let mut second = HashBuilder::new(HashDomain::Raw);
 
         second.update_u16(0x1234);
-        second.update_u32(0x12345678);
-        second.update_u64(0x123456789abcdef0);
-        second.update_u128(0x123456789abcdef00123456789abcdef);
-        second.update_i64(-123456);
-        second.update_i128(-987654321);
+        second.update_u32(0x1234_5678);
+        second.update_u64(0x1234_5678_9abc_def0);
+        second.update_u128(0x1234_5678_9abc_def0_0123_4567_89ab_cdef);
+        second.update_i64(-123_456);
+        second.update_i128(-987_654_321);
 
         let second = second.finalize();
 

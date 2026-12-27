@@ -162,7 +162,7 @@
 //! New code must use:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! and not create another qubit identifier type.
@@ -407,13 +407,13 @@
 //! Consumers may use either the canonical legacy path:
 //!
 //! ```rust
-//! use crate::quantum::ir::resource::ResourceRequirement;
+//! use zamani_compiler::quantum::ir::resource::ResourceRequirement;
 //! ```
 //!
 //! or the grouped resource path introduced by this module:
 //!
 //! ```rust
-//! use crate::quantum::ir::resources::ResourceRequirement;
+//! use zamani_compiler::quantum::ir::resources::ResourceRequirement;
 //! ```
 //!
 //! Both names resolve to the SAME Rust type.
@@ -421,8 +421,8 @@
 //! Similarly:
 //!
 //! ```rust
-//! use crate::quantum::ir::resources::CapabilityRequirement;
-//! use crate::quantum::ir::resources::QubitMapping;
+//! use zamani_compiler::quantum::ir::resources::CapabilityRequirement;
+//! use zamani_compiler::quantum::ir::resources::QubitMapping;
 //! ```
 //!
 //! resolve to the existing canonical implementations.
@@ -521,7 +521,7 @@
 //! Existing code such as:
 //!
 //! ```rust
-//! use crate::quantum::ir::resource::ResourceRequirement;
+//! use zamani_compiler::quantum::ir::resource::ResourceRequirement;
 //! ```
 //!
 //! remains valid.
@@ -529,7 +529,7 @@
 //! New code may use:
 //!
 //! ```rust
-//! use crate::quantum::ir::resources::ResourceRequirement;
+//! use zamani_compiler::quantum::ir::resources::ResourceRequirement;
 //! ```
 //!
 //! Because the latter is a re-export of the former, values can cross the
@@ -623,14 +623,12 @@ pub mod capability;
 pub mod mapping;
 
 /// Resource constraints between operations and qubits.
-#[cfg(feature = "full")]
 pub mod constraint;
 
 /// Locality and neighbourhood requirements.
 pub mod locality;
 
 /// Individual resource requirements.
-#[cfg(feature = "full")]
 pub mod requirement;
 
 /// Abstract qubit-connectivity topology.
@@ -649,7 +647,7 @@ pub use self::resource::{
 // Canonical capability API
 // =============================================================================
 
-pub use self::capability::{CapabilityId, CapabilityRequirement, QuantumCapability};
+pub use self::capability::{CapabilityId, CapabilityRequirement};
 
 // =============================================================================
 // Canonical mapping API
@@ -684,21 +682,22 @@ mod tests {
     #[test]
     fn resource_requirement_is_the_canonical_resource_type() {
         let grouped: ResourceRequirement =
-            ResourceRequirement::exact(ResourceKind::LogicalQubits, 1);
+            ResourceRequirement::exact(ResourceKind::logical_qubits(), 1);
 
         let canonical: crate::quantum::ir::resource::ResourceRequirement = grouped;
 
         assert_eq!(
             canonical.kind(),
-            crate::quantum::ir::resource::ResourceKind::LogicalQubits
+            &crate::quantum::ir::resource::ResourceKind::logical_qubits()
         );
         assert!(canonical.accepts(1));
     }
 
     #[test]
     fn capability_requirement_is_the_canonical_capability_type() {
-        let grouped: CapabilityRequirement =
-            CapabilityRequirement::new(QuantumCapability::Measurement);
+        let grouped: CapabilityRequirement = CapabilityRequirement::required(
+            CapabilityId::parse("zamani.quantum.measurement").expect("valid capability id"),
+        );
 
         let _: crate::quantum::ir::capability::CapabilityRequirement = grouped;
     }
@@ -730,10 +729,12 @@ mod tests {
 
     #[test]
     fn grouped_and_canonical_resource_modules_are_the_same_namespace_contract() {
-        let grouped = resource::ResourceRequirement::at_least(ResourceKind::LogicalQubits, 1);
+        let grouped = resource::ResourceRequirement::at_least(ResourceKind::logical_qubits(), 1);
 
-        let canonical =
-            super::super::resource::ResourceRequirement::at_least(ResourceKind::LogicalQubits, 1);
+        let canonical = crate::quantum::ir::resource::ResourceRequirement::at_least(
+            ResourceKind::logical_qubits(),
+            1,
+        );
 
         assert_eq!(grouped, canonical);
     }
@@ -741,7 +742,7 @@ mod tests {
     #[test]
     fn grouped_and_canonical_mapping_modules_are_the_same_namespace_contract() {
         let grouped = mapping::QubitMapping::new();
-        let canonical = super::super::mapping::QubitMapping::new();
+        let canonical = crate::quantum::ir::mapping::QubitMapping::new();
 
         assert_eq!(grouped, canonical);
     }
@@ -753,8 +754,8 @@ mod tests {
         //
         // This proves that the namespace itself does not require a
         // machine-sized contiguous representation.
-        let qubit = QubitId::new(u64::MAX);
+        let qubit = QubitId::new(usize::MAX);
 
-        assert_eq!(qubit.index(), u64::MAX);
+        assert_eq!(qubit.index(), usize::MAX);
     }
 }

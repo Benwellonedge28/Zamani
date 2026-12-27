@@ -455,9 +455,7 @@ impl ScheduleResource {
         match self {
             Self::LogicalQubit(id) => id.index() as u64,
             Self::PhysicalQubit(id) => id.index() as u64,
-            Self::Channel(id) => id,
-            Self::Frame(id) => id,
-            Self::Generic(id) => id,
+            Self::Channel(id) | Self::Frame(id) | Self::Generic(id) => id,
         }
     }
 
@@ -523,6 +521,10 @@ impl ScheduledOperation {
     ///
     /// Duplicate resources are rejected because a single scheduled operation
     /// should not represent the same semantic resource more than once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] in these cases: the same resource was supplied more than once to an operation.
     pub fn new(
         operation_id: OperationId,
         interval: TimeInterval,
@@ -549,6 +551,10 @@ impl ScheduledOperation {
     }
 
     /// Creates a zero-duration scheduled operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when the input violates this function's preconditions.
     pub fn at(operation_id: OperationId, point: TimePoint) -> ScheduleResult<Self> {
         let interval = TimeInterval::at(point);
 
@@ -581,7 +587,7 @@ impl ScheduledOperation {
 
     /// Returns the scheduled duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 
@@ -646,7 +652,7 @@ pub enum ScheduleEntry {
 impl ScheduleEntry {
     /// Returns the start time of the entry.
     #[must_use]
-    pub fn start(&self) -> TimePoint {
+    pub const fn start(&self) -> TimePoint {
         match self {
             Self::Operation(operation) => operation.start(),
             Self::Synchronization(point) => point.time(),
@@ -655,7 +661,7 @@ impl ScheduleEntry {
 
     /// Returns the end time of the entry.
     #[must_use]
-    pub fn end(&self) -> TimePoint {
+    pub const fn end(&self) -> TimePoint {
         match self {
             Self::Operation(operation) => operation.end(),
             Self::Synchronization(point) => point.time(),
@@ -675,7 +681,7 @@ impl ScheduleEntry {
 
     /// Returns the operation identity when the entry is an operation.
     #[must_use]
-    pub fn operation_id(&self) -> Option<OperationId> {
+    pub const fn operation_id(&self) -> Option<OperationId> {
         match self {
             Self::Operation(operation) => Some(operation.operation_id()),
             Self::Synchronization(_) => None,
@@ -758,7 +764,7 @@ pub struct Schedule {
 impl Schedule {
     /// Creates an empty schedule using the current IR version.
     #[must_use]
-    pub fn new(id: ScheduleId) -> Self {
+    pub const fn new(id: ScheduleId) -> Self {
         Self {
             id,
             ir_version: IrVersion::CURRENT,
@@ -772,7 +778,7 @@ impl Schedule {
 
     /// Creates an empty schedule for an explicitly supplied IR version.
     #[must_use]
-    pub fn with_version(id: ScheduleId, ir_version: IrVersion) -> Self {
+    pub const fn with_version(id: ScheduleId, ir_version: IrVersion) -> Self {
         Self {
             id,
             ir_version,
@@ -816,13 +822,13 @@ impl Schedule {
 
     /// Returns the number of entries.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether the schedule contains no entries.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -841,6 +847,10 @@ impl Schedule {
     /// Sets an explicit schedule span.
     ///
     /// The span must contain every existing entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] in these cases: an entry lies outside the declared schedule span.
     pub fn set_declared_span(&mut self, span: TimeInterval) -> ScheduleResult<()> {
         if let Some(first) = self.entries.first() {
             if span.start() > first.start() {
@@ -863,6 +873,22 @@ impl Schedule {
         self.declared_span = Some(span);
 
         Ok(())
+    }
+
+    /// Returns the number of scheduled operations, not counting
+    /// synchronization points.
+    #[must_use]
+    pub fn operation_count(&self) -> usize {
+        self.operation_index.len()
+    }
+
+    /// Iterates the scheduled operations in schedule order, skipping
+    /// synchronization points.
+    pub fn operations(&self) -> impl Iterator<Item = &ScheduledOperation> {
+        self.entries.iter().filter_map(|entry| match entry {
+            ScheduleEntry::Operation(operation) => Some(operation),
+            ScheduleEntry::Synchronization(_) => None,
+        })
     }
 
     /// Returns the effective schedule start.
@@ -909,11 +935,19 @@ impl Schedule {
     ///
     /// Use [`Schedule::insert_checked`] when resource conflicts must be
     /// rejected during insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, operation: ScheduledOperation) -> ScheduleResult<()> {
         self.insert_internal(operation, false)
     }
 
     /// Adds a scheduled operation and rejects overlapping resource use.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_checked(&mut self, operation: ScheduledOperation) -> ScheduleResult<()> {
         self.insert_internal(operation, true)
     }
@@ -954,6 +988,10 @@ impl Schedule {
     /// Adds a synchronization marker.
     ///
     /// Synchronization IDs must be unique within the schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] in these cases: A synchronization identity is already present; an entry lies outside the declared schedule span.
     pub fn insert_synchronization(&mut self, point: SynchronizationPoint) -> ScheduleResult<()> {
         if self.synchronization_index.contains_key(&point.id()) {
             return Err(ScheduleError::DuplicateSynchronization { id: point.id() });
@@ -1028,11 +1066,19 @@ impl Schedule {
     }
 
     /// Validates schedule structure without requiring a separate operation set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ScheduleResult<()> {
         self.validate_internal(None, false)
     }
 
     /// Validates schedule structure and rejects resource conflicts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when validation finds a violated invariant.
     pub fn validate_no_conflicts(&self) -> ScheduleResult<()> {
         self.validate_internal(None, true)
     }
@@ -1043,6 +1089,10 @@ impl Schedule {
     /// The operation set is represented by an iterator of canonical
     /// `OperationId` values, allowing callers to avoid materializing another
     /// operation representation here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when validation finds a violated invariant.
     pub fn validate_against_operations<I>(&self, operation_ids: I) -> ScheduleResult<()>
     where
         I: IntoIterator<Item = OperationId>,
@@ -1053,6 +1103,10 @@ impl Schedule {
     }
 
     /// Validates against a known operation set and rejects resource conflicts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when validation finds a violated invariant.
     pub fn validate_against_operations_no_conflicts<I>(
         &self,
         operation_ids: I,
@@ -1195,9 +1249,8 @@ impl Schedule {
 
     fn check_operation_conflicts(&self, operation: &ScheduledOperation) -> ScheduleResult<()> {
         for resource in operation.resources() {
-            let indexes = match self.resource_index.get(resource) {
-                Some(indexes) => indexes,
-                None => continue,
+            let Some(indexes) = self.resource_index.get(resource) else {
+                continue;
             };
 
             for index in indexes {
@@ -1226,6 +1279,10 @@ impl Schedule {
     /// This operation does not alter operation identities.
     ///
     /// Duplicate identities are not silently removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleError`] when the input violates this function's preconditions.
     pub fn canonicalize(&mut self) -> ScheduleResult<()> {
         self.entries.sort_by(compare_entries);
 
@@ -1248,11 +1305,11 @@ impl Schedule {
             )
         });
 
-        if self.entries.len() != original_len {
+        if self.entries.len() == original_len {
+            false
+        } else {
             self.rebuild_indexes();
             true
-        } else {
-            false
         }
     }
 

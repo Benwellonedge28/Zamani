@@ -738,7 +738,6 @@ pub mod annealing;
 pub mod bosonic;
 
 /// Canonical gate-oriented quantum circuit model.
-#[cfg(feature = "full")]
 pub mod circuit;
 
 /// Canonical continuous-variable quantum-computation model.
@@ -751,18 +750,15 @@ pub mod distributed;
 pub mod fermionic;
 
 /// Canonical Hamiltonian representation and evolution model.
-#[cfg(feature = "full")]
 pub mod hamiltonian;
 
 /// Canonical logical/fault-tolerant quantum model.
-#[cfg(feature = "full")]
 pub mod logical;
 
 /// Canonical measurement-based quantum-computation model.
 pub mod measurement_based;
 
 /// Canonical QUBO mathematical optimization model.
-#[cfg(feature = "full")]
 pub mod qubo;
 
 /// Canonical tensor-network computation model.

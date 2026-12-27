@@ -442,7 +442,11 @@ impl ExpressionValidationPolicy {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: A caller supplied an invalid validation policy.
+    pub const fn validate(self) -> ExpressionResult<()> {
         if let Some(limit) = self.max_depth {
             if limit == 0 {
                 return Err(ExpressionError::InvalidPolicy(
@@ -619,6 +623,10 @@ pub enum ExpressionError {
 }
 
 impl fmt::Display for ExpressionError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptySymbol => formatter.write_str("classical expression symbol cannot be empty"),
@@ -765,9 +773,9 @@ impl fmt::Display for ExpressionError {
                 )
             }
 
-            Self::InvalidPolicy(message) => formatter.write_str(message),
-
-            Self::InvalidStructure(message) => formatter.write_str(message),
+            Self::InvalidPolicy(message) | Self::InvalidStructure(message) => {
+                formatter.write_str(message)
+            }
         }
     }
 }
@@ -789,7 +797,11 @@ pub struct FiniteFloat {
 
 impl FiniteFloat {
     /// Creates a finite floating-point value.
-    pub fn new(value: f64) -> ExpressionResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: A floating-point literal is not finite.
+    pub const fn new(value: f64) -> ExpressionResult<Self> {
         if !value.is_finite() {
             return Err(ExpressionError::NonFiniteFloat);
         }
@@ -801,7 +813,7 @@ impl FiniteFloat {
 
     /// Returns the represented `f64`.
     #[must_use]
-    pub fn value(self) -> f64 {
+    pub const fn value(self) -> f64 {
         f64::from_bits(self.bits)
     }
 
@@ -850,7 +862,7 @@ pub struct BitVector {
 impl BitVector {
     /// Creates a bit vector from logical least-significant-bit-first bits.
     #[must_use]
-    pub fn new(bits: Vec<bool>) -> Self {
+    pub const fn new(bits: Vec<bool>) -> Self {
         Self { bits }
     }
 
@@ -883,13 +895,13 @@ impl BitVector {
 
     /// Returns the number of represented bits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether the vector is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -1211,7 +1223,7 @@ pub enum ExpressionLiteral {
 impl ExpressionLiteral {
     /// Returns the semantic expression type of this literal.
     #[must_use]
-    pub fn expression_type(&self) -> ExpressionType {
+    pub const fn expression_type(&self) -> ExpressionType {
         match self {
             Self::Bool(_) => ExpressionType::Bool,
             Self::SignedInteger(_) => ExpressionType::SignedInteger(None),
@@ -1222,6 +1234,10 @@ impl ExpressionLiteral {
     }
 
     /// Creates a finite floating-point literal.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when the input violates this function's preconditions.
     pub fn float(value: f64) -> ExpressionResult<Self> {
         Ok(Self::Float(FiniteFloat::new(value)?))
     }
@@ -1252,6 +1268,10 @@ pub struct NamedCall {
 
 impl NamedCall {
     /// Creates a named semantic call.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `validate_symbol_name` fails.
     pub fn new<S: Into<String>>(name: S, result_type: ExpressionType) -> ExpressionResult<Self> {
         let name = name.into();
 
@@ -1278,11 +1298,15 @@ impl NamedCall {
 
     /// Returns all arguments in deterministic key order.
     #[must_use]
-    pub fn arguments(&self) -> &BTreeMap<String, ClassicalExpression> {
+    pub const fn arguments(&self) -> &BTreeMap<String, ClassicalExpression> {
         &self.arguments
     }
 
     /// Inserts or replaces one named argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `validate_symbol_name` fails.
     pub fn with_argument<S: Into<String>>(
         mut self,
         name: S,
@@ -1298,6 +1322,10 @@ impl NamedCall {
     }
 
     /// Validates the call and all arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `validate_symbol_name` or `validate_with_policy` fails.
     pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         validate_symbol_name(&self.name, &policy)?;
 
@@ -1343,7 +1371,7 @@ pub enum ClassicalExpression {
         operator: UnaryOperator,
 
         /// Operand.
-        operand: Box<ClassicalExpression>,
+        operand: Box<Self>,
 
         /// Declared result type.
         result_type: ExpressionType,
@@ -1355,10 +1383,10 @@ pub enum ClassicalExpression {
         operator: BinaryOperator,
 
         /// Left operand.
-        left: Box<ClassicalExpression>,
+        left: Box<Self>,
 
         /// Right operand.
-        right: Box<ClassicalExpression>,
+        right: Box<Self>,
 
         /// Declared result type.
         result_type: ExpressionType,
@@ -1367,7 +1395,7 @@ pub enum ClassicalExpression {
     /// Explicit bit extraction.
     Bit {
         /// Source bit-vector/integer expression.
-        source: Box<ClassicalExpression>,
+        source: Box<Self>,
 
         /// Logical bit index.
         index: usize,
@@ -1376,7 +1404,7 @@ pub enum ClassicalExpression {
     /// Explicit half-open bit slice.
     Slice {
         /// Source bit-vector expression.
-        source: Box<ClassicalExpression>,
+        source: Box<Self>,
 
         /// Inclusive start.
         start: usize,
@@ -1394,13 +1422,13 @@ pub enum ClassicalExpression {
     /// ```
     Select {
         /// Boolean condition.
-        condition: Box<ClassicalExpression>,
+        condition: Box<Self>,
 
         /// Value when condition is true.
-        then_value: Box<ClassicalExpression>,
+        then_value: Box<Self>,
 
         /// Value when condition is false.
-        else_value: Box<ClassicalExpression>,
+        else_value: Box<Self>,
 
         /// Declared result type.
         result_type: ExpressionType,
@@ -1434,13 +1462,17 @@ impl ClassicalExpression {
     }
 
     /// Creates a finite floating-point literal.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `float` fails.
     pub fn float(value: f64) -> ExpressionResult<Self> {
         Ok(Self::Literal(ExpressionLiteral::float(value)?))
     }
 
     /// Creates a bit-vector literal.
     #[must_use]
-    pub fn bit_vector(bits: Vec<bool>) -> Self {
+    pub const fn bit_vector(bits: Vec<bool>) -> Self {
         Self::Literal(ExpressionLiteral::BitVector(BitVector::new(bits)))
     }
 
@@ -1463,6 +1495,10 @@ impl ClassicalExpression {
     }
 
     /// Creates a symbolic reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `validate_symbol_name` fails.
     pub fn symbol<S: Into<String>>(name: S) -> ExpressionResult<Self> {
         let name = name.into();
 
@@ -1474,6 +1510,10 @@ impl ClassicalExpression {
     /// Creates a symbolic reference without applying a default byte limit.
     ///
     /// Structural validation can still apply a caller-supplied policy later.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: A symbolic identifier is empty.
     pub fn symbol_unchecked_by_policy<S: Into<String>>(name: S) -> ExpressionResult<Self> {
         let name = name.into();
 
@@ -1560,6 +1600,10 @@ impl ClassicalExpression {
 
     /// Creates addition.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn add(left: Self, right: Self) -> Self {
         let result_type = promote_numeric_type(left.expression_type(), right.expression_type());
 
@@ -1775,7 +1819,6 @@ impl ClassicalExpression {
         let operator = match target {
             ExpressionType::Bool => UnaryOperator::ToBool,
             ExpressionType::SignedInteger(_) => UnaryOperator::ToSignedInteger,
-            ExpressionType::UnsignedInteger(_) => UnaryOperator::ToUnsignedInteger,
             ExpressionType::Float => UnaryOperator::ToFloat,
             _ => UnaryOperator::ToUnsignedInteger,
         };
@@ -1784,7 +1827,8 @@ impl ClassicalExpression {
     }
 
     /// Creates a named semantic call.
-    pub fn call(call: NamedCall) -> Self {
+    #[must_use]
+    pub const fn call(call: NamedCall) -> Self {
         Self::Call(call)
     }
 
@@ -1798,19 +1842,19 @@ impl ClassicalExpression {
         match self {
             Self::Literal(literal) => literal.expression_type(),
 
-            Self::ClassicalBit(_) => ExpressionType::Bool,
+            Self::ClassicalBit(_) | Self::Bit { .. } => ExpressionType::Bool,
 
-            Self::Value(_) => ExpressionType::Unknown,
+            Self::Value(_) | Self::Symbol(_) => ExpressionType::Unknown,
 
-            Self::Symbol(_) => ExpressionType::Unknown,
+            Self::Unary { result_type, .. }
+            | Self::Binary { result_type, .. }
+            | Self::Select { result_type, .. } => *result_type,
 
-            Self::Unary { result_type, .. } => *result_type,
-
-            Self::Binary { result_type, .. } => *result_type,
-
-            Self::Bit { .. } => ExpressionType::Bool,
-
-            Self::Slice { source, start, end } => {
+            Self::Slice {
+                source: _,
+                start,
+                end,
+            } => {
                 if end >= start {
                     let width = end - start;
 
@@ -1819,8 +1863,6 @@ impl ClassicalExpression {
                     ExpressionType::BitVector(Some(0))
                 }
             }
-
-            Self::Select { result_type, .. } => *result_type,
 
             Self::Call(call) => call.result_type(),
         }
@@ -1847,6 +1889,7 @@ impl ClassicalExpression {
     /// Counts all semantic expression nodes iteratively.
     ///
     /// Returns `None` only if the mathematical count cannot fit in `usize`.
+    #[must_use]
     pub fn node_count_checked(&self) -> Option<usize> {
         let mut count = 0usize;
         let mut stack = vec![self];
@@ -1915,9 +1958,8 @@ impl ClassicalExpression {
                 maximum = depth;
             }
 
-            let child_depth = match depth.checked_add(1) {
-                Some(value) => value,
-                None => return usize::MAX,
+            let Some(child_depth) = depth.checked_add(1) else {
+                return usize::MAX;
             };
 
             match expression {
@@ -1973,6 +2015,10 @@ impl ClassicalExpression {
     // =========================================================================
 
     /// Validates the expression using unrestricted structural policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ExpressionResult<()> {
         self.validate_with_policy(ExpressionValidationPolicy::default())
     }
@@ -1980,6 +2026,14 @@ impl ClassicalExpression {
     /// Validates using an explicit policy.
     ///
     /// Traversal is iterative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: expression node count exceeds the configured policy; expression depth exceeds the configured policy; A floating-point literal is not finite; A Boolean operation received a non-Boolean operand; two expression operands have incompatible semantic types; or when `validate`, `validate_bit_vector`, `validate_symbol_name` or `validate_unary` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate_with_policy(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         policy.validate()?;
 
@@ -1989,7 +2043,7 @@ impl ClassicalExpression {
         while let Some((expression, depth)) = stack.pop() {
             count = count
                 .checked_add(1)
-                .ok_or(ExpressionError::NodeCountExceeded {
+                .ok_or_else(|| ExpressionError::NodeCountExceeded {
                     count: usize::MAX,
                     maximum: policy.max_nodes.unwrap_or(usize::MAX),
                 })?;
@@ -2033,10 +2087,12 @@ impl ClassicalExpression {
                     validate_unary(*operator, operand.expression_type(), *result_type)?;
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     stack.push((operand, next_depth));
                 }
@@ -2055,10 +2111,12 @@ impl ClassicalExpression {
                     )?;
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     stack.push((left, next_depth));
                     stack.push((right, next_depth));
@@ -2068,10 +2126,12 @@ impl ClassicalExpression {
                     validate_bit_index(source.expression_type(), *index)?;
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     stack.push((source, next_depth));
                 }
@@ -2080,10 +2140,12 @@ impl ClassicalExpression {
                     validate_slice(source.expression_type(), *start, *end)?;
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     stack.push((source, next_depth));
                 }
@@ -2123,10 +2185,12 @@ impl ClassicalExpression {
                     }
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     stack.push((condition, next_depth));
                     stack.push((then_value, next_depth));
@@ -2137,10 +2201,12 @@ impl ClassicalExpression {
                     call.validate(policy)?;
 
                     let next_depth =
-                        depth.checked_add(1).ok_or(ExpressionError::DepthExceeded {
-                            depth: usize::MAX,
-                            maximum: policy.max_depth.unwrap_or(usize::MAX),
-                        })?;
+                        depth
+                            .checked_add(1)
+                            .ok_or_else(|| ExpressionError::DepthExceeded {
+                                depth: usize::MAX,
+                                maximum: policy.max_depth.unwrap_or(usize::MAX),
+                            })?;
 
                     for expression in call.arguments().values() {
                         stack.push((expression, next_depth));
@@ -2157,12 +2223,17 @@ impl ClassicalExpression {
     // =========================================================================
 
     /// Collects all symbolic names in deterministic lexical order.
+    #[must_use]
     pub fn collect_symbols(&self) -> Vec<String> {
         self.collect_symbols_with_policy(ExpressionValidationPolicy::default())
             .unwrap_or_default()
     }
 
     /// Collects symbols under an explicit collection policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: too many symbols were requested by a collection operation.
     pub fn collect_symbols_with_policy(
         &self,
         policy: ExpressionValidationPolicy,
@@ -2229,12 +2300,17 @@ impl ClassicalExpression {
     }
 
     /// Collects all classical-bit references in deterministic order.
+    #[must_use]
     pub fn collect_classical_bits(&self) -> Vec<ClassicalBitId> {
         self.collect_classical_bits_with_policy(ExpressionValidationPolicy::default())
             .unwrap_or_default()
     }
 
     /// Collects classical-bit references with an explicit collection policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: too many classical-bit references were requested by a collection operation.
     pub fn collect_classical_bits_with_policy(
         &self,
         policy: ExpressionValidationPolicy,
@@ -2301,12 +2377,17 @@ impl ClassicalExpression {
     }
 
     /// Collects all IR value references in deterministic numeric order.
+    #[must_use]
     pub fn collect_values(&self) -> Vec<ValueId> {
         self.collect_values_with_policy(ExpressionValidationPolicy::default())
             .unwrap_or_default()
     }
 
     /// Collects IR value references under an explicit collection policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: too many IR-value references were requested by a collection operation.
     pub fn collect_values_with_policy(
         &self,
         policy: ExpressionValidationPolicy,
@@ -2381,6 +2462,10 @@ impl ClassicalExpression {
     /// This evaluator is intentionally finite and side-effect free.
     ///
     /// It does not execute `NamedCall`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when the input violates this function's preconditions.
     pub fn evaluate<E>(&self, environment: &E) -> ExpressionResult<ExpressionValue>
     where
         E: ExpressionEnvironment,
@@ -2391,6 +2476,10 @@ impl ClassicalExpression {
     /// Evaluates using an explicit structural policy.
     ///
     /// The expression is validated before evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when `validate_with_policy` fails.
     pub fn evaluate_with_policy<E>(
         &self,
         environment: &E,
@@ -2419,8 +2508,12 @@ impl ClassicalExpression {
 
         while let Some(item) = stack.pop() {
             match item {
-                FormatItem::Text(text) => {
+                FormatItem::Static(text) => {
                     output.push_str(text);
+                }
+
+                FormatItem::Text(text) => {
+                    output.push_str(&text);
                 }
 
                 FormatItem::Expression(expression) => {
@@ -2479,6 +2572,10 @@ impl SimpleExpressionEnvironment {
     }
 
     /// Binds a symbol.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] in these cases: A symbolic identifier is empty.
     pub fn bind_symbol<S: Into<String>>(
         &mut self,
         name: S,
@@ -2553,7 +2650,7 @@ pub enum ExpressionValue {
 impl ExpressionValue {
     /// Returns the expression type represented by this value.
     #[must_use]
-    pub fn expression_type(&self) -> ExpressionType {
+    pub const fn expression_type(&self) -> ExpressionType {
         match self {
             Self::Bool(_) => ExpressionType::Bool,
             Self::SignedInteger(_) => ExpressionType::SignedInteger(None),
@@ -2566,7 +2663,7 @@ impl ExpressionValue {
 
     /// Returns a Boolean value.
     #[must_use]
-    pub fn as_bool(&self) -> Option<bool> {
+    pub const fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(*value),
             _ => None,
@@ -2575,7 +2672,7 @@ impl ExpressionValue {
 
     /// Returns a signed integer.
     #[must_use]
-    pub fn as_signed(&self) -> Option<i128> {
+    pub const fn as_signed(&self) -> Option<i128> {
         match self {
             Self::SignedInteger(value) => Some(*value),
             _ => None,
@@ -2584,7 +2681,7 @@ impl ExpressionValue {
 
     /// Returns an unsigned integer.
     #[must_use]
-    pub fn as_unsigned(&self) -> Option<u128> {
+    pub const fn as_unsigned(&self) -> Option<u128> {
         match self {
             Self::UnsignedInteger(value) => Some(*value),
             _ => None,
@@ -2593,7 +2690,7 @@ impl ExpressionValue {
 
     /// Returns a floating-point value.
     #[must_use]
-    pub fn as_float(&self) -> Option<f64> {
+    pub const fn as_float(&self) -> Option<f64> {
         match self {
             Self::Float(value) => Some(value.value()),
             _ => None,
@@ -2602,7 +2699,7 @@ impl ExpressionValue {
 
     /// Returns a bit vector.
     #[must_use]
-    pub fn as_bit_vector(&self) -> Option<&BitVector> {
+    pub const fn as_bit_vector(&self) -> Option<&BitVector> {
         match self {
             Self::BitVector(value) => Some(value),
             _ => None,
@@ -2646,7 +2743,10 @@ impl From<BitVector> for ExpressionValue {
 // Internal validation helpers
 // =============================================================================
 
-fn validate_symbol_name(name: &str, policy: &ExpressionValidationPolicy) -> ExpressionResult<()> {
+const fn validate_symbol_name(
+    name: &str,
+    policy: &ExpressionValidationPolicy,
+) -> ExpressionResult<()> {
     if policy.reject_empty_symbols && name.is_empty() {
         return Err(ExpressionError::EmptySymbol);
     }
@@ -2662,7 +2762,7 @@ fn validate_symbol_name(name: &str, policy: &ExpressionValidationPolicy) -> Expr
     Ok(())
 }
 
-fn validate_bit_vector(bits: &BitVector) -> ExpressionResult<()> {
+const fn validate_bit_vector(bits: &BitVector) -> ExpressionResult<()> {
     if bits.len() > isize::MAX as usize {
         return Err(ExpressionError::InvalidStructure(
             "bit-vector length exceeds host addressable object size",
@@ -2678,12 +2778,6 @@ fn validate_unary(
     result: ExpressionType,
 ) -> ExpressionResult<()> {
     match operator {
-        UnaryOperator::Negate => {
-            if !operand.is_numeric() && operand != ExpressionType::Unknown {
-                return Err(ExpressionError::ExpectedNumeric(operand));
-            }
-        }
-
         UnaryOperator::LogicalNot => {
             if !operand.is_boolean() && operand != ExpressionType::Unknown {
                 return Err(ExpressionError::ExpectedBoolean(operand));
@@ -2706,7 +2800,7 @@ fn validate_unary(
             }
         }
 
-        UnaryOperator::Absolute => {
+        UnaryOperator::Negate | UnaryOperator::Absolute => {
             if !operand.is_numeric() && operand != ExpressionType::Unknown {
                 return Err(ExpressionError::ExpectedNumeric(operand));
             }
@@ -2737,10 +2831,10 @@ fn validate_binary(
             if (!left.is_numeric() && left != ExpressionType::Unknown)
                 || (!right.is_numeric() && right != ExpressionType::Unknown)
             {
-                return Err(ExpressionError::ExpectedNumeric(if !left.is_numeric() {
-                    left
-                } else {
+                return Err(ExpressionError::ExpectedNumeric(if left.is_numeric() {
                     right
+                } else {
+                    left
                 }));
             }
         }
@@ -2820,7 +2914,7 @@ fn validate_binary(
     Ok(())
 }
 
-fn validate_bit_index(source: ExpressionType, index: usize) -> ExpressionResult<()> {
+const fn validate_bit_index(source: ExpressionType, index: usize) -> ExpressionResult<()> {
     match source {
         ExpressionType::BitVector(Some(width)) => {
             if index >= width {
@@ -2841,7 +2935,7 @@ fn validate_bit_index(source: ExpressionType, index: usize) -> ExpressionResult<
     Ok(())
 }
 
-fn validate_slice(source: ExpressionType, start: usize, end: usize) -> ExpressionResult<()> {
+const fn validate_slice(source: ExpressionType, start: usize, end: usize) -> ExpressionResult<()> {
     if end < start {
         return Err(ExpressionError::InvalidSlice {
             start,
@@ -2870,7 +2964,7 @@ fn validate_slice(source: ExpressionType, start: usize, end: usize) -> Expressio
     Ok(())
 }
 
-fn compatible_numeric_types(left: ExpressionType, right: ExpressionType) -> bool {
+const fn compatible_numeric_types(left: ExpressionType, right: ExpressionType) -> bool {
     left.is_numeric() && right.is_numeric()
 }
 
@@ -2904,7 +2998,7 @@ fn promote_bitwise_type(left: ExpressionType, right: ExpressionType) -> Expressi
     }
 }
 
-fn concatenate_type(left: ExpressionType, right: ExpressionType) -> ExpressionType {
+const fn concatenate_type(left: ExpressionType, right: ExpressionType) -> ExpressionType {
     match (left, right) {
         (ExpressionType::BitVector(Some(a)), ExpressionType::BitVector(Some(b))) => {
             match a.checked_add(b) {
@@ -2921,6 +3015,10 @@ fn concatenate_type(left: ExpressionType, right: ExpressionType) -> ExpressionTy
 // Evaluation implementation
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn evaluate_expression<E>(
     root: &ClassicalExpression,
     environment: &E,
@@ -3075,9 +3173,9 @@ where
                     "missing select condition",
                 ))?;
 
-                let condition = condition.as_bool().ok_or(ExpressionError::ExpectedBoolean(
-                    condition.expression_type(),
-                ))?;
+                let condition = condition
+                    .as_bool()
+                    .ok_or_else(|| ExpressionError::ExpectedBoolean(condition.expression_type()))?;
 
                 let selected = if condition { then_value } else { else_value };
 
@@ -3091,6 +3189,10 @@ where
     ))
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn literal_to_value(literal: &ExpressionLiteral) -> ExpressionResult<ExpressionValue> {
     match literal {
         ExpressionLiteral::Bool(value) => Ok(ExpressionValue::Bool(*value)),
@@ -3105,6 +3207,14 @@ fn literal_to_value(literal: &ExpressionLiteral) -> ExpressionResult<ExpressionV
     }
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
 fn evaluate_unary(
     operator: UnaryOperator,
     operand: ExpressionValue,
@@ -3138,7 +3248,7 @@ fn evaluate_unary(
         UnaryOperator::LogicalNot => {
             let value = operand
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(operand.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(operand.expression_type()))?;
 
             Ok(ExpressionValue::Bool(!value))
         }
@@ -3159,12 +3269,12 @@ fn evaluate_unary(
 
         UnaryOperator::PopCount => match operand {
             ExpressionValue::SignedInteger(value) => Ok(ExpressionValue::UnsignedInteger(
-                (value as u128).count_ones() as u128,
+                u128::from((value as u128).count_ones()),
             )),
 
-            ExpressionValue::UnsignedInteger(value) => {
-                Ok(ExpressionValue::UnsignedInteger(value.count_ones() as u128))
-            }
+            ExpressionValue::UnsignedInteger(value) => Ok(ExpressionValue::UnsignedInteger(
+                u128::from(value.count_ones()),
+            )),
 
             ExpressionValue::BitVector(bits) => {
                 let count = bits.iter().filter(|bit| **bit).count();
@@ -3236,11 +3346,11 @@ fn evaluate_binary(
         BinaryOperator::LogicalAnd => {
             let left = left
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
             Ok(ExpressionValue::Bool(left && right))
         }
@@ -3248,11 +3358,11 @@ fn evaluate_binary(
         BinaryOperator::LogicalOr => {
             let left = left
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
             Ok(ExpressionValue::Bool(left || right))
         }
@@ -3260,11 +3370,11 @@ fn evaluate_binary(
         BinaryOperator::LogicalXor => {
             let left = left
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(left.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(left.expression_type()))?;
 
             let right = right
                 .as_bool()
-                .ok_or(ExpressionError::ExpectedBoolean(right.expression_type()))?;
+                .ok_or_else(|| ExpressionError::ExpectedBoolean(right.expression_type()))?;
 
             Ok(ExpressionValue::Bool(left ^ right))
         }
@@ -3482,6 +3592,10 @@ fn arithmetic_remainder(
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn arithmetic_power(
     left: ExpressionValue,
     right: ExpressionValue,
@@ -3498,6 +3612,10 @@ fn arithmetic_power(
     Ok(ExpressionValue::Float(FiniteFloat::new(value)?))
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn compare_values(
     operator: BinaryOperator,
     left: ExpressionValue,
@@ -3569,12 +3687,10 @@ fn bitwise_binary(
                 });
             }
 
-            let result = a
+            let result: Vec<bool> = a
                 .iter()
                 .zip(b.iter())
-                .map(|(left, right)| {
-                    signed_operation(if *left { 1 } else { 0 }, if *right { 1 } else { 0 }) != 0
-                })
+                .map(|(left, right)| signed_operation(i128::from(*left), i128::from(*right)) != 0)
                 .collect();
 
             Ok(ExpressionValue::BitVector(BitVector::from_bits(result)))
@@ -3584,6 +3700,18 @@ fn bitwise_binary(
     }
 }
 
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn shift_binary(
     left: ExpressionValue,
     right: ExpressionValue,
@@ -3678,6 +3806,10 @@ fn concatenate_values(
     }
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
 fn extract_bit(source: ExpressionValue, index: usize) -> ExpressionResult<ExpressionValue> {
     match source {
         ExpressionValue::BitVector(bits) => {
@@ -3738,7 +3870,7 @@ fn extract_slice(
                 });
             }
 
-            let output = bits.iter().skip(start).take(end - start).copied().collect();
+            let output: Vec<bool> = bits.iter().skip(start).take(end - start).copied().collect();
 
             Ok(ExpressionValue::BitVector(BitVector::from_bits(output)))
         }
@@ -3747,6 +3879,10 @@ fn extract_slice(
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn value_to_bool(value: &ExpressionValue) -> ExpressionResult<bool> {
     match value {
         ExpressionValue::Bool(value) => Ok(*value),
@@ -3763,9 +3899,17 @@ fn value_to_bool(value: &ExpressionValue) -> ExpressionResult<bool> {
     }
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn value_to_signed(value: &ExpressionValue) -> ExpressionResult<i128> {
     match value {
-        ExpressionValue::Bool(value) => Ok(if *value { 1 } else { 0 }),
+        ExpressionValue::Bool(value) => Ok(i128::from(*value)),
 
         ExpressionValue::SignedInteger(value) => Ok(*value),
 
@@ -3803,9 +3947,21 @@ fn value_to_signed(value: &ExpressionValue) -> ExpressionResult<i128> {
     }
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn value_to_unsigned(value: &ExpressionValue) -> ExpressionResult<u128> {
     match value {
-        ExpressionValue::Bool(value) => Ok(if *value { 1 } else { 0 }),
+        ExpressionValue::Bool(value) => Ok(u128::from(*value)),
 
         ExpressionValue::SignedInteger(value) => {
             u128::try_from(*value).map_err(|_| ExpressionError::ArithmeticOverflow)
@@ -3843,6 +3999,10 @@ fn value_to_unsigned(value: &ExpressionValue) -> ExpressionResult<u128> {
     }
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn value_to_float(value: &ExpressionValue) -> ExpressionResult<f64> {
     let result = match value {
         ExpressionValue::Bool(value) => {
@@ -3875,6 +4035,10 @@ fn value_to_float(value: &ExpressionValue) -> ExpressionResult<f64> {
     Ok(result)
 }
 
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn coerce_value(
     value: ExpressionValue,
     target: ExpressionType,
@@ -3928,61 +4092,58 @@ fn coerce_value(
 
 enum FormatItem<'a> {
     Expression(&'a ClassicalExpression),
-    Text(&'static str),
+    Static(&'static str),
+    Text(String),
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<FormatItem<'a>>) {
     match expression {
-        ClassicalExpression::Literal(literal) => {
-            match literal {
-                ExpressionLiteral::Bool(value) => {
-                    stack.push(if *value {
-                        FormatItem::Text("true")
-                    } else {
-                        FormatItem::Text("false")
-                    });
-                }
-
-                ExpressionLiteral::SignedInteger(value) => {
-                    let text = value.to_string();
-
-                    // We need an owned string for arbitrary integers.
-                    // The fallback representation is emitted through a
-                    // dedicated leak-free helper below.
-                    stack.push(FormatItem::Text(format_integer_text(value)));
-                    let _ = text;
-                }
-
-                ExpressionLiteral::UnsignedInteger(value) => {
-                    stack.push(FormatItem::Text(format_unsigned_text(value)));
-                }
-
-                ExpressionLiteral::Float(value) => {
-                    stack.push(FormatItem::Text(format_float_text(value)));
-                }
-
-                ExpressionLiteral::BitVector(bits) => {
-                    let text = format_bit_vector_text(bits);
-
-                    stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
-                }
+        ClassicalExpression::Literal(literal) => match literal {
+            ExpressionLiteral::Bool(value) => {
+                stack.push(if *value {
+                    FormatItem::Static("true")
+                } else {
+                    FormatItem::Static("false")
+                });
             }
-        }
+
+            ExpressionLiteral::SignedInteger(value) => {
+                stack.push(FormatItem::Text(value.to_string()));
+            }
+
+            ExpressionLiteral::UnsignedInteger(value) => {
+                stack.push(FormatItem::Text(value.to_string()));
+            }
+
+            ExpressionLiteral::Float(value) => {
+                stack.push(FormatItem::Text(value.value().to_string()));
+            }
+
+            ExpressionLiteral::BitVector(bits) => {
+                let text = format_bit_vector_text(bits);
+
+                stack.push(FormatItem::Text(text));
+            }
+        },
 
         ClassicalExpression::ClassicalBit(bit) => {
             let text = format!("c{}", bit.index());
 
-            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
+            stack.push(FormatItem::Text(text));
         }
 
         ClassicalExpression::Value(value) => {
             let text = format!("{value}");
 
-            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
+            stack.push(FormatItem::Text(text));
         }
 
         ClassicalExpression::Symbol(name) => {
-            stack.push(FormatItem::Text(Box::leak(name.clone().into_boxed_str())));
+            stack.push(FormatItem::Text(name.clone()));
         }
 
         ClassicalExpression::Unary {
@@ -3990,11 +4151,11 @@ fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<Fo
         } => {
             let operator_text = operator.to_string();
 
-            stack.push(FormatItem::Text(")"));
+            stack.push(FormatItem::Static(")"));
             stack.push(FormatItem::Expression(operand));
-            stack.push(FormatItem::Text(" ("));
+            stack.push(FormatItem::Static(" ("));
 
-            stack.push(FormatItem::Text(Box::leak(operator_text.into_boxed_str())));
+            stack.push(FormatItem::Text(operator_text));
         }
 
         ClassicalExpression::Binary {
@@ -4005,34 +4166,26 @@ fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<Fo
         } => {
             let operator_text = operator.to_string();
 
-            stack.push(FormatItem::Text(")"));
+            stack.push(FormatItem::Static(")"));
             stack.push(FormatItem::Expression(right));
-            stack.push(FormatItem::Text(Box::leak(
-                format!(" {operator_text} ").into_boxed_str(),
-            )));
+            stack.push(FormatItem::Text(format!(" {operator_text} ")));
             stack.push(FormatItem::Expression(left));
-            stack.push(FormatItem::Text("("));
+            stack.push(FormatItem::Static("("));
         }
 
         ClassicalExpression::Bit { source, index } => {
-            stack.push(FormatItem::Text("]"));
-            stack.push(FormatItem::Text(Box::leak(
-                index.to_string().into_boxed_str(),
-            )));
-            stack.push(FormatItem::Text("["));
+            stack.push(FormatItem::Static("]"));
+            stack.push(FormatItem::Text(index.to_string()));
+            stack.push(FormatItem::Static("["));
             stack.push(FormatItem::Expression(source));
         }
 
         ClassicalExpression::Slice { source, start, end } => {
-            stack.push(FormatItem::Text("]"));
-            stack.push(FormatItem::Text(Box::leak(
-                end.to_string().into_boxed_str(),
-            )));
-            stack.push(FormatItem::Text(":"));
-            stack.push(FormatItem::Text(Box::leak(
-                start.to_string().into_boxed_str(),
-            )));
-            stack.push(FormatItem::Text("["));
+            stack.push(FormatItem::Static("]"));
+            stack.push(FormatItem::Text(end.to_string()));
+            stack.push(FormatItem::Static(":"));
+            stack.push(FormatItem::Text(start.to_string()));
+            stack.push(FormatItem::Static("["));
             stack.push(FormatItem::Expression(source));
         }
 
@@ -4042,13 +4195,13 @@ fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<Fo
             else_value,
             ..
         } => {
-            stack.push(FormatItem::Text(")"));
+            stack.push(FormatItem::Static(")"));
             stack.push(FormatItem::Expression(else_value));
-            stack.push(FormatItem::Text(" : "));
+            stack.push(FormatItem::Static(" : "));
             stack.push(FormatItem::Expression(then_value));
-            stack.push(FormatItem::Text(" ? "));
+            stack.push(FormatItem::Static(" ? "));
             stack.push(FormatItem::Expression(condition));
-            stack.push(FormatItem::Text("("));
+            stack.push(FormatItem::Static("("));
         }
 
         ClassicalExpression::Call(call) => {
@@ -4056,21 +4209,9 @@ fn push_format_items<'a>(expression: &'a ClassicalExpression, stack: &mut Vec<Fo
 
             let text = format_call_header(name, call.arguments());
 
-            stack.push(FormatItem::Text(Box::leak(text.into_boxed_str())));
+            stack.push(FormatItem::Text(text));
         }
     }
-}
-
-fn format_integer_text(value: &i128) -> &'static str {
-    Box::leak(value.to_string().into_boxed_str())
-}
-
-fn format_unsigned_text(value: &u128) -> &'static str {
-    Box::leak(value.to_string().into_boxed_str())
-}
-
-fn format_float_text(value: &FiniteFloat) -> &'static str {
-    Box::leak(value.value().to_string().into_boxed_str())
 }
 
 fn format_bit_vector_text(bits: &BitVector) -> String {

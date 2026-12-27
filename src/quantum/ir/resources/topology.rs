@@ -303,11 +303,12 @@ impl Connectivity {
 // =============================================================================
 
 /// Controls how graph traversal interprets topology directionality.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PathMode {
     /// Respect the native direction of directed couplings.
     ///
     /// Bidirectional couplings remain traversable in both directions.
+    #[default]
     Directed,
 
     /// Treat every physical coupling as an undirected physical adjacency.
@@ -316,12 +317,6 @@ pub enum PathMode {
     /// estimation. It MUST NOT be interpreted as proof that a reversed
     /// operation is natively executable.
     Undirected,
-}
-
-impl Default for PathMode {
-    fn default() -> Self {
-        Self::Directed
-    }
 }
 
 impl PathMode {
@@ -362,6 +357,10 @@ impl TopologyEdge {
     ///
     /// Endpoint order is canonicalized so that the same undirected coupling
     /// has exactly one representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A resource cannot be coupled to itself.
     pub fn bidirectional(
         source: PhysicalQubitId,
         target: PhysicalQubitId,
@@ -382,6 +381,10 @@ impl TopologyEdge {
     /// Creates a directed edge.
     ///
     /// Direction is preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A resource cannot be coupled to itself.
     pub fn directed(
         source: PhysicalQubitId,
         target: PhysicalQubitId,
@@ -708,7 +711,7 @@ impl Topology {
     /// constructing a target. `validate()` accepts it as a valid structural
     /// value because there is no invalid node or edge.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             nodes: BTreeSet::new(),
             edges: BTreeSet::new(),
@@ -721,6 +724,10 @@ impl Topology {
     /// Creates a topology containing one or more isolated physical resources.
     ///
     /// No couplings are added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `validate` fails.
     pub fn from_nodes<I>(nodes: I) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
@@ -739,6 +746,10 @@ impl Topology {
     /// Creates a topology from nodes and edges.
     ///
     /// All endpoints must already be present in `nodes`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `from_nodes`, `add_edge` or `validate` fails.
     pub fn from_parts<I, J>(nodes: I, edges: J) -> Result<Self, TopologyError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
@@ -761,6 +772,10 @@ impl Topology {
     /// not impose a machine-size limit.
     ///
     /// `start..end` follows normal Rust half-open range semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: the topology violates an internal invariant; or when `validate` fails.
     pub fn from_range(start: usize, end: usize) -> Result<Self, TopologyError> {
         if start > end {
             return Err(TopologyError::InvalidTopology {
@@ -872,6 +887,10 @@ impl Topology {
     /// A bidirectional edge cannot coexist with either directed representation
     /// for the same unordered physical pair because that would create
     /// ambiguous topology semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: A resource cannot be coupled to itself; the exact edge already exists; A bidirectional edge conflicts with an existing directed representation; or when `require_node` fails.
     pub fn add_edge(&mut self, edge: TopologyEdge) -> Result<(), TopologyError> {
         self.require_node(edge.source)?;
         self.require_node(edge.target)?;
@@ -978,7 +997,7 @@ impl Topology {
 
         self.undirected
             .get(&first)
-            .map_or(false, |adjacency| adjacency.contains(&second))
+            .is_some_and(|adjacency| adjacency.contains(&second))
     }
 
     /// Returns whether the native topology permits traversal from `source`
@@ -994,12 +1013,12 @@ impl Topology {
             PathMode::Directed => self
                 .outgoing
                 .get(&source)
-                .map_or(false, |adjacency| adjacency.contains(&target)),
+                .is_some_and(|adjacency| adjacency.contains(&target)),
 
             PathMode::Undirected => self
                 .undirected
                 .get(&source)
-                .map_or(false, |adjacency| adjacency.contains(&target)),
+                .is_some_and(|adjacency| adjacency.contains(&target)),
         }
     }
 
@@ -1008,6 +1027,10 @@ impl Topology {
     // =========================================================================
 
     /// Returns deterministic native outgoing neighbours.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn outgoing_neighbors(
         &self,
         source: PhysicalQubitId,
@@ -1022,6 +1045,10 @@ impl Topology {
     }
 
     /// Returns deterministic native incoming neighbours.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn incoming_neighbors(
         &self,
         target: PhysicalQubitId,
@@ -1036,6 +1063,10 @@ impl Topology {
     }
 
     /// Returns deterministic physical neighbours ignoring direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn neighbors(&self, node: PhysicalQubitId) -> Result<Vec<PhysicalQubitId>, TopologyError> {
         self.require_node(node)?;
 
@@ -1047,6 +1078,10 @@ impl Topology {
     }
 
     /// Returns the undirected degree of a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn degree(&self, node: PhysicalQubitId) -> Result<usize, TopologyError> {
         self.require_node(node)?;
 
@@ -1107,6 +1142,10 @@ impl Topology {
     }
 
     /// Returns the weakly connected component containing `start`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn component_containing(
         &self,
         start: PhysicalQubitId,
@@ -1140,6 +1179,7 @@ impl Topology {
     /// Returns deterministic weakly connected components.
     ///
     /// Components are ordered by their smallest physical-qubit identifier.
+    #[must_use]
     pub fn components(&self) -> Vec<Vec<PhysicalQubitId>> {
         let mut visited = BTreeSet::new();
         let mut components = Vec::new();
@@ -1188,6 +1228,10 @@ impl Topology {
     ///
     /// Calibration-dependent routing costs must be handled by the routing
     /// subsystem, not by this IR topology model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: no path exists under the selected path semantics; or when `require_node` fails.
     pub fn shortest_path(
         &self,
         source: PhysicalQubitId,
@@ -1241,6 +1285,10 @@ impl Topology {
     }
 
     /// Returns the number of edges in the deterministic shortest path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `shortest_path` fails.
     pub fn distance(
         &self,
         source: PhysicalQubitId,
@@ -1253,6 +1301,10 @@ impl Topology {
     }
 
     /// Returns whether a path exists under the requested traversal semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `require_node` fails.
     pub fn has_path(
         &self,
         source: PhysicalQubitId,
@@ -1308,6 +1360,10 @@ impl Topology {
     /// here. Use `diameter()` or `average_shortest_path()` explicitly when
     /// required.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn statistics(&self) -> TopologyStatistics {
         let resource_count = self.nodes.len();
         let edge_count = self.edges.len();
@@ -1323,11 +1379,7 @@ impl Topology {
         let connected_resource_count = self
             .nodes
             .iter()
-            .filter(|node| {
-                self.undirected
-                    .get(node)
-                    .map_or(false, |set| !set.is_empty())
-            })
+            .filter(|node| self.undirected.get(node).is_some_and(|set| !set.is_empty()))
             .count();
 
         let connected_components = self.connected_components();
@@ -1360,8 +1412,7 @@ impl Topology {
 
         let possible_pairs = resource_count
             .checked_mul(resource_count.saturating_sub(1))
-            .map(|value| value / 2)
-            .unwrap_or(usize::MAX);
+            .map_or(usize::MAX, |value| value / 2);
 
         let unique_undirected_pairs = self
             .edges
@@ -1399,6 +1450,10 @@ impl Topology {
     ///
     /// This operation is deliberately explicit so merely constructing a large
     /// topology does not accidentally trigger an all-pairs traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] when `bfs_distances` fails.
     pub fn diameter(&self) -> Result<Option<usize>, TopologyError> {
         if self.nodes.len() <= 1 {
             return Ok(Some(0));
@@ -1428,6 +1483,14 @@ impl Topology {
     /// pair is reachable.
     ///
     /// Complexity is O(N * (N + E)).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: numeric calculation cannot be represented safely; or when `bfs_distances` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_shortest_path(&self) -> Result<Option<f64>, TopologyError> {
         if self.nodes.len() < 2 {
             return Ok(None);
@@ -1473,6 +1536,10 @@ impl Topology {
     /// This method is intentionally public so deserialization, provider
     /// discovery and compatibility layers can validate reconstructed topology
     /// values before accepting them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TopologyError`] in these cases: the topology violates an internal invariant; A resource cannot be coupled to itself; the requested physical resource is not present; A bidirectional edge conflicts with an existing directed representation; or when `index_edge_into` fails.
     pub fn validate(&self) -> Result<(), TopologyError> {
         if self.nodes.len() != self.outgoing.len()
             || self.nodes.len() != self.incoming.len()
@@ -1636,11 +1703,11 @@ impl Topology {
     pub fn semantic_fingerprint(&self) -> u64 {
         // FNV-1a is used only as a deterministic local fingerprint. Security
         // and collision resistance belong to the canonical hashing subsystem.
-        let mut hash = 0xcbf29ce484222325u64;
+        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
         for byte in self.canonical_bytes() {
             hash ^= u64::from(byte);
-            hash = hash.wrapping_mul(0x100000001b3);
+            hash = hash.wrapping_mul(0x0100_0000_01b3);
         }
 
         hash
@@ -1830,9 +1897,9 @@ fn index_edge_into(
         }
     }
 
-    let mut link = |map: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
-                    from: PhysicalQubitId,
-                    to: PhysicalQubitId| {
+    let link = |map: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
+                from: PhysicalQubitId,
+                to: PhysicalQubitId| {
         if let Some(set) = map.get_mut(&from) {
             set.insert(to);
         }

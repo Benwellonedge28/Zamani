@@ -225,7 +225,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::fmt::{self, Write};
+use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
@@ -520,11 +520,19 @@ pub struct DebugField {
 
 impl DebugField {
     /// Creates an ordinary debug field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>, value: impl Into<String>) -> Result<Self, DebugError> {
         Self::with_kind(name, DebugFieldKind::Normal, value)
     }
 
     /// Creates a field with an explicit sensitivity classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] in these cases: A required debug name is empty.
     pub fn with_kind(
         name: impl Into<String>,
         kind: DebugFieldKind,
@@ -542,6 +550,10 @@ impl DebugField {
     }
 
     /// Creates a redacted sensitive field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     pub fn sensitive(
         name: impl Into<String>,
         value: impl Into<String>,
@@ -553,6 +565,10 @@ impl DebugField {
     ///
     /// The original value is immediately replaced with the stable redaction
     /// marker. This means a later renderer cannot accidentally recover it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     pub fn secret(name: impl Into<String>) -> Result<Self, DebugError> {
         Self::with_kind(name, DebugFieldKind::Secret, REDACTED_MARKER)
     }
@@ -600,11 +616,15 @@ impl DebugField {
 pub struct DebugNode {
     name: String,
     fields: Vec<DebugField>,
-    children: Vec<DebugNode>,
+    children: Vec<Self>,
 }
 
 impl DebugNode {
     /// Creates a named debug node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] in these cases: A required debug name is empty.
     pub fn new(name: impl Into<String>) -> Result<Self, DebugError> {
         let name = name.into();
 
@@ -633,11 +653,15 @@ impl DebugNode {
 
     /// Returns child nodes.
     #[must_use]
-    pub fn children(&self) -> &[DebugNode] {
+    pub fn children(&self) -> &[Self] {
         &self.children
     }
 
     /// Adds an ordinary field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     pub fn field(
         mut self,
         name: impl Into<String>,
@@ -648,6 +672,10 @@ impl DebugNode {
     }
 
     /// Adds a classified field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `with_kind` fails.
     pub fn classified_field(
         mut self,
         name: impl Into<String>,
@@ -659,12 +687,32 @@ impl DebugNode {
     }
 
     /// Adds a child node.
-    pub fn child(mut self, child: DebugNode) -> Self {
+    #[must_use]
+    pub fn child(mut self, child: Self) -> Self {
         self.children.push(child);
         self
     }
 
+    /// Appends a classified field in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `with_kind` fails.
+    pub fn push_classified_field(
+        &mut self,
+        name: impl Into<String>,
+        kind: DebugFieldKind,
+        value: impl Into<String>,
+    ) -> Result<(), DebugError> {
+        self.fields.push(DebugField::with_kind(name, kind, value)?);
+        Ok(())
+    }
+
     /// Appends an ordinary field in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when capacity is exhausted or the item is rejected.
     pub fn push_field(
         &mut self,
         name: impl Into<String>,
@@ -675,13 +723,13 @@ impl DebugNode {
     }
 
     /// Appends a child node in-place.
-    pub fn push_child(&mut self, child: DebugNode) {
+    pub fn push_child(&mut self, child: Self) {
         self.children.push(child);
     }
 
     /// Returns whether this node has no fields and no children.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty() && self.children.is_empty()
     }
 }
@@ -707,6 +755,10 @@ impl DebugNode {
 /// contract.
 pub trait DebugRenderable {
     /// Builds the semantic debug representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     fn debug_node(&self) -> Result<DebugNode, DebugError>;
 }
 
@@ -732,7 +784,7 @@ pub struct DebugReport {
 impl DebugReport {
     /// Creates a report.
     #[must_use]
-    fn new(
+    const fn new(
         text: String,
         truncated: bool,
         rendered_fields: usize,
@@ -815,6 +867,10 @@ impl DebugRenderer {
     ///
     /// If the configured output budget is reached, rendering stops and the
     /// returned report is explicitly marked as truncated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `render_node` fails.
     pub fn render(&self, node: &DebugNode) -> Result<DebugReport, DebugError> {
         let mut output = String::new();
 
@@ -835,6 +891,10 @@ impl DebugRenderer {
     }
 
     /// Renders any [`DebugRenderable`] object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `debug_node` fails.
     pub fn render_value<T>(&self, value: &T) -> Result<DebugReport, DebugError>
     where
         T: DebugRenderable,
@@ -1066,6 +1126,10 @@ struct RenderState {
 // =============================================================================
 
 /// Builds and renders a debug representation using the default configuration.
+///
+/// # Errors
+///
+/// Returns a [`DebugError`] when the input violates this function's preconditions.
 pub fn render<T>(value: &T) -> Result<DebugReport, DebugError>
 where
     T: DebugRenderable,
@@ -1074,6 +1138,10 @@ where
 }
 
 /// Builds and renders a debug representation using an explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`DebugError`] when the input violates this function's preconditions.
 pub fn render_with_config<T>(value: &T, config: DebugConfig) -> Result<DebugReport, DebugError>
 where
     T: DebugRenderable,
@@ -1104,6 +1172,10 @@ pub fn format_physical_qubit(qubit: PhysicalQubitId) -> String {
 
 /// Formats an optional logical qubit.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn format_optional_qubit(qubit: Option<QubitId>) -> String {
     match qubit {
         Some(value) => format_qubit(value),
@@ -1113,6 +1185,10 @@ pub fn format_optional_qubit(qubit: Option<QubitId>) -> String {
 
 /// Formats an optional physical qubit.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn format_optional_physical_qubit(qubit: Option<PhysicalQubitId>) -> String {
     match qubit {
         Some(value) => format_physical_qubit(value),
@@ -1211,6 +1287,10 @@ pub struct DebugNodeBuilder {
 
 impl DebugNodeBuilder {
     /// Starts a new builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, DebugError> {
         Ok(Self {
             node: DebugNode::new(name)?,
@@ -1218,6 +1298,10 @@ impl DebugNodeBuilder {
     }
 
     /// Adds a normal field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_field` fails.
     pub fn field(
         mut self,
         name: impl Into<String>,
@@ -1229,26 +1313,35 @@ impl DebugNodeBuilder {
     }
 
     /// Adds a sensitive field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_classified_field` fails.
     pub fn sensitive(
         mut self,
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, DebugError> {
         self.node
-            .classified_field(name, DebugFieldKind::Sensitive, value)?;
+            .push_classified_field(name, DebugFieldKind::Sensitive, value)?;
 
         Ok(self)
     }
 
     /// Adds a secret field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_classified_field` fails.
     pub fn secret(mut self, name: impl Into<String>) -> Result<Self, DebugError> {
         self.node
-            .classified_field(name, DebugFieldKind::Secret, REDACTED_MARKER)?;
+            .push_classified_field(name, DebugFieldKind::Secret, REDACTED_MARKER)?;
 
         Ok(self)
     }
 
     /// Adds a child.
+    #[must_use]
     pub fn child(mut self, child: DebugNode) -> Self {
         self.node.push_child(child);
         self
@@ -1301,6 +1394,10 @@ impl<T> Pipe for T {}
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1598,6 +1695,10 @@ mod tests {
 
 /// Returns the largest valid UTF-8 prefix whose byte length does not exceed
 /// `maximum`.
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 fn utf8_prefix(value: &str, maximum: usize) -> &str {
     if value.len() <= maximum {
         return value;

@@ -231,9 +231,10 @@ impl fmt::Display for ResourceRequirementId {
 // =============================================================================
 
 /// Semantic relationship between a requirement and the available capacity.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RequirementMode {
     /// The resource must exist and satisfy the specified range.
+    #[default]
     Required,
 
     /// The resource is useful but not mandatory for the semantic program.
@@ -245,12 +246,6 @@ pub enum RequirementMode {
     /// The resource is required only when the corresponding semantic feature
     /// is selected during lowering.
     Conditional,
-}
-
-impl Default for RequirementMode {
-    fn default() -> Self {
-        Self::Required
-    }
 }
 
 impl RequirementMode {
@@ -297,9 +292,10 @@ impl fmt::Display for RequirementMode {
 ///
 /// This identifies why the requirement exists without coupling the IR to a
 /// particular compiler pass implementation.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RequirementOrigin {
     /// Declared explicitly by the Zamani program.
+    #[default]
     Program,
 
     /// Implied by a semantic operation.
@@ -330,14 +326,12 @@ pub enum RequirementOrigin {
     Custom(String),
 }
 
-impl Default for RequirementOrigin {
-    fn default() -> Self {
-        Self::Program
-    }
-}
-
 impl RequirementOrigin {
     /// Creates a custom origin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: requirement origin is empty.
     pub fn custom(value: impl Into<String>) -> Result<Self, RequirementError> {
         let value = value.into();
 
@@ -383,7 +377,7 @@ pub struct ResourceRequirement {
 impl ResourceRequirement {
     /// Creates a required exact global resource requirement.
     #[must_use]
-    pub fn exact(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
+    pub const fn exact(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
         Self {
             id,
             kind,
@@ -397,7 +391,7 @@ impl ResourceRequirement {
 
     /// Creates a required minimum global resource requirement.
     #[must_use]
-    pub fn at_least(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
+    pub const fn at_least(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
         Self {
             id,
             kind,
@@ -410,6 +404,10 @@ impl ResourceRequirement {
     }
 
     /// Creates a finite bounded global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `between` fails.
     pub fn between(
         id: ResourceRequirementId,
         kind: ResourceKind,
@@ -429,7 +427,11 @@ impl ResourceRequirement {
 
     /// Creates a requirement from an existing resource range.
     #[must_use]
-    pub fn from_range(id: ResourceRequirementId, kind: ResourceKind, range: ResourceRange) -> Self {
+    pub const fn from_range(
+        id: ResourceRequirementId,
+        kind: ResourceKind,
+        range: ResourceRange,
+    ) -> Self {
         Self {
             id,
             kind,
@@ -449,7 +451,7 @@ impl ResourceRequirement {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -461,7 +463,7 @@ impl ResourceRequirement {
 
     /// Returns the semantic scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -473,7 +475,7 @@ impl ResourceRequirement {
 
     /// Returns the requirement origin.
     #[must_use]
-    pub fn origin(&self) -> &RequirementOrigin {
+    pub const fn origin(&self) -> &RequirementOrigin {
         &self.origin
     }
 
@@ -552,7 +554,7 @@ impl ResourceRequirement {
 
     /// Checks a finite capacity against this requirement.
     #[must_use]
-    pub fn accepts(&self, capacity: u64) -> bool {
+    pub const fn accepts(&self, capacity: u64) -> bool {
         self.range.accepts(capacity)
     }
 
@@ -576,6 +578,10 @@ impl ResourceRequirement {
     }
 
     /// Validates the local semantic invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: requirement label is empty; requirement origin is empty; requirement scope is empty.
     pub fn validate(&self) -> Result<(), RequirementError> {
         if let Some(label) = self.label() {
             if label.trim().is_empty() {
@@ -698,7 +704,7 @@ impl ResourceRequirements {
     ///
     /// The supplied order is preserved.
     #[must_use]
-    pub fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
+    pub const fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
         Self { requirements }
     }
 
@@ -706,6 +712,10 @@ impl ResourceRequirements {
     ///
     /// Duplicate requirement IDs are rejected because IDs are stable semantic
     /// identities within this collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: two requirements use the same stable identity; or when `validate` fails.
     pub fn add(&mut self, requirement: ResourceRequirement) -> Result<(), RequirementError> {
         requirement.validate()?;
 
@@ -718,6 +728,10 @@ impl ResourceRequirements {
     }
 
     /// Adds an exact required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when the input violates this function's preconditions.
     pub fn require_exact(
         &mut self,
         id: ResourceRequirementId,
@@ -728,6 +742,10 @@ impl ResourceRequirements {
     }
 
     /// Adds a minimum required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when the input violates this function's preconditions.
     pub fn require_at_least(
         &mut self,
         id: ResourceRequirementId,
@@ -738,6 +756,10 @@ impl ResourceRequirements {
     }
 
     /// Adds a bounded required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `between` fails.
     pub fn require_between(
         &mut self,
         id: ResourceRequirementId,
@@ -749,6 +771,10 @@ impl ResourceRequirements {
     }
 
     /// Adds an arbitrary requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, requirement: ResourceRequirement) -> Result<(), RequirementError> {
         self.add(requirement)
     }
@@ -761,13 +787,13 @@ impl ResourceRequirements {
 
     /// Returns the number of requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
@@ -791,18 +817,21 @@ impl ResourceRequirements {
     }
 
     /// Returns requirements for one resource kind.
-    pub fn for_kind(&self, kind: &ResourceKind) -> impl Iterator<Item = &ResourceRequirement> + '_ {
+    pub fn for_kind<'s>(
+        &'s self,
+        kind: &'s ResourceKind,
+    ) -> impl Iterator<Item = &'s ResourceRequirement> + 's {
         self.requirements
             .iter()
             .filter(move |requirement| requirement.kind() == kind)
     }
 
     /// Returns requirements for one kind and scope.
-    pub fn for_kind_and_scope(
-        &self,
-        kind: &ResourceKind,
-        scope: &ResourceScope,
-    ) -> impl Iterator<Item = &ResourceRequirement> + '_ {
+    pub fn for_kind_and_scope<'s>(
+        &'s self,
+        kind: &'s ResourceKind,
+        scope: &'s ResourceScope,
+    ) -> impl Iterator<Item = &'s ResourceRequirement> + 's {
         self.requirements
             .iter()
             .filter(move |requirement| requirement.kind() == kind && requirement.scope() == scope)
@@ -833,6 +862,10 @@ impl ResourceRequirements {
     ///
     /// Requirement identities remain independent and are checked for
     /// collisions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: two requirements use the same stable identity; requirement collection allocation failed; or when `try_reserve` fails.
     pub fn merge(&mut self, other: &Self) -> Result<(), RequirementError> {
         for requirement in &other.requirements {
             if self.contains_id(requirement.id()) {
@@ -855,6 +888,10 @@ impl ResourceRequirements {
     ///
     /// Optional and inactive conditional requirements do not increase the hard
     /// minimum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: underlying resource-model error.
     pub fn minimum_required(
         &self,
         kind: &ResourceKind,
@@ -879,6 +916,7 @@ impl ResourceRequirements {
     ///
     /// The caller supplies capacities explicitly; this function performs no
     /// hardware discovery.
+    #[must_use]
     pub fn evaluate(&self, capacities: &[ResourceCapacity]) -> Vec<RequirementEvaluation> {
         self.requirements
             .iter()
@@ -887,6 +925,10 @@ impl ResourceRequirements {
     }
 
     /// Validates every requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), RequirementError> {
         for requirement in &self.requirements {
             requirement.validate()?;
@@ -970,7 +1012,7 @@ impl RequirementEvaluation {
 
     /// Returns the evaluation result.
     #[must_use]
-    pub fn result(&self) -> &RequirementSatisfaction {
+    pub const fn result(&self) -> &RequirementSatisfaction {
         &self.result
     }
 

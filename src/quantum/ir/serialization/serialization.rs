@@ -204,6 +204,10 @@ pub const FORMAT_VERSION: u16 = 1;
 pub const HEADER_LEN: usize = 24;
 
 /// Number of bytes occupied by the payload checksum.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const CHECKSUM_LEN: usize = 4;
 
 // =============================================================================
@@ -244,6 +248,7 @@ pub struct DecodeLimits {
 
 impl DecodeLimits {
     /// Creates an explicit decode policy.
+    #[must_use]
     pub const fn new(
         max_document_bytes: u64,
         max_payload_bytes: u64,
@@ -263,6 +268,7 @@ impl DecodeLimits {
     /// Returns a conservative general-purpose policy.
     ///
     /// These are security defaults, not Zamani architectural limits.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             max_document_bytes: 256 * 1024 * 1024,
@@ -281,6 +287,7 @@ impl DecodeLimits {
     ///
     /// This should only be used when the surrounding application already
     /// supplies an appropriate resource boundary.
+    #[must_use]
     pub const fn unbounded() -> Self {
         Self {
             max_document_bytes: u64::MAX,
@@ -292,7 +299,11 @@ impl DecodeLimits {
     }
 
     /// Validates this policy before it is used.
-    pub fn validate(self) -> Result<(), SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: the supplied decode policy is invalid.
+    pub const fn validate(self) -> Result<(), SerializationError> {
         if self.max_document_bytes == 0 {
             return Err(SerializationError::InvalidDecodeLimits {
                 field: "max_document_bytes",
@@ -483,6 +494,10 @@ pub enum SerializationError {
 }
 
 impl fmt::Display for SerializationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDecodeLimits { field } => {
@@ -632,6 +647,10 @@ pub type SerializationResult<T> = Result<T, SerializationError>;
 /// The trait deliberately contains no knowledge of hardware or execution.
 pub trait IrEncode {
     /// Encodes this semantic object into the canonical payload encoder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when encoding fails.
     fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()>;
 }
 
@@ -644,6 +663,10 @@ pub trait IrEncode {
 /// This guarantees common bounds, length, UTF-8 and nesting checks.
 pub trait IrDecode: Sized {
     /// Decodes one semantic object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when the input cannot be decoded.
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self>;
 }
 
@@ -652,6 +675,10 @@ pub trait IrDecode: Sized {
 // =============================================================================
 
 /// Serializes an IR object using the current IR semantic version.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize<T: IrEncode>(value: &T) -> SerializationResult<Vec<u8>> {
     serialize_with_version(value, IrVersion::CURRENT)
 }
@@ -659,6 +686,10 @@ pub fn serialize<T: IrEncode>(value: &T) -> SerializationResult<Vec<u8>> {
 /// Serializes an IR object using an explicitly supplied semantic IR version.
 ///
 /// The caller must use a version appropriate for the object being encoded.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: unsupported semantic IR version; integer conversion overflow; A checked arithmetic operation overflowed; or when `encode` fails.
 pub fn serialize_with_version<T: IrEncode>(
     value: &T,
     ir_version: IrVersion,
@@ -715,11 +746,19 @@ pub fn serialize_with_version<T: IrEncode>(
 }
 
 /// Deserializes an IR object using the default decode policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
 pub fn deserialize<T: IrDecode>(bytes: &[u8]) -> SerializationResult<T> {
     deserialize_with_limits(bytes, DecodeLimits::default())
 }
 
 /// Deserializes an IR object using an explicit decode policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: integer conversion overflow; complete document is too large; the input ended before a required number of bytes was available; incorrect magic bytes; unsupported envelope format version; or when `validate`, `read_fixed`, `read_u16` or `read_u64` fails.
 pub fn deserialize_with_limits<T: IrDecode>(
     bytes: &[u8],
     limits: DecodeLimits,
@@ -845,13 +884,15 @@ pub struct Encoder {
 
 impl Encoder {
     /// Creates an empty payload encoder.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self { bytes: Vec::new() }
     }
 
     /// Creates an encoder with a caller-supplied capacity.
     ///
     /// Capacity is an allocation hint only.
+    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             bytes: Vec::with_capacity(capacity),
@@ -859,23 +900,26 @@ impl Encoder {
     }
 
     /// Returns the encoded payload without copying it.
+    #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.bytes
     }
 
     /// Returns the current encoded length.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the payload is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
     /// Encodes a boolean using exactly one canonical byte.
     pub fn write_bool(&mut self, value: bool) {
-        self.bytes.push(if value { 1 } else { 0 });
+        self.bytes.push(u8::from(value));
     }
 
     /// Encodes an unsigned 8-bit integer.
@@ -899,6 +943,10 @@ impl Encoder {
     }
 
     /// Encodes a signed 8-bit integer.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i8(&mut self, value: i8) {
         self.bytes.push(value as u8);
     }
@@ -932,6 +980,10 @@ impl Encoder {
     }
 
     /// Encodes a byte slice with a u64 length prefix.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow.
     pub fn write_bytes(&mut self, value: &[u8]) -> SerializationResult<()> {
         let length =
             u64::try_from(value.len()).map_err(|_| SerializationError::LengthOverflow {
@@ -946,11 +998,19 @@ impl Encoder {
     }
 
     /// Encodes a UTF-8 string with a u64 byte length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_str(&mut self, value: &str) -> SerializationResult<()> {
         self.write_bytes(value.as_bytes())
     }
 
     /// Encodes an optional value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_option<T: IrEncode>(&mut self, value: Option<&T>) -> SerializationResult<()> {
         match value {
             None => {
@@ -968,6 +1028,10 @@ impl Encoder {
     /// Encodes a sequence with a u64 element count.
     ///
     /// The sequence order is preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow; or when `encode` fails.
     pub fn write_sequence<T, I>(&mut self, values: I) -> SerializationResult<()>
     where
         T: IrEncode,
@@ -991,6 +1055,10 @@ impl Encoder {
     }
 
     /// Encodes a sequence from references without requiring ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when writing fails.
     pub fn write_sequence_ref<T, I>(&mut self, values: I) -> SerializationResult<()>
     where
         T: IrEncode,
@@ -1024,7 +1092,8 @@ pub struct Decoder<'a> {
 
 impl<'a> Decoder<'a> {
     /// Creates a decoder over a complete payload.
-    pub fn new(bytes: &'a [u8], limits: DecodeLimits) -> Self {
+    #[must_use]
+    pub const fn new(bytes: &'a [u8], limits: DecodeLimits) -> Self {
         Self {
             bytes,
             position: 0,
@@ -1034,22 +1103,29 @@ impl<'a> Decoder<'a> {
     }
 
     /// Returns the remaining number of bytes.
-    pub fn remaining(&self) -> usize {
+    #[must_use]
+    pub const fn remaining(&self) -> usize {
         self.bytes.len().saturating_sub(self.position)
     }
 
     /// Returns the current byte position.
-    pub fn position(&self) -> usize {
+    #[must_use]
+    pub const fn position(&self) -> usize {
         self.position
     }
 
     /// Returns the active decode limits.
+    #[must_use]
     pub const fn limits(&self) -> DecodeLimits {
         self.limits
     }
 
     /// Ensures the decoder consumed its complete input.
-    pub fn finish(&self) -> SerializationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: the serialized document contains bytes after the expected document.
+    pub const fn finish(&self) -> SerializationResult<()> {
         if self.position != self.bytes.len() {
             return Err(SerializationError::TrailingBytes {
                 count: self.bytes.len() - self.position,
@@ -1060,12 +1136,20 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads one byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_exact` fails.
     pub fn read_u8(&mut self) -> SerializationResult<u8> {
         let bytes = self.read_exact(1)?;
         Ok(bytes[0])
     }
 
     /// Reads a canonical boolean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: A wire value is not a valid boolean representation; or when `read_u8` fails.
     pub fn read_bool(&mut self) -> SerializationResult<bool> {
         match self.read_u8()? {
             0 => Ok(false),
@@ -1075,51 +1159,95 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a little-endian u16.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_u16(&mut self) -> SerializationResult<u16> {
         Ok(u16::from_le_bytes(self.read_fixed::<2>()?))
     }
 
     /// Reads a little-endian u32.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_u32(&mut self) -> SerializationResult<u32> {
         Ok(u32::from_le_bytes(self.read_fixed::<4>()?))
     }
 
     /// Reads a little-endian u64.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_u64(&mut self) -> SerializationResult<u64> {
         Ok(u64::from_le_bytes(self.read_fixed::<8>()?))
     }
 
     /// Reads a little-endian i8.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_u8` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i8(&mut self) -> SerializationResult<i8> {
         Ok(self.read_u8()? as i8)
     }
 
     /// Reads a little-endian i16.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_i16(&mut self) -> SerializationResult<i16> {
         Ok(i16::from_le_bytes(self.read_fixed::<2>()?))
     }
 
     /// Reads a little-endian i32.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_i32(&mut self) -> SerializationResult<i32> {
         Ok(i32::from_le_bytes(self.read_fixed::<4>()?))
     }
 
     /// Reads a little-endian i64.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_fixed` fails.
     pub fn read_i64(&mut self) -> SerializationResult<i64> {
         Ok(i64::from_le_bytes(self.read_fixed::<8>()?))
     }
 
     /// Reads a 32-bit IEEE floating-point value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_u32` fails.
     pub fn read_f32(&mut self) -> SerializationResult<f32> {
         Ok(f32::from_bits(self.read_u32()?))
     }
 
     /// Reads a 64-bit IEEE floating-point value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_u64` fails.
     pub fn read_f64(&mut self) -> SerializationResult<f64> {
         Ok(f64::from_bits(self.read_u64()?))
     }
 
     /// Reads a fixed-size byte array.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_exact` fails.
     pub fn read_fixed<const N: usize>(&mut self) -> SerializationResult<[u8; N]> {
         let bytes = self.read_exact(N)?;
 
@@ -1130,6 +1258,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads an exact byte slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: A checked arithmetic operation overflowed; the input ended before a required number of bytes was available.
     pub fn read_exact(&mut self, length: usize) -> SerializationResult<&'a [u8]> {
         let end =
             self.position
@@ -1152,6 +1284,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a u64 length and checks it against the field policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: field length exceeds the active policy; or when `read_u64` fails.
     pub fn read_length(&mut self, context: &'static str) -> SerializationResult<u64> {
         let length = self.read_u64()?;
 
@@ -1167,6 +1303,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Converts a wire length to host usize after policy checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: integer conversion overflow.
     pub fn length_to_usize(
         &self,
         length: u64,
@@ -1179,6 +1319,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a length-prefixed byte field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_length`, `length_to_usize` or `read_exact` fails.
     pub fn read_bytes(&mut self, context: &'static str) -> SerializationResult<Vec<u8>> {
         let length = self.read_length(context)?;
 
@@ -1188,6 +1332,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a UTF-8 string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: A byte sequence expected to be UTF-8 is malformed; or when `read_bytes` fails.
     pub fn read_string(&mut self, context: &'static str) -> SerializationResult<String> {
         let bytes = self.read_bytes(context)?;
 
@@ -1195,6 +1343,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads an optional value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_bool` or `decode` fails.
     pub fn read_option<T: IrDecode>(&mut self) -> SerializationResult<Option<T>> {
         if self.read_bool()? {
             Ok(Some(T::decode(self)?))
@@ -1204,6 +1356,10 @@ impl<'a> Decoder<'a> {
     }
 
     /// Reads a collection count and checks it against the active policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: collection count exceeds the active policy; or when `read_u64` fails.
     pub fn read_collection_count(&mut self, context: &'static str) -> SerializationResult<usize> {
         let count = self.read_u64()?;
 
@@ -1222,6 +1378,10 @@ impl<'a> Decoder<'a> {
     ///
     /// Allocation occurs only after the count has passed the policy and host
     /// conversion checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `read_collection_count` or `decode` fails.
     pub fn read_vec<T: IrDecode>(&mut self, context: &'static str) -> SerializationResult<Vec<T>> {
         let count = self.read_collection_count(context)?;
 
@@ -1237,7 +1397,11 @@ impl<'a> Decoder<'a> {
     /// Enters a nested semantic structure.
     ///
     /// The returned guard restores the previous depth when dropped.
-    pub fn enter_scope(&mut self) -> SerializationResult<DecodeScope<'_>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: A checked arithmetic operation overflowed; nesting exceeds the active policy.
+    pub fn enter_scope(&mut self) -> SerializationResult<DecodeScope<'_, 'a>> {
         let requested =
             self.depth
                 .checked_add(1)
@@ -1258,17 +1422,35 @@ impl<'a> Decoder<'a> {
     }
 
     /// Returns the current nesting depth.
+    #[must_use]
     pub const fn depth(&self) -> u64 {
         self.depth
     }
 }
 
 /// Scope guard for bounded nested decoding.
-pub struct DecodeScope<'a> {
-    decoder: &'a mut Decoder<'a>,
+///
+/// The scope borrows the decoder and dereferences to it, so nested values
+/// are decoded through the scope; dropping it leaves the nesting level.
+pub struct DecodeScope<'d, 'a> {
+    decoder: &'d mut Decoder<'a>,
 }
 
-impl Drop for DecodeScope<'_> {
+impl<'a> std::ops::Deref for DecodeScope<'_, 'a> {
+    type Target = Decoder<'a>;
+
+    fn deref(&self) -> &Self::Target {
+        self.decoder
+    }
+}
+
+impl std::ops::DerefMut for DecodeScope<'_, '_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.decoder
+    }
+}
+
+impl Drop for DecodeScope<'_, '_> {
     fn drop(&mut self) {
         self.decoder.depth = self.decoder.depth.saturating_sub(1);
     }
@@ -1287,7 +1469,7 @@ impl IrEncode for QubitId {
 
 impl IrDecode for QubitId {
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
-        Ok(QubitId::new(decode_index(decoder.read_u64()?)?))
+        Ok(Self::new(decode_index(decoder.read_u64()?)?))
     }
 }
 
@@ -1300,7 +1482,7 @@ impl IrEncode for PhysicalQubitId {
 
 impl IrDecode for PhysicalQubitId {
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
-        Ok(PhysicalQubitId::new(decode_index(decoder.read_u64()?)?))
+        Ok(Self::new(decode_index(decoder.read_u64()?)?))
     }
 }
 
@@ -1500,7 +1682,7 @@ impl IrEncode for IrVersion {
 
 impl IrDecode for IrVersion {
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
-        Ok(IrVersion::new(
+        Ok(Self::new(
             decoder.read_u16()?,
             decoder.read_u16()?,
             decoder.read_u16()?,
@@ -1520,11 +1702,12 @@ impl IrDecode for IrVersion {
 /// It is NOT a cryptographic authentication mechanism.
 ///
 /// Cryptographic content identity belongs to the dedicated IR hashing layer.
+#[must_use]
 pub fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xffff_ffffu32;
 
     for &byte in bytes {
-        crc ^= byte as u32;
+        crc ^= u32::from(byte);
 
         for _ in 0..8 {
             let mask = 0u32.wrapping_sub(crc & 1);
@@ -1544,6 +1727,10 @@ pub fn crc32(bytes: &[u8]) -> u32 {
 ///
 /// This is useful for large IR objects where the caller already knows the
 /// number of elements and wants to avoid an intermediate collection.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: A checked arithmetic operation overflowed; generic invalid IR object; or when `encode` fails.
 pub fn encode_sequence<T, I>(
     encoder: &mut Encoder,
     count: u64,
@@ -1577,6 +1764,10 @@ where
 }
 
 /// Encodes a sequence of references without requiring ownership.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: A checked arithmetic operation overflowed; generic invalid IR object; or when `encode` fails.
 pub fn encode_sequence_refs<'a, T, I>(
     encoder: &mut Encoder,
     count: u64,
@@ -1860,29 +2051,33 @@ mod tests {
 
     #[test]
     fn qubit_identity_round_trips() {
-        let qubit = QubitId::new(u64::MAX);
+        let qubit = QubitId::new(usize::MAX);
 
         let bytes = serialize(&qubit).expect("serialization");
 
         let decoded: QubitId = deserialize(&bytes).expect("deserialization");
 
         assert_eq!(decoded, qubit);
-        assert_eq!(decoded.value(), u64::MAX);
+        assert_eq!(decoded.index(), usize::MAX);
     }
 
     #[test]
     fn physical_qubit_identity_round_trips() {
-        let qubit = PhysicalQubitId::new(u64::MAX);
+        let qubit = PhysicalQubitId::new(usize::MAX);
 
         let bytes = serialize(&qubit).expect("serialization");
 
         let decoded: PhysicalQubitId = deserialize(&bytes).expect("deserialization");
 
         assert_eq!(decoded, qubit);
-        assert_eq!(decoded.value(), u64::MAX);
+        assert_eq!(decoded.index(), usize::MAX);
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn version_round_trips() {
         let version = IrVersion::new(1, 0, 0);
 

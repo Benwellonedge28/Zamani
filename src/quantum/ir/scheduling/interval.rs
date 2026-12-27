@@ -331,24 +331,21 @@ impl fmt::Display for IntervalError {
             Self::DuplicateOperation { operation } => {
                 write!(
                     formatter,
-                    "operation {:?} already has a scheduling interval",
-                    operation
+                    "operation {operation:?} already has a scheduling interval"
                 )
             }
 
             Self::OperationNotFound { operation } => {
                 write!(
                     formatter,
-                    "operation {:?} has no scheduling interval",
-                    operation
+                    "operation {operation:?} has no scheduling interval"
                 )
             }
 
             Self::InvalidInterval { start, end } => {
                 write!(
                     formatter,
-                    "invalid scheduling interval: start {:?} exceeds end {:?}",
-                    start, end
+                    "invalid scheduling interval: start {start:?} exceeds end {end:?}"
                 )
             }
         }
@@ -395,6 +392,10 @@ impl ScheduledInterval {
     ///
     /// This constructor exists for callers that already have raw semantic
     /// boundaries and want this module to perform validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the supplied interval does not satisfy the required scheduling invariant.
     pub fn from_bounds(
         operation_id: OperationId,
         start: TimePoint,
@@ -504,6 +505,7 @@ impl IntervalConflict {
     /// The two operations must have positive-duration temporal overlap.
     ///
     /// The stored ordering is deterministic.
+    #[must_use]
     pub fn new(first: ScheduledInterval, second: ScheduledInterval) -> Option<Self> {
         if first.operation_id() == second.operation_id() {
             return None;
@@ -635,6 +637,10 @@ impl IntervalIndex {
     /// operation has one scheduled placement. If a semantic operation needs
     /// multiple temporal events, those events should be represented as
     /// separate scheduled operations or a higher-level structured operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the same semantic operation was already indexed.
     pub fn insert(&mut self, interval: ScheduledInterval) -> IntervalResult<()> {
         let operation_id = interval.operation_id();
 
@@ -667,11 +673,15 @@ impl IntervalIndex {
     ///
     /// The caller's iterator may be any size supported by the host process.
     /// No architectural size is imposed by this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the same semantic operation was already indexed; or when `insert` fails.
     pub fn insert_all<I>(&mut self, intervals: I) -> IntervalResult<()>
     where
         I: IntoIterator<Item = ScheduledInterval>,
     {
-        let mut staged = Vec::new();
+        let mut staged: Vec<ScheduledInterval> = Vec::new();
 
         for interval in intervals {
             if self.by_operation.contains_key(&interval.operation_id()) {
@@ -702,6 +712,10 @@ impl IntervalIndex {
     /// Removes an operation's interval.
     ///
     /// Returns the removed interval when present.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn remove(&mut self, operation_id: OperationId) -> Option<ScheduledInterval> {
         let interval = self.by_operation.remove(&operation_id)?;
 
@@ -1099,7 +1113,8 @@ mod tests {
 
         let values = index.overlapping(query);
 
-        assert_eq!(values, vec![interval(2, 10, 20), interval(3, 5, 15)]);
+        // Canonical order is by start time, then end, then identity.
+        assert_eq!(values, vec![interval(3, 5, 15), interval(2, 10, 20)]);
     }
 
     #[test]

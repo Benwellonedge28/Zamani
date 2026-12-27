@@ -576,6 +576,14 @@ impl ResourceUsage {
     ///
     /// Maximum/depth fields are combined using `max`, while cumulative fields
     /// are added.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn checked_add(self, other: Self) -> Result<Self, ResourceUsageError> {
         Ok(Self {
             logical_qubits: checked_add(
@@ -738,6 +746,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds logical-qubit usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_logical_qubits(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.logical_qubits = checked_add(
             self.usage.logical_qubits,
@@ -748,6 +760,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds classical-bit usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_classical_bits(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.classical_bits = checked_add(
             self.usage.classical_bits,
@@ -758,12 +774,20 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds register usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_registers(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.registers = checked_add(self.usage.registers, amount, ResourceField::Registers)?;
         Ok(())
     }
 
     /// Adds operation usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_operations(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.operations =
             checked_add(self.usage.operations, amount, ResourceField::Operations)?;
@@ -785,6 +809,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds parameter usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_parameters(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.parameters =
             checked_add(self.usage.parameters, amount, ResourceField::Parameters)?;
@@ -792,6 +820,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds symbolic-expression nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_expression_nodes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.expression_nodes = checked_add(
             self.usage.expression_nodes,
@@ -802,30 +834,50 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds region usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_regions(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.regions = checked_add(self.usage.regions, amount, ResourceField::Regions)?;
         Ok(())
     }
 
     /// Adds block usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_blocks(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.blocks = checked_add(self.usage.blocks, amount, ResourceField::Blocks)?;
         Ok(())
     }
 
     /// Adds value usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_values(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.values = checked_add(self.usage.values, amount, ResourceField::Values)?;
         Ok(())
     }
 
     /// Adds symbol usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_symbols(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.symbols = checked_add(self.usage.symbols, amount, ResourceField::Symbols)?;
         Ok(())
     }
 
     /// Adds dependency usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_dependencies(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.dependencies =
             checked_add(self.usage.dependencies, amount, ResourceField::Dependencies)?;
@@ -848,6 +900,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds measurement usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_measurements(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.measurements =
             checked_add(self.usage.measurements, amount, ResourceField::Measurements)?;
@@ -855,12 +911,20 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds barrier usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_barriers(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.barriers = checked_add(self.usage.barriers, amount, ResourceField::Barriers)?;
         Ok(())
     }
 
     /// Adds pulse-operation usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_pulse_operations(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.pulse_operations = checked_add(
             self.usage.pulse_operations,
@@ -871,6 +935,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds waveform samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_waveform_samples(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.waveform_samples = checked_add(
             self.usage.waveform_samples,
@@ -881,6 +949,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds waveform bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_waveform_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.waveform_bytes = checked_add(
             self.usage.waveform_bytes,
@@ -891,18 +963,30 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds channel usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_channels(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.channels = checked_add(self.usage.channels, amount, ResourceField::Channels)?;
         Ok(())
     }
 
     /// Adds frame usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_frames(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.frames = checked_add(self.usage.frames, amount, ResourceField::Frames)?;
         Ok(())
     }
 
     /// Adds scheduled-operation usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_scheduled_operations(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.scheduled_operations = checked_add(
             self.usage.scheduled_operations,
@@ -913,6 +997,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds mapping-entry usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_mapping_entries(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.mapping_entries = checked_add(
             self.usage.mapping_entries,
@@ -923,6 +1011,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds resource-requirement usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_resource_requirements(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.resource_requirements = checked_add(
             self.usage.resource_requirements,
@@ -933,6 +1025,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds extension usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_extensions(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.extensions =
             checked_add(self.usage.extensions, amount, ResourceField::Extensions)?;
@@ -940,6 +1036,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds diagnostic usage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_diagnostics(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.diagnostics =
             checked_add(self.usage.diagnostics, amount, ResourceField::Diagnostics)?;
@@ -947,6 +1047,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds metadata bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_metadata_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.metadata_bytes = checked_add(
             self.usage.metadata_bytes,
@@ -957,6 +1061,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds source bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_source_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.source_bytes =
             checked_add(self.usage.source_bytes, amount, ResourceField::SourceBytes)?;
@@ -964,6 +1072,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds serialized-program bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_program_bytes(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.program_bytes = checked_add(
             self.usage.program_bytes,
@@ -974,6 +1086,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds validation work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_validation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.validation_steps = checked_add(
             self.usage.validation_steps,
@@ -984,6 +1100,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds analysis work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_analysis_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.analysis_steps = checked_add(
             self.usage.analysis_steps,
@@ -994,6 +1114,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds transformation work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_transformation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.transformation_steps = checked_add(
             self.usage.transformation_steps,
@@ -1004,6 +1128,10 @@ impl ResourceUsageBuilder {
     }
 
     /// Adds compilation work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] when the item cannot be added, for example because it is already present.
     pub fn add_compilation_steps(&mut self, amount: usize) -> Result<(), ResourceUsageError> {
         self.usage.compilation_steps = checked_add(
             self.usage.compilation_steps,
@@ -1223,6 +1351,10 @@ fn checked_add(lhs: usize, rhs: usize, field: ResourceField) -> Result<usize, Re
 /// No hardware is inspected.
 ///
 /// No target is selected.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate` or `validate_count` fails.
 pub fn validate_usage(usage: &ResourceUsage, limits: &QuantumIrLimits) -> IrResult<()> {
     limits.validate().map_err(IrError::from)?;
 
@@ -1486,6 +1618,10 @@ fn validate_count(limits: &QuantumIrLimits, value: usize, resource: ResourceChec
 /// Duplicate logical identities are rejected because this function is intended
 /// for validating a logical-resource identity collection, not an operation
 /// operand list where duplicate semantics may have a separate rule.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate` or `check_qubits` fails.
 pub fn validate_qubit_ids<I>(
     qubits: I,
     declared_qubits: usize,
@@ -1507,10 +1643,10 @@ where
 
         if index >= declared_qubits {
             return Err(IrError::from(
-                crate::quantum::ir::errors::IrIdentifierError::QubitOutOfRange {
+                crate::quantum::ir::errors::IrIdentifierError::qubit_out_of_range(
                     index,
-                    count: declared_qubits,
-                },
+                    declared_qubits,
+                ),
             ));
         }
 
@@ -1528,6 +1664,10 @@ where
 ///
 /// This convenience API avoids forcing callers to create an intermediate
 /// `BTreeSet`.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
 pub fn validate_qubit_set(
     qubits: &BTreeSet<QubitId>,
     declared_qubits: usize,
@@ -1555,6 +1695,10 @@ pub fn validate_qubit_set(
 ///
 /// This function does not infer declarations from the iterator because doing
 /// so would make the meaning of the namespace ambiguous.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_usage` fails.
 pub fn validate_usage_with_qubits<I>(
     usage: &ResourceUsage,
     qubits: I,
@@ -1583,6 +1727,10 @@ where
 /// A resource policy may permit a larger namespace, but that does not make a
 /// declaration of one size semantically identical to an object reporting
 /// another size.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `check_qubits` fails.
 pub fn validate_logical_qubit_count(
     declared_qubits: usize,
     observed_qubits: usize,
@@ -1597,9 +1745,9 @@ pub fn validate_logical_qubit_count(
         .map_err(IrError::from)?;
 
     if declared_qubits != observed_qubits {
-        return Err(IrError::InvalidStructure {
-            message: "logical-qubit declaration and resource usage disagree",
-        });
+        return Err(IrError::invalid_structure(
+            "logical-qubit declaration and resource usage disagree",
+        ));
     }
 
     Ok(())
@@ -1615,20 +1763,20 @@ pub fn validate_logical_qubit_count(
 ///
 /// It prevents a caller from accidentally accumulating an overflowing
 /// `usize` value before validation occurs.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_usage` fails.
 pub fn checked_add_and_validate(
     lhs: ResourceUsage,
     rhs: ResourceUsage,
     limits: &QuantumIrLimits,
 ) -> IrResult<ResourceUsage> {
-    let combined = lhs
-        .checked_add(rhs)
-        .map_err(|error| IrError::InvalidStructure {
-            message: match error {
-                ResourceUsageError::ArithmeticOverflow { .. } => {
-                    "resource usage arithmetic overflow"
-                }
-            },
-        })?;
+    let combined = lhs.checked_add(rhs).map_err(|error| match error {
+        ResourceUsageError::ArithmeticOverflow { .. } => {
+            IrError::invalid_structure("resource usage arithmetic overflow")
+        }
+    })?;
 
     validate_usage(&combined, limits)?;
 
