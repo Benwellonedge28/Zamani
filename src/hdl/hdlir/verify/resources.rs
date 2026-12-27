@@ -379,11 +379,10 @@ pub fn verify_resources<C: HdlirResourceVerificationContext>(
 
 /// Add two report counters without allowing silent wraparound.
 fn checked_add(lhs: u128, rhs: u128, operation: &'static str) -> HdlirResult<u128> {
-    lhs.checked_add(rhs)
-        .ok_or_else(|| HdlirError::ArithmeticOverflow {
-            operation,
-            context: None,
-        })
+    lhs.checked_add(rhs).ok_or(HdlirError::ArithmeticOverflow {
+        operation,
+        context: None,
+    })
 }
 
 impl Display for ResourceVerificationReport {

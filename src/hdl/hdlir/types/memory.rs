@@ -103,10 +103,10 @@ pub enum MemoryDepth {
     Symbol(WidthSymbol),
 
     /// The sum of two extent expressions.
-    Add(Box<MemoryDepth>, Box<MemoryDepth>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extent expressions.
-    Multiply(Box<MemoryDepth>, Box<MemoryDepth>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// An extent whose definition or binding is not currently available.
     Unresolved(WidthSymbol),
@@ -118,6 +118,10 @@ impl MemoryDepth {
     /// Zero-sized dimensions are rejected by this type. If the language
     /// later defines zero-sized memories as legal, that must be introduced
     /// through an explicit specification and API change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a concrete extent or resolved expression evaluated to zero.
     pub fn known(value: u128) -> Result<Self, MemoryDepthError> {
         NonZeroU128::new(value)
             .map(Self::Known)
@@ -125,6 +129,10 @@ impl MemoryDepth {
     }
 
     /// Construct a named symbolic extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a symbol name was empty or whitespace-only.
     pub fn symbol(name: impl Into<String>) -> Result<Self, MemoryDepthError> {
         WidthSymbol::new(name)
             .map(Self::Symbol)
@@ -132,6 +140,10 @@ impl MemoryDepth {
     }
 
     /// Construct an explicitly unresolved extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a symbol name was empty or whitespace-only.
     pub fn unresolved(name: impl Into<String>) -> Result<Self, MemoryDepthError> {
         WidthSymbol::new(name)
             .map(Self::Unresolved)
@@ -140,6 +152,10 @@ impl MemoryDepth {
 
     /// Construct a symbolic addition without evaluating it.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a symbolic sum node; it does not add values"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
@@ -168,6 +184,10 @@ impl MemoryDepth {
     /// Evaluation uses an explicit work stack rather than recursive
     /// expression traversal. Arithmetic overflow, zero bindings, missing
     /// bindings and budget exhaustion are reported as errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `pop` fails.
     pub fn evaluate_with_budget(
         &self,
         budget: MemoryDepthBudget,
@@ -434,6 +454,10 @@ impl MemoryPortClocking {
     ///
     /// An empty clock reference is rejected. Name resolution is performed by
     /// the semantic/lowering layer, not by this type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a synchronous port refers to an empty clock name.
     pub fn synchronous(
         clock: impl Into<String>,
         edge: MemoryClockEdge,
@@ -460,6 +484,10 @@ pub struct MemoryPortType {
 
 impl MemoryPortType {
     /// Construct a memory port with a name, access mode, and clocking contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a port name is empty or whitespace-only; a synchronous port refers to an empty clock name.
     pub fn new(
         name: impl Into<String>,
         access: MemoryPortAccess,
@@ -498,7 +526,7 @@ impl MemoryPortType {
 
     /// Return the clocking contract of this port.
     #[must_use]
-    pub fn clocking(&self) -> &MemoryPortClocking {
+    pub const fn clocking(&self) -> &MemoryPortClocking {
         &self.clocking
     }
 }
@@ -548,6 +576,10 @@ pub enum MemoryInitialization {
 
 impl MemoryInitialization {
     /// Construct symbolic initialization intent using a non-empty reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a symbolic initialization reference is empty.
     pub fn symbolic(reference: impl Into<String>) -> Result<Self, MemoryTypeError> {
         let reference = reference.into();
         if reference.trim().is_empty() {
@@ -579,6 +611,10 @@ impl MemoryType {
     /// The dimension list must not be empty. Port names must be unique within
     /// this memory type. No universal dimension or port-count maximum is
     /// imposed. The order of dimensions and ports is preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a memory type must declare at least one dimension; two ports have the same name in one memory type; a symbolic initialization reference is empty.
     pub fn new(
         element_type: SignalType,
         dimensions: Vec<MemoryDepth>,
@@ -658,6 +694,10 @@ impl MemoryType {
     /// The result preserves dimensionality. It intentionally does not
     /// multiply dimensions into a total element count, because that product
     /// may overflow even when each individual dimension is representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn evaluate_dimensions(
         &self,
         budget: MemoryDepthBudget,

@@ -205,6 +205,10 @@ impl HdlConformanceCase {
     ///
     /// Empty identifiers are rejected. Source text is preserved exactly;
     /// the constructor does not normalize whitespace or alter source meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConformanceDefinitionError`] in these cases: a case identifier is empty or whitespace-only; a case uses an incompatible stage or source representation.
     pub fn source(
         id: impl Into<String>,
         stage: ConformanceStage,
@@ -235,6 +239,10 @@ impl HdlConformanceCase {
     }
 
     /// Construct a specification-integrity conformance case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConformanceDefinitionError`] in these cases: a case identifier is empty or whitespace-only.
     pub fn specification(
         id: impl Into<String>,
         expectation: ConformanceExpectation,
@@ -354,7 +362,7 @@ pub struct ConformanceReport {
 impl ConformanceReport {
     /// Return the number of cases evaluated.
     #[must_use]
-    pub fn total(&self) -> usize {
+    pub const fn total(&self) -> usize {
         self.cases.len()
     }
 
@@ -400,6 +408,10 @@ impl ConformanceReport {
 ///
 /// A rejection is successful only when rejection was expected. An incomplete
 /// result is successful only when incompleteness was expected explicitly.
+///
+/// # Errors
+///
+/// Returns a [`ConformanceDefinitionError`] in these cases: two cases in one suite have the same identifier; a case has no source text although its stage requires it.
 pub fn run_conformance_suite<A: HdlConformanceAdapter>(
     adapter: &A,
     cases: &[HdlConformanceCase],
@@ -467,6 +479,7 @@ pub fn run_conformance_suite<A: HdlConformanceAdapter>(
 /// This convenience function intentionally accepts the validator's canonical
 /// semantic input rather than parsing source text itself. Source parsing and
 /// AST adaptation remain owned by the frontend.
+#[must_use]
 pub fn validate_semantic_input(
     program: &crate::frontend::semantic::domains::hdl::HdlProgram,
 ) -> crate::frontend::semantic::domains::hdl::HdlValidationResult {

@@ -148,9 +148,8 @@
 //! semantic provenance model.
 //!
 //! `SemanticProgram` supports a generic provenance payload parameter.
-//! Consequently, this facade does not invent a concrete provenance type or
-//! declare `mod provenance` unless an authoritative Rust implementation is
-//! added and reviewed separately.
+//! [`provenance`] supplies the canonical, target-independent provenance
+//! model that domain layers such as HDL use for that payload.
 //!
 //! Quantum provenance must not introduce a competing quantum IR. The
 //! canonical quantum IR remains `quantum::ir`; downstream quantum metadata
@@ -274,6 +273,10 @@ pub mod ids;
 
 /// Program-level semantic results, obligations, and lifecycle states.
 pub mod program;
+
+/// Target-independent provenance: source origins, derivation, attribution
+/// and verification evidence for semantic entities and artifacts.
+pub mod provenance;
 
 // =============================================================================
 // Stable public re-exports

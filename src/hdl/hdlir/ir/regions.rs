@@ -247,7 +247,7 @@ impl HdlirRegion {
 
     /// Return the number of block references in this region.
     #[must_use]
-    pub fn block_count(&self) -> usize {
+    pub const fn block_count(&self) -> usize {
         self.blocks.len()
     }
 
@@ -256,7 +256,7 @@ impl HdlirRegion {
     /// An empty region is not inherently invalid. Its legality is determined
     /// by the owning operation's schema and the applicable dialect contract.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.blocks.is_empty()
     }
 

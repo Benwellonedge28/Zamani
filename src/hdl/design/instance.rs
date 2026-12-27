@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -71,13 +70,15 @@
 //!
 //! `hardware-modules.g4` defines the logical form:
 //!
-//!     instance counter: Counter;
-//!     instance counter: Counter<WIDTH = width>;
-//!     instance arithmetic: compute::Arithmetic<WIDTH = width> {
-//!         a = lhs,
-//!         b = rhs,
-//!         result = output
-//!     };
+//! ```text
+//! instance counter: Counter;
+//! instance counter: Counter<WIDTH = width>;
+//! instance arithmetic: compute::Arithmetic<WIDTH = width> {
+//!     a = lhs,
+//!     b = rhs,
+//!     result = output
+//! };
+//! ```
 //!
 //! The canonical AST adapter supplies the instance declaration NodeId and
 //! Span, a validated `ModuleName`, and NodeIds for each generic argument and
@@ -191,10 +192,7 @@ impl HdlGenericArgument {
     /// Returns [`HdlInstanceError::EmptyGenericArgumentName`] or
     /// [`HdlInstanceError::SurroundingWhitespaceInGenericArgumentName`]
     /// when a named argument has an invalid name.
-    pub fn new(
-        name: Option<String>,
-        value_node: NodeId,
-    ) -> Result<Self, HdlInstanceError> {
+    pub fn new(name: Option<String>, value_node: NodeId) -> Result<Self, HdlInstanceError> {
         let argument = Self { name, value_node };
         argument.validate()?;
         Ok(argument)
@@ -375,7 +373,7 @@ impl HdlModuleInstance {
     /// This is a reference, not proof that the module exists or resolves
     /// uniquely in the active namespace.
     #[must_use]
-    pub fn module_reference(&self) -> &ModuleName {
+    pub const fn module_reference(&self) -> &ModuleName {
         &self.module_reference
     }
 
@@ -515,9 +513,7 @@ impl HdlInstanceList {
     ///
     /// Returns the first invalid instance, duplicate identity, or duplicate
     /// local name. Input order determines which invalid entry is reported.
-    pub fn from_instances(
-        instances: Vec<HdlModuleInstance>,
-    ) -> Result<Self, HdlInstanceListError> {
+    pub fn from_instances(instances: Vec<HdlModuleInstance>) -> Result<Self, HdlInstanceListError> {
         let mut list = Self::new();
 
         for instance in instances {
@@ -535,10 +531,7 @@ impl HdlInstanceList {
     ///
     /// Returns an error if the instance is invalid or its identity/name
     /// already exists in this scope.
-    pub fn push(
-        &mut self,
-        instance: HdlModuleInstance,
-    ) -> Result<(), HdlInstanceListError> {
+    pub fn push(&mut self, instance: HdlModuleInstance) -> Result<(), HdlInstanceListError> {
         instance
             .validate()
             .map_err(HdlInstanceListError::InvalidInstance)?;
@@ -570,13 +563,13 @@ impl HdlInstanceList {
 
     /// Return the number of instances in this scope.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.instances.len()
     }
 
     /// Return whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.instances.is_empty()
     }
 
@@ -589,9 +582,7 @@ impl HdlInstanceList {
     /// Find an instance by its exact local source-level name.
     #[must_use]
     pub fn get_by_name(&self, name: &str) -> Option<&HdlModuleInstance> {
-        self.by_name
-            .get(name)
-            .map(|index| &self.instances[*index])
+        self.by_name.get(name).map(|index| &self.instances[*index])
     }
 }
 
@@ -659,9 +650,7 @@ pub enum HdlInstanceError {
 impl fmt::Display for HdlInstanceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyInstanceName => {
-                f.write_str("HDL instance name cannot be empty")
-            }
+            Self::EmptyInstanceName => f.write_str("HDL instance name cannot be empty"),
             Self::SurroundingWhitespaceInInstanceName => {
                 f.write_str("HDL instance name cannot have surrounding whitespace")
             }
@@ -669,13 +658,9 @@ impl fmt::Display for HdlInstanceError {
                 f.write_str("HDL generic argument name cannot be empty")
             }
             Self::SurroundingWhitespaceInGenericArgumentName => {
-                f.write_str(
-                    "HDL generic argument name cannot have surrounding whitespace",
-                )
+                f.write_str("HDL generic argument name cannot have surrounding whitespace")
             }
-            Self::EmptyConnectionName => {
-                f.write_str("HDL connection name cannot be empty")
-            }
+            Self::EmptyConnectionName => f.write_str("HDL connection name cannot be empty"),
             Self::SurroundingWhitespaceInConnectionName => {
                 f.write_str("HDL connection name cannot have surrounding whitespace")
             }
@@ -738,7 +723,11 @@ impl fmt::Display for HdlInstanceListError {
                 write!(f, "invalid HDL module instance: {error}")
             }
             Self::DuplicateIdentity { id } => {
-                write!(f, "duplicate HDL instance declaration identity (NodeId {})", id.get())
+                write!(
+                    f,
+                    "duplicate HDL instance declaration identity (NodeId {})",
+                    id.get()
+                )
             }
             Self::DuplicateName { name } => {
                 write!(f, "duplicate HDL instance name `{name}` in one scope")
@@ -794,20 +783,9 @@ mod tests {
         ModuleName::parse_qualified(name).expect("test module name must be valid")
     }
 
-    fn instance(
-        id: u64,
-        name: &str,
-        module: &str,
-    ) -> HdlModuleInstance {
-        HdlModuleInstance::new(
-            node(id),
-            name,
-            module_name(module),
-            span(),
-            None,
-            None,
-        )
-        .expect("test instance must be valid")
+    fn instance(id: u64, name: &str, module: &str) -> HdlModuleInstance {
+        HdlModuleInstance::new(node(id), name, module_name(module), span(), None, None)
+            .expect("test instance must be valid")
     }
 
     #[test]
@@ -832,8 +810,7 @@ mod tests {
     fn preserves_named_and_positional_arguments_in_order() {
         let args = vec![
             HdlGenericArgument::new(None, node(2)).expect("positional argument"),
-            HdlGenericArgument::new(Some("WIDTH".to_owned()), node(3))
-                .expect("named argument"),
+            HdlGenericArgument::new(Some("WIDTH".to_owned()), node(3)).expect("named argument"),
         ];
 
         let value = HdlModuleInstance::new(
@@ -860,8 +837,7 @@ mod tests {
             module_name("Child"),
             span(),
             Some(vec![
-                HdlGenericArgument::new(Some("WIDTH".to_owned()), node(2))
-                    .expect("first argument"),
+                HdlGenericArgument::new(Some("WIDTH".to_owned()), node(2)).expect("first argument"),
                 HdlGenericArgument::new(Some("WIDTH".to_owned()), node(3))
                     .expect("second argument"),
             ]),
@@ -907,8 +883,14 @@ mod tests {
         assert_eq!(list.len(), 2);
         assert_eq!(list.as_slice()[0].name(), "left");
         assert_eq!(list.as_slice()[1].name(), "right");
-        assert_eq!(list.get_by_name("right").map(HdlModuleInstance::name), Some("right"));
-        assert_eq!(list.get_by_id(node(1)).map(HdlModuleInstance::name), Some("left"));
+        assert_eq!(
+            list.get_by_name("right").map(HdlModuleInstance::name),
+            Some("right")
+        );
+        assert_eq!(
+            list.get_by_id(node(1)).map(HdlModuleInstance::name),
+            Some("left")
+        );
     }
 
     #[test]
@@ -939,14 +921,8 @@ mod tests {
 
     #[test]
     fn rejects_invalid_instance_name() {
-        let result = HdlModuleInstance::new(
-            node(1),
-            " child ",
-            module_name("Child"),
-            span(),
-            None,
-            None,
-        );
+        let result =
+            HdlModuleInstance::new(node(1), " child ", module_name("Child"), span(), None, None);
 
         assert_eq!(
             result.err(),
@@ -962,10 +938,8 @@ mod tests {
             module_name("Child"),
             span(),
             None,
-            Some(vec![
-                HdlInstanceConnection::new(None, node(1))
-                    .expect("connection record is locally valid"),
-            ]),
+            Some(vec![HdlInstanceConnection::new(None, node(1))
+                .expect("connection record is locally valid")]),
         );
 
         assert!(matches!(

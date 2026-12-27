@@ -390,6 +390,10 @@ impl InvariantAnalysisResult {
 /// // for every invariant in the supplied scope.
 /// ```
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_invariants(
     contracts: &[HdlContract],
     assessments: &[HdlContractAssessment],
@@ -452,15 +456,15 @@ pub fn analyze_invariants(
             ));
         }
 
-        if contracts_by_id.contains_key(&contract.id) {
+        if let std::collections::btree_map::Entry::Vacant(e) = contracts_by_id.entry(contract.id) {
+            e.insert(contract);
+        } else {
             duplicate_contract_ids.insert(contract.id);
             diagnostics.push(InvariantDiagnostic::error(
                 InvariantDiagnosticCode::DuplicateInvariantIdentity,
                 Some(contract.id),
                 format!("duplicate invariant identity `{}`", contract.id),
             ));
-        } else {
-            contracts_by_id.insert(contract.id, contract);
         }
     }
 
@@ -482,21 +486,21 @@ pub fn analyze_invariants(
             continue;
         }
 
-        if assessments_by_id.contains_key(&id) {
+        if let std::collections::btree_map::Entry::Vacant(e) = assessments_by_id.entry(id) {
+            e.insert(assessment);
+        } else {
             duplicate_assessment_ids.insert(id);
             diagnostics.push(InvariantDiagnostic::error(
                 InvariantDiagnosticCode::DuplicateAssessment,
                 Some(id),
                 format!("multiple assessments were supplied for invariant `{id}`"),
             ));
-        } else {
-            assessments_by_id.insert(id, assessment);
         }
     }
 
     // Iterate in canonical identity order, independent of caller collection
     // order, so summaries and diagnostics are reproducible.
-    for (id, _contract) in &contracts_by_id {
+    for id in contracts_by_id.keys() {
         if duplicate_contract_ids.contains(id) || duplicate_assessment_ids.contains(id) {
             // The record is ambiguous. Do not choose an assessment and call
             // it verified merely because one candidate reports satisfaction.

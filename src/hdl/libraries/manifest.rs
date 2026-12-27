@@ -190,6 +190,10 @@ impl HdlLibraryManifestLibrary {
     /// Construct validated library metadata.
     ///
     /// The identity rules are delegated to the canonical registry descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -239,6 +243,10 @@ impl HdlLibraryManifestLibrary {
     ///
     /// This value is metadata only. It is never opened or treated as proof
     /// that an artifact exists or is trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` fails.
     pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         let origin = origin.into();
 
@@ -248,7 +256,7 @@ impl HdlLibraryManifestLibrary {
             self.name.clone(),
             self.version.clone(),
         )?
-        .with_origin(origin.clone())?;
+        .with_origin(origin)?;
 
         // Keep the value exactly as accepted by the canonical descriptor.
         self.origin = descriptor.origin().map(str::to_owned);
@@ -272,6 +280,10 @@ impl HdlLibraryManifestDependency {
     /// Construct validated dependency metadata.
     ///
     /// Validation is delegated to the registry's existing dependency type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -331,6 +343,10 @@ pub struct HdlLibraryManifest {
 
 impl HdlLibraryManifest {
     /// Construct a new manifest using the currently supported schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -350,6 +366,10 @@ impl HdlLibraryManifest {
     ///
     /// This method parses an in-memory string only. It performs no filesystem
     /// access, network access, dependency acquisition, or registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` or `validate` fails.
     pub fn from_toml(source: &str) -> HdlResult<Self> {
         let raw: RawManifest = toml::from_str(source).map_err(|error| {
             HdlError::invalid_input(
@@ -406,7 +426,7 @@ impl HdlLibraryManifest {
 
     /// Return the declared library metadata.
     #[must_use]
-    pub fn library(&self) -> &HdlLibraryManifestLibrary {
+    pub const fn library(&self) -> &HdlLibraryManifestLibrary {
         &self.library
     }
 
@@ -418,11 +438,15 @@ impl HdlLibraryManifest {
 
     /// Return whether the manifest declares no dependencies.
     #[must_use]
-    pub fn has_no_dependencies(&self) -> bool {
+    pub const fn has_no_dependencies(&self) -> bool {
         self.dependencies.is_empty()
     }
 
     /// Attach an optional opaque origin description to the library.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` or `validate` fails.
     pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         self.library = self.library.with_origin(origin)?;
         self.validate()?;
@@ -434,6 +458,10 @@ impl HdlLibraryManifest {
     /// The canonical registry descriptor rejects duplicate dependencies
     /// referring to the same namespace and library name. This method applies
     /// that same rule before returning the new manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn with_dependencies(
         mut self,
         dependencies: Vec<HdlLibraryManifestDependency>,
@@ -445,6 +473,10 @@ impl HdlLibraryManifest {
 
     /// Validate the manifest against the supported schema and registry
     /// descriptor contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `to_descriptor` fails.
     pub fn validate(&self) -> HdlResult<()> {
         if self.schema_version != HDL_LIBRARY_MANIFEST_SCHEMA_VERSION {
             return Err(HdlError::invalid_input(
@@ -464,6 +496,10 @@ impl HdlLibraryManifest {
     ///
     /// Library identity, origin, dependency metadata, and duplicate dependency
     /// checks are delegated to the existing registry types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` fails.
     pub fn to_descriptor(&self) -> HdlResult<HdlLibraryDescriptor> {
         let mut descriptor = HdlLibraryDescriptor::new(
             self.library.namespace.clone(),
@@ -488,6 +524,10 @@ impl HdlLibraryManifest {
     ///
     /// The registry owns duplicate library identity checks and registry-local
     /// ID allocation. This operation does not resolve or fetch dependencies.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `to_descriptor` fails.
     pub fn register_into(&self, registry: &mut HdlLibraryRegistry) -> HdlResult<HdlLibraryId> {
         registry.register(self.to_descriptor()?)
     }
@@ -496,6 +536,10 @@ impl HdlLibraryManifest {
     ///
     /// Serialization is deterministic for the same manifest value and schema.
     /// It does not create or write a file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn to_toml(&self) -> HdlResult<String> {
         self.validate()?;
 

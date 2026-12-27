@@ -124,7 +124,7 @@ use crate::hdl::hdlir::values::parameters::{
 ///
 /// These limits apply only to this planning invocation. They do not restrict
 /// the HDL language or the hardware a target may support.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SpecializationConfig {
     max_parameters: Option<u64>,
     max_dependency_edges: Option<u64>,
@@ -440,7 +440,11 @@ fn collect_value_dependencies(
     output: &mut BTreeSet<ParameterName>,
 ) {
     match value {
-        ParameterValue::Constant(_) | ParameterValue::TypeReference(_) => {}
+        // An unresolved marker is not an evaluated expression. Its contents
+        // must not be interpreted as a proven dependency.
+        ParameterValue::Constant(_)
+        | ParameterValue::TypeReference(_)
+        | ParameterValue::Unresolved { .. } => {}
 
         ParameterValue::Width(width) => {
             collect_width_dependencies(width, declared_names, output);
@@ -452,11 +456,6 @@ fn collect_value_dependencies(
                     output.insert(dependency);
                 }
             }
-        }
-
-        ParameterValue::Unresolved { .. } => {
-            // An unresolved marker is not an evaluated expression. Its
-            // contents must not be interpreted as a proven dependency.
         }
     }
 }

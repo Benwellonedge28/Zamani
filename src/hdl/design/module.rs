@@ -229,7 +229,7 @@ impl ModuleName {
 
     /// Return the number of segments in the qualified name.
     #[must_use]
-    pub fn segment_count(&self) -> usize {
+    pub const fn segment_count(&self) -> usize {
         self.segments.len()
     }
 
@@ -239,7 +239,7 @@ impl ModuleName {
     #[must_use]
     pub fn leaf(&self) -> &str {
         // Construction and validation guarantee a non-empty segment list.
-        self.segments.last().map(String::as_str).unwrap_or("")
+        self.segments.last().map_or("", String::as_str)
     }
 
     /// Return the canonical structural representation using `::`.
@@ -481,7 +481,7 @@ impl HdlModule {
 
     /// Return the logical qualified module name.
     #[must_use]
-    pub fn name(&self) -> &ModuleName {
+    pub const fn name(&self) -> &ModuleName {
         &self.name
     }
 
@@ -508,13 +508,13 @@ impl HdlModule {
 
     /// Return the number of generic-parameter references.
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Return the number of body-member references.
     #[must_use]
-    pub fn body_member_count(&self) -> usize {
+    pub const fn body_member_count(&self) -> usize {
         self.body_members.len()
     }
 

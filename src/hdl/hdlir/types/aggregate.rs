@@ -95,10 +95,10 @@ pub enum AggregateLength {
     Symbol(WidthSymbol),
 
     /// The sum of two extent expressions.
-    Add(Box<AggregateLength>, Box<AggregateLength>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extent expressions.
-    Multiply(Box<AggregateLength>, Box<AggregateLength>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// An extent whose defining expression or binding was not available when
     /// the descriptor was constructed.
@@ -115,6 +115,10 @@ impl AggregateLength {
     /// Construct a symbolic aggregate extent.
     ///
     /// Empty or whitespace-only names are rejected by `WidthSymbol`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the symbolic extent name was empty or whitespace-only.
     pub fn symbol(name: impl Into<String>) -> Result<Self, AggregateLengthError> {
         WidthSymbol::new(name)
             .map(Self::Symbol)
@@ -122,6 +126,10 @@ impl AggregateLength {
     }
 
     /// Construct an explicitly unresolved aggregate extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the symbolic extent name was empty or whitespace-only.
     pub fn unresolved(name: impl Into<String>) -> Result<Self, AggregateLengthError> {
         WidthSymbol::new(name)
             .map(Self::Unresolved)
@@ -130,6 +138,10 @@ impl AggregateLength {
 
     /// Construct a symbolic addition without evaluating it.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a symbolic sum node; it does not add values"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
@@ -160,6 +172,10 @@ impl AggregateLength {
     /// Evaluation is iterative to avoid recursive evaluation proportional to
     /// expression depth. The node budget counts every visited expression
     /// node, including known values and symbol references.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the visited-node counter overflowed; evaluation exceeded its explicit node budget; no binding was available for a regular symbolic extent; no binding was available for an explicitly unresolved extent; an internal evaluation invariant was violated; or when `pop` fails.
     pub fn evaluate<F>(
         &self,
         budget: AggregateLengthBudget,
@@ -416,6 +432,10 @@ pub struct AggregateField {
 
 impl AggregateField {
     /// Construct a field with a non-empty name and its value type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] in these cases: a record field name was empty or whitespace-only.
     pub fn new(
         name: impl Into<String>,
         value_type: AggregateValueType,
@@ -520,7 +540,7 @@ impl AggregateType {
 
     /// Construct a tuple aggregate.
     #[must_use]
-    pub fn tuple(elements: Vec<AggregateValueType>) -> Self {
+    pub const fn tuple(elements: Vec<AggregateValueType>) -> Self {
         Self::Tuple { elements }
     }
 
@@ -528,6 +548,10 @@ impl AggregateType {
     ///
     /// Field order is preserved. Name resolution and language-specific
     /// identifier normalization must already have been handled upstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] in these cases: a record contains the same retained field name more than once.
     pub fn record(fields: Vec<AggregateField>) -> Result<Self, AggregateTypeError> {
         let mut names: std::collections::HashSet<&str> =
             std::collections::HashSet::with_capacity(fields.len());
@@ -554,7 +578,7 @@ impl AggregateType {
 
     /// Return the array extent, or `None` for non-array aggregates.
     #[must_use]
-    pub fn array_length(&self) -> Option<&AggregateLength> {
+    pub const fn array_length(&self) -> Option<&AggregateLength> {
         match self {
             Self::Array { length, .. } => Some(length),
             Self::Tuple { .. } | Self::Record { .. } => None,
@@ -681,7 +705,7 @@ impl AggregateType {
                     }
 
                     (AggregateValueType::Aggregate(l), AggregateValueType::Aggregate(r)) => {
-                        pending.push(TypePair::Aggregate(l, r))
+                        pending.push(TypePair::Aggregate(l, r));
                     }
 
                     (AggregateValueType::Named(l), AggregateValueType::Named(r)) => {

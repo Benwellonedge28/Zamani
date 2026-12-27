@@ -184,6 +184,10 @@ impl HdlirMemoryEndpoint {
     /// The ID types themselves prevent zero-valued identities. This method
     /// exists as a stable local-validation hook and deliberately does not
     /// resolve the endpoint against a graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when validation finds a violated invariant.
     pub fn validate_structure(self) -> HdlirResult<()> {
         match self {
             Self::Signal(id) if id.get() == 0 => Err(HdlirError::invalid_invariant(
@@ -257,7 +261,7 @@ impl HdlirMemoryPortBinding {
 
     /// Return the named endpoint bindings in deterministic key order.
     #[must_use]
-    pub fn bindings(&self) -> &BTreeMap<String, HdlirMemoryEndpoint> {
+    pub const fn bindings(&self) -> &BTreeMap<String, HdlirMemoryEndpoint> {
         &self.bindings
     }
 
@@ -373,7 +377,7 @@ impl HdlirMemoryClause {
     /// The caller must use the registered contract appropriate to this
     /// clause's category before interpreting the payload.
     #[must_use]
-    pub fn value(&self) -> &OperationAttributeValue {
+    pub const fn value(&self) -> &OperationAttributeValue {
         &self.value
     }
 
@@ -472,7 +476,7 @@ impl HdlirMemory {
 
     /// Return the authoritative logical memory type.
     #[must_use]
-    pub fn memory_type(&self) -> &MemoryType {
+    pub const fn memory_type(&self) -> &MemoryType {
         &self.memory_type
     }
 
@@ -736,11 +740,13 @@ impl HdlirMemoryTable {
     }
 
     /// Iterate over declarations in ascending memory-ID order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirMemory> {
         self.memories.values()
     }
 
     /// Iterate over `(ID, declaration)` pairs in ascending ID order.
+    #[must_use]
     pub fn iter_with_ids(&self) -> impl ExactSizeIterator<Item = (&HdlirMemoryId, &HdlirMemory)> {
         self.memories.iter()
     }
@@ -832,7 +838,7 @@ impl HdlirMemoryTable {
         self.validate_structure()?;
 
         for memory in self.memories.values() {
-            memory.validate_module_reference(|module_id| module_exists(module_id))?;
+            memory.validate_module_reference(&mut module_exists)?;
         }
 
         Ok(())

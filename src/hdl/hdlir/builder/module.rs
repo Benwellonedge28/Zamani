@@ -214,7 +214,7 @@ impl ModuleBuilder {
     /// This is the length of the underlying host collection, not a
     /// language-level parameter limit.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.module.parameter_count()
     }
 
@@ -222,7 +222,7 @@ impl ModuleBuilder {
     ///
     /// This is a host collection length, not a hardware-capacity limit.
     #[must_use]
-    pub fn port_count(&self) -> usize {
+    pub const fn port_count(&self) -> usize {
         self.module.port_count()
     }
 
@@ -230,7 +230,7 @@ impl ModuleBuilder {
     ///
     /// This is a host collection length, not a hardware-capacity limit.
     #[must_use]
-    pub fn body_region_count(&self) -> usize {
+    pub const fn body_region_count(&self) -> usize {
         self.module.body_region_count()
     }
 
@@ -239,7 +239,7 @@ impl ModuleBuilder {
     ///
     /// An empty module is permitted during incremental construction.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.parameter_count() == 0 && self.port_count() == 0 && self.body_region_count() == 0
     }
 
@@ -275,7 +275,7 @@ impl ModuleBuilder {
     /// No normalization, case folding, or source-level name resolution
     /// is performed.
     #[must_use]
-    pub fn parameter(&self, name: &str) -> Option<&HdlirModuleParameter> {
+    pub fn find_parameter(&self, name: &str) -> Option<&HdlirModuleParameter> {
         self.module.parameter(name)
     }
 
@@ -552,9 +552,9 @@ mod tests {
             .try_parameter("width", type_id(1), None)
             .expect("distinct exact name is accepted");
 
-        assert!(builder.parameter("WIDTH").is_some());
-        assert!(builder.parameter("width").is_some());
-        assert!(builder.parameter("Width").is_none());
+        assert!(builder.find_parameter("WIDTH").is_some());
+        assert!(builder.find_parameter("width").is_some());
+        assert!(builder.find_parameter("Width").is_none());
     }
 
     #[test]

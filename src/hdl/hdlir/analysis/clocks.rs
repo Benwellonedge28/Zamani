@@ -28,7 +28,7 @@ use crate::hdl::hdlir::ir::clocks::{
     HdlirClockDomain, HdlirClockDomains, HdlirClockEdge, HdlirClockSource,
 };
 use crate::hdl::hdlir::ir::processes::{
-    HdlirEventEdge, HdlirEventSource, HdlirProcess, HdlirProcessKind, HdlirProcessTable,
+    HdlirEventEdge, HdlirEventSource, HdlirProcessKind, HdlirProcessTable,
 };
 
 /// Explicit operational budgets for one clock-analysis invocation.
@@ -190,7 +190,7 @@ pub struct ClockAnalysisFinding {
 }
 
 impl ClockAnalysisFinding {
-    fn new(severity: ClockFindingSeverity, kind: ClockAnalysisFindingKind) -> Self {
+    const fn new(severity: ClockFindingSeverity, kind: ClockAnalysisFindingKind) -> Self {
         Self { severity, kind }
     }
 }
@@ -301,7 +301,7 @@ impl ClockAnalysisReport {
 
     /// Return whether the report contains any findings.
     #[must_use]
-    pub fn has_findings(&self) -> bool {
+    pub const fn has_findings(&self) -> bool {
         !self.findings.is_empty()
     }
 }
@@ -335,6 +335,10 @@ impl Default for ClockAnalysisReport {
 /// or target-capability information. It therefore cannot establish CDC
 /// safety, complete source resolution, physical feasibility, or timing closure.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_clock_relationships(
     domains: &HdlirClockDomains,
     processes: &HdlirProcessTable,
@@ -503,43 +507,41 @@ pub fn analyze_clock_relationships(
 
         let associated_domain = process.clock_domain();
 
-        let domain = match associated_domain {
-            Some(domain_id) => match domain_index.get(&domain_id) {
-                Some(domain) => Some(*domain),
-                None => {
-                    if !record_finding(
-                        &mut report,
-                        budget,
-                        ClockAnalysisFinding::new(
-                            ClockFindingSeverity::Error,
-                            ClockAnalysisFindingKind::MissingProcessClockDomain {
-                                process: process_id,
-                                domain: domain_id,
-                            },
-                        ),
-                    ) {
-                        return report;
-                    }
-                    None
-                }
-            },
-            None => {
-                if matches!(process.kind(), HdlirProcessKind::Sequential)
-                    && !record_finding(
-                        &mut report,
-                        budget,
-                        ClockAnalysisFinding::new(
-                            ClockFindingSeverity::Info,
-                            ClockAnalysisFindingKind::SequentialProcessWithoutExplicitDomain {
-                                process: process_id,
-                            },
-                        ),
-                    )
-                {
+        let domain = if let Some(domain_id) = associated_domain {
+            if let Some(domain) = domain_index.get(&domain_id) {
+                Some(*domain)
+            } else {
+                if !record_finding(
+                    &mut report,
+                    budget,
+                    ClockAnalysisFinding::new(
+                        ClockFindingSeverity::Error,
+                        ClockAnalysisFindingKind::MissingProcessClockDomain {
+                            process: process_id,
+                            domain: domain_id,
+                        },
+                    ),
+                ) {
                     return report;
                 }
                 None
             }
+        } else {
+            if matches!(process.kind(), HdlirProcessKind::Sequential)
+                && !record_finding(
+                    &mut report,
+                    budget,
+                    ClockAnalysisFinding::new(
+                        ClockFindingSeverity::Info,
+                        ClockAnalysisFindingKind::SequentialProcessWithoutExplicitDomain {
+                            process: process_id,
+                        },
+                    ),
+                )
+            {
+                return report;
+            }
+            None
         };
 
         for (event_position, event) in process.events().iter().enumerate() {
@@ -555,14 +557,11 @@ pub fn analyze_clock_relationships(
                 return report;
             }
 
-            let event_index = match u64::try_from(event_position) {
-                Ok(index) => index,
-                Err(_) => {
-                    report.completion = ClockAnalysisCompletion::Incomplete(
-                        ClockAnalysisIncompleteReason::CounterOverflow,
-                    );
-                    return report;
-                }
+            let Ok(event_index) = u64::try_from(event_position) else {
+                report.completion = ClockAnalysisCompletion::Incomplete(
+                    ClockAnalysisIncompleteReason::CounterOverflow,
+                );
+                return report;
             };
 
             // Only compare event edges with a domain's active edge when the

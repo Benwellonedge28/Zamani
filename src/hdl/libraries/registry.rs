@@ -161,6 +161,10 @@ pub struct HdlLibraryIdentity {
 
 impl HdlLibraryIdentity {
     /// Construct a validated library identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -216,6 +220,10 @@ pub struct HdlLibraryDependency {
 
 impl HdlLibraryDependency {
     /// Construct a dependency declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -269,6 +277,10 @@ pub struct HdlLibraryDescriptor {
 
 impl HdlLibraryDescriptor {
     /// Construct a library descriptor with no dependencies or origin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -283,7 +295,7 @@ impl HdlLibraryDescriptor {
 
     /// Return the library's exact identity.
     #[must_use]
-    pub fn identity(&self) -> &HdlLibraryIdentity {
+    pub const fn identity(&self) -> &HdlLibraryIdentity {
         &self.identity
     }
 
@@ -306,6 +318,10 @@ impl HdlLibraryDescriptor {
     ///
     /// The origin is informational only; setting it does not load or verify
     /// an artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the value is rejected.
     pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         let origin = origin.into();
 
@@ -332,6 +348,10 @@ impl HdlLibraryDescriptor {
     /// Two declarations for the same namespace and name are rejected, even
     /// when their version requirements differ. Combining or resolving version
     /// constraints belongs to the dependency resolver.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the value is rejected.
     pub fn with_dependencies(mut self, dependencies: Vec<HdlLibraryDependency>) -> HdlResult<Self> {
         let mut seen = BTreeSet::new();
 
@@ -383,7 +403,7 @@ impl HdlLibraryRegistry {
     /// The first allocated registry-local ID is one. This is an identity
     /// representation convention, not a library-count or hardware limit.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             by_identity: BTreeMap::new(),
             entries: BTreeMap::new(),
@@ -445,6 +465,10 @@ impl HdlLibraryRegistry {
     ///
     /// Existing entries are never overwritten. Registering an identity already
     /// present in this registry returns an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `register_batch` fails.
     pub fn register(&mut self, descriptor: HdlLibraryDescriptor) -> HdlResult<HdlLibraryId> {
         let mut ids = self.register_batch(std::iter::once(descriptor))?;
 
@@ -463,6 +487,10 @@ impl HdlLibraryRegistry {
     ///
     /// IDs are assigned in input order. If validation or ID allocation fails,
     /// the existing registry remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when registration conflicts with an existing entry.
     pub fn register_batch<I>(&mut self, descriptors: I) -> HdlResult<Vec<HdlLibraryId>>
     where
         I: IntoIterator<Item = HdlLibraryDescriptor>,
@@ -734,7 +762,7 @@ mod tests {
             .expect("second registration should succeed");
 
         assert_ne!(first, second);
-        assert!(registry.is_empty() == false || registry.len() == 1);
+        assert!(!registry.is_empty() || registry.len() == 1);
     }
 
     #[test]

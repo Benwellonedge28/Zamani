@@ -166,6 +166,7 @@ impl HdlirErrorCode {
 }
 
 impl fmt::Display for HdlirErrorCode {
+    #[allow(clippy::too_many_lines, reason = "one branch per error kind")]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -478,6 +479,7 @@ impl HdlirError {
     }
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per error kind")]
 impl fmt::Display for HdlirError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}: ", self.code().as_str())?;

@@ -118,7 +118,7 @@ pub enum AnalysisStatus {
 impl AnalysisStatus {
     /// Returns true only when the requested analysis completed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         matches!(self, Self::Complete)
     }
 }
@@ -176,6 +176,7 @@ impl DependencyGraph {
     ///
     /// An unknown node returns `None`. A known node without dependencies
     /// returns `Some` with an empty iterator.
+    #[must_use]
     pub fn dependencies(&self, id: &HdlId) -> Option<impl Iterator<Item = &HdlId>> {
         self.edges.get(id).map(|dependencies| dependencies.iter())
     }
@@ -228,7 +229,7 @@ impl DependencyAnalysis {
     /// `false` does not necessarily mean a cycle exists: the analysis may
     /// instead be incomplete.
     #[must_use]
-    pub fn is_acyclic_and_complete(&self) -> bool {
+    pub const fn is_acyclic_and_complete(&self) -> bool {
         self.status.is_complete() && self.cycles.is_empty()
     }
 }
@@ -356,7 +357,7 @@ fn budget_reached(limit: Option<usize>, work: usize) -> bool {
     limit.is_some_and(|maximum| work >= maximum)
 }
 
-fn incomplete(
+const fn incomplete(
     graph: DependencyGraph,
     cycles: Vec<DependencyCycle>,
     reason: IncompleteReason,
@@ -563,7 +564,10 @@ mod tests {
         assert!(result.status.is_complete());
         assert_eq!(result.graph.edge_count(), 1);
         assert_eq!(
-            result.graph.dependencies(&id("a")).map(Iterator::collect),
+            result
+                .graph
+                .dependencies(&id("a"))
+                .map(|items| items.cloned().collect()),
             Some(vec![id("b")])
         );
         assert!(result.cycles.is_empty());

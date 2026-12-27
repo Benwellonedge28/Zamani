@@ -155,6 +155,10 @@ impl HdlTargetConstraint {
     ///
     /// This constructor does not validate property registration, resolve
     /// symbolic values, check units, or establish target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetConstraintsError`] when `validate_text` fails.
     pub fn new(
         property: HdlPropertyRequirement,
         origin: Option<String>,
@@ -216,7 +220,7 @@ impl HdlTargetConstraints {
 
     /// Return the number of stored entries.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
@@ -224,11 +228,12 @@ impl HdlTargetConstraints {
     ///
     /// An empty collection provides no evidence that a target is feasible.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Iterate over constraint records in insertion order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlTargetConstraint> {
         self.entries.iter()
     }
@@ -250,6 +255,10 @@ impl HdlTargetConstraints {
     /// to the supplied target. It does not establish that any property is
     /// satisfied, that the target exists physically, or that realization is
     /// possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetConstraintsError`] in these cases: the supplied target description is locally invalid; the constraints were checked against a different target identity; or when `validate` or `validate_text` fails.
     pub fn validate_for(
         &self,
         target: &HdlTargetDescription,

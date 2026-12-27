@@ -265,9 +265,9 @@ impl WorkBudget {
         }
 
         // `permits` can only be false for a bounded budget.
-        let limit = self
-            .limit
-            .expect("a failed budget check must have a configured limit");
+        let Some(limit) = self.limit else {
+            return Ok(());
+        };
 
         Err(HdlirConfigError::BudgetExceeded {
             kind: kind.as_str().to_owned(),
@@ -301,7 +301,7 @@ impl fmt::Display for WorkBudget {
 ///
 /// The enum is non-exhaustive so future core dimensions can be introduced
 /// without promising that the current set is complete.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum BudgetKind {
     /// Input bytes accepted by an operation that supports this budget.
@@ -337,6 +337,20 @@ pub enum BudgetKind {
     /// namespaced key. Configuration insertion also validates this value to
     /// guard against directly constructed invalid variants.
     Custom(String),
+}
+
+/// Budget kinds order by their canonical key, so configured budgets iterate
+/// in the same order as their serialized keys.
+impl Ord for BudgetKind {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.as_str().cmp(other.as_str())
+    }
+}
+
+impl PartialOrd for BudgetKind {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 impl BudgetKind {
@@ -547,7 +561,7 @@ impl HdlirConfig {
     /// by the applicable HDLIR contract. This setting selects additional
     /// verification behavior; it cannot authorize trusting malformed IR.
     #[must_use]
-    pub fn with_verification_policy(mut self, policy: VerificationPolicy) -> Self {
+    pub const fn with_verification_policy(mut self, policy: VerificationPolicy) -> Self {
         self.verification = policy;
         self
     }
@@ -558,7 +572,7 @@ impl HdlirConfig {
     /// a migration path. The compatibility subsystem must validate the
     /// specific versions and operations involved.
     #[must_use]
-    pub fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
+    pub const fn with_compatibility_policy(mut self, policy: CompatibilityPolicy) -> Self {
         self.compatibility = policy;
         self
     }
@@ -568,14 +582,14 @@ impl HdlirConfig {
     /// The registry must still validate extension registration, schema
     /// versions, and operation definitions.
     #[must_use]
-    pub fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
+    pub const fn with_extension_policy(mut self, policy: ExtensionPolicy) -> Self {
         self.extensions = policy;
         self
     }
 
     /// Return a configuration with a different diagnostic-limit policy.
     #[must_use]
-    pub fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
+    pub const fn with_diagnostic_limit_policy(mut self, policy: DiagnosticLimitPolicy) -> Self {
         self.diagnostic_limit_policy = policy;
         self
     }
@@ -599,6 +613,7 @@ impl HdlirConfig {
     /// Consumers constructing deterministic configuration fingerprints
     /// should include the key and the exact optional limit for every entry
     /// that affects the result being cached.
+    #[must_use]
     pub fn budgets(&self) -> impl ExactSizeIterator<Item = (&BudgetKind, &WorkBudget)> {
         self.budgets.iter()
     }

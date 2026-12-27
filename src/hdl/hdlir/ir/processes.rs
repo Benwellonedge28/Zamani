@@ -376,7 +376,7 @@ impl HdlirProcess {
 
     /// Return the process execution category.
     #[must_use]
-    pub fn kind(&self) -> &HdlirProcessKind {
+    pub const fn kind(&self) -> &HdlirProcessKind {
         &self.kind
     }
 
@@ -400,7 +400,7 @@ impl HdlirProcess {
 
     /// Return process attributes in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, OperationAttributeValue> {
+    pub const fn attributes(&self) -> &BTreeMap<String, OperationAttributeValue> {
         &self.attributes
     }
 
@@ -412,7 +412,7 @@ impl HdlirProcess {
 
     /// Return the number of event specifications.
     #[must_use]
-    pub fn event_count(&self) -> usize {
+    pub const fn event_count(&self) -> usize {
         self.events.len()
     }
 
@@ -634,6 +634,7 @@ impl HdlirProcessTable {
     }
 
     /// Iterate over processes in insertion order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirProcess> {
         self.processes.iter()
     }
@@ -645,13 +646,13 @@ impl HdlirProcessTable {
 
     /// Return the number of stored processes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.processes.len()
     }
 
     /// Return whether the table contains no processes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.processes.is_empty()
     }
 
@@ -931,9 +932,8 @@ mod tests {
         let second = process(2, HdlirProcessKind::Combinational, Vec::new(), None);
         let third = process(3, HdlirProcessKind::Combinational, Vec::new(), None);
 
-        let mut table =
-            HdlirProcessTable::from_processes([first.clone(), second.clone(), third.clone()])
-                .expect("unique process IDs");
+        let mut table = HdlirProcessTable::from_processes([first, second.clone(), third.clone()])
+            .expect("unique process IDs");
 
         assert_eq!(
             table.remove(process_id(2)).expect("valid index"),

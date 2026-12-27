@@ -61,9 +61,7 @@ use std::collections::BTreeMap;
 
 use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::HdlirNetId;
-use crate::hdl::hdlir::ir::connectivity::{
-    HdlirConnection, HdlirConnectivity, HdlirDriverPolicy, HdlirEndpoint,
-};
+use crate::hdl::hdlir::ir::connectivity::{HdlirConnection, HdlirConnectivity, HdlirEndpoint};
 
 /// Result of checking whether a source endpoint's type can connect to a
 /// destination endpoint's type.
@@ -243,13 +241,16 @@ pub struct ConnectivityVerificationReport {
 /// in an illegal role, types are incompatible or indeterminate, a sink is
 /// attached to multiple connection records, a policy is invalid, arithmetic
 /// overflows, or the operational budget is exhausted.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass over every rule it checks"
+)]
 pub fn verify_connectivity<C: ConnectivityContext>(
     connectivity: &HdlirConnectivity,
     context: &C,
     budget: ConnectivityVerificationBudget,
 ) -> HdlirResult<ConnectivityVerificationReport> {
     let mut verifier = ConnectivityVerifier {
-        context,
         budget,
         report: ConnectivityVerificationReport::default(),
     };
@@ -408,13 +409,12 @@ pub fn verify_connectivity<C: ConnectivityContext>(
     Ok(verifier.report)
 }
 
-struct ConnectivityVerifier<'a, C: ConnectivityContext> {
-    context: &'a C,
+struct ConnectivityVerifier {
     budget: ConnectivityVerificationBudget,
     report: ConnectivityVerificationReport,
 }
 
-impl<C: ConnectivityContext> ConnectivityVerifier<'_, C> {
+impl ConnectivityVerifier {
     fn consume_work(&mut self, operation: &'static str) -> HdlirResult<()> {
         let next = self.report.work_items.checked_add(1).ok_or_else(|| {
             HdlirError::invalid_invariant(

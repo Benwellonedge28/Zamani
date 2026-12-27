@@ -108,7 +108,7 @@ pub struct CycleAnalysis {
 impl CycleAnalysis {
     /// Returns true only when analysis completed and no cycles exist.
     #[must_use]
-    pub fn is_acyclic_and_complete(&self) -> bool {
+    pub const fn is_acyclic_and_complete(&self) -> bool {
         self.status.is_complete() && self.components.is_empty()
     }
 
@@ -116,13 +116,13 @@ impl CycleAnalysis {
     ///
     /// This can be true even when the overall analysis is incomplete.
     #[must_use]
-    pub fn has_cycles(&self) -> bool {
+    pub const fn has_cycles(&self) -> bool {
         !self.components.is_empty()
     }
 
     /// Returns true if all requested analysis completed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.status.is_complete()
     }
 
@@ -172,9 +172,9 @@ impl CycleAnalysis {
 /// # Examples
 ///
 /// ```
-/// use crate::frontend::semantic::domains::hdl::HdlId;
-/// use crate::hdl::analysis::cycles::analyze_cycles;
-/// use crate::hdl::analysis::dependencies::{
+/// use zamani_compiler::frontend::semantic::domains::hdl::HdlId;
+/// use zamani_compiler::hdl::analysis::cycles::analyze_cycles;
+/// use zamani_compiler::hdl::analysis::dependencies::{
 ///     DependencyAnalysisConfig, DependencyGraph,
 /// };
 ///
@@ -191,7 +191,19 @@ impl CycleAnalysis {
 /// assert!(result.has_cycles());
 /// ```
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig) -> CycleAnalysis {
+    // Pass 2: iterative DFS on the original graph to obtain finishing order.
+    // Explicit frames prevent call-stack growth with graph depth.
+    struct Frame<'a> {
+        node: &'a HdlId,
+        neighbors: Vec<&'a HdlId>,
+        next: usize,
+    }
+
     if config
         .max_nodes
         .is_some_and(|limit| graph.node_count() > limit)
@@ -231,14 +243,6 @@ pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig
             .insert(source.clone());
     }
 
-    // Pass 2: iterative DFS on the original graph to obtain finishing order.
-    // Explicit frames prevent call-stack growth with graph depth.
-    struct Frame<'a> {
-        node: &'a HdlId,
-        neighbors: Vec<&'a HdlId>,
-        next: usize,
-    }
-
     let mut visited = BTreeSet::<HdlId>::new();
     let mut finish_order = Vec::<HdlId>::new();
 
@@ -255,7 +259,7 @@ pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig
 
         let neighbors = graph
             .dependencies(root)
-            .map(|items| items.collect::<Vec<_>>())
+            .map(std::iter::Iterator::collect::<Vec<_>>)
             .unwrap_or_default();
 
         let mut stack = vec![Frame {
@@ -282,7 +286,7 @@ pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig
             if visited.insert(neighbor.clone()) {
                 let neighbors = graph
                     .dependencies(neighbor)
-                    .map(|items| items.collect::<Vec<_>>())
+                    .map(std::iter::Iterator::collect::<Vec<_>>)
                     .unwrap_or_default();
 
                 if !charge(config, &mut work) {
@@ -342,7 +346,7 @@ pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig
         let cyclic = members.len() > 1
             || graph
                 .dependencies(&members[0])
-                .is_some_and(|items| items.any(|id| id == &members[0]));
+                .is_some_and(|mut items| items.any(|id| id == &members[0]));
 
         if !cyclic {
             continue;
@@ -488,12 +492,13 @@ fn find_witness(
             return WitnessResult::NotFound;
         }
 
+        // `reverse_path` runs start, ..., first; reversed it runs
+        // first, ..., start, which already closes the cycle.
         reverse_path.reverse();
 
         let mut path = Vec::with_capacity(reverse_path.len() + 1);
         path.push(start.clone());
         path.extend(reverse_path);
-        path.push(start.clone());
 
         return WitnessResult::Found(DependencyCycle { path });
     }
@@ -510,11 +515,11 @@ fn charge(config: &DependencyAnalysisConfig, work: &mut usize) -> bool {
     true
 }
 
-fn incomplete(reason: IncompleteReason, work_units: usize) -> CycleAnalysis {
+const fn incomplete(reason: IncompleteReason, work_units: usize) -> CycleAnalysis {
     incomplete_with(Vec::new(), reason, work_units)
 }
 
-fn incomplete_with(
+const fn incomplete_with(
     components: Vec<CyclicComponent>,
     reason: IncompleteReason,
     work_units: usize,

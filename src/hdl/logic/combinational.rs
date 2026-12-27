@@ -196,7 +196,7 @@ impl DependencyGraph {
 
     /// Return the graph's dependency relation in deterministic key order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeMap<HdlId, BTreeSet<HdlId>> {
+    pub const fn dependencies(&self) -> &BTreeMap<HdlId, BTreeSet<HdlId>> {
         &self.dependencies_by_target
     }
 
@@ -358,7 +358,7 @@ impl CombinationalRegion {
     }
 
     /// Borrow the dependency graph for adding read relationships.
-    pub fn dependencies_mut(&mut self) -> &mut DependencyGraph {
+    pub const fn dependencies_mut(&mut self) -> &mut DependencyGraph {
         &mut self.dependencies
     }
 }

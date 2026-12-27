@@ -395,9 +395,13 @@ fn progressively_larger_payloads_round_trip_without_payload_loss() {
             "decoding must preserve every payload byte"
         );
 
+        // Default encoding adds a payload digest; everything else round-trips.
+        let mut envelope = decoded.format().clone();
+        assert!(envelope.integrity().is_some());
+        envelope.set_integrity(None);
+
         assert_eq!(
-            decoded.format(),
-            &format,
+            &envelope, &format,
             "the artifact envelope must survive the round trip"
         );
     }

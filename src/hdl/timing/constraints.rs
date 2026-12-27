@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -100,6 +99,10 @@ impl TimingName {
     ///
     /// This performs basic structural validation, not canonical lexer or
     /// language-level name validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: a supplied name was structurally invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, TimingConstraintError> {
         let value = value.into();
 
@@ -283,7 +286,7 @@ pub struct TimingConstraintItem {
 }
 
 impl TimingConstraintItem {
-    fn new(
+    const fn new(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         name: Option<TimingName>,
@@ -300,7 +303,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct an ordinary timing property assignment.
-    pub fn property(
+    #[must_use]
+    pub const fn property(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         name: TimingName,
@@ -316,7 +320,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct a named comparison constraint.
-    pub fn comparison(
+    #[must_use]
+    pub const fn comparison(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         name: TimingName,
@@ -333,7 +338,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct a `require` timing expression.
-    pub fn requirement(
+    #[must_use]
+    pub const fn requirement(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         expression: NodeId,
@@ -348,7 +354,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct a `prefer` timing expression.
-    pub fn preference(
+    #[must_use]
+    pub const fn preference(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         expression: NodeId,
@@ -363,11 +370,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct a `hint` timing expression.
-    pub fn hint(
-        node_id: NodeId,
-        parent_scope: Option<NodeId>,
-        expression: NodeId,
-    ) -> Self {
+    #[must_use]
+    pub const fn hint(node_id: NodeId, parent_scope: Option<NodeId>, expression: NodeId) -> Self {
         Self::new(
             node_id,
             parent_scope,
@@ -378,7 +382,8 @@ impl TimingConstraintItem {
     }
 
     /// Construct a timing assertion expression.
-    pub fn assertion(
+    #[must_use]
+    pub const fn assertion(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         expression: NodeId,
@@ -396,7 +401,8 @@ impl TimingConstraintItem {
     ///
     /// The relation's body, if any, is represented by additional items whose
     /// `parent_scope` refers to this relation's `node_id`.
-    pub fn relation(
+    #[must_use]
+    pub const fn relation(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         from: TimingName,
@@ -413,7 +419,8 @@ impl TimingConstraintItem {
 
     /// Construct a named timing scope, such as a window, path, budget, or
     /// nested named block.
-    pub fn named_scope(
+    #[must_use]
+    pub const fn named_scope(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         name: TimingName,
@@ -430,48 +437,27 @@ impl TimingConstraintItem {
     }
 
     /// Construct a timing exception scope, optionally named.
-    pub fn exception(
+    #[must_use]
+    pub const fn exception(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
         name: Option<TimingName>,
     ) -> Self {
-        Self::new(
-            node_id,
-            parent_scope,
-            name,
-            None,
-            TimingItemKind::Exception,
-        )
+        Self::new(node_id, parent_scope, name, None, TimingItemKind::Exception)
     }
 
     /// Construct a timing-analysis scope.
-    pub fn analysis(
-        node_id: NodeId,
-        parent_scope: Option<NodeId>,
-    ) -> Self {
-        Self::new(
-            node_id,
-            parent_scope,
-            None,
-            None,
-            TimingItemKind::Analysis,
-        )
+    #[must_use]
+    pub const fn analysis(node_id: NodeId, parent_scope: Option<NodeId>) -> Self {
+        Self::new(node_id, parent_scope, None, None, TimingItemKind::Analysis)
     }
 
     /// Construct an attribute reference.
     ///
     /// The attribute node remains owned by the canonical AST.
-    pub fn attribute(
-        node_id: NodeId,
-        parent_scope: Option<NodeId>,
-    ) -> Self {
-        Self::new(
-            node_id,
-            parent_scope,
-            None,
-            None,
-            TimingItemKind::Attribute,
-        )
+    #[must_use]
+    pub const fn attribute(node_id: NodeId, parent_scope: Option<NodeId>) -> Self {
+        Self::new(node_id, parent_scope, None, None, TimingItemKind::Attribute)
     }
 
     /// Construct an extension-defined timing item.
@@ -479,6 +465,7 @@ impl TimingConstraintItem {
     /// Use this only when the active grammar/extension defines a timing item
     /// that does not yet have a dedicated variant. The adapter must preserve
     /// the original expression reference, if the extension has one.
+    #[must_use]
     pub fn extension(
         node_id: NodeId,
         parent_scope: Option<NodeId>,
@@ -508,7 +495,7 @@ impl TimingConstraintItem {
 
     /// Return the item's optional name.
     #[must_use]
-    pub fn name(&self) -> Option<&TimingName> {
+    pub const fn name(&self) -> Option<&TimingName> {
         self.name.as_ref()
     }
 
@@ -570,6 +557,10 @@ impl TimingConstraintSet {
     ///
     /// This constructor does not resolve names, validate units, prove
     /// satisfiability, or decide target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: a canonical AST node identity was repeated in the flattened model; an item's parent scope does not exist in the declaration; an item's parent exists but cannot contain child items; the parent-scope relation contains a cycle.
     pub fn new(
         source_node: NodeId,
         name: TimingName,
@@ -582,9 +573,7 @@ impl TimingConstraintSet {
         let mut by_node = BTreeMap::new();
         for item in &items {
             if !item_nodes.insert(item.node_id) {
-                return Err(TimingConstraintError::DuplicateAstNode {
-                    node: item.node_id,
-                });
+                return Err(TimingConstraintError::DuplicateAstNode { node: item.node_id });
             }
 
             by_node.insert(item.node_id, item);
@@ -634,9 +623,7 @@ impl TimingConstraintSet {
         for item in &items {
             if let Some(expression) = item.expression {
                 if !item_nodes.insert(expression) {
-                    return Err(TimingConstraintError::DuplicateAstNode {
-                        node: expression,
-                    });
+                    return Err(TimingConstraintError::DuplicateAstNode { node: expression });
                 }
             }
         }
@@ -657,13 +644,13 @@ impl TimingConstraintSet {
 
     /// Return the timing declaration's name.
     #[must_use]
-    pub fn name(&self) -> &TimingName {
+    pub const fn name(&self) -> &TimingName {
         &self.name
     }
 
     /// Return its optional logical target reference.
     #[must_use]
-    pub fn target(&self) -> Option<&TimingName> {
+    pub const fn target(&self) -> Option<&TimingName> {
         self.target.as_ref()
     }
 
@@ -686,10 +673,10 @@ impl TimingConstraintSet {
     }
 
     /// Iterate over items of the requested structural kind.
-    pub fn items_of_kind(
-        &self,
-        kind: &TimingItemKind,
-    ) -> impl Iterator<Item = &TimingConstraintItem> {
+    pub fn items_of_kind<'a>(
+        &'a self,
+        kind: &'a TimingItemKind,
+    ) -> impl Iterator<Item = &'a TimingConstraintItem> + 'a {
         self.items.iter().filter(move |item| item.kind() == kind)
     }
 
@@ -815,25 +802,17 @@ mod tests {
             node(1),
             name("system_timing"),
             None,
-            vec![
-                TimingConstraintItem::property(
-                    node(2),
-                    None,
-                    name("future_property"),
-                    node(3),
-                ),
-            ],
+            vec![TimingConstraintItem::property(
+                node(2),
+                None,
+                name("future_property"),
+                node(3),
+            )],
         )
         .expect("valid timing declaration");
 
-        assert_eq!(
-            set.items_named("future_property").count(),
-            1
-        );
-        assert_eq!(
-            set.items()[0].kind(),
-            &TimingItemKind::Property
-        );
+        assert_eq!(set.items_named("future_property").count(), 1);
+        assert_eq!(set.items()[0].kind(), &TimingItemKind::Property);
     }
 
     #[test]
@@ -843,18 +822,8 @@ mod tests {
             name("timing"),
             None,
             vec![
-                TimingConstraintItem::property(
-                    node(2),
-                    None,
-                    name("period"),
-                    node(3),
-                ),
-                TimingConstraintItem::property(
-                    node(4),
-                    None,
-                    name("period"),
-                    node(5),
-                ),
+                TimingConstraintItem::property(node(2), None, name("period"), node(3)),
+                TimingConstraintItem::property(node(4), None, name("period"), node(5)),
             ],
         )
         .expect("repeated properties must remain available to semantic validation");
@@ -913,12 +882,7 @@ mod tests {
                     name("critical_path"),
                     TimingScopeKind::Path,
                 ),
-                TimingConstraintItem::property(
-                    node(3),
-                    Some(node(2)),
-                    name("latency"),
-                    node(4),
-                ),
+                TimingConstraintItem::property(node(3), Some(node(2)), name("latency"), node(4)),
             ],
         )
         .expect("valid nested timing scope");
@@ -954,18 +918,8 @@ mod tests {
             name("timing"),
             None,
             vec![
-                TimingConstraintItem::property(
-                    node(2),
-                    None,
-                    name("period"),
-                    node(3),
-                ),
-                TimingConstraintItem::property(
-                    node(4),
-                    Some(node(2)),
-                    name("latency"),
-                    node(5),
-                ),
+                TimingConstraintItem::property(node(2), None, name("period"), node(3)),
+                TimingConstraintItem::property(node(4), Some(node(2)), name("latency"), node(5)),
             ],
         );
 
@@ -982,18 +936,8 @@ mod tests {
             name("timing"),
             None,
             vec![
-                TimingConstraintItem::property(
-                    node(2),
-                    None,
-                    name("period"),
-                    node(3),
-                ),
-                TimingConstraintItem::property(
-                    node(2),
-                    None,
-                    name("latency"),
-                    node(4),
-                ),
+                TimingConstraintItem::property(node(2), None, name("period"), node(3)),
+                TimingConstraintItem::property(node(2), None, name("latency"), node(4)),
             ],
         );
 

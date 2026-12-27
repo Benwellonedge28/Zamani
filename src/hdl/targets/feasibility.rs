@@ -259,7 +259,7 @@ pub struct HdlTargetFeasibilityReport {
 impl HdlTargetFeasibilityReport {
     /// Return the identity of the assessed target description.
     #[must_use]
-    pub fn target_id(&self) -> &TargetId {
+    pub const fn target_id(&self) -> &TargetId {
         &self.target_id
     }
 
@@ -283,7 +283,7 @@ impl HdlTargetFeasibilityReport {
     /// Inspect the per-requirement results and summary for the detailed
     /// evidence behind the capability portion of the decision.
     #[must_use]
-    pub fn capability_assessment(&self) -> &HdlTargetCapabilityAssessment {
+    pub const fn capability_assessment(&self) -> &HdlTargetCapabilityAssessment {
         &self.capability_assessment
     }
 
@@ -300,7 +300,7 @@ impl HdlTargetFeasibilityReport {
     ///
     /// A vacuous capability assessment is not proof that a design is feasible.
     #[must_use]
-    pub fn has_vacuous_capability_assessment(&self) -> bool {
+    pub const fn has_vacuous_capability_assessment(&self) -> bool {
         self.capability_assessment.is_vacuous()
     }
 

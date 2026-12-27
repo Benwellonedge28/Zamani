@@ -222,14 +222,13 @@ pub fn verify_process_contract(
     process.validate_structure()?;
 
     match process.kind() {
-        HdlirProcessKind::Combinational | HdlirProcessKind::Sequential => {
+        HdlirProcessKind::Combinational
+        | HdlirProcessKind::Sequential
+        | HdlirProcessKind::EventDriven => {
             // Canonical process validation owns the local rules for these
-            // built-in categories. Body and graph semantics are checked by
-            // the enclosing HDLIR verifier.
-        }
-        HdlirProcessKind::EventDriven => {
-            // The canonical process model checks that an event-driven process
-            // declares at least one event. Event-source resolution is global.
+            // built-in categories, including that an event-driven process
+            // declares at least one event. Body and graph semantics, and
+            // event-source resolution, are checked by the enclosing verifier.
         }
         HdlirProcessKind::Protocol | HdlirProcessKind::Custom(_) => {
             let verifier = extensions.ok_or_else(|| HdlirError::UnsupportedFeature {

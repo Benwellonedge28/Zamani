@@ -288,6 +288,24 @@ pub const fn schema_version() -> u16 {
     TIMING_SCHEMA_VERSION
 }
 
+/// Clock declarations and their properties.
+pub mod clock;
+
+/// Reset declarations, polarity and assertion modes.
+pub mod reset;
+
+/// Clock domains and their members.
+pub mod domain;
+
+/// Clock-domain crossings and their declared synchronization.
+pub mod crossing;
+
+/// Timing constraints and intents.
+pub mod constraints;
+
+/// Timing checks over the declared model.
+pub mod analysis;
+
 #[cfg(test)]
 mod tests {
     use super::*;

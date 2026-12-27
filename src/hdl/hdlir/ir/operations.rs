@@ -170,10 +170,10 @@ pub enum OperationAttributeValue {
     Value(HdlirValueId),
 
     /// An ordered array of attribute values.
-    Array(Vec<OperationAttributeValue>),
+    Array(Vec<Self>),
 
     /// A dictionary of attribute values with deterministic key ordering.
-    Dictionary(BTreeMap<String, OperationAttributeValue>),
+    Dictionary(BTreeMap<String, Self>),
 
     /// A schema-defined constant payload.
     ///
@@ -336,7 +336,7 @@ impl HdlirOperation {
 
     /// Return the registered qualified operation name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -364,7 +364,7 @@ impl HdlirOperation {
 
     /// Return operation attributes in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, OperationAttributeValue> {
+    pub const fn attributes(&self) -> &BTreeMap<String, OperationAttributeValue> {
         &self.attributes
     }
 
@@ -382,13 +382,13 @@ impl HdlirOperation {
 
     /// Return the operand count as a host collection length.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operands.len()
     }
 
     /// Return the result count as a host collection length.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
@@ -400,7 +400,7 @@ impl HdlirOperation {
 
     /// Return the nested-region reference count as a host collection length.
     #[must_use]
-    pub fn region_count(&self) -> usize {
+    pub const fn region_count(&self) -> usize {
         self.regions.len()
     }
 
@@ -544,7 +544,7 @@ mod tests {
 
     fn operation_definition(name: &str, operands: Arity, results: Arity) -> OperationDefinition {
         let name = qualified_name(name);
-        let dialect = QualifiedName::parse(name.namespace()).expect("valid dialect name");
+        let dialect = QualifiedName::dialect(name.namespace()).expect("valid dialect name");
 
         OperationDefinition::new(
             name,

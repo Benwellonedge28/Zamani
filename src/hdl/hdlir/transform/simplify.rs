@@ -222,7 +222,7 @@ impl SimplifiedExpressions {
     ///
     /// Unreachable nodes are deliberately absent from this map.
     #[must_use]
-    pub fn old_to_new(&self) -> &BTreeMap<ExprId, ExprId> {
+    pub const fn old_to_new(&self) -> &BTreeMap<ExprId, ExprId> {
         &self.old_to_new
     }
 
@@ -305,7 +305,7 @@ pub fn simplify_expressions(
     output.validate()?;
 
     let retained_nodes = output.len();
-    let removed_nodes = original_nodes.checked_sub(retained_nodes).ok_or_else(|| {
+    let removed_nodes = original_nodes.checked_sub(retained_nodes).ok_or({
         SimplifyError::ExpressionGraph(ExprError::InvalidGraph {
             node: None,
             reason: "compacted graph contains more nodes than the source graph",
@@ -523,8 +523,11 @@ mod tests {
 
     #[test]
     fn rejects_an_invalid_root() {
+        // An identity taken from another graph does not name a node here.
+        let mut other = ExprGraph::new();
+        let foreign = other.symbol("x").expect("valid symbol");
         let source = ExprGraph::new();
 
-        assert!(simplify_expressions(&source, &[ExprId::from_test_only()]).is_err());
+        assert!(simplify_expressions(&source, &[foreign]).is_err());
     }
 }

@@ -425,6 +425,10 @@ impl ResourceAnalysisReport {
 /// `completion` is set to `Incomplete`. Callers must not treat the report as
 /// complete or use partial aggregates as exact totals.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_resources(
     memories: &HdlirMemoryTable,
     facts: &[ResourceFact],
@@ -467,12 +471,11 @@ pub fn analyze_resources(
             match dimension {
                 MemoryDepth::Known(extent) => {
                     if let Some(current) = element_count {
-                        match current.checked_mul(extent.get()) {
-                            Some(product) => element_count = Some(product),
-                            None => {
-                                element_count = None;
-                                uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
-                            }
+                        if let Some(product) = current.checked_mul(extent.get()) {
+                            element_count = Some(product);
+                        } else {
+                            element_count = None;
+                            uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
                         }
                     }
                 }
@@ -498,29 +501,24 @@ pub fn analyze_resources(
         }
 
         let storage_bits = match (element_count, element_bits) {
-            (Some(elements), Some(bits)) => match elements.checked_mul(bits) {
-                Some(total) => Some(total),
-                None => {
-                    uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
-                    None
-                }
-            },
+            (Some(elements), Some(bits)) => elements.checked_mul(bits).or_else(|| {
+                uncertainty = Some(MemoryEstimateUncertainty::ArithmeticOverflow);
+                None
+            }),
             _ => None,
         };
 
         if matches!(
             uncertainty,
             Some(MemoryEstimateUncertainty::ArithmeticOverflow)
+        ) && !record_finding(
+            &mut report,
+            budget,
+            ResourceAnalysisFindingKind::MemoryEstimateOverflow {
+                memory_id: memory_id_text.clone(),
+            },
         ) {
-            if !record_finding(
-                &mut report,
-                budget,
-                ResourceAnalysisFindingKind::MemoryEstimateOverflow {
-                    memory_id: memory_id_text.clone(),
-                },
-            ) {
-                return report;
-            }
+            return report;
         }
 
         report.memory_estimates.push(MemoryStorageEstimate {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -229,9 +228,7 @@ impl<Time, Payload> ScheduledEvent<Time, Payload> {
 // with the same time and delta cycle are distinguished by their unique IDs.
 impl<Time: PartialEq, Payload> PartialEq for ScheduledEvent<Time, Payload> {
     fn eq(&self, other: &Self) -> bool {
-        self.time == other.time
-            && self.delta_cycle == other.delta_cycle
-            && self.id == other.id
+        self.time == other.time && self.delta_cycle == other.delta_cycle && self.id == other.id
     }
 }
 
@@ -292,11 +289,11 @@ impl Error for EventQueueError {}
 ///
 /// # Complexity
 ///
-/// - [`Self::schedule_at`]: `O(log n)` amortized heap work.
-/// - [`Self::schedule_at_delta`]: `O(log n)` amortized heap work.
-/// - [`Self::peek`]: `O(1)`.
-/// - [`Self::pop`]: `O(log n)`.
-/// - [`Self::len`]: `O(1)`.
+/// - [`Self::schedule_at`] takes `O(log n)` amortized heap work.
+/// - [`Self::schedule_at_delta`] takes `O(log n)` amortized heap work.
+/// - [`Self::peek`] takes `O(1)`.
+/// - [`Self::pop`] takes `O(log n)`.
+/// - [`Self::len`] takes `O(1)`.
 ///
 /// These complexity statements exclude payload construction, payload
 /// destruction, and allocator costs.
@@ -318,7 +315,7 @@ impl<Time, Payload> EventQueue<Time, Payload> {
     /// The queue allocates storage as events are inserted. It does not impose
     /// a fixed event-count limit or reserve a large default capacity.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             heap: BinaryHeap::new(),
             next_sequence: 0,
@@ -345,11 +342,11 @@ impl<Time, Payload> EventQueue<Time, Payload> {
     ///
     /// Returns the queue-local event identity. If identity allocation would
     /// overflow, the event is not inserted and an error is returned.
-    pub fn schedule_at(
-        &mut self,
-        time: Time,
-        payload: Payload,
-    ) -> Result<EventId, EventQueueError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventQueueError`] when the input violates this function's preconditions.
+    pub fn schedule_at(&mut self, time: Time, payload: Payload) -> Result<EventId, EventQueueError>
     where
         Time: Ord,
     {
@@ -367,6 +364,10 @@ impl<Time, Payload> EventQueue<Time, Payload> {
     ///
     /// Returns the queue-local event identity. If identity allocation would
     /// overflow, the event is not inserted and an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventQueueError`] in these cases: no further insertion sequence can be allocated without wrapping.
     pub fn schedule_at_delta(
         &mut self,
         time: Time,
@@ -411,7 +412,10 @@ impl<Time, Payload> EventQueue<Time, Payload> {
     /// Remove and return the next event.
     ///
     /// Returns `None` when the queue is empty.
-    pub fn pop(&mut self) -> Option<ScheduledEvent<Time, Payload>> {
+    pub fn pop(&mut self) -> Option<ScheduledEvent<Time, Payload>>
+    where
+        Time: Ord,
+    {
         self.heap.pop().map(|entry| entry.0)
     }
 
@@ -440,7 +444,7 @@ mod tests {
 
     #[test]
     fn empty_queue_has_no_next_event() {
-        let queue = EventQueue::<u64, &'static str>::new();
+        let mut queue = EventQueue::<u64, &'static str>::new();
 
         assert!(queue.is_empty());
         assert_eq!(queue.len(), 0);
@@ -534,14 +538,8 @@ mod tests {
             .schedule_at(1_u64, NonOrderedPayload { label: "second" })
             .expect("schedule");
 
-        assert_eq!(
-            queue.pop().expect("event").payload().label,
-            "first"
-        );
-        assert_eq!(
-            queue.pop().expect("event").payload().label,
-            "second"
-        );
+        assert_eq!(queue.pop().expect("event").payload().label, "first");
+        assert_eq!(queue.pop().expect("event").payload().label, "second");
     }
 
     #[test]
@@ -594,8 +592,7 @@ mod tests {
             .schedule_at_delta(9_u64, 3, String::from("payload"))
             .expect("schedule");
 
-        let (actual_id, time, delta, payload) =
-            queue.pop().expect("event").into_parts();
+        let (actual_id, time, delta, payload) = queue.pop().expect("event").into_parts();
 
         assert_eq!(actual_id, id);
         assert_eq!(time, 9);
@@ -625,7 +622,10 @@ mod tests {
             queue.schedule_at(value, value).expect("schedule");
         }
 
-        assert_eq!(queue.len(), count as usize);
+        assert_eq!(
+            queue.len(),
+            usize::try_from(count).expect("test count fits usize")
+        );
 
         for expected in 0..count {
             let event = queue.pop().expect("event");

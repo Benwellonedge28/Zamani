@@ -144,6 +144,10 @@ impl HdlContractKindId {
     /// The identifier must be non-empty and must not contain leading or
     /// trailing whitespace. Namespace syntax and registration are validated
     /// by the extension registry that owns those policies.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlContractError`] in these cases: an extension identifier is empty or has leading/trailing whitespace.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlContractError> {
         let value = value.into();
 
@@ -192,7 +196,7 @@ impl HdlContractExpression {
     /// the node exists, belongs to the current program, or has Boolean type.
     /// Those checks belong to AST validation and semantic analysis.
     #[must_use]
-    pub fn new(node_id: NodeId, span: Option<Span>) -> Self {
+    pub const fn new(node_id: NodeId, span: Option<Span>) -> Self {
         Self { node_id, span }
     }
 }
@@ -296,7 +300,7 @@ impl HdlContractAssessment {
     /// verify a proof. The caller must be a trusted integration boundary
     /// that has validated the provider result.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         contract_id: ContractId,
         outcome: HdlContractOutcome,
         evidence_kind: HdlContractEvidenceKind,
@@ -380,6 +384,10 @@ impl HdlContract {
     ///
     /// This validates only the record's own shape. It does not resolve the
     /// AST expression, validate its type, or verify its truth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlContractError`] in these cases: the contract name is empty or consists only of whitespace; an extension contract has no extension-kind identifier; a built-in contract kind was supplied an extension-kind identifier.
     pub fn new(
         id: ContractId,
         name: impl Into<String>,
@@ -399,11 +407,10 @@ impl HdlContract {
             (HdlContractKind::Extension, false) => {
                 return Err(HdlContractError::MissingExtensionIdentifier);
             }
-            (HdlContractKind::Extension, true) => {}
+            (HdlContractKind::Extension, true) | (_, false) => {}
             (_, true) => {
                 return Err(HdlContractError::UnexpectedExtensionIdentifier);
             }
-            (_, false) => {}
         }
 
         Ok(Self {

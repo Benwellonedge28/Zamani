@@ -174,10 +174,12 @@ mod tests {
     fn implemented_transformation_modules_are_registered() {
         // Compile-time references ensure the intended public entry points
         // remain available through this composition module.
-        let _canonicalization = run_canonicalization::<TestCanonicalizable>;
-        let _simplification = simplify_expressions;
-        let _dead_code_planning = plan_dead_code;
-        let _specialization_planning = plan_specialization;
+        let _ = (
+            run_canonicalization::<TestCanonicalizable>,
+            simplify_expressions,
+            plan_dead_code::<Vec<dead_code::OperationFacts>>,
+            plan_specialization,
+        );
     }
 
     struct TestCanonicalizable;

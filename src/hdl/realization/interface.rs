@@ -67,7 +67,7 @@ use std::sync::{
 use crate::hdl::realization::plan::{HdlRealizationOperation, HdlRealizationPlan};
 use crate::hdl::realization::reports::{
     HdlOperationOutcome, HdlOperationResult, HdlRealizationOutcome, HdlRealizationReport,
-    HdlReportError, HdlReportIssue, HdlReportIssueKind, HdlReportSeverity,
+    HdlReportError,
 };
 use crate::hdl::targets::feasibility::FeasibilityStatus;
 
@@ -225,6 +225,10 @@ impl HdlRealizationContext {
     ///
     /// Providers should call this at safe checkpoints before starting
     /// additional work and after returning from long-running operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationInterfaceError`] in these cases: cancellation was requested.
     pub fn check_cancelled(&self) -> Result<(), HdlRealizationInterfaceError> {
         if self.is_cancelled() {
             Err(HdlRealizationInterfaceError::Cancelled)
@@ -426,6 +430,10 @@ pub trait HdlRealizationProvider: Send + Sync {
     /// result or by returning a provider error.
     ///
     /// The coordinator validates the returned operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationInterfaceError`] when the input violates this function's preconditions.
     fn execute_operation(
         &self,
         plan: &HdlRealizationPlan,

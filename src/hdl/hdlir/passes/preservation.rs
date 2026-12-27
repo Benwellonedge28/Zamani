@@ -301,7 +301,7 @@ pub struct PreservationReport {
 }
 
 impl PreservationReport {
-    fn new(
+    const fn new(
         pass: PassIdentity,
         required: BTreeSet<PreservationGuarantee>,
         evidence: BTreeMap<PreservationGuarantee, PreservationEvidence>,
@@ -321,13 +321,13 @@ impl PreservationReport {
 
     /// Return all required preservation guarantees in deterministic order.
     #[must_use]
-    pub fn required_guarantees(&self) -> &BTreeSet<PreservationGuarantee> {
+    pub const fn required_guarantees(&self) -> &BTreeSet<PreservationGuarantee> {
         &self.required
     }
 
     /// Return all collected evidence in deterministic guarantee order.
     #[must_use]
-    pub fn evidence(&self) -> &BTreeMap<PreservationGuarantee, PreservationEvidence> {
+    pub const fn evidence(&self) -> &BTreeMap<PreservationGuarantee, PreservationEvidence> {
         &self.evidence
     }
 
@@ -478,7 +478,7 @@ impl PreservationChecker {
         provider: &mut P,
     ) -> HdlirResult<PreservationReport>
     where
-        P: PreservationEvidenceProvider<I>,
+        P: PreservationEvidenceProvider<I> + ?Sized,
         G: IntoIterator<Item = PreservationGuarantee>,
     {
         contract.validate_declaration()?;

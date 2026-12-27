@@ -81,7 +81,6 @@
 //! compatibility.
 
 use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::HdlirClockDomainId;
 use crate::hdl::hdlir::ir::clocks::{HdlirClockDomain, HdlirClockDomains, HdlirClockSource};
 use crate::hdl::hdlir::ir::processes::{HdlirProcess, HdlirProcessTable};
 

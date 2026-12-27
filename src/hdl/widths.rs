@@ -125,6 +125,10 @@ impl WidthEnvironment {
     ///
     /// Zero is rejected because this API resolves bit widths, whose existing
     /// HDL semantic contract treats zero width as invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthResolutionError`] in these cases: a concrete width or binding was zero; a binding attempted to redefine an identity with a different value.
     pub fn bind(&mut self, id: HdlId, value: u128) -> Result<(), WidthResolutionError> {
         if value == 0 {
             return Err(WidthResolutionError::ZeroWidth);
@@ -302,6 +306,10 @@ pub enum WidthComparison {
 /// truncating.
 ///
 /// The evaluator uses an explicit stack rather than recursive calls.
+///
+/// # Errors
+///
+/// Returns a [`WidthResolutionError`] in these cases: a concrete width or binding was zero; a symbolic width reference had no concrete binding; the expression evaluator encountered an inconsistent internal evaluation stack; concrete arithmetic exceeded the numeric representation of the existing `HdlWidth::Known(u128)` variant; or when `pop` fails.
 pub fn resolve_width(
     width: &HdlWidth,
     environment: &WidthEnvironment,
@@ -424,6 +432,10 @@ pub fn resolve_width(
 /// arithmetic overflow are errors and are not downgraded to indeterminate.
 ///
 /// No assumption is made about a target's ability to realize either width.
+///
+/// # Errors
+///
+/// Returns a [`WidthResolutionError`] in these cases: a symbolic width reference had no concrete binding.
 pub fn compare_widths(
     left: &HdlWidth,
     right: &HdlWidth,

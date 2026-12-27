@@ -268,11 +268,11 @@ static FIXTURES: &[Fixture] = &[
         FixtureCategory::Timing,
         FixtureStage::Parsing,
         "Logical clock declaration using the grammar's documented example form.",
-        r#"
+        r"
 clock clk {
     period = 10ns;
 }
-"#,
+",
     ),
     Fixture::new(
         "hdl.port.input",
@@ -293,23 +293,23 @@ clock clk {
         FixtureCategory::Structure,
         FixtureStage::Parsing,
         "Logical port association example from the port grammar documentation.",
-        r#"
+        r"
 port_map {
     input_data = data;
     output_data = result;
 }
-"#,
+",
     ),
     Fixture::new(
         "hdl.invalid.clock.missing-period-value",
         FixtureCategory::InvalidSyntax,
         FixtureStage::Parsing,
         "Malformed clock declaration for a parser-negative regression.",
-        r#"
+        r"
 clock clk {
     period
 }
-"#,
+",
     ),
     Fixture::new(
         "hdl.invalid.port.missing-type",
@@ -323,10 +323,10 @@ clock clk {
         FixtureCategory::InvalidSyntax,
         FixtureStage::Parsing,
         "Unclosed clock declaration for delimiter and recovery tests.",
-        r#"
+        r"
 clock clk {
     period = 10ns;
-"#,
+",
     ),
 ];
 

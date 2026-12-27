@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -236,9 +235,7 @@ impl TypeParameter {
             return false;
         }
 
-        bytes.all(|byte| {
-            byte.is_ascii_alphanumeric() || byte == b'_'
-        })
+        bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     }
 }
 
@@ -287,9 +284,7 @@ impl TypeDefinition {
         if name.namespace() != dialect.as_str() {
             return Err(HdlirError::invalid_input(
                 "type.dialect",
-                format!(
-                    "type `{name}` must be directly namespaced by dialect `{dialect}`"
-                ),
+                format!("type `{name}` must be directly namespaced by dialect `{dialect}`"),
             ));
         }
 
@@ -329,10 +324,7 @@ impl TypeDefinition {
     /// This does not itself prove compatibility. It tells the verifier
     /// which compatibility rule applies when checking type uses.
     #[must_use]
-    pub fn with_compatibility(
-        mut self,
-        compatibility: TypeCompatibility,
-    ) -> Self {
+    pub const fn with_compatibility(mut self, compatibility: TypeCompatibility) -> Self {
         self.compatibility = compatibility;
         self
     }
@@ -374,13 +366,13 @@ impl TypeDefinition {
 
     /// Return the qualified type name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     /// Return the owning dialect name.
     #[must_use]
-    pub fn dialect(&self) -> &QualifiedName {
+    pub const fn dialect(&self) -> &QualifiedName {
         &self.dialect
     }
 
@@ -404,7 +396,7 @@ impl TypeDefinition {
 
     /// Return the declared semantic category.
     #[must_use]
-    pub fn semantics(&self) -> &TypeSemantics {
+    pub const fn semantics(&self) -> &TypeSemantics {
         &self.semantics
     }
 
@@ -432,23 +424,19 @@ impl TypeDefinition {
 #[cfg(test)]
 mod tests {
     use super::{
-        TypeCompatibility, TypeDefinition, TypeParameter, TypeParameterKind,
-        TypeSemantics,
+        TypeCompatibility, TypeDefinition, TypeParameter, TypeParameterKind, TypeSemantics,
     };
+    use crate::hdl::hdlir::schema::registry::{DefinitionStability, QualifiedName};
     use crate::hdl::hdlir::version::HdlirVersion;
-    use crate::hdl::hdlir::schema::registry::{
-        DefinitionStability, QualifiedName,
-    };
 
     fn name(value: &str) -> QualifiedName {
-        QualifiedName::parse(value)
-            .expect("test qualified name must be valid")
+        QualifiedName::parse(value).expect("test qualified name must be valid")
     }
 
     fn type_definition() -> TypeDefinition {
         TypeDefinition::new(
             name("structural.word"),
-            name("structural"),
+            QualifiedName::dialect("structural").expect("valid dialect name"),
             HdlirVersion::new(1, 0, 0),
             DefinitionStability::Stable,
             "A parameterized logical word type",
@@ -463,10 +451,7 @@ mod tests {
         assert_eq!(definition.name().as_str(), "structural.word");
         assert_eq!(definition.dialect().as_str(), "structural");
         assert_eq!(*definition.semantics(), TypeSemantics::Opaque);
-        assert_eq!(
-            definition.compatibility(),
-            TypeCompatibility::Nominal
-        );
+        assert_eq!(definition.compatibility(), TypeCompatibility::Nominal);
         assert!(definition.parameters().is_empty());
     }
 
@@ -474,7 +459,7 @@ mod tests {
     fn type_must_be_directly_namespaced_by_its_dialect() {
         let result = TypeDefinition::new(
             name("structural.numeric.word"),
-            name("structural"),
+            QualifiedName::dialect("structural").expect("valid dialect name"),
             HdlirVersion::new(1, 0, 0),
             DefinitionStability::Stable,
             "Invalid direct namespace",
@@ -487,7 +472,7 @@ mod tests {
     fn rejects_empty_descriptions() {
         let result = TypeDefinition::new(
             name("structural.word"),
-            name("structural"),
+            QualifiedName::dialect("structural").expect("valid dialect name"),
             HdlirVersion::new(1, 0, 0),
             DefinitionStability::Stable,
             "   ",
@@ -498,27 +483,15 @@ mod tests {
 
     #[test]
     fn rejects_invalid_parameter_names() {
-        assert!(
-            TypeParameter::new("2width", TypeParameterKind::BitWidth, true)
-                .is_err()
-        );
-        assert!(
-            TypeParameter::new("", TypeParameterKind::Integer, true).is_err()
-        );
-        assert!(
-            TypeParameter::new("data-width", TypeParameterKind::BitWidth, true)
-                .is_err()
-        );
+        assert!(TypeParameter::new("2width", TypeParameterKind::BitWidth, true).is_err());
+        assert!(TypeParameter::new("", TypeParameterKind::Integer, true).is_err());
+        assert!(TypeParameter::new("data-width", TypeParameterKind::BitWidth, true).is_err());
     }
 
     #[test]
     fn accepts_and_retrieves_symbolic_parameters() {
-        let width = TypeParameter::new(
-            "WIDTH",
-            TypeParameterKind::BitWidth,
-            true,
-        )
-        .expect("valid parameter");
+        let width = TypeParameter::new("WIDTH", TypeParameterKind::BitWidth, true)
+            .expect("valid parameter");
 
         let definition = type_definition()
             .with_semantics(TypeSemantics::BitVector)
@@ -527,10 +500,7 @@ mod tests {
             .expect("valid parameterized type");
 
         assert_eq!(definition.semantics(), &TypeSemantics::BitVector);
-        assert_eq!(
-            definition.compatibility(),
-            TypeCompatibility::Structural
-        );
+        assert_eq!(definition.compatibility(), TypeCompatibility::Structural);
         assert_eq!(
             definition.parameter("WIDTH").map(TypeParameter::kind),
             Some(TypeParameterKind::BitWidth)
@@ -540,33 +510,19 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_names() {
-        let first = TypeParameter::new(
-            "WIDTH",
-            TypeParameterKind::BitWidth,
-            true,
-        )
-        .expect("valid parameter");
-        let second = TypeParameter::new(
-            "WIDTH",
-            TypeParameterKind::Expression,
-            false,
-        )
-        .expect("valid parameter");
+        let first = TypeParameter::new("WIDTH", TypeParameterKind::BitWidth, true)
+            .expect("valid parameter");
+        let second = TypeParameter::new("WIDTH", TypeParameterKind::Expression, false)
+            .expect("valid parameter");
 
-        assert!(
-            type_definition()
-                .with_parameters([first, second])
-                .is_err()
-        );
+        assert!(type_definition().with_parameters([first, second]).is_err());
     }
 
     #[test]
     fn extension_semantics_are_explicit() {
-        let definition = type_definition().with_semantics(
-            TypeSemantics::Extension {
-                contract: name("vendorx.analog_value"),
-            },
-        );
+        let definition = type_definition().with_semantics(TypeSemantics::Extension {
+            contract: name("vendorx.analog_value"),
+        });
 
         assert_eq!(
             definition.semantics(),
@@ -579,8 +535,7 @@ mod tests {
     #[test]
     fn equality_includes_schema_metadata() {
         let original = type_definition();
-        let changed = type_definition()
-            .with_semantics(TypeSemantics::BitVector);
+        let changed = type_definition().with_semantics(TypeSemantics::BitVector);
 
         assert_ne!(original, changed);
     }

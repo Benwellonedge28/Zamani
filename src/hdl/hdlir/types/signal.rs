@@ -322,12 +322,10 @@ impl SignalType {
                 SignalTypeCompatibility::Compatible
             }
             (Self::Logic(_), Self::Clock | Self::Reset | Self::Named(_))
-            | (Self::Clock | Self::Reset | Self::Named(_), Self::Logic(_))
+            | (Self::Clock | Self::Reset | Self::Named(_), Self::Logic(_) | Self::Named(_))
             | (Self::Clock, Self::Reset)
             | (Self::Reset, Self::Clock)
-            | (Self::Clock | Self::Reset, Self::Named(_))
-            | (Self::Named(_), Self::Clock | Self::Reset)
-            | (Self::Named(_), Self::Named(_)) => SignalTypeCompatibility::Incompatible,
+            | (Self::Named(_), Self::Clock | Self::Reset) => SignalTypeCompatibility::Incompatible,
         }
     }
 

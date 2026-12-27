@@ -159,7 +159,7 @@ pub enum PackedExtentExpr {
     Width(HdlWidth),
 
     /// The sum of two extents.
-    Add(Box<PackedExtentExpr>, Box<PackedExtentExpr>),
+    Add(Box<Self>, Box<Self>),
 }
 
 impl PackedExtent {
@@ -183,21 +183,11 @@ impl PackedExtent {
         &self.expression
     }
 
-    fn zero() -> Self {
+    const fn zero() -> Self {
         Self {
             expression: PackedExtentExpr::Zero,
             known: Some(0),
         }
-    }
-
-    fn from_width<E>(width: HdlWidth, field: &str) -> Result<Self, PackedLayoutError<E>> {
-        validate_width::<E>(&width, field)?;
-        let known = evaluate_concrete_width::<E>(&width, field)?;
-
-        Ok(Self {
-            expression: PackedExtentExpr::Width(width),
-            known,
-        })
     }
 
     fn checked_add_width<E>(

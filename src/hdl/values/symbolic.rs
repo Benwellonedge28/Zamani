@@ -146,7 +146,7 @@ impl SymbolicValue {
 
     /// Return the canonical expression identity.
     #[must_use]
-    pub fn expression(&self) -> &HdlId {
+    pub const fn expression(&self) -> &HdlId {
         &self.expression
     }
 
@@ -339,6 +339,10 @@ impl<T> SymbolicEnvironment<T> {
     /// A symbol with an existing symbolic definition cannot be bound
     /// directly. Resolve the definition first, then explicitly construct
     /// the desired concrete environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicEnvironmentError`] in these cases: a definition conflicts with an existing binding; a binding conflicts with a different existing value.
     pub fn bind(&mut self, id: HdlId, value: T) -> Result<(), SymbolicEnvironmentError>
     where
         T: PartialEq,
@@ -367,6 +371,10 @@ impl<T> SymbolicEnvironment<T> {
     /// registered. This permits forward references and mutually dependent
     /// declarations to be represented. Missing references and cycles are
     /// reported when resolution is requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicEnvironmentError`] in these cases: a definition conflicts with an existing binding; a second definition attempts to reuse an existing definition identity.
     pub fn define(
         &mut self,
         id: HdlId,
@@ -467,14 +475,6 @@ impl<T: Clone> SymbolicEnvironment<T> {
     where
         F: FnMut(&HdlId, &BTreeMap<HdlId, T>) -> Result<T, E>,
     {
-        if let Some(value) = self.bindings.get(target) {
-            return Ok(value.clone());
-        }
-
-        if !self.definitions.contains_key(target) {
-            return Err(SymbolicResolutionError::Unresolved { id: target.clone() });
-        }
-
         // Iterative depth-first traversal. The active path detects cycles;
         // the completed set prevents repeated traversal of shared subgraphs.
         //
@@ -483,6 +483,14 @@ impl<T: Clone> SymbolicEnvironment<T> {
         struct Frame {
             id: HdlId,
             next_dependency: usize,
+        }
+
+        if let Some(value) = self.bindings.get(target) {
+            return Ok(value.clone());
+        }
+
+        if !self.definitions.contains_key(target) {
+            return Err(SymbolicResolutionError::Unresolved { id: target.clone() });
         }
 
         let mut frames = vec![Frame {
@@ -617,8 +625,7 @@ mod tests {
             "one" => 1,
             "two" => 2,
             "three" => 3,
-            "sum" => 0,
-            "double" => 0,
+            "sum" | "double" => 0,
             "constant" => 42,
             other => return Err(format!("unknown test expression `{other}`")),
         };
@@ -685,7 +692,7 @@ mod tests {
 
     #[test]
     fn duplicate_definition_is_rejected() {
-        let mut environment = SymbolicEnvironment::new();
+        let mut environment = SymbolicEnvironment::<u64>::new();
 
         environment.define(id("A"), definition("one", &[])).unwrap();
 

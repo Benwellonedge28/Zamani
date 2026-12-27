@@ -111,6 +111,10 @@ impl FeatureId {
     /// The accepted character set is ASCII letters, digits, `.`, `_`, `-`,
     /// `/`, and `:`. The identifier must start and end with an alphanumeric
     /// character. Namespaces are convention, not a closed registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an argument or required input is invalid.
     pub fn new(value: impl Into<String>) -> HdlirResult<Self> {
         let value = value.into();
 
@@ -165,6 +169,10 @@ impl ObligationId {
     /// Construct a validated obligation identifier.
     ///
     /// Uses the same character and boundary rules as [`FeatureId`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> HdlirResult<Self> {
         FeatureId::new(value.into()).map(|feature| Self(feature.0))
     }
@@ -328,7 +336,7 @@ impl MappingContract {
     /// Create a mapping contract with explicit source, destination,
     /// direction, fidelity, and provenance policy.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source: FeatureId,
         destination: FeatureId,
         direction: MappingDirection,
@@ -362,13 +370,13 @@ impl MappingContract {
 
     /// Return the source feature identifier.
     #[must_use]
-    pub fn source(&self) -> &FeatureId {
+    pub const fn source(&self) -> &FeatureId {
         &self.source
     }
 
     /// Return the destination feature identifier.
     #[must_use]
-    pub fn destination(&self) -> &FeatureId {
+    pub const fn destination(&self) -> &FeatureId {
         &self.destination
     }
 
@@ -386,13 +394,13 @@ impl MappingContract {
 
     /// Return the required preconditions in deterministic order.
     #[must_use]
-    pub fn required_preconditions(&self) -> &BTreeSet<ObligationId> {
+    pub const fn required_preconditions(&self) -> &BTreeSet<ObligationId> {
         &self.required_preconditions
     }
 
     /// Return the required preservation obligations in deterministic order.
     #[must_use]
-    pub fn preservation_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn preservation_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.preservation_obligations
     }
 
@@ -421,6 +429,10 @@ impl MappingContract {
     /// lossless result. The fidelity itself is sufficient to prevent that
     /// claim; this method also rejects self-mappings that have not explicitly
     /// been represented as a distinct feature/version boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an invariant required by the HDLIR specification is violated.
     pub fn validate(&self) -> HdlirResult<()> {
         if self.source == self.destination {
             return Err(HdlirError::InvalidInvariant {
@@ -472,6 +484,10 @@ impl MappingCatalog {
     ///
     /// Duplicate registration returns an error and leaves the existing
     /// contract unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an identity or named entity occurs more than once in one scope; or when `validate` fails.
     pub fn register(&mut self, contract: MappingContract) -> HdlirResult<()> {
         contract.validate()?;
         let key = contract.key();
@@ -479,7 +495,7 @@ impl MappingCatalog {
         if self.contracts.contains_key(&key) {
             return Err(HdlirError::DuplicateEntity {
                 entity_kind: "lowering_mapping_contract",
-                identity: key.clone(),
+                identity: key,
                 scope: Some("HDLIR mapping catalogue".to_owned()),
             });
         }
@@ -508,6 +524,10 @@ impl MappingCatalog {
     }
 
     /// Return the number of registered contracts as `u64`, if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a value cannot be represented by the requested destination type.
     pub fn len(&self) -> HdlirResult<u64> {
         u64::try_from(self.contracts.len()).map_err(|_| HdlirError::ConversionOutOfRange {
             value: self.contracts.len().to_string(),
@@ -544,7 +564,7 @@ impl MappingEvidence {
     /// Processing is incomplete until the adapter explicitly marks it
     /// complete after all required conversion and verification stages finish.
     #[must_use]
-    pub fn new(provenance: ProvenanceOutcome) -> Self {
+    pub const fn new(provenance: ProvenanceOutcome) -> Self {
         Self {
             preconditions: BTreeMap::new(),
             preservation: BTreeMap::new(),
@@ -584,7 +604,7 @@ impl MappingEvidence {
     ///
     /// Call this only after all required conversion and verification stages
     /// have actually completed. It does not itself prove preservation.
-    pub fn mark_processing_complete(&mut self) {
+    pub const fn mark_processing_complete(&mut self) {
         self.processing_complete = true;
     }
 
@@ -602,13 +622,13 @@ impl MappingEvidence {
 
     /// Return unsupported features in deterministic order.
     #[must_use]
-    pub fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
+    pub const fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
         &self.unsupported_features
     }
 
     /// Return explanatory notes in deterministic order.
     #[must_use]
-    pub fn notes(&self) -> &BTreeSet<String> {
+    pub const fn notes(&self) -> &BTreeSet<String> {
         &self.notes
     }
 }
@@ -653,6 +673,10 @@ impl MappingAssessment {
     /// The precedence is conservative: unsupported features, failed
     /// obligations, unresolved work, provenance failures, and forbidden
     /// fidelity prevent a lossless status.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate` fails.
     pub fn assess(contract: &MappingContract, evidence: &MappingEvidence) -> HdlirResult<Self> {
         contract.validate()?;
 
@@ -741,25 +765,25 @@ impl MappingAssessment {
 
     /// Return preconditions that were not established as satisfied.
     #[must_use]
-    pub fn missing_preconditions(&self) -> &BTreeSet<ObligationId> {
+    pub const fn missing_preconditions(&self) -> &BTreeSet<ObligationId> {
         &self.missing_preconditions
     }
 
     /// Return obligations that were explicitly failed.
     #[must_use]
-    pub fn failed_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn failed_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.failed_obligations
     }
 
     /// Return obligations that remain unresolved.
     #[must_use]
-    pub fn unresolved_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn unresolved_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.unresolved_obligations
     }
 
     /// Return features that the adapter reported as unsupported.
     #[must_use]
-    pub fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
+    pub const fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
         &self.unsupported_features
     }
 

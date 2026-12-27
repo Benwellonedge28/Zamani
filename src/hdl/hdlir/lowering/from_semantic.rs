@@ -91,7 +91,7 @@ use crate::frontend::semantic::domains::hdl::{
     validate_hdl, HdlDirection, HdlId, HdlProgram, HdlSeverity, HdlSourceLocation,
     HdlValidationResult, HdlValidationStatus,
 };
-use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
+use crate::hdl::hdlir::errors::HdlirError;
 use crate::hdl::hdlir::ids::{HdlirDesignId, HdlirIdAllocator, HdlirModuleId, HdlirPortId};
 use crate::hdl::hdlir::ir::design::HdlirDesign;
 use crate::hdl::hdlir::ir::module::HdlirModule;
@@ -320,6 +320,7 @@ pub struct SemanticLoweringOutput {
 /// are violated.
 ///
 /// No partially constructed design is returned on failure.
+#[allow(clippy::too_many_lines, reason = "one branch per source construct")]
 pub fn from_semantic(
     program: &HdlProgram,
     design_id: HdlirDesignId,

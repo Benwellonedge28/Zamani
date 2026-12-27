@@ -122,6 +122,10 @@ impl HdlirClockSource {
     ///
     /// Typed IDs already reject zero. Existence and legal clock use require
     /// the containing graph and registered dialect definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when validation finds a violated invariant.
     pub fn validate_structure(self) -> HdlirResult<()> {
         match self {
             Self::Signal(id) if id.get() == 0 => Err(HdlirError::invalid_invariant(
@@ -187,6 +191,10 @@ impl HdlirClockReset {
     /// This constructor checks local representation invariants only. It does
     /// not establish that the source exists or that the selected reset
     /// behavior is legal for a process or target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn new(
         source: HdlirClockSource,
         polarity: HdlirResetPolarity,
@@ -328,6 +336,10 @@ impl HdlirClockDomain {
     /// Validate this record's local invariants.
     ///
     /// This method deliberately does not resolve references against a design.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn validate_structure(&self) -> HdlirResult<()> {
         if self
             .name
@@ -442,6 +454,10 @@ impl HdlirClockDomains {
     ///
     /// The cycle check is iterative and does not consume call-stack space
     /// proportional to the clock hierarchy depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a reference cannot be resolved in its declared namespace; or when `validate_structure` fails.
     pub fn validate_structure(&self) -> HdlirResult<()> {
         for domain in self.domains.values() {
             domain.validate_structure()?;
@@ -468,6 +484,10 @@ impl HdlirClockDomains {
     /// legal as a clock or reset; the graph/dialect verifier must do that.
     ///
     /// Parent references and cycles are checked by `validate_structure`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a reference cannot be resolved in its declared namespace; or when `validate_structure` fails.
     pub fn validate_references<F>(&self, mut source_exists: F) -> HdlirResult<()>
     where
         F: FnMut(HdlirClockSource) -> bool,

@@ -90,6 +90,10 @@ impl WidthQueryId {
     ///
     /// The label is retained without normalization. Its uniqueness within
     /// an analysis batch is checked by [`WidthAnalysis::analyze`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthAnalysisError`] in these cases: a query identifier is empty.
     pub fn new(label: impl Into<String>) -> Result<Self, WidthAnalysisError> {
         let label = label.into();
 
@@ -128,7 +132,7 @@ pub struct WidthQuery {
 impl WidthQuery {
     /// Construct a width-analysis request.
     #[must_use]
-    pub fn new(id: WidthQueryId, width: BitWidth) -> Self {
+    pub const fn new(id: WidthQueryId, width: BitWidth) -> Self {
         Self { id, width }
     }
 }
@@ -463,10 +467,9 @@ impl WidthAnalysis {
                 }
             }
 
-            let remaining_nodes = match budget.max_expression_nodes {
-                Some(limit) => limit.checked_sub(inspected_nodes).unwrap_or(0),
-                None => u64::MAX,
-            };
+            let remaining_nodes = budget
+                .max_expression_nodes
+                .map_or(u64::MAX, |limit| limit.saturating_sub(inspected_nodes));
 
             let node_count = match Self::count_nodes(&query.width, remaining_nodes) {
                 Ok(count) => count,
@@ -606,8 +609,10 @@ impl WidthAnalysis {
         match width.evaluate_with(budget, |symbol| resolve(symbol)) {
             Ok(bits) => WidthStatus::Resolved { bits },
 
-            Err(WidthEvaluationError::UnboundSymbol(symbol))
-            | Err(WidthEvaluationError::UnresolvedWidth(symbol)) => WidthStatus::Symbolic {
+            Err(
+                WidthEvaluationError::UnboundSymbol(symbol)
+                | WidthEvaluationError::UnresolvedWidth(symbol),
+            ) => WidthStatus::Symbolic {
                 missing_symbol: symbol.to_string(),
             },
 

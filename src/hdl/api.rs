@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn api_is_stateless_and_default_constructible() {
-        assert_eq!(HdlApi::new(), HdlApi::default());
+        assert_eq!(HdlApi::new(), HdlApi);
         assert_eq!(HdlApi::new(), HdlApi);
     }
 

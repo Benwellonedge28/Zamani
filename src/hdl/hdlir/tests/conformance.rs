@@ -96,6 +96,10 @@ use std::path::{Path, PathBuf};
 /// corresponding production implementation currently exists.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
+#[allow(
+    dead_code,
+    reason = "the stage vocabulary stays complete for conformance suites that add cases"
+)]
 pub enum ConformanceStage {
     /// Repository specifications and module ownership boundaries.
     RepositoryContract,
@@ -182,6 +186,10 @@ pub enum Observation {
 impl Observation {
     /// Return `true` only when the operation completed successfully.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "part of the result vocabulary that suites use when they add cases"
+    )]
     pub const fn is_accepted(&self) -> bool {
         matches!(self, Self::Accepted)
     }

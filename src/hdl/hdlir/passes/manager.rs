@@ -104,10 +104,11 @@ use std::fmt;
 use crate::hdl::hdlir::config::{BudgetKind, HdlirConfig};
 use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::passes::contracts::{
-    AnalysisRequirement, ConditionStrength, ContractCondition, PassContract, SemanticGuarantee,
+    AnalysisRequirement, ConditionStrength, ContractCondition, PassContract, PreservationGuarantee,
+    SemanticGuarantee,
 };
 use crate::hdl::hdlir::passes::preservation::{
-    PreservationChecker, PreservationEvidenceProvider, PreservationGuarantee, PreservationReport,
+    PreservationChecker, PreservationEvidenceProvider, PreservationReport,
 };
 
 // =============================================================================
@@ -351,12 +352,6 @@ impl<I> PassExecutionReport<I> {
     }
 }
 
-/// Result of evaluating a single condition collection.
-#[derive(Default)]
-struct ConditionSummary {
-    diagnostics: Vec<ConditionDiagnostic>,
-}
-
 // =============================================================================
 // Manager
 // =============================================================================
@@ -376,7 +371,7 @@ pub struct PassManager {
 impl PassManager {
     /// Create a pass manager with the supplied operational configuration.
     #[must_use]
-    pub fn new(config: HdlirConfig) -> Self {
+    pub const fn new(config: HdlirConfig) -> Self {
         Self {
             config,
             applications: 0,
@@ -470,7 +465,7 @@ impl PassManager {
         analyses.prepare(contract.required_analyses(), input)?;
 
         let mut diagnostics = Vec::new();
-        self.evaluate_conditions(
+        Self::evaluate_conditions(
             contract.preconditions(),
             ConditionStage::Precondition,
             input,
@@ -480,7 +475,7 @@ impl PassManager {
 
         let candidate = pass.execute(input, context)?;
 
-        self.evaluate_conditions(
+        Self::evaluate_conditions(
             contract.postconditions(),
             ConditionStage::Postcondition,
             &candidate,
@@ -549,7 +544,6 @@ impl PassManager {
     }
 
     fn evaluate_conditions<I, E>(
-        &self,
         conditions: &[ContractCondition],
         stage: ConditionStage,
         ir: &I,

@@ -94,7 +94,7 @@ use core::fmt;
 
 use crate::hdl::values::four_state::LogicState;
 
-use super::super::types::logic::{LogicStateModel, LogicType};
+use super::super::types::logic::LogicType;
 
 /// A concrete logic bit vector with an associated HDLIR logic type.
 ///
@@ -124,7 +124,7 @@ pub enum ConstantValue {
     Logic(LogicConstant),
 
     /// An ordered aggregate of nested constant values.
-    Aggregate(Vec<ConstantValue>),
+    Aggregate(Vec<Self>),
 
     /// A UTF-8 text constant.
     Text(String),
@@ -269,14 +269,16 @@ impl LogicConstant {
 
         for state in &bits {
             match state {
-                LogicState::Zero | LogicState::One => {}
                 LogicState::Unknown if !ty.state_model().supports_unknown() => {
                     return Err(ConstantError::UnknownStateNotAllowed);
                 }
                 LogicState::HighImpedance if !ty.state_model().supports_high_impedance() => {
                     return Err(ConstantError::HighImpedanceNotAllowed);
                 }
-                LogicState::Unknown | LogicState::HighImpedance => {}
+                LogicState::Zero
+                | LogicState::One
+                | LogicState::Unknown
+                | LogicState::HighImpedance => {}
             }
         }
 
@@ -362,7 +364,7 @@ impl LogicConstant {
         let width_usize = usize::try_from(width)
             .map_err(|_| ConstantError::WidthNotRepresentableOnHost { width })?;
 
-        if width < u128::BITS as u128 && (value >> width) != 0 {
+        if width < u128::from(u128::BITS) && (value >> width) != 0 {
             return Err(ConstantError::NumericValueDoesNotFit { width });
         }
 
@@ -401,7 +403,7 @@ impl LogicConstant {
     /// This is the length of the stored bit pattern, not an estimate of
     /// physical storage or a target resource allocation.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.bits.len()
     }
 
@@ -428,7 +430,7 @@ impl ConstantValue {
     /// Element count and element types are checked against the declared
     /// aggregate type by the relevant verifier, not by this constructor.
     #[must_use]
-    pub fn aggregate(elements: Vec<ConstantValue>) -> Self {
+    pub const fn aggregate(elements: Vec<Self>) -> Self {
         Self::Aggregate(elements)
     }
 
@@ -449,7 +451,7 @@ impl ConstantValue {
 
     /// Return the aggregate elements, if this is an aggregate value.
     #[must_use]
-    pub fn as_aggregate(&self) -> Option<&[ConstantValue]> {
+    pub fn as_aggregate(&self) -> Option<&[Self]> {
         match self {
             Self::Aggregate(elements) => Some(elements),
             Self::Logic(_) | Self::Text(_) => None,
@@ -471,6 +473,7 @@ mod tests {
     use super::*;
     use crate::hdl::hdlir::types::bit_width::BitWidth;
     use crate::hdl::hdlir::types::logic::LogicSignedness;
+    use crate::hdl::hdlir::types::logic::LogicStateModel;
 
     fn four_state_vector(width: u128) -> LogicType {
         LogicType::vector(

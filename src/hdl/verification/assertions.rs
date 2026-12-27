@@ -63,7 +63,7 @@
 //! - Diagnostics and dependency traversal are deterministic.
 //! - Operational budgets never change source-language meaning.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
@@ -90,6 +90,10 @@ impl ExpressionRef {
     ///
     /// Empty or whitespace-only keys are rejected. The caller is responsible
     /// for supplying a stable encoding of an existing canonical node ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssertionInputError`] in these cases: an expression reference has an empty identity.
     pub fn new(value: impl Into<String>) -> Result<Self, AssertionInputError> {
         let value = value.into();
         if value.trim().is_empty() {
@@ -255,15 +259,6 @@ pub struct AssertionLimits {
     /// Maximum diagnostics retained. Reaching this limit makes the result
     /// incomplete if further diagnostics would otherwise be needed.
     pub max_diagnostics: Option<usize>,
-}
-
-impl AssertionLimits {
-    fn validate(&self) -> Result<(), AssertionInputError> {
-        // `Some(0)` is useful for callers that deliberately disable a stage,
-        // but it cannot complete validation of a non-empty input. It is
-        // therefore accepted and reported as an operational budget outcome.
-        Ok(())
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -544,29 +539,19 @@ pub fn validate_assertions<E: AssertionEnvironment>(
     let mut diagnostics = Vec::new();
     let mut complete = true;
 
-    if limits.validate().is_err() {
-        diagnostics.push(AssertionDiagnostic::error(
-            AssertionDiagnosticCode::InvalidConfiguration,
-            "invalid assertion validation configuration",
-            None,
-        ));
-        return AssertionValidationResult::from_diagnostics(diagnostics, false);
-    }
-
-    let declaration_count = match program
+    // Every limit is valid: `Some(0)` deliberately disables a stage and is
+    // reported as an operational budget outcome rather than a bad setting.
+    let Some(declaration_count) = program
         .assertions
         .len()
         .checked_add(program.properties.len())
-    {
-        Some(count) => count,
-        None => {
-            diagnostics.push(AssertionDiagnostic::error(
-                AssertionDiagnosticCode::BudgetExceeded,
-                "declaration count overflowed the host representation",
-                None,
-            ));
-            return AssertionValidationResult::from_diagnostics(diagnostics, false);
-        }
+    else {
+        diagnostics.push(AssertionDiagnostic::error(
+            AssertionDiagnosticCode::BudgetExceeded,
+            "declaration count overflowed the host representation",
+            None,
+        ));
+        return AssertionValidationResult::from_diagnostics(diagnostics, false);
     };
 
     if limits
@@ -781,7 +766,7 @@ fn validate_assertion<E: AssertionEnvironment>(
 
     validate_arguments(
         &assertion.arguments,
-        assertion.location.clone(),
+        assertion.location.as_ref(),
         environment,
         diagnostics,
     );
@@ -810,7 +795,7 @@ fn validate_assertion<E: AssertionEnvironment>(
 
         validate_arguments(
             &qualifier.arguments,
-            qualifier.location.clone(),
+            qualifier.location.as_ref(),
             environment,
             diagnostics,
         );
@@ -872,7 +857,7 @@ fn validate_assertion<E: AssertionEnvironment>(
 
 fn validate_arguments<E: AssertionEnvironment>(
     arguments: &[VerificationArgument],
-    fallback_location: Option<HdlSourceLocation>,
+    fallback_location: Option<&HdlSourceLocation>,
     environment: &E,
     diagnostics: &mut Vec<AssertionDiagnostic>,
 ) {
@@ -890,7 +875,7 @@ fn validate_arguments<E: AssertionEnvironment>(
                     argument
                         .location
                         .clone()
-                        .or_else(|| fallback_location.clone()),
+                        .or_else(|| fallback_location.cloned()),
                 ));
             }
 
@@ -901,7 +886,7 @@ fn validate_arguments<E: AssertionEnvironment>(
                     argument
                         .location
                         .clone()
-                        .or_else(|| fallback_location.clone()),
+                        .or_else(|| fallback_location.cloned()),
                 ));
             }
         } else if saw_named {
@@ -911,7 +896,7 @@ fn validate_arguments<E: AssertionEnvironment>(
                 argument
                     .location
                     .clone()
-                    .or_else(|| fallback_location.clone()),
+                    .or_else(|| fallback_location.cloned()),
             ));
         }
 
@@ -920,7 +905,7 @@ fn validate_arguments<E: AssertionEnvironment>(
             argument
                 .location
                 .clone()
-                .or_else(|| fallback_location.clone()),
+                .or_else(|| fallback_location.cloned()),
             "verification argument",
             diagnostics,
         );
@@ -1005,7 +990,7 @@ fn validate_property_references<E: AssertionEnvironment>(
                         AssertionDiagnosticCode::IncompleteAnalysis,
                         format!("property dependency lookup incomplete: {message}"),
                         reference.location.clone(),
-                    ))
+                    ));
                 }
             },
         }
@@ -1046,6 +1031,10 @@ struct DependencyResult {
     complete: bool,
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 fn validate_property_dependencies(
     properties: &[PropertyDeclaration],
     properties_by_id: &BTreeMap<HdlId, &PropertyDeclaration>,
@@ -1079,17 +1068,16 @@ fn validate_property_dependencies(
                 }
             }
 
-            edge_count = match edge_count.checked_add(1) {
-                Some(value) => value,
-                None => {
-                    diagnostics.push(AssertionDiagnostic::warning(
-                        AssertionDiagnosticCode::BudgetExceeded,
-                        "property dependency edge counter overflowed",
-                        reference.location.clone(),
-                    ));
-                    complete = false;
-                    break;
-                }
+            edge_count = if let Some(value) = edge_count.checked_add(1) {
+                value
+            } else {
+                diagnostics.push(AssertionDiagnostic::warning(
+                    AssertionDiagnosticCode::BudgetExceeded,
+                    "property dependency edge counter overflowed",
+                    reference.location.clone(),
+                ));
+                complete = false;
+                break;
             };
 
             edges.insert(reference.property.clone());
@@ -1122,17 +1110,16 @@ fn validate_property_dependencies(
         let mut stack = vec![(root.clone(), false)];
 
         while let Some((node, exiting)) = stack.pop() {
-            work = match work.checked_add(1) {
-                Some(value) => value,
-                None => {
-                    diagnostics.push(AssertionDiagnostic::warning(
-                        AssertionDiagnosticCode::BudgetExceeded,
-                        "property dependency traversal counter overflowed",
-                        properties_by_id.get(&node).and_then(|p| p.location.clone()),
-                    ));
-                    complete = false;
-                    break;
-                }
+            work = if let Some(value) = work.checked_add(1) {
+                value
+            } else {
+                diagnostics.push(AssertionDiagnostic::warning(
+                    AssertionDiagnosticCode::BudgetExceeded,
+                    "property dependency traversal counter overflowed",
+                    properties_by_id.get(&node).and_then(|p| p.location.clone()),
+                ));
+                complete = false;
+                break;
             };
 
             if limits
@@ -1154,8 +1141,7 @@ fn validate_property_dependencies(
             }
 
             match colors.get(&node).copied().unwrap_or(0) {
-                2 => continue,
-                1 => continue,
+                1 | 2 => continue,
                 _ => {}
             }
 

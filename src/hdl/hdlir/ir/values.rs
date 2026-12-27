@@ -813,7 +813,7 @@ mod tests {
 
         let error = table.insert(record(1)).unwrap_err();
 
-        assert!(error.to_string().contains("1"));
+        assert!(error.to_string().contains('1'));
         assert_eq!(table.len(), 1);
         assert_eq!(table.get(value_id(1)).unwrap().id(), value_id(1));
     }

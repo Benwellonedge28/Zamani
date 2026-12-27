@@ -306,14 +306,13 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
         self.type_context.validate_type(type_id)?;
 
         self.checked_types.insert(type_id);
-        self.report.distinct_types_checked = self
-            .report
-            .distinct_types_checked
-            .checked_add(1)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                operation: "counting distinct HDLIR types",
-                context: None,
-            })?;
+        self.report.distinct_types_checked =
+            self.report.distinct_types_checked.checked_add(1).ok_or(
+                HdlirError::ArithmeticOverflow {
+                    operation: "counting distinct HDLIR types",
+                    context: None,
+                },
+            )?;
 
         Ok(())
     }
@@ -325,13 +324,12 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             record.validate()?;
             self.check_type(record.type_id())?;
 
-            self.report.values_checked =
-                self.report.values_checked.checked_add(1).ok_or_else(|| {
-                    HdlirError::ArithmeticOverflow {
-                        operation: "counting HDLIR value records",
-                        context: None,
-                    }
-                })?;
+            self.report.values_checked = self.report.values_checked.checked_add(1).ok_or({
+                HdlirError::ArithmeticOverflow {
+                    operation: "counting HDLIR value records",
+                    context: None,
+                }
+            })?;
         }
 
         Ok(())
@@ -451,14 +449,12 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             self.type_context
                 .verify_operation_types(operation, &operand_types, &result_types)?;
 
-            self.report.operations_checked = self
-                .report
-                .operations_checked
-                .checked_add(1)
-                .ok_or_else(|| HdlirError::ArithmeticOverflow {
+            self.report.operations_checked = self.report.operations_checked.checked_add(1).ok_or(
+                HdlirError::ArithmeticOverflow {
                     operation: "counting HDLIR operations",
                     context: None,
-                })?;
+                },
+            )?;
         }
 
         Ok(())

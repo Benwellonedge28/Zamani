@@ -74,7 +74,9 @@ pub const HDLIR_FORMAT_VERSION: HdlirVersion = HdlirVersion::new(1, 0, 0);
 ///
 /// The components are numeric and cannot contain invalid states.
 /// This type is deliberately independent of the crate's package version.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub struct HdlirVersion {
     major: u32,
     minor: u32,
@@ -126,7 +128,7 @@ impl HdlirVersion {
     ///
     /// Returns [`VersionCompatibilityError::ArtifactMinorTooNew`] if the
     /// artifact's minor version exceeds the reader's minor version.
-    pub fn ensure_readable_by(self, reader: HdlirVersion) -> Result<(), VersionCompatibilityError> {
+    pub const fn ensure_readable_by(self, reader: Self) -> Result<(), VersionCompatibilityError> {
         if self.major != reader.major {
             return Err(VersionCompatibilityError::MajorVersionMismatch {
                 artifact_major: self.major,
@@ -150,7 +152,7 @@ impl HdlirVersion {
     /// This is a convenience check. Use [`Self::ensure_readable_by`] when
     /// the caller needs a reason for incompatibility.
     #[must_use]
-    pub fn is_readable_by(self, reader: HdlirVersion) -> bool {
+    pub const fn is_readable_by(self, reader: Self) -> bool {
         self.ensure_readable_by(reader).is_ok()
     }
 }
@@ -235,16 +237,14 @@ impl fmt::Display for VersionCompatibilityError {
                 reader_major,
             } => write!(
                 formatter,
-                "incompatible HDLIR major version: artifact uses {}, reader supports {}",
-                artifact_major, reader_major
+                "incompatible HDLIR major version: artifact uses {artifact_major}, reader supports {reader_major}"
             ),
             Self::ArtifactMinorTooNew {
                 artifact_minor,
                 reader_minor,
             } => write!(
                 formatter,
-                "unsupported HDLIR minor version: artifact uses {}, reader supports at most {}",
-                artifact_minor, reader_minor
+                "unsupported HDLIR minor version: artifact uses {artifact_minor}, reader supports at most {reader_minor}"
             ),
         }
     }
@@ -296,6 +296,11 @@ impl FromStr for HdlirVersion {
 fn parse_component(component: &str) -> Result<u32, VersionParseError> {
     if component.is_empty() {
         return Err(VersionParseError::EmptyComponent);
+    }
+
+    // Report a character that is not a digit before judging the digits.
+    if !component.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(VersionParseError::InvalidDigit);
     }
 
     if component.len() > 1 && component.starts_with('0') {

@@ -519,13 +519,13 @@ impl ExprGraph {
 
     /// Return the number of inserted nodes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.nodes.len()
     }
 
     /// Return whether the graph contains no nodes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
@@ -741,7 +741,7 @@ impl ExprGraph {
     }
 
     fn validate_kind(&self, kind: &ExprKind) -> Result<(), ExprError> {
-        let mut check_operand = |operand: ExprId| {
+        let check_operand = |operand: ExprId| {
             if self.get(operand).is_none() {
                 Err(ExprError::InvalidOperand {
                     operand,
@@ -847,13 +847,11 @@ fn operands_of(kind: &ExprKind) -> Vec<ExprId> {
             else_value,
         } => vec![*condition, *then_value, *else_value],
 
-        ExprKind::Concat { operands } => operands.clone(),
+        ExprKind::Concat { operands } | ExprKind::Extension { operands, .. } => operands.clone(),
 
         ExprKind::Extract { value, offset, .. } => vec![*value, *offset],
 
         ExprKind::Cast { value, .. } => vec![*value],
-
-        ExprKind::Extension { operands, .. } => operands.clone(),
     }
 }
 

@@ -197,7 +197,7 @@ impl HdlirPort {
     /// Symbolic widths and unresolved type details remain symbolic according
     /// to the underlying `SignalType` contract.
     #[must_use]
-    pub fn signal_type(&self) -> &SignalType {
+    pub const fn signal_type(&self) -> &SignalType {
         &self.signal_type
     }
 
@@ -348,6 +348,7 @@ impl HdlirPortList {
     }
 
     /// Iterate over declarations in their original insertion order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirPort> {
         self.ports.iter()
     }
@@ -379,13 +380,13 @@ impl HdlirPortList {
     /// This is the host collection's current length, not a language-level
     /// port-count limit.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.ports.len()
     }
 
     /// Return whether the collection contains no ports.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.ports.is_empty()
     }
 

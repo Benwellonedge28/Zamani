@@ -160,6 +160,10 @@ impl HdlProvenanceScope {
     }
 
     /// Construct physical realization scope for a qualified target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn physical(
         namespace: impl Into<String>,
         identifier: impl Into<String>,
@@ -211,6 +215,10 @@ impl From<ProvenanceError> for HdlProvenanceError {
 ///
 /// The source span is retained through the canonical semantic provenance
 /// type, not copied into an HDL-specific coordinate representation.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn source_record(
     id: ProvenanceId,
     node_id: NodeId,
@@ -227,6 +235,10 @@ pub fn source_record(
 ///
 /// The activity name and optional version are descriptive metadata. They
 /// are not commands and are never executed by this module.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn generated_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -254,6 +266,10 @@ pub fn generated_record(
 ///
 /// The subject can be an AST node, semantic entity, or qualified artifact,
 /// depending on which entity the caller is recording.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when `with_attribute` fails.
 pub fn imported_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -284,6 +300,10 @@ pub fn imported_record(
 ///
 /// Unknown means that the origin has not been established or recorded. It
 /// must not be interpreted as proof that the entity has no origin.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn unknown_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -304,6 +324,10 @@ pub fn unknown_record(
 /// construction.
 ///
 /// Relationship order follows the caller's iterator order.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn derived_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -330,6 +354,10 @@ pub fn derived_record(
 /// Existing canonical attributes are retained. If one of the reserved HDL
 /// keys is already present, this function replaces that value deliberately.
 /// Callers should not use these reserved keys for unrelated metadata.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when `set_attribute` fails.
 pub fn annotate(
     mut record: ProvenanceRecord,
     origin_kind: &str,
@@ -481,7 +509,8 @@ mod tests {
     fn imported_record_without_source_location_uses_external_origin() {
         let record = imported_record(
             provenance_id(4),
-            ProvenanceSubject::artifact("hdl.library", "component"),
+            ProvenanceSubject::artifact("hdl.library", "component")
+                .expect("valid artifact subject"),
             "hdl.import.vhdl",
             "component-42",
             None,
@@ -524,7 +553,7 @@ mod tests {
 
         let record = unknown_record(
             provenance_id(6),
-            ProvenanceSubject::artifact("hdl.design", "design-1"),
+            ProvenanceSubject::artifact("hdl.design", "design-1").expect("valid artifact subject"),
             scope,
         )
         .expect("physical-scope record");
@@ -556,7 +585,8 @@ mod tests {
         let physical = annotate(
             ProvenanceRecord::new(
                 provenance_id(7),
-                ProvenanceSubject::artifact("hdl.design", "design-2"),
+                ProvenanceSubject::artifact("hdl.design", "design-2")
+                    .expect("valid artifact subject"),
             ),
             "unknown",
             HdlProvenanceScope::PhysicalRealization { target },
@@ -585,7 +615,8 @@ mod tests {
     fn invalid_external_metadata_is_reported_without_panicking() {
         let result = imported_record(
             provenance_id(8),
-            ProvenanceSubject::artifact("hdl.library", "component"),
+            ProvenanceSubject::artifact("hdl.library", "component")
+                .expect("valid artifact subject"),
             " ",
             "component-42",
             None,

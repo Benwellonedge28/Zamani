@@ -261,6 +261,10 @@ pub type HdlCapabilityCompatibilityError =
 ///
 /// To identify a capability owned by another domain or extension, construct
 /// a canonical [`CapabilityId`] with that capability's namespace instead.
+///
+/// # Errors
+///
+/// Returns a [`HdlCapabilityModelError`] when the input violates this function's preconditions.
 pub fn hdl_capability_id(
     name: impl Into<String>,
 ) -> Result<HdlCapabilityId, HdlCapabilityModelError> {
@@ -289,13 +293,16 @@ pub fn is_hdl_capability(capability: &CapabilityId) -> bool {
 /// compatibility semantics.
 ///
 /// Missing or incomplete evidence must remain distinguishable from success.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`HdlCapabilityCompatibilityError`] when the input violates this function's preconditions.
 pub fn evaluate_hdl_capability_compatibility(
     requirements: &HdlCapabilityRequirements,
     evidence: &HdlCapabilityEvidenceSet,
     subject: &HdlCapabilityProfileId,
 ) -> Result<HdlCapabilityCompatibilityReport, HdlCapabilityCompatibilityError> {
-    crate::frontend::semantic::capabilities::evaluate_compatibility(requirements, evidence, subject)
+    crate::frontend::semantic::capabilities::evaluate_compatibility(requirements, subject, evidence)
 }
 
 // =============================================================================

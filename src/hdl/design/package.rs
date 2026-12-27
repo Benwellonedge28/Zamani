@@ -137,7 +137,7 @@ impl PackageName {
 
     /// Return the number of segments in this qualified name.
     #[must_use]
-    pub fn segment_count(&self) -> usize {
+    pub const fn segment_count(&self) -> usize {
         self.segments.len()
     }
 
@@ -146,7 +146,7 @@ impl PackageName {
     pub fn leaf(&self) -> &str {
         // A PackageName created through `new` or validated after
         // deserialization always contains at least one segment.
-        self.segments.last().map(String::as_str).unwrap_or("")
+        self.segments.last().map_or("", String::as_str)
     }
 
     /// Return the canonical structural representation using `::`.
@@ -500,7 +500,7 @@ impl HdlPackage {
 
     /// Return the qualified package name.
     #[must_use]
-    pub fn name(&self) -> &PackageName {
+    pub const fn name(&self) -> &PackageName {
         &self.name
     }
 
@@ -518,12 +518,11 @@ impl HdlPackage {
 
     /// Return the number of body items.
     #[must_use]
-    pub fn body_item_count(&self) -> usize {
+    pub const fn body_item_count(&self) -> usize {
         self.body_items.len()
     }
 
     /// Iterate over metadata fields in their original relative order.
-    #[must_use]
     pub fn metadata_fields(&self) -> impl Iterator<Item = &PackageMetadataField> + '_ {
         self.body_items.iter().filter_map(|item| match item {
             PackageBodyItem::Metadata(field) => Some(field),
@@ -532,7 +531,6 @@ impl HdlPackage {
     }
 
     /// Iterate over canonical attribute-node references in source order.
-    #[must_use]
     pub fn attribute_nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.body_items.iter().filter_map(|item| match item {
             PackageBodyItem::Metadata(_) => None,

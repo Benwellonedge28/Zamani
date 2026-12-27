@@ -232,7 +232,7 @@ pub struct DriverOwner {
 }
 
 impl DriverOwner {
-    fn new(process_id: HdlId, process_kind: HdlProcessKind) -> Self {
+    const fn new(process_id: HdlId, process_kind: HdlProcessKind) -> Self {
         Self {
             process_id,
             process_kind,
@@ -341,11 +341,16 @@ impl DriverAnalysis {
 /// the absence of a finding is not evidence that the corresponding problem
 /// does not exist.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_drivers(program: &HdlProgram, config: &DriverAnalysisConfig) -> DriverAnalysis {
     let mut signals_by_id = BTreeMap::<HdlId, &HdlSignal>::new();
     let mut findings = Vec::<DriverFinding>::new();
     let mut duplicate_signal_ids = BTreeSet::<HdlId>::new();
     let mut duplicate_process_ids = BTreeSet::<HdlId>::new();
+    let mut seen_process_ids = BTreeSet::new();
 
     let mut drivers = BTreeMap::<HdlId, BTreeMap<HdlId, DriverOwner>>::new();
 
@@ -399,7 +404,8 @@ pub fn analyze_drivers(program: &HdlProgram, config: &DriverAnalysisConfig) -> D
             }
             work_units = work_units.saturating_add(1);
 
-            if !duplicate_process_ids.insert(process.id.clone()) {
+            if !seen_process_ids.insert(process.id.clone()) {
+                duplicate_process_ids.insert(process.id.clone());
                 findings.push(DriverFinding {
                     kind: DriverFindingKind::DuplicateProcessIdentity,
                     severity: DriverFindingSeverity::Error,
@@ -476,10 +482,10 @@ pub fn analyze_drivers(program: &HdlProgram, config: &DriverAnalysisConfig) -> D
         }
     }
 
-    let status = match stop_reason {
-        Some(reason) => DriverAnalysisStatus::Incomplete(reason),
-        None => DriverAnalysisStatus::Complete,
-    };
+    let status = stop_reason.map_or(
+        DriverAnalysisStatus::Complete,
+        DriverAnalysisStatus::Incomplete,
+    );
 
     let mut summaries = Vec::new();
 

@@ -131,7 +131,7 @@ impl StateMachineReset {
     /// Declaration resolution and compatibility with the enclosing clock
     /// domain must be checked by the semantic integration layer.
     #[must_use]
-    pub fn new(signal: HdlId, initial_state: HdlId, mode: ResetMode) -> Self {
+    pub const fn new(signal: HdlId, initial_state: HdlId, mode: ResetMode) -> Self {
         Self {
             signal,
             initial_state,
@@ -141,13 +141,13 @@ impl StateMachineReset {
 
     /// Return the canonical reset declaration identity.
     #[must_use]
-    pub fn signal(&self) -> &HdlId {
+    pub const fn signal(&self) -> &HdlId {
         &self.signal
     }
 
     /// Return the state intended to be entered during reset.
     #[must_use]
-    pub fn initial_state(&self) -> &HdlId {
+    pub const fn initial_state(&self) -> &HdlId {
         &self.initial_state
     }
 
@@ -176,7 +176,7 @@ impl StateDeclaration {
     /// The caller must supply the canonical identity of the declaration.
     /// This constructor does not resolve that identity against an AST.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: HdlId,
         kind: StateKind,
         entry_actions: Vec<NodeId>,
@@ -192,7 +192,7 @@ impl StateDeclaration {
 
     /// Return the canonical identity of this state.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -240,7 +240,7 @@ impl StateTransition {
     /// This constructor preserves the supplied data. Structural validation
     /// checks state references and local consistency afterward.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source: HdlId,
         target: HdlId,
         event: Option<String>,
@@ -260,13 +260,13 @@ impl StateTransition {
 
     /// Return the source-state identity.
     #[must_use]
-    pub fn source(&self) -> &HdlId {
+    pub const fn source(&self) -> &HdlId {
         &self.source
     }
 
     /// Return the target-state identity.
     #[must_use]
-    pub fn target(&self) -> &HdlId {
+    pub const fn target(&self) -> &HdlId {
         &self.target
     }
 
@@ -278,7 +278,7 @@ impl StateTransition {
 
     /// Return the optional guard AST reference.
     #[must_use]
-    pub fn guard(&self) -> Option<&NodeId> {
+    pub const fn guard(&self) -> Option<&NodeId> {
         self.guard.as_ref()
     }
 
@@ -320,7 +320,7 @@ impl StateMachine {
     /// must refer to declared states. Those conditions are checked by
     /// [`validate_state_machine`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: HdlId,
         initial_state: HdlId,
         states: Vec<StateDeclaration>,
@@ -340,13 +340,13 @@ impl StateMachine {
 
     /// Return the canonical state-machine identity.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
     /// Return the declared initial-state identity.
     #[must_use]
-    pub fn initial_state(&self) -> &HdlId {
+    pub const fn initial_state(&self) -> &HdlId {
         &self.initial_state
     }
 
@@ -364,13 +364,13 @@ impl StateMachine {
 
     /// Return the optional canonical clock declaration identity.
     #[must_use]
-    pub fn clock(&self) -> Option<&HdlId> {
+    pub const fn clock(&self) -> Option<&HdlId> {
         self.clock.as_ref()
     }
 
     /// Return optional reset intent.
     #[must_use]
-    pub fn reset(&self) -> Option<&StateMachineReset> {
+    pub const fn reset(&self) -> Option<&StateMachineReset> {
         self.reset.as_ref()
     }
 }
@@ -585,7 +585,7 @@ impl StateMachineValidation {
     /// This does not mean that guards, actions, clocks, reset declarations,
     /// or other semantic properties have been fully validated.
     #[must_use]
-    pub fn has_no_structural_errors(&self) -> bool {
+    pub const fn has_no_structural_errors(&self) -> bool {
         self.errors.is_empty()
     }
 
@@ -603,7 +603,7 @@ impl StateMachineValidation {
 
     /// Return whether any structural errors were detected.
     #[must_use]
-    pub fn has_errors(&self) -> bool {
+    pub const fn has_errors(&self) -> bool {
         !self.errors.is_empty()
     }
 }
@@ -618,6 +618,10 @@ impl StateMachineValidation {
 /// Callers must not treat a structurally clean result as proof of full HDL
 /// semantic validity.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass over every rule it checks"
+)]
 pub fn validate_state_machine(machine: &StateMachine) -> StateMachineValidation {
     let mut result = StateMachineValidation::default();
 

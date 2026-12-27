@@ -132,7 +132,7 @@ impl<M: DesignModule> DesignBuilder<M> {
 
     /// Return the identity of the design being constructed.
     #[must_use]
-    pub fn design_id(&self) -> HdlirDesignId {
+    pub const fn design_id(&self) -> HdlirDesignId {
         self.design.id()
     }
 
@@ -159,7 +159,7 @@ impl<M: DesignModule> DesignBuilder<M> {
 
     /// Return the currently selected entry-module identity, if any.
     #[must_use]
-    pub fn entry_module_id(&self) -> Option<HdlirModuleId> {
+    pub const fn entry_module_id(&self) -> Option<HdlirModuleId> {
         self.design.entry_module_id()
     }
 
@@ -168,7 +168,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     /// This is a read-only view. Use the builder methods for mutations so
     /// every public mutation passes through the established registry checks.
     #[must_use]
-    pub fn as_design(&self) -> &HdlirDesign<M> {
+    pub const fn as_design(&self) -> &HdlirDesign<M> {
         &self.design
     }
 
@@ -251,7 +251,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     ///
     /// The design may subsequently be finalized with `build_structural`,
     /// but `build` will require an entry module to be selected again.
-    pub fn clear_entry_module(&mut self) {
+    pub const fn clear_entry_module(&mut self) {
         self.design.clear_entry_module();
     }
 
@@ -361,8 +361,10 @@ mod tests {
         assert_eq!(builder.module_count(), 0);
         assert_eq!(builder.entry_module_id(), None);
         assert!(builder.validate_structure().is_ok());
-        assert!(builder.build().is_err());
         assert!(builder.build_structural().is_ok());
+
+        let empty = self::builder().expect("builder creation succeeds");
+        assert!(empty.build().is_err());
     }
 
     #[test]

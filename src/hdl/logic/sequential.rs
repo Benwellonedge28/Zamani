@@ -241,7 +241,7 @@ impl SequentialEvent {
 
     /// Return the canonical event-source expression reference.
     #[must_use]
-    pub fn source(&self) -> &HdlExpressionUse {
+    pub const fn source(&self) -> &HdlExpressionUse {
         &self.source
     }
 
@@ -259,7 +259,7 @@ impl SequentialEvent {
 
     /// Return the canonical AST node used as the event source.
     #[must_use]
-    pub fn expression_id(&self) -> &NodeId {
+    pub const fn expression_id(&self) -> &NodeId {
         self.source.expression()
     }
 }
@@ -298,7 +298,7 @@ impl SequentialEventSpecification {
 
     /// Return the number of event references in this specification.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.events.len()
     }
 
@@ -375,19 +375,19 @@ impl SequentialEventValidation {
 
     /// Return whether every event was established to be valid.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.invalid_events.is_empty() && self.indeterminate_events.is_empty()
     }
 
     /// Return whether at least one event was established to be invalid.
     #[must_use]
-    pub fn has_invalid_events(&self) -> bool {
+    pub const fn has_invalid_events(&self) -> bool {
         !self.invalid_events.is_empty()
     }
 
     /// Return whether at least one event remains indeterminate.
     #[must_use]
-    pub fn has_indeterminate_events(&self) -> bool {
+    pub const fn has_indeterminate_events(&self) -> bool {
         !self.indeterminate_events.is_empty()
     }
 }
@@ -454,32 +454,36 @@ pub fn validate_sequential_assignment(
         .map_err(SequentialError::AssignmentValidation)
 }
 
+#[allow(
+    clippy::similar_names,
+    reason = "async and sync are the qualifier names"
+)]
 fn validate_qualifiers(qualifiers: &[SequentialEventQualifier]) -> Result<(), SequentialError> {
-    let mut saw_async = false;
-    let mut saw_sync = false;
+    let mut seen_async_qualifier = false;
+    let mut seen_sync_qualifier = false;
 
     for qualifier in qualifiers {
         match qualifier {
             SequentialEventQualifier::Async => {
-                if saw_async {
+                if seen_async_qualifier {
                     return Err(SequentialError::DuplicateEventQualifier {
                         qualifier: *qualifier,
                     });
                 }
-                saw_async = true;
+                seen_async_qualifier = true;
             }
             SequentialEventQualifier::Sync => {
-                if saw_sync {
+                if seen_sync_qualifier {
                     return Err(SequentialError::DuplicateEventQualifier {
                         qualifier: *qualifier,
                     });
                 }
-                saw_sync = true;
+                seen_sync_qualifier = true;
             }
         }
     }
 
-    if saw_async && saw_sync {
+    if seen_async_qualifier && seen_sync_qualifier {
         return Err(SequentialError::ConflictingEventQualifiers);
     }
 

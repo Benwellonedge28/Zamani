@@ -91,7 +91,6 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::semantic::domains::hdl::HdlWidth;
 use crate::hdl::types::integer::{IntegerSignedness, IntegerType};
 
 /// Errors produced while constructing or formatting an HDL constant.
@@ -167,6 +166,10 @@ pub struct IntegerMagnitude {
     limbs: Vec<u32>,
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "limb arithmetic keeps the low 32 bits on purpose"
+)]
 impl IntegerMagnitude {
     /// Construct a magnitude from a native unsigned integer.
     ///
@@ -197,7 +200,7 @@ impl IntegerMagnitude {
 
     /// Return whether this magnitude is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.limbs.is_empty()
     }
 
@@ -209,6 +212,10 @@ impl IntegerMagnitude {
     /// literal syntax must be handled by the caller's grammar adapter.
     ///
     /// Leading zeroes are accepted and do not affect the resulting value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a radix was outside the supported range 2 through 36; the digit sequence was empty; a digit was not valid for the supplied radix; or when `to_digit` fails.
     pub fn parse_radix(digits: &str, radix: u32) -> Result<Self, ConstantError> {
         if !(2..=36).contains(&radix) {
             return Err(ConstantError::InvalidRadix { radix });
@@ -274,15 +281,19 @@ impl IntegerMagnitude {
     /// The returned string contains only digits and letters. It does not
     /// include a radix prefix, sign, type annotation, or source-language
     /// separator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a requested output radix was invalid.
     pub fn to_radix_string(&self, radix: u32) -> Result<String, ConstantError> {
+        const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+
         if !(2..=36).contains(&radix) {
             return Err(ConstantError::InvalidOutputRadix { radix });
         }
         if self.is_zero() {
             return Ok(String::from("0"));
         }
-
-        const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
 
         let mut work = self.clone();
         let mut output = Vec::new();
@@ -295,7 +306,7 @@ impl IntegerMagnitude {
         output.reverse();
 
         // The output bytes are exclusively ASCII digits and lowercase letters.
-        Ok(String::from_utf8(output).expect("radix formatting only emits valid ASCII"))
+        Ok(output.into_iter().map(char::from).collect())
     }
 
     fn normalize(&mut self) {
@@ -427,7 +438,7 @@ pub enum ConstantFit {
 impl IntegerConstant {
     /// Construct a non-negative integer constant.
     #[must_use]
-    pub fn unsigned(magnitude: IntegerMagnitude) -> Self {
+    pub const fn unsigned(magnitude: IntegerMagnitude) -> Self {
         Self {
             negative: false,
             magnitude,
@@ -439,7 +450,7 @@ impl IntegerConstant {
     ///
     /// A negative zero is normalized to zero.
     #[must_use]
-    pub fn signed(negative: bool, magnitude: IntegerMagnitude) -> Self {
+    pub const fn signed(negative: bool, magnitude: IntegerMagnitude) -> Self {
         let negative = negative && !magnitude.is_zero();
 
         Self {
@@ -450,6 +461,10 @@ impl IntegerConstant {
     }
 
     /// Parse a signed integer constant from a sign and radix digit sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when `parse_radix` fails.
     pub fn parse_radix(negative: bool, digits: &str, radix: u32) -> Result<Self, ConstantError> {
         Ok(Self::signed(
             negative,
@@ -475,7 +490,7 @@ impl IntegerConstant {
 
     /// Return whether the mathematical value is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.magnitude.is_zero()
     }
 
@@ -519,11 +534,11 @@ impl IntegerConstant {
         }
 
         if self.magnitude.is_zero() {
-            return if !self.negative {
-                ConstantFit::Fits
-            } else {
+            return if self.negative {
                 // Negative zero is normalized by every public constructor.
                 ConstantFit::DoesNotFit
+            } else {
+                ConstantFit::Fits
             };
         }
 
@@ -542,10 +557,8 @@ impl IntegerConstant {
 
                 if self.negative {
                     // Two's-complement signed range includes -2^(width - 1).
-                    if magnitude_bits < width {
-                        ConstantFit::Fits
-                    } else if magnitude_bits == width
-                        && self.magnitude.is_power_of_two_at(width - 1)
+                    if magnitude_bits < width
+                        || (magnitude_bits == width && self.magnitude.is_power_of_two_at(width - 1))
                     {
                         ConstantFit::Fits
                     } else {
@@ -562,6 +575,10 @@ impl IntegerConstant {
     }
 
     /// Format the exact integer in radix 2 through 36.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when `to_radix_string` fails.
     pub fn to_radix_string(&self, radix: u32) -> Result<String, ConstantError> {
         let digits = self.magnitude.to_radix_string(radix)?;
 
@@ -611,6 +628,10 @@ impl LogicVectorConstant {
     ///
     /// An empty vector is rejected. The number of bits is determined by the
     /// supplied collection; there is no arbitrary HDL vector-size ceiling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a logic vector was constructed without any bits.
     pub fn new(bits: Vec<LogicBit>) -> Result<Self, ConstantError> {
         if bits.is_empty() {
             return Err(ConstantError::EmptyLogicVector);
@@ -630,7 +651,7 @@ impl LogicVectorConstant {
     /// This is the length of the in-memory representation, not a substitute
     /// for the canonical semantic `HdlWidth` when widths remain symbolic.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.bits.len()
     }
 

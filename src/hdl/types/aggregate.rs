@@ -212,7 +212,7 @@ impl AggregateTypeDescriptor {
     /// The dimension remains a canonical `Dimension`. This accessor does not
     /// convert it to a host index or allocate an array.
     #[must_use]
-    pub fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
+    pub const fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
         match &self.kind {
             TypeKind::Array { element, length } => Some((element, length)),
             _ => None,
@@ -221,7 +221,7 @@ impl AggregateTypeDescriptor {
 
     /// Returns the array element type reference, if this is an array.
     #[must_use]
-    pub fn array_element(&self) -> Option<&TypeRef> {
+    pub const fn array_element(&self) -> Option<&TypeRef> {
         match &self.kind {
             TypeKind::Array { element, .. } => Some(element),
             _ => None,
@@ -233,7 +233,7 @@ impl AggregateTypeDescriptor {
     /// `Known`, `Symbolic`, and `Dynamic` are preserved as defined by the
     /// canonical type model.
     #[must_use]
-    pub fn array_dimension(&self) -> Option<&Dimension> {
+    pub const fn array_dimension(&self) -> Option<&Dimension> {
         match &self.kind {
             TypeKind::Array { length, .. } => Some(length),
             _ => None,
@@ -317,7 +317,7 @@ impl AggregateTypeDescriptor {
     /// This operation is structural only; it does not validate the supplied
     /// type or resolve any named references.
     #[must_use]
-    pub fn classify(kind: &TypeKind) -> Option<AggregateKind> {
+    pub const fn classify(kind: &TypeKind) -> Option<AggregateKind> {
         match kind {
             TypeKind::Tuple { .. } => Some(AggregateKind::Tuple),
             TypeKind::Array { .. } => Some(AggregateKind::Array),
@@ -675,7 +675,7 @@ mod tests {
         let descriptor = AggregateTypeDescriptor::try_from_kind(&kind).expect("valid array");
 
         assert_eq!(descriptor.to_type_kind(), kind);
-        assert_eq!(descriptor.clone().into_type_kind(), kind);
+        assert_eq!(descriptor.into_type_kind(), kind);
     }
 
     #[test]

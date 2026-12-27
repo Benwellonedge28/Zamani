@@ -437,6 +437,17 @@ impl Span {
         Ok(Self { source, start, end })
     }
 
+    /// Creates an empty span at `at`, for an insertion point or a construct
+    /// with no source text of its own.
+    ///
+    /// # Errors
+    ///
+    /// Never fails today; the `Result` keeps the signature in line with
+    /// [`Self::new`].
+    pub const fn empty(source: SourceId, at: SourceOffset) -> Result<Self, SpanError> {
+        Self::new(source, at, at)
+    }
+
     /// Creates a span from `usize` byte offsets.
     ///
     /// This is the preferred parser convenience constructor when lexer/parser

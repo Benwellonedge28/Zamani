@@ -94,7 +94,7 @@ pub enum HdlSourceFormat {
     Zamani,
     /// IEEE Verilog source.
     Verilog,
-    /// IEEE SystemVerilog source.
+    /// IEEE `SystemVerilog` source.
     SystemVerilog,
     /// IEEE VHDL source.
     Vhdl,
@@ -107,6 +107,10 @@ impl HdlSourceFormat {
     ///
     /// Empty identifiers and identifiers containing only whitespace are
     /// rejected. The identifier is otherwise preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: an external format identifier is empty or whitespace-only.
     pub fn other(name: impl Into<String>) -> Result<Self, ExportError> {
         let name = name.into();
 
@@ -173,7 +177,11 @@ impl ExportConfig {
     /// translated output can be either larger or smaller than its input.
     /// Consequently, the configuration is accepted without imposing such
     /// a restriction.
-    pub fn validate(&self) -> Result<(), ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ExportError> {
         Ok(())
     }
 }
@@ -418,6 +426,10 @@ pub trait HdlExportBackend {
     ///
     /// The implementation must return an error for unsupported constructs
     /// rather than silently altering their meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     fn export_canonical(
         &self,
         canonical_input: &[u8],

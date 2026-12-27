@@ -113,7 +113,7 @@ use crate::hdl::hdlir::ir::connectivity::{
     HdlirConnection, HdlirConnectionKind, HdlirDriverPolicy, HdlirEndpoint,
 };
 use crate::hdl::hdlir::ir::design::HdlirDesign;
-use crate::hdl::hdlir::ir::module::{HdlirModule, HdlirModuleParameter};
+use crate::hdl::hdlir::ir::module::HdlirModule;
 use crate::hdl::hdlir::ir::ports::{HdlirPort, HdlirPortDirection, HdlirPortList};
 
 /// A validated logical instance name.
@@ -220,6 +220,10 @@ pub struct StructuralInstance {
 
 impl StructuralInstance {
     /// Construct an instance referencing a canonical module identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the arguments are invalid.
     pub fn new(
         id: HdlirInstanceId,
         name: impl Into<String>,
@@ -241,7 +245,7 @@ impl StructuralInstance {
 
     /// Return the logical instance name.
     #[must_use]
-    pub fn name(&self) -> &StructuralInstanceName {
+    pub const fn name(&self) -> &StructuralInstanceName {
         &self.name
     }
 
@@ -504,13 +508,13 @@ impl StructuralDialect {
 
     /// Return the number of logical instances.
     #[must_use]
-    pub fn instance_count(&self) -> usize {
+    pub const fn instance_count(&self) -> usize {
         self.instances.len()
     }
 
     /// Return whether there are no registered instances.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.instances.is_empty()
     }
 
@@ -571,7 +575,7 @@ impl StructuralDialect {
 
     /// Return the number of explicit instance-port bindings.
     #[must_use]
-    pub fn binding_count(&self) -> usize {
+    pub const fn binding_count(&self) -> usize {
         self.bindings.len()
     }
 

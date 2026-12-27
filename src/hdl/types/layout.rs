@@ -86,7 +86,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::semantic::domains::hdl::{HdlId, HdlWidth};
+use crate::frontend::semantic::domains::hdl::HdlWidth;
 use crate::hdl::types::packed::PackedLayout;
 use crate::zuir::types::Dimension;
 
@@ -152,10 +152,10 @@ pub enum LayoutExtentExpr {
     Packed(Box<PackedLayout>),
 
     /// The sum of two extents.
-    Add(Box<LayoutExtentExpr>, Box<LayoutExtentExpr>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extents.
-    Multiply(Box<LayoutExtentExpr>, Box<LayoutExtentExpr>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// The extent depends on a value that is dynamic at runtime.
     Dynamic,
@@ -234,6 +234,10 @@ impl LayoutExtent {
     ///
     /// This is not a successful resolution result. Callers must not treat it
     /// as zero, unlimited, or feasible for a target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlLayoutError`] in these cases: an unresolved layout was constructed without an explanation.
     pub fn unresolved(reason: impl Into<String>) -> Result<Self, HdlLayoutError> {
         let reason = reason.into();
         if reason.trim().is_empty() {
@@ -389,6 +393,10 @@ impl HdlTypeLayout {
     ///
     /// Returns an error if both extents are concrete and their product
     /// overflows `u128`.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "layouts compose by value like the extents they are built from"
+    )]
     pub fn array(
         element_extent: LayoutExtent,
         dimension: Dimension,
@@ -406,7 +414,7 @@ impl HdlTypeLayout {
     ///
     /// This method does not decide field order, padding, alignment, or ABI.
     #[must_use]
-    pub fn aggregate(bit_extent: LayoutExtent) -> Self {
+    pub const fn aggregate(bit_extent: LayoutExtent) -> Self {
         Self {
             kind: HdlLayoutKind::Aggregate,
             bit_extent: Some(bit_extent),

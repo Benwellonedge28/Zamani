@@ -76,13 +76,12 @@
 //! with the real schema-registration workflow, and the repository's required
 //! formatting, test, and lint checks must pass before this module is frozen.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{HdlirOperationId, HdlirRegionId, HdlirTypeId, HdlirValueId};
+use crate::hdl::hdlir::ids::{HdlirOperationId, HdlirRegionId, HdlirValueId};
 use crate::hdl::hdlir::ir::operations::{HdlirOperation, OperationAttributeValue, OperationResult};
 use crate::hdl::hdlir::schema::operation::{AttributeKind, OperationContract};
-use crate::hdl::hdlir::schema::registry::Arity;
 
 /// Checked, single-operation construction context.
 ///
@@ -113,7 +112,7 @@ impl<'contract> OperationBuilder<'contract> {
     /// This constructor has no input-dependent failure after receiving valid
     /// typed IDs and a reference to an already constructed contract.
     #[must_use]
-    pub fn new(id: HdlirOperationId, contract: &'contract OperationContract) -> Self {
+    pub const fn new(id: HdlirOperationId, contract: &'contract OperationContract) -> Self {
         Self {
             id,
             contract,
@@ -138,19 +137,19 @@ impl<'contract> OperationBuilder<'contract> {
 
     /// Return the schema version used for this operation.
     #[must_use]
-    pub fn schema_version(&self) -> crate::hdl::hdlir::version::HdlirVersion {
+    pub const fn schema_version(&self) -> crate::hdl::hdlir::version::HdlirVersion {
         self.contract.definition().version()
     }
 
     /// Return the number of operands currently supplied.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operands.len()
     }
 
     /// Return the number of results currently supplied.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
@@ -162,7 +161,7 @@ impl<'contract> OperationBuilder<'contract> {
 
     /// Return the number of region references currently supplied.
     #[must_use]
-    pub fn region_count(&self) -> usize {
+    pub const fn region_count(&self) -> usize {
         self.regions.len()
     }
 
@@ -470,7 +469,11 @@ fn contract_violation(
 /// This deliberately checks representation category, not the semantic
 /// validity of the payload. Schema-specific decoders and verifiers own
 /// payload interpretation.
-fn attribute_kind_matches(kind: AttributeKind, value: &OperationAttributeValue) -> bool {
+#[allow(
+    clippy::match_same_arms,
+    reason = "one arm per attribute kind keeps the table readable"
+)]
+const fn attribute_kind_matches(kind: AttributeKind, value: &OperationAttributeValue) -> bool {
     match (kind, value) {
         (AttributeKind::Boolean, OperationAttributeValue::Boolean(_)) => true,
         (AttributeKind::SignedInteger, OperationAttributeValue::SignedInteger(_)) => true,
@@ -497,6 +500,8 @@ fn attribute_kind_matches(kind: AttributeKind, value: &OperationAttributeValue) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hdl::hdlir::ids::HdlirTypeId;
+    use crate::hdl::hdlir::schema::registry::Arity;
 
     use crate::hdl::hdlir::schema::operation::{
         AttributeContract, OperationEffect, RegionContract, RegionShape, TypeConstraint,
@@ -507,7 +512,7 @@ mod tests {
     };
     use crate::hdl::hdlir::version::HdlirVersion;
 
-    use std::collections::{BTreeMap, BTreeSet};
+    use std::collections::BTreeSet;
 
     fn qualified(value: &str) -> QualifiedName {
         QualifiedName::parse(value).expect("test qualified name must be valid")

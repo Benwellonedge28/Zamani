@@ -173,7 +173,7 @@ fn hdlir_implementation_has_a_single_repository_boundary() {
 
     assert_contract_contains(
         HDL_COMPOSITION_ROOT,
-        "All future HDLIR-owned functionality belongs under",
+        "No second HDL IR may be introduced elsewhere",
         "HDL composition root",
     );
 }

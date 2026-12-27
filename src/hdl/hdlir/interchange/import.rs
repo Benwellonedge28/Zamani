@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -126,6 +125,10 @@ impl HdlFormatId {
     /// Normalization is deliberately not performed implicitly: callers
     /// must provide canonical identifiers so registration and lookup
     /// remain deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: the format identifier is empty or violates the identifier contract.
     pub fn new(value: impl Into<String>) -> Result<Self, ImportError> {
         let value = value.into();
 
@@ -363,6 +366,10 @@ pub trait ExternalHdlImporter: Send + Sync {
     fn format_id(&self) -> HdlFormatId;
 
     /// Parse the requested source into the existing HDL semantic input.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] when the input violates this function's preconditions.
     fn import(&self, request: ImportRequest<'_>) -> Result<HdlProgram, ImportError>;
 }
 
@@ -381,7 +388,10 @@ impl fmt::Debug for ImportRegistry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ImportRegistry")
-            .field("registered_formats", &self.adapters.keys().collect::<Vec<_>>())
+            .field(
+                "registered_formats",
+                &self.adapters.keys().collect::<Vec<_>>(),
+            )
             .finish()
     }
 }
@@ -400,10 +410,11 @@ impl ImportRegistry {
     /// The adapter's declared identifier is checked before registration.
     /// Duplicate registration is rejected to avoid behavior changing
     /// according to initialization order.
-    pub fn register(
-        &mut self,
-        adapter: Arc<dyn ExternalHdlImporter>,
-    ) -> Result<(), ImportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: registration would replace an existing format adapter.
+    pub fn register(&mut self, adapter: Arc<dyn ExternalHdlImporter>) -> Result<(), ImportError> {
         let format = adapter.format_id();
 
         // Revalidate the adapter-provided identifier at the trust boundary.
@@ -434,6 +445,10 @@ impl ImportRegistry {
     /// The source-size budget is checked before the adapter is invoked.
     /// This method does not validate the returned program or lower it to
     /// HDLIR; those operations belong to their canonical owners.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: source length could not be represented by the import API's counter; the source exceeds the configured source-byte budget; no importer has been registered for the requested format; or when `import` fails.
     pub fn import(
         &self,
         format: &HdlFormatId,
@@ -521,7 +536,9 @@ mod tests {
     fn duplicate_registration_is_rejected() {
         let mut registry = ImportRegistry::new();
 
-        registry.register(test_importer()).expect("first registration");
+        registry
+            .register(test_importer())
+            .expect("first registration");
         let error = registry
             .register(test_importer())
             .expect_err("duplicate registration must fail");

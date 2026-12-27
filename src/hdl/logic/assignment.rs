@@ -314,19 +314,19 @@ impl HdlAssignment {
 
     /// Return the target declaration identity.
     #[must_use]
-    pub fn target(&self) -> &HdlId {
+    pub const fn target(&self) -> &HdlId {
         &self.target
     }
 
     /// Return the canonical AST node representing the target l-value.
     #[must_use]
-    pub fn target_lvalue(&self) -> &NodeId {
+    pub const fn target_lvalue(&self) -> &NodeId {
         &self.target_lvalue
     }
 
     /// Return the canonical expression reference for the assigned value.
     #[must_use]
-    pub fn value(&self) -> &HdlExpressionUse {
+    pub const fn value(&self) -> &HdlExpressionUse {
         &self.value
     }
 
@@ -367,8 +367,7 @@ impl HdlAssignment {
 
         let writable = match signal.mutability() {
             SignalMutability::Mutable => true,
-            SignalMutability::Unspecified => false,
-            SignalMutability::Immutable => {
+            SignalMutability::Unspecified | SignalMutability::Immutable => {
                 // Initialization is not automatically authorized merely
                 // because the caller selected the initialization context.
                 // The declaration/semantic adapter must encode legal
@@ -435,13 +434,13 @@ pub struct DriverEntry {
 impl DriverEntry {
     /// Return the driven signal identity.
     #[must_use]
-    pub fn target(&self) -> &HdlId {
+    pub const fn target(&self) -> &HdlId {
         &self.target
     }
 
     /// Return the owning driver identity.
     #[must_use]
-    pub fn driver(&self) -> &HdlId {
+    pub const fn driver(&self) -> &HdlId {
         &self.driver
     }
 

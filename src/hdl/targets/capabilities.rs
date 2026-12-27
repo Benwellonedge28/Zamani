@@ -155,7 +155,7 @@ pub struct HdlTargetCapabilityAssessment {
 impl HdlTargetCapabilityAssessment {
     /// Return the identity of the target description that was assessed.
     #[must_use]
-    pub fn target_id(&self) -> &TargetId {
+    pub const fn target_id(&self) -> &TargetId {
         &self.target_id
     }
 
@@ -170,7 +170,7 @@ impl HdlTargetCapabilityAssessment {
 
     /// Return the exact evidence scope that was evaluated.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         &self.subject
     }
 
@@ -179,7 +179,7 @@ impl HdlTargetCapabilityAssessment {
     /// Inspect its individual records and summary. An empty report means
     /// there were no requirements to evaluate; it is not capability proof.
     #[must_use]
-    pub fn report(&self) -> &CapabilityCompatibilityReport {
+    pub const fn report(&self) -> &CapabilityCompatibilityReport {
         &self.report
     }
 
@@ -188,19 +188,19 @@ impl HdlTargetCapabilityAssessment {
     /// `true` means the assessment was vacuous, not that a capability was
     /// established or that the target is feasible.
     #[must_use]
-    pub fn is_vacuous(&self) -> bool {
+    pub const fn is_vacuous(&self) -> bool {
         self.report.is_empty()
     }
 
     /// Return the number of capability requirements evaluated.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.report.len()
     }
 
     /// Return whether no capability requirements were evaluated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.report.is_empty()
     }
 }
@@ -388,7 +388,7 @@ mod tests {
             other_subject.clone(),
             CapabilityEvidenceStatus::Supported,
             None::<CapabilityVersion>,
-            Default::default(),
+            std::collections::BTreeMap::default(),
             origin,
         )
         .expect("valid evidence");

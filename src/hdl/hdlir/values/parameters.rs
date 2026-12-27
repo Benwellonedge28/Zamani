@@ -238,7 +238,7 @@ impl ParameterExpression {
                     pending.push(*else_value);
                 }
 
-                ExprKind::Concat { operands } => {
+                ExprKind::Concat { operands } | ExprKind::Extension { operands, .. } => {
                     pending.extend(operands.iter().copied());
                 }
 
@@ -249,10 +249,6 @@ impl ParameterExpression {
 
                 ExprKind::Cast { value, .. } => {
                     pending.push(*value);
-                }
-
-                ExprKind::Extension { operands, .. } => {
-                    pending.extend(operands.iter().copied());
                 }
             }
         }
@@ -301,6 +297,10 @@ impl ParameterValue {
     /// Construct an explicitly unresolved value.
     ///
     /// Neither the symbol nor the reason is interpreted as executable code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: an unresolved value was created without an explanation; an unresolved value contains an empty symbol.
     pub fn unresolved(
         symbol: Option<String>,
         reason: impl Into<String>,
@@ -423,6 +423,10 @@ impl ParameterConstraint {
     ///
     /// The predicate is expected to evaluate to an acceptable truth value
     /// under the applicable HDL semantics. This constructor cannot prove it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a constraint description was empty or whitespace-only.
     pub fn new(
         predicate: ParameterExpression,
         description: Option<String>,
@@ -468,6 +472,10 @@ pub struct ParameterDeclaration {
 
 impl ParameterDeclaration {
     /// Create a declaration without a default value or constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>, kind: ParameterKind) -> Result<Self, ParameterError> {
         Ok(Self {
             name: ParameterName::new(name)?,
@@ -483,6 +491,10 @@ impl ParameterDeclaration {
     /// The name is retained without attempting resolution. An empty name
     /// is rejected; actual type compatibility is checked by semantic
     /// analysis or HDLIR verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] in these cases: a type reference was empty or whitespace-only.
     pub fn with_type_name(mut self, type_name: impl Into<String>) -> Result<Self, ParameterError> {
         let type_name = type_name.into();
 
@@ -498,6 +510,10 @@ impl ParameterDeclaration {
     ///
     /// This checks only the local parameter-category relationship. It does
     /// not evaluate the value or prove its source-language type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when `validate_for` fails.
     pub fn with_default(mut self, value: ParameterValue) -> Result<Self, ParameterError> {
         value.validate_for(self.kind)?;
         self.default = Some(value);
@@ -505,6 +521,7 @@ impl ParameterDeclaration {
     }
 
     /// Attach a constraint predicate.
+    #[must_use]
     pub fn with_constraint(mut self, constraint: ParameterConstraint) -> Self {
         self.constraints.push(constraint);
         self
@@ -530,7 +547,7 @@ impl ParameterDeclaration {
 
     /// Return the optional default value.
     #[must_use]
-    pub fn default_value(&self) -> Option<&ParameterValue> {
+    pub const fn default_value(&self) -> Option<&ParameterValue> {
         self.default.as_ref()
     }
 
@@ -601,14 +618,14 @@ pub struct ParameterResolution {
 impl ParameterResolution {
     /// Return the selected parameters in deterministic name order.
     #[must_use]
-    pub fn parameters(&self) -> &BTreeMap<ParameterName, ResolvedParameter> {
+    pub const fn parameters(&self) -> &BTreeMap<ParameterName, ResolvedParameter> {
         &self.parameters
     }
 
     /// Return the names of parameters that have no selected concrete or
     /// symbolic value beyond an unresolved marker.
     #[must_use]
-    pub fn unresolved(&self) -> &BTreeSet<ParameterName> {
+    pub const fn unresolved(&self) -> &BTreeSet<ParameterName> {
         &self.unresolved
     }
 
@@ -616,7 +633,7 @@ impl ParameterResolution {
     ///
     /// The values are counts, not constraint results.
     #[must_use]
-    pub fn pending_constraints(&self) -> &BTreeMap<ParameterName, usize> {
+    pub const fn pending_constraints(&self) -> &BTreeMap<ParameterName, usize> {
         &self.pending_constraints
     }
 
@@ -656,13 +673,13 @@ impl ParameterSet {
 
     /// Return declarations in deterministic name order.
     #[must_use]
-    pub fn declarations(&self) -> &BTreeMap<ParameterName, ParameterDeclaration> {
+    pub const fn declarations(&self) -> &BTreeMap<ParameterName, ParameterDeclaration> {
         &self.declarations
     }
 
     /// Return explicitly supplied bindings in deterministic name order.
     #[must_use]
-    pub fn bindings(&self) -> &BTreeMap<ParameterName, ParameterValue> {
+    pub const fn bindings(&self) -> &BTreeMap<ParameterName, ParameterValue> {
         &self.bindings
     }
 
@@ -714,6 +731,10 @@ impl ParameterSet {
     /// This validates the declaration category and expression structure.
     /// It does not perform general semantic type checking or evaluate
     /// constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParameterError`] when the binding is rejected.
     pub fn bind(
         &mut self,
         name: impl Into<String>,
@@ -792,25 +813,25 @@ impl ParameterSet {
         let mut pending_constraints = BTreeMap::new();
 
         for (name, declaration) in &self.declarations {
-            let selected = if let Some(value) = self.bindings.get(name) {
-                Some((value.clone(), ParameterValueOrigin::ExplicitBinding))
-            } else {
-                declaration
-                    .default_value()
-                    .cloned()
-                    .map(|value| (value, ParameterValueOrigin::DeclarationDefault))
-            };
+            let selected = self.bindings.get(name).map_or_else(
+                || {
+                    declaration
+                        .default_value()
+                        .cloned()
+                        .map(|value| (value, ParameterValueOrigin::DeclarationDefault))
+                },
+                |value| Some((value.clone(), ParameterValueOrigin::ExplicitBinding)),
+            );
 
-            let (value, origin) = match selected {
-                Some(selected) => selected,
-                None => (
+            let (value, origin) = selected.unwrap_or_else(|| {
+                (
                     ParameterValue::Unresolved {
                         symbol: Some(name.as_str().to_owned()),
                         reason: "no explicit binding or declaration default".to_owned(),
                     },
                     ParameterValueOrigin::ExplicitBinding,
-                ),
-            };
+                )
+            });
 
             if value.is_unresolved() {
                 unresolved.insert(name.clone());

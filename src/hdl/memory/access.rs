@@ -146,6 +146,17 @@ pub enum MemoryAccessOperation {
     Extension(String),
 }
 
+impl fmt::Display for MemoryAccessOperation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Read => f.write_str("read"),
+            Self::Write => f.write_str("write"),
+            Self::ReadWrite => f.write_str("read-write"),
+            Self::Extension(name) => f.write_str(name),
+        }
+    }
+}
+
 impl MemoryAccessOperation {
     /// Return whether the built-in operation reads memory.
     ///
@@ -236,7 +247,7 @@ impl MemoryAccessRequest {
     /// This constructor preserves the supplied values. Port compatibility,
     /// address rank, and bounds are checked by [`validate_access`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         memory: MemoryId,
         port: MemoryPortId,
         operation: MemoryAccessOperation,
@@ -253,7 +264,7 @@ impl MemoryAccessRequest {
 
     /// Attach the canonical AST node representing this access.
     #[must_use]
-    pub fn with_source(mut self, source: NodeId) -> Self {
+    pub const fn with_source(mut self, source: NodeId) -> Self {
         self.source = Some(source);
         self
     }

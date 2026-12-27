@@ -256,13 +256,13 @@ impl HdlEvaluationRequest {
 
     /// Return the canonical expression node identity.
     #[must_use]
-    pub fn expression_id(&self) -> &NodeId {
+    pub const fn expression_id(&self) -> &NodeId {
         self.expression_use.expression()
     }
 
     /// Return the semantic role of the expression.
     #[must_use]
-    pub fn role(&self) -> &HdlExpressionRole {
+    pub const fn role(&self) -> &HdlExpressionRole {
         self.expression_use.role()
     }
 }
@@ -573,6 +573,10 @@ pub trait HdlExpressionEngine {
     /// - Return `Indeterminate(BudgetExhausted)` or a documented engine
     ///   error when the configured budget prevents completion.
     /// - Do not lower to HDLIR or select a physical implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn evaluate(
         &mut self,
         request: &HdlEvaluationRequest,
@@ -604,8 +608,8 @@ where
 
     if result.expression() != request.expression_id() {
         return Err(EvaluationBoundaryError::IdentityMismatch {
-            expected: request.expression_id().clone(),
-            actual: result.expression().clone(),
+            expected: *request.expression_id(),
+            actual: *result.expression(),
         });
     }
 
@@ -660,12 +664,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::{
-        evaluate_expression, DeferredReason, EffectKnowledge, EffectPolicy, EvaluationBudget,
-        EvaluationMode, EvaluationOutcome, HdlEvaluationRequest, HdlEvaluationResult,
-        HdlExpressionEngine, NonConstantReason,
+        DeferredReason, EffectPolicy, EvaluationBudget, EvaluationOutcome, NonConstantReason,
     };
-    use crate::frontend::ast::node::node_id::NodeId;
-    use crate::hdl::expressions::{HdlExpressionRole, HdlExpressionUse};
 
     // The canonical NodeId constructor is intentionally not assumed here.
     // Integration tests should construct IDs using the actual repository

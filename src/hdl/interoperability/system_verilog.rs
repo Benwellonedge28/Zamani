@@ -56,13 +56,13 @@ use std::error::Error;
 use std::fmt;
 use std::ops::Range;
 
-/// Operational configuration for a SystemVerilog structural scan.
+/// Operational configuration for a `SystemVerilog` structural scan.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SystemVerilogScanConfig {
     /// Optional maximum source size, in UTF-8 bytes, for this invocation.
     ///
     /// `None` means no caller-configured source-size budget. This is not a
-    /// limit on the legal size of a SystemVerilog design.
+    /// limit on the legal size of a `SystemVerilog` design.
     pub max_source_bytes: Option<usize>,
 
     /// Report unmatched closing design-unit keywords.
@@ -81,7 +81,7 @@ impl SystemVerilogScanConfig {
     }
 }
 
-/// A SystemVerilog construct category recognized by structural discovery.
+/// A `SystemVerilog` construct category recognized by structural discovery.
 ///
 /// This is deliberately open to future extension through new variants.
 /// These categories do not represent a parsed AST or semantic type.
@@ -107,7 +107,7 @@ pub enum SystemVerilogUnitKind {
 }
 
 impl SystemVerilogUnitKind {
-    fn opening_keyword(self) -> &'static str {
+    const fn opening_keyword(self) -> &'static str {
         match self {
             Self::Module => "module",
             Self::MacroModule => "macromodule",
@@ -120,7 +120,7 @@ impl SystemVerilogUnitKind {
         }
     }
 
-    fn closing_keyword(self) -> &'static str {
+    const fn closing_keyword(self) -> &'static str {
         match self {
             Self::Module | Self::MacroModule => "endmodule",
             Self::Interface => "endinterface",
@@ -171,7 +171,11 @@ pub struct SystemVerilogSourceRange {
 
 impl SystemVerilogSourceRange {
     /// Construct a range, rejecting reversed endpoints.
-    pub fn new(start: usize, end: usize) -> Result<Self, SystemVerilogError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SystemVerilogError`] in these cases: a requested range has a reversed endpoint.
+    pub const fn new(start: usize, end: usize) -> Result<Self, SystemVerilogError> {
         if end < start {
             return Err(SystemVerilogError::InvalidRange { start, end });
         }
@@ -180,19 +184,19 @@ impl SystemVerilogSourceRange {
 
     /// Convert to Rust's half-open range type.
     #[must_use]
-    pub fn as_range(&self) -> Range<usize> {
+    pub const fn as_range(&self) -> Range<usize> {
         self.start..self.end
     }
 
     /// Return the byte length.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Return whether this range is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -404,7 +408,7 @@ enum TokenKind {
     Other,
 }
 
-/// Scan SystemVerilog source for common design-unit boundaries.
+/// Scan `SystemVerilog` source for common design-unit boundaries.
 ///
 /// This function:
 ///
@@ -423,6 +427,10 @@ enum TokenKind {
 ///
 /// Returns an error if the configured source budget is exceeded or if a block
 /// comment or string is unterminated.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the token stream with its open-unit state"
+)]
 pub fn scan_system_verilog<'source>(
     source: &'source str,
     config: &SystemVerilogScanConfig,
@@ -453,15 +461,8 @@ pub fn scan_system_verilog<'source>(
                     }
 
                     let name_token = next_unit_name(&tokens, index + 1, kind);
-                    let (name, name_range) = match name_token {
-                        Some(name_index) => {
-                            let name_token = &tokens[name_index];
-                            (
-                                Some(name_token.spelling.clone()),
-                                Some(name_token.range.clone()),
-                            )
-                        }
-                        None => {
+                    let (name, name_range) = name_token.map_or_else(
+                        || {
                             diagnostics.push(SystemVerilogDiagnostic {
                                 code: SystemVerilogDiagnosticCode::MissingUnitName,
                                 severity: SystemVerilogSeverity::Error,
@@ -472,8 +473,15 @@ pub fn scan_system_verilog<'source>(
                                 range: Some(token.range.clone()),
                             });
                             (None, None)
-                        }
-                    };
+                        },
+                        |name_index| {
+                            let name_token = &tokens[name_index];
+                            (
+                                Some(name_token.spelling.clone()),
+                                Some(name_token.range.clone()),
+                            )
+                        },
+                    );
 
                     let unit_index = units.len();
                     units.push(SystemVerilogUnitBoundary {
@@ -614,6 +622,7 @@ fn next_unit_name(tokens: &[Token], start: usize, kind: SystemVerilogUnitKind) -
         .and_then(|token| (token.kind == TokenKind::Identifier).then_some(index))
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per lexical form")]
 fn lex(source: &str) -> Result<(Vec<Token>, bool), SystemVerilogError> {
     let bytes = source.as_bytes();
     let mut tokens = Vec::new();
@@ -759,11 +768,11 @@ fn lex(source: &str) -> Result<(Vec<Token>, bool), SystemVerilogError> {
     Ok((tokens, has_directives))
 }
 
-fn is_identifier_start(byte: u8) -> bool {
+const fn is_identifier_start(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
 
-fn is_identifier_continue(byte: u8) -> bool {
+const fn is_identifier_continue(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$')
 }
 
@@ -778,7 +787,7 @@ mod tests {
 
     #[test]
     fn discovers_module_interface_package_and_class() {
-        let source = r#"
+        let source = r"
             package shared_pkg;
                 class packet;
                 endclass : packet
@@ -789,7 +798,7 @@ mod tests {
 
             module top;
             endmodule : top
-        "#;
+        ";
 
         let document = scan(source);
         assert_eq!(document.units.len(), 4);

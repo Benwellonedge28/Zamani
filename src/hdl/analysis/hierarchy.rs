@@ -68,7 +68,7 @@ use std::fmt;
 
 use crate::frontend::ast::node::node_id::NodeId;
 
-use crate::hdl::design::instance::{HdlInstanceList, HdlModuleInstance};
+use crate::hdl::design::instance::HdlInstanceList;
 use crate::hdl::design::module::{HdlModule, ModuleName};
 
 /// Caller-configurable operational budgets for hierarchy analysis.
@@ -269,7 +269,7 @@ impl HierarchyAnalysis {
     /// This is a structural result, not a substitute for semantic validation,
     /// type checking, port validation, or target feasibility analysis.
     #[must_use]
-    pub fn is_structurally_clean(&self) -> bool {
+    pub const fn is_structurally_clean(&self) -> bool {
         self.status.is_complete() && self.issues.is_empty() && self.cycles.is_empty()
     }
 
@@ -278,7 +278,7 @@ impl HierarchyAnalysis {
     ///
     /// This does not imply that names resolved or that the design is valid.
     #[must_use]
-    pub fn is_cycle_free_and_complete(&self) -> bool {
+    pub const fn is_cycle_free_and_complete(&self) -> bool {
         self.status.is_complete() && self.cycles.is_empty()
     }
 }
@@ -354,6 +354,10 @@ impl fmt::Display for HierarchyAnalysisStatus {
 /// The ignored example illustrates the API without prescribing a particular
 /// project setup or claiming that a caller has already constructed the model.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_hierarchy(
     modules: &[HdlModule],
     instances_by_module: &BTreeMap<NodeId, HdlInstanceList>,
@@ -669,10 +673,7 @@ fn find_hierarchy_cycles(
         }];
 
         while let Some(frame) = frames.last_mut() {
-            let edges = adjacency
-                .get(&frame.module)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]);
+            let edges = adjacency.get(&frame.module).map_or(&[][..], Vec::as_slice);
 
             if frame.next_edge >= edges.len() {
                 let finished = frame.module;

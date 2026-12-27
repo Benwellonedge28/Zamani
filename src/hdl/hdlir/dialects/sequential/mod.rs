@@ -165,6 +165,10 @@ impl HdlirStateUpdate {
     /// Validate invariants local to this record.
     ///
     /// Existence and type compatibility are graph-level responsibilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when validation finds a violated invariant.
     pub fn validate_structure(&self) -> HdlirResult<()> {
         // HDLIR ID types have private, non-zero representations. Keep this
         // method as the stable validation boundary for future local rules.
@@ -204,6 +208,10 @@ impl HdlirSequentialProcessContract {
     /// destination signals, values, or clock domains. Call
     /// [`HdlirSequentialProcessContract::validate_references`] or validate
     /// the enclosing graph before treating the contract as verified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn new(
         process_id: HdlirProcessId,
         state_updates: Vec<HdlirStateUpdate>,
@@ -234,7 +242,7 @@ impl HdlirSequentialProcessContract {
 
     /// Return the number of state-update records.
     #[must_use]
-    pub fn state_update_count(&self) -> usize {
+    pub const fn state_update_count(&self) -> usize {
         self.state_updates.len()
     }
 
@@ -243,11 +251,15 @@ impl HdlirSequentialProcessContract {
     /// A process without state updates is not necessarily invalid: its body
     /// may express other sequential behavior or require further analysis.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.state_updates.is_empty()
     }
 
     /// Validate the local representation without resolving graph references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn validate_structure(&self) -> HdlirResult<()> {
         if self.process_id.get() == 0 {
             return Err(HdlirError::invalid_invariant(
@@ -373,6 +385,10 @@ impl HdlirSequentialProcessTable {
     /// Insert a contract, rejecting duplicate process registrations.
     ///
     /// The table remains unchanged when a duplicate is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an identity or named entity occurs more than once in one scope; or when `validate_structure` fails.
     pub fn insert(&mut self, contract: HdlirSequentialProcessContract) -> HdlirResult<()> {
         contract.validate_structure()?;
 
@@ -403,6 +419,7 @@ impl HdlirSequentialProcessTable {
     }
 
     /// Iterate over contracts in deterministic process-ID order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirSequentialProcessContract> {
         self.contracts.values()
     }
@@ -423,6 +440,10 @@ impl HdlirSequentialProcessTable {
     ///
     /// Iteration is deterministic. The method stops at the first error; it
     /// never reports successful validation after a reference check fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_references` fails.
     pub fn validate_references<SignalExists, ValueExists, ClockDomainExists>(
         &self,
         processes: &HdlirProcessTable,

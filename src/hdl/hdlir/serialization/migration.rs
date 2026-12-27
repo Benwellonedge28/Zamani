@@ -539,7 +539,7 @@ pub struct MigratedArtifact {
 impl MigratedArtifact {
     /// Return the migrated artifact metadata.
     #[must_use]
-    pub fn format(&self) -> &ArtifactFormat {
+    pub const fn format(&self) -> &ArtifactFormat {
         &self.format
     }
 
@@ -728,7 +728,7 @@ impl std::error::Error for MigrationError {
     }
 }
 
-fn enforce_payload_budget(
+const fn enforce_payload_budget(
     payload: &[u8],
     options: &MigrationOptions,
 ) -> Result<(), MigrationError> {

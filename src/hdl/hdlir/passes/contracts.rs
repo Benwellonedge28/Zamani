@@ -440,7 +440,7 @@ pub struct PassContract {
 impl PassContract {
     /// Create a contract builder for a pass.
     #[must_use]
-    pub fn builder(identity: PassIdentity) -> PassContractBuilder {
+    pub const fn builder(identity: PassIdentity) -> PassContractBuilder {
         PassContractBuilder::new(identity)
     }
 
@@ -470,13 +470,13 @@ impl PassContract {
 
     /// Return analyses that become invalid after this pass changes the IR.
     #[must_use]
-    pub fn invalidated_analyses(&self) -> &BTreeSet<ContractKey> {
+    pub const fn invalidated_analyses(&self) -> &BTreeSet<ContractKey> {
         &self.invalidated_analyses
     }
 
     /// Return guaranteed preservation properties.
     #[must_use]
-    pub fn preservation(&self) -> &BTreeSet<PreservationGuarantee> {
+    pub const fn preservation(&self) -> &BTreeSet<PreservationGuarantee> {
         &self.preservation
     }
 
@@ -530,7 +530,7 @@ pub struct PassContractBuilder {
 impl PassContractBuilder {
     /// Start a contract declaration for the supplied pass identity.
     #[must_use]
-    pub fn new(identity: PassIdentity) -> Self {
+    pub const fn new(identity: PassIdentity) -> Self {
         Self {
             identity,
             preconditions: Vec::new(),
@@ -587,7 +587,7 @@ impl PassContractBuilder {
 
     /// Declare the determinism promise.
     #[must_use]
-    pub fn determinism(mut self, guarantee: DeterminismGuarantee) -> Self {
+    pub const fn determinism(mut self, guarantee: DeterminismGuarantee) -> Self {
         self.determinism = guarantee;
         self
     }
@@ -668,6 +668,10 @@ impl ContractEvaluationReport {
 /// unevaluated condition as satisfied.
 pub trait ContractEvaluator {
     /// Evaluate one named condition against the specified IR revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
     fn evaluate_condition(
         &mut self,
         condition: &ContractCondition,
@@ -679,6 +683,10 @@ pub trait ContractEvaluator {
     /// `Ok(true)` means the analysis is ready for the exact IR revision.
     /// `Ok(false)` means it is not ready. An inability to finish evaluation
     /// must be returned as an error, not `Ok(true)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
     fn ensure_analysis(&mut self, requirement: &AnalysisRequirement) -> HdlirResult<bool>;
 }
 

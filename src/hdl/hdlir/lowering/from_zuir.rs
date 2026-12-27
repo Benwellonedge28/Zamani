@@ -175,14 +175,19 @@ impl OperationMapping {
     ///
     /// The caller must ensure that the name and schema version refer to an
     /// operation definition registered in the destination schema registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirLoweringError`] in these cases: a destination mapping is malformed; or when `parse` or `validate` fails.
     pub fn new(
         target_name: impl Into<String>,
         schema_version: HdlirVersion,
         result_semantics: ValueSemantics,
     ) -> Result<Self, HdlirLoweringError> {
-        let target_name = HdlirQualifiedName::parse(target_name).map_err(|error| {
+        let target_name: String = target_name.into();
+        let target_name = HdlirQualifiedName::parse(target_name.clone()).map_err(|error| {
             HdlirLoweringError::InvalidMapping {
-                name: target_name.into(),
+                name: target_name,
                 reason: error.to_string(),
             }
         })?;
@@ -203,7 +208,7 @@ impl OperationMapping {
 
     /// Return the destination operation's qualified schema name.
     #[must_use]
-    pub fn target_name(&self) -> &HdlirQualifiedName {
+    pub const fn target_name(&self) -> &HdlirQualifiedName {
         &self.target_name
     }
 
@@ -467,6 +472,7 @@ pub struct ZuirLoweringOutput {
 /// This function is not a replacement for the canonical ZUIR full verifier
 /// or the HDLIR full verifier. The source must already be verified, and the
 /// enclosing HDLIR graph must be verified after merging this output.
+#[allow(clippy::too_many_lines, reason = "one branch per source construct")]
 pub fn from_zuir(
     operations: &[ZuirOperation],
     operation_mappings: &BTreeMap<String, OperationMapping>,
@@ -509,9 +515,9 @@ pub fn from_zuir(
             });
         }
 
-        if !operation_mappings.contains_key(operation.name().as_str()) {
+        if !operation_mappings.contains_key(operation.name().canonical_string().as_str()) {
             return Err(HdlirLoweringError::MissingOperationMapping {
-                name: operation.name().as_str().to_owned(),
+                name: operation.name().canonical_string(),
             });
         }
 
@@ -622,23 +628,31 @@ pub fn from_zuir(
     let mut output_values = ValueTable::new();
 
     for source_operation in operations {
-        let target_operation_id = *source_to_operation
-            .get(&source_operation.id())
-            .expect("destination operation ID was allocated for every source operation");
+        // Preflight allocated every destination ID and checked every mapping,
+        // so these lookups succeed; they report errors rather than panic.
+        let target_operation_id =
+            *source_to_operation
+                .get(&source_operation.id())
+                .ok_or_else(|| HdlirLoweringError::InvalidSourceOperation {
+                    id: source_operation.id(),
+                    reason: "no destination operation was allocated".to_owned(),
+                })?;
 
         let mapping = operation_mappings
-            .get(source_operation.name().as_str())
-            .expect("operation mapping was checked during preflight");
+            .get(source_operation.name().canonical_string().as_str())
+            .ok_or_else(|| HdlirLoweringError::MissingOperationMapping {
+                name: source_operation.name().canonical_string(),
+            })?;
 
         let mut target_operands = Vec::with_capacity(source_operation.operands().len());
 
         for operand in source_operation.operands() {
-            let target_value = *source_to_value.get(&operand.value()).ok_or(
+            let target_value = *source_to_value.get(&operand.value()).ok_or_else(|| {
                 HdlirLoweringError::UnmappedOperand {
                     operation: source_operation.id(),
                     value: operand.value(),
-                },
-            )?;
+                }
+            })?;
 
             target_operands.push(target_value);
         }
@@ -646,16 +660,20 @@ pub fn from_zuir(
         let mut target_results = Vec::with_capacity(source_operation.results().len());
 
         for source_result in source_operation.results() {
-            let target_value_id = *source_to_value
-                .get(&source_result.value())
-                .expect("destination result ID was allocated during preflight");
+            let target_value_id =
+                *source_to_value.get(&source_result.value()).ok_or_else(|| {
+                    HdlirLoweringError::InvalidSourceOperation {
+                        id: source_operation.id(),
+                        reason: "no destination value was allocated for a result".to_owned(),
+                    }
+                })?;
 
-            let target_type_id = *type_mappings.get(&source_result.ty()).ok_or(
+            let target_type_id = *type_mappings.get(&source_result.ty()).ok_or_else(|| {
                 HdlirLoweringError::MissingTypeMapping {
                     operation: source_operation.id(),
                     ty: source_result.ty(),
-                },
-            )?;
+                }
+            })?;
 
             target_results.push(OperationResult::new(target_value_id, target_type_id));
 

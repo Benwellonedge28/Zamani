@@ -116,7 +116,7 @@ impl DecodeOptions {
     /// Consequently, artifacts declaring required features, schemas, or
     /// dialects must be decoded with options that explicitly declare support.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             max_header_bytes: None,
             max_payload_bytes: None,
@@ -130,21 +130,21 @@ impl DecodeOptions {
 
     /// Set the maximum metadata-header size in bytes.
     #[must_use]
-    pub fn with_max_header_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_header_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_header_bytes = limit;
         self
     }
 
     /// Set the maximum payload size in bytes.
     #[must_use]
-    pub fn with_max_payload_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_payload_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_payload_bytes = limit;
         self
     }
 
     /// Set the maximum total artifact size, including framing, in bytes.
     #[must_use]
-    pub fn with_max_artifact_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_artifact_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_artifact_bytes = limit;
         self
     }
@@ -219,19 +219,19 @@ impl DecodeOptions {
 
     /// Return the explicitly supported feature identifiers.
     #[must_use]
-    pub fn supported_features(&self) -> &BTreeSet<String> {
+    pub const fn supported_features(&self) -> &BTreeSet<String> {
         &self.supported_features
     }
 
     /// Return the explicitly supported schema versions.
     #[must_use]
-    pub fn supported_schemas(&self) -> &BTreeMap<String, HdlirVersion> {
+    pub const fn supported_schemas(&self) -> &BTreeMap<String, HdlirVersion> {
         &self.supported_schemas
     }
 
     /// Return the explicitly supported dialect versions.
     #[must_use]
-    pub fn supported_dialects(&self) -> &BTreeMap<String, HdlirVersion> {
+    pub const fn supported_dialects(&self) -> &BTreeMap<String, HdlirVersion> {
         &self.supported_dialects
     }
 }
@@ -257,7 +257,7 @@ pub struct DecodedArtifact {
 impl DecodedArtifact {
     /// Return the validated artifact metadata.
     #[must_use]
-    pub fn format(&self) -> &ArtifactFormat {
+    pub const fn format(&self) -> &ArtifactFormat {
         &self.format
     }
 
@@ -726,7 +726,7 @@ fn read_one_after_payload<R: Read>(reader: &mut R) -> Result<bool, DecodeError> 
         match reader.read(&mut byte) {
             Ok(0) => return Ok(false),
             Ok(_) => return Ok(true),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(source) => {
                 return Err(DecodeError::ReadFailed {
                     section: "trailing-data check",

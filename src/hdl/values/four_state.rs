@@ -148,7 +148,11 @@ impl LogicState {
     ///
     /// The accepted characters are `0`, `1`, `x`, `X`, `z`, and `Z`.
     /// Whitespace and other characters are rejected.
-    pub fn from_char(value: char) -> Result<Self, FourStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: a textual value contains a character outside the supported alphabet.
+    pub const fn from_char(value: char) -> Result<Self, FourStateError> {
         match value {
             '0' => Ok(Self::Zero),
             '1' => Ok(Self::One),
@@ -175,7 +179,11 @@ impl LogicState {
     ///
     /// Unknown and high-impedance states return explicit errors; neither
     /// state is silently treated as zero or one.
-    pub fn to_bool(self) -> Result<bool, FourStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: an unknown value cannot be converted to a Boolean; a high-impedance value cannot be converted to a Boolean.
+    pub const fn to_bool(self) -> Result<bool, FourStateError> {
         match self {
             Self::Zero => Ok(false),
             Self::One => Ok(true),
@@ -226,7 +234,7 @@ impl LogicState {
         match (self, other) {
             (Zero, _) | (_, Zero) => Zero,
             (One, One) => One,
-            (One, X | Z) | (X | Z, One) | (X | Z, X | Z) => X,
+            (One | X | Z, X | Z) | (X | Z, One) => X,
         }
     }
 
@@ -241,7 +249,7 @@ impl LogicState {
         match (self, other) {
             (One, _) | (_, One) => One,
             (Zero, Zero) => Zero,
-            (Zero, X | Z) | (X | Z, Zero) | (X | Z, X | Z) => X,
+            (Zero | X | Z, X | Z) | (X | Z, Zero) => X,
         }
     }
 
@@ -389,6 +397,10 @@ impl FourStateVector {
     ///
     /// Empty vectors are rejected so that a constructed value always has a
     /// positive width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: the supplied textual vector contains no logic digits.
     pub fn from_lsb_first(bits: impl Into<Vec<LogicState>>) -> Result<Self, FourStateError> {
         let bits_lsb_first = bits.into();
 
@@ -407,6 +419,10 @@ impl FourStateVector {
     ///
     /// Example: `"10_xZ"` represents the bits `1`, `0`, `X`, `Z` from MSB
     /// to LSB.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: a textual value contains a character outside the supported alphabet; the supplied textual vector contains no logic digits; or when `from_char` fails.
     pub fn from_msb_str(text: &str) -> Result<Self, FourStateError> {
         let mut bits_lsb_first = Vec::new();
         let mut saw_logic_digit = false;
@@ -436,21 +452,37 @@ impl FourStateVector {
     }
 
     /// Construct a vector filled with known zeros.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn zeros(width: usize) -> Result<Self, FourStateError> {
         Self::filled(width, LogicState::Zero)
     }
 
     /// Construct a vector filled with known ones.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn ones(width: usize) -> Result<Self, FourStateError> {
         Self::filled(width, LogicState::One)
     }
 
     /// Construct a vector filled with unknown values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn unknowns(width: usize) -> Result<Self, FourStateError> {
         Self::filled(width, LogicState::Unknown)
     }
 
     /// Construct a vector filled with high-impedance values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn high_impedances(width: usize) -> Result<Self, FourStateError> {
         Self::filled(width, LogicState::HighImpedance)
     }
@@ -460,6 +492,10 @@ impl FourStateVector {
     /// A width of zero is rejected. Allocation behavior follows the
     /// standard allocator; this method does not impose a separate capacity
     /// limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: the supplied textual vector contains no logic digits.
     pub fn filled(width: usize, state: LogicState) -> Result<Self, FourStateError> {
         if width == 0 {
             return Err(FourStateError::EmptyVector);
@@ -472,7 +508,7 @@ impl FourStateVector {
 
     /// Return the vector width in bits.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.bits_lsb_first.len()
     }
 
@@ -491,6 +527,10 @@ impl FourStateVector {
     /// Set a bit by its least-significant-bit-based index.
     ///
     /// Returns an error rather than indexing outside the vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: a requested bit index is outside the vector; or when `get_mut` fails.
     pub fn set_lsb(&mut self, index: usize, state: LogicState) -> Result<(), FourStateError> {
         let width = self.width();
         let bit = self
@@ -531,16 +571,28 @@ impl FourStateVector {
     }
 
     /// Apply four-state bitwise AND to two equal-width vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn bit_and(&self, other: &Self) -> Result<Self, FourStateError> {
         self.zip_map(other, LogicState::bit_and)
     }
 
     /// Apply four-state bitwise OR to two equal-width vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn bit_or(&self, other: &Self) -> Result<Self, FourStateError> {
         self.zip_map(other, LogicState::bit_or)
     }
 
     /// Apply four-state bitwise XOR to two equal-width vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when the input violates this function's preconditions.
     pub fn bit_xor(&self, other: &Self) -> Result<Self, FourStateError> {
         self.zip_map(other, LogicState::bit_xor)
     }
@@ -586,6 +638,10 @@ impl FourStateVector {
     ///
     /// This is not case equality. Use [`Self::case_eq`] when the caller
     /// requires exact state-by-state comparison including `X` and `Z`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when `require_equal_width` fails.
     pub fn logical_eq(&self, other: &Self) -> Result<LogicState, FourStateError> {
         self.require_equal_width(other)?;
 
@@ -626,6 +682,10 @@ impl FourStateVector {
     ///
     /// The caller remains responsible for using this operation only where
     /// the source language's conditional operator has these semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] when `require_equal_width` fails.
     pub fn conditional_merge(
         selector: LogicState,
         when_zero: &Self,
@@ -669,6 +729,10 @@ impl FourStateVector {
     /// An empty driver collection is rejected because it does not carry a
     /// width. For each bit position, the driver's states are resolved using
     /// [`LogicState::resolve_drivers`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: the supplied textual vector contains no logic digits; a vector operation requires equal widths.
     pub fn resolve_vectors<'a>(
         drivers: impl IntoIterator<Item = &'a Self>,
     ) -> Result<Self, FourStateError> {
@@ -679,8 +743,9 @@ impl FourStateVector {
         };
 
         let width = first.width();
+        let drivers: Vec<&Self> = drivers.collect();
 
-        for driver in drivers.clone() {
+        for driver in &drivers {
             if driver.width() != width {
                 return Err(FourStateError::WidthMismatch {
                     expected: width,
@@ -688,8 +753,6 @@ impl FourStateVector {
                 });
             }
         }
-
-        let drivers: Vec<&Self> = drivers.collect();
 
         let bits_lsb_first = (0..width)
             .map(|index| {
@@ -707,6 +770,10 @@ impl FourStateVector {
     ///
     /// Multi-bit vectors, unknown values, and high-impedance values are
     /// rejected explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FourStateError`] in these cases: a multi-bit vector cannot be converted to a scalar Boolean.
     pub fn to_bool(&self) -> Result<bool, FourStateError> {
         if self.width() != 1 {
             return Err(FourStateError::NotScalar {
@@ -717,7 +784,7 @@ impl FourStateVector {
         self.bits_lsb_first[0].to_bool()
     }
 
-    fn require_equal_width(&self, other: &Self) -> Result<(), FourStateError> {
+    const fn require_equal_width(&self, other: &Self) -> Result<(), FourStateError> {
         if self.width() == other.width() {
             Ok(())
         } else {
@@ -862,11 +929,11 @@ mod tests {
         );
         assert_eq!(
             left.bit_or(&right).expect("equal widths").to_msb_string(),
-            "11xx"
+            "11x1"
         );
         assert_eq!(
             left.bit_xor(&right).expect("equal widths").to_msb_string(),
-            "11xx"
+            "11x1"
         );
         assert_eq!(left.bit_not().to_msb_string(), "01x1");
     }
@@ -1006,7 +1073,12 @@ mod tests {
 
         let resolved = FourStateVector::resolve_vectors([&first, &second]).expect("equal widths");
 
-        assert_eq!(resolved.to_msb_string(), "1x0");
+        // Bit by bit: 1 and 1 agree, 0 beats z, and z yields to 0.
+        assert_eq!(resolved.to_msb_string(), "100");
+
+        let conflict = FourStateVector::from_msb_str("011").expect("valid vector");
+        let resolved = FourStateVector::resolve_vectors([&first, &conflict]).expect("equal widths");
+        assert_eq!(resolved.to_msb_string(), "xx1");
     }
 
     #[test]

@@ -181,6 +181,10 @@ impl HdlPropertyRequirement {
     /// This constructor validates only representation-level invariants.
     /// Property registration, dimensional compatibility, expression typing,
     /// and target feasibility belong to their respective services.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRequirementError`] in these cases: a named property contains a control character; or when `validate_property_key` fails.
     pub fn new(
         key: impl Into<String>,
         relation: HdlPropertyRelation,
@@ -222,13 +226,13 @@ impl HdlPropertyRequirement {
 
     /// Return the requested value without resolving symbolic expressions.
     #[must_use]
-    pub fn value(&self) -> &HdlPropertyValue {
+    pub const fn value(&self) -> &HdlPropertyValue {
         &self.value
     }
 
     /// Return the optional semantic unit.
     #[must_use]
-    pub fn unit(&self) -> Option<&ResourceUnit> {
+    pub const fn unit(&self) -> Option<&ResourceUnit> {
         self.unit.as_ref()
     }
 
@@ -350,6 +354,7 @@ impl HdlRequirements {
     }
 
     /// Iterate over records in ascending source-node identity order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlRequirementRecord> {
         self.records.values()
     }
@@ -358,6 +363,10 @@ impl HdlRequirements {
     ///
     /// Re-inserting an identical record is idempotent. A different record
     /// using an existing source node is rejected without changing the set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRequirementError`] in these cases: a source node is already associated with different requirement data.
     pub fn insert(&mut self, record: HdlRequirementRecord) -> Result<(), HdlRequirementError> {
         match self.records.get(&record.source_node) {
             Some(existing) if existing == &record => Ok(()),
@@ -377,6 +386,10 @@ impl HdlRequirements {
     /// in the batch, the original collection remains unchanged.
     ///
     /// Duplicate identical records are permitted and are idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRequirementError`] in these cases: a source node is already associated with different requirement data.
     pub fn extend(
         &mut self,
         records: impl IntoIterator<Item = HdlRequirementRecord>,
@@ -475,7 +488,7 @@ fn validate_property_key(key: &str) -> Result<(), HdlRequirementError> {
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::source_id::SourceId;
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
     use crate::frontend::semantic::capabilities::model::CapabilityId;
 
     fn source_node(value: u64) -> NodeId {
@@ -483,7 +496,7 @@ mod tests {
     }
 
     fn source_span() -> Span {
-        Span::new(SourceId::new(1), 0, 0)
+        Span::empty(SourceId::from_raw(1), SourceOffset::from_raw(0)).expect("empty span is valid")
     }
 
     fn property_record(node: u64, key: &str) -> HdlRequirementRecord {

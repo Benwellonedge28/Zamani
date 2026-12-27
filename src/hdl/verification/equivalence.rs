@@ -116,7 +116,7 @@ impl EquivalenceSubjects {
     /// A subject may be compared with itself. Such a claim still requires a
     /// provider assessment; this constructor does not infer a proof.
     #[must_use]
-    pub fn new(reference: HdlId, candidate: HdlId) -> Self {
+    pub const fn new(reference: HdlId, candidate: HdlId) -> Self {
         Self {
             reference,
             candidate,
@@ -161,6 +161,10 @@ impl EquivalenceClaim {
     ///
     /// This does not establish that either subject exists or that the
     /// requested relation is semantically meaningful for those subjects.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceInputError`] in these cases: an extension relation was not named; an extension relation identifier was empty or had surrounding whitespace; a built-in relation was supplied an extension identifier.
     pub fn new(
         id: HdlId,
         subjects: EquivalenceSubjects,
@@ -178,11 +182,10 @@ impl EquivalenceClaim {
             {
                 return Err(EquivalenceInputError::InvalidExtensionRelation);
             }
-            (EquivalenceRelation::Extension, Some(_)) => {}
+            (EquivalenceRelation::Extension, Some(_)) | (_, None) => {}
             (_, Some(_)) => {
                 return Err(EquivalenceInputError::UnexpectedExtensionRelation);
             }
-            (_, None) => {}
         }
 
         Ok(Self {
@@ -275,6 +278,10 @@ impl EquivalenceAssessment {
     /// The constructor validates local metadata only. Provider registration,
     /// evidence integrity, claim-scope binding, and proof validation belong
     /// to the verification integration boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceInputError`] in these cases: a provider identifier was empty or had surrounding whitespace; an evidence reference was empty or had surrounding whitespace; an evidence reference was supplied while evidence was classified as absent.
     pub fn new(
         claim_id: HdlId,
         outcome: EquivalenceOutcome,
@@ -525,16 +532,15 @@ impl Error for EquivalenceInputError {}
 ///
 /// An empty claim scope is inconclusive rather than vacuously equivalent.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_equivalence(
     claims: &[EquivalenceClaim],
     assessments: &[EquivalenceAssessment],
     limits: EquivalenceLimits,
 ) -> EquivalenceAnalysisResult {
-    let mut summary = EquivalenceSummary::default();
-    let mut diagnostics = Vec::new();
-    let mut complete = true;
-    let diagnostic_limit = limits.max_diagnostics;
-
     fn emit(
         diagnostics: &mut Vec<EquivalenceDiagnostic>,
         summary: &mut EquivalenceSummary,
@@ -547,6 +553,11 @@ pub fn analyze_equivalence(
             diagnostics.push(diagnostic);
         }
     }
+
+    let mut summary = EquivalenceSummary::default();
+    let mut diagnostics = Vec::new();
+    let mut complete = true;
+    let diagnostic_limit = limits.max_diagnostics;
 
     if claims.is_empty() {
         emit(
@@ -635,9 +646,13 @@ pub fn analyze_equivalence(
     }
 
     let mut assessments_by_id: BTreeMap<HdlId, Vec<&EquivalenceAssessment>> = BTreeMap::new();
+    // An assessment for a claim that does not exist makes the input
+    // inconsistent, so the analysis cannot be valid.
+    let mut orphan_assessments = false;
 
     for assessment in assessments {
         if !claims_by_id.contains_key(&assessment.claim_id) {
+            orphan_assessments = true;
             summary.rejected_assessments = summary.rejected_assessments.saturating_add(1);
             emit(
                 &mut diagnostics,
@@ -661,7 +676,7 @@ pub fn analyze_equivalence(
             .push(assessment);
     }
 
-    let mut invalid = !duplicate_claims.is_empty();
+    let mut invalid = !duplicate_claims.is_empty() || orphan_assessments;
     let mut any_not_equivalent = false;
     let mut any_inconclusive = false;
 

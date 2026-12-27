@@ -275,6 +275,10 @@ impl IntegerType {
     /// Symbolic expressions are preserved and are not evaluated. A concrete
     /// zero width, or a zero-width component in a compound expression, is
     /// rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when `validate_width_expression` fails.
     pub fn new(width: HdlWidth, signedness: IntegerSignedness) -> Result<Self, IntegerTypeError> {
         validate_width_expression(&width)?;
 
@@ -285,21 +289,37 @@ impl IntegerType {
     ///
     /// The supplied width is part of this type's declaration, not a
     /// universal width limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn unsigned(width: u128) -> Result<Self, IntegerTypeError> {
         Self::new(HdlWidth::Known(width), IntegerSignedness::Unsigned)
     }
 
     /// Construct a signed integer with a concrete positive width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn signed(width: u128) -> Result<Self, IntegerTypeError> {
         Self::new(HdlWidth::Known(width), IntegerSignedness::Signed)
     }
 
     /// Construct an unsigned integer with a symbolic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn symbolic_unsigned(width: HdlWidth) -> Result<Self, IntegerTypeError> {
         Self::new(width, IntegerSignedness::Unsigned)
     }
 
     /// Construct a signed integer with a symbolic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn symbolic_signed(width: HdlWidth) -> Result<Self, IntegerTypeError> {
         Self::new(width, IntegerSignedness::Signed)
     }
@@ -308,6 +328,10 @@ impl IntegerType {
     ///
     /// The width and signedness are preserved. `Bit`, `Clock`, `Reset`, and
     /// `Named` types are not silently reinterpreted as integer types.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] in these cases: the canonical signedness is not applicable to integer values; the source type does not describe an integer bit vector; or when `from_hdl_signedness` fails.
     pub fn from_semantic_type(value_type: &HdlValueType) -> Result<Self, IntegerTypeError> {
         match value_type {
             HdlValueType::BitVector { width, signedness } => {
@@ -325,7 +349,7 @@ impl IntegerType {
 
     /// Return the canonical width expression.
     #[must_use]
-    pub fn width(&self) -> &HdlWidth {
+    pub const fn width(&self) -> &HdlWidth {
         &self.width
     }
 
@@ -400,6 +424,10 @@ impl IntegerType {
     /// Returns a width or signedness mismatch when incompatibility is known.
     /// Returns `WidthIndeterminate` when symbolic widths differ structurally
     /// and cannot be compared without resolving them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] in these cases: signedness differs between two types; the available information proves that two widths differ; width compatibility cannot be proven without resolving symbolic expressions.
     pub fn require_compatible_with(&self, other: &Self) -> Result<(), IntegerTypeError> {
         if self.signedness != other.signedness {
             return Err(IntegerTypeError::SignednessMismatch {
@@ -574,7 +602,7 @@ mod tests {
 
     #[test]
     fn identical_types_are_compatible() {
-        let left = IntegerType::symbolic_unsigned(symbol("WIDTH")).expect("valid type");
+        let left = IntegerType::symbolic_unsigned(symbolic("WIDTH")).expect("valid type");
         let right = left.clone();
 
         assert_eq!(
@@ -602,8 +630,8 @@ mod tests {
 
     #[test]
     fn symbolic_width_comparison_is_indeterminate() {
-        let left = IntegerType::symbolic_unsigned(symbol("WIDTH_A")).expect("valid type");
-        let right = IntegerType::symbolic_unsigned(symbol("WIDTH_B")).expect("valid type");
+        let left = IntegerType::symbolic_unsigned(symbolic("WIDTH_A")).expect("valid type");
+        let right = IntegerType::symbolic_unsigned(symbolic("WIDTH_B")).expect("valid type");
 
         assert_eq!(
             left.compatibility_with(&right),
@@ -653,8 +681,9 @@ mod tests {
 
     #[test]
     fn classifies_symbolic_width_relationships_conservatively() {
-        let destination = IntegerType::symbolic_unsigned(symbol("OUT_WIDTH")).expect("valid type");
-        let source = IntegerType::symbolic_unsigned(symbol("IN_WIDTH")).expect("valid type");
+        let destination =
+            IntegerType::symbolic_unsigned(symbolic("OUT_WIDTH")).expect("valid type");
+        let source = IntegerType::symbolic_unsigned(symbolic("IN_WIDTH")).expect("valid type");
 
         assert_eq!(
             destination.width_relation_from(&source),
@@ -688,9 +717,9 @@ mod tests {
     #[test]
     fn width_expression_validation_is_deterministic() {
         let width = HdlWidth::Add(
-            Box::new(symbol("A")),
+            Box::new(symbolic("A")),
             Box::new(HdlWidth::Multiply(
-                Box::new(symbol("B")),
+                Box::new(symbolic("B")),
                 Box::new(HdlWidth::Known(8)),
             )),
         );

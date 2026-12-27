@@ -268,7 +268,7 @@ impl<M: DesignModule> HdlirDesign<M> {
 
     /// Return the design's logical name.
     #[must_use]
-    pub fn name(&self) -> &DesignName {
+    pub const fn name(&self) -> &DesignName {
         &self.name
     }
 
@@ -414,7 +414,7 @@ impl<M: DesignModule> HdlirDesign<M> {
     /// This is useful during construction or transformation. A complete
     /// design must designate an entry module before being handed to a stage
     /// whose contract requires one.
-    pub fn clear_entry_module(&mut self) {
+    pub const fn clear_entry_module(&mut self) {
         self.entry_module = None;
     }
 

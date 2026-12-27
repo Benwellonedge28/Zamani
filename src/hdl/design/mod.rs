@@ -168,6 +168,21 @@ pub mod module;
 /// attribute nodes. It does not own package resolution or registry policy.
 pub mod package;
 
+/// Signal declarations: kind, mutability and width.
+pub mod signal;
+
+/// Port declarations on HDL modules.
+pub mod port;
+
+/// Interface declarations.
+pub mod interface;
+
+/// Module instances and their connections.
+pub mod instance;
+
+/// The module instance hierarchy.
+pub mod hierarchy;
+
 #[cfg(test)]
 mod tests {
     #[test]

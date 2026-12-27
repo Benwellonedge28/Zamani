@@ -117,7 +117,6 @@ pub mod classical;
 pub mod quantum;
 
 /// Hardware-description and hardware-realization domain.
-#[cfg(feature = "full")]
 pub mod hdl;
 
 /// Artificial intelligence and machine-learning computation.

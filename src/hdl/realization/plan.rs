@@ -169,6 +169,10 @@ impl HdlRealizationOperation {
     /// The ID must be nonempty and contain no control characters. Its exact
     /// spelling is preserved. This constructor does not check whether an
     /// implementation provider supports the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationPlanError`] when `validate_text` fails.
     pub fn new(
         id: impl Into<String>,
         description: Option<String>,
@@ -225,6 +229,10 @@ impl HdlUnresolvedDecision {
     /// Both the ID and description must be nonempty and contain no control
     /// characters. `blocking` declares whether the caller considers the
     /// unresolved decision a blocker for proceeding to the next stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationPlanError`] when `validate_text` fails.
     pub fn new(
         id: impl Into<String>,
         description: impl Into<String>,
@@ -337,11 +345,13 @@ impl HdlRealizationPlan {
     }
 
     /// Return the requested operations in deterministic identifier order.
+    #[must_use]
     pub fn operations(&self) -> impl ExactSizeIterator<Item = &HdlRealizationOperation> {
         self.operations.values()
     }
 
     /// Return the unresolved decisions in deterministic identifier order.
+    #[must_use]
     pub fn unresolved_decisions(&self) -> impl ExactSizeIterator<Item = &HdlUnresolvedDecision> {
         self.unresolved_decisions.values()
     }
@@ -362,7 +372,9 @@ impl HdlRealizationPlan {
     /// feasible, infeasible, or that no assessment is needed.
     #[must_use]
     pub fn feasibility_status(&self) -> Option<FeasibilityStatus> {
-        self.feasibility.as_ref().map(|report| report.status())
+        self.feasibility
+            .as_ref()
+            .map(super::super::targets::feasibility::HdlTargetFeasibilityReport::status)
     }
 
     /// Return whether the plan contains any blocking unresolved decisions.
@@ -826,7 +838,10 @@ mod tests {
         plan.add_operation(operation("a.operation", true))
             .expect("insert a");
 
-        let ids: Vec<_> = plan.operations().map(|entry| entry.id()).collect();
+        let ids: Vec<_> = plan
+            .operations()
+            .map(super::HdlRealizationOperation::id)
+            .collect();
 
         assert_eq!(ids, vec!["a.operation", "z.operation"]);
     }

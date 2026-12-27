@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -130,6 +129,10 @@ impl HdlClockPropertyName {
     ///
     /// The frontend adapter should normally pass the spelling of the
     /// identifier already accepted by the canonical lexer/parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockModelError`] in these cases: a name was empty, malformed, or otherwise unsuitable for its field.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlClockModelError> {
         let value = value.into();
 
@@ -254,7 +257,8 @@ impl HdlClockItem {
     ///
     /// `node_id` identifies the source property item. `value_expression`
     /// identifies the canonical AST expression used as its value.
-    pub fn property(
+    #[must_use]
+    pub const fn property(
         node_id: NodeId,
         parent_block: Option<NodeId>,
         name: HdlClockPropertyName,
@@ -274,6 +278,10 @@ impl HdlClockItem {
     ///
     /// The block name is intentionally open-world. The semantic layer decides
     /// whether a block is defined by the active language version or extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockModelError`] when `validate_identifier` fails.
     pub fn named_block(
         node_id: NodeId,
         parent_block: Option<NodeId>,
@@ -291,7 +299,8 @@ impl HdlClockItem {
     /// Construct a reference to a source-level clock attribute.
     ///
     /// The item node itself is the canonical AST node for the attribute.
-    pub fn attribute(node_id: NodeId, parent_block: Option<NodeId>) -> Self {
+    #[must_use]
+    pub const fn attribute(node_id: NodeId, parent_block: Option<NodeId>) -> Self {
         Self {
             node_id,
             parent_block,
@@ -369,6 +378,10 @@ impl HdlClock {
     /// this declaration, and each `parent_block` must refer to a named-block
     /// item in this same declaration. The constructor does not validate
     /// property meaning, name resolution, units, or target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockModelError`] in these cases: an item reused the declaration's own AST identity; a clock item reused an AST node identity already present in this clock; an item referred to a parent that is not a named block in this clock; or when `validate_identifier` fails.
     pub fn new(
         source_node: NodeId,
         name: HdlId,
@@ -381,18 +394,14 @@ impl HdlClock {
 
         for item in &items {
             if item.node_id == source_node {
-                return Err(HdlClockModelError::DeclarationNodeReusedAsItem {
-                    node: source_node,
-                });
+                return Err(HdlClockModelError::DeclarationNodeReusedAsItem { node: source_node });
             }
 
             if item_nodes
                 .insert(item.node_id, item.is_named_block())
                 .is_some()
             {
-                return Err(HdlClockModelError::DuplicateAstNode {
-                    node: item.node_id,
-                });
+                return Err(HdlClockModelError::DuplicateAstNode { node: item.node_id });
             }
         }
 
@@ -467,9 +476,7 @@ impl HdlClock {
     }
 
     /// Iterate over named blocks without allocating a new collection.
-    pub fn named_blocks(
-        &self,
-    ) -> impl Iterator<Item = (&HdlClockItem, &HdlId)> {
+    pub fn named_blocks(&self) -> impl Iterator<Item = (&HdlClockItem, &HdlId)> {
         self.items.iter().filter_map(|item| {
             if let HdlClockItemKind::NamedBlock { name } = &item.kind {
                 Some((item, name))
@@ -488,9 +495,10 @@ impl HdlClock {
         &'a self,
         name: &'a str,
     ) -> impl Iterator<Item = (&'a HdlClockItem, NodeId)> + 'a {
-        self.properties().filter_map(move |(item, property_name, value)| {
-            (property_name.as_str() == name).then_some((item, value))
-        })
+        self.properties()
+            .filter_map(move |(item, property_name, value)| {
+                (property_name.as_str() == name).then_some((item, value))
+            })
     }
 }
 
@@ -537,7 +545,10 @@ impl fmt::Display for HdlClockModelError {
                 write!(formatter, "invalid {field} name: {reason}")
             }
             Self::DuplicateAstNode { node } => {
-                write!(formatter, "duplicate AST node in clock declaration: {node:?}")
+                write!(
+                    formatter,
+                    "duplicate AST node in clock declaration: {node:?}"
+                )
             }
             Self::DeclarationNodeReusedAsItem { node } => {
                 write!(
@@ -557,10 +568,7 @@ impl fmt::Display for HdlClockModelError {
 
 impl std::error::Error for HdlClockModelError {}
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), HdlClockModelError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), HdlClockModelError> {
     if value.trim().is_empty() {
         return Err(HdlClockModelError::InvalidName {
             field,
@@ -621,18 +629,8 @@ mod tests {
             identifier("system"),
             None,
             vec![
-                HdlClockItem::property(
-                    node(2),
-                    None,
-                    property_name("frequency"),
-                    node(3),
-                ),
-                HdlClockItem::property(
-                    node(4),
-                    None,
-                    property_name("period"),
-                    node(5),
-                ),
+                HdlClockItem::property(node(2), None, property_name("frequency"), node(3)),
+                HdlClockItem::property(node(4), None, property_name("period"), node(5)),
             ],
         )
         .expect("valid clock view");
@@ -642,7 +640,10 @@ mod tests {
             .map(|(_, name, expression)| (name.as_str(), expression))
             .collect();
 
-        assert_eq!(properties, vec![("frequency", node(3)), ("period", node(5))]);
+        assert_eq!(
+            properties,
+            vec![("frequency", node(3)), ("period", node(5))]
+        );
     }
 
     #[test]
@@ -654,12 +655,7 @@ mod tests {
             vec![
                 HdlClockItem::named_block(node(2), None, identifier("generated"))
                     .expect("valid block"),
-                HdlClockItem::property(
-                    node(3),
-                    Some(node(2)),
-                    property_name("source"),
-                    node(4),
-                ),
+                HdlClockItem::property(node(3), Some(node(2)), property_name("source"), node(4)),
             ],
         )
         .expect("valid clock view");
@@ -716,18 +712,8 @@ mod tests {
             identifier("clk"),
             None,
             vec![
-                HdlClockItem::property(
-                    node(2),
-                    None,
-                    property_name("period"),
-                    node(3),
-                ),
-                HdlClockItem::property(
-                    node(4),
-                    None,
-                    property_name("period"),
-                    node(5),
-                ),
+                HdlClockItem::property(node(2), None, property_name("period"), node(3)),
+                HdlClockItem::property(node(4), None, property_name("period"), node(5)),
             ],
         )
         .expect("model preserves source declarations");

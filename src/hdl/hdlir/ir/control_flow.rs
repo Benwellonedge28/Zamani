@@ -184,7 +184,7 @@ impl HdlirControlFlowEdge {
     /// This constructor preserves argument order. It does not establish
     /// that the destination exists or that the supplied arguments are valid.
     #[must_use]
-    pub fn new(target: HdlirBlockId, arguments: Vec<HdlirValueId>) -> Self {
+    pub const fn new(target: HdlirBlockId, arguments: Vec<HdlirValueId>) -> Self {
         Self { target, arguments }
     }
 
@@ -202,13 +202,13 @@ impl HdlirControlFlowEdge {
 
     /// Return the number of values supplied along this edge.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Return whether this edge supplies no block arguments.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 }
@@ -237,7 +237,7 @@ impl HdlirControlFlowTerminator {
     /// does not prove that `operation` is a registered terminator or that
     /// the source block declares it as its terminator.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source: HdlirBlockId,
         operation: HdlirOperationId,
         successors: Vec<HdlirControlFlowEdge>,
@@ -269,13 +269,13 @@ impl HdlirControlFlowTerminator {
 
     /// Return the number of outgoing edges.
     #[must_use]
-    pub fn successor_count(&self) -> usize {
+    pub const fn successor_count(&self) -> usize {
         self.successors.len()
     }
 
     /// Return whether the terminator has no outgoing edges.
     #[must_use]
-    pub fn has_no_successors(&self) -> bool {
+    pub const fn has_no_successors(&self) -> bool {
         self.successors.is_empty()
     }
 }

@@ -211,6 +211,10 @@ pub struct FixtureSpec {
     description: &'static str,
 }
 
+#[allow(
+    dead_code,
+    reason = "fixture accessors that suites use when they add cases"
+)]
 impl FixtureSpec {
     /// Construct a fixture specification.
     ///
@@ -635,7 +639,7 @@ mod tests {
         let constructible: Vec<_> = fixtures()
             .iter()
             .filter(|fixture| fixture.availability() == FixtureAvailability::Constructible)
-            .map(|fixture| fixture.id())
+            .map(super::FixtureSpec::id)
             .collect();
 
         assert_eq!(constructible, ["hdlir.minimal"]);

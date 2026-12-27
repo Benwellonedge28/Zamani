@@ -324,7 +324,7 @@ struct CappedJsonBuffer {
 }
 
 impl CappedJsonBuffer {
-    fn new(limit: Option<usize>) -> Self {
+    const fn new(limit: Option<usize>) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
@@ -511,7 +511,7 @@ fn prepare_artifact(
     })
 }
 
-fn enforce_limit(
+const fn enforce_limit(
     resource: &'static str,
     limit: Option<usize>,
     actual: usize,

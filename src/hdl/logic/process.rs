@@ -176,13 +176,13 @@ impl ProcessSensitivity {
 
     /// Return the number of sensitivity expressions.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.expressions.len()
     }
 
     /// Return whether the sensitivity list is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.expressions.is_empty()
     }
 }
@@ -224,7 +224,7 @@ impl ProcessBinding {
 
     /// Return the canonical AST identity of the binding expression.
     #[must_use]
-    pub fn expression(&self) -> &NodeId {
+    pub const fn expression(&self) -> &NodeId {
         &self.expression
     }
 }
@@ -258,7 +258,7 @@ impl ProcessItem {
     /// A binding exposes its expression through `ProcessBinding::expression`
     /// instead; it is not itself a canonical AST node.
     #[must_use]
-    pub fn node_id(&self) -> Option<&NodeId> {
+    pub const fn node_id(&self) -> Option<&NodeId> {
         match self {
             Self::Statement(node) | Self::NestedBlock(node) | Self::Attribute(node) => Some(node),
             Self::Binding(_) => None,
@@ -267,7 +267,7 @@ impl ProcessItem {
 
     /// Return the binding when this item is a process-local binding.
     #[must_use]
-    pub fn binding(&self) -> Option<&ProcessBinding> {
+    pub const fn binding(&self) -> Option<&ProcessBinding> {
         match self {
             Self::Binding(binding) => Some(binding),
             Self::Statement(_) | Self::NestedBlock(_) | Self::Attribute(_) => None,
@@ -339,7 +339,7 @@ impl ProcessDeclaration {
 
     /// Return the stable semantic identity of this process.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -363,7 +363,7 @@ impl ProcessDeclaration {
 
     /// Return the optional process sensitivity list.
     #[must_use]
-    pub fn sensitivity(&self) -> Option<&ProcessSensitivity> {
+    pub const fn sensitivity(&self) -> Option<&ProcessSensitivity> {
         self.sensitivity.as_ref()
     }
 
@@ -384,13 +384,13 @@ impl ProcessDeclaration {
 
     /// Return the number of items in the process body.
     #[must_use]
-    pub fn item_count(&self) -> usize {
+    pub const fn item_count(&self) -> usize {
         self.items.len()
     }
 
     /// Return whether the process body has no items.
     #[must_use]
-    pub fn is_body_empty(&self) -> bool {
+    pub const fn is_body_empty(&self) -> bool {
         self.items.is_empty()
     }
 }

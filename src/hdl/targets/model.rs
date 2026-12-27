@@ -196,6 +196,10 @@ impl TargetId {
     /// Construct a target identity after representation-level validation.
     ///
     /// The original string is preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlTargetModelError> {
         let value = value.into();
         validate_identifier(&value, "target identifier")?;
@@ -252,6 +256,10 @@ impl TargetProvider {
     /// `id` is a stable, open-ended provider identifier. `version` may
     /// identify a provider release, inventory schema, or provider-defined
     /// revision. Its interpretation belongs to the provider contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] when `validate_identifier` fails.
     pub fn new(
         id: impl Into<String>,
         version: Option<String>,
@@ -320,6 +328,10 @@ impl HdlTargetDescription {
     ///
     /// Construction does not claim that a target exists, is reachable,
     /// supports any capability, or has any particular resource capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] when `validate_identifier` fails.
     pub fn new(
         id: TargetId,
         name: impl Into<String>,
@@ -346,7 +358,7 @@ impl HdlTargetDescription {
 
     /// Return the stable target-description identity.
     #[must_use]
-    pub fn id(&self) -> &TargetId {
+    pub const fn id(&self) -> &TargetId {
         &self.id
     }
 
@@ -370,19 +382,19 @@ impl HdlTargetDescription {
 
     /// Return optional provider metadata.
     #[must_use]
-    pub fn provider(&self) -> Option<&TargetProvider> {
+    pub const fn provider(&self) -> Option<&TargetProvider> {
         self.provider.as_ref()
     }
 
     /// Return labels in deterministic lexical order.
     #[must_use]
-    pub fn labels(&self) -> &BTreeSet<String> {
+    pub const fn labels(&self) -> &BTreeSet<String> {
         &self.labels
     }
 
     /// Return descriptive metadata in deterministic key order.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -401,7 +413,7 @@ impl HdlTargetDescription {
     /// `None` means that no resource profile was supplied. It does not mean
     /// that the target has unlimited resources.
     #[must_use]
-    pub fn resources(&self) -> Option<&HdlResourceProfile> {
+    pub const fn resources(&self) -> Option<&HdlResourceProfile> {
         self.resources.as_ref()
     }
 
@@ -409,7 +421,7 @@ impl HdlTargetDescription {
     ///
     /// This records provider or caller intent. It does not independently
     /// verify that all properties are present or accurate.
-    pub fn set_status(&mut self, status: TargetDescriptionStatus) {
+    pub const fn set_status(&mut self, status: TargetDescriptionStatus) {
         self.status = status;
     }
 
@@ -421,6 +433,10 @@ impl HdlTargetDescription {
     /// Insert a descriptive label.
     ///
     /// Duplicate labels are idempotent. Labels are not capability evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] when `validate_identifier` fails.
     pub fn insert_label(&mut self, label: impl Into<String>) -> Result<bool, HdlTargetModelError> {
         let label = label.into();
         validate_identifier(&label, "target label")?;
@@ -431,6 +447,10 @@ impl HdlTargetDescription {
     ///
     /// Keys are validated and preserved exactly. Replacing an existing key
     /// returns its previous value. Metadata does not establish target support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] in these cases: a field contained a Unicode control character; or when `validate_identifier` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -486,6 +506,10 @@ impl HdlTargetDescription {
     /// This validates identifiers and descriptive metadata. It deliberately
     /// does not infer completeness, evaluate evidence, compare requirements,
     /// or establish target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlTargetModelError`] in these cases: a field contained a Unicode control character; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), HdlTargetModelError> {
         validate_identifier(self.id.as_str(), "target identifier")?;
         validate_identifier(&self.name, "target name")?;

@@ -202,6 +202,10 @@ pub enum ConversionFidelity {
 /// These flags describe implemented adapter behavior, not the complete
 /// capabilities of the external standard.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent capability of a format adapter"
+)]
 pub struct FormatCapabilities {
     /// The adapter implements import for this format.
     pub import: bool,
@@ -471,7 +475,7 @@ impl InterchangeError {
     /// # Errors
     ///
     /// Returns an error if the range end precedes its start.
-    pub fn with_artifact_range(mut self, range: Range<u64>) -> Result<Self, InterchangeError> {
+    pub fn with_artifact_range(mut self, range: Range<u64>) -> Result<Self, Self> {
         if range.end < range.start {
             return Err(Self::new(
                 InterchangeErrorKind::ConversionFailed,
@@ -596,6 +600,12 @@ pub trait HdlExporter<Design> {
     ) -> Result<ExportReport, InterchangeError>;
 }
 
+/// Importing external HDL into HDLIR.
+pub mod import;
+
+/// Exporting HDLIR to external formats.
+pub mod export;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -678,7 +688,7 @@ mod tests {
                 id,
                 "Example",
                 "1",
-                vec!["".to_owned()],
+                vec![String::new()],
                 FormatCapabilities::default(),
             )
             .expect_err("empty media type must fail")
@@ -748,6 +758,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "the test needs a reversed range"
+    )]
     fn error_rejects_reversed_artifact_range() {
         let error = InterchangeError::new(InterchangeErrorKind::MalformedInput, "invalid range")
             .with_artifact_range(10..5)

@@ -185,6 +185,10 @@ pub trait HdlirIdValue: Copy + Eq + Ord + core::hash::Hash + fmt::Debug + fmt::D
     fn get(self) -> u128;
 
     /// Construct an ID from a raw integer, rejecting zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidHdlirId`] in these cases: zero is reserved and cannot represent an assigned identity.
     fn from_raw(value: u128) -> Result<Self, InvalidHdlirId> {
         NonZeroU128::new(value)
             .map(Self::from_nonzero)
@@ -221,6 +225,10 @@ macro_rules! define_hdlir_id {
 
             /// Construct an identifier from a raw value with a structured
             /// error when the value is invalid.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`InvalidHdlirId`] in these cases: zero is reserved and cannot represent an assigned identity.
             pub fn try_from_raw(value: u128) -> Result<Self, InvalidHdlirId> {
                 Self::new(value).ok_or(InvalidHdlirId::Zero)
             }

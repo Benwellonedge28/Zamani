@@ -15,7 +15,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 use std::error::Error;
 
-use crate::hdl::plan::{HdlRealizationOperation, HdlRealizationPlan};
+use crate::hdl::realization::plan::HdlRealizationPlan;
 use crate::hdl::targets::feasibility::{FeasibilityStatus, HdlTargetFeasibilityReport};
 use crate::hdl::targets::model::TargetId;
 
@@ -359,7 +359,7 @@ impl HdlRealizationReport {
 
     /// Return the target-description identity for this report.
     #[must_use]
-    pub fn target_id(&self) -> &TargetId {
+    pub const fn target_id(&self) -> &TargetId {
         &self.target_id
     }
 
@@ -376,7 +376,7 @@ impl HdlRealizationReport {
     ///
     /// Consumers should use [`Self::validate_consistency`] before treating
     /// the report as a complete record.
-    pub fn set_outcome(&mut self, outcome: HdlRealizationOutcome) {
+    pub const fn set_outcome(&mut self, outcome: HdlRealizationOutcome) {
         self.outcome = outcome;
     }
 
@@ -386,14 +386,16 @@ impl HdlRealizationReport {
     /// A missing assessment remains missing. This report does not infer
     /// feasibility from provider success or from an empty requirement set.
     #[must_use]
-    pub fn feasibility(&self) -> Option<&HdlTargetFeasibilityReport> {
+    pub const fn feasibility(&self) -> Option<&HdlTargetFeasibilityReport> {
         self.feasibility.as_ref()
     }
 
     /// Return the feasibility conclusion, if an assessment exists.
     #[must_use]
     pub fn feasibility_status(&self) -> Option<FeasibilityStatus> {
-        self.feasibility.as_ref().map(|report| report.status())
+        self.feasibility
+            .as_ref()
+            .map(super::super::targets::feasibility::HdlTargetFeasibilityReport::status)
     }
 
     /// Return the resource profile copied from the plan.
@@ -402,11 +404,12 @@ impl HdlRealizationReport {
     /// not a physical measurement, allocation receipt, or achieved-resource
     /// report.
     #[must_use]
-    pub fn resource_profile(&self) -> &crate::hdl::resources::HdlResourceProfile {
+    pub const fn resource_profile(&self) -> &crate::hdl::resources::HdlResourceProfile {
         &self.resource_profile
     }
 
     /// Return operation results in deterministic identifier order.
+    #[must_use]
     pub fn operations(&self) -> impl ExactSizeIterator<Item = &HdlOperationResult> {
         self.operations.values()
     }
@@ -451,6 +454,7 @@ impl HdlRealizationReport {
     }
 
     /// Return issues in deterministic identifier order.
+    #[must_use]
     pub fn issues(&self) -> impl ExactSizeIterator<Item = &HdlReportIssue> {
         self.issues.values()
     }
@@ -607,6 +611,7 @@ fn validate_text(value: &str, field: &'static str) -> Result<(), HdlReportError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hdl::realization::plan::HdlRealizationOperation;
 
     use crate::hdl::targets::model::{HdlTargetDescription, TargetId};
 

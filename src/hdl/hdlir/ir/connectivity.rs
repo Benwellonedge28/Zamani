@@ -291,7 +291,7 @@ impl HdlirConnection {
 
     /// Return the explicit driver policy.
     #[must_use]
-    pub fn driver_policy(&self) -> &HdlirDriverPolicy {
+    pub const fn driver_policy(&self) -> &HdlirDriverPolicy {
         &self.driver_policy
     }
 
@@ -311,7 +311,7 @@ impl HdlirConnection {
     ///
     /// This is a host collection length, not a language-level driver limit.
     #[must_use]
-    pub fn driver_count(&self) -> usize {
+    pub const fn driver_count(&self) -> usize {
         self.drivers.len()
     }
 
@@ -319,7 +319,7 @@ impl HdlirConnection {
     ///
     /// This is a host collection length, not a language-level sink limit.
     #[must_use]
-    pub fn sink_count(&self) -> usize {
+    pub const fn sink_count(&self) -> usize {
         self.sinks.len()
     }
 
@@ -555,6 +555,7 @@ impl HdlirConnectivity {
     }
 
     /// Iterate over connections in insertion order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirConnection> {
         self.connections.iter()
     }
@@ -569,13 +570,13 @@ impl HdlirConnectivity {
     /// This is the current host collection length, not a language-level
     /// connection-count limit.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.connections.len()
     }
 
     /// Return whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.connections.is_empty()
     }
 
@@ -691,11 +692,16 @@ mod tests {
         let second = value(3);
         let sink = port(5);
 
-        let connection = connection(1, vec![first, second], vec![sink]);
-
         // A single-driver assignment may not contain two drivers.
         // Use the resolved-net contract to exercise ordered multi-driver data.
-        assert!(connection.validate_structure().is_err());
+        assert!(HdlirConnection::new(
+            net_id(1),
+            HdlirConnectionKind::ContinuousAssignment,
+            HdlirDriverPolicy::SingleDriver,
+            vec![first, second],
+            vec![sink],
+        )
+        .is_err());
 
         let resolved = HdlirConnection::new(
             net_id(2),

@@ -108,7 +108,7 @@ pub enum ImportDialect {
     /// Verilog-family source scanned using the existing Verilog scanner.
     Verilog,
 
-    /// SystemVerilog source scanned using the existing SystemVerilog scanner.
+    /// `SystemVerilog` source scanned using the existing `SystemVerilog` scanner.
     SystemVerilog,
 }
 
@@ -157,7 +157,7 @@ impl Default for ImportConfig {
     /// Default to Verilog with no source-size budget.
     ///
     /// This default does not infer that arbitrary source is Verilog. Callers
-    /// importing SystemVerilog must select that dialect explicitly.
+    /// importing `SystemVerilog` must select that dialect explicitly.
     fn default() -> Self {
         Self::unbounded(ImportDialect::Verilog)
     }
@@ -177,22 +177,22 @@ pub enum ImportedUnitKind {
     /// A Verilog `macromodule`.
     MacroModule,
 
-    /// A SystemVerilog `interface`.
+    /// A `SystemVerilog` `interface`.
     Interface,
 
-    /// A SystemVerilog `program`.
+    /// A `SystemVerilog` `program`.
     Program,
 
-    /// A SystemVerilog `package`.
+    /// A `SystemVerilog` `package`.
     Package,
 
-    /// A SystemVerilog `checker`.
+    /// A `SystemVerilog` `checker`.
     Checker,
 
-    /// A Verilog or SystemVerilog `primitive`.
+    /// A Verilog or `SystemVerilog` `primitive`.
     Primitive,
 
-    /// A SystemVerilog `class`.
+    /// A `SystemVerilog` `class`.
     Class,
 
     /// A future or scanner-specific unit not represented above.
@@ -214,7 +214,11 @@ pub struct ImportSourceRange {
 
 impl ImportSourceRange {
     /// Construct a range, rejecting reversed endpoints.
-    pub fn new(start: usize, end: usize) -> Result<Self, ImportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: the requested range has a reversed endpoint.
+    pub const fn new(start: usize, end: usize) -> Result<Self, ImportError> {
         if end < start {
             return Err(ImportError::InvalidRange { start, end });
         }
@@ -224,19 +228,19 @@ impl ImportSourceRange {
 
     /// Return this range as a standard Rust half-open range.
     #[must_use]
-    pub fn as_range(&self) -> std::ops::Range<usize> {
+    pub const fn as_range(&self) -> std::ops::Range<usize> {
         self.start..self.end
     }
 
     /// Return the byte length of this range.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Return whether the range is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -478,7 +482,7 @@ pub enum ImportError {
     /// The Verilog scanner could not complete its scan.
     Verilog(super::verilog::VerilogError),
 
-    /// The SystemVerilog scanner could not complete its scan.
+    /// The `SystemVerilog` scanner could not complete its scan.
     SystemVerilog(super::system_verilog::SystemVerilogError),
 }
 
@@ -507,7 +511,7 @@ impl Error for ImportError {
     }
 }
 
-fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKind {
+const fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKind {
     match kind {
         SystemVerilogUnitKind::Module => ImportedUnitKind::Module,
         SystemVerilogUnitKind::MacroModule => ImportedUnitKind::MacroModule,
@@ -517,7 +521,6 @@ fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKin
         SystemVerilogUnitKind::Checker => ImportedUnitKind::Checker,
         SystemVerilogUnitKind::Primitive => ImportedUnitKind::Primitive,
         SystemVerilogUnitKind::Class => ImportedUnitKind::Class,
-        _ => ImportedUnitKind::Other,
     }
 }
 
@@ -546,7 +549,7 @@ fn normalize_diagnostics(mut diagnostics: Vec<ImportDiagnostic>) -> Vec<ImportDi
     diagnostics
 }
 
-/// Scan externally supplied Verilog or SystemVerilog source.
+/// Scan externally supplied Verilog or `SystemVerilog` source.
 ///
 /// This function performs structural discovery only. It does not read files,
 /// access the network, expand preprocessor directives, parse complete
@@ -570,6 +573,10 @@ fn normalize_diagnostics(mut diagnostics: Vec<ImportDiagnostic>) -> Vec<ImportDi
 /// After inspecting the report, the caller must pass the original source to
 /// the appropriate grammar-driven parser and canonical AST adapter. A report
 /// without structural errors is not proof of valid Verilog/SystemVerilog.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the token stream with its open-unit state"
+)]
 pub fn scan_imported_source<'source>(
     source_name: impl Into<String>,
     source: &'source str,
@@ -800,11 +807,14 @@ mod tests {
     #[test]
     fn import_ranges_check_utf8_boundaries_when_slicing() {
         let source = "module café; endmodule";
-        let range = ImportSourceRange::new(7, 12).expect("range endpoints are ordered");
+        // `é` takes bytes 10 and 11, so byte 11 falls inside it.
+        let split = ImportSourceRange::new(7, 11).expect("range endpoints are ordered");
+        let whole = ImportSourceRange::new(7, 12).expect("range endpoints are ordered");
 
         // The method safely returns None when offsets do not match UTF-8
         // boundaries; it never slices the string unchecked.
-        assert!(range.slice(source).is_none());
+        assert!(split.slice(source).is_none());
+        assert_eq!(whole.slice(source), Some("café"));
     }
 
     #[test]

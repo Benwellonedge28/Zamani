@@ -144,4 +144,5 @@ mod conformance;
 mod determinism;
 mod fixtures;
 mod malformed_input;
+mod portability;
 mod scalability;

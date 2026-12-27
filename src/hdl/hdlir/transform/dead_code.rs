@@ -172,7 +172,7 @@ impl OperationFacts {
     /// shape. Whole-graph consistency is checked by
     /// [`plan_dead_code`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: HdlirOperationId,
         results: Vec<HdlirValueId>,
         operands: Vec<HdlirValueId>,
@@ -240,7 +240,7 @@ impl OperationFacts {
     /// Return the authoritative effect classification supplied by the
     /// adapter.
     #[must_use]
-    pub fn effects(&self) -> &OperationEffectKnowledge {
+    pub const fn effects(&self) -> &OperationEffectKnowledge {
         &self.effects
     }
 
@@ -356,7 +356,7 @@ impl DeadCodePlan {
     /// Return operations that must remain because they are roots or are
     /// dependencies of live operations.
     #[must_use]
-    pub fn live_operations(&self) -> &BTreeSet<HdlirOperationId> {
+    pub const fn live_operations(&self) -> &BTreeSet<HdlirOperationId> {
         &self.live_operations
     }
 
@@ -366,19 +366,19 @@ impl DeadCodePlan {
     /// authoritative graph is unchanged and the relevant verification and
     /// preservation contracts still hold.
     #[must_use]
-    pub fn removable_operations(&self) -> &BTreeSet<HdlirOperationId> {
+    pub const fn removable_operations(&self) -> &BTreeSet<HdlirOperationId> {
         &self.removable_operations
     }
 
     /// Return operations retained because their effects are unknown.
     #[must_use]
-    pub fn unknown_effects_retained(&self) -> &BTreeSet<HdlirOperationId> {
+    pub const fn unknown_effects_retained(&self) -> &BTreeSet<HdlirOperationId> {
         &self.unknown_effects_retained
     }
 
     /// Return operations that were explicit preservation roots.
     #[must_use]
-    pub fn preservation_roots(&self) -> &BTreeSet<HdlirOperationId> {
+    pub const fn preservation_roots(&self) -> &BTreeSet<HdlirOperationId> {
         &self.preservation_roots
     }
 
@@ -451,6 +451,10 @@ fn check_budget(
 /// This function does not mutate the IR, validate source semantics, prove
 /// equivalence, or certify target feasibility. A successful result means
 /// only that the plan was completed using the facts supplied by the adapter.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn plan_dead_code<I>(operations: I, config: DeadCodeConfig) -> HdlirResult<DeadCodePlan>
 where
     I: IntoIterator<Item = OperationFacts>,
@@ -606,7 +610,7 @@ where
             // validated operation set. Treat it as an invariant failure.
             return Err(HdlirError::invalid_invariant(
                 "dead_code.dependency_map_complete",
-                format!("dependency map has no entry for operation {}", operation),
+                format!("dependency map has no entry for operation {operation}"),
             ));
         }
     }

@@ -190,7 +190,7 @@ pub use export::{
     HdlSourceFormat,
 };
 
-/// Import and structurally inspect Verilog or SystemVerilog source.
+/// Import and structurally inspect Verilog or `SystemVerilog` source.
 pub use import::{
     scan_imported_source, HdlImportReport, ImportConfig, ImportDiagnostic, ImportDiagnosticCode,
     ImportDialect, ImportError, ImportSeverity, ImportSourceRange, ImportedDesignUnit,
@@ -203,7 +203,7 @@ pub use verilog::{
     VerilogError, VerilogModuleBoundary, VerilogScanConfig, VerilogSeverity, VerilogSourceRange,
 };
 
-/// Scan SystemVerilog source for structural design-unit boundaries.
+/// Scan `SystemVerilog` source for structural design-unit boundaries.
 pub use system_verilog::{
     scan_system_verilog, SystemVerilogDiagnostic, SystemVerilogDiagnosticCode,
     SystemVerilogDocument, SystemVerilogError, SystemVerilogScanConfig, SystemVerilogSeverity,

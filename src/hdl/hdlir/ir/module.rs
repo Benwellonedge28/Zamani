@@ -254,7 +254,7 @@ impl HdlirModule {
 
     /// Return the module's exact logical name.
     #[must_use]
-    pub fn name_value(&self) -> &ModuleName {
+    pub const fn name_value(&self) -> &ModuleName {
         &self.name
     }
 
@@ -292,19 +292,19 @@ impl HdlirModule {
     ///
     /// This is a host collection length, not a language-level capacity limit.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Return the number of referenced ports.
     #[must_use]
-    pub fn port_count(&self) -> usize {
+    pub const fn port_count(&self) -> usize {
         self.ports.len()
     }
 
     /// Return the number of referenced body regions.
     #[must_use]
-    pub fn body_region_count(&self) -> usize {
+    pub const fn body_region_count(&self) -> usize {
         self.body_regions.len()
     }
 

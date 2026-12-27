@@ -166,7 +166,7 @@ impl HdlExpressionRole {
 
     /// Return the extension namespace and role name, if this is an extension.
     #[must_use]
-    pub fn extension_identity(&self) -> Option<(&str, &str)> {
+    pub const fn extension_identity(&self) -> Option<(&str, &str)> {
         match self {
             Self::Extension { namespace, name } => Some((namespace.as_str(), name.as_str())),
             _ => None,
@@ -191,19 +191,19 @@ impl HdlExpressionUse {
     /// This constructor deliberately does not attempt to resolve the node:
     /// the AST graph owns node existence and node-kind validation.
     #[must_use]
-    pub fn new(expression: NodeId, role: HdlExpressionRole) -> Self {
+    pub const fn new(expression: NodeId, role: HdlExpressionRole) -> Self {
         Self { expression, role }
     }
 
     /// Borrow the canonical AST node identity.
     #[must_use]
-    pub fn expression(&self) -> &NodeId {
+    pub const fn expression(&self) -> &NodeId {
         &self.expression
     }
 
     /// Borrow the HDL usage role.
     #[must_use]
-    pub fn role(&self) -> &HdlExpressionRole {
+    pub const fn role(&self) -> &HdlExpressionRole {
         &self.role
     }
 

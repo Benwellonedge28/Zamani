@@ -709,7 +709,7 @@ mod tests {
         let later = SourceOrigin::direct(span(source_id(1), 8, 9));
 
         assert!(map
-            .add_origin(entity, later.clone())
+            .add_origin(entity, later)
             .expect("valid origin must be added"));
 
         assert!(map
@@ -717,7 +717,7 @@ mod tests {
             .expect("valid origin must be added"));
 
         assert!(!map
-            .add_origin(entity, earlier.clone())
+            .add_origin(entity, earlier)
             .expect("duplicate origin is not an error"));
 
         let origins = map.origins(&entity).expect("entity must have origins");

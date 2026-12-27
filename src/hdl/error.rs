@@ -381,6 +381,13 @@ impl HdlErrorContext {
 /// `stable_code()`, and explicitly selected structured details instead.
 #[derive(Debug)]
 pub struct HdlError {
+    parts: Box<HdlErrorParts>,
+}
+
+/// The fields of an [`HdlError`], kept behind one allocation so that
+/// `Result<T, HdlError>` stays small on the success path.
+#[derive(Debug)]
+struct HdlErrorParts {
     kind: HdlErrorKind,
     message: String,
     detail: Option<HdlErrorDetail>,
@@ -397,11 +404,13 @@ impl HdlError {
     #[must_use]
     pub fn new(kind: HdlErrorKind, message: impl Into<String>) -> Self {
         Self {
-            kind,
-            message: message.into(),
-            detail: None,
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind,
+                message: message.into(),
+                detail: None,
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -412,11 +421,13 @@ impl HdlError {
         let reason = reason.into();
 
         Self {
-            kind: HdlErrorKind::InvalidInput,
-            message: format!("invalid HDL input `{name}`: {reason}"),
-            detail: Some(HdlErrorDetail::Input { name, reason }),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::InvalidInput,
+                message: format!("invalid HDL input `{name}`: {reason}"),
+                detail: Some(HdlErrorDetail::Input { name, reason }),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -427,11 +438,13 @@ impl HdlError {
         let reason = reason.into();
 
         Self {
-            kind: HdlErrorKind::InvalidConfiguration,
-            message: format!("invalid HDL configuration `{setting}`: {reason}"),
-            detail: Some(HdlErrorDetail::Configuration { setting, reason }),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::InvalidConfiguration,
+                message: format!("invalid HDL configuration `{setting}`: {reason}"),
+                detail: Some(HdlErrorDetail::Configuration { setting, reason }),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -442,11 +455,13 @@ impl HdlError {
         let reason = reason.into();
 
         Self {
-            kind: HdlErrorKind::UnresolvedPrerequisite,
-            message: format!("unresolved HDL prerequisite `{name}`: {reason}"),
-            detail: Some(HdlErrorDetail::Prerequisite { name, reason }),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::UnresolvedPrerequisite,
+                message: format!("unresolved HDL prerequisite `{name}`: {reason}"),
+                detail: Some(HdlErrorDetail::Prerequisite { name, reason }),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -457,11 +472,13 @@ impl HdlError {
         let reason = reason.into();
 
         Self {
-            kind: HdlErrorKind::UnsupportedOperation,
-            message: format!("unsupported HDL operation `{operation}`: {reason}"),
-            detail: Some(HdlErrorDetail::Unsupported { operation, reason }),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::UnsupportedOperation,
+                message: format!("unsupported HDL operation `{operation}`: {reason}"),
+                detail: Some(HdlErrorDetail::Unsupported { operation, reason }),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -479,11 +496,13 @@ impl HdlError {
         );
 
         Self {
-            kind: HdlErrorKind::ResourceBudgetExhausted,
-            message,
-            detail: Some(HdlErrorDetail::Budget(details)),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::ResourceBudgetExhausted,
+                message,
+                detail: Some(HdlErrorDetail::Budget(details)),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -517,11 +536,13 @@ impl HdlError {
         };
 
         Self {
-            kind: HdlErrorKind::TargetInfeasible,
-            message,
-            detail: Some(HdlErrorDetail::Target(details)),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::TargetInfeasible,
+                message,
+                detail: Some(HdlErrorDetail::Target(details)),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
@@ -530,20 +551,22 @@ impl HdlError {
     pub fn provider_failure(provider: Option<String>, operation: impl Into<String>) -> Self {
         let operation = operation.into();
 
-        let message = match provider.as_deref() {
-            Some(provider) => format!("HDL provider `{provider}` failed during `{operation}`"),
-            None => format!("HDL provider failed during `{operation}`"),
-        };
+        let message = provider.as_deref().map_or_else(
+            || format!("HDL provider failed during `{operation}`"),
+            |provider| format!("HDL provider `{provider}` failed during `{operation}`"),
+        );
 
         Self {
-            kind: HdlErrorKind::ProviderFailure,
-            message,
-            detail: Some(HdlErrorDetail::Provider {
-                provider,
-                operation,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::ProviderFailure,
+                message,
+                detail: Some(HdlErrorDetail::Provider {
+                    provider,
+                    operation,
+                }),
+                context: Vec::new(),
+                source: None,
             }),
-            context: Vec::new(),
-            source: None,
         }
     }
 
@@ -557,42 +580,44 @@ impl HdlError {
         let reason = reason.into();
 
         Self {
-            kind: HdlErrorKind::InternalContractViolation,
-            message: format!("HDL contract `{contract}` violated: {reason}"),
-            detail: Some(HdlErrorDetail::Contract { contract, reason }),
-            context: Vec::new(),
-            source: None,
+            parts: Box::new(HdlErrorParts {
+                kind: HdlErrorKind::InternalContractViolation,
+                message: format!("HDL contract `{contract}` violated: {reason}"),
+                detail: Some(HdlErrorDetail::Contract { contract, reason }),
+                context: Vec::new(),
+                source: None,
+            }),
         }
     }
 
     /// Return the error classification.
     #[must_use]
     pub const fn kind(&self) -> HdlErrorKind {
-        self.kind
+        self.parts.kind
     }
 
     /// Return the stable machine-readable error code.
     #[must_use]
     pub const fn stable_code(&self) -> &'static str {
-        self.kind.stable_code()
+        self.parts.kind.stable_code()
     }
 
     /// Return the primary human-readable explanation.
     #[must_use]
     pub fn message(&self) -> &str {
-        &self.message
+        &self.parts.message
     }
 
     /// Return optional structured error details.
     #[must_use]
-    pub fn detail(&self) -> Option<&HdlErrorDetail> {
-        self.detail.as_ref()
+    pub const fn detail(&self) -> Option<&HdlErrorDetail> {
+        self.parts.detail.as_ref()
     }
 
     /// Return contextual information in attachment order.
     #[must_use]
     pub fn context(&self) -> &[HdlErrorContext] {
-        &self.context
+        &self.parts.context
     }
 
     /// Attach context describing the operation or subsystem boundary.
@@ -605,7 +630,8 @@ impl HdlError {
         operation: impl Into<String>,
         description: Option<String>,
     ) -> Self {
-        self.context
+        self.parts
+            .context
             .push(HdlErrorContext::new(operation, description));
         self
     }
@@ -619,22 +645,22 @@ impl HdlError {
     where
         E: Error + Send + Sync + 'static,
     {
-        self.source = Some(Box::new(source));
+        self.parts.source = Some(Box::new(source));
         self
     }
 
     /// Return the immediate underlying error, if present.
     #[must_use]
     pub fn source_error(&self) -> Option<&(dyn Error + Send + Sync + 'static)> {
-        self.source.as_deref()
+        self.parts.source.as_deref()
     }
 }
 
 impl fmt::Display for HdlError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}: {}", self.stable_code(), self.message)?;
+        write!(formatter, "{}: {}", self.stable_code(), self.parts.message)?;
 
-        for context in &self.context {
+        for context in &self.parts.context {
             write!(formatter, "\n  while {}", context.operation)?;
 
             if let Some(description) = &context.description {
@@ -648,7 +674,8 @@ impl fmt::Display for HdlError {
 
 impl Error for HdlError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.source
+        self.parts
+            .source
             .as_deref()
             .map(|source| source as &(dyn Error + 'static))
     }
@@ -657,7 +684,6 @@ impl Error for HdlError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::error::Error as _;
 
     #[test]
     fn stable_codes_are_non_empty_and_distinct() {
@@ -754,8 +780,8 @@ mod tests {
         .with_context("validate_design", None);
 
         assert_eq!(error.context().len(), 2);
-        assert!(error.context()[0].operation == "validate_process");
-        assert!(error.context()[1].operation == "validate_design");
+        assert_eq!(error.context()[0].operation, "validate_process");
+        assert_eq!(error.context()[1].operation, "validate_design");
 
         let first = error.to_string();
         let second = error.to_string();

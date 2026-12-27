@@ -404,10 +404,10 @@ mod tests {
 
     #[test]
     fn empty_domain_is_rejected() {
-        assert_eq!(
+        assert!(matches!(
             FingerprintBuilder::new(""),
             Err(FingerprintError::EmptyDomain)
-        );
+        ));
     }
 
     #[test]

@@ -224,6 +224,10 @@ impl LogicType {
     /// Symbolic widths are accepted without being evaluated. Concrete zero
     /// widths are rejected, including zero-width components within a
     /// compound width expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] when `validate_width_expression` fails.
     pub fn new(
         width: HdlWidth,
         signedness: HdlSignedness,
@@ -243,7 +247,7 @@ impl LogicType {
     /// The one-bit width is a semantic definition of this constructor, not a
     /// maximum width or a target-specific assumption.
     #[must_use]
-    pub fn bit() -> Self {
+    pub const fn bit() -> Self {
         Self {
             width: HdlWidth::Known(1),
             signedness: HdlSignedness::Unsigned,
@@ -254,7 +258,7 @@ impl LogicType {
     /// Construct an unsigned one-bit logic type using the specified
     /// logic-state model.
     #[must_use]
-    pub fn bit_with_state_model(state_model: LogicStateModel) -> Self {
+    pub const fn bit_with_state_model(state_model: LogicStateModel) -> Self {
         Self {
             width: HdlWidth::Known(1),
             signedness: HdlSignedness::Unsigned,
@@ -263,6 +267,10 @@ impl LogicType {
     }
 
     /// Construct a logic vector with the supplied width and signedness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] when the input violates this function's preconditions.
     pub fn vector(
         width: HdlWidth,
         signedness: HdlSignedness,
@@ -277,6 +285,10 @@ impl LogicType {
     /// canonical width and signedness and uses the caller-provided state
     /// model. Clock, reset, and named types are not silently reinterpreted
     /// as ordinary logic types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] in these cases: the source semantic type is not an ordinary bit or bit-vector type.
     pub fn from_semantic_type(
         value_type: &HdlValueType,
         state_model: LogicStateModel,
@@ -294,7 +306,7 @@ impl LogicType {
 
     /// Return the canonical width expression.
     #[must_use]
-    pub fn width(&self) -> &HdlWidth {
+    pub const fn width(&self) -> &HdlWidth {
         &self.width
     }
 
@@ -359,6 +371,10 @@ impl LogicType {
     ///
     /// An unresolved symbolic comparison is reported as indeterminate rather
     /// than incorrectly accepted as proven compatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] in these cases: the types use different signedness interpretations; the types have different concrete widths; the width expression contains a structurally invalid concrete width.
     pub fn require_compatible_with(&self, other: &Self) -> Result<(), LogicTypeError> {
         if self.signedness != other.signedness {
             return Err(LogicTypeError::SignednessMismatch {
@@ -395,8 +411,7 @@ impl LogicType {
 fn validate_width_expression(width: &HdlWidth) -> Result<(), LogicTypeError> {
     match width {
         HdlWidth::Known(0) => Err(LogicTypeError::ZeroWidth),
-        HdlWidth::Known(_) => Ok(()),
-        HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => Ok(()),
+        HdlWidth::Known(_) | HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => Ok(()),
         HdlWidth::Add(left, right) | HdlWidth::Multiply(left, right) => {
             validate_width_expression(left)?;
             validate_width_expression(right)

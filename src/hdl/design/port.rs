@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -177,7 +176,7 @@ impl HdlPort {
 
     /// Return the canonical semantic identity of this port.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -195,7 +194,7 @@ impl HdlPort {
 
     /// Return the canonical semantic value type.
     #[must_use]
-    pub fn value_type(&self) -> &HdlValueType {
+    pub const fn value_type(&self) -> &HdlValueType {
         &self.value_type
     }
 
@@ -204,13 +203,13 @@ impl HdlPort {
     /// The returned identity is a reference, not a resolved interface
     /// declaration. Resolution belongs to the design/semantic layer.
     #[must_use]
-    pub fn interface(&self) -> Option<&HdlId> {
+    pub const fn interface(&self) -> Option<&HdlId> {
         self.interface.as_ref()
     }
 
     /// Return the optional source declaration location.
     #[must_use]
-    pub fn location(&self) -> Option<&HdlSourceLocation> {
+    pub const fn location(&self) -> Option<&HdlSourceLocation> {
         self.location.as_ref()
     }
 
@@ -273,19 +272,15 @@ impl HdlPort {
     #[must_use]
     pub fn compatibility_with(&self, other: &Self) -> PortCompatibility {
         if self.direction != other.direction {
-            return PortCompatibility::Incompatible(
-                PortIncompatibility::DirectionMismatch {
-                    expected: self.direction,
-                    actual: other.direction,
-                },
-            );
+            return PortCompatibility::Incompatible(PortIncompatibility::DirectionMismatch {
+                expected: self.direction,
+                actual: other.direction,
+            });
         }
 
         match (&self.interface, &other.interface) {
             (Some(left), Some(right)) if left != right => {
-                return PortCompatibility::Incompatible(
-                    PortIncompatibility::InterfaceMismatch,
-                );
+                return PortCompatibility::Incompatible(PortIncompatibility::InterfaceMismatch);
             }
             (Some(_), None) | (None, Some(_)) => {
                 return PortCompatibility::Indeterminate(
@@ -342,9 +337,7 @@ impl HdlPortList {
         port.validate().map_err(HdlPortListError::InvalidPort)?;
 
         if self.ports.iter().any(|existing| existing.name == port.name) {
-            return Err(HdlPortListError::DuplicateName {
-                name: port.name.clone(),
-            });
+            return Err(HdlPortListError::DuplicateName { name: port.name });
         }
 
         self.ports.push(port);
@@ -359,13 +352,13 @@ impl HdlPortList {
 
     /// Return the number of ports.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.ports.len()
     }
 
     /// Return whether this list has no ports.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.ports.is_empty()
     }
 
@@ -448,21 +441,13 @@ impl fmt::Display for PortIncompatibility {
                     "port direction mismatch: expected {expected:?}, found {actual:?}"
                 )
             }
-            Self::TypeCategoryMismatch => {
-                f.write_str("port value-type categories differ")
-            }
+            Self::TypeCategoryMismatch => f.write_str("port value-type categories differ"),
             Self::WidthMismatch { left, right } => {
                 write!(f, "port widths differ: {left} versus {right}")
             }
-            Self::SignednessMismatch => {
-                f.write_str("port signedness differs")
-            }
-            Self::LogicStateModelMismatch => {
-                f.write_str("port logic-state models differ")
-            }
-            Self::InterfaceMismatch => {
-                f.write_str("ports refer to different logical interfaces")
-            }
+            Self::SignednessMismatch => f.write_str("port signedness differs"),
+            Self::LogicStateModelMismatch => f.write_str("port logic-state models differ"),
+            Self::InterfaceMismatch => f.write_str("ports refer to different logical interfaces"),
             Self::NamedTypeMismatch { left, right } => {
                 write!(f, "named port types differ: `{left}` versus `{right}`")
             }
@@ -561,9 +546,7 @@ impl fmt::Display for HdlPortError {
                 f.write_str("an internal declaration cannot be a module port")
             }
             Self::ZeroWidth => f.write_str("HDL port type contains a zero width"),
-            Self::EmptySourceIdentity => {
-                f.write_str("HDL port source identity cannot be empty")
-            }
+            Self::EmptySourceIdentity => f.write_str("HDL port source identity cannot be empty"),
             Self::InvalidSourceRange { start, end } => {
                 write!(
                     f,
@@ -634,10 +617,7 @@ fn validate_value_type(value_type: &HdlValueType) -> Result<(), HdlPortError> {
 }
 
 /// Compare canonical semantic value types conservatively.
-fn compare_value_types(
-    left: &HdlValueType,
-    right: &HdlValueType,
-) -> PortCompatibility {
+fn compare_value_types(left: &HdlValueType, right: &HdlValueType) -> PortCompatibility {
     match (left, right) {
         (HdlValueType::Bit, HdlValueType::Bit)
         | (HdlValueType::Clock, HdlValueType::Clock)
@@ -654,17 +634,16 @@ fn compare_value_types(
             },
         ) => {
             if left_signedness != right_signedness {
-                return PortCompatibility::Incompatible(
-                    PortIncompatibility::SignednessMismatch,
-                );
+                return PortCompatibility::Incompatible(PortIncompatibility::SignednessMismatch);
             }
 
             match compare_width(left_width, right_width) {
                 WidthRelation::Equal => PortCompatibility::Compatible,
                 WidthRelation::Different(left, right) => {
-                    PortCompatibility::Incompatible(
-                        PortIncompatibility::WidthMismatch { left, right },
-                    )
+                    PortCompatibility::Incompatible(PortIncompatibility::WidthMismatch {
+                        left,
+                        right,
+                    })
                 }
                 WidthRelation::Unknown => PortCompatibility::Indeterminate(
                     PortIndeterminacy::SymbolicWidthRelationshipUnknown,
@@ -677,23 +656,17 @@ fn compare_value_types(
         }
 
         (HdlValueType::Named(left), HdlValueType::Named(right)) => {
-            PortCompatibility::Incompatible(
-                PortIncompatibility::NamedTypeMismatch {
-                    left: left.clone(),
-                    right: right.clone(),
-                },
-            )
+            PortCompatibility::Incompatible(PortIncompatibility::NamedTypeMismatch {
+                left: left.clone(),
+                right: right.clone(),
+            })
         }
 
         (HdlValueType::Named(_), _) | (_, HdlValueType::Named(_)) => {
-            PortCompatibility::Indeterminate(
-                PortIndeterminacy::NamedTypeNeedsResolution,
-            )
+            PortCompatibility::Indeterminate(PortIndeterminacy::NamedTypeNeedsResolution)
         }
 
-        _ => PortCompatibility::Incompatible(
-            PortIncompatibility::TypeCategoryMismatch,
-        ),
+        _ => PortCompatibility::Incompatible(PortIncompatibility::TypeCategoryMismatch),
     }
 }
 
@@ -710,9 +683,7 @@ fn compare_width(left: &HdlWidth, right: &HdlWidth) -> WidthRelation {
     }
 
     match (left, right) {
-        (HdlWidth::Known(left), HdlWidth::Known(right)) => {
-            WidthRelation::Different(*left, *right)
-        }
+        (HdlWidth::Known(left), HdlWidth::Known(right)) => WidthRelation::Different(*left, *right),
         _ => WidthRelation::Unknown,
     }
 }
@@ -725,11 +696,7 @@ mod tests {
         HdlId::new(value).expect("test identity should be valid")
     }
 
-    fn port(
-        name: &str,
-        direction: HdlDirection,
-        value_type: HdlValueType,
-    ) -> HdlPort {
+    fn port(name: &str, direction: HdlDirection, value_type: HdlValueType) -> HdlPort {
         HdlPort::new(
             id(&format!("port::{name}")),
             name,
@@ -741,7 +708,10 @@ mod tests {
         .expect("test port should be valid")
     }
 
-    fn vector(width: HdlWidth, signedness: super::super::super::super::frontend::semantic::domains::hdl::HdlSignedness) -> HdlValueType {
+    fn vector(
+        width: HdlWidth,
+        signedness: super::super::super::super::frontend::semantic::domains::hdl::HdlSignedness,
+    ) -> HdlValueType {
         HdlValueType::BitVector { width, signedness }
     }
 
@@ -807,8 +777,7 @@ mod tests {
                 HdlDirection::Input,
                 HdlValueType::BitVector {
                     width: HdlWidth::Known(0),
-                    signedness:
-                        crate::frontend::semantic::domains::hdl::HdlSignedness::Unsigned,
+                    signedness: crate::frontend::semantic::domains::hdl::HdlSignedness::Unsigned,
                 },
                 None,
                 None,
@@ -824,8 +793,7 @@ mod tests {
             HdlDirection::Input,
             HdlValueType::BitVector {
                 width: HdlWidth::Symbol(id("payload_width")),
-                signedness:
-                    crate::frontend::semantic::domains::hdl::HdlSignedness::Unsigned,
+                signedness: crate::frontend::semantic::domains::hdl::HdlSignedness::Unsigned,
             },
         );
 
@@ -845,12 +813,10 @@ mod tests {
 
         assert_eq!(
             input.compatibility_with(&output),
-            PortCompatibility::Incompatible(
-                PortIncompatibility::DirectionMismatch {
-                    expected: HdlDirection::Input,
-                    actual: HdlDirection::Output,
-                }
-            )
+            PortCompatibility::Incompatible(PortIncompatibility::DirectionMismatch {
+                expected: HdlDirection::Input,
+                actual: HdlDirection::Output,
+            })
         );
     }
 
@@ -871,12 +837,10 @@ mod tests {
 
         assert_eq!(
             left.compatibility_with(&right),
-            PortCompatibility::Incompatible(
-                PortIncompatibility::WidthMismatch {
-                    left: 8,
-                    right: 16,
-                }
-            )
+            PortCompatibility::Incompatible(PortIncompatibility::WidthMismatch {
+                left: 8,
+                right: 16,
+            })
         );
     }
 
@@ -909,25 +873,17 @@ mod tests {
         let left = port(
             "data",
             HdlDirection::Input,
-            vector(
-                HdlWidth::Symbol(id("left_width")),
-                HdlSignedness::Unsigned,
-            ),
+            vector(HdlWidth::Symbol(id("left_width")), HdlSignedness::Unsigned),
         );
         let right = port(
             "data",
             HdlDirection::Input,
-            vector(
-                HdlWidth::Symbol(id("right_width")),
-                HdlSignedness::Unsigned,
-            ),
+            vector(HdlWidth::Symbol(id("right_width")), HdlSignedness::Unsigned),
         );
 
         assert_eq!(
             left.compatibility_with(&right),
-            PortCompatibility::Indeterminate(
-                PortIndeterminacy::SymbolicWidthRelationshipUnknown
-            )
+            PortCompatibility::Indeterminate(PortIndeterminacy::SymbolicWidthRelationshipUnknown)
         );
     }
 
@@ -959,8 +915,8 @@ mod tests {
     fn failed_push_does_not_mutate_the_list() {
         let existing = port("data", HdlDirection::Input, HdlValueType::Bit);
         let duplicate = port("data", HdlDirection::Output, HdlValueType::Bit);
-        let mut list = HdlPortList::from_ports(vec![existing])
-            .expect("initial list should be valid");
+        let mut list =
+            HdlPortList::from_ports(vec![existing]).expect("initial list should be valid");
 
         assert!(matches!(
             list.push(duplicate),

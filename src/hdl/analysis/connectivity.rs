@@ -340,7 +340,7 @@ impl ConnectivityReport {
     /// This is not a substitute for semantic validation. It means only that
     /// this connectivity analysis completed without emitting its own issues.
     #[must_use]
-    pub fn is_clean_and_complete(&self) -> bool {
+    pub const fn is_clean_and_complete(&self) -> bool {
         self.is_complete() && self.issues.is_empty()
     }
 }
@@ -366,6 +366,10 @@ impl ConnectivityReport {
 /// explicit findings. If a budget is reached, the returned status is
 /// incomplete and no derived unused/undriven findings are generated.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_connectivity(
     program: &HdlProgram,
     config: &ConnectivityConfig,

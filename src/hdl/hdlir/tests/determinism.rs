@@ -90,6 +90,17 @@ fn fingerprint_manifest(domain: &str, fields: &BTreeMap<&str, String>) -> HdlirF
 /// The canonical serialization contract requires metadata collections to be
 /// encoded deterministically regardless of the order in which callers register
 /// equivalent schema and dialect requirements.
+/// Decode options that support every schema and dialect the fixture
+/// format requires.
+fn supporting_decode_options() -> DecodeOptions {
+    DecodeOptions::default()
+        .with_supported_schema("hardware.module", HdlirVersion::new(1, 0, 0))
+        .with_supported_schema("hardware.signal", HdlirVersion::new(1, 0, 0))
+        .with_supported_schema("hardware.memory", HdlirVersion::new(2, 1, 0))
+        .with_supported_dialect("hardware.behavioral", HdlirVersion::new(1, 0, 0))
+        .with_supported_dialect("hardware.structural", HdlirVersion::new(1, 2, 0))
+}
+
 fn artifact_format(reverse_insertion_order: bool) -> ArtifactFormat {
     let mut format = ArtifactFormat::new();
 
@@ -279,11 +290,16 @@ fn artifact_round_trip_preserves_payload_and_canonical_encoding() {
     let original = encode_artifact(&format, &payload, EncodeOptions::default())
         .expect("original artifact should encode");
 
-    let decoded = decode_artifact(&original, &DecodeOptions::default())
+    let decoded = decode_artifact(&original, &supporting_decode_options())
         .expect("encoded artifact should decode");
 
     assert_eq!(decoded.payload(), payload);
-    assert_eq!(decoded.format(), &format);
+
+    // Default encoding adds a payload digest; everything else round-trips.
+    let mut envelope = decoded.format().clone();
+    assert!(envelope.integrity().is_some());
+    envelope.set_integrity(None);
+    assert_eq!(envelope, format);
 
     let reencoded = encode_artifact(
         decoded.format(),

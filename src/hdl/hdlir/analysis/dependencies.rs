@@ -316,6 +316,7 @@ impl DependencyEdge {
 ///
 /// Use empty slices for genuinely empty categories. The value table is
 /// borrowed separately because it is the canonical graph-level value table.
+#[derive(Clone, Copy)]
 pub struct DependencyAnalysisInput<'a> {
     /// Logical modules included in the analysis.
     pub modules: &'a [HdlirModule],
@@ -429,6 +430,7 @@ impl DependencyAnalysis {
     }
 
     /// Return all observed nodes in deterministic identity order.
+    #[must_use]
     pub fn nodes(&self) -> impl ExactSizeIterator<Item = &DependencyNode> {
         self.nodes.iter()
     }
@@ -437,6 +439,7 @@ impl DependencyAnalysis {
     ///
     /// Operand positions and edge kinds are part of edge ordering, so
     /// distinct uses of the same value are not collapsed.
+    #[must_use]
     pub fn edges(&self) -> &[DependencyEdge] {
         &self.edges
     }
@@ -471,7 +474,7 @@ impl DependencyAnalysis {
 
     /// Return the number of direct edges.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
@@ -515,12 +518,15 @@ impl<'a> DependencyBuilder<'a> {
     }
 
     fn charge_work(&mut self, amount: u64) -> HdlirResult<()> {
-        let observed = self.graph.stats.work_units.checked_add(amount).ok_or(
-            HdlirError::ArithmeticOverflow {
+        let observed = self
+            .graph
+            .stats
+            .work_units
+            .checked_add(amount)
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency analysis work accounting",
                 context: Some("cumulative work units".to_owned()),
-            },
-        )?;
+            })?;
 
         let budget = BudgetKind::VerificationWork;
         if !self.config.budget(&budget).permits(observed) {
@@ -537,12 +543,15 @@ impl<'a> DependencyBuilder<'a> {
     }
 
     fn charge_entity(&mut self) -> HdlirResult<()> {
-        let observed = self.graph.stats.entities_observed.checked_add(1).ok_or(
-            HdlirError::ArithmeticOverflow {
+        let observed = self
+            .graph
+            .stats
+            .entities_observed
+            .checked_add(1)
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency entity accounting",
                 context: Some("entity count".to_owned()),
-            },
-        )?;
+            })?;
 
         let budget = BudgetKind::IrEntities;
         if !self.config.budget(&budget).permits(observed) {
@@ -583,12 +592,15 @@ impl<'a> DependencyBuilder<'a> {
             position,
         });
 
-        self.graph.stats.edges_observed = self.graph.stats.edges_observed.checked_add(1).ok_or(
-            HdlirError::ArithmeticOverflow {
+        self.graph.stats.edges_observed = self
+            .graph
+            .stats
+            .edges_observed
+            .checked_add(1)
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency edge accounting",
                 context: Some("edge count".to_owned()),
-            },
-        )?;
+            })?;
 
         Ok(())
     }
@@ -800,10 +812,6 @@ impl<'a> DependencyBuilder<'a> {
                 ValueDefinition::External { .. } | ValueDefinition::Extension { .. } => {
                     // External and extension-defined origins remain opaque.
                     // Their meaning must be supplied by their owning contract.
-                }
-                _ => {
-                    // ValueDefinition is non-exhaustive. Future variants
-                    // must not be silently assigned guessed semantics.
                 }
             }
         }
@@ -1061,10 +1069,6 @@ impl<'a> DependencyBuilder<'a> {
                 // Type references and opaque payloads are not interpreted
                 // as value dependencies. Their schemas own their semantics.
             }
-            _ => {
-                // Keep future extension variants uninterpreted unless their
-                // contracts explicitly define dependency extraction.
-            }
         }
 
         Ok(())
@@ -1091,7 +1095,7 @@ impl<'a> DependencyBuilder<'a> {
     }
 }
 
-fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
+const fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
     match endpoint {
         HdlirEndpoint::Signal(id) => DependencyNode::Signal(id),
         HdlirEndpoint::Value(id) => DependencyNode::Value(id),
@@ -1106,7 +1110,7 @@ fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
     }
 }
 
-fn memory_endpoint_node(endpoint: HdlirMemoryEndpoint) -> DependencyNode {
+const fn memory_endpoint_node(endpoint: HdlirMemoryEndpoint) -> DependencyNode {
     match endpoint {
         HdlirMemoryEndpoint::Signal(id) => DependencyNode::Signal(id),
         HdlirMemoryEndpoint::Value(id) => DependencyNode::Value(id),

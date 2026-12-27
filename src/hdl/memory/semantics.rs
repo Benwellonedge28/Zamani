@@ -124,12 +124,10 @@ impl From<&MemoryInitialization> for InitializationContract {
         match initialization {
             MemoryInitialization::Unspecified => Self::Unspecified,
             MemoryInitialization::Constant { source }
-            | MemoryInitialization::Expression { source } => Self::RequiresEvaluation {
-                source: source.clone(),
-            },
-            MemoryInitialization::External { source } => Self::External {
-                source: source.clone(),
-            },
+            | MemoryInitialization::Expression { source } => {
+                Self::RequiresEvaluation { source: *source }
+            }
+            MemoryInitialization::External { source } => Self::External { source: *source },
         }
     }
 }
@@ -531,14 +529,18 @@ impl MemorySemantics {
                         port: right.port().clone(),
                     })?;
 
-                if left_rank < right_rank {
-                    Ok(CollisionEffect::WriteWinner(left.port().clone()))
-                } else if right_rank < left_rank {
-                    Ok(CollisionEffect::WriteWinner(right.port().clone()))
-                } else {
-                    // Duplicate entries are rejected at construction, so
-                    // equal ranks for different ports cannot occur.
-                    Ok(CollisionEffect::Unspecified)
+                match left_rank.cmp(&right_rank) {
+                    core::cmp::Ordering::Less => {
+                        Ok(CollisionEffect::WriteWinner(left.port().clone()))
+                    }
+                    core::cmp::Ordering::Greater => {
+                        Ok(CollisionEffect::WriteWinner(right.port().clone()))
+                    }
+                    core::cmp::Ordering::Equal => {
+                        // Duplicate entries are rejected at construction, so
+                        // equal ranks for different ports cannot occur.
+                        Ok(CollisionEffect::Unspecified)
+                    }
                 }
             }
         }
