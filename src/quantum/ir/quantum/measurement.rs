@@ -152,10 +152,10 @@
 
 use std::fmt;
 
-use super::classical::ClassicalBitId;
-use super::errors::{measurement_error, IrError, IrErrorCode, IrResult};
-use super::limits::{LimitsError, QuantumIrLimits};
 use super::qubit::QubitId;
+pub use crate::quantum::ir::classical::ClassicalBitId;
+use crate::quantum::ir::errors::{measurement_error, IrError, IrErrorCode, IrResult};
+use crate::quantum::ir::limits::{LimitsError, QuantumIrLimits};
 
 // =============================================================================
 // Result aliases
@@ -201,7 +201,11 @@ impl MeasurementClassicalNamespace {
     }
 
     /// Validates a classical destination.
-    pub fn validate(self, bit: ClassicalBitId) -> MeasurementResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when validation finds a violated invariant.
+    pub const fn validate(self, bit: ClassicalBitId) -> MeasurementResult<()> {
         if bit.index() >= self.bits {
             return Err(MeasurementError::ClassicalBitOutOfRange {
                 bit,
@@ -248,9 +252,10 @@ impl fmt::Display for PauliAxis {
 ///
 /// `Custom` is a semantic observable identifier. It is not a hardware
 /// channel, device name, or calibration identifier.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum MeasurementBasis {
     /// Computational/Z basis.
+    #[default]
     Z,
 
     /// X basis.
@@ -266,12 +271,6 @@ pub enum MeasurementBasis {
     Custom(String),
 }
 
-impl Default for MeasurementBasis {
-    fn default() -> Self {
-        Self::Z
-    }
-}
-
 impl MeasurementBasis {
     /// Returns whether the basis is one of the standard Pauli bases.
     #[must_use]
@@ -281,19 +280,20 @@ impl MeasurementBasis {
 
     /// Returns a stable semantic name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
-            Self::Z => "Z",
-            Self::X => "X",
-            Self::Y => "Y",
-            Self::Pauli(PauliAxis::X) => "X",
-            Self::Pauli(PauliAxis::Y) => "Y",
-            Self::Pauli(PauliAxis::Z) => "Z",
+            Self::X | Self::Pauli(PauliAxis::X) => "X",
+            Self::Y | Self::Pauli(PauliAxis::Y) => "Y",
+            Self::Z | Self::Pauli(PauliAxis::Z) => "Z",
             Self::Custom(name) => name.as_str(),
         }
     }
 
     /// Validates the basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when validation finds a violated invariant.
     pub fn validate(&self) -> MeasurementResult<()> {
         if let Self::Custom(name) = self {
             if name.trim().is_empty() {
@@ -338,6 +338,10 @@ impl Default for MeasurementObservable {
 
 impl MeasurementObservable {
     /// Validates the observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when validation finds a violated invariant.
     pub fn validate(&self) -> MeasurementResult<()> {
         match self {
             Self::Basis(basis) => basis.validate(),
@@ -361,11 +365,9 @@ impl MeasurementObservable {
         match self {
             Self::Basis(_) | Self::Generalized(_) => Vec::new(),
 
-            Self::PauliProduct(product) => product
-                .factors()
-                .iter()
-                .map(|factor| factor.qubit())
-                .collect(),
+            Self::PauliProduct(product) => {
+                product.factors().iter().map(PauliFactor::qubit).collect()
+            }
         }
     }
 
@@ -427,13 +429,17 @@ impl PauliProduct {
     ///
     /// An empty product is invalid and will be rejected by `validate`.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             factors: Vec::new(),
         }
     }
 
     /// Constructs and validates a Pauli product.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn from_factors(factors: Vec<PauliFactor>) -> MeasurementResult<Self> {
         let product = Self { factors };
         product.validate()?;
@@ -442,13 +448,13 @@ impl PauliProduct {
 
     /// Returns the number of factors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.factors.len()
     }
 
     /// Returns whether the product is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.factors.is_empty()
     }
 
@@ -461,6 +467,10 @@ impl PauliProduct {
     /// Adds a factor without reordering existing factors.
     ///
     /// A qubit may occur at most once in a single Pauli product.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, factor: PauliFactor) -> MeasurementResult<()> {
         if self
             .factors
@@ -477,6 +487,10 @@ impl PauliProduct {
     }
 
     /// Validates structural correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when validation finds a violated invariant.
     pub fn validate(&self) -> MeasurementResult<()> {
         if self.factors.is_empty() {
             return Err(MeasurementError::EmptyPauliProduct);
@@ -497,6 +511,10 @@ impl PauliProduct {
     }
 
     /// Validates all logical qubit identifiers against a namespace size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn validate_qubits(&self, num_qubits: usize) -> MeasurementResult<()> {
         self.validate()?;
 
@@ -527,9 +545,10 @@ impl Default for PauliProduct {
 ///
 /// The kind describes the physical/semantic character of the measurement,
 /// while `MeasurementObservable` describes what is being measured.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum MeasurementKind {
     /// Projective measurement.
+    #[default]
     Projective,
 
     /// Generalized/POVM measurement.
@@ -540,12 +559,6 @@ pub enum MeasurementKind {
 
     /// Continuous measurement.
     Continuous,
-}
-
-impl Default for MeasurementKind {
-    fn default() -> Self {
-        Self::Projective
-    }
 }
 
 impl MeasurementKind {
@@ -579,9 +592,10 @@ impl MeasurementKind {
 // =============================================================================
 
 /// Semantic post-measurement availability contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum MeasurementMode {
     /// The logical qubit remains part of the semantic program.
+    #[default]
     NonDestructive,
 
     /// The semantic operation consumes/destroys the measured state.
@@ -589,12 +603,6 @@ pub enum MeasurementMode {
     /// Whether a physical device actually destroys a carrier is a backend
     /// concern.
     Destructive,
-}
-
-impl Default for MeasurementMode {
-    fn default() -> Self {
-        Self::NonDestructive
-    }
 }
 
 impl MeasurementMode {
@@ -619,9 +627,10 @@ impl MeasurementMode {
 ///
 /// This does not identify a hardware buffer. It tells downstream lowering
 /// what kind of classical information the measurement produces.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum MeasurementResultType {
     /// Binary measurement result.
+    #[default]
     Bit,
 
     /// Finite discrete outcome represented by a logical integer value.
@@ -635,12 +644,6 @@ pub enum MeasurementResultType {
 
     /// Backend-defined opaque measurement result.
     Opaque,
-}
-
-impl Default for MeasurementResultType {
-    fn default() -> Self {
-        Self::Bit
-    }
 }
 
 impl MeasurementResultType {
@@ -849,6 +852,11 @@ fn limit_error(error: LimitsError) -> IrError {
             "schedule-time arithmetic overflow while validating measurement",
         ),
 
+        LimitsError::TimeArithmeticMultiplicationOverflow => measurement_error(
+            IrErrorCode::ResourceOverflow,
+            "schedule-time multiplication overflow while validating measurement",
+        ),
+
         LimitsError::ScheduleTimeExceeded { requested, maximum } => measurement_error(
             IrErrorCode::LimitExceeded,
             format!(
@@ -902,7 +910,7 @@ impl Measurement {
 
     /// Creates a projective measurement in a selected basis.
     #[must_use]
-    pub fn in_basis(
+    pub const fn in_basis(
         qubit: QubitId,
         classical_bit: ClassicalBitId,
         basis: MeasurementBasis,
@@ -919,6 +927,10 @@ impl Measurement {
     }
 
     /// Creates a generalized semantic measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when the input violates this function's preconditions.
     pub fn generalized<S: Into<String>>(
         qubit: QubitId,
         classical_bit: ClassicalBitId,
@@ -943,7 +955,11 @@ impl Measurement {
 
     /// Creates a weak measurement.
     #[must_use]
-    pub fn weak(qubit: QubitId, classical_bit: ClassicalBitId, basis: MeasurementBasis) -> Self {
+    pub const fn weak(
+        qubit: QubitId,
+        classical_bit: ClassicalBitId,
+        basis: MeasurementBasis,
+    ) -> Self {
         Self {
             qubit,
             classical_bit,
@@ -957,7 +973,7 @@ impl Measurement {
 
     /// Creates a continuous measurement.
     #[must_use]
-    pub fn continuous(
+    pub const fn continuous(
         qubit: QubitId,
         classical_bit: ClassicalBitId,
         basis: MeasurementBasis,
@@ -974,6 +990,10 @@ impl Measurement {
     }
 
     /// Creates a joint Pauli-product measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn pauli_product(
         product: PauliProduct,
         classical_bit: ClassicalBitId,
@@ -983,7 +1003,7 @@ impl Measurement {
         let first_qubit = product
             .factors()
             .first()
-            .map(|factor| factor.qubit())
+            .map(PauliFactor::qubit)
             .ok_or(MeasurementError::EmptyPauliProduct)?;
 
         Ok(Self {
@@ -1011,7 +1031,7 @@ impl Measurement {
 
     /// Returns the semantic observable.
     #[must_use]
-    pub fn observable(&self) -> &MeasurementObservable {
+    pub const fn observable(&self) -> &MeasurementObservable {
         &self.observable
     }
 
@@ -1019,7 +1039,7 @@ impl Measurement {
     ///
     /// Returns `None` for generalized and Pauli-product observables.
     #[must_use]
-    pub fn basis(&self) -> Option<&MeasurementBasis> {
+    pub const fn basis(&self) -> Option<&MeasurementBasis> {
         match &self.observable {
             MeasurementObservable::Basis(basis) => Some(basis),
 
@@ -1083,7 +1103,7 @@ impl Measurement {
 
     /// Returns whether this is a joint Pauli-product measurement.
     #[must_use]
-    pub fn is_pauli_product(&self) -> bool {
+    pub const fn is_pauli_product(&self) -> bool {
         self.observable.is_pauli_product()
     }
 
@@ -1099,17 +1119,15 @@ impl Measurement {
                 vec![self.qubit]
             }
 
-            MeasurementObservable::PauliProduct(product) => product
-                .factors()
-                .iter()
-                .map(|factor| factor.qubit())
-                .collect(),
+            MeasurementObservable::PauliProduct(product) => {
+                product.factors().iter().map(PauliFactor::qubit).collect()
+            }
         }
     }
 
     /// Returns the number of logical quantum operands.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         match &self.observable {
             MeasurementObservable::Basis(_) | MeasurementObservable::Generalized(_) => 1,
 
@@ -1118,6 +1136,10 @@ impl Measurement {
     }
 
     /// Changes the basis for a basis measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn set_basis(&mut self, basis: MeasurementBasis) -> MeasurementResult<()> {
         basis.validate()?;
 
@@ -1127,6 +1149,10 @@ impl Measurement {
     }
 
     /// Replaces the complete semantic observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` or `first` fails.
     pub fn set_observable(&mut self, observable: MeasurementObservable) -> MeasurementResult<()> {
         observable.validate()?;
 
@@ -1149,6 +1175,10 @@ impl Measurement {
     }
 
     /// Changes the measurement kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when the new value is rejected.
     pub fn set_kind(&mut self, kind: MeasurementKind) -> MeasurementResult<()> {
         match kind {
             MeasurementKind::Projective => {}
@@ -1190,6 +1220,10 @@ impl Measurement {
     ///
     /// The method validates combinations that are intrinsically invalid at
     /// this layer without imposing hardware-specific restrictions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when the new value is rejected.
     pub fn set_result_type(&mut self, result_type: MeasurementResultType) -> MeasurementResult<()> {
         if self.kind == MeasurementKind::Continuous && result_type == MeasurementResultType::Bit {
             return Err(MeasurementError::InvalidResultType {
@@ -1243,6 +1277,10 @@ impl Measurement {
     /// Namespace validation is separate because a `QubitId` and
     /// `ClassicalBitId` are meaningful independently of any particular
     /// program declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn validate_semantics(&self) -> MeasurementResult<()> {
         if self.qubits().is_empty() {
             return Err(MeasurementError::InvalidMeasurement {
@@ -1302,6 +1340,10 @@ impl Measurement {
     }
 
     /// Validates logical namespaces.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate_semantics` fails.
     pub fn validate(&self, num_qubits: usize, num_classical_bits: usize) -> MeasurementResult<()> {
         self.validate_semantics()?;
 
@@ -1322,6 +1364,14 @@ impl Measurement {
     }
 
     /// Validates semantic correctness and explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate`, `check_measurements` or `check_operands` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "IrError is the IR-wide error type; boxing it here would make this one API differ from the rest"
+    )]
     pub fn validate_with_limits(
         &self,
         num_qubits: usize,
@@ -1362,13 +1412,17 @@ pub struct MeasurementGroup {
 impl MeasurementGroup {
     /// Creates an empty measurement group.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             measurements: Vec::new(),
         }
     }
 
     /// Creates and validates a group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `push` fails.
     pub fn from_measurements(measurements: Vec<Measurement>) -> MeasurementResult<Self> {
         let mut group = Self::new();
 
@@ -1380,6 +1434,14 @@ impl MeasurementGroup {
     }
 
     /// Creates a group under an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `check_measurements` or `push_with_limits` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "IrError is the IR-wide error type; boxing it here would make this one API differ from the rest"
+    )]
     pub fn from_measurements_with_limits(
         measurements: Vec<Measurement>,
         limits: &QuantumIrLimits,
@@ -1399,13 +1461,13 @@ impl MeasurementGroup {
 
     /// Returns the number of measurements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.measurements.len()
     }
 
     /// Returns whether the group is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.measurements.is_empty()
     }
 
@@ -1422,6 +1484,10 @@ impl MeasurementGroup {
     }
 
     /// Inserts a measurement atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `ensure_unique` fails.
     pub fn push(&mut self, measurement: Measurement) -> MeasurementResult<()> {
         self.ensure_unique(&measurement)?;
         self.measurements.push(measurement);
@@ -1432,6 +1498,14 @@ impl MeasurementGroup {
     ///
     /// Namespace validation remains the caller's responsibility because this
     /// group does not own the enclosing program's qubit/classical declarations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate_semantics`, `ensure_unique`, `check_measurements` or `check_operands` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "IrError is the IR-wide error type; boxing it here would make this one API differ from the rest"
+    )]
     pub fn push_with_limits(
         &mut self,
         measurement: Measurement,
@@ -1472,6 +1546,10 @@ impl MeasurementGroup {
     }
 
     /// Validates the complete group against program namespaces.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementError`] when `validate` fails.
     pub fn validate(&self, num_qubits: usize, num_classical_bits: usize) -> MeasurementResult<()> {
         for (index, measurement) in self.measurements.iter().enumerate() {
             measurement.validate(num_qubits, num_classical_bits)?;
@@ -1486,7 +1564,7 @@ impl MeasurementGroup {
                         .qubits()
                         .into_iter()
                         .find(|qubit| previous.qubits().contains(qubit))
-                        .unwrap_or(measurement.qubit());
+                        .unwrap_or_else(|| measurement.qubit());
 
                     return Err(MeasurementError::DuplicateQubit { qubit });
                 }
@@ -1503,6 +1581,14 @@ impl MeasurementGroup {
     }
 
     /// Validates the complete group against namespaces and limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrError`] when `validate`, `check_measurements` or `validate_with_limits` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "IrError is the IR-wide error type; boxing it here would make this one API differ from the rest"
+    )]
     pub fn validate_with_limits(
         &self,
         num_qubits: usize,
@@ -1534,7 +1620,7 @@ impl MeasurementGroup {
                     .iter()
                     .copied()
                     .find(|qubit| existing.qubits().contains(qubit))
-                    .unwrap_or(measurement.qubit());
+                    .unwrap_or_else(|| measurement.qubit());
 
                 return Err(MeasurementError::DuplicateQubit { qubit });
             }
@@ -1568,25 +1654,25 @@ pub const fn measure(qubit: QubitId, classical_bit: ClassicalBitId) -> Measureme
 
 /// Creates an X-basis measurement.
 #[must_use]
-pub fn measure_x(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
+pub const fn measure_x(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
     Measurement::in_basis(qubit, classical_bit, MeasurementBasis::X)
 }
 
 /// Creates a Y-basis measurement.
 #[must_use]
-pub fn measure_y(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
+pub const fn measure_y(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
     Measurement::in_basis(qubit, classical_bit, MeasurementBasis::Y)
 }
 
 /// Creates a destructive Z-basis measurement.
 #[must_use]
-pub fn measure_destructive(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
+pub const fn measure_destructive(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
     Measurement::new(qubit, classical_bit).destructive()
 }
 
 /// Creates a measurement followed by explicit reset intent.
 #[must_use]
-pub fn measure_and_reset(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
+pub const fn measure_and_reset(qubit: QubitId, classical_bit: ClassicalBitId) -> Measurement {
     Measurement::new(qubit, classical_bit).followed_by_reset()
 }
 
@@ -1892,7 +1978,10 @@ mod tests {
     fn canonical_error_conversion_is_measurement_domain() {
         let error = IrError::from(MeasurementError::EmptyPauliProduct);
 
-        assert_eq!(error.kind(), super::super::errors::IrErrorKind::Measurement);
+        assert_eq!(
+            error.kind(),
+            crate::quantum::ir::errors::IrErrorKind::Measurement
+        );
 
         assert_eq!(error.code(), IrErrorCode::InvalidMeasurement);
     }

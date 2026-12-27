@@ -878,7 +878,7 @@ impl ResourceConstraint {
 
     /// Associates this constraint with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ConstraintScope::LogicalQubit(qubit);
         self
     }

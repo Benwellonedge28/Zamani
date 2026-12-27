@@ -257,7 +257,6 @@
 
 #[cfg(feature = "full")]
 pub mod canonical;
-#[cfg(feature = "full")]
 pub mod compatibility;
 #[cfg(feature = "full")]
 pub mod decoder;

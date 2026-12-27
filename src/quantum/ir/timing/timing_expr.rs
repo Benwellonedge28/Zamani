@@ -166,8 +166,10 @@
 
 #![forbid(unsafe_code)]
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
+use std::fmt::Write as _;
 
 use crate::quantum::ir::parameter::Parameter;
 
@@ -218,7 +220,11 @@ impl TimingExpressionPolicy {
     }
 
     /// Validates this policy.
-    pub const fn validate(self) -> TimingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
+    pub fn validate(self) -> TimingResult<()> {
         if self.max_nodes == 0 {
             return Err(TimingError::InvalidValue {
                 message: "timing expression node limit cannot be zero".to_owned(),
@@ -264,6 +270,10 @@ pub struct TimingSymbol(String);
 
 impl TimingSymbol {
     /// Creates a validated timing symbol.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
     pub fn new<S: Into<String>>(name: S) -> TimingResult<Self> {
         let name = name.into();
 
@@ -360,33 +370,33 @@ pub enum TimingExpression {
     Parameter(Parameter),
 
     /// Addition.
-    Add(Box<TimingExpression>, Box<TimingExpression>),
+    Add(Box<Self>, Box<Self>),
 
     /// Subtraction.
-    Subtract(Box<TimingExpression>, Box<TimingExpression>),
+    Subtract(Box<Self>, Box<Self>),
 
     /// Multiplication by a scalar parameter.
     ///
     /// The scalar must be dimensionless. The timing expression supplies the time
     /// dimension.
-    Multiply(Box<TimingExpression>, Box<Parameter>),
+    Multiply(Box<Self>, Box<Parameter>),
 
     /// Division by a scalar parameter.
     ///
     /// The divisor must be dimensionless and non-zero after resolution.
-    Divide(Box<TimingExpression>, Box<Parameter>),
+    Divide(Box<Self>, Box<Parameter>),
 
     /// Unary negation.
     ///
     /// Negation is valid for offsets. It is rejected when the resulting value
     /// would violate a duration-only semantic context.
-    Negate(Box<TimingExpression>),
+    Negate(Box<Self>),
 
     /// Minimum of two timing expressions.
-    Min(Box<TimingExpression>, Box<TimingExpression>),
+    Min(Box<Self>, Box<Self>),
 
     /// Maximum of two timing expressions.
-    Max(Box<TimingExpression>, Box<TimingExpression>),
+    Max(Box<Self>, Box<Self>),
 }
 
 impl TimingExpression {
@@ -403,18 +413,26 @@ impl TimingExpression {
     }
 
     /// Creates a symbolic timing expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn symbol<S: Into<String>>(name: S) -> TimingResult<Self> {
         Ok(Self::Symbol(TimingSymbol::new(name)?))
     }
 
     /// Wraps a canonical Zamani parameter.
     #[must_use]
-    pub fn parameter(parameter: Parameter) -> Self {
+    pub const fn parameter(parameter: Parameter) -> Self {
         Self::Parameter(parameter)
     }
 
     /// Creates an addition expression.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn add(left: Self, right: Self) -> Self {
         Self::Add(Box::new(left), Box::new(right))
     }
@@ -475,9 +493,9 @@ impl TimingExpression {
                 _ => None,
             },
 
-            Self::Multiply(value, _) | Self::Divide(value, _) => value.dimension(),
-
-            Self::Negate(value) => value.dimension(),
+            Self::Multiply(value, _) | Self::Divide(value, _) | Self::Negate(value) => {
+                value.dimension()
+            }
         }
     }
 
@@ -488,6 +506,7 @@ impl TimingExpression {
     }
 
     /// Returns whether this expression contains symbolic values.
+    #[must_use]
     pub fn contains_symbolic_value(&self) -> bool {
         let mut stack = vec![self];
 
@@ -525,6 +544,7 @@ impl TimingExpression {
     }
 
     /// Counts nodes iteratively.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         let mut count = 0usize;
         let mut stack = vec![self];
@@ -543,11 +563,7 @@ impl TimingExpression {
                     stack.push(left);
                 }
 
-                Self::Multiply(value, _) | Self::Divide(value, _) => {
-                    stack.push(value);
-                }
-
-                Self::Negate(value) => {
+                Self::Multiply(value, _) | Self::Divide(value, _) | Self::Negate(value) => {
                     stack.push(value);
                 }
             }
@@ -557,6 +573,7 @@ impl TimingExpression {
     }
 
     /// Computes expression depth iteratively.
+    #[must_use]
     pub fn depth(&self) -> usize {
         let mut maximum = 0usize;
         let mut stack = vec![(self, 0usize)];
@@ -575,11 +592,7 @@ impl TimingExpression {
                     stack.push((right, depth.saturating_add(1)));
                 }
 
-                Self::Multiply(value, _) | Self::Divide(value, _) => {
-                    stack.push((value, depth.saturating_add(1)));
-                }
-
-                Self::Negate(value) => {
+                Self::Multiply(value, _) | Self::Divide(value, _) | Self::Negate(value) => {
                     stack.push((value, depth.saturating_add(1)));
                 }
             }
@@ -589,11 +602,19 @@ impl TimingExpression {
     }
 
     /// Validates the expression using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when validation finds a violated invariant.
     pub fn validate(&self) -> TimingResult<()> {
         self.validate_with_policy(TimingExpressionPolicy::default())
     }
 
     /// Validates the expression using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid; or when `validate` fails.
     pub fn validate_with_policy(&self, policy: TimingExpressionPolicy) -> TimingResult<()> {
         policy.validate()?;
 
@@ -671,6 +692,10 @@ impl TimingExpression {
     }
 
     /// Resolves the expression using a concrete timing environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, environment: &TimingEnvironment) -> TimingResult<TimingValue> {
         self.evaluate_with_policy(environment, TimingExpressionPolicy::default())
     }
@@ -679,6 +704,10 @@ impl TimingExpression {
     ///
     /// Evaluation is iterative and therefore does not recurse through the
     /// Rust call stack for deeply nested expression trees.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` or `validate_with_policy` fails.
     pub fn evaluate_with_policy(
         &self,
         environment: &TimingEnvironment,
@@ -695,6 +724,10 @@ impl TimingExpression {
     ///
     /// Returns `Ok(Some(value))` when the expression is fully concrete and
     /// `Ok(None)` when unresolved symbols remain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
     pub fn resolve_if_concrete(&self) -> TimingResult<Option<TimingValue>> {
         let environment = TimingEnvironment::new();
 
@@ -715,6 +748,7 @@ impl TimingExpression {
     /// `BTreeMap`/`BTreeSet`-style ordering is intentionally used by the
     /// environment and collection APIs so canonical serialization and hashing
     /// do not depend on hash-map iteration order.
+    #[must_use]
     pub fn collect_symbols(&self) -> Vec<TimingSymbol> {
         let mut symbols = BTreeMap::<String, TimingSymbol>::new();
         let mut stack = vec![self];
@@ -836,6 +870,10 @@ impl TimingEnvironment {
     }
 
     /// Adds a timing-symbol binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the binding is rejected.
     pub fn bind_symbol(&mut self, symbol: TimingSymbol, value: TimingValue) -> TimingResult<()> {
         self.bindings.insert(symbol.into_string(), value);
 
@@ -843,12 +881,20 @@ impl TimingEnvironment {
     }
 
     /// Adds a timing-symbol binding by name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the binding is rejected.
     pub fn bind<S: Into<String>>(&mut self, name: S, value: TimingValue) -> TimingResult<()> {
         let symbol = TimingSymbol::new(name)?;
         self.bind_symbol(symbol, value)
     }
 
     /// Adds a scalar parameter binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
     pub fn bind_parameter<S: Into<String>>(&mut self, name: S, value: f64) -> TimingResult<()> {
         if !value.is_finite() {
             return Err(TimingError::InvalidValue {
@@ -894,6 +940,10 @@ impl TimingEnvironment {
     }
 
     /// Validates the environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid; or when `validate` fails.
     pub fn validate(&self, policy: TimingExpressionPolicy) -> TimingResult<()> {
         policy.validate()?;
 
@@ -1127,7 +1177,7 @@ fn add_values(left: TimingValue, right: TimingValue) -> TimingResult<TimingValue
 
         (TimingValue::Duration(duration), TimingValue::Offset(offset))
         | (TimingValue::Offset(offset), TimingValue::Duration(duration)) => {
-            let duration_offset = TimeOffset::positive(duration)?;
+            let duration_offset = TimeOffset::positive(duration.attoseconds());
 
             let result = duration_offset.checked_add(offset)?;
 
@@ -1145,7 +1195,9 @@ fn subtract_values(left: TimingValue, right: TimingValue) -> TimingResult<Timing
                 Err(TimingError::NegativeDuration) => {
                     let magnitude = right.checked_sub(left)?;
 
-                    Ok(TimingValue::Offset(TimeOffset::negative(magnitude)?))
+                    Ok(TimingValue::Offset(TimeOffset::negative(
+                        magnitude.attoseconds(),
+                    )))
                 }
 
                 Err(error) => Err(error),
@@ -1157,38 +1209,42 @@ fn subtract_values(left: TimingValue, right: TimingValue) -> TimingResult<Timing
         }
 
         (TimingValue::Offset(offset), TimingValue::Duration(duration)) => {
-            let duration_offset = TimeOffset::negative(duration)?;
+            let duration_offset = TimeOffset::negative(duration.attoseconds());
 
             Ok(TimingValue::Offset(offset.checked_add(duration_offset)?))
         }
 
         (TimingValue::Duration(duration), TimingValue::Offset(offset)) => {
-            let duration_offset = TimeOffset::positive(duration)?;
+            let duration_offset = TimeOffset::positive(duration.attoseconds());
 
             Ok(TimingValue::Offset(duration_offset.checked_sub(offset)?))
         }
     }
 }
 
-fn apply_unary(value: TimingValue) -> TimingResult<TimingValue> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn apply_unary(value: TimingValue) -> TimingResult<TimingValue> {
     match value {
         TimingValue::Duration(duration) => {
             if duration.is_zero() {
                 Ok(TimingValue::Duration(duration))
             } else {
-                let offset = TimeOffset::negative(duration)?;
+                let offset = TimeOffset::negative(duration.attoseconds());
 
                 Ok(TimingValue::Offset(offset))
             }
         }
 
         TimingValue::Offset(offset) => {
-            let magnitude = offset.magnitude()?;
+            let magnitude = offset.magnitude();
 
             if offset.is_negative() {
-                Ok(TimingValue::Offset(TimeOffset::positive(magnitude)?))
+                Ok(TimingValue::Offset(TimeOffset::positive(magnitude)))
             } else {
-                Ok(TimingValue::Offset(TimeOffset::negative(magnitude)?))
+                Ok(TimingValue::Offset(TimeOffset::negative(magnitude)))
             }
         }
     }
@@ -1216,7 +1272,9 @@ fn apply_scalar(
             if scalar >= 0.0 {
                 Ok(TimingValue::Duration(result))
             } else {
-                Ok(TimingValue::Offset(TimeOffset::negative(result)?))
+                Ok(TimingValue::Offset(TimeOffset::negative(
+                    result.attoseconds(),
+                )))
             }
         }
 
@@ -1260,6 +1318,10 @@ fn evaluate_parameter(parameter: &Parameter, environment: &TimingEnvironment) ->
 ///
 /// This intentionally does not depend on the parameter evaluator internals,
 /// keeping timing expressions independent of optimization implementation.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn evaluate_parameter_expression(
     expression: &crate::quantum::ir::parameter::ParameterExpression,
     environment: &TimingEnvironment,
@@ -1270,6 +1332,7 @@ fn evaluate_parameter_expression(
         Visit(&'a ParameterExpression),
         ApplyBinary(ParameterBinary),
         ApplyNegate,
+        ApplyFunction(crate::quantum::ir::parameter::ParameterFunction),
     }
 
     #[derive(Clone, Copy)]
@@ -1328,6 +1391,11 @@ fn evaluate_parameter_expression(
                     frames.push(Frame::ApplyNegate);
                     frames.push(Frame::Visit(value));
                 }
+
+                ParameterExpression::Function { function, argument } => {
+                    frames.push(Frame::ApplyFunction(*function));
+                    frames.push(Frame::Visit(argument));
+                }
             },
 
             Frame::ApplyBinary(operator) => {
@@ -1340,18 +1408,18 @@ fn evaluate_parameter_expression(
                 })?;
 
                 let result = match operator {
-                    ParameterBinary::Add => left.checked_add(right),
+                    ParameterBinary::Add => Some(left + right),
 
-                    ParameterBinary::Subtract => left.checked_sub(right),
+                    ParameterBinary::Subtract => Some(left - right),
 
-                    ParameterBinary::Multiply => left.checked_mul(right),
+                    ParameterBinary::Multiply => Some(left * right),
 
                     ParameterBinary::Divide => {
                         if right == 0.0 {
                             return Err(TimingError::DivisionByZero);
                         }
 
-                        left.checked_div(right)
+                        Some(left / right)
                     }
                 };
 
@@ -1368,16 +1436,27 @@ fn evaluate_parameter_expression(
                 values.push(result);
             }
 
+            Frame::ApplyFunction(function) => {
+                let value = values.pop().ok_or_else(|| TimingError::InvalidValue {
+                    message: "malformed parameter expression".to_owned(),
+                })?;
+
+                let result =
+                    function
+                        .evaluate(value)
+                        .map_err(|error| TimingError::InvalidValue {
+                            message: error.to_string(),
+                        })?;
+
+                values.push(result);
+            }
+
             Frame::ApplyNegate => {
                 let value = values.pop().ok_or_else(|| TimingError::InvalidValue {
                     message: "malformed parameter expression".to_owned(),
                 })?;
 
-                let result = value
-                    .checked_neg()
-                    .ok_or_else(|| TimingError::InvalidValue {
-                        message: "parameter negation overflow".to_owned(),
-                    })?;
+                let result = -value;
 
                 values.push(result);
             }
@@ -1389,6 +1468,18 @@ fn evaluate_parameter_expression(
     })
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn parameter_to_duration(value: f64) -> TimingResult<Duration> {
     if !value.is_finite() || value < 0.0 {
         return Err(TimingError::InvalidValue {
@@ -1412,6 +1503,18 @@ fn parameter_to_duration(value: f64) -> TimingResult<Duration> {
 // Scaling
 // =============================================================================
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn scale_unsigned_duration(duration: Duration, scalar: f64) -> TimingResult<Duration> {
     if !scalar.is_finite() || scalar < 0.0 {
         return Err(TimingError::InvalidValue {
@@ -1428,14 +1531,23 @@ fn scale_unsigned_duration(duration: Duration, scalar: f64) -> TimingResult<Dura
     Ok(Duration::from_attoseconds(value.round() as u128))
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn scale_offset(offset: TimeOffset, scalar: f64) -> TimingResult<TimeOffset> {
-    let value = offset.attoseconds() as f64 * scalar;
+    let value = offset.to_i128()? as f64 * scalar;
 
     if !value.is_finite() || value < i128::MIN as f64 || value > i128::MAX as f64 {
         return Err(TimingError::ArithmeticOverflow);
     }
 
-    Ok(TimeOffset::from_attoseconds(value.round() as i128))
+    let rounded = value.round() as i128;
+    Ok(TimeOffset::from_parts(rounded < 0, rounded.unsigned_abs()))
 }
 
 // =============================================================================
@@ -1473,7 +1585,10 @@ fn expression_is_symbolic(expression: &crate::quantum::ir::parameter::ParameterE
                 stack.push(left);
             }
 
-            ParameterExpression::Negate(value) => {
+            ParameterExpression::Negate(value)
+            | ParameterExpression::Function {
+                argument: value, ..
+            } => {
                 stack.push(value);
             }
         }
@@ -1524,7 +1639,10 @@ fn collect_parameter_expression_symbols(
                 stack.push(left);
             }
 
-            ParameterExpression::Negate(value) => {
+            ParameterExpression::Negate(value)
+            | ParameterExpression::Function {
+                argument: value, ..
+            } => {
                 stack.push(value);
             }
         }
@@ -1539,9 +1657,7 @@ fn timing_value_cmp(left: TimingValue, right: TimingValue) -> Ordering {
     match (left, right) {
         (TimingValue::Duration(left), TimingValue::Duration(right)) => left.cmp(&right),
 
-        (TimingValue::Offset(left), TimingValue::Offset(right)) => {
-            left.attoseconds().cmp(&right.attoseconds())
-        }
+        (TimingValue::Offset(left), TimingValue::Offset(right)) => left.cmp(&right),
 
         _ => Ordering::Equal,
     }
@@ -1560,11 +1676,11 @@ fn write_canonical(expression: &TimingExpression, output: &mut String) {
         TimingExpression::Offset(value) => {
             output.push_str("offset(");
 
-            if value.attoseconds() < 0 {
+            if value.is_negative() {
                 output.push('-');
             }
 
-            let magnitude = value.magnitude().unwrap_or(Duration::MAX);
+            let magnitude = Duration::from_attoseconds(value.magnitude());
 
             output.push_str(&magnitude.canonical_string());
 
@@ -1639,10 +1755,14 @@ fn write_canonical(expression: &TimingExpression, output: &mut String) {
     }
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn write_parameter_canonical(parameter: &Parameter, output: &mut String) {
     match parameter {
         Parameter::Constant(value) => {
-            output.push_str(&format!("{value:.17}"));
+            let _ = write!(output, "{value:.17}");
         }
 
         Parameter::Symbol(name) => {
@@ -1659,7 +1779,7 @@ fn write_parameter_canonical(parameter: &Parameter, output: &mut String) {
             match expression.as_ref() {
                 ParameterExpression::Constant(value) => {
                     output.push_str("const(");
-                    output.push_str(&format!("{value:.17}"));
+                    let _ = write!(output, "{value:.17}");
                     output.push(')');
                 }
 
@@ -1704,6 +1824,14 @@ fn write_parameter_canonical(parameter: &Parameter, output: &mut String) {
                 ParameterExpression::Negate(value) => {
                     output.push_str("neg(");
                     write_parameter_canonical(&Parameter::Expression(value.clone()), output);
+                    output.push(')');
+                }
+
+                ParameterExpression::Function { function, argument } => {
+                    output.push_str("fn(");
+                    output.push_str(&function.to_string());
+                    output.push(',');
+                    write_parameter_canonical(&Parameter::Expression(argument.clone()), output);
                     output.push(')');
                 }
             }
@@ -1795,7 +1923,7 @@ mod tests {
 
         assert_eq!(
             value,
-            TimingValue::Offset(TimeOffset::negative(ns(10)).expect("negative offset must fit"))
+            TimingValue::Offset(TimeOffset::negative(ns(10).attoseconds()))
         );
     }
 

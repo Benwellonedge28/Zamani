@@ -1435,6 +1435,25 @@ impl From<IrLimitError> for IrError {
     }
 }
 
+/// Converts a limits-policy failure into the IR's own error.
+///
+/// Arithmetic overflow becomes [`IrErrorCode::ResourceOverflow`]; every other
+/// failure is a limit violation, [`IrErrorCode::LimitExceeded`]. The message
+/// keeps the original wording.
+impl From<crate::quantum::ir::core::limits::LimitsError> for IrError {
+    fn from(error: crate::quantum::ir::core::limits::LimitsError) -> Self {
+        use crate::quantum::ir::core::limits::LimitsError;
+        let code = match error {
+            LimitsError::ArithmeticOverflow { .. }
+            | LimitsError::ArithmeticMultiplicationOverflow { .. }
+            | LimitsError::TimeArithmeticOverflow
+            | LimitsError::TimeArithmeticMultiplicationOverflow => IrErrorCode::ResourceOverflow,
+            _ => IrErrorCode::LimitExceeded,
+        };
+        Self::new(IrErrorKind::Limits, code, error.to_string())
+    }
+}
+
 impl From<IrIdentifierError> for IrError {
     fn from(error: IrIdentifierError) -> Self {
         Self::identifier(error)
@@ -1481,6 +1500,220 @@ pub fn module_error<S: Into<String>>(kind: IrErrorKind, code: IrErrorCode, messa
 // ============================================================================
 // Domain-specific constructors
 // ============================================================================
+
+// =============================================================================
+// Typed domain errors used by validation
+// =============================================================================
+
+/// Gate-level validation failure.
+///
+/// Converts into [`IrError`] with the gate kind, so callers can match on the
+/// precise cause before it is flattened.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IrGateError {
+    /// The gate has the wrong number of qubit operands.
+    InvalidOperandCount {
+        /// Gate kind.
+        gate: crate::quantum::ir::quantum::gate::GateKind,
+        /// Operand counts the gate accepts.
+        expected: crate::quantum::ir::quantum::gate::OperandCount,
+        /// Operands supplied.
+        actual: usize,
+    },
+    /// The gate has the wrong number of parameters.
+    InvalidParameterCount {
+        /// Gate kind.
+        gate: crate::quantum::ir::quantum::gate::GateKind,
+        /// Parameters expected.
+        expected: usize,
+        /// Parameters supplied.
+        actual: usize,
+    },
+    /// The gate is structurally invalid for another reason.
+    InvalidStructure {
+        /// Gate kind.
+        gate: crate::quantum::ir::quantum::gate::GateKind,
+        /// Why it is invalid.
+        reason: &'static str,
+    },
+    /// A measurement-like gate has no classical target.
+    MissingClassicalTarget,
+    /// A classical target was given without a measurement.
+    MissingMeasurement,
+    /// The gate is flagged as a measurement but is not one.
+    UnexpectedMeasurement {
+        /// Gate kind.
+        gate: crate::quantum::ir::quantum::gate::GateKind,
+    },
+    /// The gate carries a classical target it does not use.
+    UnexpectedClassicalTarget {
+        /// Gate kind.
+        gate: crate::quantum::ir::quantum::gate::GateKind,
+        /// Classical bit index.
+        target: usize,
+    },
+    /// A reset acts on the wrong number of qubits.
+    InvalidResetOperandCount {
+        /// Operands supplied.
+        actual: usize,
+    },
+    /// A barrier names no qubits.
+    EmptyBarrier,
+}
+
+impl fmt::Display for IrGateError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidOperandCount {
+                gate,
+                expected,
+                actual,
+            } => write!(
+                formatter,
+                "gate {gate:?} expects {expected:?} qubit operands, got {actual}"
+            ),
+            Self::InvalidParameterCount {
+                gate,
+                expected,
+                actual,
+            } => write!(
+                formatter,
+                "gate {gate:?} expects {expected} parameters, got {actual}"
+            ),
+            Self::InvalidStructure { gate, reason } => {
+                write!(formatter, "gate {gate:?} is invalid: {reason}")
+            }
+            Self::MissingClassicalTarget => {
+                formatter.write_str("measurement has no classical target")
+            }
+            Self::MissingMeasurement => {
+                formatter.write_str("classical target given without a measurement")
+            }
+            Self::UnexpectedMeasurement { gate } => {
+                write!(formatter, "gate {gate:?} is not a measurement")
+            }
+            Self::UnexpectedClassicalTarget { gate, target } => write!(
+                formatter,
+                "gate {gate:?} does not write classical bit {target}"
+            ),
+            Self::InvalidResetOperandCount { actual } => {
+                write!(formatter, "reset acts on one qubit, got {actual}")
+            }
+            Self::EmptyBarrier => formatter.write_str("barrier names no qubits"),
+        }
+    }
+}
+
+impl From<IrGateError> for IrError {
+    fn from(error: IrGateError) -> Self {
+        let code = match error {
+            IrGateError::InvalidOperandCount { .. }
+            | IrGateError::InvalidResetOperandCount { .. }
+            | IrGateError::EmptyBarrier => IrErrorCode::InvalidArity,
+            IrGateError::InvalidParameterCount { .. } => IrErrorCode::InvalidOperand,
+            IrGateError::InvalidStructure { .. } => IrErrorCode::InvalidStructure,
+            IrGateError::MissingClassicalTarget | IrGateError::MissingMeasurement => {
+                IrErrorCode::MissingOperand
+            }
+            IrGateError::UnexpectedMeasurement { .. }
+            | IrGateError::UnexpectedClassicalTarget { .. } => IrErrorCode::UnexpectedData,
+        };
+
+        gate_error(code, error.to_string())
+    }
+}
+
+/// Qubit-level validation failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IrQubitError {
+    /// The same qubit appears twice where it must be distinct.
+    Duplicate {
+        /// Qubit index.
+        qubit: usize,
+    },
+}
+
+impl fmt::Display for IrQubitError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Duplicate { qubit } => write!(formatter, "qubit {qubit} appears more than once"),
+        }
+    }
+}
+
+impl From<IrQubitError> for IrError {
+    fn from(error: IrQubitError) -> Self {
+        qubit_error(IrErrorCode::DuplicateIdentifier, error.to_string())
+    }
+}
+
+/// Measurement-level validation failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IrMeasurementError {
+    /// Two measurements write the same classical bit.
+    DuplicateClassicalDestination {
+        /// Classical bit index.
+        bit: usize,
+    },
+    /// Two measurements in one circuit target the same classical bit.
+    DuplicateClassicalTarget {
+        /// Classical bit index.
+        target: usize,
+    },
+}
+
+impl fmt::Display for IrMeasurementError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateClassicalDestination { bit } => {
+                write!(
+                    formatter,
+                    "classical bit {bit} is written by two measurements"
+                )
+            }
+            Self::DuplicateClassicalTarget { target } => {
+                write!(
+                    formatter,
+                    "classical bit {target} is targeted by two measurements"
+                )
+            }
+        }
+    }
+}
+
+impl From<IrMeasurementError> for IrError {
+    fn from(error: IrMeasurementError) -> Self {
+        measurement_error(IrErrorCode::DuplicateIdentifier, error.to_string())
+    }
+}
+
+/// Broken internal invariant found during validation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IrInvariantError {
+    /// An invariant does not hold.
+    Violation {
+        /// What went wrong.
+        message: &'static str,
+    },
+}
+
+impl fmt::Display for IrInvariantError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Violation { message } => formatter.write_str(message),
+        }
+    }
+}
+
+impl From<IrInvariantError> for IrError {
+    fn from(error: IrInvariantError) -> Self {
+        Self::new(
+            IrErrorKind::Invariant,
+            IrErrorCode::InternalInvariant,
+            error.to_string(),
+        )
+    }
+}
 
 /// Creates a qubit-domain error.
 ///

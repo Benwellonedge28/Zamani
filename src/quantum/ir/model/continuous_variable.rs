@@ -463,6 +463,10 @@ impl CvModeSet {
     }
 
     /// Creates a mode set from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `push` fails.
     pub fn try_from_iter<I>(iter: I) -> CvResult<Self>
     where
         I: IntoIterator<Item = CvSubsystem>,
@@ -478,13 +482,13 @@ impl CvModeSet {
 
     /// Returns the number of referenced modes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.modes.len()
     }
 
     /// Returns whether no modes are referenced.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.modes.is_empty()
     }
 
@@ -495,6 +499,10 @@ impl CvModeSet {
     }
 
     /// Adds a mode if it is not already present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: an operation contains an invalid mode list.
     pub fn push(&mut self, mode: CvSubsystem) -> CvResult<()> {
         if self.modes.contains(&mode) {
             return Err(ContinuousVariableError::DuplicateMode);
@@ -511,6 +519,10 @@ impl CvModeSet {
     }
 
     /// Returns an iterator over modes.
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> std::slice::Iter<'_, CvSubsystem> {
         self.modes.iter()
     }
@@ -549,7 +561,7 @@ pub enum Quadrature {
 }
 
 /// Quadrature observable specification.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuadratureObservable {
     quadrature: Quadrature,
     phase: Parameter,
@@ -557,6 +569,10 @@ pub struct QuadratureObservable {
 
 impl QuadratureObservable {
     /// Creates an X observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a numerical value was not finite; or when `constant` fails.
     pub fn x() -> CvResult<Self> {
         Ok(Self {
             quadrature: Quadrature::X,
@@ -566,6 +582,10 @@ impl QuadratureObservable {
     }
 
     /// Creates a P observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a numerical value was not finite; or when `constant` fails.
     pub fn p() -> CvResult<Self> {
         Ok(Self {
             quadrature: Quadrature::P,
@@ -575,7 +595,8 @@ impl QuadratureObservable {
     }
 
     /// Creates a rotated quadrature.
-    pub fn rotated(phase: Parameter) -> Self {
+    #[must_use]
+    pub const fn rotated(phase: Parameter) -> Self {
         Self {
             quadrature: Quadrature::Rotated,
             phase,
@@ -590,7 +611,7 @@ impl QuadratureObservable {
 
     /// Returns the symbolic/numerical phase.
     #[must_use]
-    pub fn phase(&self) -> &Parameter {
+    pub const fn phase(&self) -> &Parameter {
         &self.phase
     }
 }
@@ -622,6 +643,10 @@ impl FockOccupation {
     }
 
     /// Creates a symbolic occupation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `validate_name` fails.
     pub fn symbol<S: Into<String>>(name: S) -> CvResult<Self> {
         let name = name.into();
         validate_name(&name)?;
@@ -635,7 +660,7 @@ impl FockOccupation {
 // =============================================================================
 
 /// Continuous-variable state-preparation semantics.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CvStatePreparation {
     /// Vacuum state.
     Vacuum,
@@ -730,7 +755,7 @@ pub enum CatNormalization {
 /// Canonical Gaussian operation family.
 ///
 /// Gaussian operations preserve Gaussianity when applied to Gaussian states.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GaussianOperation {
     /// Phase-space displacement.
     Displacement {
@@ -796,7 +821,7 @@ pub enum GaussianOperation {
 // =============================================================================
 
 /// Non-Gaussian CV operation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NonGaussianOperation {
     /// Cubic phase gate.
     CubicPhase {
@@ -849,7 +874,7 @@ pub enum NonGaussianOperation {
 // =============================================================================
 
 /// Complete CV semantic operation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CvOperation {
     /// Modes/subsystems affected by the operation.
     modes: CvModeSet,
@@ -862,7 +887,7 @@ pub struct CvOperation {
 }
 
 /// CV operation kind.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CvOperationKind {
     /// Gaussian operation.
     Gaussian(GaussianOperation),
@@ -894,6 +919,10 @@ pub enum CvOperationKind {
 
 impl CvOperation {
     /// Creates an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: an operation references no modes when modes are required; or when `try_from_iter` or `validate_operation_kind` fails.
     pub fn new<I>(modes: I, kind: CvOperationKind) -> CvResult<Self>
     where
         I: IntoIterator<Item = CvSubsystem>,
@@ -914,6 +943,10 @@ impl CvOperation {
     }
 
     /// Attaches a semantic label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `validate_name` fails.
     pub fn with_label<S: Into<String>>(mut self, label: S) -> CvResult<Self> {
         let label = label.into();
         validate_name(&label)?;
@@ -923,13 +956,13 @@ impl CvOperation {
 
     /// Returns affected modes.
     #[must_use]
-    pub fn modes(&self) -> &CvModeSet {
+    pub const fn modes(&self) -> &CvModeSet {
         &self.modes
     }
 
     /// Returns operation kind.
     #[must_use]
-    pub fn kind(&self) -> &CvOperationKind {
+    pub const fn kind(&self) -> &CvOperationKind {
         &self.kind
     }
 
@@ -945,7 +978,7 @@ impl CvOperation {
 // =============================================================================
 
 /// Continuous-variable measurement semantics.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CvMeasurement {
     /// Homodyne measurement of one quadrature.
     Homodyne {
@@ -982,7 +1015,7 @@ pub enum CvMeasurement {
 }
 
 /// Generic CV observable.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CvObservable {
     /// Polynomial in X and P.
     Polynomial {
@@ -1010,7 +1043,7 @@ pub enum CvObservable {
 }
 
 /// One observable term.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CvObservableTerm {
     /// Scalar coefficient.
     coefficient: Parameter,
@@ -1043,6 +1076,10 @@ pub enum CvOperatorFactor {
 
 impl CvObservableTerm {
     /// Creates an observable term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a Hamiltonian term has no operator factors.
     pub fn new(coefficient: Parameter, factors: Vec<CvOperatorFactor>) -> CvResult<Self> {
         if factors.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
@@ -1056,7 +1093,7 @@ impl CvObservableTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
@@ -1075,13 +1112,13 @@ impl CvObservableTerm {
 ///
 /// The Hamiltonian is represented symbolically as a sum of terms rather than
 /// as a dense matrix. This is critical for scalability.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CvHamiltonian {
     terms: Vec<CvHamiltonianTerm>,
 }
 
 /// One symbolic Hamiltonian term.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CvHamiltonianTerm {
     coefficient: Parameter,
     factors: Vec<CvHamiltonianFactor>,
@@ -1129,6 +1166,10 @@ impl CvHamiltonian {
     }
 
     /// Creates a Hamiltonian from terms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a Hamiltonian has no terms.
     pub fn from_terms(terms: Vec<CvHamiltonianTerm>) -> CvResult<Self> {
         if terms.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonian);
@@ -1138,6 +1179,10 @@ impl CvHamiltonian {
     }
 
     /// Adds a term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a Hamiltonian term has no operator factors.
     pub fn push_term(&mut self, term: CvHamiltonianTerm) -> CvResult<()> {
         if term.factors.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
@@ -1155,7 +1200,7 @@ impl CvHamiltonian {
 
     /// Returns whether the Hamiltonian has no terms.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.terms.is_empty()
     }
 }
@@ -1168,6 +1213,10 @@ impl Default for CvHamiltonian {
 
 impl CvHamiltonianTerm {
     /// Creates a Hamiltonian term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a Hamiltonian term has no operator factors.
     pub fn new(coefficient: Parameter, factors: Vec<CvHamiltonianFactor>) -> CvResult<Self> {
         if factors.is_empty() {
             return Err(ContinuousVariableError::EmptyHamiltonianTerm);
@@ -1181,7 +1230,7 @@ impl CvHamiltonianTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
@@ -1200,7 +1249,7 @@ impl CvHamiltonianTerm {
 ///
 /// A dense vector is deliberately avoided so that a large multimode system
 /// does not require memory proportional to every possible coordinate.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SparsePhaseSpaceVector {
     entries: BTreeMap<usize, Parameter>,
 }
@@ -1227,7 +1276,7 @@ impl SparsePhaseSpaceVector {
 
     /// Returns all non-zero/explicit entries.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<usize, Parameter> {
+    pub const fn entries(&self) -> &BTreeMap<usize, Parameter> {
         &self.entries
     }
 
@@ -1261,7 +1310,7 @@ impl Default for SparsePhaseSpaceVector {
 ///
 /// This permits very large transformations to remain sparse and lets later
 /// compiler stages choose a suitable numerical representation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SparseSymplecticTransform {
     entries: BTreeMap<(usize, usize), Parameter>,
 }
@@ -1276,6 +1325,10 @@ impl SparseSymplecticTransform {
     }
 
     /// Inserts one matrix entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a sparse transformation contains conflicting entries.
     pub fn insert(&mut self, row: usize, column: usize, value: Parameter) -> CvResult<()> {
         if self.entries.contains_key(&(row, column)) {
             return Err(ContinuousVariableError::ConflictingTransformationEntry);
@@ -1298,7 +1351,7 @@ impl SparseSymplecticTransform {
 
     /// Returns explicit matrix entries.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<(usize, usize), Parameter> {
+    pub const fn entries(&self) -> &BTreeMap<(usize, usize), Parameter> {
         &self.entries
     }
 
@@ -1328,7 +1381,7 @@ impl Default for SparseSymplecticTransform {
 /// A complete continuous-variable semantic program.
 ///
 /// This is deliberately not a simulator state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContinuousVariableProgram {
     /// Program operations in semantic order.
     operations: Vec<CvOperation>,
@@ -1352,11 +1405,16 @@ pub struct CvModeDeclaration {
 
 impl CvModeDeclaration {
     /// Creates a mode declaration.
-    pub fn new(id: ModeId) -> Self {
+    #[must_use]
+    pub const fn new(id: ModeId) -> Self {
         Self { id, name: None }
     }
 
     /// Assigns a human-readable name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `validate_name` fails.
     pub fn with_name<S: Into<String>>(mut self, name: S) -> CvResult<Self> {
         let name = name.into();
         validate_name(&name)?;
@@ -1389,6 +1447,10 @@ impl ContinuousVariableProgram {
     }
 
     /// Declares a mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a numerical value was outside the allowed semantic domain.
     pub fn declare_mode(&mut self, mode: CvModeDeclaration) -> CvResult<()> {
         if self.modes.contains_key(&mode.id()) {
             return Err(ContinuousVariableError::InvalidValue {
@@ -1407,6 +1469,10 @@ impl ContinuousVariableProgram {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `validate_name` fails.
     pub fn set_metadata<S1, S2>(&mut self, key: S1, value: S2) -> CvResult<()>
     where
         S1: Into<String>,
@@ -1421,7 +1487,7 @@ impl ContinuousVariableProgram {
 
     /// Returns declared modes.
     #[must_use]
-    pub fn modes(&self) -> &BTreeMap<ModeId, CvModeDeclaration> {
+    pub const fn modes(&self) -> &BTreeMap<ModeId, CvModeDeclaration> {
         &self.modes
     }
 
@@ -1433,17 +1499,21 @@ impl ContinuousVariableProgram {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Returns whether the program contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
     /// Validates the complete semantic program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a numerical value was outside the allowed semantic domain; or when `validate_operation_kind` fails.
     pub fn validate(&self) -> CvResult<()> {
         for operation in &self.operations {
             validate_operation_kind(operation.kind())?;
@@ -1492,6 +1562,10 @@ pub struct CvExtension {
 
 impl CvExtension {
     /// Creates an extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] in these cases: a generalized extension has an empty namespace; or when `validate_name` fails.
     pub fn new<N, S>(namespace: N, name: S) -> CvResult<Self>
     where
         N: Into<String>,
@@ -1514,6 +1588,10 @@ impl CvExtension {
     }
 
     /// Adds an extension attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousVariableError`] when `validate_name` fails.
     pub fn set_attribute<K, V>(&mut self, key: K, value: V) -> CvResult<()>
     where
         K: Into<String>,
@@ -1540,7 +1618,7 @@ impl CvExtension {
 
     /// Returns deterministic attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 }
@@ -1749,11 +1827,7 @@ fn validate_measurement(measurement: &CvMeasurement) -> CvResult<()> {
             validate_parameter(observable.phase(), "measurement.phase")
         }
 
-        CvMeasurement::Heterodyne => Ok(()),
-
-        CvMeasurement::PhotonNumber => Ok(()),
-
-        CvMeasurement::Parity => Ok(()),
+        CvMeasurement::Heterodyne | CvMeasurement::PhotonNumber | CvMeasurement::Parity => Ok(()),
 
         CvMeasurement::Observable { observable } => validate_observable(observable),
 
@@ -1783,9 +1857,7 @@ fn validate_observable(observable: &CvObservable) -> CvResult<()> {
             Ok(())
         }
 
-        CvObservable::Number => Ok(()),
-
-        CvObservable::Parity => Ok(()),
+        CvObservable::Number | CvObservable::Parity => Ok(()),
 
         CvObservable::Extension {
             namespace, name, ..
@@ -1816,7 +1888,7 @@ fn validate_hamiltonian(hamiltonian: &CvHamiltonian) -> CvResult<()> {
 }
 
 fn validate_sparse_transform(transform: &SparseSymplecticTransform) -> CvResult<()> {
-    for ((row, column), _) in transform.entries() {
+    for (row, column) in transform.entries().keys() {
         if *row == usize::MAX || *column == usize::MAX {
             return Err(ContinuousVariableError::InvalidMatrixCoordinate {
                 row: *row,
@@ -1841,7 +1913,7 @@ fn validate_sparse_vector(vector: &SparsePhaseSpaceVector) -> CvResult<()> {
     Ok(())
 }
 
-fn validate_parameter(parameter: &Parameter, field: &'static str) -> CvResult<()> {
+const fn validate_parameter(parameter: &Parameter, field: &'static str) -> CvResult<()> {
     match parameter {
         Parameter::Constant(value) if !value.is_finite() => {
             Err(ContinuousVariableError::NonFiniteValue { field })

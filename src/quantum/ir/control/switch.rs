@@ -508,6 +508,10 @@ impl SwitchValue {
     /// `bit_width`.
     ///
     /// The unused low bits of the final byte must be zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator is invalid.
     pub fn bit_string(bit_width: u64, bytes: Vec<u8>) -> SwitchResult<Self> {
         let required_bytes_u64 = bit_width
             .checked_add(7)
@@ -532,20 +536,23 @@ impl SwitchValue {
         let remainder = bit_width % 8;
 
         if remainder != 0 {
-            let unused_bits = 8 - remainder;
-            let mask = u8::MAX << remainder;
+            // Bits are stored most-significant first, so the unused padding
+            // is the low `8 - remainder` bits of the last byte; it must be 0.
+            let unused_mask = u8::MAX >> remainder;
 
-            if bytes.last().map(|byte| (*byte & mask) != 0).unwrap_or(true) {
+            if bytes.last().is_none_or(|byte| byte & unused_mask != 0) {
                 return Err(SwitchError::InvalidCaseValue);
             }
-
-            let _ = unused_bits;
         }
 
         Ok(Self::BitString { bit_width, bytes })
     }
 
     /// Creates an extension-defined discriminator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator is invalid.
     pub fn opaque(namespace: impl Into<String>, bytes: Vec<u8>) -> SwitchResult<Self> {
         let namespace = namespace.into();
 
@@ -585,7 +592,7 @@ impl SwitchValue {
 
     /// Returns the bit-string bytes when this is a bit-string discriminator.
     #[must_use]
-    pub fn bit_string_bytes(&self) -> Option<&[u8]> {
+    pub const fn bit_string_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::BitString { bytes, .. } => Some(bytes.as_slice()),
             _ => None,
@@ -666,11 +673,19 @@ pub struct SwitchCase {
 
 impl SwitchCase {
     /// Creates a case with no destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the arguments are invalid.
     pub fn new(value: SwitchValue, target: BlockId) -> SwitchResult<Self> {
         Self::with_arguments(value, target, Vec::new())
     }
 
     /// Creates a case with destination block arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
     pub fn with_arguments(
         value: SwitchValue,
         target: BlockId,
@@ -716,11 +731,15 @@ impl SwitchCase {
 
     /// Returns the number of destination arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Replaces destination arguments after validating local uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_values` fails.
     pub fn set_arguments(&mut self, arguments: Vec<ValueId>) -> SwitchResult<()> {
         validate_values(&arguments)?;
 
@@ -789,6 +808,10 @@ impl SwitchResources {
     }
 
     /// Adds a logical qubit dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a logical qubit dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
     pub fn add_logical_qubit(&mut self, qubit: QubitId) -> SwitchResult<()> {
         if self.logical_qubits.contains(&qubit) {
             return Err(SwitchError::DuplicateLogicalQubit { qubit });
@@ -808,6 +831,10 @@ impl SwitchResources {
     ///
     /// Physical references are allowed for post-mapping IR, but this module
     /// never requires them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a physical qubit dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
     pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> SwitchResult<()> {
         if self.physical_qubits.contains(&qubit) {
             return Err(SwitchError::DuplicatePhysicalQubit { qubit });
@@ -824,6 +851,10 @@ impl SwitchResources {
     }
 
     /// Adds an operation dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: an operation dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
     pub fn add_operation(&mut self, operation: OperationId) -> SwitchResult<()> {
         if self.operations.contains(&operation) {
             return Err(SwitchError::DuplicateOperationDependency { operation });
@@ -859,7 +890,7 @@ impl SwitchResources {
 
     /// Returns whether no resource metadata is attached.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.logical_qubits.is_empty()
             && self.physical_qubits.is_empty()
             && self.operations.is_empty()
@@ -906,6 +937,10 @@ impl Switch {
     ///
     /// An empty switch is useful during construction but is rejected by
     /// `validate()` until at least one case or a default destination exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `validate_selector` fails.
     pub fn new(selector: ValueId) -> SwitchResult<Self> {
         validate_selector(selector)?;
 
@@ -920,6 +955,10 @@ impl Switch {
     /// Creates a switch with preallocated case capacity.
     ///
     /// This is a performance hint only and is never a semantic limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a collection could not reserve additional memory; or when `validate_selector` or `try_reserve` fails.
     pub fn with_capacity(selector: ValueId, capacity: usize) -> SwitchResult<Self> {
         validate_selector(selector)?;
 
@@ -946,6 +985,10 @@ impl Switch {
     }
 
     /// Replaces the selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `validate_selector` fails.
     pub fn set_selector(&mut self, selector: ValueId) -> SwitchResult<()> {
         validate_selector(selector)?;
         self.selector = selector;
@@ -960,7 +1003,7 @@ impl Switch {
 
     /// Returns the number of explicit cases.
     #[must_use]
-    pub fn case_count(&self) -> usize {
+    pub const fn case_count(&self) -> usize {
         self.cases.len()
     }
 
@@ -982,6 +1025,10 @@ impl Switch {
     }
 
     /// Adds an explicit case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator already exists; A collection could not reserve additional memory; or when `try_reserve` fails.
     pub fn add_case(&mut self, case: SwitchCase) -> SwitchResult<()> {
         if self.contains_case(case.value()) {
             return Err(SwitchError::DuplicateCase {
@@ -1000,11 +1047,19 @@ impl Switch {
     }
 
     /// Adds an explicit case without destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
     pub fn add_case_value(&mut self, value: SwitchValue, target: BlockId) -> SwitchResult<()> {
         self.add_case(SwitchCase::new(value, target)?)
     }
 
     /// Adds an explicit case with destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `with_arguments` fails.
     pub fn add_case_with_arguments(
         &mut self,
         value: SwitchValue,
@@ -1026,6 +1081,10 @@ impl Switch {
     /// Replaces an existing case.
     ///
     /// The replacement discriminator must not collide with another case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; A case discriminator already exists; or when `position` fails.
     pub fn replace_case(
         &mut self,
         old_value: &SwitchValue,
@@ -1062,11 +1121,19 @@ impl Switch {
     }
 
     /// Sets the default destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the new value is rejected.
     pub fn set_default(&mut self, target: BlockId) -> SwitchResult<()> {
         self.set_default_with_arguments(target, Vec::new())
     }
 
     /// Sets the default destination and destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `with_arguments` fails.
     pub fn set_default_with_arguments(
         &mut self,
         target: BlockId,
@@ -1081,7 +1148,7 @@ impl Switch {
     /// Removes the default destination.
     ///
     /// Returns the removed default when present.
-    pub fn remove_default(&mut self) -> Option<SwitchDefault> {
+    pub const fn remove_default(&mut self) -> Option<SwitchDefault> {
         self.default.take()
     }
 
@@ -1092,21 +1159,33 @@ impl Switch {
     }
 
     /// Returns mutable resource metadata.
-    pub fn resources_mut(&mut self) -> &mut SwitchResources {
+    pub const fn resources_mut(&mut self) -> &mut SwitchResources {
         &mut self.resources
     }
 
     /// Adds a logical qubit dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
     pub fn add_logical_qubit(&mut self, qubit: QubitId) -> SwitchResult<()> {
         self.resources.add_logical_qubit(qubit)
     }
 
     /// Adds a physical qubit dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
     pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> SwitchResult<()> {
         self.resources.add_physical_qubit(qubit)
     }
 
     /// Adds an operation dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
     pub fn add_operation_dependency(&mut self, operation: OperationId) -> SwitchResult<()> {
         self.resources.add_operation(operation)
     }
@@ -1137,6 +1216,10 @@ impl Switch {
     /// - whether the complete CFG is well formed.
     ///
     /// Those checks belong to the program-wide validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; A case discriminator already exists; or when `validate_selector`, `validate_target`, `validate_values` or `validate` fails.
     pub fn validate(&self) -> SwitchResult<()> {
         validate_selector(self.selector)?;
 
@@ -1207,11 +1290,19 @@ pub struct SwitchDefault {
 
 impl SwitchDefault {
     /// Creates a default destination with no arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the arguments are invalid.
     pub fn new(target: BlockId) -> SwitchResult<Self> {
         Self::with_arguments(target, Vec::new())
     }
 
     /// Creates a default destination with block arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
     pub fn with_arguments(target: BlockId, arguments: Vec<ValueId>) -> SwitchResult<Self> {
         validate_target(target)?;
         validate_values(&arguments)?;
@@ -1243,11 +1334,15 @@ impl SwitchDefault {
 
     /// Returns destination argument count.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Validates local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
     pub fn validate(&self) -> SwitchResult<()> {
         validate_target(self.target)?;
         validate_values(&self.arguments)?;
@@ -1346,6 +1441,10 @@ impl Switch {
     ///
     /// This method allocates a new vector so callers may safely transform the
     /// result without borrowing the switch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a collection could not reserve additional memory; or when `try_reserve` fails.
     pub fn destinations(&self) -> SwitchResult<Vec<SwitchDestination>> {
         let capacity = self.destination_count();
 
@@ -1373,14 +1472,22 @@ impl Switch {
 // Local validation helpers
 // =============================================================================
 
-fn validate_selector(selector: ValueId) -> SwitchResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_selector(selector: ValueId) -> SwitchResult<()> {
     // `ValueId` is an opaque canonical identity. Its existence is checked by
     // the surrounding program validator, not here.
     let _ = selector;
     Ok(())
 }
 
-fn validate_target(target: BlockId) -> SwitchResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_target(target: BlockId) -> SwitchResult<()> {
     // `BlockId` is an opaque canonical identity. Its existence is checked by
     // the surrounding region/program validator.
     let _ = target;
@@ -1499,7 +1606,8 @@ mod tests {
 
     #[test]
     fn rejects_non_zero_unused_bits() {
-        let result = SwitchValue::bit_string(12, vec![0x12, 0xF0]);
+        // The low four bits of the last byte are padding and must be zero.
+        let result = SwitchValue::bit_string(12, vec![0x12, 0x3F]);
 
         assert!(matches!(result, Err(SwitchError::InvalidCaseValue)));
     }

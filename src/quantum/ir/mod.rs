@@ -358,11 +358,9 @@
 ///
 /// Analysis must never mutate canonical IR or introduce target-specific
 /// decisions.
-#[cfg(feature = "full")]
 pub mod analysis;
 
 /// Classical semantic values, expressions, predicates, arrays and calls.
-#[cfg(feature = "full")]
 pub mod classical;
 
 /// Historical source/API compatibility boundary.
@@ -416,7 +414,6 @@ pub mod scheduling;
 #[cfg(feature = "full")]
 pub mod serialization;
 /// Durations, instants, intervals and timing constraints.
-#[cfg(feature = "full")]
 pub mod timing;
 /// Structural, typing, control-flow, resource and semantic validation.
 pub mod validation;
@@ -451,6 +448,14 @@ pub use self::core::limits;
 /// Compatibility alias for `quantum::ir::core::parameter`.
 pub use self::core::parameter;
 
+/// Flat paths for the remaining core vocabulary, so that `ir::types`,
+/// `ir::value` and the rest name the one canonical module.
+pub use self::core::{attribute, extension, types, value, version};
+
+/// Flat path for logical-to-physical qubit mapping.
+#[cfg(feature = "full")]
+pub use self::resources::mapping;
+
 // -----------------------------------------------------------------------------
 // Quantum semantic aliases
 // -----------------------------------------------------------------------------
@@ -461,18 +466,14 @@ pub use self::core::parameter;
 ///
 /// New code may use either the canonical nested path or this compatibility
 /// path where an older API requires it.
-#[cfg(feature = "full")]
 pub use quantum::channel;
 
-#[cfg(feature = "full")]
 pub use quantum::frame;
 
 /// Canonical gate module compatibility path.
-#[cfg(feature = "full")]
 pub use quantum::gate;
 
 /// Canonical measurement module compatibility path.
-#[cfg(feature = "full")]
 pub use quantum::measurement;
 
 /// Canonical qubit module.
@@ -481,7 +482,6 @@ pub use quantum::measurement;
 pub use quantum::qubit;
 
 /// Canonical waveform module compatibility path.
-#[cfg(feature = "full")]
 pub use quantum::waveform;
 
 // -----------------------------------------------------------------------------
@@ -529,24 +529,21 @@ pub use quantum::qubit::{
 // Gate semantics
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use quantum::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 // -----------------------------------------------------------------------------
 // Measurement semantics
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use quantum::measurement::{
-    measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
-    MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, Measurement, MeasurementBasis, MeasurementError,
+    MeasurementGroup, MeasurementMode,
 };
 
 // -----------------------------------------------------------------------------
 // Core identity/version types
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use core::identity::{
     BlockId, CircuitId, IrVersion, ModuleId, NamespaceId, OperationId, ParameterId, ProgramId,
     RegionId, ResourceId, SymbolId, ValueId,
@@ -556,7 +553,6 @@ pub use core::identity::{
 // Core parameter API
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use core::parameter::Parameter;
 
 // -----------------------------------------------------------------------------
@@ -572,7 +568,6 @@ pub use core::limits::{LimitsError, QuantumIrLimits};
 // The error module is owned by core. Root-level aliases are kept narrow and
 // intentionally avoid importing every internal diagnostic type.
 
-#[cfg(feature = "full")]
 pub use core::errors::{IrError, IrResult};
 
 // -----------------------------------------------------------------------------
@@ -630,12 +625,12 @@ pub mod prelude {
     pub use super::{
         analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
         BasicCircuitStatistics, CircuitError, CircuitId, CircuitMetadata, CircuitStatistics,
-        ClassicalBitId, ClassicalRegister, Gate, GateError, GateKind, GateParameter, GateResult,
-        IrError, IrResult, IrVersion, LimitsError, Measurement, MeasurementBasis, MeasurementError,
-        MeasurementGroup, MeasurementMode, ModelKind, OperandCount, OperationId, Parameter,
-        ParameterId, PhysicalQubitId, QuantumCircuit, QuantumIrLimits, QuantumProgram, Qubit,
-        QubitError, QubitId, QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
-        RegionId, SymbolId, ValueId,
+        ClassicalBitId, Gate, GateError, GateKind, GateParameter, GateResult, IrError, IrResult,
+        IrVersion, LimitsError, Measurement, MeasurementBasis, MeasurementError, MeasurementGroup,
+        MeasurementMode, ModelKind, OperandCount, OperationId, Parameter, ParameterId,
+        PhysicalQubitId, QuantumCircuit, QuantumIrLimits, QuantumProgram, Qubit, QubitError,
+        QubitId, QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState, RegionId,
+        SymbolId, ValueId,
     };
 }
 
@@ -756,5 +751,4 @@ mod tests {
 }
 
 // Re-exported where other modules expect to find them.
-#[cfg(feature = "full")]
 pub use crate::quantum::ir::core::parameter::ParameterExpression;

@@ -742,19 +742,16 @@
 ///
 /// Owns block identity, operation ordering within a block, arguments,
 /// successors and termination structure.
-#[cfg(feature = "full")]
 pub mod block;
 
 /// Quantum module / namespace representation.
 ///
 /// Owns reusable definitions, symbols and module-level program structure.
-#[cfg(feature = "full")]
 pub mod module;
 
 /// Canonical program operand representation.
 ///
 /// Owns references to semantic values/resources consumed by operations.
-#[cfg(feature = "full")]
 pub mod operand;
 
 /// Program-layer namespace for the canonical operation model.
@@ -775,17 +772,14 @@ pub mod program;
 /// Structured region representation.
 ///
 /// Owns region structure and relationships between blocks.
-#[cfg(feature = "full")]
 pub mod region;
 
 /// Program result representation.
 ///
 /// Owns semantic values/results produced by program operations.
-#[cfg(feature = "full")]
 pub mod result;
 
 /// Production-grade representation of structured control-flow edges.
-#[cfg(feature = "full")]
 pub mod successor;
 
 /// Hardware-independent symbol identity, declaration, namespace, import/export, alias and
@@ -827,8 +821,7 @@ pub mod symbol;
 // IMPORTANT:
 // This is a re-export only. There is still exactly one OperationId type.
 
-#[cfg(feature = "full")]
-pub use super::super::identity::{
+pub use crate::quantum::ir::identity::{
     BlockId, ModuleId, OperationId, ParameterId, ProgramId, RegionId, SymbolId, ValueId,
 };
 

@@ -475,7 +475,7 @@ pub type AngleResult<T> = Result<T, AngleError>;
 ///
 /// Concrete angle:
 ///
-/// ```
+/// ```text
 /// # use crate::quantum::ir::classical::angle::Angle;
 /// let theta = Angle::radians(1.25)?;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -491,7 +491,7 @@ pub type AngleResult<T> = Result<T, AngleError>;
 ///
 /// The expression remains symbolic until an explicit binding environment is
 /// supplied.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Angle {
     parameter: Parameter,
 }
@@ -506,6 +506,10 @@ impl Angle {
     /// The parameter remains owned by the canonical parameter subsystem.
     ///
     /// This constructor does not normalize the angle modulo `2*pi`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `validate` fails.
     pub fn from_parameter(parameter: Parameter) -> AngleResult<Self> {
         parameter.validate()?;
 
@@ -515,6 +519,10 @@ impl Angle {
     /// Creates a concrete angle from radians.
     ///
     /// The value must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a concrete radian value was not finite.
     pub fn radians(value: f64) -> AngleResult<Self> {
         if !value.is_finite() {
             return Err(AngleError::NonFiniteRadians);
@@ -528,12 +536,16 @@ impl Angle {
     /// Creates a concrete angle from degrees.
     ///
     /// The stored semantic value is converted to radians.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a concrete degree value was not finite; A concrete radian value was not finite.
     pub fn degrees(value: f64) -> AngleResult<Self> {
         if !value.is_finite() {
             return Err(AngleError::NonFiniteDegrees);
         }
 
-        let radians = value * PI_RADIANS / DEGREES_PER_HALF_TURN;
+        let radians = value.to_radians();
 
         if !radians.is_finite() {
             return Err(AngleError::NonFiniteRadians);
@@ -546,6 +558,10 @@ impl Angle {
     ///
     /// One turn is exactly one complete revolution, represented as `2*pi`
     /// radians at the concrete evaluation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a turn value was not finite; A concrete radian value was not finite.
     pub fn turns(value: f64) -> AngleResult<Self> {
         if !value.is_finite() {
             return Err(AngleError::NonFiniteTurns);
@@ -563,6 +579,10 @@ impl Angle {
     /// Creates a symbolic angle from a parameter name.
     ///
     /// The name is interpreted as an angle-valued symbol by the consumer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `symbol` fails.
     pub fn symbol<S: Into<String>>(name: S) -> AngleResult<Self> {
         Ok(Self {
             parameter: Parameter::symbol(name)?,
@@ -571,7 +591,7 @@ impl Angle {
 
     /// Returns the zero angle.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self {
             parameter: Parameter::zero(),
         }
@@ -623,7 +643,7 @@ impl Angle {
     ///
     /// This does not transfer ownership.
     #[must_use]
-    pub fn parameter(&self) -> &Parameter {
+    pub const fn parameter(&self) -> &Parameter {
         &self.parameter
     }
 
@@ -667,6 +687,10 @@ impl Angle {
 
     /// Validates the underlying parameter expression using the canonical
     /// unrestricted parameter policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `validate` fails.
     pub fn validate(&self) -> AngleResult<()> {
         self.parameter.validate()?;
         Ok(())
@@ -676,6 +700,10 @@ impl Angle {
     /// resource/security policy.
     ///
     /// This policy is not an architectural limit on Zamani.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `validate_with_policy` fails.
     pub fn validate_with_policy(&self, policy: ParameterValidationPolicy) -> AngleResult<()> {
         self.parameter.validate_with_policy(policy)?;
         Ok(())
@@ -690,20 +718,20 @@ impl Angle {
     /// A symbolic expression such as `pi / 2` returns `None`, even though it
     /// can be evaluated, because it remains semantically symbolic.
     #[must_use]
-    pub fn as_radians(&self) -> Option<f64> {
+    pub const fn as_radians(&self) -> Option<f64> {
         self.parameter.as_constant()
     }
 
     /// Returns whether this angle is represented by a direct concrete
     /// constant.
     #[must_use]
-    pub fn is_concrete(&self) -> bool {
+    pub const fn is_concrete(&self) -> bool {
         self.as_radians().is_some()
     }
 
     /// Returns whether this angle contains symbolic/expression semantics.
     #[must_use]
-    pub fn is_symbolic(&self) -> bool {
+    pub const fn is_symbolic(&self) -> bool {
         !self.is_concrete()
     }
 
@@ -721,6 +749,10 @@ impl Angle {
     /// ```
     ///
     /// No global mutable state is consulted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, bindings: &ParameterBindings) -> AngleResult<f64> {
         self.evaluate_with_resolver(&|name| bindings.get(name))
     }
@@ -729,6 +761,10 @@ impl Angle {
     ///
     /// `pi` and `tau` are reserved semantic angle constants and are resolved
     /// by this method before consulting the caller's resolver.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: evaluation produced a non-finite result; or when `evaluate_with_resolver` fails.
     pub fn evaluate_with_resolver<F>(&self, resolver: &F) -> AngleResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
@@ -748,6 +784,10 @@ impl Angle {
 
     /// Evaluates an angle and normalizes the resulting concrete value into
     /// `[0, 2*pi)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `evaluate` fails.
     pub fn evaluate_normalized(&self, bindings: &ParameterBindings) -> AngleResult<f64> {
         let value = self.evaluate(bindings)?;
         Self::normalize_radians(value)
@@ -755,6 +795,10 @@ impl Angle {
 
     /// Evaluates an angle using an explicit resolver and normalizes it into
     /// `[0, 2*pi)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `evaluate_with_resolver` fails.
     pub fn evaluate_normalized_with_resolver<F>(&self, resolver: &F) -> AngleResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
@@ -776,6 +820,10 @@ impl Angle {
     /// but the implementation below intentionally uses `%` plus a correction
     /// to keep the operation straightforward and compatible with the
     /// canonical floating-point semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a concrete radian value was not finite; evaluation produced a non-finite result.
     pub fn normalize_radians(value: f64) -> AngleResult<f64> {
         if !value.is_finite() {
             return Err(AngleError::NonFiniteRadians);
@@ -809,6 +857,14 @@ impl Angle {
     /// This method deliberately does not use an arbitrary tolerance.
     /// Approximate numerical equality is a policy decision and must not be
     /// silently introduced into semantic IR equality.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] when `normalize_radians` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn equivalent_modulo_tau(lhs: f64, rhs: f64) -> AngleResult<bool> {
         let lhs = Self::normalize_radians(lhs)?;
         let rhs = Self::normalize_radians(rhs)?;
@@ -849,6 +905,10 @@ impl Angle {
     }
 
     /// Multiplies an angle by a finite scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a scaling factor was not finite.
     pub fn scaled(&self, factor: f64) -> AngleResult<Self> {
         if !factor.is_finite() {
             return Err(AngleError::NonFiniteScale);
@@ -860,6 +920,10 @@ impl Angle {
     }
 
     /// Divides an angle by a finite, non-zero scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AngleError`] in these cases: a scaling factor was not finite; division by zero was requested.
     pub fn divided_by(&self, divisor: f64) -> AngleResult<Self> {
         if !divisor.is_finite() {
             return Err(AngleError::NonFiniteScale);
@@ -941,6 +1005,10 @@ impl fmt::Display for Angle {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1046,6 +1114,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn pi_evaluates_to_pi() {
         let angle = Angle::pi();
         let bindings = ParameterBindings::new();
@@ -1056,6 +1128,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn tau_evaluates_to_tau() {
         let angle = Angle::tau();
         let bindings = ParameterBindings::new();
@@ -1161,7 +1237,7 @@ mod tests {
     fn symbolic_addition_remains_symbolic() {
         let theta = Angle::symbol("theta").expect("valid symbol");
 
-        let result = theta.add(&Angle::pi());
+        let result = Angle::add(&theta, &Angle::pi());
 
         assert!(result.is_symbolic());
     }
@@ -1225,6 +1301,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn normalize_tau_to_zero() {
         assert_eq!(
             Angle::normalize_radians(TAU_RADIANS).expect("tau is valid"),
@@ -1267,7 +1347,7 @@ mod tests {
     #[test]
     fn equivalent_modulo_tau_does_not_use_hidden_tolerance() {
         let lhs = 1.0;
-        let rhs = 1.0 + 4.0 * f64::EPSILON;
+        let rhs = 4.0f64.mul_add(f64::EPSILON, 1.0);
 
         assert!(!Angle::equivalent_modulo_tau(lhs, rhs).expect("both values are finite"));
     }
@@ -1311,6 +1391,10 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn evaluation_has_no_global_mutable_state() {
         let angle = Angle::symbol("theta").expect("valid symbol");
 
@@ -1330,6 +1414,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn built_in_pi_is_resolved_without_binding() {
         let angle = Angle::symbol("pi").expect("valid symbol");
 
@@ -1368,6 +1456,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn symbolic_tau_normalized_is_zero() {
         let angle = Angle::tau();
         let bindings = ParameterBindings::new();

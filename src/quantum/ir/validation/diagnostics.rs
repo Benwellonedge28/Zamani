@@ -310,6 +310,10 @@ use super::super::qubit::{PhysicalQubitId, QubitId};
 /// Use `DiagnosticLimits::unbounded()` when the caller wants this module to
 /// impose no diagnostic collection bound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct DiagnosticLimits {
     /// Maximum number of diagnostics stored in one report.
     ///
@@ -769,7 +773,7 @@ impl DiagnosticLocation {
 
     /// Returns whether the location contains no contextual information.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operation.is_none()
             && self.operation_index.is_none()
             && self.operand_index.is_none()
@@ -816,7 +820,7 @@ impl RelatedLocation {
 
     /// Returns the location.
     #[must_use]
-    pub fn location(&self) -> &DiagnosticLocation {
+    pub const fn location(&self) -> &DiagnosticLocation {
         &self.location
     }
 
@@ -936,19 +940,19 @@ impl Diagnostic {
 
     /// Returns the validation stage.
     #[must_use]
-    pub fn stage(&self) -> &ValidationStage {
+    pub const fn stage(&self) -> &ValidationStage {
         &self.stage
     }
 
     /// Returns the primary IR location.
     #[must_use]
-    pub fn location(&self) -> Option<&DiagnosticLocation> {
+    pub const fn location(&self) -> Option<&DiagnosticLocation> {
         self.location.as_ref()
     }
 
     /// Returns the canonical source error, when one exists.
     #[must_use]
-    pub fn error(&self) -> Option<&IrError> {
+    pub const fn error(&self) -> Option<&IrError> {
         self.error.as_ref()
     }
 
@@ -998,7 +1002,7 @@ impl Diagnostic {
         let location = self
             .location
             .take()
-            .unwrap_or_else(DiagnosticLocation::new)
+            .unwrap_or_default()
             .with_operation(operation);
 
         self.location = Some(location);
@@ -1006,11 +1010,7 @@ impl Diagnostic {
 
     /// Sets the logical-qubit location.
     pub fn set_qubit(&mut self, qubit: QubitId) {
-        let location = self
-            .location
-            .take()
-            .unwrap_or_else(DiagnosticLocation::new)
-            .with_qubit(qubit);
+        let location = self.location.take().unwrap_or_default().with_qubit(qubit);
 
         self.location = Some(location);
     }
@@ -1020,7 +1020,7 @@ impl Diagnostic {
         let location = self
             .location
             .take()
-            .unwrap_or_else(DiagnosticLocation::new)
+            .unwrap_or_default()
             .with_operation_index(index);
 
         self.location = Some(location);
@@ -1073,7 +1073,7 @@ impl Diagnostic {
 
     /// Returns the number of explanatory children.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.related
             .len()
             .saturating_add(self.notes.len())
@@ -1082,7 +1082,7 @@ impl Diagnostic {
 
     /// Returns whether this diagnostic has no additional context.
     #[must_use]
-    pub fn is_bare(&self) -> bool {
+    pub const fn is_bare(&self) -> bool {
         self.location.is_none()
             && self.related.is_empty()
             && self.notes.is_empty()
@@ -1236,7 +1236,7 @@ pub struct DiagnosticReport {
 impl DiagnosticReport {
     /// Creates an empty report with the supplied collection policy.
     #[must_use]
-    pub fn new(limits: DiagnosticLimits) -> Self {
+    pub const fn new(limits: DiagnosticLimits) -> Self {
         Self {
             diagnostics: Vec::new(),
             limits,
@@ -1247,7 +1247,7 @@ impl DiagnosticReport {
 
     /// Creates an empty production report.
     #[must_use]
-    pub fn production() -> Self {
+    pub const fn production() -> Self {
         Self::new(DiagnosticLimits::production())
     }
 
@@ -1256,7 +1256,7 @@ impl DiagnosticReport {
     /// The absence of a diagnostic policy bound does not remove actual host
     /// memory/address-space constraints.
     #[must_use]
-    pub fn unbounded() -> Self {
+    pub const fn unbounded() -> Self {
         Self::new(DiagnosticLimits::unbounded())
     }
 
@@ -1274,13 +1274,13 @@ impl DiagnosticReport {
 
     /// Returns the number of stored diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Returns whether no diagnostics are stored.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -1378,7 +1378,7 @@ impl DiagnosticReport {
     pub fn sorted(&self) -> Vec<&Diagnostic> {
         let mut sorted: Vec<&Diagnostic> = self.diagnostics.iter().collect();
 
-        sorted.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        sorted.sort_by_key(|left| left.sort_key());
 
         sorted
     }
@@ -1388,7 +1388,7 @@ impl DiagnosticReport {
     pub fn sorted_owned(&self) -> Vec<Diagnostic> {
         let mut sorted = self.diagnostics.clone();
 
-        sorted.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        sorted.sort_by_key(Diagnostic::sort_key);
 
         sorted
     }
@@ -1446,13 +1446,13 @@ pub fn diagnostic_from_error(
 
 /// Creates a production diagnostic report.
 #[must_use]
-pub fn production_report() -> DiagnosticReport {
+pub const fn production_report() -> DiagnosticReport {
     DiagnosticReport::production()
 }
 
 /// Creates an unbounded diagnostic report.
 #[must_use]
-pub fn unbounded_report() -> DiagnosticReport {
+pub const fn unbounded_report() -> DiagnosticReport {
     DiagnosticReport::unbounded()
 }
 
@@ -1464,8 +1464,16 @@ pub fn unbounded_report() -> DiagnosticReport {
 mod tests {
     use super::*;
 
+    /// Picks a distinct, ordered error code for each small test number.
     fn code(value: u32) -> IrErrorCode {
-        IrErrorCode::new(value).expect("non-zero diagnostic code")
+        match value {
+            1 => IrErrorCode::LimitExceeded,
+            2 => IrErrorCode::ResourceOverflow,
+            3 => IrErrorCode::SizeOverflow,
+            10 => IrErrorCode::UnexpectedData,
+            11 => IrErrorCode::InvalidStructure,
+            other => panic!("no test error code for {other}"),
+        }
     }
 
     #[test]
@@ -1487,9 +1495,11 @@ mod tests {
 
     #[test]
     fn diagnostic_preserves_canonical_error_information() {
-        let error = IrError::InvalidStructure {
-            message: "invalid test structure",
-        };
+        let error = IrError::new(
+            IrErrorKind::Validation,
+            IrErrorCode::InvalidStructure,
+            "invalid test structure",
+        );
 
         let diagnostic = Diagnostic::from_error(
             error,

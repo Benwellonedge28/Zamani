@@ -324,8 +324,8 @@ fn validate_gate_kind_contract(gate: &Gate) -> IrResult<()> {
     let actual_operands = gate.qubits().len();
 
     if !expected_operands.accepts(actual_operands) {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::InvalidOperandCount {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::InvalidOperandCount {
                 gate: kind,
                 expected: expected_operands,
                 actual: actual_operands,
@@ -337,8 +337,8 @@ fn validate_gate_kind_contract(gate: &Gate) -> IrResult<()> {
     let actual_parameters = gate.parameters().len();
 
     if expected_parameters != actual_parameters {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::InvalidParameterCount {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::InvalidParameterCount {
                 gate: kind,
                 expected: expected_parameters,
                 actual: actual_parameters,
@@ -351,16 +351,16 @@ fn validate_gate_kind_contract(gate: &Gate) -> IrResult<()> {
     // Measurement and reset are non-unitary operations. They must never be
     // accidentally interpreted as ordinary unitary gates.
     if kind.is_measurement() && kind.is_unitary() {
-        return Err(IrError::Invariant(
-            super::super::errors::IrInvariantError::Violation {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrInvariantError::Violation {
                 message: "measurement cannot simultaneously be classified as unitary",
             },
         ));
     }
 
     if kind.is_reset() && kind.is_unitary() {
-        return Err(IrError::Invariant(
-            super::super::errors::IrInvariantError::Violation {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrInvariantError::Violation {
                 message: "reset cannot simultaneously be classified as unitary",
             },
         ));
@@ -390,8 +390,8 @@ fn validate_gate_operands(gate: &Gate) -> IrResult<()> {
 
     for &qubit in qubits {
         if !seen.insert(qubit) {
-            return Err(IrError::Qubit(
-                super::super::errors::IrQubitError::Duplicate {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrQubitError::Duplicate {
                     qubit: qubit.index(),
                 },
             ));
@@ -400,8 +400,8 @@ fn validate_gate_operands(gate: &Gate) -> IrResult<()> {
 
     // A barrier has variadic operands and must actually synchronize something.
     if gate.kind().is_barrier() && qubits.is_empty() {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::InvalidStructure {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::InvalidStructure {
                 gate: gate.kind(),
                 reason: "barrier requires at least one logical qubit",
             },
@@ -413,8 +413,8 @@ fn validate_gate_operands(gate: &Gate) -> IrResult<()> {
     // subsystem reset, it must use a different operation definition rather
     // than weakening this invariant.
     if gate.kind().is_reset() && qubits.len() != 1 {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::InvalidOperandCount {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::InvalidOperandCount {
                 gate: gate.kind(),
                 expected: super::super::gate::OperandCount::Exact(1),
                 actual: qubits.len(),
@@ -434,8 +434,8 @@ fn validate_gate_parameters(gate: &Gate) -> IrResult<()> {
     let parameters = gate.parameters();
 
     if parameters.len() != expected {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::InvalidParameterCount {
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::InvalidParameterCount {
                 gate: gate.kind(),
                 expected,
                 actual: parameters.len(),
@@ -467,14 +467,14 @@ fn validate_gate_auxiliary_state(gate: &Gate) -> IrResult<()> {
 
     if kind.is_measurement() {
         if !has_measurement {
-            return Err(IrError::Gate(
-                super::super::errors::IrGateError::MissingMeasurement,
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrGateError::MissingMeasurement,
             ));
         }
 
         if !has_classical_target {
-            return Err(IrError::Gate(
-                super::super::errors::IrGateError::MissingClassicalTarget,
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrGateError::MissingClassicalTarget,
             ));
         }
 
@@ -483,8 +483,8 @@ fn validate_gate_auxiliary_state(gate: &Gate) -> IrResult<()> {
 
     // Measurement payloads are meaningful only on measurement operations.
     if has_measurement {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::UnexpectedMeasurement { gate: kind },
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::UnexpectedMeasurement { gate: kind },
         ));
     }
 
@@ -493,8 +493,11 @@ fn validate_gate_auxiliary_state(gate: &Gate) -> IrResult<()> {
     // operation semantics instead of making ordinary gates implicitly
     // classical.
     if let Some(target) = gate.classical_target() {
-        return Err(IrError::Gate(
-            super::super::errors::IrGateError::UnexpectedClassicalTarget { gate: kind, target },
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrGateError::UnexpectedClassicalTarget {
+                gate: kind,
+                target,
+            },
         ));
     }
 
@@ -509,8 +512,8 @@ fn validate_qubit_in_namespace(qubit: QubitId, count: usize) -> IrResult<()> {
     let index = qubit.index();
 
     if index >= count {
-        return Err(IrError::Identifier(
-            super::super::errors::IrIdentifierError::QubitOutOfRange { index, count },
+        return Err(IrError::from(
+            crate::quantum::ir::errors::IrIdentifierError::QubitOutOfRange { index, count },
         ));
     }
 
@@ -520,8 +523,8 @@ fn validate_qubit_in_namespace(qubit: QubitId, count: usize) -> IrResult<()> {
 fn validate_classical_target_in_namespace(gate: &Gate, count: usize) -> IrResult<()> {
     if let Some(target) = gate.classical_target() {
         if target >= count {
-            return Err(IrError::Identifier(
-                super::super::errors::IrIdentifierError::ClassicalBitOutOfRange {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrIdentifierError::ClassicalBitOutOfRange {
                     index: target,
                     count,
                 },
@@ -547,15 +550,15 @@ fn validate_measurement_destinations(circuit: &QuantumCircuit) -> IrResult<()> {
         let target = match gate.classical_target() {
             Some(value) => value,
             None => {
-                return Err(IrError::Gate(
-                    super::super::errors::IrGateError::MissingClassicalTarget,
+                return Err(IrError::from(
+                    crate::quantum::ir::errors::IrGateError::MissingClassicalTarget,
                 ));
             }
         };
 
         if !destinations.insert(target) {
-            return Err(IrError::Measurement(
-                super::super::errors::IrMeasurementError::DuplicateClassicalDestination {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrMeasurementError::DuplicateClassicalDestination {
                     bit: target,
                 },
             ));

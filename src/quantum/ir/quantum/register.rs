@@ -310,6 +310,10 @@ impl QubitRange {
     /// ```text
     /// [10, 20) + 5 -> [10, 25)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRangeError`] in these cases: a range calculation overflowed `usize`.
     pub const fn checked_extend(self, additional: usize) -> Result<Self, QubitRangeError> {
         match self.end.checked_add(additional) {
             Some(end) => Ok(Self {
@@ -330,6 +334,10 @@ impl QubitRange {
     /// range = [10, 20)
     /// subrange(2, 5) = [12, 15)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRangeError`] in these cases: the start is greater than the exclusive end; A relative index is outside the range; A range calculation overflowed `usize`.
     pub const fn subrange(
         self,
         relative_start: usize,
@@ -349,14 +357,12 @@ impl QubitRange {
             });
         }
 
-        let start = match self.start.checked_add(relative_start) {
-            Some(value) => value,
-            None => return Err(QubitRangeError::Overflow),
+        let Some(start) = self.start.checked_add(relative_start) else {
+            return Err(QubitRangeError::Overflow);
         };
 
-        let end = match self.start.checked_add(relative_end) {
-            Some(value) => value,
-            None => return Err(QubitRangeError::Overflow),
+        let Some(end) = self.start.checked_add(relative_end) else {
+            return Err(QubitRangeError::Overflow);
         };
 
         Ok(Self { start, end })
@@ -543,12 +549,7 @@ impl From<QubitError> for QubitRegisterError {
 
             QubitError::InvalidCount { count } => Self::CountNotRepresentable { count },
 
-            QubitError::InvalidQubit { qubit } => Self::OutOfRange {
-                qubit,
-                num_qubits: 0,
-            },
-
-            QubitError::NoAvailableQubit => Self::EmptyOperandSet,
+            QubitError::AllocationFailed { count } => Self::AllocationFailed { count },
         }
     }
 }
@@ -634,6 +635,10 @@ impl QubitRegister {
     ///
     /// The method still performs checked host-representation and allocation
     /// handling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: the requested register count cannot be represented by the host's address-space/vector representation; the allocator could not reserve the requested memory; or when `try_reserve_exact` fails.
     pub fn try_new_unbounded(count: usize) -> Result<Self, QubitRegisterError> {
         if count > Self::maximum_constructible_count() {
             return Err(QubitRegisterError::CountNotRepresentable { count });
@@ -661,10 +666,9 @@ impl QubitRegister {
     pub const fn maximum_constructible_count() -> usize {
         let element_size = std::mem::size_of::<Qubit>();
 
-        if element_size == 0 {
-            usize::MAX
-        } else {
-            (isize::MAX as usize) / element_size
+        match (isize::MAX as usize).checked_div(element_size) {
+            Some(count) => count,
+            None => usize::MAX,
         }
     }
 
@@ -672,6 +676,10 @@ impl QubitRegister {
     ///
     /// The range is materialized into a dense register, so callers should use
     /// this only when materialization is explicitly desired.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] when the conversion fails.
     pub fn try_from_range(range: QubitRange, maximum: usize) -> Result<Self, QubitRegisterError> {
         Self::try_new(range.len(), maximum)
     }
@@ -682,13 +690,13 @@ impl QubitRegister {
 
     /// Returns the number of logical qubits in the register.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns whether the register contains no qubits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 
@@ -705,7 +713,7 @@ impl QubitRegister {
     /// This is the non-const form because it derives the end from the current
     /// vector length.
     #[must_use]
-    pub fn qubit_range(&self) -> QubitRange {
+    pub const fn qubit_range(&self) -> QubitRange {
         QubitRange {
             start: 0,
             end: self.qubits.len(),
@@ -715,6 +723,10 @@ impl QubitRegister {
     /// Returns a logical qubit by canonical identifier.
     ///
     /// This performs range validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit does not belong to the register.
     pub fn get(&self, qubit: QubitId) -> Result<&Qubit, QubitRegisterError> {
         self.qubits
             .get(qubit.index())
@@ -749,7 +761,11 @@ impl QubitRegister {
     // ------------------------------------------------------------------------
 
     /// Validates logical-register membership.
-    pub fn validate(&self, qubit: QubitId) -> Result<(), QubitRegisterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit does not belong to the register.
+    pub const fn validate(&self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         if qubit.index() >= self.len() {
             return Err(QubitRegisterError::OutOfRange {
                 qubit,
@@ -761,6 +777,10 @@ impl QubitRegister {
     }
 
     /// Validates membership and rejects disabled qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit is disabled.
     pub fn validate_usable(&self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get(qubit)?;
 
@@ -778,6 +798,10 @@ impl QubitRegister {
     /// - out-of-range identifiers;
     /// - duplicate identifiers;
     /// - disabled qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] when `validate_unique_qubits` or `validate_usable` fails.
     pub fn validate_operands(&self, qubits: &[QubitId]) -> Result<(), QubitRegisterError> {
         validate_unique_qubits(qubits)?;
 
@@ -791,7 +815,11 @@ impl QubitRegister {
     /// Validates that every qubit in a range belongs to this register.
     ///
     /// No allocation occurs.
-    pub fn validate_range(&self, range: QubitRange) -> Result<(), QubitRegisterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit does not belong to the register.
+    pub const fn validate_range(&self, range: QubitRange) -> Result<(), QubitRegisterError> {
         if range.end() > self.len() {
             let qubit = QubitId::new(range.end().saturating_sub(1));
 
@@ -828,12 +856,12 @@ impl QubitRegister {
     /// Returns whether a logical qubit is present and usable.
     #[must_use]
     pub fn contains_usable(&self, qubit: QubitId) -> bool {
-        self.get_opt(qubit).map(Qubit::is_usable).unwrap_or(false)
+        self.get_opt(qubit).is_some_and(Qubit::is_usable)
     }
 
     /// Returns whether a logical qubit exists in this register.
     #[must_use]
-    pub fn contains(&self, qubit: QubitId) -> bool {
+    pub const fn contains(&self, qubit: QubitId) -> bool {
         qubit.index() < self.len()
     }
 
@@ -869,6 +897,10 @@ impl QubitRegister {
     ///
     /// This is compiler bookkeeping only. It does not represent a simulator
     /// state transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit is disabled; or when `get_mut_internal` fails.
     pub fn mark_measured(&mut self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get_mut_internal(qubit)?;
 
@@ -876,7 +908,7 @@ impl QubitRegister {
             return Err(QubitRegisterError::Disabled { qubit });
         }
 
-        value.mark_measured_internal();
+        value.mark_measured();
 
         Ok(())
     }
@@ -884,6 +916,10 @@ impl QubitRegister {
     /// Marks a logical qubit as reset.
     ///
     /// This is compiler bookkeeping only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit is disabled; or when `get_mut_internal` fails.
     pub fn reset(&mut self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get_mut_internal(qubit)?;
 
@@ -891,7 +927,7 @@ impl QubitRegister {
             return Err(QubitRegisterError::Disabled { qubit });
         }
 
-        value.mark_reset_internal();
+        value.mark_reset();
 
         Ok(())
     }
@@ -900,6 +936,10 @@ impl QubitRegister {
     ///
     /// State transitions are explicit; this method does not infer availability
     /// from unrelated operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] in these cases: a logical qubit is disabled; or when `get_mut_internal` fails.
     pub fn mark_available(&mut self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get_mut_internal(qubit)?;
 
@@ -907,7 +947,7 @@ impl QubitRegister {
             return Err(QubitRegisterError::Disabled { qubit });
         }
 
-        value.mark_available_internal();
+        value.mark_available();
 
         Ok(())
     }
@@ -915,19 +955,27 @@ impl QubitRegister {
     /// Disables a logical qubit in the IR namespace.
     ///
     /// This does not disable a physical machine resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] when `get_mut_internal` fails.
     pub fn disable(&mut self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get_mut_internal(qubit)?;
 
-        value.mark_disabled_internal();
+        value.mark_disabled();
 
         Ok(())
     }
 
     /// Re-enables a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitRegisterError`] when `get_mut_internal` fails.
     pub fn enable(&mut self, qubit: QubitId) -> Result<(), QubitRegisterError> {
         let value = self.get_mut_internal(qubit)?;
 
-        value.mark_available_internal();
+        value.mark_available();
 
         Ok(())
     }
@@ -994,6 +1042,10 @@ impl<'a> IntoIterator for &'a QubitRegister {
 ///
 /// This is appropriate for IR operand collections and avoids quadratic
 /// duplicate searching.
+///
+/// # Errors
+///
+/// Returns a [`QubitRegisterError`] in these cases: a logical qubit occurs more than once in an operand collection.
 pub fn validate_unique_qubits(qubits: &[QubitId]) -> Result<(), QubitRegisterError> {
     if qubits.len() < 2 {
         return Ok(());
@@ -1019,6 +1071,10 @@ pub fn validate_unique_qubits(qubits: &[QubitId]) -> Result<(), QubitRegisterErr
 /// 2. range.
 ///
 /// It does not check hardware topology or capabilities.
+///
+/// # Errors
+///
+/// Returns a [`QubitRegisterError`] in these cases: a logical qubit does not belong to the register; or when `validate_unique_qubits` fails.
 pub fn validate_qubits(qubits: &[QubitId], num_qubits: usize) -> Result<(), QubitRegisterError> {
     validate_unique_qubits(qubits)?;
 
@@ -1034,6 +1090,10 @@ pub fn validate_qubits(qubits: &[QubitId], num_qubits: usize) -> Result<(), Qubi
 /// Validates logical operands against a concrete register.
 ///
 /// This additionally rejects disabled qubits.
+///
+/// # Errors
+///
+/// Returns a [`QubitRegisterError`] when validation finds a violated invariant.
 pub fn validate_usable_qubits(
     qubits: &[QubitId],
     register: &QubitRegister,
@@ -1071,6 +1131,10 @@ pub fn canonicalize_qubits(qubits: &[QubitId]) -> Vec<QubitId> {
 /// Returns a sorted unique copy of the supplied logical-qubit identifiers.
 ///
 /// Returns an error when duplicates are present.
+///
+/// # Errors
+///
+/// Returns a [`QubitRegisterError`] when `validate_unique_qubits` fails.
 pub fn canonicalize_unique_qubits(qubits: &[QubitId]) -> Result<Vec<QubitId>, QubitRegisterError> {
     validate_unique_qubits(qubits)?;
 

@@ -400,18 +400,6 @@
 #![deny(unused_must_use)]
 
 //
-// Canonical parent-module bridges used only by the incorporated implementation.
-//
-// They are deliberately private to the `pulse` module. Consumers continue to
-// use the canonical paths exported below.
-//
-
-#[cfg(feature = "full")]
-pub(crate) use super::identity;
-#[cfg(feature = "full")]
-pub(crate) use super::parameter;
-
-//
 // Incorporate the existing complete pulse implementation.
 //
 // `path` is relative to this module's source directory:
@@ -432,32 +420,25 @@ pub(crate) use super::parameter;
 mod implementation;
 
 /// Canonical, hardware-independent representation of calibration definitions.
-#[cfg(feature = "full")]
 pub mod calibration;
 
 /// Canonical, hardware-independent representation of quantum signal.
-#[cfg(feature = "full")]
 pub mod capture;
 
 /// Canonical, hardware-independent representation of pulse envelopes.
-#[cfg(feature = "full")]
 pub mod envelope;
 
 /// Canonical, hardware-independent representation of pulse/control frames.
-#[cfg(feature = "full")]
 pub mod frame;
 
 /// Canonical, hardware-independent representation of pulse/control I/O ports.
-#[cfg(feature = "full")]
 pub mod port;
 
 /// Canonical, hardware-independent representation and storage semantics for explicitly sampled
 /// pulse/waveform data.
-#[cfg(feature = "full")]
 pub mod sample;
 
 /// Canonical, hardware-independent waveform definitions for the Zamani.
-#[cfg(feature = "full")]
 pub mod waveform;
 
 //

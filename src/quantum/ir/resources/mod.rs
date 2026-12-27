@@ -615,7 +615,6 @@ pub mod resource;
 /// Canonical capability requirements.
 ///
 /// Capability semantics remain independent of hardware declarations.
-#[cfg(feature = "full")]
 pub mod capability;
 
 /// Canonical logical-to-physical mapping.
@@ -624,13 +623,14 @@ pub mod capability;
 pub mod mapping;
 
 /// Resource constraints between operations and qubits.
+#[cfg(feature = "full")]
 pub mod constraint;
 
 /// Locality and neighbourhood requirements.
-#[cfg(feature = "full")]
 pub mod locality;
 
 /// Individual resource requirements.
+#[cfg(feature = "full")]
 pub mod requirement;
 
 /// Abstract qubit-connectivity topology.

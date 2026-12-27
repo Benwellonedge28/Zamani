@@ -466,7 +466,7 @@ impl fmt::Display for FermionicOperator {
 ///
 /// Complex coefficients are represented explicitly as real and imaginary
 /// parameters rather than by prematurely evaluating them.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FermionicCoefficient {
     /// Real scalar coefficient.
     Real(Parameter),
@@ -483,6 +483,10 @@ pub enum FermionicCoefficient {
 
 impl FermionicCoefficient {
     /// Creates a real coefficient from an existing parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a symbolic parameter failed validation; or when `validate` fails.
     pub fn real(parameter: Parameter) -> FermionicResult<Self> {
         parameter
             .validate()
@@ -492,6 +496,10 @@ impl FermionicCoefficient {
     }
 
     /// Creates a complex coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a symbolic parameter failed validation; or when `validate` fails.
     pub fn complex(real: Parameter, imaginary: Parameter) -> FermionicResult<Self> {
         real.validate()
             .map_err(|_| FermionicError::ParameterError)?;
@@ -504,11 +512,19 @@ impl FermionicCoefficient {
     }
 
     /// Creates the exact real coefficient `1`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a symbolic parameter failed validation; or when `constant` fails.
     pub fn one() -> FermionicResult<Self> {
         Self::real(Parameter::constant(1.0).map_err(|_| FermionicError::ParameterError)?)
     }
 
     /// Creates the exact real coefficient `0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a symbolic parameter failed validation; or when `constant` fails.
     pub fn zero() -> FermionicResult<Self> {
         Self::real(Parameter::constant(0.0).map_err(|_| FermionicError::ParameterError)?)
     }
@@ -526,6 +542,10 @@ impl FermionicCoefficient {
     }
 
     /// Validates the coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a symbolic parameter failed validation; or when `validate` fails.
     pub fn validate(&self) -> FermionicResult<()> {
         match self {
             Self::Real(value) => value.validate().map_err(|_| FermionicError::ParameterError),
@@ -564,7 +584,7 @@ impl Default for FermionicCoefficient {
 ///
 /// The constructor preserves caller order. No implicit Jordan-Wigner,
 /// Bravyi-Kitaev, parity, or other qubit encoding is performed here.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FermionicTerm {
     coefficient: FermionicCoefficient,
     operators: Vec<FermionicOperator>,
@@ -572,6 +592,10 @@ pub struct FermionicTerm {
 
 impl FermionicTerm {
     /// Creates a fermionic term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a term contains no operators where at least one is required; or when `validate` fails.
     pub fn new(
         coefficient: FermionicCoefficient,
         operators: Vec<FermionicOperator>,
@@ -589,6 +613,10 @@ impl FermionicTerm {
     }
 
     /// Creates a one-body creation/annihilation term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] when the input violates this function's preconditions.
     pub fn one_body(
         coefficient: FermionicCoefficient,
         creation: FermionicModeId,
@@ -608,6 +636,10 @@ impl FermionicTerm {
     /// ```text
     /// a†_p a_p
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] when the input violates this function's preconditions.
     pub fn number_operator(
         coefficient: FermionicCoefficient,
         mode: FermionicModeId,
@@ -626,6 +658,10 @@ impl FermionicTerm {
     /// ```text
     /// a†_p a†_q a_r a_s
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] when the input violates this function's preconditions.
     pub fn two_body(
         coefficient: FermionicCoefficient,
         p: FermionicModeId,
@@ -646,7 +682,7 @@ impl FermionicTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &FermionicCoefficient {
+    pub const fn coefficient(&self) -> &FermionicCoefficient {
         &self.coefficient
     }
 
@@ -658,7 +694,7 @@ impl FermionicTerm {
 
     /// Returns the number of ladder operators in this term.
     #[must_use]
-    pub fn operator_count(&self) -> usize {
+    pub const fn operator_count(&self) -> usize {
         self.operators.len()
     }
 
@@ -701,17 +737,25 @@ impl FermionicTerm {
     ///
     /// Fermionic parity is even when the number of ladder operators is even.
     #[must_use]
-    pub fn parity(&self) -> u8 {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub const fn parity(&self) -> u8 {
         (self.operators.len() & 1) as u8
     }
 
     /// Returns whether the term has even fermionic parity.
     #[must_use]
-    pub fn is_even(&self) -> bool {
+    pub const fn is_even(&self) -> bool {
         self.parity() == 0
     }
 
     /// Validates local term invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a term contains no operators where at least one is required; or when `validate` fails.
     pub fn validate(&self) -> FermionicResult<()> {
         self.coefficient.validate()?;
 
@@ -757,7 +801,7 @@ impl FermionicTerm {
 /// - arbitrary finite fermionic operator sums.
 ///
 /// It does not require a particular qubit encoding.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FermionicHamiltonian {
     modes: BTreeMap<FermionicModeId, FermionicMode>,
     terms: Vec<FermionicTerm>,
@@ -772,7 +816,7 @@ impl Default for FermionicHamiltonian {
 impl FermionicHamiltonian {
     /// Creates an empty fermionic Hamiltonian.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             modes: BTreeMap::new(),
             terms: Vec::new(),
@@ -783,6 +827,10 @@ impl FermionicHamiltonian {
     ///
     /// Registration is explicit so validation can detect references to modes
     /// that were not declared by the owning program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a term contains duplicate mode metadata where uniqueness is required.
     pub fn add_mode(&mut self, mode: FermionicMode) -> FermionicResult<()> {
         if self.modes.contains_key(&mode.id()) {
             return Err(FermionicError::DuplicateMode { mode: mode.id() });
@@ -793,6 +841,10 @@ impl FermionicHamiltonian {
     }
 
     /// Adds an already validated term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a requested operation cannot be performed without violating an invariant; or when `validate` fails.
     pub fn add_term(&mut self, term: FermionicTerm) -> FermionicResult<()> {
         term.validate()?;
 
@@ -809,7 +861,6 @@ impl FermionicHamiltonian {
     }
 
     /// Returns all declared modes in deterministic order.
-    #[must_use]
     pub fn modes(&self) -> impl Iterator<Item = &FermionicMode> {
         self.modes.values()
     }
@@ -836,13 +887,13 @@ impl FermionicHamiltonian {
 
     /// Returns the number of terms.
     #[must_use]
-    pub fn term_count(&self) -> usize {
+    pub const fn term_count(&self) -> usize {
         self.terms.len()
     }
 
     /// Returns whether the Hamiltonian contains no terms.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.terms.is_empty()
     }
 
@@ -873,6 +924,10 @@ impl FermionicHamiltonian {
     }
 
     /// Validates the complete Hamiltonian.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a fermionic mode identifier is invalid; A requested operation cannot be performed without violating an invariant; or when `validate` fails.
     pub fn validate(&self) -> FermionicResult<()> {
         for mode in self.modes.values() {
             if mode.id().value() == u64::MAX {
@@ -902,7 +957,7 @@ impl FermionicHamiltonian {
     pub fn canonical_term_order(&self) -> Vec<&FermionicTerm> {
         let mut terms: Vec<&FermionicTerm> = self.terms.iter().collect();
 
-        terms.sort_by(|left, right| left.structural_key().cmp(&right.structural_key()));
+        terms.sort_by_key(|left| left.structural_key());
 
         terms
     }
@@ -940,7 +995,7 @@ impl Default for FermionicQubitEncoding {
 impl FermionicQubitEncoding {
     /// Creates an empty encoding.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             mode_to_qubit: BTreeMap::new(),
             qubit_to_mode: BTreeMap::new(),
@@ -948,6 +1003,10 @@ impl FermionicQubitEncoding {
     }
 
     /// Adds a one-to-one fermionic-mode-to-qubit mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a qubit encoding maps one fermionic mode more than once; A qubit encoding maps one qubit to more than one fermionic mode.
     pub fn insert(&mut self, mode: FermionicModeId, qubit: QubitId) -> FermionicResult<()> {
         if self.mode_to_qubit.contains_key(&mode) {
             return Err(FermionicError::DuplicateModeMapping { mode });
@@ -995,6 +1054,10 @@ impl FermionicQubitEncoding {
     }
 
     /// Validates that every required mode has a mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FermionicError`] in these cases: a mapping is missing a mode.
     pub fn validate_for_modes<I>(&self, modes: I) -> FermionicResult<()>
     where
         I: IntoIterator<Item = FermionicModeId>,
@@ -1018,6 +1081,10 @@ impl FermionicQubitEncoding {
 /// ```text
 /// n_p = a†_p a_p
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FermionicError`] when the input violates this function's preconditions.
 pub fn number_operator(
     coefficient: FermionicCoefficient,
     mode: FermionicModeId,
@@ -1030,6 +1097,10 @@ pub fn number_operator(
 /// ```text
 /// a†_p a_q
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FermionicError`] when the input violates this function's preconditions.
 pub fn hopping_term(
     coefficient: FermionicCoefficient,
     from: FermionicModeId,
@@ -1043,6 +1114,10 @@ pub fn hopping_term(
 /// ```text
 /// a†_p a†_q a_r a_s
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FermionicError`] when the input violates this function's preconditions.
 pub fn two_body_term(
     coefficient: FermionicCoefficient,
     p: FermionicModeId,
@@ -1113,7 +1188,7 @@ mod tests {
     }
 
     #[test]
-    fn Hamiltonian_requires_declared_modes() {
+    fn hamiltonian_requires_declared_modes() {
         let mut hamiltonian = FermionicHamiltonian::new();
 
         hamiltonian
@@ -1127,7 +1202,7 @@ mod tests {
     }
 
     #[test]
-    fn Hamiltonian_accepts_declared_modes() {
+    fn hamiltonian_accepts_declared_modes() {
         let mut hamiltonian = FermionicHamiltonian::new();
 
         hamiltonian

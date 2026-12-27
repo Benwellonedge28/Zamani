@@ -354,7 +354,6 @@
 /// Owns branch structure such as conditional execution and branch-specific
 /// validation. It may consume conditions and operation/control-flow
 /// references, but it does not own the canonical program operation model.
-#[cfg(feature = "full")]
 pub mod branch;
 
 /// Classical predicates used by quantum/classical control flow.
@@ -368,11 +367,9 @@ pub mod condition;
 ///
 /// Owns control-flow nodes, transfers, validation context/policy, and
 /// cross-construct structural semantics.
-#[cfg(feature = "full")]
 pub mod control_flow;
 
 /// Production-grade, hardware-independent representation of classical.
-#[cfg(feature = "full")]
 pub mod classical_feedback;
 
 /// Production-grade, target-independent representation of conditional.
@@ -380,14 +377,12 @@ pub mod classical_feedback;
 pub mod guard;
 
 /// Production-grade, hardware-independent representation of multi-way.
-#[cfg(feature = "full")]
 pub mod switch;
 
 /// Loop semantics.
 ///
 /// Owns loop forms, iteration domains, loop variables, and loop-specific
 /// structural validation.
-#[cfg(feature = "full")]
 pub mod r#loop;
 
 // =============================================================================
@@ -413,7 +408,6 @@ pub mod r#loop;
 // Control-flow core
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use control_flow::{
     ControlFlowError, ControlFlowResult, ControlFlowValidationContext, ControlFlowValidationPolicy,
     ControlTransfer,

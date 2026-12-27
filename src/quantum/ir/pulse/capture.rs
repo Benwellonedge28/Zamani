@@ -298,7 +298,7 @@ use std::fmt;
 
 use super::super::core::identity::{ChannelId, FrameId, ResourceId, WaveformId};
 use super::super::quantum::qubit::QubitId;
-use super::pulse::PulseDuration;
+use super::implementation::PulseDuration;
 
 // ============================================================================
 // Schema
@@ -415,7 +415,7 @@ impl CaptureTarget {
     /// Global and resource targets return zero because their concrete scope is
     /// not represented as a logical-qubit collection.
     #[must_use]
-    pub fn explicit_qubit_count(&self) -> usize {
+    pub const fn explicit_qubit_count(&self) -> usize {
         match self {
             Self::Qubit(_) => 1,
             Self::Qubits(qubits) => qubits.len(),
@@ -427,7 +427,7 @@ impl CaptureTarget {
     ///
     /// Global and resource targets return an empty slice.
     #[must_use]
-    pub fn logical_qubits(&self) -> &[QubitId] {
+    pub const fn logical_qubits(&self) -> &[QubitId] {
         match self {
             Self::Qubit(qubit) => std::slice::from_ref(qubit),
             Self::Qubits(qubits) => qubits.as_slice(),
@@ -436,10 +436,12 @@ impl CaptureTarget {
     }
 
     /// Validates the target's canonical structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: no logical targets were supplied to an explicit target set; an explicit target set is not sorted and unique.
     pub fn validate(&self) -> CaptureResult<()> {
         match self {
-            Self::Qubit(_) => Ok(()),
-
             Self::Qubits(qubits) => {
                 if qubits.is_empty() {
                     return Err(CaptureError::EmptyTargetSet);
@@ -452,7 +454,7 @@ impl CaptureTarget {
                 Ok(())
             }
 
-            Self::Resource(_) | Self::Global => Ok(()),
+            Self::Qubit(_) | Self::Resource(_) | Self::Global => Ok(()),
         }
     }
 }
@@ -467,7 +469,7 @@ impl CaptureTarget {
 /// or by a downstream target-specific definition.
 ///
 /// The IR intentionally does not require every capture to expose an explicit
-/// duration because OpenPulse permits capture duration to be inferred by the
+/// duration because `OpenPulse` permits capture duration to be inferred by the
 /// capture implementation.
 ///
 /// `Explicit` remains exact and hardware-independent. Conversion to a
@@ -638,7 +640,7 @@ impl CaptureShape {
 /// A waveform is only referenced here. The waveform definition itself remains
 /// owned by `waveform.rs`.
 ///
-/// This corresponds to the OpenPulse notion of a capture filter/kernel used to
+/// This corresponds to the `OpenPulse` notion of a capture filter/kernel used to
 /// distill acquired IQ data into a result.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CaptureFilter {
@@ -823,6 +825,10 @@ impl CaptureValidationPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: validation policy is invalid.
     pub const fn validate(self) -> CaptureResult<()> {
         if self.max_metadata_key_bytes == 0 {
             return Err(CaptureError::InvalidPolicy(
@@ -876,7 +882,7 @@ impl CaptureSpec {
     /// The output defaults to `None`, matching the possibility of acquisition
     /// into an implementation-defined buffer.
     #[must_use]
-    pub fn new(target: CaptureTarget, frame: FrameId) -> Self {
+    pub const fn new(target: CaptureTarget, frame: FrameId) -> Self {
         Self {
             target,
             resources: CaptureResources::new(frame),
@@ -1009,22 +1015,30 @@ impl CaptureSpec {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &CaptureMetadata {
+    pub const fn metadata(&self) -> &CaptureMetadata {
         &self.metadata
     }
 
     /// Returns the number of explicitly materialized logical-qubit targets.
     #[must_use]
-    pub fn explicit_target_count(&self) -> usize {
+    pub const fn explicit_target_count(&self) -> usize {
         self.target.explicit_qubit_count()
     }
 
     /// Validates using the default defensive policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CaptureResult<()> {
         self.validate_with_policy(CaptureValidationPolicy::default())
     }
 
     /// Validates using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: an explicit target count exceeds the caller's policy; explicit duration is zero; processing requires a waveform filter but none was supplied; output kind and result shape are semantically incompatible; processing and output kinds are inconsistent; or when `validate` fails.
     pub fn validate_with_policy(&self, policy: CaptureValidationPolicy) -> CaptureResult<()> {
         policy.validate()?;
 
@@ -1077,16 +1091,16 @@ impl CaptureSpec {
         }
 
         for (key, value) in &self.metadata {
-            if key.as_bytes().len() > policy.max_metadata_key_bytes {
+            if key.len() > policy.max_metadata_key_bytes {
                 return Err(CaptureError::MetadataKeyTooLarge {
-                    actual: key.as_bytes().len(),
+                    actual: key.len(),
                     maximum: policy.max_metadata_key_bytes,
                 });
             }
 
-            if value.as_bytes().len() > policy.max_metadata_value_bytes {
+            if value.len() > policy.max_metadata_value_bytes {
                 return Err(CaptureError::MetadataValueTooLarge {
-                    actual: value.as_bytes().len(),
+                    actual: value.len(),
                     maximum: policy.max_metadata_value_bytes,
                 });
             }
@@ -1121,6 +1135,10 @@ impl CaptureOperation {
     /// Creates a capture operation.
     ///
     /// The specification is validated before being accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when `validate` fails.
     pub fn new(specification: CaptureSpec) -> CaptureResult<Self> {
         specification.validate()?;
 
@@ -1128,6 +1146,10 @@ impl CaptureOperation {
     }
 
     /// Creates a capture operation under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when `validate_with_policy` fails.
     pub fn new_with_policy(
         specification: CaptureSpec,
         policy: CaptureValidationPolicy,
@@ -1150,11 +1172,19 @@ impl CaptureOperation {
     }
 
     /// Validates the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CaptureResult<()> {
         self.specification.validate()
     }
 
     /// Validates under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
     pub fn validate_with_policy(&self, policy: CaptureValidationPolicy) -> CaptureResult<()> {
         self.specification.validate_with_policy(policy)
     }

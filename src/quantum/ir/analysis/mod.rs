@@ -170,7 +170,7 @@
 //!
 //! In particular:
 //!
-//! ```rust
+//! ```text
 //! use crate::quantum::ir::qubit::QubitId;
 //! ```
 //!
@@ -433,19 +433,19 @@
 //!
 //! declares:
 //!
-//! ```rust
+//! ```text
 //! pub mod analysis;
 //! ```
 //!
 //! Consumers then use:
 //!
-//! ```rust
+//! ```text
 //! use crate::quantum::ir::analysis;
 //! ```
 //!
 //! or a specific API:
 //!
-//! ```rust
+//! ```text
 //! use crate::quantum::ir::analysis::analyze;
 //! ```
 //!
@@ -546,6 +546,7 @@ pub mod resource_usage;
 
 /// `statistics.rs` owns deterministic, read-only statistical aggregation for the canonical
 /// logical quantum IR.
+#[cfg(feature = "full")]
 pub mod statistics;
 
 // =============================================================================
@@ -576,11 +577,12 @@ pub mod statistics;
 //
 // Specialized consumers should use the child module path directly.
 
+#[cfg(feature = "full")]
 pub use analysis::{
-    analyze, analyze_with_limits, arity_histogram, basic_statistics, basic_statistics_with_limits,
-    classical_bit_usage, classical_bit_usage_with_limits, gate_histogram, logical_depth,
-    qubit_usage, qubit_usage_with_limits, ArityCount, BasicCircuitStatistics, CircuitStatistics,
-    ClassicalBitUsage, GateKindCount, QubitUsage,
+    analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+    classical_bit_usage, classical_bit_usage_with_limits, qubit_usage, qubit_usage_with_limits,
+    ArityCount, BasicCircuitStatistics, CircuitStatistics, ClassicalBitUsage, GateKindCount,
+    QubitUsage,
 };
 
 // Dependency analysis remains available through:

@@ -210,9 +210,9 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use super::super::control::control_flow::{
-    ClassicalBool, ClassicalPredicate, ControlFlowBlock, ControlFlowError, ControlFlowNode,
-    ControlFlowRegion, ControlFlowValidationContext, ControlFlowValidationPolicy, ControlTransfer,
-    IntegerLoopRange, LoopDomain, LoopVariable, QubitLoopRange, ReturnValue,
+    ClassicalPredicate, ControlFlowBlock, ControlFlowError, ControlFlowNode, ControlFlowRegion,
+    ControlFlowValidationContext, ControlFlowValidationPolicy, ControlTransfer, IntegerLoopRange,
+    LoopDomain, LoopVariable, QubitLoopRange, ReturnValue,
 };
 use super::super::identity::OperationId;
 use super::super::limits::QuantumIrLimits;
@@ -627,7 +627,11 @@ impl ControlFlowValidationStats {
         Ok(())
     }
 
-    fn observe_depth(&mut self, depth: usize) -> ControlFlowValidationResult<()> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn observe_depth(&mut self, depth: usize) -> ControlFlowValidationResult<()> {
         if depth > self.maximum_depth {
             self.maximum_depth = depth;
         }
@@ -647,6 +651,10 @@ impl ControlFlowValidationStats {
 ///
 /// Use [`validate_region_with_operation_registry`] when that registry is
 /// available.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_region(
     region: &ControlFlowRegion,
     config: &ControlFlowValidationConfig,
@@ -662,6 +670,10 @@ pub fn validate_region(
 ///
 /// The validator does not require the entire program representation to be
 /// coupled to control-flow validation.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_region_with_operation_registry(
     region: &ControlFlowRegion,
     config: &ControlFlowValidationConfig,
@@ -671,6 +683,10 @@ pub fn validate_region_with_operation_registry(
 }
 
 /// Validates a region using the repository production resource policy.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_region_production(
     region: &ControlFlowRegion,
     num_qubits: usize,
@@ -688,6 +704,10 @@ pub fn validate_region_production(
 }
 
 /// Validates a region using an explicitly supplied `QuantumIrLimits`.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_region_with_limits(
     region: &ControlFlowRegion,
     num_qubits: usize,
@@ -702,6 +722,10 @@ pub fn validate_region_with_limits(
 }
 
 /// Validates a single control-flow block.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_block(
     block: &ControlFlowBlock,
     config: &ControlFlowValidationConfig,
@@ -710,6 +734,10 @@ pub fn validate_block(
 }
 
 /// Validates a single control-flow block against an operation registry.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
 pub fn validate_block_with_operation_registry(
     block: &ControlFlowBlock,
     config: &ControlFlowValidationConfig,
@@ -719,6 +747,10 @@ pub fn validate_block_with_operation_registry(
 }
 
 /// Validates a single node.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when `validate_stack` fails.
 pub fn validate_node(
     node: &ControlFlowNode,
     config: &ControlFlowValidationConfig,
@@ -739,6 +771,10 @@ pub fn validate_node(
 }
 
 /// Validates a single node against an operation registry.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when `validate_stack` fails.
 pub fn validate_node_with_operation_registry(
     node: &ControlFlowNode,
     config: &ControlFlowValidationConfig,
@@ -800,15 +836,9 @@ fn validate_block_internal(
 }
 
 fn validate_configuration(config: &ControlFlowValidationConfig) -> ControlFlowValidationResult<()> {
-    config.limits.validate().map_err(|error| {
+    config.limits.validate().map_err(|_| {
         ControlFlowValidationError::Semantic(ControlFlowError::InvalidStructure {
-            reason: match error {
-                super::super::limits::LimitsError::InvalidConfiguration { .. } => {
-                    "invalid QuantumIrLimits configuration"
-                }
-
-                _ => "invalid QuantumIrLimits configuration",
-            },
+            reason: "invalid QuantumIrLimits configuration",
         })
     })?;
 
@@ -849,6 +879,10 @@ struct ValidationFrame<'a> {
 ///
 /// The reverse insertion order ensures that the original execution order is
 /// preserved when the stack is popped.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn push_block_frames<'a>(
     block: &'a ControlFlowBlock,
     depth: usize,
@@ -870,8 +904,8 @@ fn push_block_frames<'a>(
 // Stack traversal
 // =============================================================================
 
-fn validate_stack<'a>(
-    stack: &mut Vec<ValidationFrame<'a>>,
+fn validate_stack(
+    stack: &mut Vec<ValidationFrame<'_>>,
     config: &ControlFlowValidationConfig,
     operations: Option<&BTreeSet<OperationId>>,
     stats: &mut ControlFlowValidationStats,
@@ -1001,7 +1035,7 @@ fn validate_stack<'a>(
 // Node limits
 // =============================================================================
 
-fn check_node_limit(requested: usize, maximum: usize) -> ControlFlowValidationResult<()> {
+const fn check_node_limit(requested: usize, maximum: usize) -> ControlFlowValidationResult<()> {
     if requested > maximum {
         return Err(ControlFlowValidationError::NodeLimitExceeded { requested, maximum });
     }
@@ -1009,7 +1043,7 @@ fn check_node_limit(requested: usize, maximum: usize) -> ControlFlowValidationRe
     Ok(())
 }
 
-fn check_depth_limit(requested: usize, maximum: usize) -> ControlFlowValidationResult<()> {
+const fn check_depth_limit(requested: usize, maximum: usize) -> ControlFlowValidationResult<()> {
     if requested > maximum {
         return Err(ControlFlowValidationError::DepthLimitExceeded { requested, maximum });
     }
@@ -1017,7 +1051,10 @@ fn check_depth_limit(requested: usize, maximum: usize) -> ControlFlowValidationR
     Ok(())
 }
 
-fn check_condition_limit(requested: usize, maximum: usize) -> ControlFlowValidationResult<()> {
+const fn check_condition_limit(
+    requested: usize,
+    maximum: usize,
+) -> ControlFlowValidationResult<()> {
     if requested > maximum {
         return Err(ControlFlowValidationError::ConditionLimitExceeded { requested, maximum });
     }
@@ -1051,7 +1088,7 @@ fn consume_validation_step(
 // Block validation
 // =============================================================================
 
-fn validate_required_block(
+const fn validate_required_block(
     block: &ControlFlowBlock,
     name: &'static str,
 ) -> ControlFlowValidationResult<()> {
@@ -1107,11 +1144,7 @@ fn validate_predicate(
         match frame.predicate {
             ClassicalPredicate::Constant(_) => {}
 
-            ClassicalPredicate::Bit(bit) => {
-                validate_classical_bit_counted(*bit, config.num_classical_bits, stats)?;
-            }
-
-            ClassicalPredicate::BitEquals { bit, value: _ } => {
+            ClassicalPredicate::Bit(bit) | ClassicalPredicate::BitEquals { bit, value: _ } => {
                 validate_classical_bit_counted(*bit, config.num_classical_bits, stats)?;
             }
 
@@ -1172,7 +1205,7 @@ fn checked_predicate_depth(depth: usize) -> ControlFlowValidationResult<usize> {
 
 /// Counts one classical reference, then validates the bit.
 fn validate_classical_bit_counted(
-    bit: super::super::measurement::ClassicalBitId,
+    bit: crate::quantum::ir::measurement::ClassicalBitId,
     num_classical_bits: usize,
     stats: &mut ControlFlowValidationStats,
 ) -> ControlFlowValidationResult<()> {
@@ -1184,7 +1217,11 @@ fn validate_classical_bit_counted(
 // Loop validation
 // =============================================================================
 
-fn validate_loop_variable(variable: LoopVariable) -> ControlFlowValidationResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_loop_variable(variable: LoopVariable) -> ControlFlowValidationResult<()> {
     // LoopVariable is an opaque identity.
     //
     // Do NOT reserve u64::MAX or any other integer as an artificial invalid
@@ -1220,7 +1257,7 @@ fn validate_loop_domain(
     Ok(())
 }
 
-fn validate_integer_loop_range(
+const fn validate_integer_loop_range(
     range: &IntegerLoopRange,
     _config: &ControlFlowValidationConfig,
 ) -> ControlFlowValidationResult<()> {
@@ -1258,7 +1295,7 @@ fn validate_integer_loop_range(
     Ok(())
 }
 
-fn validate_qubit_loop_range(
+const fn validate_qubit_loop_range(
     range: &QubitLoopRange,
     num_qubits: usize,
 ) -> ControlFlowValidationResult<()> {
@@ -1288,7 +1325,7 @@ fn validate_qubit_loop_range(
 // Transfer validation
 // =============================================================================
 
-fn validate_transfer_context(
+const fn validate_transfer_context(
     transfer: ControlTransfer,
     in_loop: bool,
     in_function: bool,
@@ -1345,7 +1382,11 @@ fn validate_return_value(
 /// Validates a logical qubit against an enclosing logical namespace.
 ///
 /// This is intentionally independent of a `QubitRegister` allocation.
-pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> ControlFlowValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] in these cases: a logical-qubit reference is outside the enclosing logical namespace.
+pub const fn validate_qubit(qubit: QubitId, num_qubits: usize) -> ControlFlowValidationResult<()> {
     if qubit.index() >= num_qubits {
         return Err(ControlFlowValidationError::QubitOutOfRange {
             qubit,
@@ -1360,7 +1401,11 @@ pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> ControlFlowValidatio
 ///
 /// This is safe for very large ranges because it performs only endpoint
 /// validation.
-pub fn validate_qubit_range(
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] when validation finds a violated invariant.
+pub const fn validate_qubit_range(
     range: &QubitLoopRange,
     num_qubits: usize,
 ) -> ControlFlowValidationResult<()> {
@@ -1368,8 +1413,12 @@ pub fn validate_qubit_range(
 }
 
 /// Validates a classical bit against its enclosing namespace.
-pub fn validate_classical_bit(
-    bit: super::super::measurement::ClassicalBitId,
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] in these cases: a classical-bit reference is outside the enclosing classical namespace.
+pub const fn validate_classical_bit(
+    bit: crate::quantum::ir::measurement::ClassicalBitId,
     num_classical_bits: usize,
 ) -> ControlFlowValidationResult<()> {
     let index = bit.index();
@@ -1385,6 +1434,10 @@ pub fn validate_classical_bit(
 }
 
 /// Validates a structured transfer without constructing a node.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowValidationError`] in these cases: a structured transfer occurs outside the required context.
 pub const fn validate_transfer(
     transfer: ControlTransfer,
     in_loop: bool,
@@ -1452,8 +1505,8 @@ mod tests {
         OperationId::new(value)
     }
 
-    fn classical_bit(value: usize) -> super::super::measurement::ClassicalBitId {
-        super::super::measurement::ClassicalBitId::new(value)
+    fn classical_bit(value: usize) -> crate::quantum::ir::measurement::ClassicalBitId {
+        crate::quantum::ir::measurement::ClassicalBitId::new(value)
     }
 
     fn production_config() -> ControlFlowValidationConfig {
@@ -1791,7 +1844,7 @@ mod tests {
             true,
         );
 
-        assert!(matches!(validate_region(&region, &config,), Ok(_)));
+        assert!(validate_region(&region, &config,).is_ok());
 
         let mut region = ControlFlowRegion::new();
 

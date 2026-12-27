@@ -512,7 +512,7 @@ impl fmt::Display for LogicalError {
                 maximum,
                 actual,
             } => match maximum {
-                Some(maximum) if minimum == *maximum => {
+                Some(maximum) if *minimum == *maximum => {
                     write!(
                         formatter,
                         "logical operation `{operation}` requires \

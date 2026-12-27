@@ -352,7 +352,7 @@ pub enum MigrationDirection {
 
 impl MigrationDirection {
     /// Determines the direction from source and target versions.
-    pub const fn between(source: IrVersion, target: IrVersion) -> Option<Self> {
+    pub fn between(source: IrVersion, target: IrVersion) -> Option<Self> {
         if source < target {
             Some(Self::Upgrade)
         } else if source > target {
@@ -601,7 +601,7 @@ impl MigrationMetadata {
 
     /// Returns the direction of the migration.
     #[must_use]
-    pub const fn direction(&self) -> MigrationDirection {
+    pub fn direction(&self) -> MigrationDirection {
         if self.from < self.to {
             MigrationDirection::Upgrade
         } else {

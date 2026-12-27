@@ -1506,8 +1506,8 @@ where
         let index = qubit.index();
 
         if index >= declared_qubits {
-            return Err(IrError::Identifier(
-                super::super::errors::IrIdentifierError::QubitOutOfRange {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrIdentifierError::QubitOutOfRange {
                     index,
                     count: declared_qubits,
                 },
@@ -1515,8 +1515,8 @@ where
         }
 
         if !seen.insert(qubit) {
-            return Err(IrError::Qubit(
-                super::super::errors::IrQubitError::Duplicate { qubit: index },
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrQubitError::Duplicate { qubit: index },
             ));
         }
     }

@@ -449,9 +449,10 @@ impl fmt::Display for DependencyKind {
 ///
 /// Strength does not tell the scheduler how to implement the dependency. It
 /// tells downstream consumers how authoritative the relationship is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DependencyStrength {
     /// Mandatory semantic dependency.
+    #[default]
     Required,
 
     /// Dependency is semantically required when a condition is active.
@@ -482,12 +483,6 @@ impl DependencyStrength {
             Self::Preferred => "preferred",
             Self::Informational => "informational",
         }
-    }
-}
-
-impl Default for DependencyStrength {
-    fn default() -> Self {
-        Self::Required
     }
 }
 
@@ -644,6 +639,10 @@ impl DependencyExtension {
     ///
     /// Empty namespace/name values are rejected because extension identities
     /// must remain unambiguous.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
     pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> TimingResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
@@ -713,6 +712,10 @@ pub struct TemporalDependency {
 
 impl TemporalDependency {
     /// Creates a required dependency without explicit temporal bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the arguments are invalid.
     pub fn new(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
@@ -722,6 +725,10 @@ impl TemporalDependency {
     }
 
     /// Creates a dependency with an explicit strength.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_strength(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
@@ -753,6 +760,10 @@ impl TemporalDependency {
     }
 
     /// Creates an extension-defined dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_extension(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
@@ -815,11 +826,15 @@ impl TemporalDependency {
 
     /// Returns the extension descriptor, if present.
     #[must_use]
-    pub fn extension(&self) -> Option<&DependencyExtension> {
+    pub const fn extension(&self) -> Option<&DependencyExtension> {
         self.extension.as_ref()
     }
 
     /// Sets a minimum temporal separation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_minimum_separation(mut self, duration: Duration) -> TimingResult<Self> {
         if let Some(maximum) = self.maximum_separation {
             if duration > maximum {
@@ -834,6 +849,10 @@ impl TemporalDependency {
     }
 
     /// Sets a maximum temporal separation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_maximum_separation(mut self, duration: Duration) -> TimingResult<Self> {
         if let Some(minimum) = self.minimum_separation {
             if minimum > duration {
@@ -849,6 +868,10 @@ impl TemporalDependency {
     }
 
     /// Sets both temporal bounds atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_separation(
         mut self,
         minimum: Option<Duration>,
@@ -869,6 +892,10 @@ impl TemporalDependency {
     }
 
     /// Validates the dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn validate(&self) -> TimingResult<()> {
         if self.source == self.target {
             return Err(TimingError::InvalidConstraint {
@@ -1053,13 +1080,13 @@ impl DependencyGraph {
 
     /// Returns the number of dependencies.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.dependencies.len()
     }
 
     /// Returns whether the graph contains no dependencies.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.dependencies.is_empty()
     }
 
@@ -1073,6 +1100,10 @@ impl DependencyGraph {
     ///
     /// Exact duplicate semantic edges are rejected instead of silently
     /// duplicated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid; or when `validate` fails.
     pub fn add(&mut self, dependency: TemporalDependency) -> TimingResult<()> {
         dependency.validate()?;
 
@@ -1096,6 +1127,10 @@ impl DependencyGraph {
     ///
     /// This method is useful for graph-building algorithms where duplicates
     /// are naturally encountered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn insert(&mut self, dependency: TemporalDependency) -> TimingResult<bool> {
         dependency.validate()?;
 
@@ -1160,6 +1195,10 @@ impl DependencyGraph {
     }
 
     /// Validates every dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid; or when `validate` fails.
     pub fn validate(&self) -> TimingResult<()> {
         for dependency in &self.dependencies {
             dependency.validate()?;
@@ -1196,6 +1235,10 @@ impl<'a> IntoIterator for &'a DependencyGraph {
 // =============================================================================
 
 /// Creates a required happens-before dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn happens_before(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1204,6 +1247,10 @@ pub fn happens_before(
 }
 
 /// Creates a program-order dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn program_order(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1212,6 +1259,10 @@ pub fn program_order(
 }
 
 /// Creates a data dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn data_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1220,6 +1271,10 @@ pub fn data_dependency(
 }
 
 /// Creates a classical dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn classical_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1228,6 +1283,10 @@ pub fn classical_dependency(
 }
 
 /// Creates a measurement dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn measurement_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1236,6 +1295,10 @@ pub fn measurement_dependency(
 }
 
 /// Creates a measurement-feedback dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn classical_feedback(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1244,6 +1307,10 @@ pub fn classical_feedback(
 }
 
 /// Creates a pulse dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn pulse_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1252,6 +1319,10 @@ pub fn pulse_dependency(
 }
 
 /// Creates a resource dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn resource_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1260,6 +1331,10 @@ pub fn resource_dependency(
 }
 
 /// Creates a control-flow dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn control_flow_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1268,6 +1343,10 @@ pub fn control_flow_dependency(
 }
 
 /// Creates a synchronization dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn synchronization_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1276,6 +1355,10 @@ pub fn synchronization_dependency(
 }
 
 /// Creates a semantic barrier dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn barrier_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
@@ -1284,6 +1367,10 @@ pub fn barrier_dependency(
 }
 
 /// Creates an explicit user-declared dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn explicit_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,

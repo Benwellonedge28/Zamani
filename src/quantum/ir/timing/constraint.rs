@@ -243,7 +243,6 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::cmp::Ordering;
 use std::fmt;
 
 use crate::quantum::ir::core::identity::OperationId;
@@ -261,19 +260,14 @@ use super::{Duration, TimeOffset, TimingError, TimingResult};
 ///
 /// `Preferred` constraints express optimization intent and may only be
 /// violated by a downstream scheduler according to an explicit policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConstraintStrength {
     /// The constraint is semantically required.
+    #[default]
     Required,
 
     /// The constraint is preferred but not necessarily mandatory.
     Preferred,
-}
-
-impl Default for ConstraintStrength {
-    fn default() -> Self {
-        Self::Required
-    }
 }
 
 impl fmt::Display for ConstraintStrength {
@@ -511,6 +505,10 @@ pub struct TimingSpan {
 
 impl TimingSpan {
     /// Creates a semantic timing span.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn new(start: TimingAnchor, end: TimingAnchor) -> TimingResult<Self> {
         let span = Self { start, end };
 
@@ -520,7 +518,8 @@ impl TimingSpan {
     }
 
     /// Creates an operation interval.
-    pub fn operation(operation: OperationId) -> Self {
+    #[must_use]
+    pub const fn operation(operation: OperationId) -> Self {
         Self {
             start: TimingAnchor::operation_start(operation),
             end: TimingAnchor::operation_end(operation),
@@ -528,11 +527,19 @@ impl TimingSpan {
     }
 
     /// Creates an absolute interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn absolute(start: Duration, end: Duration) -> TimingResult<Self> {
         Self::new(TimingAnchor::absolute(start), TimingAnchor::absolute(end))
     }
 
     /// Validates locally knowable invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: interval bounds are invalid.
     pub fn validate(&self) -> TimingResult<()> {
         if let (TimingAnchor::Absolute(start), TimingAnchor::Absolute(end)) =
             (&self.start, &self.end)
@@ -624,6 +631,10 @@ impl TimingRelation {
     }
 
     /// Creates a bounded relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn within(minimum: TimeOffset, maximum: TimeOffset) -> TimingResult<Self> {
         if minimum > maximum {
             return Err(TimingError::InvalidConstraint {
@@ -635,6 +646,10 @@ impl TimingRelation {
     }
 
     /// Validates the mathematical relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn validate(&self) -> TimingResult<()> {
         match self {
             Self::Equal { .. } | Self::AtLeast { .. } | Self::AtMost { .. } => Ok(()),
@@ -656,6 +671,7 @@ impl TimingRelation {
     ///
     /// The input times are represented as exact durations from the same
     /// semantic timeline origin.
+    #[must_use]
     pub fn is_satisfied(&self, left: Duration, right: Duration) -> bool {
         let difference = match (
             i128::try_from(left.attoseconds()),
@@ -670,14 +686,14 @@ impl TimingRelation {
         };
 
         match self {
-            Self::Equal { offset } => difference == offset.attoseconds(),
+            Self::Equal { offset } => offset_equals(difference, *offset),
 
-            Self::AtLeast { minimum } => difference >= minimum.attoseconds(),
+            Self::AtLeast { minimum } => offset_at_most(*minimum, difference),
 
-            Self::AtMost { maximum } => difference <= maximum.attoseconds(),
+            Self::AtMost { maximum } => offset_at_least(*maximum, difference),
 
             Self::Within { minimum, maximum } => {
-                difference >= minimum.attoseconds() && difference <= maximum.attoseconds()
+                offset_at_most(*minimum, difference) && offset_at_least(*maximum, difference)
             }
         }
     }
@@ -688,11 +704,9 @@ impl TimingRelation {
         match self {
             Self::Equal { offset } => Some(*offset),
 
-            Self::AtLeast { minimum } => Some(*minimum),
+            Self::AtLeast { minimum } | Self::Within { minimum, .. } => Some(*minimum),
 
             Self::AtMost { .. } => None,
-
-            Self::Within { minimum, .. } => Some(*minimum),
         }
     }
 
@@ -704,9 +718,7 @@ impl TimingRelation {
 
             Self::AtLeast { .. } => None,
 
-            Self::AtMost { maximum } => Some(*maximum),
-
-            Self::Within { maximum, .. } => Some(*maximum),
+            Self::AtMost { maximum } | Self::Within { maximum, .. } => Some(*maximum),
         }
     }
 }
@@ -781,36 +793,46 @@ pub enum IntervalRelation {
 
 impl IntervalRelation {
     /// Creates a strict ordering relation.
-    pub fn before(separation: Duration) -> Self {
+    #[must_use]
+    pub const fn before(separation: Duration) -> Self {
         Self::Before { separation }
     }
 
     /// Creates the reverse ordering relation.
-    pub fn after(separation: Duration) -> Self {
+    #[must_use]
+    pub const fn after(separation: Duration) -> Self {
         Self::After { separation }
     }
 
     /// Creates a non-overlap relation.
-    pub fn non_overlapping(separation: Duration) -> Self {
+    #[must_use]
+    pub const fn non_overlapping(separation: Duration) -> Self {
         Self::NonOverlapping { separation }
     }
 
     /// Creates a start-offset relation.
+    #[must_use]
     pub const fn start_offset(offset: TimeOffset) -> Self {
         Self::StartOffset { offset }
     }
 
     /// Creates an end-offset relation.
+    #[must_use]
     pub const fn end_offset(offset: TimeOffset) -> Self {
         Self::EndOffset { offset }
     }
 
     /// Validates the interval relation.
-    pub fn validate(&self) -> TimingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> TimingResult<()> {
         Ok(())
     }
 
     /// Evaluates the relation against concrete intervals.
+    #[must_use]
     pub fn is_satisfied(
         &self,
         first_start: Duration,
@@ -823,15 +845,13 @@ impl IntervalRelation {
         }
 
         match self {
-            Self::Before { separation } => match first_end.checked_add(*separation) {
-                Ok(required_end) => required_end <= second_start,
-                Err(_) => false,
-            },
+            Self::Before { separation } => first_end
+                .checked_add(*separation)
+                .is_ok_and(|required_end| required_end <= second_start),
 
-            Self::After { separation } => match second_end.checked_add(*separation) {
-                Ok(required_start) => required_start <= first_start,
-                Err(_) => false,
-            },
+            Self::After { separation } => second_end
+                .checked_add(*separation)
+                .is_ok_and(|required_start| required_start <= first_start),
 
             Self::NonOverlapping { separation } => {
                 let first_before_second = first_end.checked_add(*separation);
@@ -848,12 +868,10 @@ impl IntervalRelation {
             }
 
             Self::StartOffset { offset } => signed_difference(first_start, second_start)
-                .map(|value| value == offset.attoseconds())
-                .unwrap_or(false),
+                .is_some_and(|value| offset_equals(value, *offset)),
 
             Self::EndOffset { offset } => signed_difference(first_end, second_end)
-                .map(|value| value == offset.attoseconds())
-                .unwrap_or(false),
+                .is_some_and(|value| offset_equals(value, *offset)),
         }
     }
 }
@@ -936,6 +954,10 @@ pub enum TimingConstraint {
 
 impl TimingConstraint {
     /// Creates a required point constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn point(
         left: TimingAnchor,
         relation: TimingRelation,
@@ -945,6 +967,10 @@ impl TimingConstraint {
     }
 
     /// Creates a point constraint with explicit strength.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` or `validate_anchor_pair` fails.
     pub fn point_with_strength(
         left: TimingAnchor,
         relation: TimingRelation,
@@ -964,6 +990,10 @@ impl TimingConstraint {
     }
 
     /// Creates a required interval constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn interval(
         first: TimingSpan,
         relation: IntervalRelation,
@@ -973,6 +1003,10 @@ impl TimingConstraint {
     }
 
     /// Creates an interval constraint with explicit strength.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` or `validate_span_pair` fails.
     pub fn interval_with_strength(
         first: TimingSpan,
         relation: IntervalRelation,
@@ -994,6 +1028,10 @@ impl TimingConstraint {
     }
 
     /// Creates a required "left occurs before right" constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn before(
         left: TimingAnchor,
         right: TimingAnchor,
@@ -1001,12 +1039,16 @@ impl TimingConstraint {
     ) -> TimingResult<Self> {
         Self::point(
             left,
-            TimingRelation::at_least(TimeOffset::positive(minimum_separation)?),
+            TimingRelation::at_least(TimeOffset::positive(minimum_separation.attoseconds())),
             right,
         )
     }
 
     /// Creates a required "left occurs after right" constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn after(
         left: TimingAnchor,
         right: TimingAnchor,
@@ -1014,7 +1056,7 @@ impl TimingConstraint {
     ) -> TimingResult<Self> {
         Self::point(
             left,
-            TimingRelation::at_least(TimeOffset::positive(minimum_separation)?),
+            TimingRelation::at_least(TimeOffset::positive(minimum_separation.attoseconds())),
             right,
         )
     }
@@ -1022,6 +1064,10 @@ impl TimingConstraint {
     /// Creates an exact offset constraint:
     ///
     /// `left = right + offset`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn offset(
         left: TimingAnchor,
         right: TimingAnchor,
@@ -1031,6 +1077,10 @@ impl TimingConstraint {
     }
 
     /// Creates a required non-overlap constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn non_overlapping(
         first: TimingSpan,
         second: TimingSpan,
@@ -1061,7 +1111,7 @@ impl TimingConstraint {
 
     /// Returns the point anchors when this is a point constraint.
     #[must_use]
-    pub fn point_parts(&self) -> Option<(&TimingAnchor, &TimingRelation, &TimingAnchor)> {
+    pub const fn point_parts(&self) -> Option<(&TimingAnchor, &TimingRelation, &TimingAnchor)> {
         match self {
             Self::Point {
                 left,
@@ -1076,7 +1126,7 @@ impl TimingConstraint {
 
     /// Returns the interval parts when this is an interval constraint.
     #[must_use]
-    pub fn interval_parts(&self) -> Option<(&TimingSpan, &IntervalRelation, &TimingSpan)> {
+    pub const fn interval_parts(&self) -> Option<(&TimingSpan, &IntervalRelation, &TimingSpan)> {
         match self {
             Self::Point { .. } => None,
 
@@ -1093,6 +1143,10 @@ impl TimingConstraint {
     ///
     /// Program-wide anchor existence is deliberately not checked here.
     /// That belongs to whole-IR validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn validate(&self) -> TimingResult<()> {
         match self {
             Self::Point {
@@ -1124,6 +1178,7 @@ impl TimingConstraint {
     /// This method is useful to schedulers, validators, simulators, and
     /// testing infrastructure without forcing any of them to duplicate the
     /// mathematical relation.
+    #[must_use]
     pub fn is_point_satisfied(&self, left: Duration, right: Duration) -> Option<bool> {
         match self {
             Self::Point { relation, .. } => Some(relation.is_satisfied(left, right)),
@@ -1133,6 +1188,7 @@ impl TimingConstraint {
     }
 
     /// Evaluates an interval constraint against concrete resolved times.
+    #[must_use]
     pub fn is_interval_satisfied(
         &self,
         first_start: Duration,
@@ -1243,17 +1299,21 @@ impl TimingConstraints {
 
     /// Returns the number of constraints.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.constraints.len()
     }
 
     /// Returns whether there are no constraints.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.constraints.is_empty()
     }
 
     /// Adds a constraint after local validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn push(&mut self, constraint: TimingConstraint) -> TimingResult<()> {
         constraint.validate()?;
 
@@ -1282,6 +1342,10 @@ impl TimingConstraints {
     }
 
     /// Validates every constraint in the collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn validate(&self) -> TimingResult<()> {
         for constraint in &self.constraints {
             constraint.validate()?;
@@ -1297,6 +1361,10 @@ impl TimingConstraints {
     ///
     /// Returning `None` from the callback means that the anchor has not yet
     /// been resolved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn all_point_constraints_satisfied<F>(&self, mut resolve: F) -> TimingResult<bool>
     where
         F: FnMut(&TimingAnchor) -> Option<Duration>,
@@ -1309,14 +1377,12 @@ impl TimingConstraints {
                 ..
             } = constraint
             {
-                let left_time = match resolve(left) {
-                    Some(time) => time,
-                    None => continue,
+                let Some(left_time) = resolve(left) else {
+                    continue;
                 };
 
-                let right_time = match resolve(right) {
-                    Some(time) => time,
-                    None => continue,
+                let Some(right_time) = resolve(right) else {
+                    continue;
                 };
 
                 if !relation.is_satisfied(left_time, right_time) {
@@ -1351,6 +1417,10 @@ impl<'a> IntoIterator for &'a TimingConstraints {
 // Local validation
 // =============================================================================
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn validate_anchor_pair(left: &TimingAnchor, right: &TimingAnchor) -> TimingResult<()> {
     match (left, right) {
         (TimingAnchor::Absolute(left), TimingAnchor::Absolute(right)) => {
@@ -1366,15 +1436,13 @@ fn validate_anchor_pair(left: &TimingAnchor, right: &TimingAnchor) -> TimingResu
                 operation: right_operation,
                 endpoint: right_endpoint,
             },
-        ) => {
-            if left_operation == right_operation && left_endpoint == right_endpoint {
-                // Self-relations are valid only when the relation itself can
-                // satisfy zero displacement.
-                //
-                // We do not reject them here because an explicit constraint
-                // may intentionally be checked by a downstream semantic
-                // validator.
-            }
+        ) if left_operation == right_operation && left_endpoint == right_endpoint => {
+            // Self-relations are valid only when the relation itself can
+            // satisfy zero displacement.
+            //
+            // We do not reject them here because an explicit constraint
+            // may intentionally be checked by a downstream semantic
+            // validator.
         }
 
         _ => {}
@@ -1383,6 +1451,10 @@ fn validate_anchor_pair(left: &TimingAnchor, right: &TimingAnchor) -> TimingResu
     Ok(())
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn validate_span_pair(first: &TimingSpan, second: &TimingSpan) -> TimingResult<()> {
     if first.start == first.end && second.start == second.end {
         return Ok(());
@@ -1396,9 +1468,8 @@ fn add_operation_anchor(
     result: &mut [Option<OperationId>; 4],
     count: &mut usize,
 ) {
-    let operation = match anchor.operation_id() {
-        Some(operation) => operation,
-        None => return,
+    let Some(operation) = anchor.operation_id() else {
+        return;
     };
 
     if result[..*count].contains(&Some(operation)) {
@@ -1423,6 +1494,10 @@ fn signed_difference(left: Duration, right: Duration) -> Option<i128> {
 // =============================================================================
 
 /// Creates a required "operation B starts after operation A ends" constraint.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_before_operation(
     first: OperationId,
     second: OperationId,
@@ -1430,13 +1505,17 @@ pub fn operation_before_operation(
 ) -> TimingResult<TimingConstraint> {
     TimingConstraint::point(
         TimingAnchor::operation_start(second),
-        TimingRelation::at_least(TimeOffset::positive(separation)?),
+        TimingRelation::at_least(TimeOffset::positive(separation.attoseconds())),
         TimingAnchor::operation_end(first),
     )
 }
 
 /// Creates a required "operation B starts no earlier than operation A starts
 /// plus the supplied offset" constraint.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_start_after_start(
     first: OperationId,
     second: OperationId,
@@ -1450,6 +1529,10 @@ pub fn operation_start_after_start(
 }
 
 /// Creates a required exact operation-start alignment.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_start_aligned(
     first: OperationId,
     second: OperationId,
@@ -1462,6 +1545,10 @@ pub fn operation_start_aligned(
 }
 
 /// Creates a required exact operation-end alignment.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_end_aligned(
     first: OperationId,
     second: OperationId,
@@ -1474,6 +1561,10 @@ pub fn operation_end_aligned(
 }
 
 /// Creates a required non-overlap constraint for two operations.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operations_non_overlapping(
     first: OperationId,
     second: OperationId,
@@ -1489,13 +1580,17 @@ pub fn operations_non_overlapping(
 /// Creates a required absolute-time constraint:
 ///
 /// `operation.start = time`.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_starts_at(
     operation: OperationId,
     time: Duration,
 ) -> TimingResult<TimingConstraint> {
     TimingConstraint::point(
         TimingAnchor::operation_start(operation),
-        TimingRelation::equal(TimeOffset::positive(time)?),
+        TimingRelation::equal(TimeOffset::positive(time.attoseconds())),
         TimingAnchor::ScheduleStart,
     )
 }
@@ -1503,10 +1598,14 @@ pub fn operation_starts_at(
 /// Creates a required absolute-time constraint:
 ///
 /// `operation.end = time`.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn operation_ends_at(operation: OperationId, time: Duration) -> TimingResult<TimingConstraint> {
     TimingConstraint::point(
         TimingAnchor::operation_end(operation),
-        TimingRelation::equal(TimeOffset::positive(time)?),
+        TimingRelation::equal(TimeOffset::positive(time.attoseconds())),
         TimingAnchor::ScheduleStart,
     )
 }
@@ -1514,6 +1613,27 @@ pub fn operation_ends_at(operation: OperationId, time: Duration) -> TimingResult
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// Returns whether the signed `difference` equals `offset` exactly.
+fn offset_equals(difference: i128, offset: TimeOffset) -> bool {
+    offset.to_i128().is_ok_and(|value| value == difference)
+}
+
+/// Returns whether `offset <= difference`. An offset too large for `i128`
+/// is below every difference when negative and above every one otherwise.
+fn offset_at_most(offset: TimeOffset, difference: i128) -> bool {
+    offset
+        .to_i128()
+        .map_or_else(|_| offset.is_negative(), |value| value <= difference)
+}
+
+/// Returns whether `offset >= difference`, with the same rule for offsets
+/// too large for `i128`.
+fn offset_at_least(offset: TimeOffset, difference: i128) -> bool {
+    offset
+        .to_i128()
+        .map_or_else(|_| !offset.is_negative(), |value| value >= difference)
+}
 
 #[cfg(test)]
 mod tests {
@@ -1569,7 +1689,7 @@ mod tests {
 
         let twenty_ns = Duration::nanoseconds(20).unwrap();
 
-        let relation = TimingRelation::at_least(TimeOffset::positive(ten_ns).unwrap());
+        let relation = TimingRelation::at_least(TimeOffset::positive(ten_ns.attoseconds()));
 
         assert!(relation.is_satisfied(twenty_ns, ten_ns));
 
@@ -1582,7 +1702,7 @@ mod tests {
 
         let twenty_ns = Duration::nanoseconds(20).unwrap();
 
-        let relation = TimingRelation::at_most(TimeOffset::positive(ten_ns).unwrap());
+        let relation = TimingRelation::at_most(TimeOffset::positive(ten_ns.attoseconds()));
 
         assert!(relation.is_satisfied(twenty_ns, ten_ns));
 
@@ -1599,9 +1719,9 @@ mod tests {
 
         let twenty_ns = Duration::nanoseconds(20).unwrap();
 
-        let minimum = TimeOffset::positive(ten_ns).unwrap();
+        let minimum = TimeOffset::positive(ten_ns.attoseconds());
 
-        let maximum = TimeOffset::positive(twenty_ns).unwrap();
+        let maximum = TimeOffset::positive(twenty_ns.attoseconds());
 
         let relation = TimingRelation::within(minimum, maximum).unwrap();
 
@@ -1737,7 +1857,7 @@ mod tests {
 
         assert_eq!(
             constraint.to_string(),
-            "required: op:1.start == 0as op:2.start"
+            "required: op:1.start == 0s op:2.start"
         );
     }
 
@@ -1776,7 +1896,7 @@ mod tests {
 
         let constraint = TimingConstraint::point(
             TimingAnchor::operation_start(operation_id),
-            TimingRelation::equal(TimeOffset::positive(target).unwrap()),
+            TimingRelation::equal(TimeOffset::positive(target.attoseconds())),
             TimingAnchor::ScheduleStart,
         )
         .unwrap();

@@ -355,7 +355,11 @@ impl EnvelopeValidationPolicy {
     }
 
     /// Validates the policy.
-    pub fn validate(&self) -> EnvelopeResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: validation policy itself was invalid.
+    pub const fn validate(&self) -> EnvelopeResult<()> {
         if self.max_samples == 0 {
             return Err(EnvelopeError::InvalidPolicy(
                 "max_samples must be greater than zero",
@@ -472,7 +476,10 @@ impl fmt::Display for EnvelopeError {
                 write!(formatter, "{field} must be finite")
             }
 
-            Self::InvalidParameter(message) => formatter.write_str(message),
+            Self::InvalidParameter(message)
+            | Self::NumericalDomainError(message)
+            | Self::InvalidMetadata(message)
+            | Self::InvalidPolicy(message) => formatter.write_str(message),
 
             Self::UnboundParameter(name) => {
                 write!(formatter, "parameter `{name}` is unbound")
@@ -481,8 +488,6 @@ impl fmt::Display for EnvelopeError {
             Self::NumericalOverflow => {
                 formatter.write_str("envelope numerical operation overflowed")
             }
-
-            Self::NumericalDomainError(message) => formatter.write_str(message),
 
             Self::CoordinateOutOfRange => {
                 formatter.write_str("envelope coordinate must be within [0, 1]")
@@ -505,10 +510,6 @@ impl fmt::Display for EnvelopeError {
                     "composition node count {actual} exceeds validation limit {maximum}"
                 )
             }
-
-            Self::InvalidMetadata(message) => formatter.write_str(message),
-
-            Self::InvalidPolicy(message) => formatter.write_str(message),
 
             Self::InvalidWeight => formatter.write_str("composition weight must be finite"),
 
@@ -575,6 +576,10 @@ pub struct EnvelopeValue {
 
 impl EnvelopeValue {
     /// Creates a finite complex envelope value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `ensure_finite` fails.
     pub fn new(in_phase: f64, quadrature: f64) -> EnvelopeResult<Self> {
         ensure_finite(in_phase, "in_phase")?;
         ensure_finite(quadrature, "quadrature")?;
@@ -586,6 +591,10 @@ impl EnvelopeValue {
     }
 
     /// Creates a real envelope value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn real(value: f64) -> EnvelopeResult<Self> {
         Self::new(value, 0.0)
     }
@@ -612,6 +621,10 @@ impl EnvelopeValue {
     }
 
     /// Returns squared magnitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed.
     pub fn magnitude_squared(self) -> EnvelopeResult<f64> {
         let i = self.in_phase * self.in_phase;
 
@@ -635,6 +648,10 @@ impl EnvelopeValue {
     }
 
     /// Returns magnitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed; or when `magnitude_squared` fails.
     pub fn magnitude(self) -> EnvelopeResult<f64> {
         let magnitude = self.magnitude_squared()?.sqrt();
 
@@ -646,6 +663,10 @@ impl EnvelopeValue {
     }
 
     /// Adds two envelope values with finite-result checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(self, other: Self) -> EnvelopeResult<Self> {
         let i = self.in_phase + other.in_phase;
         let q = self.quadrature + other.quadrature;
@@ -654,6 +675,10 @@ impl EnvelopeValue {
     }
 
     /// Multiplies both components by a finite scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `ensure_finite` fails.
     pub fn checked_scale(self, scalar: f64) -> EnvelopeResult<Self> {
         ensure_finite(scalar, "scale")?;
 
@@ -661,6 +686,10 @@ impl EnvelopeValue {
     }
 
     /// Validates the value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `ensure_finite` fails.
     pub fn validate(self) -> EnvelopeResult<()> {
         ensure_finite(self.in_phase, "in_phase")?;
         ensure_finite(self.quadrature, "quadrature")?;
@@ -687,18 +716,33 @@ pub struct ConstantEnvelope {
 
 impl ConstantEnvelope {
     /// Creates a constant envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate` fails.
     pub fn new(value: EnvelopeValue) -> EnvelopeResult<Self> {
         value.validate()?;
         Ok(Self { value })
     }
 
     /// Creates a real-valued constant envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `real` fails.
     pub fn real(value: f64) -> EnvelopeResult<Self> {
         Self::new(EnvelopeValue::real(value)?)
     }
 
     /// Evaluates the envelope.
-    pub fn evaluate(&self, _t: f64) -> EnvelopeResult<EnvelopeValue> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_coordinate` or `validate` fails.
+    pub fn evaluate(&self, t: f64) -> EnvelopeResult<EnvelopeValue> {
+        // Every envelope shares the normalized domain `[0, 1]`, including a
+        // constant one, so an out-of-range coordinate is reported the same way.
+        validate_coordinate(t)?;
         self.value.validate()?;
         Ok(self.value)
     }
@@ -716,6 +760,10 @@ pub struct LinearEnvelope {
 
 impl LinearEnvelope {
     /// Creates a linear envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate` fails.
     pub fn new(start: EnvelopeValue, end: EnvelopeValue) -> EnvelopeResult<Self> {
         start.validate()?;
         end.validate()?;
@@ -724,12 +772,17 @@ impl LinearEnvelope {
     }
 
     /// Evaluates the linear envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_coordinate` fails.
     pub fn evaluate(&self, t: f64) -> EnvelopeResult<EnvelopeValue> {
         validate_coordinate(t)?;
 
-        let i = self.start.in_phase() + (self.end.in_phase() - self.start.in_phase()) * t;
+        let i = (self.end.in_phase() - self.start.in_phase()).mul_add(t, self.start.in_phase());
 
-        let q = self.start.quadrature() + (self.end.quadrature() - self.start.quadrature()) * t;
+        let q =
+            (self.end.quadrature() - self.start.quadrature()).mul_add(t, self.start.quadrature());
 
         EnvelopeValue::new(i, q)
     }
@@ -740,7 +793,7 @@ impl LinearEnvelope {
 /// The Gaussian is evaluated over normalized coordinate `t ∈ [0, 1]`.
 ///
 /// The parameters are intentionally symbolic-capable.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GaussianEnvelope {
     /// Peak amplitude.
     pub amplitude: Parameter,
@@ -754,6 +807,10 @@ pub struct GaussianEnvelope {
 
 impl GaussianEnvelope {
     /// Creates a Gaussian envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_parameter` or `ensure_positive` fails.
     pub fn new(amplitude: Parameter, sigma: Parameter, center: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&sigma)?;
@@ -771,6 +828,10 @@ impl GaussianEnvelope {
     }
 
     /// Evaluates using an explicit parameter resolver.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed; or when `validate_coordinate`, `bind_parameter` or `ensure_positive` fails.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -801,6 +862,10 @@ impl GaussianEnvelope {
     }
 
     /// Validates the symbolic definition without binding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EnvelopeResult<()> {
         Self::new(
             self.amplitude.clone(),
@@ -817,7 +882,7 @@ impl GaussianEnvelope {
 /// correction in quadrature.
 ///
 /// The exact physical calibration and interpretation are target dependent.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DragEnvelope {
     /// Base Gaussian amplitude.
     pub amplitude: Parameter,
@@ -834,6 +899,10 @@ pub struct DragEnvelope {
 
 impl DragEnvelope {
     /// Creates a DRAG envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_parameter` or `ensure_positive` fails.
     pub fn new(
         amplitude: Parameter,
         sigma: Parameter,
@@ -865,6 +934,10 @@ impl DragEnvelope {
     ///
     /// This defines mathematical semantics only; target-specific calibration
     /// remains outside this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed; or when `validate_coordinate`, `bind_parameter` or `ensure_positive` fails.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -904,6 +977,10 @@ impl DragEnvelope {
     }
 
     /// Validates the symbolic definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EnvelopeResult<()> {
         Self::new(
             self.amplitude.clone(),
@@ -916,7 +993,7 @@ impl DragEnvelope {
 }
 
 /// Cosine envelope.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CosineEnvelope {
     /// Amplitude.
     pub amplitude: Parameter,
@@ -930,6 +1007,10 @@ pub struct CosineEnvelope {
 
 impl CosineEnvelope {
     /// Creates a cosine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_parameter` fails.
     pub fn new(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&phase)?;
@@ -943,6 +1024,10 @@ impl CosineEnvelope {
     }
 
     /// Evaluates the cosine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed; or when `validate_coordinate` or `bind_parameter` fails.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -953,7 +1038,7 @@ impl CosineEnvelope {
         let phase = bind_parameter(&self.phase, resolver)?;
         let cycles = bind_parameter(&self.cycles, resolver)?;
 
-        let argument = std::f64::consts::TAU * cycles * t + phase;
+        let argument = (std::f64::consts::TAU * cycles).mul_add(t, phase);
 
         if !argument.is_finite() {
             return Err(EnvelopeError::NumericalOverflow);
@@ -963,6 +1048,10 @@ impl CosineEnvelope {
     }
 
     /// Validates the definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EnvelopeResult<()> {
         Self::new(
             self.amplitude.clone(),
@@ -974,7 +1063,7 @@ impl CosineEnvelope {
 }
 
 /// Sine envelope.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SineEnvelope {
     /// Amplitude.
     pub amplitude: Parameter,
@@ -988,6 +1077,10 @@ pub struct SineEnvelope {
 
 impl SineEnvelope {
     /// Creates a sine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_parameter` fails.
     pub fn new(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
         validate_parameter(&amplitude)?;
         validate_parameter(&phase)?;
@@ -1001,6 +1094,10 @@ impl SineEnvelope {
     }
 
     /// Evaluates the sine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation overflowed; or when `validate_coordinate` or `bind_parameter` fails.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -1011,7 +1108,7 @@ impl SineEnvelope {
         let phase = bind_parameter(&self.phase, resolver)?;
         let cycles = bind_parameter(&self.cycles, resolver)?;
 
-        let argument = std::f64::consts::TAU * cycles * t + phase;
+        let argument = (std::f64::consts::TAU * cycles).mul_add(t, phase);
 
         if !argument.is_finite() {
             return Err(EnvelopeError::NumericalOverflow);
@@ -1021,6 +1118,10 @@ impl SineEnvelope {
     }
 
     /// Validates the definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EnvelopeResult<()> {
         Self::new(
             self.amplitude.clone(),
@@ -1047,11 +1148,19 @@ pub struct SampledEnvelope {
 
 impl SampledEnvelope {
     /// Creates a sampled envelope using the default sample-count policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the arguments are invalid.
     pub fn new(samples: Vec<EnvelopeValue>) -> EnvelopeResult<Self> {
         Self::new_with_policy(samples, EnvelopeValidationPolicy::default())
     }
 
     /// Creates a sampled envelope with an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: an empty sample sequence was supplied; sample count exceeded the explicit validation policy; or when `validate` fails.
     pub fn new_with_policy(
         samples: Vec<EnvelopeValue>,
         policy: EnvelopeValidationPolicy,
@@ -1078,17 +1187,21 @@ impl SampledEnvelope {
 
     /// Returns the number of samples.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.samples.len()
     }
 
     /// Returns whether there are no samples.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 
     /// Returns a sample without interpolation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a sample index was outside the available sequence.
     pub fn sample(&self, index: usize) -> EnvelopeResult<EnvelopeValue> {
         self.samples
             .get(index)
@@ -1109,16 +1222,28 @@ impl SampledEnvelope {
     }
 
     /// Returns the first sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn first(&self) -> EnvelopeResult<EnvelopeValue> {
         self.sample(0)
     }
 
     /// Returns the last sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn last(&self) -> EnvelopeResult<EnvelopeValue> {
         self.sample(self.samples.len() - 1)
     }
 
     /// Validates using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: an empty sample sequence was supplied; sample count exceeded the explicit validation policy; or when `validate` fails.
     pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
@@ -1159,6 +1284,10 @@ pub struct EnvelopeComponent {
 
 impl EnvelopeComponent {
     /// Creates a weighted component.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `ensure_finite` fails.
     pub fn new(envelope: Envelope, weight: f64) -> EnvelopeResult<Self> {
         ensure_finite(weight, "weight")?;
 
@@ -1179,11 +1308,19 @@ pub struct CompositeEnvelope {
 
 impl CompositeEnvelope {
     /// Creates a composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the arguments are invalid.
     pub fn new(components: Vec<EnvelopeComponent>) -> EnvelopeResult<Self> {
         Self::new_with_policy(components, EnvelopeValidationPolicy::default())
     }
 
     /// Creates a composition with explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a sequence contains no elements; composition depth/node count exceeded policy; or when `validate` or `ensure_finite` fails.
     pub fn new_with_policy(
         components: Vec<EnvelopeComponent>,
         policy: EnvelopeValidationPolicy,
@@ -1222,13 +1359,13 @@ impl CompositeEnvelope {
 
     /// Returns the number of components.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.components.len()
     }
 
     /// Returns whether the composition is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.components.is_empty()
     }
 
@@ -1239,6 +1376,10 @@ impl CompositeEnvelope {
     }
 
     /// Evaluates all components and adds their weighted values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_coordinate`, `evaluate` or `checked_scale` fails.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -1258,6 +1399,7 @@ impl CompositeEnvelope {
     }
 
     /// Counts all nodes recursively without using recursion.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         let mut count = 1usize;
 
@@ -1281,6 +1423,10 @@ impl CompositeEnvelope {
     }
 
     /// Validates this composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a sequence contains no elements; composition depth/node count exceeded policy; or when `validate`, `ensure_finite` or `validate_with_policy` fails.
     pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
@@ -1345,21 +1491,37 @@ pub enum Envelope {
 
 impl Envelope {
     /// Creates a constant envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn constant(value: EnvelopeValue) -> EnvelopeResult<Self> {
         Ok(Self::Constant(ConstantEnvelope::new(value)?))
     }
 
     /// Creates a real constant envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `real` fails.
     pub fn constant_real(value: f64) -> EnvelopeResult<Self> {
         Ok(Self::Constant(ConstantEnvelope::real(value)?))
     }
 
     /// Creates a linear envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn linear(start: EnvelopeValue, end: EnvelopeValue) -> EnvelopeResult<Self> {
         Ok(Self::Linear(LinearEnvelope::new(start, end)?))
     }
 
     /// Creates a Gaussian envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn gaussian(
         amplitude: Parameter,
         sigma: Parameter,
@@ -1371,6 +1533,10 @@ impl Envelope {
     }
 
     /// Creates a DRAG envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn drag(
         amplitude: Parameter,
         sigma: Parameter,
@@ -1383,6 +1549,10 @@ impl Envelope {
     }
 
     /// Creates a cosine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn cosine(
         amplitude: Parameter,
         phase: Parameter,
@@ -1392,16 +1562,28 @@ impl Envelope {
     }
 
     /// Creates a sine envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn sine(amplitude: Parameter, phase: Parameter, cycles: Parameter) -> EnvelopeResult<Self> {
         Ok(Self::Sine(SineEnvelope::new(amplitude, phase, cycles)?))
     }
 
     /// Creates an explicit sampled envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn sampled(samples: Vec<EnvelopeValue>) -> EnvelopeResult<Self> {
         Ok(Self::Sampled(SampledEnvelope::new(samples)?))
     }
 
     /// Creates an additive composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn composite(components: Vec<EnvelopeComponent>) -> EnvelopeResult<Self> {
         Ok(Self::Composite(CompositeEnvelope::new(components)?))
     }
@@ -1410,6 +1592,10 @@ impl Envelope {
     ///
     /// Sampled envelopes intentionally return an error here because this method
     /// must not silently invent an interpolation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: a numerical operation produced an invalid result.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -1440,6 +1626,7 @@ impl Envelope {
     ///
     /// This operation is iterative and does not consume call-stack depth
     /// proportional to composition depth.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         match self {
             Self::Composite(composite) => composite.node_count(),
@@ -1450,11 +1637,12 @@ impl Envelope {
 
     /// Returns whether this is a sampled envelope.
     #[must_use]
-    pub fn is_sampled(&self) -> bool {
+    pub const fn is_sampled(&self) -> bool {
         matches!(self, Self::Sampled(_))
     }
 
     /// Returns whether this envelope contains symbolic parameters.
+    #[must_use]
     pub fn is_symbolic(&self) -> bool {
         match self {
             Self::Constant(_) | Self::Linear(_) | Self::Sampled(_) => false,
@@ -1492,11 +1680,19 @@ impl Envelope {
     }
 
     /// Validates with the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> EnvelopeResult<()> {
         self.validate_with_policy(EnvelopeValidationPolicy::default())
     }
 
     /// Validates with an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate` fails.
     pub fn validate_with_policy(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
@@ -1544,6 +1740,10 @@ impl EnvelopeMetadata {
     }
 
     /// Inserts metadata using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert<S1, S2>(&mut self, key: S1, value: S2) -> EnvelopeResult<Option<String>>
     where
         S1: Into<String>,
@@ -1553,6 +1753,10 @@ impl EnvelopeMetadata {
     }
 
     /// Inserts metadata using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: metadata validation failed; or when `validate` fails.
     pub fn insert_with_policy<S1, S2>(
         &mut self,
         key: S1,
@@ -1603,7 +1807,7 @@ impl EnvelopeMetadata {
 
     /// Returns metadata fields in canonical key order.
     #[must_use]
-    pub fn fields(&self) -> &BTreeMap<String, String> {
+    pub const fn fields(&self) -> &BTreeMap<String, String> {
         &self.values
     }
 
@@ -1620,6 +1824,10 @@ impl EnvelopeMetadata {
     }
 
     /// Validates metadata under a policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] in these cases: metadata validation failed; or when `validate` fails.
     pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         policy.validate()?;
 
@@ -1674,6 +1882,10 @@ pub struct EnvelopeDefinition {
 
 impl EnvelopeDefinition {
     /// Creates an envelope definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate` fails.
     pub fn new(id: EnvelopeId, envelope: Envelope) -> EnvelopeResult<Self> {
         envelope.validate()?;
 
@@ -1685,6 +1897,10 @@ impl EnvelopeDefinition {
     }
 
     /// Creates an envelope definition with metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate` fails.
     pub fn with_metadata(
         id: EnvelopeId,
         envelope: Envelope,
@@ -1701,6 +1917,10 @@ impl EnvelopeDefinition {
     }
 
     /// Validates the definition using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when `validate_with_policy` or `validate` fails.
     pub fn validate(&self, policy: EnvelopeValidationPolicy) -> EnvelopeResult<()> {
         self.envelope.validate_with_policy(policy)?;
         self.metadata.validate(policy)?;
@@ -1708,6 +1928,10 @@ impl EnvelopeDefinition {
     }
 
     /// Evaluates the semantic envelope.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnvelopeError`] when the input violates this function's preconditions.
     pub fn evaluate<F>(&self, t: f64, resolver: &F) -> EnvelopeResult<EnvelopeValue>
     where
         F: Fn(&str) -> Option<f64>,
@@ -1720,7 +1944,7 @@ impl EnvelopeDefinition {
 // Helper functions
 // =============================================================================
 
-fn ensure_finite(value: f64, field: &'static str) -> EnvelopeResult<()> {
+const fn ensure_finite(value: f64, field: &'static str) -> EnvelopeResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1758,7 +1982,7 @@ fn bind_parameter<F>(parameter: &Parameter, resolver: &F) -> EnvelopeResult<f64>
 where
     F: Fn(&str) -> Option<f64>,
 {
-    match parameter.bind(resolver) {
+    match parameter.evaluate_with_resolver(resolver) {
         Ok(value) => {
             ensure_finite(value, "bound parameter")?;
             Ok(value)
@@ -1767,11 +1991,10 @@ where
         Err(error) => {
             let message = error.to_string();
 
-            if let Some(name) = extract_parameter_name(&message) {
-                Err(EnvelopeError::UnboundParameter(name))
-            } else {
-                Err(EnvelopeError::InvalidParameter("parameter binding failed"))
-            }
+            extract_parameter_name(&message).map_or(
+                Err(EnvelopeError::InvalidParameter("parameter binding failed")),
+                |name| Err(EnvelopeError::UnboundParameter(name)),
+            )
         }
     }
 }
@@ -1800,6 +2023,10 @@ fn parameter_is_symbolic_envelope(envelope: &Envelope) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

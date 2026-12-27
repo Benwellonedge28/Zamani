@@ -2148,7 +2148,7 @@ pub fn require_physical_qubit(ty: &IrType) -> TypingResult<()> {
 /// This function exists as a narrow integration guard at mapping boundaries.
 pub fn ensure_logical_identity(qubit: QubitId, ty: &IrType) -> TypingResult<()> {
     match ty {
-        IrType::Qubit | IrType::QubitRef(id) if *id == qubit => Ok(()),
+        IrType::QubitRef(id) if *id == qubit => Ok(()),
 
         IrType::Qubit => Ok(()),
 

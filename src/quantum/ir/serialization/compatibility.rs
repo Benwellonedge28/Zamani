@@ -111,12 +111,12 @@ impl CompatibilityVersion {
     }
 
     /// Returns whether this version is newer than `other`.
-    pub const fn is_newer_than(self, other: Self) -> bool {
+    pub fn is_newer_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Greater)
     }
 
     /// Returns whether this version is older than `other`.
-    pub const fn is_older_than(self, other: Self) -> bool {
+    pub fn is_older_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Less)
     }
 }
@@ -885,7 +885,7 @@ impl CompatibilityRules {
 ///
 /// This is the preferred simple API when the caller has already established
 /// the authoritative producer and consumer versions.
-pub const fn check_version(
+pub fn check_version(
     kind: VersionKind,
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -897,7 +897,7 @@ pub const fn check_version(
 ///
 /// The caller should supply the authoritative version from
 /// `quantum::ir::identity`.
-pub const fn check_ir_version(
+pub fn check_ir_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> CompatibilityDecision {
@@ -905,7 +905,7 @@ pub const fn check_ir_version(
 }
 
 /// Performs a conservative serialization-format compatibility check.
-pub const fn check_serialization_version(
+pub fn check_serialization_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> CompatibilityDecision {
@@ -942,7 +942,7 @@ pub const fn require_downgrade(
 ///
 /// This function is useful at the serialization boundary because it combines
 /// version compatibility with unknown-field/extension policy.
-pub const fn assess(
+pub fn assess(
     rules: &CompatibilityRules,
     producer: CompatibilityVersion,
     migration: Option<MigrationRequirement>,
@@ -1008,7 +1008,7 @@ pub const fn assess(
 /// Returns whether a version relationship can be read without migration.
 ///
 /// This intentionally uses the conservative compatibility policy.
-pub const fn is_backward_compatible(
+pub fn is_backward_compatible(
     kind: VersionKind,
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,

@@ -726,7 +726,7 @@ impl LivenessAnalysis {
         let mut reset_count = 0usize;
         let mut measurement_count = 0usize;
 
-        for (operation_index, operation) in circuit.operations().iter().enumerate() {
+        for (operation_index, operation) in circuit.operations().enumerate() {
             let qubits = operation.qubits();
 
             let is_reset = operation.is_reset();

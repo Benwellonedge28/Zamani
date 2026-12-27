@@ -751,7 +751,7 @@ impl PlacementSnapshot {
     /// Checks completeness against an explicit logical domain.
     pub fn validate_complete(&self, domain: MappingDomain) -> Result<(), PlacementError> {
         self.mapping
-            .validate_complete(domain)
+            .require_complete(domain)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })
@@ -760,7 +760,7 @@ impl PlacementSnapshot {
     /// Returns whether the placement is complete for a supplied domain.
     #[must_use]
     pub fn is_complete_for(&self, domain: MappingDomain) -> bool {
-        self.mapping.is_complete_for(domain)
+        self.mapping.completeness(domain).is_complete()
     }
 }
 
@@ -990,11 +990,11 @@ impl Placement {
         }
 
         // The mapping implementation validates the replacement atomically.
-        self.mapping.replace(logical, physical).map_err(|error| {
-            PlacementError::MappingFailure {
+        self.mapping
+            .remap(logical, physical)
+            .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
-            }
-        })?;
+            })?;
 
         let epoch = self.advance_epoch()?;
 
@@ -1032,7 +1032,7 @@ impl Placement {
             .ok_or(PlacementError::LogicalNotPlaced { logical: second })?;
 
         self.mapping
-            .swap(first, second)
+            .swap_logical_assignments(first, second)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })?;
@@ -1062,9 +1062,7 @@ impl Placement {
 
         self.mapping
             .remove_logical(logical)
-            .map_err(|error| PlacementError::MappingFailure {
-                detail: error.to_string(),
-            })?;
+            .ok_or(PlacementError::LogicalNotPlaced { logical })?;
 
         let epoch = self.advance_epoch()?;
 
@@ -1122,7 +1120,7 @@ impl Placement {
     /// domain.
     pub fn validate_complete(&self, domain: MappingDomain) -> Result<(), PlacementError> {
         self.mapping
-            .validate_complete(domain)
+            .require_complete(domain)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })
@@ -1131,7 +1129,7 @@ impl Placement {
     /// Returns whether every logical qubit in the supplied domain is placed.
     #[must_use]
     pub fn is_complete_for(&self, domain: MappingDomain) -> bool {
-        self.mapping.is_complete_for(domain)
+        self.mapping.completeness(domain).is_complete()
     }
 
     /// Returns the placement completeness classification for a domain.

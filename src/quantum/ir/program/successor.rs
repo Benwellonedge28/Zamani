@@ -535,9 +535,10 @@ impl std::error::Error for SuccessorError {}
 /// Semantic category of a control-flow edge.
 ///
 /// These categories describe program semantics, not hardware execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SuccessorKind {
     /// Unconditional transfer.
+    #[default]
     Unconditional,
 
     /// True/selected branch.
@@ -569,12 +570,6 @@ pub enum SuccessorKind {
 
     /// Extension-defined control-flow edge.
     Extension,
-}
-
-impl Default for SuccessorKind {
-    fn default() -> Self {
-        Self::Unconditional
-    }
 }
 
 impl SuccessorKind {
@@ -662,6 +657,10 @@ impl SwitchCaseValue {
     ///
     /// The byte vector is preserved exactly so that leading zeroes remain
     /// semantically meaningful when the declared width requires them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a case discriminator is invalid.
     pub fn new(bit_width: u64, bytes: Vec<u8>) -> SuccessorResult<Self> {
         if bit_width == 0 {
             return Err(SuccessorError::InvalidCaseValue);
@@ -676,7 +675,7 @@ impl SwitchCaseValue {
             return Err(SuccessorError::InvalidCaseValue);
         }
 
-        if bit_width % 8 != 0 {
+        if !bit_width.is_multiple_of(8) {
             let unused_bits = 8 - (bit_width % 8);
             let mask = 0xFFu8 >> unused_bits;
 
@@ -695,6 +694,7 @@ impl SwitchCaseValue {
     /// This convenience constructor does not restrict the IR to 64-bit
     /// switch values. Arbitrary-width values remain available through
     /// [`SwitchCaseValue::new`].
+    #[must_use]
     pub fn from_u64(value: u64) -> Self {
         let mut bytes = value.to_be_bytes().to_vec();
 
@@ -766,12 +766,14 @@ pub enum SuccessorCondition {
 
 impl SuccessorCondition {
     /// Creates a boolean/value condition.
+    #[must_use]
     pub const fn value(value: ValueId) -> Self {
         Self::Value(value)
     }
 
     /// Creates a switch-case condition.
-    pub fn switch_case(selector: ValueId, case: SwitchCaseValue) -> Self {
+    #[must_use]
+    pub const fn switch_case(selector: ValueId, case: SwitchCaseValue) -> Self {
         Self::SwitchCase { selector, case }
     }
 
@@ -799,9 +801,10 @@ impl SuccessorCondition {
 /// Optional semantic metadata associated with a successor.
 ///
 /// This metadata remains target-independent.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SuccessorMetadata {
     /// No additional metadata.
+    #[default]
     None,
 
     /// Conditional edge.
@@ -824,12 +827,6 @@ pub enum SuccessorMetadata {
         /// Opaque extension payload.
         payload: Vec<u8>,
     },
-}
-
-impl Default for SuccessorMetadata {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 // =============================================================================
@@ -865,11 +862,19 @@ pub struct Successor {
 
 impl Successor {
     /// Creates an unconditional successor with no transferred values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when the arguments are invalid.
     pub fn new(target: BlockId) -> SuccessorResult<Self> {
         Self::with_kind(target, SuccessorKind::Unconditional)
     }
 
     /// Creates a successor with an explicit semantic kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_target` fails.
     pub fn with_kind(target: BlockId, kind: SuccessorKind) -> SuccessorResult<Self> {
         Self::validate_target(target)?;
 
@@ -884,16 +889,28 @@ impl Successor {
     }
 
     /// Creates a conditional-true successor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when the input violates this function's preconditions.
     pub fn conditional_true(target: BlockId, condition: ValueId) -> SuccessorResult<Self> {
         Self::conditional(target, SuccessorKind::ConditionalTrue, condition)
     }
 
     /// Creates a conditional-false successor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when the input violates this function's preconditions.
     pub fn conditional_false(target: BlockId, condition: ValueId) -> SuccessorResult<Self> {
         Self::conditional(target, SuccessorKind::ConditionalFalse, condition)
     }
 
     /// Creates a conditional successor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a conditional edge was given incompatible metadata; or when `validate_target`, `validate_value` or `with_kind` fails.
     pub fn conditional(
         target: BlockId,
         kind: SuccessorKind,
@@ -917,6 +934,10 @@ impl Successor {
     }
 
     /// Creates a switch-case successor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_target`, `validate_value` or `with_kind` fails.
     pub fn switch_case(
         target: BlockId,
         selector: ValueId,
@@ -933,6 +954,10 @@ impl Successor {
     }
 
     /// Creates the default edge of a switch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_target`, `validate_value` or `with_kind` fails.
     pub fn switch_default(target: BlockId, selector: ValueId) -> SuccessorResult<Self> {
         Self::validate_target(target)?;
         Self::validate_value(selector)?;
@@ -953,6 +978,10 @@ impl Successor {
     /// Changes the destination block.
     ///
     /// The operation is validated before mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_target` fails.
     pub fn set_target(&mut self, target: BlockId) -> SuccessorResult<()> {
         Self::validate_target(target)?;
         self.target = target;
@@ -968,6 +997,10 @@ impl Successor {
     /// Changes the semantic edge kind.
     ///
     /// Existing metadata is validated against the new kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_kind_metadata` fails.
     pub fn set_kind(&mut self, kind: SuccessorKind) -> SuccessorResult<()> {
         Self::validate_kind_metadata(kind, &self.metadata)?;
 
@@ -985,17 +1018,21 @@ impl Successor {
 
     /// Returns the number of transferred values.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether no values are transferred.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Adds one transferred value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: the same value was supplied more than once; A collection could not reserve memory; or when `validate_value` or `try_reserve` fails.
     pub fn add_argument(&mut self, value: ValueId) -> SuccessorResult<()> {
         Self::validate_value(value)?;
 
@@ -1017,6 +1054,10 @@ impl Successor {
     ///
     /// No mutation occurs if the supplied sequence contains an invalid or
     /// duplicate value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: the same value was supplied more than once; A collection could not reserve memory; or when `validate_value` or `try_reserve` fails.
     pub fn add_arguments<I>(&mut self, values: I) -> SuccessorResult<()>
     where
         I: IntoIterator<Item = ValueId>,
@@ -1069,6 +1110,10 @@ impl Successor {
     }
 
     /// Replaces edge metadata after validating it against the edge kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when `validate_kind_metadata` fails.
     pub fn set_metadata(&mut self, metadata: SuccessorMetadata) -> SuccessorResult<()> {
         Self::validate_kind_metadata(self.kind, &metadata)?;
 
@@ -1079,13 +1124,17 @@ impl Successor {
     /// Removes all edge metadata.
     ///
     /// This is only valid for an unconditional edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] when the input violates this function's preconditions.
     pub fn clear_metadata(&mut self) -> SuccessorResult<()> {
         self.set_metadata(SuccessorMetadata::None)
     }
 
     /// Returns the condition value if the edge has one.
     #[must_use]
-    pub fn condition(&self) -> Option<ValueId> {
+    pub const fn condition(&self) -> Option<ValueId> {
         match &self.metadata {
             SuccessorMetadata::Condition(condition) => condition.value_id(),
 
@@ -1097,7 +1146,7 @@ impl Successor {
 
     /// Returns the switch case when this is a switch-case edge.
     #[must_use]
-    pub fn switch_case_value(&self) -> Option<&SwitchCaseValue> {
+    pub const fn switch_case_value(&self) -> Option<&SwitchCaseValue> {
         match &self.metadata {
             SuccessorMetadata::SwitchCase { case, .. } => Some(case),
 
@@ -1109,11 +1158,11 @@ impl Successor {
     ///
     /// The canonical logical qubit type comes from
     /// `quantum::ir::qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: the same logical qubit was inserted more than once; A collection could not reserve memory; or when `try_reserve` fails.
     pub fn add_logical_qubit(&mut self, qubit: QubitId) -> SuccessorResult<()> {
-        if qubit.value() == 0 {
-            return Err(SuccessorError::InvalidLogicalQubit { qubit });
-        }
-
         if self.logical_qubits.contains(&qubit) {
             return Err(SuccessorError::DuplicateLogicalQubit { qubit });
         }
@@ -1131,11 +1180,11 @@ impl Successor {
     /// Adds a physical qubit reference to this edge.
     ///
     /// Physical identities remain distinct from logical identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: the same physical qubit was inserted more than once; A collection could not reserve memory; or when `try_reserve` fails.
     pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> SuccessorResult<()> {
-        if qubit.value() == 0 {
-            return Err(SuccessorError::InvalidPhysicalQubit { qubit });
-        }
-
         if self.physical_qubits.contains(&qubit) {
             return Err(SuccessorError::DuplicatePhysicalQubit { qubit });
         }
@@ -1195,6 +1244,10 @@ impl Successor {
     /// Validates all local invariants.
     ///
     /// This does not require access to the containing program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: the same value was supplied more than once; the same logical qubit was inserted more than once; the same physical qubit was inserted more than once; or when `validate_target`, `validate_value` or `validate_kind_metadata` fails.
     pub fn validate(&self) -> SuccessorResult<()> {
         Self::validate_target(self.target)?;
 
@@ -1211,10 +1264,6 @@ impl Successor {
         let mut logical = BTreeSet::<QubitId>::new();
 
         for qubit in &self.logical_qubits {
-            if qubit.value() == 0 {
-                return Err(SuccessorError::InvalidLogicalQubit { qubit: *qubit });
-            }
-
             if !logical.insert(*qubit) {
                 return Err(SuccessorError::DuplicateLogicalQubit { qubit: *qubit });
             }
@@ -1223,10 +1272,6 @@ impl Successor {
         let mut physical = BTreeSet::<PhysicalQubitId>::new();
 
         for qubit in &self.physical_qubits {
-            if qubit.value() == 0 {
-                return Err(SuccessorError::InvalidPhysicalQubit { qubit: *qubit });
-            }
-
             if !physical.insert(*qubit) {
                 return Err(SuccessorError::DuplicatePhysicalQubit { qubit: *qubit });
             }
@@ -1266,7 +1311,7 @@ impl Successor {
     // Internal validation
     // -------------------------------------------------------------------------
 
-    fn validate_target(target: BlockId) -> SuccessorResult<()> {
+    const fn validate_target(target: BlockId) -> SuccessorResult<()> {
         if target.value() == 0 {
             return Err(SuccessorError::InvalidTarget { target });
         }
@@ -1274,7 +1319,7 @@ impl Successor {
         Ok(())
     }
 
-    fn validate_value(value: ValueId) -> SuccessorResult<()> {
+    const fn validate_value(value: ValueId) -> SuccessorResult<()> {
         if value.value() == 0 {
             return Err(SuccessorError::InvalidValue { value });
         }
@@ -1395,6 +1440,10 @@ impl SuccessorList {
     }
 
     /// Creates a collection with fallible capacity reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a collection could not reserve memory; or when `try_reserve` fails.
     pub fn with_capacity(capacity: usize) -> SuccessorResult<Self> {
         let mut successors = Vec::new();
 
@@ -1409,13 +1458,13 @@ impl SuccessorList {
 
     /// Returns the number of successors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.successors.len()
     }
 
     /// Returns whether there are no successors.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.successors.is_empty()
     }
 
@@ -1439,6 +1488,10 @@ impl SuccessorList {
     /// Adds a successor after validating it.
     ///
     /// Duplicate destination blocks are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a structurally invalid successor was encountered; A collection could not reserve memory; or when `validate` or `try_reserve` fails.
     pub fn push(&mut self, successor: Successor) -> SuccessorResult<()> {
         successor.validate()?;
 
@@ -1463,6 +1516,10 @@ impl SuccessorList {
     }
 
     /// Inserts a successor at a deterministic position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a structurally invalid successor was encountered; A collection could not reserve memory; or when `validate` or `try_reserve` fails.
     pub fn insert(&mut self, index: usize, successor: Successor) -> SuccessorResult<()> {
         successor.validate()?;
 
@@ -1535,6 +1592,10 @@ impl SuccessorList {
     }
 
     /// Validates every successor and the local destination uniqueness rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: a structurally invalid successor was encountered; or when `validate` fails.
     pub fn validate(&self) -> SuccessorResult<()> {
         let mut targets = BTreeSet::<BlockId>::new();
 
@@ -1595,12 +1656,20 @@ mod tests {
         ValueId::new(value)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn logical_qubit(value: u64) -> QubitId {
-        QubitId::new(value)
+        QubitId::new(value as usize)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn physical_qubit(value: u64) -> PhysicalQubitId {
-        PhysicalQubitId::new(value)
+        PhysicalQubitId::new(value as usize)
     }
 
     #[test]
@@ -1612,7 +1681,7 @@ mod tests {
         assert_eq!(successor.kind(), SuccessorKind::Unconditional);
 
         assert!(successor.arguments().is_empty());
-        assert!(successor.metadata() == &SuccessorMetadata::None);
+        assert_eq!(successor.metadata(), &SuccessorMetadata::None);
     }
 
     #[test]

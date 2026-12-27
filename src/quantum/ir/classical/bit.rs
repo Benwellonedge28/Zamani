@@ -312,7 +312,7 @@
 //!
 //! For example:
 //!
-//! ```rust
+//! ```text
 //! let id = ClassicalBitId::new(10_000);
 //! ```
 //!

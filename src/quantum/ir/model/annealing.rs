@@ -439,10 +439,11 @@ impl VariablePair {
     /// Creates a canonical pair.
     ///
     /// Returns an error when both identifiers are equal.
-    pub const fn new(
-        first: VariableId,
-        second: VariableId,
-    ) -> Result<Self, AnnealingValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: a pair contains the same variable twice.
+    pub fn new(first: VariableId, second: VariableId) -> Result<Self, AnnealingValidationError> {
         if first == second {
             return Err(AnnealingValidationError::SelfInteraction { variable: first });
         }
@@ -521,7 +522,7 @@ pub struct QuboProblem {
 impl QuboProblem {
     /// Creates an empty QUBO.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             variables: BTreeSet::new(),
             offset: 0.0,
@@ -533,6 +534,10 @@ impl QuboProblem {
     }
 
     /// Creates a QUBO with an explicit variable set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when the value is rejected.
     pub fn with_variables<I>(variables: I) -> Result<Self, AnnealingValidationErrors>
     where
         I: IntoIterator<Item = VariableId>,
@@ -570,11 +575,15 @@ impl QuboProblem {
 
     /// Returns all variables in deterministic order.
     #[must_use]
-    pub fn variables(&self) -> &BTreeSet<VariableId> {
+    pub const fn variables(&self) -> &BTreeSet<VariableId> {
         &self.variables
     }
 
     /// Declares a variable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: duplicate variable declaration.
     pub fn add_variable(&mut self, variable: VariableId) -> Result<(), AnnealingValidationError> {
         if !self.variables.insert(variable) {
             return Err(AnnealingValidationError::DuplicateVariable { variable });
@@ -584,6 +593,10 @@ impl QuboProblem {
     }
 
     /// Declares multiple variables.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when the item cannot be added, for example because it is already present.
     pub fn add_variables<I>(&mut self, variables: I) -> Result<(), AnnealingValidationErrors>
     where
         I: IntoIterator<Item = VariableId>,
@@ -606,6 +619,10 @@ impl QuboProblem {
     }
 
     /// Sets the constant offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_offset(&mut self, offset: f64) -> Result<(), AnnealingValidationError> {
         validate_finite(offset, "QUBO offset")?;
         self.offset = offset;
@@ -616,6 +633,10 @@ impl QuboProblem {
     ///
     /// Zero coefficients are retained only if the variable itself is
     /// explicitly declared.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` or `checked_add_f64` fails.
     pub fn add_linear(
         &mut self,
         variable: VariableId,
@@ -633,6 +654,10 @@ impl QuboProblem {
     }
 
     /// Sets a linear coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_linear(
         &mut self,
         variable: VariableId,
@@ -654,13 +679,17 @@ impl QuboProblem {
 
     /// Returns all sparse linear coefficients.
     #[must_use]
-    pub fn linear_terms(&self) -> &BTreeMap<VariableId, f64> {
+    pub const fn linear_terms(&self) -> &BTreeMap<VariableId, f64> {
         &self.linear
     }
 
     /// Adds to a quadratic coefficient.
     ///
     /// The pair is canonicalized automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` or `checked_add_f64` fails.
     pub fn add_quadratic(
         &mut self,
         first: VariableId,
@@ -682,6 +711,10 @@ impl QuboProblem {
     }
 
     /// Sets a quadratic coefficient.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_quadratic(
         &mut self,
         first: VariableId,
@@ -709,11 +742,15 @@ impl QuboProblem {
 
     /// Returns all sparse quadratic coefficients.
     #[must_use]
-    pub fn quadratic_terms(&self) -> &BTreeMap<VariablePair, f64> {
+    pub const fn quadratic_terms(&self) -> &BTreeMap<VariablePair, f64> {
         &self.quadratic
     }
 
     /// Sets a semantic name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text` fails.
     pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), AnnealingValidationError> {
         let name = name.into();
         validate_text(&name, "QUBO name")?;
@@ -728,6 +765,10 @@ impl QuboProblem {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_metadata` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -744,11 +785,15 @@ impl QuboProblem {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Evaluates the QUBO objective for a complete binary assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: required assignment is missing; assignment contains a variable not present in the model; or when `validate` or `checked_add_f64` fails.
     pub fn energy(
         &self,
         assignment: &BTreeMap<VariableId, bool>,
@@ -789,6 +834,10 @@ impl QuboProblem {
     }
 
     /// Converts this QUBO to the canonical Ising representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `set_offset`, `validate_finite`, `checked_add_f64` or `set_linear` fails.
     pub fn to_ising(&self) -> Result<IsingModel, AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -862,6 +911,10 @@ impl QuboProblem {
     }
 
     /// Validates the complete QUBO.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -952,7 +1005,7 @@ pub struct IsingModel {
 impl IsingModel {
     /// Creates an empty Ising model.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             variables: BTreeSet::new(),
             offset: 0.0,
@@ -971,7 +1024,7 @@ impl IsingModel {
 
     /// Returns the variables.
     #[must_use]
-    pub fn variables(&self) -> &BTreeSet<VariableId> {
+    pub const fn variables(&self) -> &BTreeSet<VariableId> {
         &self.variables
     }
 
@@ -987,6 +1040,10 @@ impl IsingModel {
     }
 
     /// Sets the constant offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_offset(&mut self, offset: f64) -> Result<(), AnnealingValidationError> {
         validate_finite(offset, "Ising offset")?;
         self.offset = offset;
@@ -994,6 +1051,10 @@ impl IsingModel {
     }
 
     /// Adds to a linear bias.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` or `checked_add_f64` fails.
     pub fn add_linear(
         &mut self,
         variable: VariableId,
@@ -1011,6 +1072,10 @@ impl IsingModel {
     }
 
     /// Sets a linear bias.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_linear(
         &mut self,
         variable: VariableId,
@@ -1032,11 +1097,15 @@ impl IsingModel {
 
     /// Returns all linear coefficients.
     #[must_use]
-    pub fn linear_terms(&self) -> &BTreeMap<VariableId, f64> {
+    pub const fn linear_terms(&self) -> &BTreeMap<VariableId, f64> {
         &self.linear
     }
 
     /// Adds to a quadratic coupling.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` or `checked_add_f64` fails.
     pub fn add_quadratic(
         &mut self,
         first: VariableId,
@@ -1058,6 +1127,10 @@ impl IsingModel {
     }
 
     /// Sets a quadratic coupling.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_quadratic(
         &mut self,
         first: VariableId,
@@ -1085,11 +1158,15 @@ impl IsingModel {
 
     /// Returns all quadratic couplings.
     #[must_use]
-    pub fn quadratic_terms(&self) -> &BTreeMap<VariablePair, f64> {
+    pub const fn quadratic_terms(&self) -> &BTreeMap<VariablePair, f64> {
         &self.quadratic
     }
 
     /// Evaluates the Ising objective.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: required assignment is missing; assignment contains a variable not present in the model; invalid spin value; or when `validate` or `checked_add_f64` fails.
     pub fn energy(
         &self,
         assignment: &BTreeMap<VariableId, i8>,
@@ -1138,6 +1215,10 @@ impl IsingModel {
     }
 
     /// Converts this Ising model to QUBO.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `add_variable`, `checked_mul_f64`, `checked_sub_f64` or `set_linear` fails.
     pub fn to_qubo(&self) -> Result<QuboProblem, AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1154,7 +1235,8 @@ impl IsingModel {
         let mut offset = self.offset;
 
         for variable in &self.variables {
-            qubo.add_variable(*variable);
+            qubo.add_variable(*variable)
+                .map_err(AnnealingValidationErrors::single)?;
 
             let h = self.linear_coefficient(*variable);
 
@@ -1165,7 +1247,7 @@ impl IsingModel {
                 if pair.first() == *variable || pair.second() == *variable {
                     let j = self.quadratic[pair];
 
-                    qii = checked_sub_f64(qii, 4.0 * j, "Ising-to-QUBO diagonal coefficient")
+                    qii = checked_sub_f64(qii, 2.0 * j, "Ising-to-QUBO diagonal coefficient")
                         .map_err(AnnealingValidationErrors::single)?;
                 }
             }
@@ -1197,6 +1279,10 @@ impl IsingModel {
     }
 
     /// Validates the model.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1322,6 +1408,10 @@ pub struct AnnealingSchedulePoint {
 
 impl AnnealingSchedulePoint {
     /// Creates a schedule point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: schedule progress is outside [0,1]; schedule time is negative; or when `validate_finite` fails.
     pub fn new(s: f64, time: f64) -> Result<Self, AnnealingValidationError> {
         validate_finite(s, "annealing schedule s")?;
         validate_finite(time, "annealing schedule time")?;
@@ -1368,6 +1458,10 @@ impl AnnealingSchedule {
     }
 
     /// Creates a schedule from points.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `validate` fails.
     pub fn from_points(
         points: Vec<AnnealingSchedulePoint>,
     ) -> Result<Self, AnnealingValidationErrors> {
@@ -1379,6 +1473,10 @@ impl AnnealingSchedule {
     }
 
     /// Adds a point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: schedule time is not strictly increasing; schedule progress decreases.
     pub fn push(&mut self, point: AnnealingSchedulePoint) -> Result<(), AnnealingValidationError> {
         if let Some(previous) = self.points.last() {
             if point.time() <= previous.time() {
@@ -1408,17 +1506,25 @@ impl AnnealingSchedule {
 
     /// Returns the number of points.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.points.len()
     }
 
     /// Returns whether the schedule is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.points.is_empty()
     }
 
     /// Validates the complete schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1474,8 +1580,10 @@ impl Default for AnnealingSchedule {
 /// These are semantic protocols, not provider-specific execution commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum AnnealingProtocol {
     /// Standard monotonic anneal.
+    #[default]
     Standard,
 
     /// Reverse annealing protocol.
@@ -1489,12 +1597,6 @@ pub enum AnnealingProtocol {
 
     /// User-supplied semantic schedule.
     Custom,
-}
-
-impl Default for AnnealingProtocol {
-    fn default() -> Self {
-        Self::Standard
-    }
 }
 
 /// Semantic controls for an annealing workload.
@@ -1531,7 +1633,7 @@ pub struct AnnealingControls {
 impl AnnealingControls {
     /// Creates default standard-anneal controls.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             protocol: AnnealingProtocol::Standard,
             schedule: None,
@@ -1546,12 +1648,16 @@ impl AnnealingControls {
 
     /// Sets the protocol.
     #[must_use]
-    pub fn with_protocol(mut self, protocol: AnnealingProtocol) -> Self {
+    pub const fn with_protocol(mut self, protocol: AnnealingProtocol) -> Self {
         self.protocol = protocol;
         self
     }
 
     /// Sets a custom schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when `validate` fails.
     pub fn with_schedule(
         mut self,
         schedule: AnnealingSchedule,
@@ -1562,6 +1668,10 @@ impl AnnealingControls {
     }
 
     /// Sets normalized initial progress.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_progress` fails.
     pub fn set_initial_s(&mut self, value: f64) -> Result<(), AnnealingValidationError> {
         validate_progress(value, "initial anneal progress")?;
         self.initial_s = Some(value);
@@ -1569,6 +1679,10 @@ impl AnnealingControls {
     }
 
     /// Sets normalized final progress.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_progress` fails.
     pub fn set_final_s(&mut self, value: f64) -> Result<(), AnnealingValidationError> {
         validate_progress(value, "final anneal progress")?;
         self.final_s = Some(value);
@@ -1576,6 +1690,10 @@ impl AnnealingControls {
     }
 
     /// Sets a normalized pause point.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_progress` fails.
     pub fn set_pause_s(&mut self, value: f64) -> Result<(), AnnealingValidationError> {
         validate_progress(value, "pause progress")?;
         self.pause_s = Some(value);
@@ -1583,6 +1701,10 @@ impl AnnealingControls {
     }
 
     /// Sets semantic duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: duration is negative; or when `validate_finite` fails.
     pub fn set_duration(&mut self, value: f64) -> Result<(), AnnealingValidationError> {
         validate_finite(value, "annealing duration")?;
 
@@ -1595,11 +1717,15 @@ impl AnnealingControls {
     }
 
     /// Sets requested repetitions.
-    pub fn set_repetitions(&mut self, repetitions: u64) {
+    pub const fn set_repetitions(&mut self, repetitions: u64) {
         self.repetitions = Some(repetitions);
     }
 
     /// Sets a per-variable anneal offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_finite` fails.
     pub fn set_anneal_offset(
         &mut self,
         variable: VariableId,
@@ -1618,7 +1744,7 @@ impl AnnealingControls {
 
     /// Returns the optional schedule.
     #[must_use]
-    pub fn schedule(&self) -> Option<&AnnealingSchedule> {
+    pub const fn schedule(&self) -> Option<&AnnealingSchedule> {
         self.schedule.as_ref()
     }
 
@@ -1654,11 +1780,15 @@ impl AnnealingControls {
 
     /// Returns anneal offsets.
     #[must_use]
-    pub fn anneal_offsets(&self) -> &BTreeMap<VariableId, f64> {
+    pub const fn anneal_offsets(&self) -> &BTreeMap<VariableId, f64> {
         &self.anneal_offsets
     }
 
     /// Validates controls.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1793,7 +1923,7 @@ pub struct AnnealingWorkload {
 impl AnnealingWorkload {
     /// Creates a workload from a QUBO problem.
     #[must_use]
-    pub fn from_qubo(problem: QuboProblem) -> Self {
+    pub const fn from_qubo(problem: QuboProblem) -> Self {
         Self {
             workload_id: None,
             problem: AnnealingProblem::Qubo(problem),
@@ -1806,7 +1936,7 @@ impl AnnealingWorkload {
 
     /// Creates a workload from an Ising model.
     #[must_use]
-    pub fn from_ising(problem: IsingModel) -> Self {
+    pub const fn from_ising(problem: IsingModel) -> Self {
         Self {
             workload_id: None,
             problem: AnnealingProblem::Ising(problem),
@@ -1819,17 +1949,21 @@ impl AnnealingWorkload {
 
     /// Returns the problem.
     #[must_use]
-    pub fn problem(&self) -> &AnnealingProblem {
+    pub const fn problem(&self) -> &AnnealingProblem {
         &self.problem
     }
 
     /// Returns mutable access to the problem.
     #[must_use]
-    pub fn problem_mut(&mut self) -> &mut AnnealingProblem {
+    pub const fn problem_mut(&mut self) -> &mut AnnealingProblem {
         &mut self.problem
     }
 
     /// Sets a semantic workload identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_text` fails.
     pub fn set_workload_id(
         &mut self,
         id: impl Into<String>,
@@ -1847,6 +1981,10 @@ impl AnnealingWorkload {
     }
 
     /// Binds a variable to a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] in these cases: a variable is not present in the model; logical qubit already belongs to another variable.
     pub fn bind_variable(
         &mut self,
         variable: VariableId,
@@ -1879,19 +2017,19 @@ impl AnnealingWorkload {
 
     /// Returns variable-to-logical-qubit bindings.
     #[must_use]
-    pub fn bindings(&self) -> &BTreeMap<VariableId, QubitId> {
+    pub const fn bindings(&self) -> &BTreeMap<VariableId, QubitId> {
         &self.bindings
     }
 
     /// Returns mutable controls.
     #[must_use]
-    pub fn controls_mut(&mut self) -> &mut AnnealingControls {
+    pub const fn controls_mut(&mut self) -> &mut AnnealingControls {
         &mut self.controls
     }
 
     /// Returns controls.
     #[must_use]
-    pub fn controls(&self) -> &AnnealingControls {
+    pub const fn controls(&self) -> &AnnealingControls {
         &self.controls
     }
 
@@ -1903,11 +2041,17 @@ impl AnnealingWorkload {
 
     /// Returns resource requirements.
     #[must_use]
-    pub fn requirements(&self) -> &BTreeMap<AnnealingResourceKind, AnnealingResourceRequirement> {
+    pub const fn requirements(
+        &self,
+    ) -> &BTreeMap<AnnealingResourceKind, AnnealingResourceRequirement> {
         &self.requirements
     }
 
     /// Inserts deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationError`] when `validate_metadata` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1924,11 +2068,15 @@ impl AnnealingWorkload {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Validates the workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         let mut errors = AnnealingValidationErrors::new();
 
@@ -1990,7 +2138,7 @@ pub enum AnnealingProblem {
 impl AnnealingProblem {
     /// Returns all semantic variables.
     #[must_use]
-    pub fn variables(&self) -> &BTreeSet<VariableId> {
+    pub const fn variables(&self) -> &BTreeSet<VariableId> {
         match self {
             Self::Qubo(problem) => problem.variables(),
             Self::Ising(problem) => problem.variables(),
@@ -2004,6 +2152,10 @@ impl AnnealingProblem {
     }
 
     /// Validates the mathematical problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AnnealingValidationErrors> {
         match self {
             Self::Qubo(problem) => problem.validate(),
@@ -2012,6 +2164,10 @@ impl AnnealingProblem {
     }
 
     /// Converts the problem to canonical Ising form.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when the input violates this function's preconditions.
     pub fn to_ising(&self) -> Result<IsingModel, AnnealingValidationErrors> {
         match self {
             Self::Qubo(problem) => problem.to_ising(),
@@ -2020,6 +2176,10 @@ impl AnnealingProblem {
     }
 
     /// Converts the problem to canonical QUBO form.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnealingValidationErrors`] when the input violates this function's preconditions.
     pub fn to_qubo(&self) -> Result<QuboProblem, AnnealingValidationErrors> {
         match self {
             Self::Qubo(problem) => Ok(problem.clone()),
@@ -2035,6 +2195,9 @@ impl AnnealingProblem {
 /// One annealing validation error.
 #[derive(Clone, Debug, PartialEq)]
 pub enum AnnealingValidationError {
+    /// Validation found more than one problem; all of them are kept.
+    Several(AnnealingValidationErrors),
+
     /// A numerical field contained NaN or infinity.
     NonFiniteValue {
         /// Field description.
@@ -2196,8 +2359,14 @@ pub enum AnnealingValidationError {
 }
 
 impl fmt::Display for AnnealingValidationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Several(errors) => write!(formatter, "{errors}"),
+
             Self::NonFiniteValue { field, value } => {
                 write!(formatter, "{field} is not finite: {value}")
             }
@@ -2342,13 +2511,13 @@ impl AnnealingValidationErrors {
 
     /// Returns whether no errors exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 
     /// Returns the number of errors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.errors.len()
     }
 
@@ -2359,11 +2528,27 @@ impl AnnealingValidationErrors {
     }
 
     /// Converts the collection to a result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when the input violates this function's preconditions.
     pub fn into_result<T>(self, value: T) -> Result<T, Self> {
         if self.is_empty() {
             Ok(value)
         } else {
             Err(self)
+        }
+    }
+}
+
+/// Collapses a collection to its only error, or keeps every error in
+/// [`AnnealingValidationError::Several`].
+impl From<AnnealingValidationErrors> for AnnealingValidationError {
+    fn from(mut errors: AnnealingValidationErrors) -> Self {
+        if errors.errors.len() == 1 {
+            errors.errors.remove(0)
+        } else {
+            Self::Several(errors)
         }
     }
 }
@@ -2388,7 +2573,7 @@ impl Error for AnnealingValidationErrors {}
 // Numerical helpers
 // =============================================================================
 
-fn validate_finite(value: f64, field: &'static str) -> Result<(), AnnealingValidationError> {
+const fn validate_finite(value: f64, field: &'static str) -> Result<(), AnnealingValidationError> {
     if value.is_finite() {
         Ok(())
     } else {

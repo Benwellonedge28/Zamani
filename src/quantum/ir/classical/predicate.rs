@@ -249,7 +249,11 @@ pub struct PredicateFloat {
 
 impl PredicateFloat {
     /// Creates a finite predicate floating-point value.
-    pub fn new(value: f64) -> PredicateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] in these cases: a floating-point literal was NaN or infinite.
+    pub const fn new(value: f64) -> PredicateResult<Self> {
         if !value.is_finite() {
             return Err(PredicateError::NonFiniteFloat);
         }
@@ -261,7 +265,7 @@ impl PredicateFloat {
 
     /// Returns the represented floating-point value.
     #[must_use]
-    pub fn value(self) -> f64 {
+    pub const fn value(self) -> f64 {
         f64::from_bits(self.bits)
     }
 
@@ -368,7 +372,7 @@ impl PredicateBitVector {
     ///
     /// No architectural width is imposed.
     #[must_use]
-    pub fn new(bits: Vec<bool>) -> Self {
+    pub const fn new(bits: Vec<bool>) -> Self {
         Self { bits }
     }
 
@@ -404,13 +408,13 @@ impl PredicateBitVector {
 
     /// Returns the number of bits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     /// Returns whether the vector contains no bits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -498,6 +502,10 @@ impl PredicateOperand {
     }
 
     /// Creates a finite floating-point operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn float(value: f64) -> PredicateResult<Self> {
         Ok(Self::Float(PredicateFloat::new(value)?))
     }
@@ -510,7 +518,7 @@ impl PredicateOperand {
 
     /// Creates a bit-vector operand.
     #[must_use]
-    pub fn bit_vector(bits: Vec<bool>) -> Self {
+    pub const fn bit_vector(bits: Vec<bool>) -> Self {
         Self::BitVector(PredicateBitVector::new(bits))
     }
 
@@ -858,6 +866,10 @@ impl ClassicalPredicate {
     ///
     /// No target-specific type coercion is performed here. Type checking and
     /// language-specific conversion rules belong to the validation/type system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when `validate_comparison_operands` fails.
     pub fn compare(
         left: PredicateOperand,
         operator: ComparisonOperator,
@@ -873,31 +885,55 @@ impl ClassicalPredicate {
     }
 
     /// Creates an equality predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::Equal, right)
     }
 
     /// Creates an inequality predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn not_equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::NotEqual, right)
     }
 
     /// Creates a less-than predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn less_than(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::LessThan, right)
     }
 
     /// Creates a less-than-or-equal predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn less_or_equal(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::LessOrEqual, right)
     }
 
     /// Creates a greater-than predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn greater_than(left: PredicateOperand, right: PredicateOperand) -> PredicateResult<Self> {
         Self::compare(left, ComparisonOperator::GreaterThan, right)
     }
 
     /// Creates a greater-than-or-equal predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when the input violates this function's preconditions.
     pub fn greater_or_equal(
         left: PredicateOperand,
         right: PredicateOperand,
@@ -911,6 +947,10 @@ impl ClassicalPredicate {
 
     /// Creates a logical NOT.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn not(predicate: Self) -> Self {
         Self::Not(Box::new(predicate))
     }
@@ -918,6 +958,10 @@ impl ClassicalPredicate {
     /// Creates an n-ary AND.
     ///
     /// At least one predicate is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when `validate_non_empty_terms` fails.
     pub fn and(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
@@ -927,6 +971,10 @@ impl ClassicalPredicate {
     /// Creates an n-ary OR.
     ///
     /// At least one predicate is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when `validate_non_empty_terms` fails.
     pub fn or(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
@@ -936,6 +984,10 @@ impl ClassicalPredicate {
     /// Creates an n-ary XOR.
     ///
     /// At least one predicate is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when `validate_non_empty_terms` fails.
     pub fn xor(predicates: Vec<Self>) -> PredicateResult<Self> {
         Self::validate_non_empty_terms(&predicates)?;
 
@@ -968,6 +1020,10 @@ impl ClassicalPredicate {
     ///
     /// The candidate list must not be empty and must not contain duplicate
     /// semantic operands.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] in these cases: a membership predicate has no candidates; membership candidates contain duplicates; or when `validate_membership_operands` fails.
     pub fn in_set(
         value: PredicateOperand,
         candidates: Vec<PredicateOperand>,
@@ -1039,8 +1095,6 @@ impl ClassicalPredicate {
     #[must_use]
     pub fn depth(&self) -> usize {
         match self {
-            Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } => 1,
-
             Self::Not(predicate) => 1usize.saturating_add(predicate.depth()),
 
             Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
@@ -1062,7 +1116,7 @@ impl ClassicalPredicate {
                 1usize.saturating_add(child_depth)
             }
 
-            Self::InSet { .. } => 1,
+            Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } | Self::InSet { .. } => 1,
         }
     }
 
@@ -1073,8 +1127,6 @@ impl ClassicalPredicate {
     #[must_use]
     pub fn node_count(&self) -> usize {
         match self {
-            Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } => 1,
-
             Self::Not(predicate) => 1usize.saturating_add(predicate.node_count()),
 
             Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
@@ -1094,13 +1146,14 @@ impl ClassicalPredicate {
                 .saturating_add(antecedent.node_count())
                 .saturating_add(consequent.node_count()),
 
-            Self::InSet { .. } => 1,
+            Self::Constant(_) | Self::Bit(_) | Self::Compare { .. } | Self::InSet { .. } => 1,
         }
     }
 
     /// Returns the number of distinct classical bits directly referenced.
     ///
     /// The returned count is structural and may count the same bit only once.
+    #[must_use]
     pub fn referenced_classical_bits(&self) -> std::collections::BTreeSet<ClassicalBitId> {
         let mut result = std::collections::BTreeSet::new();
         self.collect_classical_bits(&mut result);
@@ -1157,11 +1210,19 @@ impl ClassicalPredicate {
     /// The default policy is deliberately conservative enough to protect a
     /// compiler from malformed recursive IR while not defining an architectural
     /// limit on Zamani programs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when validation finds a violated invariant.
     pub fn validate(&self) -> PredicateResult<()> {
         self.validate_with_limits(&PredicateValidationLimits::default())
     }
 
     /// Validates this predicate under an explicit resource/security policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] when `validate` fails.
     pub fn validate_with_limits(&self, limits: &PredicateValidationLimits) -> PredicateResult<()> {
         limits.validate()?;
 
@@ -1178,6 +1239,10 @@ impl ClassicalPredicate {
     /// This method performs only local, deterministic transformations. It is
     /// not a general optimizer.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn simplify(self) -> Self {
         match self {
             Self::Constant(value) => Self::Constant(value),
@@ -1453,7 +1518,7 @@ impl ClassicalPredicate {
         }
     }
 
-    fn validate_non_empty_terms(predicates: &[Self]) -> PredicateResult<()> {
+    const fn validate_non_empty_terms(predicates: &[Self]) -> PredicateResult<()> {
         if predicates.is_empty() {
             return Err(PredicateError::EmptyLogicalOperandList);
         }
@@ -1461,7 +1526,7 @@ impl ClassicalPredicate {
         Ok(())
     }
 
-    fn validate_comparison_operands(
+    const fn validate_comparison_operands(
         left: &PredicateOperand,
         operator: ComparisonOperator,
         right: &PredicateOperand,
@@ -1486,12 +1551,11 @@ impl ClassicalPredicate {
             | (PredicateOperand::UnsignedInteger(_), PredicateOperand::UnsignedInteger(_))
             | (PredicateOperand::Float(_), PredicateOperand::Float(_)) => true,
 
-            (PredicateOperand::ClassicalBit(_), PredicateOperand::Bool(_))
+            (
+                PredicateOperand::ClassicalBit(_),
+                PredicateOperand::Bool(_) | PredicateOperand::ClassicalBit(_),
+            )
             | (PredicateOperand::Bool(_), PredicateOperand::ClassicalBit(_)) => {
-                operator.is_equality()
-            }
-
-            (PredicateOperand::ClassicalBit(_), PredicateOperand::ClassicalBit(_)) => {
                 operator.is_equality()
             }
 
@@ -1513,7 +1577,7 @@ impl ClassicalPredicate {
         Ok(())
     }
 
-    fn validate_membership_operands(
+    const fn validate_membership_operands(
         value: &PredicateOperand,
         candidate: &PredicateOperand,
     ) -> PredicateResult<()> {
@@ -1527,19 +1591,18 @@ impl ClassicalPredicate {
         }
 
         let compatible = match (value, candidate) {
-            (PredicateOperand::Bool(_), PredicateOperand::Bool(_)) => true,
-
-            (PredicateOperand::SignedInteger(_), PredicateOperand::SignedInteger(_))
-            | (PredicateOperand::UnsignedInteger(_), PredicateOperand::UnsignedInteger(_))
-            | (PredicateOperand::Float(_), PredicateOperand::Float(_))
-            | (PredicateOperand::ClassicalBit(_), PredicateOperand::ClassicalBit(_)) => true,
-
             (PredicateOperand::BitVector(left), PredicateOperand::BitVector(right)) => {
                 left.len() == right.len()
             }
 
-            (PredicateOperand::ClassicalBit(_), PredicateOperand::Bool(_))
-            | (PredicateOperand::Bool(_), PredicateOperand::ClassicalBit(_)) => true,
+            // Booleans and classical bits are interchangeable single-bit values.
+            (
+                PredicateOperand::Bool(_) | PredicateOperand::ClassicalBit(_),
+                PredicateOperand::Bool(_) | PredicateOperand::ClassicalBit(_),
+            )
+            | (PredicateOperand::SignedInteger(_), PredicateOperand::SignedInteger(_))
+            | (PredicateOperand::UnsignedInteger(_), PredicateOperand::UnsignedInteger(_))
+            | (PredicateOperand::Float(_), PredicateOperand::Float(_)) => true,
 
             _ => false,
         };
@@ -1554,7 +1617,7 @@ impl ClassicalPredicate {
         Ok(())
     }
 
-    fn operand_contains_value_reference(operand: &PredicateOperand) -> bool {
+    const fn operand_contains_value_reference(operand: &PredicateOperand) -> bool {
         matches!(operand, PredicateOperand::Value(_))
     }
 
@@ -1706,7 +1769,11 @@ impl PredicateValidationLimits {
     }
 
     /// Validates the policy itself.
-    pub fn validate(&self) -> PredicateResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PredicateError`] in these cases: a validation policy contains an invalid zero limit.
+    pub const fn validate(&self) -> PredicateResult<()> {
         if self.max_depth == 0 {
             return Err(PredicateError::InvalidValidationLimit { field: "max_depth" });
         }
@@ -2191,7 +2258,8 @@ mod tests {
         .expect("valid conjunction");
 
         assert!(predicate.validate().is_ok());
-        assert_eq!(predicate.node_count(), 3);
+        // AND, the first bit, NOT and the second bit.
+        assert_eq!(predicate.node_count(), 4);
     }
 
     #[test]

@@ -343,6 +343,10 @@ impl StandardOperationClass {
 /// These flags describe the operation itself. They do not describe whether a
 /// particular backend supports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StandardOperationProperties {
     /// Operation is unitary.
     pub unitary: bool,
@@ -494,7 +498,14 @@ impl StandardGate {
     }
 
     /// Validates the number of logical qubit operands.
-    pub fn validate_qubit_count(self, qubits: &[QubitId]) -> Result<(), StandardDialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: operand cardinality is invalid.
+    pub const fn validate_qubit_count(
+        self,
+        qubits: &[QubitId],
+    ) -> Result<(), StandardDialectError> {
         if !self.accepts_operand_count(qubits.len()) {
             return Err(StandardDialectError::InvalidOperandCount {
                 operation: self.kind,
@@ -513,6 +524,10 @@ impl StandardGate {
     ///
     /// This function only validates logical identity. It does not validate
     /// whether the qubits are physically connected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: two logical operands refer to the same logical qubit; or when `validate_qubit_count` fails.
     pub fn validate_qubits(self, qubits: &[QubitId]) -> Result<(), StandardDialectError> {
         self.validate_qubit_count(qubits)?;
 
@@ -531,6 +546,10 @@ impl StandardGate {
     /// Validates the supplied parameter count.
     ///
     /// Individual [`Parameter`] validity remains owned by `parameter.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: parameter cardinality is invalid; A parameter failed canonical parameter validation; or when `validate` fails.
     pub fn validate_parameters(self, parameters: &[Parameter]) -> Result<(), StandardDialectError> {
         if !self.accepts_parameter_count(parameters.len()) {
             return Err(StandardDialectError::InvalidParameterCount {
@@ -550,6 +569,10 @@ impl StandardGate {
     }
 
     /// Validates both logical operands and parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] when `validate_qubits` or `validate_parameters` fails.
     pub fn validate(
         self,
         qubits: &[QubitId],
@@ -871,6 +894,10 @@ impl StandardDialect {
     }
 
     /// Validates a standard operation using its canonical [`GateKind`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: the requested operation name is not part of the standard dialect; or when `by_kind` fails.
     pub fn validate(
         self,
         kind: GateKind,
@@ -934,8 +961,8 @@ pub fn canonical_standard_name(kind: GateKind) -> Option<&'static str> {
 mod tests {
     use super::*;
 
-    fn q(index: u64) -> QubitId {
-        QubitId(index)
+    fn q(index: usize) -> QubitId {
+        QubitId::new(index)
     }
 
     #[test]
@@ -1031,8 +1058,8 @@ mod tests {
             result,
             Err(StandardDialectError::DuplicateQubit {
                 operation: GateKind::CX,
-                qubit: QubitId(0),
-            })
+                qubit,
+            }) if qubit == QubitId::new(0)
         ));
     }
 

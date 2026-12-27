@@ -356,6 +356,10 @@ impl BosonicModes {
     /// Creates a collection from explicit identifiers.
     ///
     /// Identifiers must be unique.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a mode appears more than once in one semantic collection.
     pub fn from_ids<I>(ids: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicModeId>,
@@ -378,6 +382,10 @@ impl BosonicModes {
     /// `start`.
     ///
     /// This is a convenience constructor, not a hardware allocation API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: identifier arithmetic overflowed.
     pub fn consecutive(start: u64, count: u64) -> Result<Self, BosonicModelError> {
         let end = start
             .checked_add(count)
@@ -399,13 +407,13 @@ impl BosonicModes {
 
     /// Returns the number of explicitly represented modes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.modes.len()
     }
 
     /// Returns whether the collection contains no modes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.modes.is_empty()
     }
 
@@ -428,6 +436,10 @@ impl BosonicModes {
     }
 
     /// Appends a mode if it does not already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a mode appears more than once in one semantic collection.
     pub fn push(&mut self, mode: BosonicModeId) -> Result<(), BosonicModelError> {
         if self.contains(mode) {
             return Err(BosonicModelError::DuplicateMode(mode));
@@ -542,6 +554,10 @@ impl FockState {
     }
 
     /// Creates a Fock state from explicit assignments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `set` fails.
     pub fn from_assignments<I>(assignments: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = (BosonicModeId, FockOccupation)>,
@@ -558,6 +574,10 @@ impl FockState {
     /// Assigns an occupation to a mode.
     ///
     /// Reassigning an existing mode replaces its previous semantic value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when the new value is rejected.
     pub fn set(
         &mut self,
         mode: BosonicModeId,
@@ -593,17 +613,21 @@ impl FockState {
 
     /// Returns whether no explicit occupations exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.occupations.is_empty()
     }
 
     /// Returns the number of explicit mode assignments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.occupations.len()
     }
 
     /// Validates that every mode is unique.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a mode appears more than once in one semantic collection.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         let mut seen = BTreeSet::new();
 
@@ -655,6 +679,10 @@ pub enum BosonicOperatorKind {
 
 impl BosonicOperatorKind {
     /// Creates a validated custom operator name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate_name` fails.
     pub fn custom<S: Into<String>>(name: S) -> Result<Self, BosonicModelError> {
         let name = name.into();
 
@@ -715,11 +743,15 @@ impl BosonicOperator {
 
     /// Returns the operator kind.
     #[must_use]
-    pub fn kind(&self) -> &BosonicOperatorKind {
+    pub const fn kind(&self) -> &BosonicOperatorKind {
         &self.kind
     }
 
     /// Validates the operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate_name` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         if let BosonicOperatorKind::Custom(name) = &self.kind {
             validate_name(name, "bosonic operator")?;
@@ -751,6 +783,10 @@ impl BosonicOperatorProduct {
     }
 
     /// Creates a product from explicit factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `push` fails.
     pub fn from_factors<I>(factors: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicOperator>,
@@ -765,6 +801,10 @@ impl BosonicOperatorProduct {
     }
 
     /// Appends an operator factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate` fails.
     pub fn push(&mut self, factor: BosonicOperator) -> Result<(), BosonicModelError> {
         factor.validate()?;
         self.factors.push(factor);
@@ -779,23 +819,27 @@ impl BosonicOperatorProduct {
 
     /// Returns whether this is the multiplicative identity.
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         self.factors.is_empty()
     }
 
     /// Returns the number of factors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.factors.len()
     }
 
     /// Returns whether the product has no factors.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.factors.is_empty()
     }
 
     /// Validates all factors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         for factor in &self.factors {
             factor.validate()?;
@@ -823,7 +867,7 @@ impl BosonicOperatorProduct {
 /// - custom multimode transformations.
 ///
 /// It does not impose a matrix dimension or Fock-space truncation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BosonicOperatorExpression {
     terms: Vec<BosonicOperatorTerm>,
 }
@@ -842,6 +886,10 @@ impl BosonicOperatorExpression {
     }
 
     /// Creates an expression from explicit terms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `push` fails.
     pub fn from_terms<I>(terms: I) -> Result<Self, BosonicModelError>
     where
         I: IntoIterator<Item = BosonicOperatorTerm>,
@@ -856,6 +904,10 @@ impl BosonicOperatorExpression {
     }
 
     /// Appends an operator term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate` fails.
     pub fn push(&mut self, term: BosonicOperatorTerm) -> Result<(), BosonicModelError> {
         term.validate()?;
         self.terms.push(term);
@@ -870,17 +922,21 @@ impl BosonicOperatorExpression {
 
     /// Returns the number of terms.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.terms.len()
     }
 
     /// Returns whether this expression is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.terms.is_empty()
     }
 
     /// Validates all terms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         for term in &self.terms {
             term.validate()?;
@@ -910,7 +966,7 @@ impl BosonicOperatorExpression {
 // =============================================================================
 
 /// One coefficient multiplied by one ordered bosonic operator product.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BosonicOperatorTerm {
     coefficient: Parameter,
     product: BosonicOperatorProduct,
@@ -918,6 +974,10 @@ pub struct BosonicOperatorTerm {
 
 impl BosonicOperatorTerm {
     /// Creates an operator term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a canonical parameter could not be validated; or when `validate` fails.
     pub fn new(
         coefficient: Parameter,
         product: BosonicOperatorProduct,
@@ -936,17 +996,21 @@ impl BosonicOperatorTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
     /// Returns the operator product.
     #[must_use]
-    pub fn product(&self) -> &BosonicOperatorProduct {
+    pub const fn product(&self) -> &BosonicOperatorProduct {
         &self.product
     }
 
     /// Validates this term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a canonical parameter could not be validated.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         self.coefficient
             .validate()
@@ -961,7 +1025,7 @@ impl BosonicOperatorTerm {
 // =============================================================================
 
 /// Canonical bosonic state-preparation semantics.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BosonicStatePreparation {
     /// Explicit Fock-basis preparation.
     Fock(FockState),
@@ -1035,6 +1099,10 @@ impl BosonicStatePreparation {
     }
 
     /// Validates the state-preparation semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate_parameter`, `validate_name` or `validate_unique_modes` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         match self {
             Self::Fock(state) => state.validate(),
@@ -1191,7 +1259,7 @@ pub enum BosonicOperation {
         condition: String,
 
         /// Nested operation.
-        operation: Box<BosonicOperation>,
+        operation: Box<Self>,
     },
 
     /// Extensible operation.
@@ -1221,15 +1289,13 @@ impl BosonicOperation {
 
             Self::BeamSplitter { first, second, .. } => vec![*first, *second],
 
-            Self::Interferometer { modes, .. } => modes.clone(),
+            Self::Interferometer { modes, .. } | Self::Custom { modes, .. } => modes.clone(),
 
             Self::OperatorEvolution { generator, .. } => generator.referenced_modes(),
 
             Self::Measure(measurement) => measurement.modes(),
 
             Self::Conditional { operation, .. } => operation.modes(),
-
-            Self::Custom { modes, .. } => modes.clone(),
         }
     }
 
@@ -1275,6 +1341,10 @@ impl BosonicOperation {
     }
 
     /// Validates the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a matrix dimension calculation overflowed the host integer type; A supplied matrix has an invalid number of elements; or when `validate_parameter`, `validate_distinct_modes`, `validate_unique_modes` or `validate` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         match self {
             Self::Prepare(preparation) => preparation.validate(),
@@ -1375,7 +1445,7 @@ impl BosonicOperation {
 // =============================================================================
 
 /// Bosonic measurement semantics.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BosonicMeasurement {
     /// Photon-number/Fock measurement.
     PhotonNumber {
@@ -1452,6 +1522,10 @@ impl BosonicMeasurement {
     }
 
     /// Validates the measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a required mode collection is empty; A mode referenced by an observable was omitted from its mode list; or when `validate_unique_modes`, `validate`, `validate_name` or `validate_parameter` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         match self {
             Self::PhotonNumber { modes } => {
@@ -1537,6 +1611,10 @@ impl BosonicProgram {
     }
 
     /// Creates a program from explicit modes and operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when `validate` fails.
     pub fn from_parts(
         modes: BosonicModes,
         operations: Vec<BosonicOperation>,
@@ -1549,6 +1627,10 @@ impl BosonicProgram {
     }
 
     /// Adds a semantic mode declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] when the item cannot be added, for example because it is already present.
     pub fn add_mode(&mut self, mode: BosonicModeId) -> Result<(), BosonicModelError> {
         self.modes.push(mode)
     }
@@ -1556,6 +1638,10 @@ impl BosonicProgram {
     /// Adds a semantic operation.
     ///
     /// The operation is validated before being inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a referenced mode was not declared in the owning program; or when `validate` fails.
     pub fn push(&mut self, operation: BosonicOperation) -> Result<(), BosonicModelError> {
         operation.validate()?;
 
@@ -1571,7 +1657,7 @@ impl BosonicProgram {
 
     /// Returns the declared modes.
     #[must_use]
-    pub fn modes(&self) -> &BosonicModes {
+    pub const fn modes(&self) -> &BosonicModes {
         &self.modes
     }
 
@@ -1583,13 +1669,13 @@ impl BosonicProgram {
 
     /// Returns the number of declared modes.
     #[must_use]
-    pub fn mode_count(&self) -> usize {
+    pub const fn mode_count(&self) -> usize {
         self.modes.len()
     }
 
     /// Returns the number of operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
@@ -1614,6 +1700,10 @@ impl BosonicProgram {
     }
 
     /// Validates the complete semantic program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BosonicModelError`] in these cases: a referenced mode was not declared in the owning program; or when `validate` fails.
     pub fn validate(&self) -> Result<(), BosonicModelError> {
         for operation in &self.operations {
             operation.validate()?;
@@ -1807,8 +1897,6 @@ fn validate_distinct_modes(
 
 fn preparation_is_symbolic(preparation: &BosonicStatePreparation) -> bool {
     match preparation {
-        BosonicStatePreparation::Fock(_) => false,
-
         BosonicStatePreparation::Coherent {
             amplitude_real,
             amplitude_imaginary,
@@ -1823,7 +1911,7 @@ fn preparation_is_symbolic(preparation: &BosonicStatePreparation) -> bool {
             mean_occupation, ..
         } => mean_occupation.is_symbolic(),
 
-        BosonicStatePreparation::Vacuum { .. } => false,
+        BosonicStatePreparation::Fock(_) | BosonicStatePreparation::Vacuum { .. } => false,
 
         BosonicStatePreparation::Custom { parameters, .. } => {
             parameters.iter().any(Parameter::is_symbolic)

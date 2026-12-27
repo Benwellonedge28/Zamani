@@ -285,6 +285,15 @@ pub enum GuardError {
         /// Static reason for the failure.
         reason: &'static str,
     },
+
+    /// Building or combining the guard's condition failed.
+    Condition(super::condition::ConditionError),
+}
+
+impl From<super::condition::ConditionError> for GuardError {
+    fn from(error: super::condition::ConditionError) -> Self {
+        Self::Condition(error)
+    }
 }
 
 impl fmt::Display for GuardError {
@@ -293,6 +302,8 @@ impl fmt::Display for GuardError {
             Self::MissingTarget => {
                 formatter.write_str("execution guard requires a target operation")
             }
+
+            Self::Condition(error) => write!(formatter, "invalid guard condition: {error}"),
 
             Self::ConditionLimitExceeded { requested, maximum } => {
                 write!(
@@ -700,7 +711,7 @@ impl Guard {
     /// Returns a copy of this guard targeting another operation.
     ///
     /// This does not mutate the original guard.
-    pub const fn with_target(self, target: OperationId) -> Self {
+    pub fn with_target(self, target: OperationId) -> Self {
         Self {
             condition: self.condition,
             target,
@@ -713,7 +724,7 @@ impl Guard {
 
     /// Returns whether two guards target the same operation.
     #[must_use]
-    pub const fn targets_same_operation(&self, other: &Self) -> bool {
+    pub fn targets_same_operation(&self, other: &Self) -> bool {
         self.target == other.target
     }
 
@@ -934,7 +945,7 @@ impl GuardSet {
 
     /// Validates every guard against an explicit policy.
     pub fn validate(&self, policy: &GuardValidationPolicy) -> GuardResult<()> {
-        Self::validate_count(self.len(), policy)?;
+        Guard::validate_count(self.len(), policy)?;
 
         for guard in &self.guards {
             guard.validate(policy)?;

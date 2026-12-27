@@ -279,12 +279,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
+use self::schedule::{
+    Schedule, ScheduleDuration, ScheduleError, ScheduleResource, ScheduleTime, ScheduledOperation,
+};
 use super::identity::{IrVersion, OperationId, ScheduleId};
 use super::limits::{LimitsError, QuantumIrLimits};
 use super::qubit::QubitId;
-use super::schedule::{
-    Schedule, ScheduleDuration, ScheduleError, ScheduleResource, ScheduleTime, ScheduledOperation,
-};
 
 // =============================================================================
 // Public result types
@@ -927,7 +927,7 @@ impl SchedulingStrategy for AsSoonAsPossible {
     ) -> SchedulingResult<Schedule> {
         input.validate()?;
 
-        let mut schedule_builder = super::schedule::ScheduleBuilder::with_version_and_limits(
+        let mut schedule_builder = self::schedule::ScheduleBuilder::with_version_and_limits(
             schedule_id,
             input.ir_version(),
             limits.clone(),
@@ -1244,6 +1244,7 @@ pub fn schedule_with_limits(
 pub mod dependency;
 
 /// src/quantum/ir/scheduling/interval.rs.
+#[cfg(feature = "full")]
 pub mod interval;
 
 /// `src/quantum/ir/scheduling/placement.rs`.

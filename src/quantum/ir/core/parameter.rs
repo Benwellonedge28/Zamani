@@ -843,6 +843,62 @@ pub enum ParameterExpression {
     },
 }
 
+// Parameters are compared structurally. Constructors reject non-finite
+// constants, so `==` is reflexive and `Eq` holds. Hashing folds `-0.0` into
+// `0.0` because the two compare equal.
+
+impl Eq for Parameter {}
+
+impl Eq for ParameterExpression {}
+
+impl std::hash::Hash for Parameter {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        match self {
+            Self::Constant(value) => {
+                0_u8.hash(state);
+                hash_f64(*value, state);
+            }
+            Self::Symbol(name) => {
+                1_u8.hash(state);
+                name.hash(state);
+            }
+            Self::Expression(expression) => {
+                2_u8.hash(state);
+                expression.hash(state);
+            }
+        }
+    }
+}
+
+impl std::hash::Hash for ParameterExpression {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+        match self {
+            Self::Constant(value) => hash_f64(*value, state),
+            Self::Symbol(name) => name.hash(state),
+            Self::Add(left, right)
+            | Self::Subtract(left, right)
+            | Self::Multiply(left, right)
+            | Self::Divide(left, right) => {
+                left.hash(state);
+                right.hash(state);
+            }
+            Self::Negate(value) => value.hash(state),
+            Self::Function { function, argument } => {
+                function.hash(state);
+                argument.hash(state);
+            }
+        }
+    }
+}
+
+/// Hashes a float so that values which compare equal hash equally.
+fn hash_f64<H: std::hash::Hasher>(value: f64, state: &mut H) {
+    use std::hash::Hash;
+    let canonical = if value == 0.0 { 0.0_f64 } else { value };
+    canonical.to_bits().hash(state);
+}
+
 impl ParameterExpression {
     /// Creates a finite constant expression.
     ///
@@ -1805,7 +1861,7 @@ fn is_one(expression: &ParameterExpression) -> bool {
 ///
 /// The variants describe gate parameter arity, not the universe of possible
 /// quantum operations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GateParameter {
     /// One scalar parameter.
     Angle(Parameter),
@@ -2275,10 +2331,20 @@ impl From<ParameterExpression> for Parameter {
     }
 }
 
+// Operators on two constants fold to a constant when the result is finite,
+// so concrete arithmetic stays concrete; anything symbolic, and any
+// non-finite result, stays an expression for evaluation to report.
 impl Add for Parameter {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
+        if let (Self::Constant(left), Self::Constant(right)) = (&self, &rhs) {
+            let value = left + right;
+            if value.is_finite() {
+                return Self::Constant(value);
+            }
+        }
+
         Self::Expression(Box::new(ParameterExpression::Add(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
@@ -2290,6 +2356,13 @@ impl Sub for Parameter {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
+        if let (Self::Constant(left), Self::Constant(right)) = (&self, &rhs) {
+            let value = left - right;
+            if value.is_finite() {
+                return Self::Constant(value);
+            }
+        }
+
         Self::Expression(Box::new(ParameterExpression::Subtract(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
@@ -2301,6 +2374,13 @@ impl Mul for Parameter {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
+        if let (Self::Constant(left), Self::Constant(right)) = (&self, &rhs) {
+            let value = left * right;
+            if value.is_finite() {
+                return Self::Constant(value);
+            }
+        }
+
         Self::Expression(Box::new(ParameterExpression::Multiply(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
@@ -2312,6 +2392,13 @@ impl Div for Parameter {
     type Output = Self;
 
     fn div(self, rhs: Self) -> Self::Output {
+        if let (Self::Constant(left), Self::Constant(right)) = (&self, &rhs) {
+            let value = left / right;
+            if value.is_finite() {
+                return Self::Constant(value);
+            }
+        }
+
         Self::Expression(Box::new(ParameterExpression::Divide(
             Box::new(self.into_expression()),
             Box::new(rhs.into_expression()),
@@ -2323,6 +2410,10 @@ impl Neg for Parameter {
     type Output = Self;
 
     fn neg(self) -> Self::Output {
+        if let Self::Constant(value) = self {
+            return Self::Constant(-value);
+        }
+
         Self::Expression(Box::new(ParameterExpression::Negate(Box::new(
             self.into_expression(),
         ))))
@@ -2330,7 +2421,10 @@ impl Neg for Parameter {
 }
 
 impl Parameter {
-    fn into_expression(self) -> ParameterExpression {
+    /// Converts the parameter into an expression node: a constant or symbol
+    /// becomes a leaf, and an expression is unwrapped.
+    #[must_use]
+    pub fn into_expression(self) -> ParameterExpression {
         match self {
             Self::Constant(value) => ParameterExpression::Constant(value),
             Self::Symbol(name) => ParameterExpression::Symbol(name),

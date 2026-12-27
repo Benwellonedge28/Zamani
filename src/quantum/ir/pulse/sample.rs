@@ -385,7 +385,7 @@ impl From<u64> for SampleIndex {
 }
 
 impl From<SampleIndex> for u64 {
-    fn from(index: SampleIndex) -> u64 {
+    fn from(index: SampleIndex) -> Self {
         index.value()
     }
 }
@@ -403,19 +403,14 @@ impl fmt::Display for SampleIndex {
 /// Semantic representation of stored samples.
 ///
 /// The format describes the data representation, not a hardware DAC format.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SampleFormat {
     /// Real-valued samples.
+    #[default]
     Real,
 
     /// Complex in-phase/quadrature samples.
     ComplexIq,
-}
-
-impl Default for SampleFormat {
-    fn default() -> Self {
-        Self::Real
-    }
 }
 
 impl fmt::Display for SampleFormat {
@@ -453,12 +448,20 @@ pub enum SampleValue {
 
 impl SampleValue {
     /// Creates a finite real-valued sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when `ensure_finite` fails.
     pub fn real(value: f64) -> SampleResult<Self> {
         ensure_finite(value)?;
         Ok(Self::Real(value))
     }
 
     /// Creates a finite complex sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a numerical sample contains NaN or infinity; or when `validate` fails.
     pub fn complex(value: ComplexSample) -> SampleResult<Self> {
         value.validate().map_err(|_| SampleError::NonFiniteValue)?;
 
@@ -476,7 +479,7 @@ impl SampleValue {
 
     /// Returns whether the sample contains only finite values.
     #[must_use]
-    pub fn is_finite(self) -> bool {
+    pub const fn is_finite(self) -> bool {
         match self {
             Self::Real(value) => value.is_finite(),
             Self::Complex(value) => value.is_finite(),
@@ -484,7 +487,11 @@ impl SampleValue {
     }
 
     /// Validates the numerical value.
-    pub fn validate(self) -> SampleResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a numerical sample contains NaN or infinity.
+    pub const fn validate(self) -> SampleResult<()> {
         if self.is_finite() {
             Ok(())
         } else {
@@ -496,7 +503,7 @@ impl SampleValue {
     ///
     /// For a complex sample this returns the I component.
     #[must_use]
-    pub fn real_component(self) -> f64 {
+    pub const fn real_component(self) -> f64 {
         match self {
             Self::Real(value) => value,
             Self::Complex(value) => value.i(),
@@ -507,7 +514,7 @@ impl SampleValue {
     ///
     /// Real samples have a Q component of zero.
     #[must_use]
-    pub fn imaginary_component(self) -> f64 {
+    pub const fn imaginary_component(self) -> f64 {
         match self {
             Self::Real(_) => 0.0,
             Self::Complex(value) => value.q(),
@@ -573,6 +580,10 @@ impl SampleValidationPolicy {
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a caller supplied an impossible validation policy.
     pub const fn validate(self) -> SampleResult<()> {
         if let Some(max_samples) = self.max_samples {
             if max_samples == 0 && self.allow_empty {
@@ -606,6 +617,10 @@ pub struct SampleChunk {
 
 impl SampleChunk {
     /// Creates a chunk beginning at `start`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when `validate_values` or `validate` fails.
     pub fn new(start: SampleIndex, samples: Vec<SampleValue>) -> SampleResult<Self> {
         validate_values(&samples)?;
 
@@ -639,13 +654,13 @@ impl SampleChunk {
     ///
     /// This is a semantic count represented as `u64`.
     #[must_use]
-    pub fn len(&self) -> u64 {
+    pub const fn len(&self) -> u64 {
         self.samples.len() as u64
     }
 
     /// Returns whether this chunk contains no samples.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 
@@ -672,7 +687,7 @@ impl SampleChunk {
     ///
     /// Returns `None` if the semantic index space would overflow.
     #[must_use]
-    pub fn end_exclusive(&self) -> Option<SampleIndex> {
+    pub const fn end_exclusive(&self) -> Option<SampleIndex> {
         let len = self.len();
 
         match self.start.value().checked_add(len) {
@@ -696,6 +711,10 @@ impl SampleChunk {
     }
 
     /// Validates this chunk.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a semantic sample index would overflow; or when `validate_values` fails.
     pub fn validate(&self) -> SampleResult<()> {
         validate_values(&self.samples)?;
 
@@ -754,7 +773,7 @@ pub struct SampleSequence {
 impl SampleSequence {
     /// Creates an empty sequence with the requested sample format.
     #[must_use]
-    pub fn empty(format: SampleFormat) -> Self {
+    pub const fn empty(format: SampleFormat) -> Self {
         Self {
             format,
             samples: Vec::new(),
@@ -762,6 +781,10 @@ impl SampleSequence {
     }
 
     /// Creates a sequence from explicit samples.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when `validate` fails.
     pub fn new(format: SampleFormat, samples: Vec<SampleValue>) -> SampleResult<Self> {
         let sequence = Self { format, samples };
 
@@ -771,6 +794,10 @@ impl SampleSequence {
     }
 
     /// Creates a real-valued sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when the input is invalid.
     pub fn from_real(samples: Vec<f64>) -> SampleResult<Self> {
         let values = samples
             .into_iter()
@@ -781,6 +808,10 @@ impl SampleSequence {
     }
 
     /// Creates a complex IQ sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when the input is invalid.
     pub fn from_complex(samples: Vec<ComplexSample>) -> SampleResult<Self> {
         let values = samples
             .into_iter()
@@ -800,13 +831,13 @@ impl SampleSequence {
     ///
     /// The semantic count is represented as `u64`.
     #[must_use]
-    pub fn len(&self) -> u64 {
+    pub const fn len(&self) -> u64 {
         self.samples.len() as u64
     }
 
     /// Returns whether the sequence contains no samples.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 
@@ -863,13 +894,17 @@ impl SampleSequence {
     /// Capacity is implementation information and MUST NOT be serialized as
     /// semantic IR.
     #[must_use]
-    pub fn storage_capacity(&self) -> usize {
+    pub const fn storage_capacity(&self) -> usize {
         self.samples.capacity()
     }
 
     /// Appends one sample.
     ///
     /// The sample format must match the sequence format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a semantic sample index would overflow; or when `validate_value_format` fails.
     pub fn push(&mut self, sample: SampleValue) -> SampleResult<SampleIndex> {
         self.validate_value_format(sample)?;
 
@@ -888,6 +923,10 @@ impl SampleSequence {
     ///
     /// The input is validated before mutation so invalid input does not result
     /// in a partially appended batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a semantic sample index would overflow; or when `validate_value_format` fails.
     pub fn extend<I>(&mut self, samples: I) -> SampleResult<SampleIndex>
     where
         I: IntoIterator<Item = SampleValue>,
@@ -912,7 +951,11 @@ impl SampleSequence {
     /// Appends all samples from another sequence.
     ///
     /// The formats must match.
-    pub fn append_sequence(&mut self, other: &SampleSequence) -> SampleResult<SampleIndex> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: a sample's representation does not match the sequence format; A semantic sample index would overflow.
+    pub fn append_sequence(&mut self, other: &Self) -> SampleResult<SampleIndex> {
         if self.format != other.format {
             return Err(SampleError::FormatMismatch {
                 expected: self.format,
@@ -932,6 +975,10 @@ impl SampleSequence {
     }
 
     /// Creates a sequence from one contiguous chunk.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: chunks do not form one contiguous semantic sequence.
     pub fn from_chunk(format: SampleFormat, chunk: SampleChunk) -> SampleResult<Self> {
         if chunk.start() != SampleIndex::zero() {
             return Err(SampleError::NonContiguousChunk {
@@ -946,6 +993,10 @@ impl SampleSequence {
     /// Creates a sequence by concatenating contiguous chunks.
     ///
     /// Chunks must begin exactly where the previous chunk ends.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: chunks do not form one contiguous semantic sequence; A semantic sample index would overflow; or when `validate_value_format` or `end_exclusive` fails.
     pub fn from_chunks<I>(format: SampleFormat, chunks: I) -> SampleResult<Self>
     where
         I: IntoIterator<Item = SampleChunk>,
@@ -974,11 +1025,19 @@ impl SampleSequence {
     }
 
     /// Validates the sequence using the default unlimited policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] when validation finds a violated invariant.
     pub fn validate(&self) -> SampleResult<()> {
         self.validate_with_policy(SampleValidationPolicy::default())
     }
 
     /// Validates the sequence using an explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: the supplied sequence is empty when the selected policy forbids it; A sample count exceeded an explicit caller-provided policy; or when `validate` or `validate_value_format` fails.
     pub fn validate_with_policy(&self, policy: SampleValidationPolicy) -> SampleResult<()> {
         policy.validate()?;
 
@@ -1004,7 +1063,8 @@ impl SampleSequence {
     /// Returns the number of samples as a checked `usize`.
     ///
     /// This is intended only for interaction with host-language containers.
-    pub fn len_usize(&self) -> usize {
+    #[must_use]
+    pub const fn len_usize(&self) -> usize {
         self.samples.len()
     }
 
@@ -1068,6 +1128,10 @@ impl SampleStatistics {
     ///
     /// Arithmetic overflow is rejected rather than silently producing
     /// infinity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SampleError`] in these cases: numerical arithmetic overflowed to a non-finite result; or when `ensure_finite` or `magnitude_squared` fails.
     pub fn calculate(sequence: &SampleSequence) -> SampleResult<Self> {
         let mut peak = 0.0_f64;
         let mut energy = 0.0_f64;
@@ -1121,7 +1185,7 @@ impl SampleStatistics {
 // =============================================================================
 
 /// Errors produced by sample storage and validation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SampleError {
     /// A numerical sample contains NaN or infinity.
     NonFiniteValue,
@@ -1203,8 +1267,7 @@ impl fmt::Display for SampleError {
             Self::NonContiguousChunk { expected, actual } => {
                 write!(
                     formatter,
-                    "non-contiguous sample chunk: expected start {}, got {}",
-                    expected, actual
+                    "non-contiguous sample chunk: expected start {expected}, got {actual}"
                 )
             }
         }
@@ -1217,7 +1280,7 @@ impl std::error::Error for SampleError {}
 // Internal numerical validation
 // =============================================================================
 
-fn ensure_finite(value: f64) -> SampleResult<()> {
+const fn ensure_finite(value: f64) -> SampleResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1238,6 +1301,10 @@ fn validate_values(values: &[SampleValue]) -> SampleResult<()> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

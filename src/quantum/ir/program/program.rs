@@ -330,11 +330,11 @@ use std::fmt;
 use super::super::identity::{
     CapabilityId, IrVersion, OperationId, ParameterId, ProgramId, RegionId, ResourceId,
 };
-use super::limits::{LimitsError, QuantumIrLimits};
-use super::mapping::{MappingError, QubitMapping};
 use super::operation::{Operation, OperationError};
-use super::qubit::{PhysicalQubitId, QubitId};
 use super::region::{Region, RegionKind};
+use crate::quantum::ir::limits::{LimitsError, QuantumIrLimits};
+use crate::quantum::ir::mapping::{MappingError, QubitMapping};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 /// Canonical program result type.
 pub type ProgramResult<T> = Result<T, ProgramError>;
@@ -629,7 +629,8 @@ impl From<LimitsError> for ProgramError {
 
             LimitsError::ArithmeticOverflow { .. }
             | LimitsError::ArithmeticMultiplicationOverflow { .. }
-            | LimitsError::TimeArithmeticOverflow => Self::ArithmeticOverflow {
+            | LimitsError::TimeArithmeticOverflow
+            | LimitsError::TimeArithmeticMultiplicationOverflow => Self::ArithmeticOverflow {
                 calculation: "IR resource accounting",
             },
 
@@ -1520,7 +1521,9 @@ impl QuantumProgram {
 
     /// Removes a logical-to-physical mapping.
     pub fn unmap_qubit(&mut self, logical: QubitId) -> ProgramResult<()> {
-        self.mapping.remove_logical(logical)?;
+        self.mapping
+            .remove_logical(logical)
+            .ok_or(ProgramError::UnknownMappingQubit { qubit: logical })?;
         Ok(())
     }
 
@@ -1719,7 +1722,7 @@ impl QuantumProgram {
             }
         }
 
-        for logical in self.mapping.logical_qubits() {
+        for logical in self.mapping.logicals() {
             if !self.qubits.contains(&logical) {
                 return Err(ProgramError::UnknownMappingQubit { qubit: logical });
             }

@@ -938,6 +938,10 @@ impl PulseAttributeKey {
 ///
 /// Cardinality is therefore described by [`PulseCardinality`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PulseOperationSchema {
     name: PulseOperationName,
     cardinality: PulseCardinality,
@@ -952,11 +956,15 @@ pub struct PulseOperationSchema {
 
 impl PulseOperationSchema {
     /// Creates an operation schema.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: operation has an invalid target cardinality.
+    pub const fn new(
         name: PulseOperationName,
         cardinality: PulseCardinality,
     ) -> PulseDialectResult<Self> {
-        if let PulseCardinality::Fixed(0) = cardinality {
+        if matches!(cardinality, PulseCardinality::Fixed(0)) {
             return Err(PulseDialectError::InvalidCardinality);
         }
 
@@ -975,7 +983,7 @@ impl PulseOperationSchema {
 
     /// Returns the operation name.
     #[must_use]
-    pub fn name(&self) -> &PulseOperationName {
+    pub const fn name(&self) -> &PulseOperationName {
         &self.name
     }
 
@@ -1080,6 +1088,10 @@ impl PulseOperationSchema {
     }
 
     /// Validates the schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: an operation schema has invalid semantics.
     pub fn validate(&self) -> PulseDialectResult<()> {
         if self.operands.contains(&PulseOperandRole::Waveform)
             && !self.waveform_required
@@ -1177,6 +1189,10 @@ pub struct PulseExtension {
 
 impl PulseExtension {
     /// Creates an extension descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] when `validate_extension_name` fails.
     pub fn new(
         id: ExtensionId,
         name: String,
@@ -1217,6 +1233,10 @@ impl PulseExtension {
     }
 
     /// Adds an operation schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: operation is already registered; or when `validate` fails.
     pub fn add_operation(&mut self, operation: PulseOperationSchema) -> PulseDialectResult<()> {
         operation.validate()?;
 
@@ -1259,6 +1279,10 @@ impl PulseExtensionRegistry {
     }
 
     /// Registers an extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: extension is already registered.
     pub fn register(&mut self, extension: PulseExtension) -> PulseDialectResult<()> {
         if self.extensions.contains_key(&extension.id()) {
             return Err(PulseDialectError::DuplicateExtension(extension.id()));
@@ -1277,7 +1301,7 @@ impl PulseExtensionRegistry {
 
     /// Returns deterministic extension entries.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<ExtensionId, PulseExtension> {
+    pub const fn entries(&self) -> &BTreeMap<ExtensionId, PulseExtension> {
         &self.extensions
     }
 
@@ -1320,6 +1344,10 @@ pub struct PulseDialect {
 
 impl PulseDialect {
     /// Creates the current standard Pulse Dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] when `register_standard_operations` or `validate` fails.
     pub fn new() -> PulseDialectResult<Self> {
         let mut dialect = Self {
             version: PulseDialectVersion::current(),
@@ -1379,17 +1407,25 @@ impl PulseDialect {
 
     /// Returns the extension registry.
     #[must_use]
-    pub fn extensions(&self) -> &PulseExtensionRegistry {
+    pub const fn extensions(&self) -> &PulseExtensionRegistry {
         &self.extensions
     }
 
     /// Registers an extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] when `register` fails.
     pub fn register_extension(&mut self, extension: PulseExtension) -> PulseDialectResult<()> {
         self.extensions.register(extension)?;
         self.validate()
     }
 
     /// Validates the complete dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: a dialect version is structurally invalid; or when `validate` fails.
     pub fn validate(&self) -> PulseDialectResult<()> {
         if self.version.major == 0 {
             return Err(PulseDialectError::InvalidVersion);
@@ -1410,10 +1446,16 @@ impl PulseDialect {
 
     /// Returns all standard operation schemas in deterministic order.
     #[must_use]
-    pub fn standard_operations(&self) -> &BTreeMap<PulseStandardOperation, PulseOperationSchema> {
+    pub const fn standard_operations(
+        &self,
+    ) -> &BTreeMap<PulseStandardOperation, PulseOperationSchema> {
         &self.standard_operations
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn register_standard_operations(&mut self) -> PulseDialectResult<()> {
         let schemas = [
             (
@@ -1559,6 +1601,10 @@ impl Default for PulseDialect {
 ///
 /// It does not contain physical hardware information.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PulseOperationValidation {
     name: PulseOperationName,
     explicit_target_count: u64,
@@ -1621,11 +1667,15 @@ impl PulseOperationValidation {
 
     /// Returns the operation name.
     #[must_use]
-    pub fn name(&self) -> &PulseOperationName {
+    pub const fn name(&self) -> &PulseOperationName {
         &self.name
     }
 
     /// Validates the operation against the supplied dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseDialectError`] in these cases: operation is not registered; explicit target count violates the operation schema; required operand is missing.
     pub fn validate(&self, dialect: &PulseDialect) -> PulseDialectResult<()> {
         let schema = match &self.name {
             PulseOperationName::Standard(operation) => dialect.operation(*operation),
@@ -1943,8 +1993,7 @@ mod tests {
         ] {
             assert!(
                 dialect.operation(operation).is_some(),
-                "missing operation {:?}",
-                operation
+                "missing operation {operation:?}"
             );
         }
     }

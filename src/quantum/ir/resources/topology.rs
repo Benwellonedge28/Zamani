@@ -1738,7 +1738,7 @@ impl Topology {
         queue.push_back(source);
 
         while let Some(current) = queue.pop_front() {
-            let current_distance = distances.get(&current).copied().unwrap_or(0);
+            let current_distance: usize = distances.get(&current).copied().unwrap_or(0);
 
             let neighbours = match mode {
                 PathMode::Directed => self.outgoing.get(&current),
@@ -1820,61 +1820,34 @@ fn index_edge_into(
     undirected: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
     edge: &TopologyEdge,
 ) -> Result<(), TopologyError> {
-    let source_outgoing = outgoing
-        .get_mut(&edge.source)
-        .ok_or(TopologyError::UnknownResource {
-            resource: edge.source,
-        })?;
-
-    let target_incoming = incoming
-        .get_mut(&edge.target)
-        .ok_or(TopologyError::UnknownResource {
-            resource: edge.target,
-        })?;
-
-    let source_undirected =
-        undirected
-            .get_mut(&edge.source)
-            .ok_or(TopologyError::UnknownResource {
-                resource: edge.source,
-            })?;
-
-    let target_undirected =
-        undirected
-            .get_mut(&edge.target)
-            .ok_or(TopologyError::UnknownResource {
-                resource: edge.target,
-            })?;
-
-    match edge.connectivity {
-        Connectivity::Directed => {
-            source_outgoing.insert(edge.target);
-            target_incoming.insert(edge.source);
-        }
-
-        Connectivity::Bidirectional => {
-            source_outgoing.insert(edge.target);
-
-            outgoing
-                .get_mut(&edge.target)
-                .ok_or(TopologyError::UnknownResource {
-                    resource: edge.target,
-                })?
-                .insert(edge.source);
-
-            target_incoming.insert(edge.source);
-
-            incoming
-                .get_mut(&edge.source)
-                .ok_or(TopologyError::UnknownResource {
-                    resource: edge.source,
-                })?
-                .insert(edge.target);
+    // Check every endpoint first, so a failure leaves all three maps as they
+    // were. Each insert then borrows one entry at a time.
+    for map in [&*outgoing, &*incoming, &*undirected] {
+        for resource in [edge.source, edge.target] {
+            if !map.contains_key(&resource) {
+                return Err(TopologyError::UnknownResource { resource });
+            }
         }
     }
 
-    source_undirected.insert(edge.target);
-    target_undirected.insert(edge.source);
+    let mut link = |map: &mut BTreeMap<PhysicalQubitId, BTreeSet<PhysicalQubitId>>,
+                    from: PhysicalQubitId,
+                    to: PhysicalQubitId| {
+        if let Some(set) = map.get_mut(&from) {
+            set.insert(to);
+        }
+    };
+
+    link(outgoing, edge.source, edge.target);
+    link(incoming, edge.target, edge.source);
+
+    if matches!(edge.connectivity, Connectivity::Bidirectional) {
+        link(outgoing, edge.target, edge.source);
+        link(incoming, edge.source, edge.target);
+    }
+
+    link(undirected, edge.source, edge.target);
+    link(undirected, edge.target, edge.source);
 
     Ok(())
 }

@@ -745,7 +745,7 @@ where
     T: IrEncode,
 {
     let serialized = serialize(value)?;
-    hash_serialized(&serialized)
+    hash_serialized(&SerializedIr::from_bytes(serialized)?)
 }
 
 /// Hashes an object using an explicitly selected semantic IR version.
@@ -755,7 +755,7 @@ where
 {
     let serialized = serialize_with_version(value, version)?;
 
-    hash_serialized(&serialized)
+    hash_serialized(&SerializedIr::from_bytes(serialized)?)
 }
 
 /// Hashes an already serialized canonical IR document.
@@ -817,7 +817,7 @@ where
 pub fn hash_qubit_id(qubit: QubitId) -> QubitHash {
     let mut builder = HashBuilder::new(HashDomain::LogicalQubit);
 
-    builder.update_u64(qubit.index());
+    builder.update_u64(qubit.index() as u64);
 
     builder.finalize()
 }
@@ -830,7 +830,7 @@ pub fn hash_qubit_id(qubit: QubitId) -> QubitHash {
 pub fn hash_physical_qubit_id(qubit: PhysicalQubitId) -> PhysicalQubitHash {
     let mut builder = HashBuilder::new(HashDomain::PhysicalQubit);
 
-    builder.update_u64(qubit.index());
+    builder.update_u64(qubit.index() as u64);
 
     builder.finalize()
 }
@@ -867,13 +867,13 @@ pub fn hash_u64_identity(domain: HashDomain, value: u64) -> IrHash {
 
 /// Compares two canonical hashes.
 #[must_use]
-pub const fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
+pub fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
     left.0 == right.0
 }
 
 /// Returns whether two canonical hashes differ.
 #[must_use]
-pub const fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
+pub fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
     left.0 != right.0
 }
 

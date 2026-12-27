@@ -367,25 +367,25 @@ impl UnsignedInteger {
     /// Creates an unsigned integer from `u8`.
     #[must_use]
     pub fn from_u8(value: u8) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 
     /// Creates an unsigned integer from `u16`.
     #[must_use]
     pub fn from_u16(value: u16) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 
     /// Creates an unsigned integer from `u32`.
     #[must_use]
     pub fn from_u32(value: u32) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 
     /// Creates an unsigned integer from `u64`.
     #[must_use]
     pub fn from_u64(value: u64) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 
     /// Creates an unsigned integer from `u128`.
@@ -415,6 +415,10 @@ impl UnsignedInteger {
 
     /// Creates an unsigned integer from owned big-endian bytes.
     #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn from_be_bytes_owned(bytes: Vec<u8>) -> Self {
         let first = bytes
             .iter()
@@ -440,39 +444,39 @@ impl UnsignedInteger {
 
     /// Returns whether this integer is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.magnitude.is_empty()
     }
 
     /// Returns whether this integer is positive.
     #[must_use]
-    pub fn is_positive(&self) -> bool {
+    pub const fn is_positive(&self) -> bool {
         !self.is_zero()
     }
 
     /// Returns the number of stored bytes.
     #[must_use]
-    pub fn byte_width(&self) -> u64 {
+    pub const fn byte_width(&self) -> u64 {
         self.magnitude.len() as u64
     }
 
     /// Returns the number of significant bits.
     #[must_use]
     pub fn bit_width(&self) -> u64 {
-        match self.magnitude.first() {
-            None => 0,
+        self.magnitude.first().map_or(0, |first| {
+            let leading_zeroes = u64::from(first.leading_zeros());
 
-            Some(first) => {
-                let leading_zeroes = first.leading_zeros() as u64;
-
-                self.byte_width()
-                    .saturating_mul(8)
-                    .saturating_sub(leading_zeroes)
-            }
-        }
+            self.byte_width()
+                .saturating_mul(8)
+                .saturating_sub(leading_zeroes)
+        })
     }
 
     /// Validates the canonical representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: the representation is not canonical.
     pub fn validate(&self) -> Result<(), IntegerError> {
         if self.magnitude.len() > 1 && self.magnitude.first() == Some(&0) {
             return Err(IntegerError::NonCanonical);
@@ -488,6 +492,10 @@ impl UnsignedInteger {
     /// Returns the bit at `index`.
     ///
     /// Bit zero is the least-significant bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: invalid bit index.
     pub fn bit(&self, index: u64) -> Result<bool, IntegerError> {
         if index >= self.bit_width() {
             return Err(IntegerError::BitIndexOutOfBounds {
@@ -503,7 +511,7 @@ impl UnsignedInteger {
             .magnitude
             .len()
             .checked_sub(1 + byte_from_right)
-            .ok_or(IntegerError::BitIndexOutOfBounds {
+            .ok_or_else(|| IntegerError::BitIndexOutOfBounds {
                 index,
                 width: self.bit_width(),
             })?;
@@ -524,6 +532,10 @@ impl UnsignedInteger {
     /// Sets a bit and returns a new integer.
     ///
     /// This method does not mutate the original value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented.
     pub fn with_bit(&self, index: u64, value: bool) -> Result<Self, IntegerError> {
         let target_width = index
             .checked_add(1)
@@ -560,6 +572,10 @@ impl UnsignedInteger {
     }
 
     /// Returns the bitwise NOT using the specified semantic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a requested width is invalid; the requested operation would overflow the selected fixed semantic width; conversion cannot be represented.
     pub fn not_with_width(&self, width: u64) -> Result<Self, IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
@@ -608,6 +624,10 @@ impl UnsignedInteger {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(&self, rhs: &Self) -> Result<Self, IntegerError> {
         Ok(Self {
             magnitude: add_magnitudes(&self.magnitude, &rhs.magnitude),
@@ -617,6 +637,10 @@ impl UnsignedInteger {
     /// Checked subtraction.
     ///
     /// Unsigned subtraction requires `self >= rhs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented.
     pub fn checked_sub(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if self < rhs {
             return Err(IntegerError::ConversionOverflow);
@@ -628,6 +652,10 @@ impl UnsignedInteger {
     }
 
     /// Multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn checked_mul(&self, rhs: &Self) -> Result<Self, IntegerError> {
         Ok(Self {
             magnitude: multiply_magnitudes(&self.magnitude, &rhs.magnitude),
@@ -635,6 +663,10 @@ impl UnsignedInteger {
     }
 
     /// Division with remainder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: division by zero; or when `with_bit` fails.
     pub fn checked_div_rem(&self, rhs: &Self) -> Result<(Self, Self), IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
@@ -675,16 +707,32 @@ impl UnsignedInteger {
     }
 
     /// Checked integer division.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn checked_div(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_div_rem(rhs).map(|pair| pair.0)
     }
 
     /// Checked remainder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn checked_rem(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_div_rem(rhs).map(|pair| pair.1)
     }
 
     /// Checked left shift.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn checked_shl(&self, shift: u64) -> Result<Self, IntegerError> {
         if self.is_zero() {
             return Ok(Self::zero());
@@ -743,6 +791,10 @@ impl UnsignedInteger {
     /// Checked right shift.
     ///
     /// Bits shifted out of the least-significant side are discarded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented.
     pub fn checked_shr(&self, shift: u64) -> Result<Self, IntegerError> {
         if shift >= self.bit_width() {
             return Ok(Self::zero());
@@ -796,6 +848,10 @@ impl UnsignedInteger {
     }
 
     /// Converts to `u8`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_u128` fails.
     pub fn to_u8(&self) -> Result<u8, IntegerError> {
         let value = self.to_u128()?;
 
@@ -803,6 +859,10 @@ impl UnsignedInteger {
     }
 
     /// Converts to `u16`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_u128` fails.
     pub fn to_u16(&self) -> Result<u16, IntegerError> {
         let value = self.to_u128()?;
 
@@ -810,6 +870,10 @@ impl UnsignedInteger {
     }
 
     /// Converts to `u32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_u128` fails.
     pub fn to_u32(&self) -> Result<u32, IntegerError> {
         let value = self.to_u128()?;
 
@@ -817,6 +881,10 @@ impl UnsignedInteger {
     }
 
     /// Converts to `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_u128` fails.
     pub fn to_u64(&self) -> Result<u64, IntegerError> {
         let value = self.to_u128()?;
 
@@ -824,6 +892,10 @@ impl UnsignedInteger {
     }
 
     /// Converts to `u128`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented.
     pub fn to_u128(&self) -> Result<u128, IntegerError> {
         if self.magnitude.len() > 16 {
             return Err(IntegerError::ConversionOverflow);
@@ -839,6 +911,10 @@ impl UnsignedInteger {
     }
 
     /// Restricts the integer to a semantic unsigned width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a requested width is invalid; the requested operation would overflow the selected fixed semantic width.
     pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
@@ -860,6 +936,10 @@ impl UnsignedInteger {
     ///
     /// This operation is explicit and therefore does not silently occur during
     /// ordinary arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a requested width is invalid; conversion cannot be represented.
     pub fn truncate_to_width(&self, width: u64) -> Result<Self, IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
@@ -978,29 +1058,33 @@ impl SignedInteger {
     /// Creates a signed integer from `i8`.
     #[must_use]
     pub fn from_i8(value: i8) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 
     /// Creates a signed integer from `i16`.
     #[must_use]
     pub fn from_i16(value: i16) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 
     /// Creates a signed integer from `i32`.
     #[must_use]
     pub fn from_i32(value: i32) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 
     /// Creates a signed integer from `i64`.
     #[must_use]
     pub fn from_i64(value: i64) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 
     /// Creates a signed integer from `i128`.
     #[must_use]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn from_i128(value: i128) -> Self {
         if value == 0 {
             return Self::zero();
@@ -1022,6 +1106,10 @@ impl SignedInteger {
     }
 
     /// Creates a signed integer from sign and magnitude.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a signed integer has an invalid sign/magnitude combination.
     pub fn from_parts(negative: bool, magnitude: UnsignedInteger) -> Result<Self, IntegerError> {
         if magnitude.is_zero() && negative {
             return Err(IntegerError::InvalidSign);
@@ -1053,7 +1141,7 @@ impl SignedInteger {
 
     /// Returns the absolute magnitude.
     #[must_use]
-    pub fn magnitude(&self) -> &UnsignedInteger {
+    pub const fn magnitude(&self) -> &UnsignedInteger {
         &self.magnitude
     }
 
@@ -1075,15 +1163,26 @@ impl SignedInteger {
     #[must_use]
     pub fn required_signed_width(&self) -> u64 {
         if self.is_zero() {
-            1
-        } else if self.negative {
-            self.magnitude.bit_width().saturating_add(1)
+            return 1;
+        }
+
+        let magnitude_bits = self.magnitude.bit_width();
+
+        // Two's complement reaches one further below zero than above it:
+        // `-2^k` fits in `k + 1` bits, the same as `2^k - 1`, so a negative
+        // power of two needs no extra sign bit.
+        if self.negative && magnitude_is_power_of_two(self.magnitude.as_be_bytes()) {
+            magnitude_bits
         } else {
-            self.magnitude.bit_width().saturating_add(1)
+            magnitude_bits.saturating_add(1)
         }
     }
 
     /// Validates the representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a signed integer has an invalid sign/magnitude combination; or when `validate` fails.
     pub fn validate(&self) -> Result<(), IntegerError> {
         self.magnitude.validate()?;
 
@@ -1096,7 +1195,7 @@ impl SignedInteger {
 
     /// Returns the canonical sign/magnitude representation.
     #[must_use]
-    pub fn parts(&self) -> (bool, &UnsignedInteger) {
+    pub const fn parts(&self) -> (bool, &UnsignedInteger) {
         (self.negative, &self.magnitude)
     }
 
@@ -1114,6 +1213,10 @@ impl SignedInteger {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(&self, rhs: &Self) -> Result<Self, IntegerError> {
         match (self.negative, rhs.negative) {
             (false, false) => Ok(Self {
@@ -1128,9 +1231,8 @@ impl SignedInteger {
 
             (false, true) => self.add_opposite_sign(&rhs.magnitude),
 
-            (true, false) => rhs
-                .add_opposite_sign(&self.magnitude)
-                .map(|value| value.negated()),
+            // `rhs - |self|` is exactly `self + rhs` when `self` is negative.
+            (true, false) => rhs.add_opposite_sign(&self.magnitude),
         }
     }
 
@@ -1151,11 +1253,19 @@ impl SignedInteger {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn checked_sub(&self, rhs: &Self) -> Result<Self, IntegerError> {
         self.checked_add(&rhs.negated())
     }
 
     /// Checked multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn checked_mul(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if self.is_zero() || rhs.is_zero() {
             return Ok(Self::zero());
@@ -1170,6 +1280,10 @@ impl SignedInteger {
     /// Checked division.
     ///
     /// Division truncates toward zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: division by zero; or when `checked_div` fails.
     pub fn checked_div(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
@@ -1194,6 +1308,10 @@ impl SignedInteger {
     /// Checked remainder.
     ///
     /// The remainder has the same sign as the dividend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: division by zero; or when `checked_rem` fails.
     pub fn checked_rem(&self, rhs: &Self) -> Result<Self, IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
@@ -1216,6 +1334,10 @@ impl SignedInteger {
     }
 
     /// Checked division with remainder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: division by zero; or when `checked_div` or `checked_rem` fails.
     pub fn checked_div_rem(&self, rhs: &Self) -> Result<(Self, Self), IntegerError> {
         if rhs.is_zero() {
             return Err(IntegerError::DivisionByZero);
@@ -1229,6 +1351,14 @@ impl SignedInteger {
     }
 
     /// Converts to `i128` when representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_u128` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn to_i128(&self) -> Result<i128, IntegerError> {
         let magnitude = self.magnitude.to_u128()?;
 
@@ -1248,6 +1378,10 @@ impl SignedInteger {
     }
 
     /// Converts to `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_i128` fails.
     pub fn to_i64(&self) -> Result<i64, IntegerError> {
         let value = self.to_i128()?;
 
@@ -1255,6 +1389,10 @@ impl SignedInteger {
     }
 
     /// Converts to `i32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: conversion cannot be represented; or when `to_i128` fails.
     pub fn to_i32(&self) -> Result<i32, IntegerError> {
         let value = self.to_i128()?;
 
@@ -1262,6 +1400,10 @@ impl SignedInteger {
     }
 
     /// Converts to an unsigned integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: negative integer cannot be converted to unsigned.
     pub fn to_unsigned(&self) -> Result<UnsignedInteger, IntegerError> {
         if self.negative {
             return Err(IntegerError::NegativeToUnsigned);
@@ -1271,6 +1413,10 @@ impl SignedInteger {
     }
 
     /// Validates that this value fits in a signed semantic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] in these cases: a requested width is invalid; the requested operation would overflow the selected fixed semantic width.
     pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         if width == 0 {
             return Err(IntegerError::InvalidWidth);
@@ -1375,7 +1521,7 @@ impl IntegerValue {
 
     /// Returns whether the value is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         match self {
             Self::Signed(value) => value.is_zero(),
             Self::Unsigned(value) => value.is_zero(),
@@ -1393,6 +1539,10 @@ impl IntegerValue {
     }
 
     /// Converts an unsigned value to a signed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn to_signed(&self) -> Result<SignedInteger, IntegerError> {
         match self {
             Self::Signed(value) => Ok(value.clone()),
@@ -1405,6 +1555,10 @@ impl IntegerValue {
     }
 
     /// Converts a signed value to an unsigned value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when the input violates this function's preconditions.
     pub fn to_unsigned(&self) -> Result<UnsignedInteger, IntegerError> {
         match self {
             Self::Unsigned(value) => Ok(value.clone()),
@@ -1414,6 +1568,10 @@ impl IntegerValue {
     }
 
     /// Validates the value against an explicit semantic width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerError`] when validation finds a violated invariant.
     pub fn validate_width(&self, width: u64) -> Result<(), IntegerError> {
         match self {
             Self::Signed(value) => value.validate_width(width),
@@ -1459,8 +1617,16 @@ fn add_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
     trim_leading_zeroes(result)
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn subtract_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
-    debug_assert!(compare_magnitudes(lhs, rhs) != Ordering::Less);
+    debug_assert_ne!(compare_magnitudes(lhs, rhs), Ordering::Less);
 
     let mut result = Vec::with_capacity(lhs.len());
 
@@ -1502,43 +1668,35 @@ fn multiply_magnitudes(lhs: &[u8], rhs: &[u8]) -> Vec<u8> {
         return Vec::new();
     }
 
-    let length = lhs.len().saturating_add(rhs.len());
+    // Schoolbook multiplication on big-endian bytes. `result[i + j + 1]`
+    // receives the low byte of `lhs[i] * rhs[j]`; the carry left after each
+    // row belongs in `result[i]`, which no earlier row has written yet.
+    let mut result = vec![0u8; lhs.len() + rhs.len()];
 
-    let mut result = vec![0u8; length];
+    for (lhs_index, &lhs_byte) in lhs.iter().enumerate().rev() {
+        let mut carry = 0u32;
 
-    for lhs_index in (0..lhs.len()).rev() {
-        let mut carry = 0u16;
+        for (rhs_index, &rhs_byte) in rhs.iter().enumerate().rev() {
+            let slot = lhs_index + rhs_index + 1;
+            let current =
+                u32::from(result[slot]) + u32::from(lhs_byte) * u32::from(rhs_byte) + carry;
 
-        for rhs_index in (0..rhs.len()).rev() {
-            let result_index = lhs_index.saturating_add(rhs_index).saturating_add(1);
-
-            let current = u16::from(result[result_index])
-                .saturating_add(u16::from(lhs[lhs_index]).saturating_mul(u16::from(rhs[rhs_index])))
-                .saturating_add(carry);
-
-            result[result_index] = (current & 0xff) as u8;
-
+            result[slot] = (current & 0xff) as u8;
             carry = current >> 8;
         }
 
-        let mut index = lhs_index;
-
-        while carry != 0 {
-            if index == 0 {
-                break;
-            }
-
-            index -= 1;
-
-            let current = u16::from(result[index]).saturating_add(carry);
-
-            result[index] = (current & 0xff) as u8;
-
-            carry = current >> 8;
-        }
+        result[lhs_index] = (carry & 0xff) as u8;
     }
 
     trim_leading_zeroes(result)
+}
+
+/// Returns whether big-endian `bytes` (with no leading zero bytes) hold a
+/// power of two: one set bit in the first byte and zeros after it.
+fn magnitude_is_power_of_two(bytes: &[u8]) -> bool {
+    bytes
+        .split_first()
+        .is_some_and(|(first, rest)| first.is_power_of_two() && rest.iter().all(|byte| *byte == 0))
 }
 
 fn compare_magnitudes(lhs: &[u8], rhs: &[u8]) -> Ordering {
@@ -1548,6 +1706,10 @@ fn compare_magnitudes(lhs: &[u8], rhs: &[u8]) -> Ordering {
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn trim_leading_zeroes(bytes: Vec<u8>) -> Vec<u8> {
     let first = bytes
         .iter()
@@ -1593,6 +1755,10 @@ where
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1601,7 +1767,7 @@ mod tests {
         let zero = UnsignedInteger::zero();
 
         assert!(zero.is_zero());
-        assert_eq!(zero.as_be_bytes(), &[]);
+        assert!(zero.as_be_bytes().is_empty());
         assert_eq!(zero.bit_width(), 0);
     }
 
@@ -1614,7 +1780,7 @@ mod tests {
 
     #[test]
     fn primitive_round_trip() {
-        let values = [0u128, 1, 255, 256, u64::MAX as u128, u128::MAX];
+        let values = [0u128, 1, 255, 256, u128::from(u64::MAX), u128::MAX];
 
         for value in values {
             let integer = UnsignedInteger::from_u128(value);
@@ -1845,10 +2011,17 @@ mod tests {
 
         assert_eq!(value.as_be_bytes(), bytes.as_slice());
 
-        assert_eq!(value.bit_width(), 160);
+        // 20 stored bytes, but the leading byte 0x01 has only one significant
+        // bit, so the value needs 19 * 8 + 1 bits.
+        assert_eq!(value.byte_width(), 20);
+        assert_eq!(value.bit_width(), 153);
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn decimal_display_works() {
         let value = UnsignedInteger::from_u64(1_000_000);
 

@@ -197,13 +197,13 @@
 //!
 //! The future `control/mod.rs` should expose this module as:
 //!
-//! ```rust
+//! ```text
 //! pub mod r#loop;
 //! ```
 //!
 //! The root IR module can then expose selected types through:
 //!
-//! ```rust
+//! ```text
 //! pub use control::r#loop::*;
 //! ```
 //!
@@ -334,7 +334,7 @@ pub enum LoopError {
     /// A nested loop structure is invalid.
     Nested {
         /// Nested error.
-        error: Box<LoopError>,
+        error: Box<Self>,
     },
 }
 
@@ -524,16 +524,28 @@ pub struct StaticIntegerRange {
 
 impl StaticIntegerRange {
     /// Creates a half-open `[start, end)` range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when the input violates this function's preconditions.
     pub const fn exclusive(start: i128, end: i128, step: i128) -> LoopResult<Self> {
         Self::new(start, end, step, false)
     }
 
     /// Creates an inclusive `[start, end]` range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when the input violates this function's preconditions.
     pub const fn inclusive(start: i128, end: i128, step: i128) -> LoopResult<Self> {
         Self::new(start, end, step, true)
     }
 
     /// Creates a range with explicit endpoint semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a zero step would make a counted loop non-progressing; static bounds are inconsistent with the direction of the step.
     pub const fn new(start: i128, end: i128, step: i128, inclusive_end: bool) -> LoopResult<Self> {
         if step == 0 {
             return Err(LoopError::ZeroStep);
@@ -598,6 +610,10 @@ impl StaticIntegerRange {
     /// Returns the exact number of iterations without materializing them.
     ///
     /// This method uses checked arithmetic and therefore cannot wrap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a checked arithmetic operation overflowed; or when `checked_abs` fails.
     pub fn trip_count(self) -> LoopResult<u128> {
         if self.is_empty() {
             return Ok(0);
@@ -626,13 +642,9 @@ impl StaticIntegerRange {
                         operation: "inclusive positive loop-range distance",
                     })?;
 
-                Ok((adjusted / step)
-                    .checked_add(u128::from(adjusted % step != 0))
-                    .unwrap_or(u128::MAX))
+                Ok((adjusted / step).saturating_add(u128::from(adjusted % step != 0)))
             } else {
-                Ok((distance / step)
-                    .checked_add(u128::from(distance % step != 0))
-                    .unwrap_or(u128::MAX))
+                Ok((distance / step).saturating_add(u128::from(distance % step != 0)))
             }
         } else {
             let distance =
@@ -664,13 +676,9 @@ impl StaticIntegerRange {
                         operation: "inclusive negative loop-range distance",
                     })?;
 
-                Ok((adjusted / step)
-                    .checked_add(u128::from(adjusted % step != 0))
-                    .unwrap_or(u128::MAX))
+                Ok((adjusted / step).saturating_add(u128::from(adjusted % step != 0)))
             } else {
-                Ok((distance / step)
-                    .checked_add(u128::from(distance % step != 0))
-                    .unwrap_or(u128::MAX))
+                Ok((distance / step).saturating_add(u128::from(distance % step != 0)))
             }
         }
     }
@@ -688,6 +696,10 @@ impl StaticIntegerRange {
     /// Calculates an iteration value without materializing the range.
     ///
     /// `index` is the zero-based iteration number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a checked arithmetic operation overflowed; or when `trip_count` fails.
     pub fn value_at(self, index: u128) -> LoopResult<Option<i128>> {
         let count = self.trip_count()?;
 
@@ -739,7 +751,7 @@ impl fmt::Display for StaticIntegerRange {
 ///
 /// The semantic contract requires the resolved values to be integer-compatible
 /// for the selected loop type.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DynamicIntegerRange {
     start: Parameter,
     end: Parameter,
@@ -792,6 +804,10 @@ impl DynamicIntegerRange {
     }
 
     /// Validates the symbolic parameter structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a nested loop structure is invalid; A checked arithmetic operation overflowed; or when `validate` fails.
     pub fn validate(&self) -> LoopResult<()> {
         self.start.validate().map_err(|_| LoopError::Nested {
             error: Box::new(LoopError::ArithmeticOverflow {
@@ -823,7 +839,7 @@ impl DynamicIntegerRange {
 ///
 /// The domain is deliberately non-materialized. Large ranges and qubit
 /// collections remain compact descriptions.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LoopDomain {
     /// Statically known integer range.
     StaticInteger(StaticIntegerRange),
@@ -842,6 +858,10 @@ pub enum LoopDomain {
 
 impl LoopDomain {
     /// Creates a static exclusive integer range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `exclusive` fails.
     pub fn integer_range(start: i128, end: i128, step: i128) -> LoopResult<Self> {
         Ok(Self::StaticInteger(StaticIntegerRange::exclusive(
             start, end, step,
@@ -849,6 +869,10 @@ impl LoopDomain {
     }
 
     /// Creates a static inclusive integer range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `inclusive` fails.
     pub fn integer_range_inclusive(start: i128, end: i128, step: i128) -> LoopResult<Self> {
         Ok(Self::StaticInteger(StaticIntegerRange::inclusive(
             start, end, step,
@@ -862,6 +886,10 @@ impl LoopDomain {
     }
 
     /// Creates a logical-qubit iteration range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a qubit range has invalid bounds.
     pub const fn qubits(start: usize, end: usize) -> LoopResult<Self> {
         if start > end {
             return Err(LoopError::InvalidQubitRange { start, end });
@@ -887,6 +915,10 @@ impl LoopDomain {
 
     /// Returns the static trip count when it can be computed without runtime
     /// evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a checked arithmetic operation overflowed; or when `trip_count` fails.
     pub fn static_trip_count(&self) -> LoopResult<Option<u128>> {
         match self {
             Self::StaticInteger(range) => Ok(Some(range.trip_count()?)),
@@ -926,6 +958,10 @@ impl LoopDomain {
     }
 
     /// Validates the domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a zero step would make a counted loop non-progressing; A qubit range has invalid bounds.
     pub fn validate(&self) -> LoopResult<()> {
         match self {
             Self::StaticInteger(range) => {
@@ -1089,7 +1125,7 @@ impl LoopRegions {
 /// This type deliberately does not duplicate `ValueId` or operand/result
 /// definitions. A loop operation may use normal IR operands/results to carry
 /// state through the loop.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Loop {
     /// Identity of the loop operation.
     id: OperationId,
@@ -1113,6 +1149,10 @@ pub struct Loop {
 
 impl Loop {
     /// Creates a counted/range `for` loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate` fails.
     pub fn for_loop(
         id: OperationId,
         induction_variable: LoopVariableId,
@@ -1133,6 +1173,10 @@ impl Loop {
     }
 
     /// Creates a logical-qubit iteration loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when the input violates this function's preconditions.
     pub fn for_each_qubit(
         id: OperationId,
         induction_variable: LoopVariableId,
@@ -1143,6 +1187,10 @@ impl Loop {
     }
 
     /// Creates a logical-qubit iteration loop from a half-open range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `qubits` or `validate` fails.
     pub fn for_each_qubit_range(
         id: OperationId,
         induction_variable: LoopVariableId,
@@ -1166,6 +1214,10 @@ impl Loop {
     }
 
     /// Creates a fixed-count `repeat` loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate` fails.
     pub fn repeat(id: OperationId, iterations: u128, body: RegionId) -> LoopResult<Self> {
         let loop_ir = Self {
             id,
@@ -1183,6 +1235,10 @@ impl Loop {
     /// Creates a pre-condition `while` loop.
     ///
     /// The condition region is evaluated before the body.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate` fails.
     pub fn while_loop(id: OperationId, condition: RegionId, body: RegionId) -> LoopResult<Self> {
         let loop_ir = Self {
             id,
@@ -1200,6 +1256,10 @@ impl Loop {
     /// Creates a post-condition `do-while` loop.
     ///
     /// The body executes before the condition region is evaluated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate` fails.
     pub fn do_while_loop(id: OperationId, body: RegionId, condition: RegionId) -> LoopResult<Self> {
         let loop_ir = Self {
             id,
@@ -1219,6 +1279,10 @@ impl Loop {
     /// `ParallelFor` expresses iteration independence as semantic intent. It
     /// does not guarantee parallel execution and must not be interpreted as a
     /// hardware scheduling decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate` fails.
     pub fn parallel_for(
         id: OperationId,
         induction_variable: LoopVariableId,
@@ -1296,11 +1360,15 @@ impl Loop {
     }
 
     /// Sets the transformation permission.
-    pub fn set_transformable(&mut self, transformable: bool) {
+    pub const fn set_transformable(&mut self, transformable: bool) {
         self.transformable = transformable;
     }
 
     /// Validates the complete loop structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] when `validate_structure` or `validate` fails.
     pub fn validate(&self) -> LoopResult<()> {
         self.validate_structure()?;
 
@@ -1313,7 +1381,11 @@ impl Loop {
 
     /// Validates only the structural relationship between loop kind, domain,
     /// induction variable and regions.
-    pub fn validate_structure(&self) -> LoopResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a loop variable identifier is invalid for the requested operation; A loop kind cannot have the supplied domain; A condition region is required by this loop kind.
+    pub const fn validate_structure(&self) -> LoopResult<()> {
         // Every loop must have a body region.
         //
         // `RegionId` is an opaque semantic identity, so existence is resolved
@@ -1392,20 +1464,24 @@ impl Loop {
     ///
     /// Returns `None` for runtime-dependent integer ranges and condition-based
     /// loops.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: a loop kind cannot have the supplied domain.
     pub fn static_trip_count(&self) -> LoopResult<Option<u128>> {
         match self.kind {
             LoopKind::While | LoopKind::DoWhile => Ok(None),
 
-            _ => match &self.domain {
-                Some(domain) => domain.static_trip_count(),
-                None => Err(LoopError::InvalidDomainForKind),
-            },
+            _ => self.domain.as_ref().map_or(
+                Err(LoopError::InvalidDomainForKind),
+                LoopDomain::static_trip_count,
+            ),
         }
     }
 
     /// Returns whether the loop may execute zero times.
     #[must_use]
-    pub fn may_execute_zero_times(&self) -> bool {
+    pub const fn may_execute_zero_times(&self) -> bool {
         match self.kind {
             LoopKind::DoWhile => false,
 
@@ -1419,9 +1495,7 @@ impl Loop {
 
                     Some(LoopDomain::Qubits(range)) => range.start() == range.end(),
 
-                    Some(LoopDomain::DynamicInteger(_)) => true,
-
-                    None => true,
+                    Some(LoopDomain::DynamicInteger(_)) | None => true,
                 }
             }
         }
@@ -1432,14 +1506,13 @@ impl Loop {
     /// All representable static ranges/counts are finite. Runtime loops are
     /// not assumed to terminate.
     #[must_use]
-    pub fn is_statically_bounded(&self) -> bool {
+    pub const fn is_statically_bounded(&self) -> bool {
         match self.kind {
             LoopKind::While | LoopKind::DoWhile => false,
 
             _ => match &self.domain {
-                Some(LoopDomain::DynamicInteger(_)) => false,
+                Some(LoopDomain::DynamicInteger(_)) | None => false,
                 Some(_) => true,
-                None => false,
             },
         }
     }
@@ -1465,7 +1538,7 @@ impl fmt::Display for Loop {
 /// the boundary.
 ///
 /// The builder never owns the body region. It only records its identity.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoopBuilder {
     id: OperationId,
     kind: LoopKind,
@@ -1480,7 +1553,7 @@ pub struct LoopBuilder {
 impl LoopBuilder {
     /// Creates a builder for the specified loop operation identity and kind.
     #[must_use]
-    pub fn new(id: OperationId, kind: LoopKind) -> Self {
+    pub const fn new(id: OperationId, kind: LoopKind) -> Self {
         Self {
             id,
             kind,
@@ -1536,6 +1609,10 @@ impl LoopBuilder {
     }
 
     /// Builds and validates the loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LoopError`] in these cases: the loop requires a body region; or when `validate` fails.
     pub fn build(self) -> LoopResult<Loop> {
         let body = self.body.ok_or(LoopError::MissingBody)?;
 
@@ -1565,6 +1642,10 @@ impl LoopBuilder {
 /// It must NOT be used by the semantic IR merely to represent a loop.
 ///
 /// Large loops should remain represented by `StaticIntegerRange`.
+///
+/// # Errors
+///
+/// Returns a [`LoopError`] in these cases: a checked arithmetic operation overflowed; or when `trip_count`, `try_reserve_exact` or `value_at` fails.
 pub fn materialize_static_range(
     range: StaticIntegerRange,
     maximum_values: usize,
@@ -1606,6 +1687,7 @@ pub fn materialize_static_range(
 ///
 /// The returned qubit is always from the canonical
 /// `quantum::ir::qubit::QubitId` namespace.
+#[must_use]
 pub fn qubit_at(range: QubitRange, iteration: usize) -> Option<QubitId> {
     let index = range.start().checked_add(iteration)?;
 
@@ -1619,6 +1701,10 @@ pub fn qubit_at(range: QubitRange, iteration: usize) -> Option<QubitId> {
 /// Returns the exact number of logical qubits represented by a range.
 ///
 /// No qubit collection is allocated.
+///
+/// # Errors
+///
+/// Returns a [`LoopError`] in these cases: a checked arithmetic operation overflowed.
 pub fn qubit_range_size(range: QubitRange) -> LoopResult<usize> {
     range
         .end()
@@ -1637,6 +1723,10 @@ pub fn qubit_range_size(range: QubitRange) -> LoopResult<usize> {
 /// `break` and `continue` are legal only inside loops. This function is
 /// intentionally small because lexical/control-flow nesting is owned by the
 /// enclosing control-flow validator.
+///
+/// # Errors
+///
+/// Returns a [`LoopError`] in these cases: a loop-control transfer is not valid in the current loop kind.
 pub const fn validate_loop_control(control: LoopControl, inside_loop: bool) -> LoopResult<()> {
     if !inside_loop {
         return Err(LoopError::InvalidControlTransfer);

@@ -170,8 +170,8 @@
 use std::convert::TryFrom;
 use std::fmt;
 
-use super::identity::IrVersion;
-use super::qubit::{PhysicalQubitId, QubitId};
+use crate::quantum::ir::identity::IrVersion;
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Wire format
@@ -1280,27 +1280,27 @@ impl Drop for DecodeScope<'_> {
 
 impl IrEncode for QubitId {
     fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
-        encoder.write_u64(self.value());
+        encoder.write_u64(self.index() as u64);
         Ok(())
     }
 }
 
 impl IrDecode for QubitId {
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
-        Ok(QubitId::new(decoder.read_u64()?))
+        Ok(QubitId::new(decode_index(decoder.read_u64()?)?))
     }
 }
 
 impl IrEncode for PhysicalQubitId {
     fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
-        encoder.write_u64(self.value());
+        encoder.write_u64(self.index() as u64);
         Ok(())
     }
 }
 
 impl IrDecode for PhysicalQubitId {
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
-        Ok(PhysicalQubitId::new(decoder.read_u64()?))
+        Ok(PhysicalQubitId::new(decode_index(decoder.read_u64()?)?))
     }
 }
 
@@ -1612,6 +1612,14 @@ where
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// Converts a wire-encoded qubit index into the host's `usize`.
+fn decode_index(value: u64) -> SerializationResult<usize> {
+    usize::try_from(value).map_err(|_| SerializationError::LengthOverflow {
+        context: "qubit index",
+        value,
+    })
+}
 
 #[cfg(test)]
 mod tests {

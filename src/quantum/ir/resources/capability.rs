@@ -209,7 +209,7 @@ use std::fmt;
 
 use super::super::identity::OperationId;
 use super::super::qubit::QubitId;
-use super::super::resource::{ResourceError, ResourceQuantity, ResourceRange};
+use super::resource::{ResourceError, ResourceQuantity, ResourceRange};
 
 // =============================================================================
 // Capability identifier
@@ -407,7 +407,7 @@ pub enum VersionConstraint {
 
 impl VersionConstraint {
     /// Creates an inclusive version range.
-    pub const fn between(
+    pub fn between(
         min: CapabilityVersion,
         max: CapabilityVersion,
     ) -> Result<Self, CapabilityError> {
@@ -420,7 +420,7 @@ impl VersionConstraint {
 
     /// Tests whether a version satisfies this constraint.
     #[must_use]
-    pub const fn matches(self, version: CapabilityVersion) -> bool {
+    pub fn matches(self, version: CapabilityVersion) -> bool {
         match self {
             Self::Any => true,
             Self::Exact(required) => version == required,
@@ -487,7 +487,7 @@ impl CapabilityScope {
 
     /// Returns the explicitly scoped logical qubits, if any.
     #[must_use]
-    pub fn logical_qubits(&self) -> Option<&[QubitId]> {
+    pub fn scoped_logical_qubits(&self) -> Option<&[QubitId]> {
         match self {
             Self::LogicalQubits(qubits) => Some(qubits),
             _ => None,
@@ -873,7 +873,7 @@ impl CapabilityRequirement {
 
     /// Sets the constraint.
     #[must_use]
-    pub const fn with_constraint(mut self, constraint: CapabilityConstraint) -> Self {
+    pub fn with_constraint(mut self, constraint: CapabilityConstraint) -> Self {
         self.constraint = constraint;
         self
     }
@@ -1103,7 +1103,7 @@ impl CapabilitySet {
     /// Checks whether a capability requirement is satisfied.
     #[must_use]
     pub fn satisfies(&self, requirement: &CapabilityRequirement) -> bool {
-        let candidates = self.capabilities.values().filter(|capability| {
+        let mut candidates = self.capabilities.values().filter(|capability| {
             capability.id() == requirement.id() && capability.scope() == requirement.scope()
         });
 
@@ -1424,7 +1424,7 @@ mod tests {
         .expect("scope should be valid");
 
         assert_eq!(
-            scope.logical_qubits(),
+            scope.scoped_logical_qubits(),
             Some(&[QubitId::new(1), QubitId::new(2), QubitId::new(3),][..])
         );
     }

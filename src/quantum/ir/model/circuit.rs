@@ -460,7 +460,8 @@ impl From<LimitsError> for CircuitError {
 
             LimitsError::ArithmeticOverflow { .. }
             | LimitsError::ArithmeticMultiplicationOverflow { .. }
-            | LimitsError::TimeArithmeticOverflow => Self::ArithmeticOverflow {
+            | LimitsError::TimeArithmeticOverflow
+            | LimitsError::TimeArithmeticMultiplicationOverflow => Self::ArithmeticOverflow {
                 calculation: "quantum IR resource accounting",
             },
 

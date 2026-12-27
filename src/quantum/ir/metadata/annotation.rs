@@ -261,7 +261,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use super::super::super::identity::{
+use crate::quantum::ir::identity::{
     AnnotationId, AttributeId, BlockId, CircuitId, FunctionId, ModuleId, OperationId, ParameterId,
     ProgramId, RegionId, ResourceId, TypeId, ValueId,
 };

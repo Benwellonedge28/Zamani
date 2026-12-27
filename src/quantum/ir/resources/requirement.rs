@@ -492,7 +492,7 @@ impl ResourceRequirement {
 
     /// Associates this requirement with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ResourceScope::LogicalQubit(qubit);
         self
     }
@@ -772,7 +772,7 @@ impl ResourceRequirements {
     }
 
     /// Returns an iterator over requirements.
-    pub fn iter(&self) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn iter(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements.iter()
     }
 
@@ -791,7 +791,7 @@ impl ResourceRequirements {
     }
 
     /// Returns requirements for one resource kind.
-    pub fn for_kind(&self, kind: &ResourceKind) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn for_kind(&self, kind: &ResourceKind) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(move |requirement| requirement.kind() == kind)
@@ -802,28 +802,28 @@ impl ResourceRequirements {
         &self,
         kind: &ResourceKind,
         scope: &ResourceScope,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    ) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(move |requirement| requirement.kind() == kind && requirement.scope() == scope)
     }
 
     /// Returns all hard requirements.
-    pub fn required(&self) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn required(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_required())
     }
 
     /// Returns all optional requirements.
-    pub fn optional(&self) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn optional(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_optional())
     }
 
     /// Returns all conditional requirements.
-    pub fn conditional(&self) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn conditional(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_conditional())

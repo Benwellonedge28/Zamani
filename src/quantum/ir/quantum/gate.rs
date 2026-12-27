@@ -193,12 +193,16 @@
 
 #![forbid(unsafe_code)]
 
+/// Gate parameters live in the IR core; they are re-exported here so gate
+/// users find them next to the gate.
+pub use crate::quantum::ir::core::parameter::GateParameter;
+
 use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::quantum::ir::limits::QuantumIrLimits;
-use crate::quantum::ir::measurement::Measurement;
 use crate::quantum::ir::parameter::Parameter;
+use crate::quantum::ir::quantum::measurement::Measurement;
 use crate::quantum::ir::qubit::QubitId;
 
 // ============================================================================
@@ -216,7 +220,7 @@ pub type GateResult<T> = Result<T, GateError>;
 ///
 /// These errors intentionally remain local to the gate layer. Higher-level
 /// IR validation may translate them into the canonical `IrError` model.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GateError {
     /// The number of logical operands does not satisfy the gate contract.
     InvalidOperandCount {
@@ -735,7 +739,7 @@ impl GateKind {
 /// - symbolic/numeric parameters;
 /// - optional logical classical destination;
 /// - optional canonical measurement semantics.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Gate {
     kind: GateKind,
     qubits: Vec<QubitId>,
@@ -750,6 +754,10 @@ impl Gate {
     // ========================================================================
 
     /// Constructs a complete gate after validating all local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when `validate` fails.
     pub fn new(
         kind: GateKind,
         qubits: Vec<QubitId>,
@@ -771,11 +779,19 @@ impl Gate {
     }
 
     /// Constructs a gate without parameters or classical/measurement data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn simple(kind: GateKind, qubits: Vec<QubitId>) -> GateResult<Self> {
         Self::new(kind, qubits, Vec::new(), None, None)
     }
 
     /// Constructs a parameterized standard gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn parameterized(
         kind: GateKind,
         qubits: Vec<QubitId>,
@@ -785,6 +801,10 @@ impl Gate {
     }
 
     /// Constructs a measurement gate from the canonical measurement object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input is invalid.
     pub fn from_measurement(measurement: Measurement) -> GateResult<Self> {
         let qubit = measurement.qubit();
         let classical_target = measurement.classical_bit().index();
@@ -828,7 +848,7 @@ impl Gate {
 
     /// Returns the canonical measurement semantics, if present.
     #[must_use]
-    pub fn measurement(&self) -> Option<&Measurement> {
+    pub const fn measurement(&self) -> Option<&Measurement> {
         self.measurement.as_ref()
     }
 
@@ -840,55 +860,55 @@ impl Gate {
 
     /// Returns the number of logical qubit operands.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns the number of supplied parameters.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns whether the standard gate is parameterized.
     #[must_use]
-    pub fn is_parameterized(&self) -> bool {
+    pub const fn is_parameterized(&self) -> bool {
         self.kind.is_parameterized()
     }
 
     /// Returns whether this gate is a unitary state transformation.
     #[must_use]
-    pub fn is_unitary(&self) -> bool {
+    pub const fn is_unitary(&self) -> bool {
         self.kind.is_unitary()
     }
 
     /// Returns whether this gate is a measurement.
     #[must_use]
-    pub fn is_measurement(&self) -> bool {
+    pub const fn is_measurement(&self) -> bool {
         self.kind.is_measurement()
     }
 
     /// Returns whether this gate is a synchronization barrier.
     #[must_use]
-    pub fn is_barrier(&self) -> bool {
+    pub const fn is_barrier(&self) -> bool {
         self.kind.is_barrier()
     }
 
     /// Returns whether this gate is a reset.
     #[must_use]
-    pub fn is_reset(&self) -> bool {
+    pub const fn is_reset(&self) -> bool {
         self.kind.is_reset()
     }
 
     /// Returns whether this gate is non-unitary.
     #[must_use]
-    pub fn is_non_unitary(&self) -> bool {
+    pub const fn is_non_unitary(&self) -> bool {
         self.kind.is_non_unitary()
     }
 
     /// Returns whether this gate is a semantic marker.
     #[must_use]
-    pub fn is_semantic_marker(&self) -> bool {
+    pub const fn is_semantic_marker(&self) -> bool {
         self.kind.is_semantic_marker()
     }
 
@@ -907,9 +927,9 @@ impl Gate {
         let mut values = Vec::with_capacity(self.parameters.len());
 
         for parameter in &self.parameters {
-            match parameter.as_constant() {
-                Some(value) => values.push(value),
-                None => return None,
+            {
+                let value = parameter.as_constant()?;
+                values.push(value);
             }
         }
 
@@ -921,6 +941,10 @@ impl Gate {
     // ========================================================================
 
     /// Validates all invariants that can be established from this gate alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when `validate_operands`, `validate_parameters`, `validate_measurement_contract` or `validate_classical_contract` fails.
     pub fn validate(&self) -> GateResult<()> {
         self.validate_operands()?;
         self.validate_parameters()?;
@@ -931,6 +955,10 @@ impl Gate {
     }
 
     /// Validates only the logical operand contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a barrier contains no operands; reset does not have exactly one logical operand; the number of logical operands does not satisfy the gate contract.
     pub fn validate_operands(&self) -> GateResult<()> {
         let expected = self.kind.operand_count();
 
@@ -956,6 +984,10 @@ impl Gate {
     }
 
     /// Validates gate parameter arity and parameter semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: the number of parameters does not satisfy the gate contract; A parameter failed canonical parameter validation.
     pub fn validate_parameters(&self) -> GateResult<()> {
         let expected = self.kind.parameter_count();
 
@@ -982,6 +1014,10 @@ impl Gate {
     }
 
     /// Validates measurement-specific invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a measurement gate has no measurement payload; A measurement gate has no classical destination; the gate-level classical destination and measurement destination differ; the representation is internally inconsistent; A non-measurement gate contains a measurement payload; or when `as_ref` fails.
     pub fn validate_measurement_contract(&self) -> GateResult<()> {
         if self.kind.requires_classical_target() {
             let measurement = self
@@ -1027,7 +1063,11 @@ impl Gate {
     }
 
     /// Validates classical-target invariants.
-    pub fn validate_classical_contract(&self) -> GateResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a non-measurement gate contains a classical destination.
+    pub const fn validate_classical_contract(&self) -> GateResult<()> {
         if self.kind.permits_classical_target() {
             return Ok(());
         }
@@ -1068,6 +1108,10 @@ impl Gate {
     ///
     /// These limits are compilation/security policy values and do not define
     /// the maximum quantum-machine size supported by Zamani.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a gate exceeds an explicit IR policy; or when `validate` fails.
     pub fn validate_with_limits(&self, limits: &QuantumIrLimits) -> GateResult<()> {
         self.validate()?;
 
@@ -1098,6 +1142,10 @@ impl Gate {
     /// namespace size.
     ///
     /// `logical_qubits` is a program namespace size, not hardware capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a logical operand is outside the supplied logical namespace; or when `validate` fails.
     pub fn validate_in_namespace(&self, logical_qubits: usize) -> GateResult<()> {
         self.validate()?;
 
@@ -1115,6 +1163,10 @@ impl Gate {
 
     /// Validates the classical destination against an explicit logical
     /// classical namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] in these cases: a classical destination is outside the supplied classical namespace; or when `validate` fails.
     pub fn validate_classical_namespace(&self, classical_bits: usize) -> GateResult<()> {
         self.validate()?;
 
@@ -1131,6 +1183,10 @@ impl Gate {
     }
 
     /// Performs local, policy and namespace validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when `validate_with_limits`, `validate_in_namespace` or `validate_classical_namespace` fails.
     pub fn validate_complete(
         &self,
         limits: &QuantumIrLimits,
@@ -1149,56 +1205,100 @@ impl Gate {
     // ========================================================================
 
     /// Creates an identity gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn identity(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::I, vec![qubit])
     }
 
     /// Creates an X gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn x(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::X, vec![qubit])
     }
 
     /// Creates a Y gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn y(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Y, vec![qubit])
     }
 
     /// Creates a Z gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn z(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Z, vec![qubit])
     }
 
     /// Creates a Hadamard gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn h(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::H, vec![qubit])
     }
 
     /// Creates an S gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn s(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::S, vec![qubit])
     }
 
     /// Creates an S-dagger gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn sdg(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Sdg, vec![qubit])
     }
 
     /// Creates a T gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn t(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::T, vec![qubit])
     }
 
     /// Creates a T-dagger gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn tdg(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Tdg, vec![qubit])
     }
 
     /// Creates a square-root-X gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn v(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::V, vec![qubit])
     }
 
     /// Creates a square-root-X-dagger gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn vdg(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Vdg, vec![qubit])
     }
@@ -1208,36 +1308,64 @@ impl Gate {
     // ========================================================================
 
     /// Creates RX(theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn rx(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::RX, vec![qubit], vec![theta])
     }
 
     /// Creates RY(theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn ry(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::RY, vec![qubit], vec![theta])
     }
 
     /// Creates RZ(theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn rz(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::RZ, vec![qubit], vec![theta])
     }
 
     /// Creates Phase(theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn phase(qubit: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::Phase, vec![qubit], vec![theta])
     }
 
     /// Creates U1(lambda).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn u1(qubit: QubitId, lambda: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::U1, vec![qubit], vec![lambda])
     }
 
     /// Creates U2(phi, lambda).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn u2(qubit: QubitId, phi: Parameter, lambda: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::U2, vec![qubit], vec![phi, lambda])
     }
 
     /// Creates U3(theta, phi, lambda).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn u3(
         qubit: QubitId,
         theta: Parameter,
@@ -1252,36 +1380,64 @@ impl Gate {
     // ========================================================================
 
     /// Creates CX(control, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn cx(control: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CX, vec![control, target])
     }
 
     /// Creates CY(control, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn cy(control: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CY, vec![control, target])
     }
 
     /// Creates CZ(control, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn cz(control: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CZ, vec![control, target])
     }
 
     /// Creates CH(control, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn ch(control: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CH, vec![control, target])
     }
 
     /// Creates SWAP(first, second).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn swap(first: QubitId, second: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::SWAP, vec![first, second])
     }
 
     /// Creates iSWAP(first, second).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn iswap(first: QubitId, second: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::ISWAP, vec![first, second])
     }
 
     /// Creates ECR(control, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn ecr(control: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::ECR, vec![control, target])
     }
@@ -1291,16 +1447,28 @@ impl Gate {
     // ========================================================================
 
     /// Creates CRX(control, target, theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn crx(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::CRX, vec![control, target], vec![theta])
     }
 
     /// Creates CRY(control, target, theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn cry(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::CRY, vec![control, target], vec![theta])
     }
 
     /// Creates CRZ(control, target, theta).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn crz(control: QubitId, target: QubitId, theta: Parameter) -> GateResult<Self> {
         Self::parameterized(GateKind::CRZ, vec![control, target], vec![theta])
     }
@@ -1309,12 +1477,20 @@ impl Gate {
     // THREE-QUBIT GATES
     // ========================================================================
 
-    /// Creates CCX(control_a, control_b, target).
+    /// Creates `CCX(control_a`, `control_b`, target).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn ccx(control_a: QubitId, control_b: QubitId, target: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CCX, vec![control_a, control_b, target])
     }
 
-    /// Creates CSWAP(control, target_a, target_b).
+    /// Creates CSWAP(control, `target_a`, `target_b`).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn cswap(control: QubitId, target_a: QubitId, target_b: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::CSWAP, vec![control, target_a, target_b])
     }
@@ -1324,26 +1500,42 @@ impl Gate {
     // ========================================================================
 
     /// Creates a measurement gate from canonical measurement semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn measure(measurement: Measurement) -> GateResult<Self> {
         Self::from_measurement(measurement)
     }
 
     /// Creates a measurement of `qubit` into logical classical bit `c`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn measure_to(qubit: QubitId, classical_bit: usize) -> GateResult<Self> {
         let measurement = Measurement::new(
             qubit,
-            crate::quantum::ir::measurement::ClassicalBitId::new(classical_bit),
+            crate::quantum::ir::quantum::measurement::ClassicalBitId::new(classical_bit),
         );
 
         Self::from_measurement(measurement)
     }
 
     /// Creates a barrier over one or more logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn barrier(qubits: Vec<QubitId>) -> GateResult<Self> {
         Self::simple(GateKind::Barrier, qubits)
     }
 
     /// Creates a single-qubit logical reset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateError`] when the input violates this function's preconditions.
     pub fn reset(qubit: QubitId) -> GateResult<Self> {
         Self::simple(GateKind::Reset, vec![qubit])
     }
@@ -1384,7 +1576,7 @@ impl Gate {
 
     /// Returns a compact deterministic semantic summary.
     #[must_use]
-    pub fn semantic_summary(&self) -> GateSummary {
+    pub const fn semantic_summary(&self) -> GateSummary {
         GateSummary {
             kind: self.kind,
             operand_count: self.qubits.len(),
@@ -1553,7 +1745,7 @@ mod tests {
     fn measurement_payload_and_gate_target_must_agree() {
         let measurement = Measurement::new(
             q(0),
-            crate::quantum::ir::measurement::ClassicalBitId::new(3),
+            crate::quantum::ir::quantum::measurement::ClassicalBitId::new(3),
         );
 
         let gate = Gate::new(
@@ -1587,7 +1779,7 @@ mod tests {
     fn non_measurement_cannot_have_measurement_payload() {
         let measurement = Measurement::new(
             q(0),
-            crate::quantum::ir::measurement::ClassicalBitId::new(0),
+            crate::quantum::ir::quantum::measurement::ClassicalBitId::new(0),
         );
 
         let result = Gate::new(GateKind::X, vec![q(0)], Vec::new(), None, Some(measurement));

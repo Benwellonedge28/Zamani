@@ -517,9 +517,9 @@
 
 use std::fmt;
 
-use super::identity::{OperationId, ValueId};
-use super::qubit::QubitId;
 use crate::quantum::ir::classical::bit::ClassicalBitId;
+use crate::quantum::ir::identity::{OperationId, ValueId};
+use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
 // Result error
@@ -836,6 +836,10 @@ impl ResultBinding {
     /// Creates a result binding.
     ///
     /// Local structural validation is performed before the value is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn new(
         value: ValueId,
         producer: OperationId,
@@ -857,6 +861,10 @@ impl ResultBinding {
     /// Creates a result associated with a logical qubit.
     ///
     /// This is useful for measurement and logical quantum results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn for_qubit(
         value: ValueId,
         producer: OperationId,
@@ -880,6 +888,10 @@ impl ResultBinding {
     ///
     /// This is the canonical representation for a result that is explicitly
     /// stored in a classical destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn to_classical(
         value: ValueId,
         producer: OperationId,
@@ -916,6 +928,10 @@ impl ResultBinding {
     ///       v
     /// classical destination
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn measurement(
         value: ValueId,
         producer: OperationId,
@@ -994,16 +1010,20 @@ impl ResultBinding {
     /// This does not validate whether the producer operation actually exists
     /// in a particular `QuantumProgram`. That is a whole-program validation
     /// responsibility.
-    pub fn validate(&self) -> Result<(), ResultError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: a result kind requires a logical qubit association; A result kind cannot have a logical qubit association; A result kind requires a classical destination; A result kind cannot have a classical destination.
+    pub const fn validate(&self) -> Result<(), ResultError> {
         match self.kind {
             ResultKind::Measurement
             | ResultKind::MeasurementBit
             | ResultKind::MeasurementValue
             | ResultKind::Logical
-            | ResultKind::Syndrome => {
-                if self.qubit.is_none() {
-                    return Err(ResultError::MissingQubit);
-                }
+            | ResultKind::Syndrome
+                if self.qubit.is_none() =>
+            {
+                return Err(ResultError::MissingQubit);
             }
 
             _ => {}
@@ -1055,7 +1075,7 @@ impl ResultBinding {
                 | ResultKind::Syndrome
                 | ResultKind::Resource
                 | ResultKind::Extension
-        ) && matches!(self.classical_destination, Some(_))
+        ) && self.classical_destination.is_some()
             && !matches!(
                 self.kind,
                 ResultKind::Measurement
@@ -1074,6 +1094,10 @@ impl ResultBinding {
     /// association.
     ///
     /// The producer and value identities remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn with_qubit(mut self, qubit: QubitId) -> Result<Self, ResultError> {
         self.qubit = Some(qubit);
         self.validate()?;
@@ -1083,6 +1107,10 @@ impl ResultBinding {
     /// Returns a copy of this result with a classical destination.
     ///
     /// The producer and value identities remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn with_classical_destination(
         mut self,
         destination: ClassicalBitId,
@@ -1096,6 +1124,10 @@ impl ResultBinding {
     ///
     /// This is useful when a transformation changes a result from an explicit
     /// classical assignment into an SSA-like value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn without_classical_destination(mut self) -> Result<Self, ResultError> {
         self.classical_destination = None;
         self.validate()?;
@@ -1105,6 +1137,10 @@ impl ResultBinding {
     /// Returns a copy of the result with another semantic category.
     ///
     /// This method always validates the resulting binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] when `validate` fails.
     pub fn with_kind(mut self, kind: ResultKind) -> Result<Self, ResultError> {
         self.kind = kind;
         self.validate()?;
@@ -1190,7 +1226,7 @@ impl ResultBindings {
     ///
     /// This value must never be interpreted as an IR limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.results.capacity()
     }
 
@@ -1205,6 +1241,10 @@ impl ResultBindings {
     ///
     /// The operation is transactional: if validation fails, the collection is
     /// unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: a result collection contains the same `ValueId` more than once; or when `validate` fails.
     pub fn push(&mut self, result: ResultBinding) -> Result<(), ResultError> {
         result.validate()?;
 
@@ -1225,6 +1265,10 @@ impl ResultBindings {
     /// Inserts a result at an explicit position.
     ///
     /// The caller owns semantic ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: a result collection contains the same `ValueId` more than once; an explicitly supplied result category is not structurally valid; or when `validate` fails.
     pub fn insert(&mut self, index: usize, result: ResultBinding) -> Result<(), ResultError> {
         result.validate()?;
 
@@ -1277,6 +1321,10 @@ impl ResultBindings {
     /// Replaces one result atomically.
     ///
     /// If validation fails, the existing result remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: an explicitly supplied result category is not structurally valid; A result collection contains the same `ValueId` more than once; or when `validate` fails.
     pub fn replace(&mut self, index: usize, replacement: ResultBinding) -> Result<(), ResultError> {
         replacement.validate()?;
 
@@ -1368,7 +1416,7 @@ impl ResultBindings {
 
     /// Returns the results as a slice.
     #[must_use]
-    pub fn as_slice(&self) -> &[ResultBinding] {
+    pub const fn as_slice(&self) -> &[ResultBinding] {
         self.results.as_slice()
     }
 
@@ -1379,6 +1427,10 @@ impl ResultBindings {
     }
 
     /// Validates every result and verifies unique `ValueId`s.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultError`] in these cases: a result collection contains the same `ValueId` more than once; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ResultError> {
         for result in &self.results {
             result.validate()?;
@@ -1489,12 +1541,20 @@ mod tests {
         OperationId::new(value)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn qubit(value: u64) -> QubitId {
-        QubitId::new(value)
+        QubitId::new(value as usize)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn classical(value: u64) -> ClassicalBitId {
-        ClassicalBitId::new(value)
+        ClassicalBitId::new(value as usize)
     }
 
     #[test]
@@ -1639,11 +1699,18 @@ mod tests {
             ResultBinding::to_classical(value(1), operation(20), ResultKind::Bit, classical(1))
                 .expect("duplicate result");
 
+        let other =
+            ResultBinding::to_classical(value(2), operation(30), ResultKind::Bit, classical(2))
+                .expect("second result");
+
         let mut results = ResultBindings::new();
 
         results.push(original).expect("original insertion");
+        results.push(other).expect("second insertion");
 
-        let replacement = results.replace(0, duplicate);
+        // Replacing the second binding with one that reuses the first
+        // binding's value must fail and leave both bindings untouched.
+        let replacement = results.replace(1, duplicate);
 
         assert_eq!(
             replacement,
@@ -1653,6 +1720,10 @@ mod tests {
         assert_eq!(
             results.get(0).expect("original must remain").producer(),
             operation(10)
+        );
+        assert_eq!(
+            results.get(1).expect("second must remain").producer(),
+            operation(30)
         );
     }
 
@@ -1707,7 +1778,7 @@ mod tests {
 
     #[test]
     fn no_fixed_machine_size_is_encoded() {
-        let large_qubit = QubitId::new(u64::MAX);
+        let large_qubit = QubitId::new(usize::MAX);
         let large_value = ValueId::new(u64::MAX - 1);
         let large_operation = OperationId::new(u64::MAX - 2);
 

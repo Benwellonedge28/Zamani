@@ -458,13 +458,13 @@ pub enum AnalogError {
 }
 
 impl fmt::Display for AnalogError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyField { field } => {
-                write!(formatter, "analog field `{field}` cannot be empty")
-            }
-
-            Self::EmptyString { field } => {
+            Self::EmptyField { field } | Self::EmptyString { field } => {
                 write!(formatter, "analog field `{field}` cannot be empty")
             }
 
@@ -624,7 +624,7 @@ impl Error for AnalogError {}
 // Scalar utilities
 // =============================================================================
 
-fn finite(value: f64, field: &'static str) -> AnalogResult<f64> {
+const fn finite(value: f64, field: &'static str) -> AnalogResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -676,6 +676,10 @@ pub struct Position {
 
 impl Position {
     /// Creates a spatial position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a spatial coordinate vector is empty; or when `finite` fails.
     pub fn new(coordinates: Vec<f64>) -> AnalogResult<Self> {
         if coordinates.is_empty() {
             return Err(AnalogError::EmptyPosition);
@@ -689,23 +693,35 @@ impl Position {
     }
 
     /// Creates a one-dimensional position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the input violates this function's preconditions.
     pub fn one_dimensional(value: f64) -> AnalogResult<Self> {
         Self::new(vec![value])
     }
 
     /// Creates a two-dimensional position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the input violates this function's preconditions.
     pub fn two_dimensional(x: f64, y: f64) -> AnalogResult<Self> {
         Self::new(vec![x, y])
     }
 
     /// Creates a three-dimensional position.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the input violates this function's preconditions.
     pub fn three_dimensional(x: f64, y: f64, z: f64) -> AnalogResult<Self> {
         Self::new(vec![x, y, z])
     }
 
     /// Returns the coordinate dimensionality.
     #[must_use]
-    pub fn dimension(&self) -> usize {
+    pub const fn dimension(&self) -> usize {
         self.coordinates.len()
     }
 
@@ -724,6 +740,10 @@ impl Position {
     /// Calculates squared Euclidean distance.
     ///
     /// The caller must ensure dimensional compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: spatial dimensions differ where they must be identical.
     pub fn squared_distance(&self, other: &Self) -> AnalogResult<f64> {
         if self.dimension() != other.dimension() {
             return Err(AnalogError::DimensionMismatch {
@@ -736,7 +756,7 @@ impl Position {
 
         for (left, right) in self.coordinates.iter().zip(&other.coordinates) {
             let delta = left - right;
-            distance += delta * delta;
+            distance = delta.mul_add(delta, distance);
         }
 
         finite(distance, "position.squared_distance")
@@ -772,7 +792,8 @@ impl AnalogResource {
     }
 
     /// Creates an analog resource with a spatial position.
-    pub fn with_position(id: QubitId, position: Position) -> Self {
+    #[must_use]
+    pub const fn with_position(id: QubitId, position: Position) -> Self {
         Self {
             id,
             position: Some(position),
@@ -788,7 +809,7 @@ impl AnalogResource {
 
     /// Returns the spatial position.
     #[must_use]
-    pub fn position(&self) -> Option<&Position> {
+    pub const fn position(&self) -> Option<&Position> {
         self.position.as_ref()
     }
 
@@ -800,6 +821,10 @@ impl AnalogResource {
     /// Sets an optional semantic label.
     ///
     /// The label has no execution semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn set_label<S: Into<String>>(&mut self, label: S) -> AnalogResult<()> {
         let label = label.into();
 
@@ -834,6 +859,10 @@ pub struct TimeSample {
 
 impl TimeSample {
     /// Creates a time sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `non_negative` or `validate_parameter` fails.
     pub fn new(time: f64, value: Parameter) -> AnalogResult<Self> {
         non_negative(time, "time_sample.time")?;
         validate_parameter(&value)?;
@@ -849,7 +878,7 @@ impl TimeSample {
 
     /// Returns the sample value.
     #[must_use]
-    pub fn value(&self) -> &Parameter {
+    pub const fn value(&self) -> &Parameter {
         &self.value
     }
 }
@@ -887,6 +916,10 @@ impl ControlProfile {
     /// Creates a control profile.
     ///
     /// Samples must be in non-decreasing semantic time order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a required collection is empty; A time series is not strictly ordered.
     pub fn new(samples: Vec<TimeSample>, interpolation: Interpolation) -> AnalogResult<Self> {
         if samples.is_empty() {
             return Err(AnalogError::EmptyField {
@@ -960,6 +993,10 @@ pub enum TargetSet {
 
 impl TargetSet {
     /// Creates an explicit target set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a local control has an invalid target mask; an operator contains duplicate target resources.
     pub fn explicit(targets: Vec<QubitId>) -> AnalogResult<Self> {
         if targets.is_empty() {
             return Err(AnalogError::InvalidTargetSet);
@@ -1018,6 +1055,10 @@ pub struct AnalogControl {
 
 impl AnalogControl {
     /// Creates a control field.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn new<S: Into<String>>(
         name: S,
         targets: TargetSet,
@@ -1043,6 +1084,10 @@ impl AnalogControl {
     ///
     /// Unit interpretation is explicit metadata. No hardware conversion is
     /// performed by this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn with_units<S: Into<String>>(mut self, units: S) -> AnalogResult<Self> {
         let units = units.into();
 
@@ -1065,13 +1110,13 @@ impl AnalogControl {
 
     /// Returns the target set.
     #[must_use]
-    pub fn targets(&self) -> &TargetSet {
+    pub const fn targets(&self) -> &TargetSet {
         &self.targets
     }
 
     /// Returns the time profile.
     #[must_use]
-    pub fn profile(&self) -> &ControlProfile {
+    pub const fn profile(&self) -> &ControlProfile {
         &self.profile
     }
 
@@ -1143,6 +1188,10 @@ pub enum OperatorKind {
 
 impl OperatorKind {
     /// Creates a custom operator kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn custom<N: Into<String>, S: Into<String>>(namespace: N, name: S) -> AnalogResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
@@ -1178,7 +1227,7 @@ impl OperatorKind {
 /// The coefficient can be constant or symbolic. Time-dependent behaviour can
 /// be represented using an associated control profile rather than forcing
 /// numerical evaluation during IR construction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HamiltonianTerm {
     operator: OperatorKind,
     targets: Vec<QubitId>,
@@ -1189,6 +1238,10 @@ pub struct HamiltonianTerm {
 
 impl HamiltonianTerm {
     /// Creates a Hamiltonian term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a Hamiltonian term has no target resources; an operator contains duplicate target resources; or when `validate_parameter` fails.
     pub fn new(
         operator: OperatorKind,
         targets: Vec<QubitId>,
@@ -1218,6 +1271,10 @@ impl HamiltonianTerm {
     }
 
     /// Associates this term with a named time-dependent control.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn with_control<S: Into<String>>(mut self, control: S) -> AnalogResult<Self> {
         let control = control.into();
 
@@ -1233,6 +1290,10 @@ impl HamiltonianTerm {
     }
 
     /// Adds semantic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a metadata key is empty; duplicate metadata key.
     pub fn insert_metadata<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         let key = key.into();
 
@@ -1251,7 +1312,7 @@ impl HamiltonianTerm {
 
     /// Returns the operator.
     #[must_use]
-    pub fn operator(&self) -> &OperatorKind {
+    pub const fn operator(&self) -> &OperatorKind {
         &self.operator
     }
 
@@ -1263,7 +1324,7 @@ impl HamiltonianTerm {
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
@@ -1275,7 +1336,7 @@ impl HamiltonianTerm {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 }
@@ -1288,7 +1349,7 @@ impl HamiltonianTerm {
 ///
 /// This is the analog-model representation of the Hamiltonian, not a
 /// simulator matrix and not a hardware-native instruction sequence.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnalogHamiltonian {
     terms: Vec<HamiltonianTerm>,
     time_dependent: bool,
@@ -1314,6 +1375,7 @@ impl AnalogHamiltonian {
     }
 
     /// Creates a Hamiltonian from terms.
+    #[must_use]
     pub fn from_terms(terms: Vec<HamiltonianTerm>) -> Self {
         let time_dependent = terms.iter().any(|term| term.control().is_some());
 
@@ -1331,13 +1393,13 @@ impl AnalogHamiltonian {
 
     /// Returns whether the Hamiltonian is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.terms.is_empty()
     }
 
     /// Returns the number of terms.
     #[must_use]
-    pub fn term_count(&self) -> usize {
+    pub const fn term_count(&self) -> usize {
         self.terms.len()
     }
 
@@ -1348,6 +1410,10 @@ impl AnalogHamiltonian {
     }
 
     /// Validates the Hamiltonian against the declared resource IDs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a required collection is empty; an index refers to a nonexistent analog resource; or when `validate_parameter` fails.
     pub fn validate(&self, resources: &[AnalogResource]) -> AnalogResult<()> {
         if self.terms.is_empty() {
             return Err(AnalogError::EmptyField {
@@ -1397,6 +1463,10 @@ pub struct EvolutionWindow {
 
 impl EvolutionWindow {
     /// Creates an evolution window.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an evolution window ends before it starts; A required collection is empty; or when `non_negative` fails.
     pub fn new(start: f64, end: f64, hamiltonian: AnalogHamiltonian) -> AnalogResult<Self> {
         non_negative(start, "evolution.start")?;
         non_negative(end, "evolution.end")?;
@@ -1419,6 +1489,10 @@ impl EvolutionWindow {
     }
 
     /// Creates an evolution window beginning at zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `non_negative` fails.
     pub fn from_duration(duration: f64, hamiltonian: AnalogHamiltonian) -> AnalogResult<Self> {
         non_negative(duration, "evolution.duration")?;
 
@@ -1445,7 +1519,7 @@ impl EvolutionWindow {
 
     /// Returns the Hamiltonian.
     #[must_use]
-    pub fn hamiltonian(&self) -> &AnalogHamiltonian {
+    pub const fn hamiltonian(&self) -> &AnalogHamiltonian {
         &self.hamiltonian
     }
 }
@@ -1455,7 +1529,7 @@ impl EvolutionWindow {
 // =============================================================================
 
 /// Initial-state semantics for analog evolution.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InitialState {
     /// Target-specific default initial state.
     ///
@@ -1485,6 +1559,10 @@ pub enum InitialState {
 
 impl InitialState {
     /// Creates a named initial state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn named<S: Into<String>>(name: S) -> AnalogResult<Self> {
         let name = name.into();
 
@@ -1498,6 +1576,10 @@ impl InitialState {
     }
 
     /// Creates a custom initial state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty; or when `validate_parameter` fails.
     pub fn custom<N: Into<String>, S: Into<String>>(
         namespace: N,
         name: S,
@@ -1530,6 +1612,10 @@ impl InitialState {
     }
 
     /// Validates qubits referenced by the initial state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an index refers to a nonexistent analog resource; or when `validate_parameter` fails.
     pub fn validate(&self, resources: &[AnalogResource]) -> AnalogResult<()> {
         let resource_ids: BTreeSet<QubitId> = resources.iter().map(AnalogResource::id).collect();
 
@@ -1565,7 +1651,7 @@ impl InitialState {
 // =============================================================================
 
 /// One term in an analog observable.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObservableTerm {
     operator: OperatorKind,
     targets: Vec<QubitId>,
@@ -1574,6 +1660,10 @@ pub struct ObservableTerm {
 
 impl ObservableTerm {
     /// Creates an observable term.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a Hamiltonian term has no target resources; an operator contains duplicate target resources; or when `validate_parameter` fails.
     pub fn new(
         operator: OperatorKind,
         targets: Vec<QubitId>,
@@ -1602,7 +1692,7 @@ impl ObservableTerm {
 
     /// Returns operator.
     #[must_use]
-    pub fn operator(&self) -> &OperatorKind {
+    pub const fn operator(&self) -> &OperatorKind {
         &self.operator
     }
 
@@ -1614,7 +1704,7 @@ impl ObservableTerm {
 
     /// Returns coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 }
@@ -1624,7 +1714,7 @@ impl ObservableTerm {
 // =============================================================================
 
 /// A named observable requested from an analog workload.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnalogObservable {
     name: String,
     terms: Vec<ObservableTerm>,
@@ -1632,6 +1722,10 @@ pub struct AnalogObservable {
 
 impl AnalogObservable {
     /// Creates an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty; an observable has no terms.
     pub fn new<S: Into<String>>(name: S, terms: Vec<ObservableTerm>) -> AnalogResult<Self> {
         let name = name.into();
 
@@ -1661,6 +1755,10 @@ impl AnalogObservable {
     }
 
     /// Validates referenced resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: an index refers to a nonexistent analog resource; or when `validate_parameter` fails.
     pub fn validate(&self, resources: &[AnalogResource]) -> AnalogResult<()> {
         let resource_ids: BTreeSet<QubitId> = resources.iter().map(AnalogResource::id).collect();
 
@@ -1699,6 +1797,10 @@ impl AnalogMetadata {
     }
 
     /// Inserts metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a metadata key is empty; duplicate metadata key.
     pub fn insert<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         let key = key.into();
 
@@ -1723,7 +1825,7 @@ impl AnalogMetadata {
 
     /// Returns all metadata.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, String> {
+    pub const fn entries(&self) -> &BTreeMap<String, String> {
         &self.entries
     }
 }
@@ -1766,6 +1868,10 @@ impl AnalogProgram {
     }
 
     /// Creates a named analog program.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `set_name` fails.
     pub fn named<S: Into<String>>(name: S) -> AnalogResult<Self> {
         let mut program = Self::new();
         program.set_name(name)?;
@@ -1773,6 +1879,10 @@ impl AnalogProgram {
     }
 
     /// Sets the semantic program name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a string field is empty.
     pub fn set_name<S: Into<String>>(&mut self, name: S) -> AnalogResult<()> {
         let name = name.into();
 
@@ -1794,6 +1904,10 @@ impl AnalogProgram {
     }
 
     /// Adds a logical analog resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a resource ID occurs more than once.
     pub fn add_resource(&mut self, resource: AnalogResource) -> AnalogResult<()> {
         if self
             .resources
@@ -1809,6 +1923,10 @@ impl AnalogProgram {
     }
 
     /// Adds a resource using a canonical logical qubit ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the item cannot be added, for example because it is already present.
     pub fn add_qubit(&mut self, qubit: QubitId) -> AnalogResult<()> {
         self.add_resource(AnalogResource::new(qubit))
     }
@@ -1821,7 +1939,7 @@ impl AnalogProgram {
 
     /// Returns the number of logical analog resources.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 
@@ -1837,6 +1955,10 @@ impl AnalogProgram {
     }
 
     /// Adds an evolution window.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the item cannot be added, for example because it is already present.
     pub fn add_evolution(&mut self, evolution: EvolutionWindow) -> AnalogResult<()> {
         self.evolution.push(evolution);
 
@@ -1850,6 +1972,10 @@ impl AnalogProgram {
     }
 
     /// Sets the initial-state semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate` fails.
     pub fn set_initial_state(&mut self, initial_state: InitialState) -> AnalogResult<()> {
         initial_state.validate(&self.resources)?;
         self.initial_state = initial_state;
@@ -1858,11 +1984,15 @@ impl AnalogProgram {
 
     /// Returns the initial state.
     #[must_use]
-    pub fn initial_state(&self) -> &InitialState {
+    pub const fn initial_state(&self) -> &InitialState {
         &self.initial_state
     }
 
     /// Adds an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: duplicate observable identifier; or when `validate` fails.
     pub fn add_observable(&mut self, observable: AnalogObservable) -> AnalogResult<()> {
         if self
             .observables
@@ -1901,6 +2031,10 @@ impl AnalogProgram {
     ///
     /// This file intentionally stores capability identifiers without importing
     /// a hardware implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a capability identifier is empty.
     pub fn require_capability<S: Into<String>>(&mut self, capability: S) -> AnalogResult<()> {
         let capability = capability.into();
 
@@ -1915,18 +2049,22 @@ impl AnalogProgram {
 
     /// Returns required capabilities in deterministic order.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<String> {
+    pub const fn capabilities(&self) -> &BTreeSet<String> {
         &self.capabilities
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_metadata<S: Into<String>>(&mut self, key: S, value: S) -> AnalogResult<()> {
         self.metadata.insert(key, value)
     }
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &AnalogMetadata {
+    pub const fn metadata(&self) -> &AnalogMetadata {
         &self.metadata
     }
 
@@ -1985,6 +2123,10 @@ impl AnalogProgram {
     ///
     /// This validates semantic consistency but does not validate a particular
     /// hardware target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] when `validate_resources`, `validate`, `validate_controls` or `validate_evolution` fails.
     pub fn validate(&self) -> AnalogResult<()> {
         self.validate_resources()?;
         self.initial_state.validate(&self.resources)?;
@@ -2104,10 +2246,7 @@ impl AnalogProgram {
             return Ok(());
         }
 
-        let first_dimension = positioned[0]
-            .position()
-            .map(Position::dimension)
-            .unwrap_or(0);
+        let first_dimension = positioned[0].position().map_or(0, Position::dimension);
 
         for resource in &positioned {
             let Some(position) = resource.position() else {
@@ -2166,13 +2305,17 @@ pub struct AnalogCapabilitySet {
 impl AnalogCapabilitySet {
     /// Creates an empty capability set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             capabilities: BTreeSet::new(),
         }
     }
 
     /// Adds a capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnalogError`] in these cases: a capability identifier is empty.
     pub fn insert<S: Into<String>>(&mut self, capability: S) -> AnalogResult<()> {
         let capability = capability.into();
 
@@ -2193,7 +2336,7 @@ impl AnalogCapabilitySet {
 
     /// Returns all capabilities.
     #[must_use]
-    pub fn as_set(&self) -> &BTreeSet<String> {
+    pub const fn as_set(&self) -> &BTreeSet<String> {
         &self.capabilities
     }
 }
@@ -2208,6 +2351,10 @@ impl Default for AnalogCapabilitySet {
 ///
 /// This function does not inspect hardware and therefore remains entirely
 /// target-independent.
+///
+/// # Errors
+///
+/// Returns an [`AnalogError`] when `validate` or `insert` fails.
 pub fn infer_capabilities(program: &AnalogProgram) -> AnalogResult<AnalogCapabilitySet> {
     program.validate()?;
 
@@ -2294,6 +2441,7 @@ impl AnalogProgram {
     ///
     /// This is an observation of the current IR, not a hardware resource
     /// estimate.
+    #[must_use]
     pub fn structural_estimate(&self) -> AnalogResourceEstimate {
         let hamiltonian_terms = self
             .evolution()
@@ -2317,6 +2465,10 @@ impl AnalogProgram {
 // =============================================================================
 
 /// Creates a single-resource Pauli-X Hamiltonian term.
+///
+/// # Errors
+///
+/// Returns an [`AnalogError`] when the input violates this function's preconditions.
 pub fn pauli_x(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliX),
@@ -2326,6 +2478,10 @@ pub fn pauli_x(qubit: QubitId, coefficient: Parameter) -> AnalogResult<Hamiltoni
 }
 
 /// Creates a single-resource Pauli-Y Hamiltonian term.
+///
+/// # Errors
+///
+/// Returns an [`AnalogError`] when the input violates this function's preconditions.
 pub fn pauli_y(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliY),
@@ -2335,6 +2491,10 @@ pub fn pauli_y(qubit: QubitId, coefficient: Parameter) -> AnalogResult<Hamiltoni
 }
 
 /// Creates a single-resource Pauli-Z Hamiltonian term.
+///
+/// # Errors
+///
+/// Returns an [`AnalogError`] when the input violates this function's preconditions.
 pub fn pauli_z(qubit: QubitId, coefficient: Parameter) -> AnalogResult<HamiltonianTerm> {
     HamiltonianTerm::new(
         OperatorKind::Standard(StandardOperator::PauliZ),
@@ -2344,6 +2504,10 @@ pub fn pauli_z(qubit: QubitId, coefficient: Parameter) -> AnalogResult<Hamiltoni
 }
 
 /// Creates a two-resource Pauli-Z interaction term.
+///
+/// # Errors
+///
+/// Returns an [`AnalogError`] in these cases: a pair interaction references the same resource twice.
 pub fn pauli_zz(
     first: QubitId,
     second: QubitId,
@@ -2367,6 +2531,10 @@ pub fn pauli_zz(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

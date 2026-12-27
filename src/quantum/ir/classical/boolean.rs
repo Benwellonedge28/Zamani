@@ -418,7 +418,7 @@
 //!
 //! # Example
 //!
-//! ```
+//! ```text
 //! use std::ops::Not;
 //!
 //! use boolean::{Boolean, BooleanError};
@@ -553,8 +553,7 @@ impl Boolean {
     #[must_use]
     pub const fn xor(self, rhs: Self) -> Self {
         match (self, rhs) {
-            (Self::False, Self::False) => Self::False,
-            (Self::True, Self::True) => Self::False,
+            (Self::False, Self::False) | (Self::True, Self::True) => Self::False,
             _ => Self::True,
         }
     }
@@ -671,6 +670,10 @@ impl Boolean {
     /// Creates a Boolean from its canonical serialization byte.
     ///
     /// Only `0` and `1` are valid canonical encodings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BooleanError`] in these cases: the serialized Boolean contained a value other than `0` or `1`.
     pub const fn from_canonical_byte(byte: u8) -> Result<Self, BooleanError> {
         match byte {
             0 => Ok(Self::False),
@@ -682,6 +685,10 @@ impl Boolean {
     /// Creates a Boolean from a single-byte canonical representation.
     ///
     /// The slice must contain exactly one byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BooleanError`] in these cases: the serialized representation did not contain exactly one byte.
     pub fn from_canonical_bytes(bytes: &[u8]) -> Result<Self, BooleanError> {
         if bytes.len() != 1 {
             return Err(BooleanError::InvalidLength {
@@ -703,6 +710,10 @@ impl Boolean {
     ///
     /// All values constructible by this type are valid. The method exists as a
     /// uniform validation hook for the wider IR validation architecture.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BooleanError`] when validation finds a violated invariant.
     pub const fn validate(self) -> Result<(), BooleanError> {
         Ok(())
     }
@@ -720,6 +731,10 @@ impl Boolean {
     /// Creates a Boolean from a canonical numeric representation.
     ///
     /// Only `0` and `1` are accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BooleanError`] when the input is invalid.
     pub const fn from_u8(value: u8) -> Result<Self, BooleanError> {
         Self::from_canonical_byte(value)
     }

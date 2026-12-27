@@ -136,7 +136,7 @@
 //!
 //! This file therefore imports:
 //!
-//! ```rust
+//! ```text
 //! use super::super::qubit::QubitId;
 //! ```
 //!
@@ -360,9 +360,10 @@ pub type ModuleResult<T> = Result<T, ModuleError>;
 /// A new quantum architecture must not require changing this enum. Unknown or
 /// specialized architectures should use `Extension` or a future dialect
 /// without changing the module container contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ModuleKind {
     /// General-purpose quantum module.
+    #[default]
     Quantum,
 
     /// Gate/circuit-oriented module.
@@ -393,12 +394,6 @@ pub enum ModuleKind {
     Extension,
 }
 
-impl Default for ModuleKind {
-    fn default() -> Self {
-        Self::Quantum
-    }
-}
-
 impl fmt::Display for ModuleKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
@@ -423,9 +418,10 @@ impl fmt::Display for ModuleKind {
 // =============================================================================
 
 /// Visibility of a module inside the surrounding program/module graph.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ModuleVisibility {
     /// Only the owning program/module graph may use the module.
+    #[default]
     Private,
 
     /// The module can be referenced by sibling modules in the same program.
@@ -433,12 +429,6 @@ pub enum ModuleVisibility {
 
     /// The module can be referenced outside its owning compilation unit.
     Public,
-}
-
-impl Default for ModuleVisibility {
-    fn default() -> Self {
-        Self::Private
-    }
 }
 
 impl fmt::Display for ModuleVisibility {
@@ -857,72 +847,124 @@ pub struct ModuleSymbol {
 
 impl ModuleSymbol {
     /// Creates a function symbol.
-    pub fn function<S>(name: S, function: FunctionId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn function_symbol<S>(name: S, function: FunctionId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Function).with_function(function)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Function)?;
+        symbol.function = Some(function);
+        Ok(symbol)
     }
 
     /// Creates an operation symbol.
-    pub fn operation<S>(name: S, operation: OperationId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn operation_symbol<S>(name: S, operation: OperationId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Operation).with_operation(operation)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Operation)?;
+        symbol.operation = Some(operation);
+        Ok(symbol)
     }
 
     /// Creates a region symbol.
-    pub fn region<S>(name: S, region: RegionId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn region_symbol<S>(name: S, region: RegionId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Region).with_region(region)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Region)?;
+        symbol.region = Some(region);
+        Ok(symbol)
     }
 
     /// Creates a parameter symbol.
-    pub fn parameter<S>(name: S, parameter: ParameterId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn parameter_symbol<S>(name: S, parameter: ParameterId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Parameter).with_parameter(parameter)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Parameter)?;
+        symbol.parameter = Some(parameter);
+        Ok(symbol)
     }
 
     /// Creates a logical-qubit symbol.
-    pub fn qubit<S>(name: S, qubit: QubitId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn qubit_symbol<S>(name: S, qubit: QubitId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Qubit).with_qubit(qubit)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Qubit)?;
+        symbol.qubit = Some(qubit);
+        Ok(symbol)
     }
 
     /// Creates a resource symbol.
-    pub fn resource<S>(name: S, resource: ResourceId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn resource_symbol<S>(name: S, resource: ResourceId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Resource).with_resource(resource)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Resource)?;
+        symbol.resource = Some(resource);
+        Ok(symbol)
     }
 
     /// Creates a capability symbol.
-    pub fn capability<S>(name: S, capability: CapabilityId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn capability_symbol<S>(name: S, capability: CapabilityId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Capability).with_capability(capability)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Capability)?;
+        symbol.capability = Some(capability);
+        Ok(symbol)
     }
 
     /// Creates an extension symbol.
-    pub fn extension<S>(name: S, extension: ExtensionId) -> ModuleResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
+    pub fn extension_symbol<S>(name: S, extension: ExtensionId) -> ModuleResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(name, ModuleSymbolKind::Extension).with_extension(extension)
+        let mut symbol = Self::new(name, ModuleSymbolKind::Extension)?;
+        symbol.extension = Some(extension);
+        Ok(symbol)
     }
 
     /// Creates a symbol with no bound object.
     ///
     /// This is useful for forward declarations and interface modules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
     pub fn declaration<S>(name: S, kind: ModuleSymbolKind) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -931,6 +973,10 @@ impl ModuleSymbol {
     }
 
     /// Creates an external symbol declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the input violates this function's preconditions.
     pub fn external<S>(name: S) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -943,6 +989,10 @@ impl ModuleSymbol {
     }
 
     /// Creates a symbol.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a symbol name is empty; or when `validate_name` fails.
     pub fn new<S>(name: S, kind: ModuleSymbolKind) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1153,11 +1203,15 @@ impl ModuleDependency {
 
     /// Returns whether the dependency is optional.
     #[must_use]
-    pub const fn optional(&self) -> bool {
+    pub const fn is_optional(&self) -> bool {
         self.optional
     }
 
     /// Sets an alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an import alias/name is empty; or when `validate_name` fails.
     pub fn with_alias<S>(mut self, alias: S) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1194,6 +1248,10 @@ pub struct ModuleImport {
 
 impl ModuleImport {
     /// Creates an import declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an import alias/name is empty; or when `validate_name` fails.
     pub fn new<S>(source: ModuleId, name: S, required_version: IrVersion) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1235,6 +1293,10 @@ impl ModuleImport {
     }
 
     /// Sets an import alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an import alias/name is empty; or when `validate_name` fails.
     pub fn with_alias<S>(mut self, alias: S) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1263,6 +1325,10 @@ pub struct ModuleExport {
 
 impl ModuleExport {
     /// Creates a public export.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an export name is empty; A symbol name is empty; or when `validate_name` fails.
     pub fn new<S1, S2>(name: S1, symbol: S2) -> ModuleResult<Self>
     where
         S1: Into<String>,
@@ -1318,6 +1384,10 @@ impl ModuleExport {
 ///
 /// Hardware capability matching occurs downstream.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ModuleRequirements {
     capabilities: BTreeSet<CapabilityId>,
     resources: BTreeSet<ResourceId>,
@@ -1339,19 +1409,19 @@ impl ModuleRequirements {
 
     /// Returns required capabilities.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<CapabilityId> {
+    pub const fn capabilities(&self) -> &BTreeSet<CapabilityId> {
         &self.capabilities
     }
 
     /// Returns required resources.
     #[must_use]
-    pub fn resources(&self) -> &BTreeSet<ResourceId> {
+    pub const fn resources(&self) -> &BTreeSet<ResourceId> {
         &self.resources
     }
 
     /// Returns referenced logical qubits.
     #[must_use]
-    pub fn logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.logical_qubits
     }
 
@@ -1407,32 +1477,32 @@ impl ModuleRequirements {
     }
 
     /// Requires pulse control.
-    pub fn require_pulse_control(&mut self) {
+    pub const fn require_pulse_control(&mut self) {
         self.pulse_control = true;
     }
 
     /// Requires dynamic control.
-    pub fn require_dynamic_control(&mut self) {
+    pub const fn require_dynamic_control(&mut self) {
         self.dynamic_control = true;
     }
 
     /// Requires analog execution.
-    pub fn require_analog_execution(&mut self) {
+    pub const fn require_analog_execution(&mut self) {
         self.analog_execution = true;
     }
 
     /// Requires annealing execution.
-    pub fn require_annealing_execution(&mut self) {
+    pub const fn require_annealing_execution(&mut self) {
         self.annealing_execution = true;
     }
 
     /// Requires fault-tolerant execution.
-    pub fn require_fault_tolerant_execution(&mut self) {
+    pub const fn require_fault_tolerant_execution(&mut self) {
         self.fault_tolerant_execution = true;
     }
 
     /// Requires distributed execution.
-    pub fn require_distributed_execution(&mut self) {
+    pub const fn require_distributed_execution(&mut self) {
         self.distributed_execution = true;
     }
 }
@@ -1481,6 +1551,10 @@ pub struct QuantumModule {
 
 impl QuantumModule {
     /// Creates a general-purpose quantum module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the arguments are invalid.
     pub fn new<S>(id: ModuleId, name: S) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1496,6 +1570,10 @@ impl QuantumModule {
     }
 
     /// Creates a module with an explicit namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when the value is rejected.
     pub fn with_namespace<S>(id: ModuleId, name: S, namespace: NamespaceId) -> ModuleResult<Self>
     where
         S: Into<String>,
@@ -1511,6 +1589,10 @@ impl QuantumModule {
     }
 
     /// Creates a module with complete structural options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the module name is empty; A namespace is already registered; or when `validate_name` fails.
     pub fn with_options<S>(
         id: ModuleId,
         name: S,
@@ -1606,7 +1688,7 @@ impl QuantumModule {
 
     /// Returns all module symbols in deterministic order.
     #[must_use]
-    pub fn symbols(&self) -> &BTreeMap<String, ModuleSymbol> {
+    pub const fn symbols(&self) -> &BTreeMap<String, ModuleSymbol> {
         &self.symbols
     }
 
@@ -1618,43 +1700,43 @@ impl QuantumModule {
 
     /// Returns all imports.
     #[must_use]
-    pub fn imports(&self) -> &BTreeMap<String, ModuleImport> {
+    pub const fn imports(&self) -> &BTreeMap<String, ModuleImport> {
         &self.imports
     }
 
     /// Returns all exports.
     #[must_use]
-    pub fn exports(&self) -> &BTreeMap<String, ModuleExport> {
+    pub const fn exports(&self) -> &BTreeMap<String, ModuleExport> {
         &self.exports
     }
 
     /// Returns all dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeMap<ModuleId, ModuleDependency> {
+    pub const fn dependencies(&self) -> &BTreeMap<ModuleId, ModuleDependency> {
         &self.dependencies
     }
 
     /// Returns operation references.
     #[must_use]
-    pub fn operations(&self) -> &BTreeSet<OperationId> {
+    pub const fn operations(&self) -> &BTreeSet<OperationId> {
         &self.operations
     }
 
     /// Returns region references.
     #[must_use]
-    pub fn regions(&self) -> &BTreeSet<RegionId> {
+    pub const fn regions(&self) -> &BTreeSet<RegionId> {
         &self.regions
     }
 
     /// Returns function references.
     #[must_use]
-    pub fn functions(&self) -> &BTreeSet<FunctionId> {
+    pub const fn functions(&self) -> &BTreeSet<FunctionId> {
         &self.functions
     }
 
     /// Returns parameter references.
     #[must_use]
-    pub fn parameters(&self) -> &BTreeSet<ParameterId> {
+    pub const fn parameters(&self) -> &BTreeSet<ParameterId> {
         &self.parameters
     }
 
@@ -1662,43 +1744,47 @@ impl QuantumModule {
     ///
     /// These use the canonical `quantum::ir::qubit::QubitId`.
     #[must_use]
-    pub fn qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn qubits(&self) -> &BTreeSet<QubitId> {
         &self.qubits
     }
 
     /// Returns resource references.
     #[must_use]
-    pub fn resources(&self) -> &BTreeSet<ResourceId> {
+    pub const fn resources(&self) -> &BTreeSet<ResourceId> {
         &self.resources
     }
 
     /// Returns capability requirements.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<CapabilityId> {
+    pub const fn capabilities(&self) -> &BTreeSet<CapabilityId> {
         &self.capabilities
     }
 
     /// Returns extension references.
     #[must_use]
-    pub fn extensions(&self) -> &BTreeSet<ExtensionId> {
+    pub const fn extensions(&self) -> &BTreeSet<ExtensionId> {
         &self.extensions
     }
 
     /// Returns module requirements.
     #[must_use]
-    pub fn requirements(&self) -> &ModuleRequirements {
+    pub const fn requirements(&self) -> &ModuleRequirements {
         &self.requirements
     }
 
     /// Returns module metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Sets the parent module.
     ///
     /// A module cannot be its own parent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module has an invalid structural state.
     pub fn set_parent(&mut self, parent: Option<ModuleId>) -> ModuleResult<()> {
         if parent == Some(self.id) {
             return Err(ModuleError::InvalidModule {
@@ -1712,19 +1798,23 @@ impl QuantumModule {
     }
 
     /// Changes module kind.
-    pub fn set_kind(&mut self, kind: ModuleKind) {
+    pub const fn set_kind(&mut self, kind: ModuleKind) {
         self.kind = kind;
     }
 
     /// Changes module visibility.
-    pub fn set_visibility(&mut self, visibility: ModuleVisibility) {
+    pub const fn set_visibility(&mut self, visibility: ModuleVisibility) {
         self.visibility = visibility;
     }
 
     /// Changes the module IR version.
     ///
     /// Future versions are not silently accepted.
-    pub fn set_version(&mut self, version: IrVersion) -> ModuleResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module version is incompatible with the requested contract.
+    pub const fn set_version(&mut self, version: IrVersion) -> ModuleResult<()> {
         if !version.is_supported_by_current() {
             return Err(ModuleError::UnsupportedVersion { version });
         }
@@ -1737,6 +1827,10 @@ impl QuantumModule {
     /// Sets the entry region.
     ///
     /// The region must already be registered with the module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an entry region does not belong to the module.
     pub fn set_entry_region(&mut self, region: RegionId) -> ModuleResult<()> {
         if !self.regions.contains(&region) {
             return Err(ModuleError::UnknownEntryRegion { region });
@@ -1748,7 +1842,7 @@ impl QuantumModule {
     }
 
     /// Clears the entry region.
-    pub fn clear_entry_region(&mut self) {
+    pub const fn clear_entry_region(&mut self) {
         self.entry_region = None;
     }
 
@@ -1757,6 +1851,10 @@ impl QuantumModule {
     // =========================================================================
 
     /// Inserts a module-local symbol.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a symbol already exists; or when `validate_symbol_reference` fails.
     pub fn add_symbol(&mut self, symbol: ModuleSymbol) -> ModuleResult<()> {
         let name = symbol.name().to_owned();
 
@@ -1772,6 +1870,10 @@ impl QuantumModule {
     }
 
     /// Inserts multiple symbols atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a symbol already exists; or when `validate_symbol_reference` fails.
     pub fn add_symbols(&mut self, symbols: &[ModuleSymbol]) -> ModuleResult<()> {
         let mut pending = BTreeMap::new();
 
@@ -1795,6 +1897,10 @@ impl QuantumModule {
     /// Removes a symbol.
     ///
     /// The symbol cannot be removed while an export still refers to it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module has an invalid structural state; A symbol is not present.
     pub fn remove_symbol(&mut self, name: &str) -> ModuleResult<ModuleSymbol> {
         if self.exports.values().any(|export| export.symbol() == name) {
             return Err(ModuleError::InvalidModule {
@@ -1814,12 +1920,16 @@ impl QuantumModule {
     // =========================================================================
 
     /// Adds an import declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an import is self-referential; an import already exists.
     pub fn add_import(&mut self, import: ModuleImport) -> ModuleResult<()> {
         if import.source() == self.id {
             return Err(ModuleError::SelfImport { module: self.id });
         }
 
-        let key = import.alias().unwrap_or(import.name()).to_owned();
+        let key = import.alias().unwrap_or_else(|| import.name()).to_owned();
 
         if self.imports.contains_key(&key) {
             return Err(ModuleError::DuplicateImport { name: key });
@@ -1831,6 +1941,10 @@ impl QuantumModule {
     }
 
     /// Adds multiple imports atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an import is self-referential; an import already exists.
     pub fn add_imports(&mut self, imports: &[ModuleImport]) -> ModuleResult<()> {
         let mut pending = BTreeMap::new();
 
@@ -1839,7 +1953,7 @@ impl QuantumModule {
                 return Err(ModuleError::SelfImport { module: self.id });
             }
 
-            let key = import.alias().unwrap_or(import.name()).to_owned();
+            let key = import.alias().unwrap_or_else(|| import.name()).to_owned();
 
             if self.imports.contains_key(&key) || pending.contains_key(&key) {
                 return Err(ModuleError::DuplicateImport { name: key });
@@ -1865,6 +1979,10 @@ impl QuantumModule {
     /// Adds an export declaration.
     ///
     /// The exported symbol must already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an export references a symbol that is not registered; an export already exists.
     pub fn add_export(&mut self, export: ModuleExport) -> ModuleResult<()> {
         if !self.symbols.contains_key(export.symbol()) {
             return Err(ModuleError::UnknownExportSymbol {
@@ -1884,6 +2002,10 @@ impl QuantumModule {
     }
 
     /// Adds multiple exports atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an export references a symbol that is not registered; an export already exists.
     pub fn add_exports(&mut self, exports: &[ModuleExport]) -> ModuleResult<()> {
         let mut pending = BTreeMap::new();
 
@@ -1918,6 +2040,10 @@ impl QuantumModule {
     // =========================================================================
 
     /// Adds a module dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module depends on itself; A dependency appears more than once; A dependency version is newer than this module can explicitly accept.
     pub fn add_dependency(&mut self, dependency: ModuleDependency) -> ModuleResult<()> {
         if dependency.module() == self.id {
             return Err(ModuleError::SelfDependency { module: self.id });
@@ -1942,6 +2068,10 @@ impl QuantumModule {
     }
 
     /// Adds multiple dependencies atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module depends on itself; A dependency appears more than once; A dependency version is newer than this module can explicitly accept.
     pub fn add_dependencies(&mut self, dependencies: &[ModuleDependency]) -> ModuleResult<()> {
         let mut pending = BTreeMap::new();
 
@@ -1983,6 +2113,10 @@ impl QuantumModule {
     // =========================================================================
 
     /// Registers an operation reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an operation reference was duplicated.
     pub fn add_operation(&mut self, operation: OperationId) -> ModuleResult<()> {
         insert_unique(
             &mut self.operations,
@@ -1994,6 +2128,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple operation references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an operation reference was duplicated.
     pub fn add_operations(&mut self, operations: &[OperationId]) -> ModuleResult<()> {
         add_unique_many(&mut self.operations, operations, |operation| {
             ModuleError::DuplicateOperation {
@@ -2008,6 +2146,10 @@ impl QuantumModule {
     }
 
     /// Registers a region reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a region reference was duplicated.
     pub fn add_region(&mut self, region: RegionId) -> ModuleResult<()> {
         if !self.regions.insert(region) {
             return Err(ModuleError::DuplicateRegion { region });
@@ -2017,6 +2159,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple region references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a region reference was duplicated.
     pub fn add_regions(&mut self, regions: &[RegionId]) -> ModuleResult<()> {
         add_unique_many(&mut self.regions, regions, |region| {
             ModuleError::DuplicateRegion { region: *region }
@@ -2027,6 +2173,10 @@ impl QuantumModule {
     ///
     /// The entry region cannot be removed until the entry designation is
     /// cleared or changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module has an invalid structural state.
     pub fn remove_region(&mut self, region: RegionId) -> ModuleResult<bool> {
         if self.entry_region == Some(region) {
             return Err(ModuleError::InvalidModule {
@@ -2038,6 +2188,10 @@ impl QuantumModule {
     }
 
     /// Registers a function reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a function reference was duplicated.
     pub fn add_function(&mut self, function: FunctionId) -> ModuleResult<()> {
         if !self.functions.insert(function) {
             return Err(ModuleError::DuplicateFunction { function });
@@ -2047,6 +2201,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple function references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a function reference was duplicated.
     pub fn add_functions(&mut self, functions: &[FunctionId]) -> ModuleResult<()> {
         add_unique_many(&mut self.functions, functions, |function| {
             ModuleError::DuplicateFunction {
@@ -2061,6 +2219,10 @@ impl QuantumModule {
     }
 
     /// Registers a symbolic parameter reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a parameter reference was duplicated.
     pub fn add_parameter(&mut self, parameter: ParameterId) -> ModuleResult<()> {
         if !self.parameters.insert(parameter) {
             return Err(ModuleError::DuplicateParameter { parameter });
@@ -2070,6 +2232,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple parameter references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a parameter reference was duplicated.
     pub fn add_parameters(&mut self, parameters: &[ParameterId]) -> ModuleResult<()> {
         add_unique_many(&mut self.parameters, parameters, |parameter| {
             ModuleError::DuplicateParameter {
@@ -2086,6 +2252,10 @@ impl QuantumModule {
     /// Registers a canonical logical-qubit reference.
     ///
     /// This method intentionally accepts `quantum::ir::qubit::QubitId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a logical qubit reference was duplicated.
     pub fn add_qubit(&mut self, qubit: QubitId) -> ModuleResult<()> {
         if !self.qubits.insert(qubit) {
             return Err(ModuleError::DuplicateQubit { qubit });
@@ -2097,6 +2267,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple logical-qubit references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a logical qubit reference was duplicated.
     pub fn add_qubits(&mut self, qubits: &[QubitId]) -> ModuleResult<()> {
         let mut pending = BTreeSet::new();
 
@@ -2113,6 +2287,10 @@ impl QuantumModule {
     }
 
     /// Removes a logical-qubit reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module has an invalid structural state.
     pub fn remove_qubit(&mut self, qubit: QubitId) -> ModuleResult<bool> {
         if self
             .symbols
@@ -2128,6 +2306,10 @@ impl QuantumModule {
     }
 
     /// Registers a resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a resource reference was duplicated.
     pub fn add_resource(&mut self, resource: ResourceId) -> ModuleResult<()> {
         if !self.resources.insert(resource) {
             return Err(ModuleError::DuplicateResource { resource });
@@ -2139,6 +2321,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple resource references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a resource reference was duplicated; or when `add_unique_many` fails.
     pub fn add_resources(&mut self, resources: &[ResourceId]) -> ModuleResult<()> {
         add_unique_many(&mut self.resources, resources, |resource| {
             ModuleError::DuplicateResource {
@@ -2154,6 +2340,10 @@ impl QuantumModule {
     }
 
     /// Removes a resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a module has an invalid structural state.
     pub fn remove_resource(&mut self, resource: ResourceId) -> ModuleResult<bool> {
         if self
             .symbols
@@ -2169,6 +2359,10 @@ impl QuantumModule {
     }
 
     /// Registers a capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a capability requirement was duplicated.
     pub fn require_capability(&mut self, capability: CapabilityId) -> ModuleResult<()> {
         if !self.capabilities.insert(capability) {
             return Err(ModuleError::DuplicateCapability { capability });
@@ -2180,6 +2374,10 @@ impl QuantumModule {
     }
 
     /// Requires multiple capabilities atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: a capability requirement was duplicated; or when `add_unique_many` fails.
     pub fn require_capabilities(&mut self, capabilities: &[CapabilityId]) -> ModuleResult<()> {
         add_unique_many(&mut self.capabilities, capabilities, |capability| {
             ModuleError::DuplicateCapability {
@@ -2206,6 +2404,10 @@ impl QuantumModule {
     }
 
     /// Registers an extension reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an extension reference was duplicated.
     pub fn add_extension(&mut self, extension: ExtensionId) -> ModuleResult<()> {
         if !self.extensions.insert(extension) {
             return Err(ModuleError::DuplicateExtension { extension });
@@ -2215,6 +2417,10 @@ impl QuantumModule {
     }
 
     /// Registers multiple extension references atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an extension reference was duplicated.
     pub fn add_extensions(&mut self, extensions: &[ExtensionId]) -> ModuleResult<()> {
         add_unique_many(&mut self.extensions, extensions, |extension| {
             ModuleError::DuplicateExtension {
@@ -2233,32 +2439,32 @@ impl QuantumModule {
     // =========================================================================
 
     /// Marks the module as requiring pulse-level control.
-    pub fn require_pulse_control(&mut self) {
+    pub const fn require_pulse_control(&mut self) {
         self.requirements.require_pulse_control();
     }
 
     /// Marks the module as requiring dynamic control.
-    pub fn require_dynamic_control(&mut self) {
+    pub const fn require_dynamic_control(&mut self) {
         self.requirements.require_dynamic_control();
     }
 
     /// Marks the module as requiring analog execution.
-    pub fn require_analog_execution(&mut self) {
+    pub const fn require_analog_execution(&mut self) {
         self.requirements.require_analog_execution();
     }
 
     /// Marks the module as requiring annealing semantics.
-    pub fn require_annealing_execution(&mut self) {
+    pub const fn require_annealing_execution(&mut self) {
         self.requirements.require_annealing_execution();
     }
 
     /// Marks the module as requiring fault-tolerant execution.
-    pub fn require_fault_tolerant_execution(&mut self) {
+    pub const fn require_fault_tolerant_execution(&mut self) {
         self.requirements.require_fault_tolerant_execution();
     }
 
     /// Marks the module as requiring distributed execution.
-    pub fn require_distributed_execution(&mut self) {
+    pub const fn require_distributed_execution(&mut self) {
         self.requirements.require_distributed_execution();
     }
 
@@ -2270,6 +2476,10 @@ impl QuantumModule {
     ///
     /// Metadata is semantic/compiler metadata only. Hardware credentials,
     /// calibration blobs and execution secrets must never be stored here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: metadata key is empty; metadata value is invalid; or when `validate_name` fails.
     pub fn insert_metadata<K, V>(&mut self, key: K, value: V) -> ModuleResult<Option<String>>
     where
         K: Into<String>,
@@ -2304,6 +2514,14 @@ impl QuantumModule {
     /// Performs complete module-local structural validation.
     ///
     /// This deliberately does not perform target/hardware validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the module name is empty; A module has an invalid structural state; A module version is incompatible with the requested contract; A module depends on itself; A dependency version is newer than this module can explicitly accept; or when `validate_name` or `validate_symbol_reference` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> ModuleResult<()> {
         validate_name(&self.name, ModuleError::EmptyName)?;
 
@@ -2343,7 +2561,7 @@ impl QuantumModule {
                 return Err(ModuleError::SelfImport { module: self.id });
             }
 
-            let key = import.alias().unwrap_or(import.name());
+            let key = import.alias().unwrap_or_else(|| import.name());
 
             if key.is_empty() {
                 return Err(ModuleError::InvalidImport);
@@ -2650,6 +2868,10 @@ fn validate_name(name: &str, error: ModuleError) -> ModuleResult<()> {
 /// Inserts a unique value into a set.
 ///
 /// This helper keeps mutation behavior explicit and deterministic.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn insert_unique<T>(set: &mut BTreeSet<T>, value: T, error: ModuleError)
 where
     T: Ord,
@@ -2893,7 +3115,7 @@ mod tests {
         let mut module =
             QuantumModule::new(ModuleId::new(16), "symbols").expect("module must be constructible");
 
-        let symbol = ModuleSymbol::function("main", FunctionId::new(42))
+        let symbol = ModuleSymbol::function_symbol("main", FunctionId::new(42))
             .expect("symbol must be constructible");
 
         assert!(matches!(
@@ -2913,7 +3135,7 @@ mod tests {
 
         module
             .add_symbol(
-                ModuleSymbol::function("main", FunctionId::new(42))
+                ModuleSymbol::function_symbol("main", FunctionId::new(42))
                     .expect("symbol must be constructible"),
             )
             .expect("symbol must succeed");
@@ -2932,7 +3154,7 @@ mod tests {
 
         module
             .add_symbol(
-                ModuleSymbol::function("main", FunctionId::new(7))
+                ModuleSymbol::function_symbol("main", FunctionId::new(7))
                     .expect("symbol must be constructible"),
             )
             .expect("symbol must succeed");
@@ -3061,6 +3283,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn no_unsafe_contract_is_enforced_by_module_attribute() {
         // The test intentionally contains no unsafe operation.
         //

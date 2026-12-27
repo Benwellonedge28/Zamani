@@ -549,7 +549,7 @@ pub use super::super::identity::OperationId;
 // This re-export is intentionally explicit so program-level consumers do not
 // fall back to the historical `qubits` spelling.
 
-pub use super::qubit::QubitId;
+pub use crate::quantum::ir::qubit::QubitId;
 
 // -----------------------------------------------------------------------------
 // Compile-time API assertions

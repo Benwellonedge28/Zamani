@@ -663,13 +663,11 @@ pub mod extension;
 ///
 /// This module reuses the canonical [`crate::quantum::ir::gate::GateKind`]
 /// representation and does not define a second gate universe.
-#[cfg(feature = "full")]
 pub mod standard;
 
 /// Hardware-independent pulse-level dialect.
 ///
 /// Pulse semantics remain distinct from physical DAC/backend implementation.
-#[cfg(feature = "full")]
 pub mod pulse;
 
 /// Logical and fault-tolerant quantum dialect.
@@ -682,7 +680,6 @@ pub mod fault_tolerant;
 ///
 /// Vendor dialects describe vendor-defined semantics but do not execute vendor
 /// SDK calls.
-#[cfg(feature = "full")]
 pub mod vendor;
 
 // =============================================================================

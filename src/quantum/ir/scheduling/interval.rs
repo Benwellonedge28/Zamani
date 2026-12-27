@@ -860,7 +860,10 @@ impl IntervalIndex {
     /// Returns the latest exclusive end time.
     #[must_use]
     pub fn latest_end(&self) -> Option<TimePoint> {
-        self.by_operation.values().map(ScheduledInterval::end).max()
+        self.by_operation
+            .values()
+            .map(|interval| interval.end())
+            .max()
     }
 
     /// Returns the semantic span of all indexed intervals.

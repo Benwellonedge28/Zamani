@@ -436,7 +436,7 @@ impl VendorVersion {
 
     /// Returns whether this is exactly the same version.
     #[must_use]
-    pub const fn is_exactly(self, other: Self) -> bool {
+    pub fn is_exactly(self, other: Self) -> bool {
         self == other
     }
 
@@ -481,6 +481,10 @@ pub struct VendorId(String);
 
 impl VendorId {
     /// Creates a validated vendor identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -531,6 +535,10 @@ pub struct VendorNamespace(String);
 
 impl VendorNamespace {
     /// Creates a vendor namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_namespace` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -543,6 +551,10 @@ impl VendorNamespace {
     }
 
     /// Creates a canonical namespace from a vendor identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the input is invalid.
     pub fn from_vendor(vendor: &VendorId) -> Result<Self, VendorError> {
         Self::new(format!("{VENDOR_NAMESPACE_PREFIX}.{}", vendor.as_str()))
     }
@@ -576,6 +588,10 @@ pub struct VendorOperationName(String);
 
 impl VendorOperationName {
     /// Creates an operation name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -610,6 +626,10 @@ pub struct VendorAttributeName(String);
 
 impl VendorAttributeName {
     /// Creates an attribute name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -644,6 +664,10 @@ pub struct VendorResourceName(String);
 
 impl VendorResourceName {
     /// Creates a resource name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -678,6 +702,10 @@ pub struct VendorDeclarationName(String);
 
 impl VendorDeclarationName {
     /// Creates a declaration name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -716,6 +744,10 @@ pub struct VendorDialectId {
 
 impl VendorDialectId {
     /// Creates a vendor dialect identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `from_vendor` fails.
     pub fn new(vendor: VendorId, version: VendorVersion) -> Result<Self, VendorError> {
         let namespace = VendorNamespace::from_vendor(&vendor)?;
 
@@ -728,13 +760,13 @@ impl VendorDialectId {
 
     /// Returns the vendor.
     #[must_use]
-    pub fn vendor(&self) -> &VendorId {
+    pub const fn vendor(&self) -> &VendorId {
         &self.vendor
     }
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &VendorNamespace {
+    pub const fn namespace(&self) -> &VendorNamespace {
         &self.namespace
     }
 
@@ -899,7 +931,7 @@ impl Hash for VendorValue {
 impl VendorValue {
     /// Creates a deterministic vendor map.
     #[must_use]
-    pub fn map() -> BTreeMap<String, Self> {
+    pub const fn map() -> BTreeMap<String, Self> {
         BTreeMap::new()
     }
 
@@ -932,6 +964,10 @@ pub struct VendorAttribute {
 
 impl VendorAttribute {
     /// Creates an attribute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new<S>(name: S, value: VendorValue) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -944,13 +980,13 @@ impl VendorAttribute {
 
     /// Returns the attribute name.
     #[must_use]
-    pub fn name(&self) -> &VendorAttributeName {
+    pub const fn name(&self) -> &VendorAttributeName {
         &self.name
     }
 
     /// Returns the attribute value.
     #[must_use]
-    pub fn value(&self) -> &VendorValue {
+    pub const fn value(&self) -> &VendorValue {
         &self.value
     }
 }
@@ -991,6 +1027,10 @@ pub struct VendorResult {
 
 impl VendorResult {
     /// Creates an unnamed result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the input violates this function's preconditions.
     pub fn unnamed<S>(type_name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -999,6 +1039,10 @@ impl VendorResult {
     }
 
     /// Creates a named result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the input violates this function's preconditions.
     pub fn named<N, T>(name: N, type_name: T) -> Result<Self, VendorError>
     where
         N: Into<String>,
@@ -1053,6 +1097,10 @@ pub struct VendorOperation {
 
 impl VendorOperation {
     /// Creates an operation with no operands, results, attributes or payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new<S>(name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -1069,7 +1117,7 @@ impl VendorOperation {
 
     /// Returns the operation name.
     #[must_use]
-    pub fn name(&self) -> &VendorOperationName {
+    pub const fn name(&self) -> &VendorOperationName {
         &self.name
     }
 
@@ -1087,13 +1135,13 @@ impl VendorOperation {
 
     /// Returns vendor attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub const fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
     /// Returns required vendor resources.
     #[must_use]
-    pub fn resources(&self) -> &BTreeSet<VendorResourceName> {
+    pub const fn resources(&self) -> &BTreeSet<VendorResourceName> {
         &self.resources
     }
 
@@ -1132,6 +1180,10 @@ impl VendorOperation {
     }
 
     /// Validates the operation structurally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: an invalid vendor operation was supplied; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), VendorError> {
         if self.name.as_str().is_empty() {
             return Err(VendorError::InvalidOperation {
@@ -1169,6 +1221,10 @@ pub struct VendorResource {
 
 impl VendorResource {
     /// Creates a resource declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new<S>(name: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -1182,13 +1238,13 @@ impl VendorResource {
 
     /// Returns the resource name.
     #[must_use]
-    pub fn name(&self) -> &VendorResourceName {
+    pub const fn name(&self) -> &VendorResourceName {
         &self.name
     }
 
     /// Returns resource attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub const fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1227,6 +1283,10 @@ pub struct VendorDeclaration {
 
 impl VendorDeclaration {
     /// Creates a declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` fails.
     pub fn new<N, T>(name: N, type_name: T) -> Result<Self, VendorError>
     where
         N: Into<String>,
@@ -1246,7 +1306,7 @@ impl VendorDeclaration {
 
     /// Returns the declaration name.
     #[must_use]
-    pub fn name(&self) -> &VendorDeclarationName {
+    pub const fn name(&self) -> &VendorDeclarationName {
         &self.name
     }
 
@@ -1258,7 +1318,7 @@ impl VendorDeclaration {
 
     /// Returns attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub const fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1312,6 +1372,10 @@ pub struct VendorDialect {
 
 impl VendorDialect {
     /// Creates an empty vendor dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new(vendor: VendorId, version: VendorVersion) -> Result<Self, VendorError> {
         Ok(Self {
             id: VendorDialectId::new(vendor, version)?,
@@ -1326,19 +1390,19 @@ impl VendorDialect {
 
     /// Returns the dialect identifier.
     #[must_use]
-    pub fn id(&self) -> &VendorDialectId {
+    pub const fn id(&self) -> &VendorDialectId {
         &self.id
     }
 
     /// Returns the vendor identifier.
     #[must_use]
-    pub fn vendor(&self) -> &VendorId {
+    pub const fn vendor(&self) -> &VendorId {
         self.id.vendor()
     }
 
     /// Returns the vendor namespace.
     #[must_use]
-    pub fn namespace(&self) -> &VendorNamespace {
+    pub const fn namespace(&self) -> &VendorNamespace {
         self.id.namespace()
     }
 
@@ -1364,25 +1428,25 @@ impl VendorDialect {
 
     /// Returns all operations.
     #[must_use]
-    pub fn operations(&self) -> &BTreeMap<VendorOperationName, VendorOperation> {
+    pub const fn operations(&self) -> &BTreeMap<VendorOperationName, VendorOperation> {
         &self.operations
     }
 
     /// Returns all resources.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<VendorResourceName, VendorResource> {
+    pub const fn resources(&self) -> &BTreeMap<VendorResourceName, VendorResource> {
         &self.resources
     }
 
     /// Returns all declarations.
     #[must_use]
-    pub fn declarations(&self) -> &BTreeMap<VendorDeclarationName, VendorDeclaration> {
+    pub const fn declarations(&self) -> &BTreeMap<VendorDeclarationName, VendorDeclaration> {
         &self.declarations
     }
 
     /// Returns dialect-level attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
+    pub const fn attributes(&self) -> &BTreeMap<VendorAttributeName, VendorValue> {
         &self.attributes
     }
 
@@ -1396,6 +1460,10 @@ impl VendorDialect {
     ///
     /// Duplicate operation names are rejected instead of silently replacing
     /// semantic definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: a duplicate operation was inserted; or when `validate` fails.
     pub fn add_operation(&mut self, operation: VendorOperation) -> Result<(), VendorError> {
         operation.validate()?;
 
@@ -1413,6 +1481,10 @@ impl VendorDialect {
     }
 
     /// Adds a vendor resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: a duplicate resource was inserted.
     pub fn add_resource(&mut self, resource: VendorResource) -> Result<(), VendorError> {
         let name = resource.name.clone();
 
@@ -1428,6 +1500,10 @@ impl VendorDialect {
     }
 
     /// Adds a vendor declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: a duplicate declaration was inserted.
     pub fn add_declaration(&mut self, declaration: VendorDeclaration) -> Result<(), VendorError> {
         let name = declaration.name.clone();
 
@@ -1445,6 +1521,10 @@ impl VendorDialect {
     /// Adds a dialect-level attribute.
     ///
     /// Duplicate attributes are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: a duplicate attribute was inserted.
     pub fn add_attribute(&mut self, attribute: VendorAttribute) -> Result<(), VendorError> {
         let name = attribute.name.clone();
 
@@ -1454,7 +1534,7 @@ impl VendorDialect {
             });
         }
 
-        self.attributes.insert(name, attribute.value.clone());
+        self.attributes.insert(name, attribute.value);
 
         Ok(())
     }
@@ -1465,6 +1545,10 @@ impl VendorDialect {
     }
 
     /// Validates the complete dialect structurally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), VendorError> {
         validate_identifier(self.vendor().as_str(), "vendor")?;
 
@@ -1491,12 +1575,19 @@ impl VendorDialect {
     /// Returns whether this dialect can be consumed by a consumer supporting
     /// the supplied version.
     #[must_use]
-    pub fn is_compatible_with(&self, consumer: VendorVersion) -> bool {
+    pub const fn is_compatible_with(&self, consumer: VendorVersion) -> bool {
         consumer.supports(self.version())
     }
 
     /// Validates compatibility and returns a useful error on failure.
-    pub fn require_compatible_with(&self, consumer: VendorVersion) -> Result<(), VendorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: a vendor dialect version is incompatible.
+    pub const fn require_compatible_with(
+        &self,
+        consumer: VendorVersion,
+    ) -> Result<(), VendorError> {
         if self.is_compatible_with(consumer) {
             Ok(())
         } else {
@@ -1530,13 +1621,17 @@ impl VendorDialectSet {
 
     /// Returns the dialects.
     #[must_use]
-    pub fn dialects(&self) -> &BTreeMap<VendorDialectId, VendorDialect> {
+    pub const fn dialects(&self) -> &BTreeMap<VendorDialectId, VendorDialect> {
         &self.dialects
     }
 
     /// Inserts a dialect.
     ///
     /// A duplicate dialect identity is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] in these cases: an invalid vendor dialect was supplied; or when `validate` fails.
     pub fn insert(&mut self, dialect: VendorDialect) -> Result<(), VendorError> {
         dialect.validate()?;
 
@@ -1574,6 +1669,10 @@ impl VendorDialectSet {
     }
 
     /// Validates every dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), VendorError> {
         for dialect in self.dialects.values() {
             dialect.validate()?;
@@ -1598,6 +1697,10 @@ pub struct VendorOperationRef {
 
 impl VendorOperationRef {
     /// Creates an operation reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new<S>(dialect: VendorDialectId, operation: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -1610,13 +1713,13 @@ impl VendorOperationRef {
 
     /// Returns the dialect identity.
     #[must_use]
-    pub fn dialect(&self) -> &VendorDialectId {
+    pub const fn dialect(&self) -> &VendorDialectId {
         &self.dialect
     }
 
     /// Returns the operation name.
     #[must_use]
-    pub fn operation(&self) -> &VendorOperationName {
+    pub const fn operation(&self) -> &VendorOperationName {
         &self.operation
     }
 
@@ -1640,6 +1743,10 @@ pub struct VendorResourceRef {
 
 impl VendorResourceRef {
     /// Creates a resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VendorError`] when the arguments are invalid.
     pub fn new<S>(dialect: VendorDialectId, resource: S) -> Result<Self, VendorError>
     where
         S: Into<String>,
@@ -1652,13 +1759,13 @@ impl VendorResourceRef {
 
     /// Returns the dialect.
     #[must_use]
-    pub fn dialect(&self) -> &VendorDialectId {
+    pub const fn dialect(&self) -> &VendorDialectId {
         &self.dialect
     }
 
     /// Returns the resource name.
     #[must_use]
-    pub fn resource(&self) -> &VendorResourceName {
+    pub const fn resource(&self) -> &VendorResourceName {
         &self.resource
     }
 
@@ -1680,11 +1787,8 @@ fn validate_identifier(value: &str, kind: &'static str) -> Result<(), VendorErro
 
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(value) => value,
-        None => {
-            return Err(VendorError::EmptyIdentifier { kind });
-        }
+    let Some(first) = characters.next() else {
+        return Err(VendorError::EmptyIdentifier { kind });
     };
 
     if !(first == '_' || first.is_ascii_alphabetic()) {

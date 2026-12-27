@@ -577,7 +577,6 @@
 // =============================================================================
 
 /// Classical angle semantics.
-#[cfg(feature = "full")]
 pub mod angle;
 
 /// Classical array shape, indexing and storage semantics.
@@ -598,21 +597,18 @@ pub mod boolean;
 pub mod expression;
 
 /// Declarative external-call semantics.
-#[cfg(feature = "full")]
 pub mod extern_call;
 
 /// Finite floating-point semantics.
 pub mod float;
 
 /// Integer semantics, including arbitrary-width values.
-#[cfg(feature = "full")]
 pub mod integer;
 
 /// Classical predicates and conditions.
 pub mod predicate;
 
 /// Canonical classical runtime/IR values.
-#[cfg(feature = "full")]
 pub mod value;
 
 // =============================================================================
@@ -628,7 +624,6 @@ pub mod value;
 //
 // There must never be another ClassicalBitId definition.
 
-#[cfg(feature = "full")]
 pub use bit::{ClassicalBitId, ClassicalBitMembership, ClassicalBitRef};
 
 // =============================================================================
@@ -667,7 +662,6 @@ pub use integer::{BigInt as IntegerBigInt, BigUint as IntegerBigUint};
 // Float exports
 // =============================================================================
 
-#[cfg(feature = "full")]
 pub use float::{ClassicalFloat, ClassicalFloatError};
 
 // =============================================================================
@@ -685,6 +679,7 @@ pub use float::{ClassicalFloat, ClassicalFloatError};
 // Expressions are intentionally exported from their canonical child module.
 // The exact expression vocabulary belongs to expression.rs.
 
+#[cfg(feature = "full")]
 pub use expression::ClassicalExpression;
 
 // =============================================================================

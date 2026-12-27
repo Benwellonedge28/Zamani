@@ -705,7 +705,7 @@ impl ResetTarget {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    /// Returns a [`ResetError`] when validation finds a violated invariant.
     pub const fn validate(self, logical_qubits: usize) -> ResetResult<()> {
         if self.qubit.index() >= logical_qubits {
             return Err(ResetError::TargetOutOfRange {
@@ -787,7 +787,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
     pub fn single(qubit: QubitId) -> ResetResult<Self> {
         Self::with_targets(vec![qubit])
     }
@@ -798,7 +798,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
     pub fn many(targets: Vec<QubitId>) -> ResetResult<Self> {
         Self::with_targets(targets)
     }
@@ -807,7 +807,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the value is rejected.
+    /// Returns a [`ResetError`] when the value is rejected.
     pub fn with_policy(qubit: QubitId, policy: ResetPolicy) -> ResetResult<Self> {
         Self::with_targets_and_policy(vec![qubit], policy)
     }
@@ -816,7 +816,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
     pub fn many_with_policy(targets: Vec<QubitId>, policy: ResetPolicy) -> ResetResult<Self> {
         Self::with_targets_and_policy(targets, policy)
     }
@@ -825,7 +825,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the value is rejected.
+    /// Returns a [`ResetError`] when the value is rejected.
     pub fn with_targets(targets: Vec<QubitId>) -> ResetResult<Self> {
         Self::with_targets_and_policy(targets, ResetPolicy::canonical())
     }
@@ -834,7 +834,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when `validate_target_slice` fails.
+    /// Returns a [`ResetError`] when `validate_target_slice` fails.
     pub fn with_targets_and_policy(
         targets: Vec<QubitId>,
         policy: ResetPolicy,
@@ -946,7 +946,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when `validate` fails.
+    /// Returns a [`ResetError`] when `validate` fails.
     pub fn validate_namespace(&self, logical_qubits: usize) -> ResetResult<()> {
         self.validate()?;
 
@@ -966,7 +966,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when `validate_target_slice` fails.
+    /// Returns a [`ResetError`] when `validate_target_slice` fails.
     pub fn validate(&self) -> ResetResult<()> {
         Self::validate_target_slice(&self.targets)?;
 
@@ -1009,7 +1009,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when the input is invalid.
+    /// Returns a [`ResetError`] when the input is invalid.
     #[allow(
         clippy::should_implement_trait,
         reason = "inherent constructor kept as public API; callers use it by name"
@@ -1041,7 +1041,7 @@ impl Reset {
     ///
     /// # Errors
     ///
-    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    /// Returns a [`ResetError`] when validation finds a violated invariant.
     pub fn validate_targets(targets: &[QubitId]) -> ResetResult<()> {
         Self::validate_target_slice(targets)
     }
@@ -1138,7 +1138,7 @@ impl fmt::Display for Reset {
 ///
 /// # Errors
 ///
-/// Returns a [`MemoryError`] when the input violates this function's preconditions.
+/// Returns a [`ResetError`] when the input violates this function's preconditions.
 pub fn reset(qubit: QubitId) -> ResetResult<Reset> {
     Reset::single(qubit)
 }
@@ -1150,7 +1150,7 @@ pub fn reset(qubit: QubitId) -> ResetResult<Reset> {
 ///
 /// # Errors
 ///
-/// Returns a [`MemoryError`] when the input violates this function's preconditions.
+/// Returns a [`ResetError`] when the input violates this function's preconditions.
 pub fn reset_many(targets: Vec<QubitId>) -> ResetResult<Reset> {
     Reset::many(targets)
 }
@@ -1159,7 +1159,7 @@ pub fn reset_many(targets: Vec<QubitId>) -> ResetResult<Reset> {
 ///
 /// # Errors
 ///
-/// Returns a [`MemoryError`] when validation finds a violated invariant.
+/// Returns a [`ResetError`] when validation finds a violated invariant.
 pub const fn validate_target(qubit: QubitId, logical_qubits: usize) -> ResetResult<()> {
     ResetTarget::new(qubit).validate(logical_qubits)
 }
@@ -1168,7 +1168,7 @@ pub const fn validate_target(qubit: QubitId, logical_qubits: usize) -> ResetResu
 ///
 /// # Errors
 ///
-/// Returns a [`MemoryError`] when validation finds a violated invariant.
+/// Returns a [`ResetError`] when validation finds a violated invariant.
 pub fn validate_reset(reset: &Reset, logical_qubits: usize) -> ResetResult<()> {
     reset.validate_namespace(logical_qubits)
 }

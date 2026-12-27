@@ -616,6 +616,10 @@ impl BranchTarget {
     ///
     /// Duplicate values are rejected because a destination argument list must
     /// not contain the same semantic value more than once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `validate_arguments` fails.
     pub fn try_with_arguments(block: BlockId, arguments: Vec<ValueId>) -> BranchResult<Self> {
         validate_arguments(&arguments, BranchTargetKind::True)?;
 
@@ -638,13 +642,13 @@ impl BranchTarget {
 
     /// Returns the number of values transferred to the destination.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether no values are transferred.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -652,6 +656,10 @@ impl BranchTarget {
     ///
     /// The method performs a fallible allocation attempt. If allocation fails,
     /// the target remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] in these cases: a fallible collection reservation failed.
     pub fn try_reserve_arguments(&mut self, additional: usize) -> BranchResult<()> {
         self.arguments
             .try_reserve(additional)
@@ -664,6 +672,10 @@ impl BranchTarget {
     ///
     /// The operation is atomic from the semantic perspective: duplicate values
     /// are rejected before mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] in these cases: a transferred value was duplicated within one branch destination; A fallible collection reservation failed; or when `try_reserve` fails.
     pub fn try_push_argument(&mut self, value: ValueId) -> BranchResult<()> {
         if self.arguments.contains(&value) {
             return Err(BranchError::DuplicateTransferredValue {
@@ -684,6 +696,7 @@ impl BranchTarget {
     }
 
     /// Returns an iterator over destination argument identities.
+    #[must_use]
     pub fn arguments_iter(&self) -> impl ExactSizeIterator<Item = &ValueId> {
         self.arguments.iter()
     }
@@ -692,6 +705,10 @@ impl BranchTarget {
     ///
     /// The target block's existence cannot be checked here because that
     /// requires the surrounding region/program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when validation finds a violated invariant.
     pub fn validate(&self) -> BranchResult<()> {
         validate_arguments(&self.arguments, BranchTargetKind::True)
     }
@@ -756,6 +773,10 @@ impl Branch {
     /// If source-language syntax has no explicit `else`, the frontend/lowering
     /// layer should construct the appropriate CFG destination before creating
     /// this canonical branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `validate` fails.
     pub fn try_new(
         condition: ClassicalPredicate,
         true_target: BranchTarget,
@@ -774,7 +795,7 @@ impl Branch {
 
     /// Returns the branch predicate.
     #[must_use]
-    pub fn condition(&self) -> &ClassicalPredicate {
+    pub const fn condition(&self) -> &ClassicalPredicate {
         &self.condition
     }
 
@@ -819,7 +840,7 @@ impl Branch {
     /// This is valid and is useful for CFGs where both paths perform different
     /// work before converging.
     #[must_use]
-    pub const fn converges_immediately(&self) -> bool {
+    pub fn converges_immediately(&self) -> bool {
         self.true_block() == self.false_block()
     }
 
@@ -828,6 +849,10 @@ impl Branch {
     /// Overflow is impossible for two `usize` values when using checked
     /// arithmetic; this method deliberately uses checked addition so that the
     /// invariant remains explicit even on future refactors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] in these cases: the branch structure is internally inconsistent.
     pub fn total_transferred_values(&self) -> BranchResult<usize> {
         self.true_target
             .argument_count()
@@ -857,7 +882,7 @@ impl Branch {
     /// It is useful to lowering/interpretation layers that have already
     /// evaluated the predicate.
     #[must_use]
-    pub fn target_for_bool(&self, condition_value: bool) -> &BranchTarget {
+    pub const fn target_for_bool(&self, condition_value: bool) -> &BranchTarget {
         if condition_value {
             self.true_target()
         } else {
@@ -875,6 +900,10 @@ impl Branch {
     /// Replaces the true destination.
     ///
     /// The new target is validated before state is changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `validate` fails.
     pub fn set_true_target(&mut self, target: BranchTarget) -> BranchResult<()> {
         target.validate()?;
         self.true_target = target;
@@ -884,6 +913,10 @@ impl Branch {
     /// Replaces the false destination.
     ///
     /// The new target is validated before state is changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `validate` fails.
     pub fn set_false_target(&mut self, target: BranchTarget) -> BranchResult<()> {
         target.validate()?;
         self.false_target = target;
@@ -894,6 +927,10 @@ impl Branch {
     ///
     /// Global program validation must additionally resolve destination blocks
     /// and transferred values against the containing IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `validate` or `validate_arguments` fails.
     pub fn validate(&self) -> BranchResult<()> {
         self.true_target.validate()?;
 
@@ -967,6 +1004,10 @@ impl Branch {
     ///     ...
     /// }
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when the conversion fails.
     pub fn try_unparameterized(
         condition: ClassicalPredicate,
         true_block: BlockId,
@@ -982,6 +1023,10 @@ impl Branch {
     /// Creates a branch with independently transferred true/false values.
     ///
     /// The supplied vectors are consumed by the resulting targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BranchError`] when `try_with_arguments` or `validate_arguments` fails.
     pub fn try_with_arguments(
         condition: ClassicalPredicate,
         true_block: BlockId,

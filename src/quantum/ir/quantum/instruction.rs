@@ -946,7 +946,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from picoseconds.
-    pub const fn from_picoseconds(value: u64) -> InstructionResult<Self> {
+    pub fn from_picoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000)
             .map(Self)
@@ -956,7 +956,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from nanoseconds.
-    pub const fn from_nanoseconds(value: u64) -> InstructionResult<Self> {
+    pub fn from_nanoseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000)
             .map(Self)
@@ -966,7 +966,7 @@ impl InstructionDuration {
     }
 
     /// Creates a duration from microseconds.
-    pub const fn from_microseconds(value: u64) -> InstructionResult<Self> {
+    pub fn from_microseconds(value: u64) -> InstructionResult<Self> {
         value
             .checked_mul(1_000_000_000)
             .map(Self)

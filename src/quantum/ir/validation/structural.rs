@@ -259,12 +259,12 @@
 
 use std::collections::BTreeSet;
 
-use super::errors::{IrError, IrResult};
-use super::gate::Gate;
-use super::measurement::Measurement;
-use super::operation::{Operation, OperationBody};
-use super::qubit::QubitId;
 use crate::quantum::ir::classical::bit::ClassicalBitId;
+use crate::quantum::ir::errors::{IrError, IrResult};
+use crate::quantum::ir::gate::Gate;
+use crate::quantum::ir::measurement::Measurement;
+use crate::quantum::ir::operation::{Operation, OperationBody};
+use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
 // Public circuit validator
@@ -292,7 +292,7 @@ use crate::quantum::ir::classical::bit::ClassicalBitId;
 /// - O(C) namespace checks.
 ///
 /// No storage proportional to the declared machine size is allocated.
-pub fn validate_circuit(circuit: &super::circuit::QuantumCircuit) -> IrResult<()> {
+pub fn validate_circuit(circuit: &crate::quantum::ir::circuit::QuantumCircuit) -> IrResult<()> {
     validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
     validate_unique_operation_ids(circuit.operations())?;
@@ -529,7 +529,7 @@ fn validate_operation_in_namespace(
 /// public API without duplicating gate semantics.
 pub fn validate_gate(gate: &Gate, num_qubits: usize, num_classical_bits: usize) -> IrResult<()> {
     gate.validate_complete(
-        &super::limits::QuantumIrLimits::unbounded(),
+        &crate::quantum::ir::limits::QuantumIrLimits::unbounded(),
         num_qubits,
         num_classical_bits,
     )
@@ -597,7 +597,7 @@ fn validate_reset(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
 /// This function intentionally uses the canonical:
 ///
 /// ```text
-/// super::qubit::QubitId
+/// crate::quantum::ir::qubit::QubitId
 /// ```
 pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
     if qubit.index() >= num_qubits {
@@ -685,7 +685,7 @@ pub fn validate_unique_qubits(operation_kind: &str, qubits: &[QubitId]) -> IrRes
 
 fn validate_conditional_target(
     operation: &Operation,
-    target: super::identity::OperationId,
+    target: crate::quantum::ir::identity::OperationId,
 ) -> IrResult<()> {
     if target == operation.id() {
         return Err(IrError::invalid_structure(format!(
@@ -733,7 +733,9 @@ fn validate_conditional_targets_exist(operations: &[Operation]) -> IrResult<()> 
 ///
 /// This is kept separate from [`validate_circuit`] internally so the order of
 /// checks is explicit and stable.
-fn validate_circuit_complete(circuit: &super::circuit::QuantumCircuit) -> IrResult<()> {
+fn validate_circuit_complete(
+    circuit: &crate::quantum::ir::circuit::QuantumCircuit,
+) -> IrResult<()> {
     validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
     let operations = circuit.operations();

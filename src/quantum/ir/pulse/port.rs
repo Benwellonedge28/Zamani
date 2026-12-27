@@ -126,7 +126,7 @@
 //!
 //! Ports may be associated with:
 //!
-//! ```rust
+//! ```text
 //! quantum::ir::qubit::QubitRef
 //! ```
 //!
@@ -358,6 +358,10 @@ pub struct PortNamespace(String);
 
 impl PortNamespace {
     /// Creates a validated namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: namespace was empty; or when `validate_text` fails.
     pub fn new<S: Into<String>>(value: S) -> PortResult<Self> {
         let value = value.into();
 
@@ -415,6 +419,10 @@ pub struct PortName(String);
 
 impl PortName {
     /// Creates a validated port name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: name was empty; or when `validate_text` fails.
     pub fn new<S: Into<String>>(value: S) -> PortResult<Self> {
         let value = value.into();
 
@@ -481,11 +489,16 @@ pub struct PortPath {
 
 impl PortPath {
     /// Creates a port path from a namespace and name.
-    pub fn new(namespace: PortNamespace, name: PortName) -> Self {
+    #[must_use]
+    pub const fn new(namespace: PortNamespace, name: PortName) -> Self {
         Self { namespace, name }
     }
 
     /// Creates a port path directly from strings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the input is invalid.
     pub fn from_strings<N, P>(namespace: N, name: P) -> PortResult<Self>
     where
         N: Into<String>,
@@ -499,13 +512,13 @@ impl PortPath {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &PortNamespace {
+    pub const fn namespace(&self) -> &PortNamespace {
         &self.namespace
     }
 
     /// Returns the name.
     #[must_use]
-    pub fn name(&self) -> &PortName {
+    pub const fn name(&self) -> &PortName {
         &self.name
     }
 
@@ -586,6 +599,10 @@ pub enum PortKind {
 
 impl PortKind {
     /// Creates a validated custom port kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `validate_non_empty_name` fails.
     pub fn custom<S: Into<String>>(name: S) -> PortResult<Self> {
         let name = name.into();
 
@@ -596,7 +613,7 @@ impl PortKind {
 
     /// Returns the stable semantic name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Control => "control",
             Self::Measure => "measure",
@@ -616,7 +633,7 @@ impl PortKind {
 
     /// Returns whether this is a custom port kind.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 }
@@ -632,9 +649,10 @@ impl fmt::Display for PortKind {
 // =============================================================================
 
 /// Semantic signal direction of a port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PortDirection {
     /// Program/control system sends information through the port.
+    #[default]
     Output,
 
     /// Program/control system receives information through the port.
@@ -647,9 +665,16 @@ pub enum PortDirection {
     Unspecified,
 }
 
-impl Default for PortDirection {
-    fn default() -> Self {
-        Self::Output
+impl PortDirection {
+    /// Returns the natural starting direction for a port kind: `Input` for
+    /// acquisition and readout ports, which can never be outputs, and the
+    /// general default, `Output`, for everything else.
+    #[must_use]
+    pub const fn default_for(kind: &PortKind) -> Self {
+        match kind {
+            PortKind::Acquire | PortKind::Readout => Self::Input,
+            _ => Self::Output,
+        }
     }
 }
 
@@ -671,9 +696,10 @@ impl fmt::Display for PortDirection {
 // =============================================================================
 
 /// Semantic access policy for a port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PortAccess {
     /// A single compatible operation conceptually owns the port at a time.
+    #[default]
     Exclusive,
 
     /// Compatible operations may share the port.
@@ -687,12 +713,6 @@ pub enum PortAccess {
 
     /// Access policy is supplied by the target.
     TargetDefined,
-}
-
-impl Default for PortAccess {
-    fn default() -> Self {
-        Self::Exclusive
-    }
 }
 
 impl fmt::Display for PortAccess {
@@ -714,9 +734,10 @@ impl fmt::Display for PortAccess {
 // =============================================================================
 
 /// Semantic scope of a port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PortScope {
     /// Endpoint is independent of a specific quantum target.
+    #[default]
     Global,
 
     /// Endpoint is associated with one semantic target.
@@ -730,12 +751,6 @@ pub enum PortScope {
 
     /// Endpoint has an architecture-defined scope.
     Custom,
-}
-
-impl Default for PortScope {
-    fn default() -> Self {
-        Self::Global
-    }
 }
 
 impl fmt::Display for PortScope {
@@ -773,6 +788,10 @@ impl PortMetadata {
     }
 
     /// Inserts one metadata field using the default validation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert<K, V>(&mut self, key: K, value: V) -> PortResult<Option<String>>
     where
         K: Into<String>,
@@ -788,6 +807,10 @@ impl PortMetadata {
     }
 
     /// Inserts one metadata field using explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: metadata key was empty; metadata field limit was exceeded; or when `validate_text` fails.
     pub fn insert_with_limits<K, V>(
         &mut self,
         key: K,
@@ -976,6 +999,7 @@ impl Port {
     /// - no targets;
     /// - no channel association;
     /// - empty metadata.
+    #[must_use]
     pub fn new(namespace: PortNamespace, name: PortName, kind: PortKind) -> Self {
         Self {
             path: PortPath::new(namespace, name),
@@ -990,6 +1014,10 @@ impl Port {
     }
 
     /// Creates a port directly from strings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the arguments are invalid.
     pub fn try_new<N, P>(namespace: N, name: P, kind: PortKind) -> PortResult<Self>
     where
         N: Into<String>,
@@ -1003,6 +1031,10 @@ impl Port {
     }
 
     /// Creates a port using explicit validation limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: namespace was empty; name was empty; or when `validate_text` or `validate_with_limits` fails.
     pub fn try_new_with_limits<N, P>(
         namespace: N,
         name: P,
@@ -1028,10 +1060,12 @@ impl Port {
             return Err(PortError::EmptyName);
         }
 
-        let mut port = Self {
+        let direction = PortDirection::default_for(&kind);
+
+        let port = Self {
             path: PortPath::new(PortNamespace(namespace), PortName(name)),
             kind,
-            direction: PortDirection::default(),
+            direction,
             access: PortAccess::default(),
             scope: PortScope::default(),
             targets: Vec::new(),
@@ -1045,19 +1079,19 @@ impl Port {
 
     /// Returns the stable semantic port path.
     #[must_use]
-    pub fn path(&self) -> &PortPath {
+    pub const fn path(&self) -> &PortPath {
         &self.path
     }
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &PortNamespace {
+    pub const fn namespace(&self) -> &PortNamespace {
         self.path.namespace()
     }
 
     /// Returns the port name.
     #[must_use]
-    pub fn name(&self) -> &PortName {
+    pub const fn name(&self) -> &PortName {
         self.path.name()
     }
 
@@ -1069,7 +1103,7 @@ impl Port {
 
     /// Returns the semantic port kind.
     #[must_use]
-    pub fn kind(&self) -> &PortKind {
+    pub const fn kind(&self) -> &PortKind {
         &self.kind
     }
 
@@ -1105,13 +1139,13 @@ impl Port {
 
     /// Returns the number of targets.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.targets.len()
     }
 
     /// Returns whether no explicit targets are attached.
     #[must_use]
-    pub fn is_untargeted(&self) -> bool {
+    pub const fn is_untargeted(&self) -> bool {
         self.targets.is_empty()
     }
 
@@ -1122,33 +1156,41 @@ impl Port {
     }
 
     /// Sets the port direction.
-    pub fn set_direction(&mut self, direction: PortDirection) {
+    pub const fn set_direction(&mut self, direction: PortDirection) {
         self.direction = direction;
     }
 
     /// Sets the port access mode.
-    pub fn set_access(&mut self, access: PortAccess) {
+    pub const fn set_access(&mut self, access: PortAccess) {
         self.access = access;
     }
 
     /// Sets the port scope.
-    pub fn set_scope(&mut self, scope: PortScope) {
+    pub const fn set_scope(&mut self, scope: PortScope) {
         self.scope = scope;
     }
 
     /// Associates this port with an abstract channel.
     ///
     /// This does not resolve the channel to hardware.
-    pub fn set_channel(&mut self, channel: Option<ChannelId>) {
+    pub const fn set_channel(&mut self, channel: Option<ChannelId>) {
         self.channel = channel;
     }
 
     /// Adds a semantic target using the default validation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the item cannot be added, for example because it is already present.
     pub fn add_target(&mut self, target: QubitRef) -> PortResult<()> {
         self.add_target_with_limits(target, PortValidationLimits::default())
     }
 
     /// Adds a semantic target using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: target limit was exceeded; the same target was supplied more than once.
     pub fn add_target_with_limits(
         &mut self,
         target: QubitRef,
@@ -1172,6 +1214,10 @@ impl Port {
     ///
     /// Validation occurs before mutation so a failed operation does not leave
     /// the port partially modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the item cannot be added, for example because it is already present.
     pub fn add_targets<I>(&mut self, targets: I) -> PortResult<()>
     where
         I: IntoIterator<Item = QubitRef>,
@@ -1183,6 +1229,10 @@ impl Port {
     ///
     /// The incoming collection is first materialized so the operation can be
     /// validated transactionally before modifying `self`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: target collection count overflowed `usize`; target limit was exceeded; the same target was supplied more than once.
     pub fn add_targets_with_limits<I>(
         &mut self,
         targets: I,
@@ -1231,6 +1281,10 @@ impl Port {
     }
 
     /// Adds or replaces a metadata field using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_metadata<K, V>(&mut self, key: K, value: V) -> PortResult<Option<String>>
     where
         K: Into<String>,
@@ -1240,6 +1294,10 @@ impl Port {
     }
 
     /// Adds or replaces a metadata field under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_metadata_with_limits<K, V>(
         &mut self,
         key: K,
@@ -1265,17 +1323,13 @@ impl Port {
     /// capability.
     #[must_use]
     pub const fn accepts_direction(&self, requested: PortDirection) -> bool {
-        match (self.direction, requested) {
-            (PortDirection::Bidirectional, _) | (_, PortDirection::Unspecified) => true,
-
-            (PortDirection::Output, PortDirection::Output)
-            | (PortDirection::Input, PortDirection::Input)
-            | (PortDirection::Bidirectional, PortDirection::Input)
-            | (PortDirection::Bidirectional, PortDirection::Output)
-            | (PortDirection::Bidirectional, PortDirection::Bidirectional) => true,
-
-            _ => false,
-        }
+        matches!(
+            (self.direction, requested),
+            (PortDirection::Bidirectional, _)
+                | (_, PortDirection::Unspecified)
+                | (PortDirection::Output, PortDirection::Output)
+                | (PortDirection::Input, PortDirection::Input)
+        )
     }
 
     /// Returns whether a target is associated with this port.
@@ -1301,11 +1355,19 @@ impl Port {
     }
 
     /// Performs structural and semantic validation with default limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when validation finds a violated invariant.
     pub fn validate(&self) -> PortResult<()> {
         self.validate_with_limits(PortValidationLimits::default())
     }
 
     /// Performs structural and semantic validation with explicit limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] in these cases: namespace was empty; name was empty; target limit was exceeded; the same target was supplied more than once; metadata field limit was exceeded; or when `validate_text`, `validate_scope_invariants`, `validate_direction_invariants` or `validate_access_invariants` fails.
     pub fn validate_with_limits(&self, limits: PortValidationLimits) -> PortResult<()> {
         validate_text(
             self.namespace().as_str(),
@@ -1441,6 +1503,10 @@ pub struct PortBuilder {
 
 impl PortBuilder {
     /// Creates a builder using default validation limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -1450,6 +1516,10 @@ impl PortBuilder {
     }
 
     /// Creates a builder using explicit validation limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `try_new_with_limits` fails.
     pub fn with_limits(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -1463,33 +1533,37 @@ impl PortBuilder {
 
     /// Sets direction.
     #[must_use]
-    pub fn direction(mut self, direction: PortDirection) -> Self {
+    pub const fn direction(mut self, direction: PortDirection) -> Self {
         self.port.set_direction(direction);
         self
     }
 
     /// Sets access mode.
     #[must_use]
-    pub fn access(mut self, access: PortAccess) -> Self {
+    pub const fn access(mut self, access: PortAccess) -> Self {
         self.port.set_access(access);
         self
     }
 
     /// Sets scope.
     #[must_use]
-    pub fn scope(mut self, scope: PortScope) -> Self {
+    pub const fn scope(mut self, scope: PortScope) -> Self {
         self.port.set_scope(scope);
         self
     }
 
     /// Associates an abstract channel.
     #[must_use]
-    pub fn channel(mut self, channel: ChannelId) -> Self {
+    pub const fn channel(mut self, channel: ChannelId) -> Self {
         self.port.set_channel(Some(channel));
         self
     }
 
     /// Adds one target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `add_target_with_limits` fails.
     pub fn target(mut self, target: QubitRef) -> PortResult<Self> {
         self.port.add_target_with_limits(target, self.limits)?;
 
@@ -1497,6 +1571,10 @@ impl PortBuilder {
     }
 
     /// Adds multiple targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `add_targets_with_limits` fails.
     pub fn targets<I>(mut self, targets: I) -> PortResult<Self>
     where
         I: IntoIterator<Item = QubitRef>,
@@ -1507,6 +1585,10 @@ impl PortBuilder {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `insert_metadata_with_limits` fails.
     pub fn metadata<K, V>(mut self, key: K, value: V) -> PortResult<Self>
     where
         K: Into<String>,
@@ -1519,6 +1601,10 @@ impl PortBuilder {
     }
 
     /// Finishes construction after complete validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PortError`] when `validate_with_limits` fails.
     pub fn build(self) -> PortResult<Port> {
         self.port.validate_with_limits(self.limits)?;
         Ok(self.port)
@@ -1663,7 +1749,7 @@ impl std::error::Error for PortError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_text(value: &str, maximum: usize, field: &'static str) -> PortResult<()> {
+const fn validate_text(value: &str, maximum: usize, field: &'static str) -> PortResult<()> {
     let actual = value.len();
 
     if actual > maximum {
@@ -1691,7 +1777,7 @@ fn validate_non_empty_name(value: &str, field: &'static str) -> PortResult<()> {
     Ok(())
 }
 
-fn validate_scope_invariants(scope: PortScope, target_count: usize) -> PortResult<()> {
+const fn validate_scope_invariants(scope: PortScope, target_count: usize) -> PortResult<()> {
     match scope {
         PortScope::Global => {
             // Global ports may optionally carry target information as
@@ -1777,7 +1863,10 @@ fn validate_direction_invariants(direction: PortDirection, kind: &PortKind) -> P
     }
 }
 
-fn validate_access_invariants(access: PortAccess, direction: PortDirection) -> PortResult<()> {
+const fn validate_access_invariants(
+    access: PortAccess,
+    direction: PortDirection,
+) -> PortResult<()> {
     match access {
         PortAccess::ReadOnly => match direction {
             PortDirection::Output

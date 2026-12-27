@@ -405,14 +405,12 @@
 ///
 /// Validates blocks, successors, branches, loops, guards and classical
 /// feedback relationships that are represented in the canonical IR.
-#[cfg(feature = "full")]
 pub mod control_flow;
 
 /// Structured diagnostics and validation reporting.
 ///
 /// This module owns diagnostic objects rather than making the validation
 /// engine print or log directly.
-#[cfg(feature = "full")]
 pub mod diagnostics;
 
 /// Resource and security-policy validation.

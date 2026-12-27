@@ -739,7 +739,7 @@ impl PulseValidationPolicy {
 /// It is intentionally immutable after construction from the public API.
 /// Transformations should create a new value, preserving the original pulse
 /// for provenance and reproducibility.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pulse {
     id: PulseId,
     kind: PulseKind,

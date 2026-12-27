@@ -1210,6 +1210,10 @@ impl OperandList {
     /// This constructor preserves operand order and does not silently remove
     /// duplicates.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(operands: I) -> Self
     where
         I: IntoIterator<Item = Operand>,
@@ -1221,13 +1225,13 @@ impl OperandList {
 
     /// Returns the number of operands.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operands.len()
     }
 
     /// Returns whether the list is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operands.is_empty()
     }
 
@@ -1238,6 +1242,10 @@ impl OperandList {
     }
 
     /// Returns the operand at `index` as a copied value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the requested index is outside the operand list.
     pub fn get_copy(&self, index: usize) -> OperandResult<Operand> {
         self.get(index)
             .copied()
@@ -1292,6 +1300,10 @@ impl OperandList {
     /// host vector can grow.
     ///
     /// This method is useful at hostile/untrusted input boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: an operand list exceeded the representable host collection size; or when `try_reserve` fails.
     pub fn try_push(&mut self, operand: Operand) -> OperandResult<()> {
         if self.operands.len() == self.operands.capacity() {
             // `Vec::try_reserve` is stable and avoids treating allocation
@@ -1309,6 +1321,10 @@ impl OperandList {
     /// Appends many operands after reserving their required capacity.
     ///
     /// No fixed maximum is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: an operand list exceeded the representable host collection size; or when `try_reserve` fails.
     pub fn try_extend<I>(&mut self, operands: I) -> OperandResult<()>
     where
         I: IntoIterator<Item = Operand>,
@@ -1336,6 +1352,10 @@ impl OperandList {
     ///
     /// This operation may shift later operands and should therefore be used
     /// only by transformations that intentionally change operand ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the requested index is outside the operand list; an operand list exceeded the representable host collection size; or when `try_reserve` fails.
     pub fn insert(&mut self, index: usize, operand: Operand) -> OperandResult<()> {
         if index > self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
@@ -1356,6 +1376,10 @@ impl OperandList {
     }
 
     /// Removes an operand at `index`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the requested index is outside the operand list.
     pub fn remove(&mut self, index: usize) -> OperandResult<Operand> {
         if index >= self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
@@ -1368,6 +1392,10 @@ impl OperandList {
     }
 
     /// Replaces the operand at `index`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: the requested index is outside the operand list.
     pub fn replace(&mut self, index: usize, operand: Operand) -> OperandResult<Operand> {
         if index >= self.operands.len() {
             return Err(OperandError::IndexOutOfBounds {
@@ -1477,6 +1505,10 @@ impl OperandList {
     }
 
     /// Validates that no operand occurs more than once.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: a duplicate operand was found where uniqueness was explicitly required.
     pub fn validate_unique_operands(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1492,6 +1524,10 @@ impl OperandList {
     /// Validates that logical qubits occur at most once.
     ///
     /// Non-qubit operands are ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: a duplicate logical qubit was found.
     pub fn validate_unique_logical_qubits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1509,6 +1545,10 @@ impl OperandList {
     /// Validates that physical qubits occur at most once.
     ///
     /// Non-physical-qubit operands are ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: a duplicate physical qubit was found.
     pub fn validate_unique_physical_qubits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1526,6 +1566,10 @@ impl OperandList {
     /// Validates that classical-bit operands occur at most once.
     ///
     /// Non-classical-bit operands are ignored.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: a duplicate classical bit was found.
     pub fn validate_unique_classical_bits(&self) -> OperandResult<()> {
         let mut seen = BTreeSet::new();
 
@@ -1542,6 +1586,10 @@ impl OperandList {
 
     /// Validates that no operand contains the supplied operation as a
     /// self-reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] in these cases: an operation referenced itself in a context that forbids self-reference.
     pub fn validate_no_self_reference(&self, operation: OperationId) -> OperandResult<()> {
         if self
             .operands
@@ -1557,7 +1605,11 @@ impl OperandList {
     /// Validates all generic local invariants.
     ///
     /// This intentionally does not validate program-wide namespace membership.
-    pub fn validate(&self) -> OperandResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperandError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> OperandResult<()> {
         // An operand is a strongly typed enum, so there is no invalid enum
         // discriminant reachable through safe Rust. The explicit method is
         // retained as the stable local-validation boundary for future
@@ -1734,6 +1786,10 @@ impl OperandList {
 /// of logical qubits.
 ///
 /// It does not impose a maximum number of qubits.
+///
+/// # Errors
+///
+/// Returns an [`OperandError`] in these cases: a duplicate logical qubit was found.
 pub fn validate_unique_logical_qubit_operands(operands: &OperandList) -> OperandResult<()> {
     let mut seen = BTreeSet::new();
 
@@ -1753,6 +1809,10 @@ pub fn validate_unique_logical_qubit_operands(operands: &OperandList) -> Operand
 /// Validates that every operand is a logical qubit.
 ///
 /// Empty lists are accepted because arity is an operation-level concern.
+///
+/// # Errors
+///
+/// Returns an [`OperandError`] in these cases: a duplicate operand was found where uniqueness was explicitly required.
 pub fn validate_logical_qubit_operands(operands: &OperandList) -> OperandResult<()> {
     for operand in operands {
         if !operand.is_logical_qubit() {
@@ -1999,9 +2059,9 @@ mod tests {
 
         assert_eq!(Operand::from(ClassicalBitId::new(4)).to_string(), "c4");
 
-        assert_eq!(Operand::from(ValueId::new(5)).to_string(), "value5");
+        assert_eq!(Operand::from(ValueId::new(5)).to_string(), "value:5");
 
-        assert_eq!(Operand::from(OperationId::new(6)).to_string(), "op6");
+        assert_eq!(Operand::from(OperationId::new(6)).to_string(), "op:6");
     }
 
     #[test]

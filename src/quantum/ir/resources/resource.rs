@@ -888,7 +888,7 @@ impl ResourceRequirement {
 
     /// Associates the requirement with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ResourceScope::LogicalQubit(qubit);
         self
     }

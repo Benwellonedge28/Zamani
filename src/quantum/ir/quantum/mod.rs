@@ -450,40 +450,35 @@ pub use self::qubit::{
 };
 
 /// Canonical gate API.
-#[cfg(feature = "full")]
 pub use self::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 /// Canonical measurement API.
-#[cfg(feature = "full")]
 pub use self::measurement::{
-    measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
-    MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, Measurement, MeasurementBasis, MeasurementError,
+    MeasurementGroup, MeasurementMode,
 };
 
 /// Canonical pulse semantics.
 pub use super::pulse;
 
 /// Canonical frame semantics.
-#[cfg(feature = "full")]
 pub use super::pulse::frame;
 
 /// Canonical waveform semantics.
-#[cfg(feature = "full")]
 pub use super::pulse::waveform;
 
 // =============================================================================
 // Integration tests
 // =============================================================================
 
-/// Canonical, hardware-independent representation of quantum-control, acquisition, measurement,
-/// optical, microwave, analog, synchronization, communication, and future architecture-defined
-/// channels.
-#[cfg(feature = "full")]
+/// Canonical, hardware-independent quantum channels.
+///
+/// Covers control, acquisition, measurement, optical, microwave, analog,
+/// synchronization, communication and future architecture-defined channels.
 pub mod channel;
 
 /// This module defines the canonical, hardware-independent representation of standard logical
 /// quantum gates.
-#[cfg(feature = "full")]
 pub mod gate;
 
 /// Canonical, hardware-independent representation of quantum initialization.
@@ -496,14 +491,12 @@ pub mod initialization;
 pub mod instruction;
 
 /// Canonical, hardware-independent representation of quantum measurement.
-#[cfg(feature = "full")]
 pub mod measurement;
 
 /// This module owns the canonical logical/physical qubit identity vocabulary.
 pub mod qubit;
 
 /// This module owns the *container semantics* for logical qubits.
-#[cfg(feature = "full")]
 pub mod register;
 
 /// Canonical, hardware-independent representation of quantum reset.

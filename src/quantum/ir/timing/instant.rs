@@ -477,6 +477,10 @@ impl TimePoint {
 
     /// Creates a time point from an exact integer quantity of a semantic time
     /// unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn from_units(value: u128, unit: TimeUnit) -> TimingResult<Self> {
         let attoseconds = value
             .checked_mul(unit.attoseconds())
@@ -497,6 +501,10 @@ impl TimePoint {
     ///
     /// More than 18 fractional decimal digits are rejected because the
     /// canonical representation is attosecond based.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `from_decimal` fails.
     pub fn from_decimal(value: &str, unit: TimeUnit) -> TimingResult<Self> {
         let duration = Duration::from_decimal(value, unit)?;
         Ok(Self::from_attoseconds(duration.attoseconds()))
@@ -509,31 +517,55 @@ impl TimePoint {
     }
 
     /// Creates a femtosecond time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn femtoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Femtosecond)
     }
 
     /// Creates a picosecond time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn picoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Picosecond)
     }
 
     /// Creates a nanosecond time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn nanoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Nanosecond)
     }
 
     /// Creates a microsecond time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn microseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Microsecond)
     }
 
     /// Creates a millisecond time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn milliseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Millisecond)
     }
 
     /// Creates a second time point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn seconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Second)
     }
@@ -541,6 +573,10 @@ impl TimePoint {
     /// Returns the exact number of whole units represented by this point.
     ///
     /// Fails when the conversion is not exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid; A backend conversion is not exact.
     pub fn to_units_exact(self, unit: TimeUnit) -> TimingResult<u128> {
         let divisor = unit.attoseconds();
 
@@ -550,7 +586,7 @@ impl TimePoint {
             });
         }
 
-        if self.attoseconds % divisor != 0 {
+        if !self.attoseconds.is_multiple_of(divisor) {
             return Err(TimingError::InexactBackendConversion {
                 attoseconds: self.attoseconds,
             });
@@ -563,13 +599,13 @@ impl TimePoint {
     ///
     /// This operation explicitly truncates the remainder.
     #[must_use]
-    pub fn whole_units(self, unit: TimeUnit) -> u128 {
+    pub const fn whole_units(self, unit: TimeUnit) -> u128 {
         self.attoseconds / unit.attoseconds()
     }
 
     /// Returns the remainder after division by the selected time unit.
     #[must_use]
-    pub fn remainder(self, unit: TimeUnit) -> Duration {
+    pub const fn remainder(self, unit: TimeUnit) -> Duration {
         let divisor = unit.attoseconds();
 
         if divisor == 0 {
@@ -582,6 +618,10 @@ impl TimePoint {
     /// Returns the exact semantic distance from `earlier` to `self`.
     ///
     /// Fails if `earlier` occurs after `self`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a duration subtraction would become negative.
     pub fn duration_since(self, earlier: Self) -> TimingResult<Duration> {
         let attoseconds = self
             .attoseconds
@@ -598,6 +638,10 @@ impl TimePoint {
     /// ```
     ///
     /// Unlike `duration_since`, this operation preserves direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn offset_from(self, other: Self) -> TimingResult<TimeOffset> {
         if self.attoseconds >= other.attoseconds {
             let magnitude = self
@@ -617,6 +661,10 @@ impl TimePoint {
     }
 
     /// Adds a non-negative duration using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn checked_add_duration(self, duration: Duration) -> TimingResult<Self> {
         let attoseconds = self
             .attoseconds
@@ -629,6 +677,10 @@ impl TimePoint {
     /// Subtracts a non-negative duration using checked arithmetic.
     ///
     /// Fails when the resulting time point would be negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a duration subtraction would become negative.
     pub fn checked_sub_duration(self, duration: Duration) -> TimingResult<Self> {
         let attoseconds = self
             .attoseconds
@@ -639,6 +691,10 @@ impl TimePoint {
     }
 
     /// Adds a signed temporal offset using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; A duration subtraction would become negative.
     pub fn checked_add_offset(self, offset: TimeOffset) -> TimingResult<Self> {
         match offset.sign() {
             TimeOffsetSign::Positive => {
@@ -689,6 +745,54 @@ impl TimePoint {
     #[must_use]
     pub const fn seconds_ratio(self) -> (u128, u128) {
         (self.attoseconds, super::ATTOSECONDS_PER_SECOND)
+    }
+}
+
+/// Duration-based helpers that the IR's older call sites use.
+impl TimePoint {
+    /// Creates a time point from a duration measured from zero.
+    #[must_use]
+    pub const fn from_duration(duration: Duration) -> Self {
+        Self::from_attoseconds(duration.attoseconds())
+    }
+
+    /// Returns the point as a duration from semantic zero.
+    #[must_use]
+    pub const fn as_duration(self) -> Duration {
+        Duration::from_attoseconds(self.attoseconds)
+    }
+
+    /// Adds a duration. Same as [`Self::checked_add_duration`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an overflow error when the result does not fit.
+    pub fn checked_add(self, duration: Duration) -> TimingResult<Self> {
+        self.checked_add_duration(duration)
+    }
+
+    /// Subtracts a duration. Same as [`Self::checked_sub_duration`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the result would be before time zero.
+    pub fn checked_sub(self, duration: Duration) -> TimingResult<Self> {
+        self.checked_sub_duration(duration)
+    }
+
+    /// Applies a signed offset. Same as [`Self::checked_add_offset`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the result would leave the time domain.
+    pub fn checked_offset(self, offset: TimeOffset) -> TimingResult<Self> {
+        self.checked_add_offset(offset)
+    }
+
+    /// Returns the absolute distance between two points, in attoseconds.
+    #[must_use]
+    pub const fn distance(self, other: Self) -> u128 {
+        self.attoseconds.abs_diff(other.attoseconds)
     }
 }
 
@@ -752,10 +856,10 @@ impl SubAssign<Duration> for TimePoint {
     }
 }
 
-impl Sub<TimePoint> for TimePoint {
+impl Sub<Self> for TimePoint {
     type Output = TimingResult<TimeOffset>;
 
-    fn sub(self, rhs: TimePoint) -> Self::Output {
+    fn sub(self, rhs: Self) -> Self::Output {
         self.offset_from(rhs)
     }
 }
@@ -853,6 +957,10 @@ impl TimeOffset {
     }
 
     /// Creates an offset from two time points.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn between(start: TimePoint, end: TimePoint) -> TimingResult<Self> {
         end.offset_from(start)
     }
@@ -877,6 +985,10 @@ impl TimeOffset {
     }
 
     /// Checked addition of two signed offsets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn checked_add(self, rhs: Self) -> TimingResult<Self> {
         match (self.sign, rhs.sign) {
             (TimeOffsetSign::Zero, _) => Ok(rhs),
@@ -911,24 +1023,40 @@ impl TimeOffset {
     }
 
     /// Checked subtraction of two signed offsets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn checked_sub(self, rhs: Self) -> TimingResult<Self> {
         self.checked_add(rhs.negated())
     }
 
     /// Adds a non-negative duration to this signed offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn checked_add_duration(self, duration: Duration) -> TimingResult<Self> {
         let rhs = Self::positive(duration.attoseconds());
         self.checked_add(rhs)
     }
 
     /// Subtracts a non-negative duration from this signed offset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn checked_sub_duration(self, duration: Duration) -> TimingResult<Self> {
         let rhs = Self::positive(duration.attoseconds());
         self.checked_sub(rhs)
     }
 
     /// Converts this offset to a duration if and only if it is non-negative.
-    pub fn to_duration(self) -> TimingResult<Duration> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a duration subtraction would become negative.
+    pub const fn to_duration(self) -> TimingResult<Duration> {
         match self.sign {
             TimeOffsetSign::Negative => Err(TimingError::NegativeDuration),
             TimeOffsetSign::Zero | TimeOffsetSign::Positive => {
@@ -943,6 +1071,10 @@ impl TimeOffset {
     ///
     /// The denominator is always positive.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub const fn seconds_ratio(self) -> (i128, u128) {
         let denominator = super::ATTOSECONDS_PER_SECOND;
 
@@ -976,13 +1108,68 @@ impl TimeOffset {
         }
     }
 
-    fn subtract_magnitudes(lhs: u128, rhs: u128) -> Self {
+    const fn subtract_magnitudes(lhs: u128, rhs: u128) -> Self {
         if lhs == rhs {
             Self::ZERO
         } else if lhs > rhs {
             Self::positive(lhs - rhs)
         } else {
             Self::negative(rhs - lhs)
+        }
+    }
+}
+
+/// Sign-and-magnitude helpers that the IR's older call sites use.
+impl TimeOffset {
+    /// Creates a zero or positive offset of `attoseconds`.
+    #[must_use]
+    pub const fn from_attoseconds(attoseconds: u128) -> Self {
+        Self::from_parts(false, attoseconds)
+    }
+
+    /// Creates an offset from a sign flag and magnitude. Zero is always the
+    /// canonical [`Self::ZERO`], whatever the flag says.
+    #[must_use]
+    pub const fn from_parts(negative: bool, magnitude: u128) -> Self {
+        if magnitude == 0 {
+            Self::ZERO
+        } else if negative {
+            Self {
+                sign: TimeOffsetSign::Negative,
+                magnitude,
+            }
+        } else {
+            Self {
+                sign: TimeOffsetSign::Positive,
+                magnitude,
+            }
+        }
+    }
+
+    /// Applies this offset to `point`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the result would leave the time domain.
+    pub fn apply(self, point: TimePoint) -> TimingResult<TimePoint> {
+        point.checked_add_offset(self)
+    }
+
+    /// Returns the signed value in attoseconds when it fits in `i128`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TimingError::ArithmeticOverflow`] when it does not fit.
+    pub fn to_i128(self) -> TimingResult<i128> {
+        let magnitude =
+            i128::try_from(self.magnitude).map_err(|_| TimingError::ArithmeticOverflow)?;
+
+        if self.is_negative() {
+            magnitude
+                .checked_neg()
+                .ok_or(TimingError::ArithmeticOverflow)
+        } else {
+            Ok(magnitude)
         }
     }
 }
@@ -1000,19 +1187,19 @@ impl Ord for TimeOffset {
                 other.magnitude.cmp(&self.magnitude)
             }
 
-            (TimeOffsetSign::Negative, _) => std::cmp::Ordering::Less,
-
-            (TimeOffsetSign::Zero, TimeOffsetSign::Negative) => std::cmp::Ordering::Greater,
+            (TimeOffsetSign::Negative, _) | (TimeOffsetSign::Zero, TimeOffsetSign::Positive) => {
+                std::cmp::Ordering::Less
+            }
 
             (TimeOffsetSign::Zero, TimeOffsetSign::Zero) => std::cmp::Ordering::Equal,
-
-            (TimeOffsetSign::Zero, TimeOffsetSign::Positive) => std::cmp::Ordering::Less,
 
             (TimeOffsetSign::Positive, TimeOffsetSign::Positive) => {
                 self.magnitude.cmp(&other.magnitude)
             }
 
-            (TimeOffsetSign::Positive, _) => std::cmp::Ordering::Greater,
+            (TimeOffsetSign::Zero, TimeOffsetSign::Negative) | (TimeOffsetSign::Positive, _) => {
+                std::cmp::Ordering::Greater
+            }
         }
     }
 }
@@ -1291,6 +1478,7 @@ fn write_attosecond_decimal(
 }
 
 /// Tests whether a string is a valid unsigned decimal timing number.
+#[cfg(test)]
 fn is_valid_decimal_number(text: &str) -> bool {
     if text.is_empty() {
         return false;

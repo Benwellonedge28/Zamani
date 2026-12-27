@@ -279,7 +279,7 @@ use super::{TimeUnit, TimingError, TimingResult};
 ///
 /// # Examples
 ///
-/// ```
+/// ```text
 /// # use crate::quantum::ir::timing::duration::Duration;
 ///
 /// let duration = Duration::nanoseconds(20);
@@ -334,6 +334,10 @@ impl Duration {
     // -------------------------------------------------------------------------
 
     /// Creates a duration from an integer number of semantic time units.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn from_units(value: u128, unit: TimeUnit) -> TimingResult<Self> {
         let scale = unit.attoseconds();
 
@@ -355,6 +359,10 @@ impl Duration {
     /// ```
     ///
     /// More than 18 fractional decimal digits are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing literal is malformed; A duration subtraction would become negative; checked arithmetic overflow; decimal precision cannot be represented exactly; or when `parse` or `decimal_fraction_to_attoseconds` fails.
     pub fn from_decimal(value: &str, unit: TimeUnit) -> TimingResult<Self> {
         let value = value.trim();
 
@@ -450,31 +458,55 @@ impl Duration {
     }
 
     /// Creates a femtosecond duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn femtoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Femtosecond)
     }
 
     /// Creates a picosecond duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn picoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Picosecond)
     }
 
     /// Creates a nanosecond duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn nanoseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Nanosecond)
     }
 
     /// Creates a microsecond duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn microseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Microsecond)
     }
 
     /// Creates a millisecond duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn milliseconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Millisecond)
     }
 
     /// Creates a second duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn seconds(value: u128) -> TimingResult<Self> {
         Self::from_units(value, TimeUnit::Second)
     }
@@ -486,6 +518,10 @@ impl Duration {
     /// Returns the exact number of whole units contained in this duration.
     ///
     /// Returns an error when the conversion is not exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid; A backend conversion is not exact.
     pub fn to_units_exact(self, unit: TimeUnit) -> TimingResult<u128> {
         let divisor = unit.attoseconds();
 
@@ -495,7 +531,7 @@ impl Duration {
             });
         }
 
-        if self.attoseconds % divisor != 0 {
+        if !self.attoseconds.is_multiple_of(divisor) {
             return Err(TimingError::InexactBackendConversion {
                 attoseconds: self.attoseconds,
             });
@@ -510,13 +546,13 @@ impl Duration {
     /// This operation is explicit so callers cannot accidentally confuse
     /// truncation with exact conversion.
     #[must_use]
-    pub fn whole_units(self, unit: TimeUnit) -> u128 {
+    pub const fn whole_units(self, unit: TimeUnit) -> u128 {
         self.attoseconds / unit.attoseconds()
     }
 
     /// Returns the remainder after division into the requested unit.
     #[must_use]
-    pub fn remainder(self, unit: TimeUnit) -> Self {
+    pub const fn remainder(self, unit: TimeUnit) -> Self {
         let scale = unit.attoseconds();
 
         if scale == 0 {
@@ -543,6 +579,10 @@ impl Duration {
     // -------------------------------------------------------------------------
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn checked_add(self, rhs: Self) -> TimingResult<Self> {
         let value = self
             .attoseconds
@@ -553,6 +593,10 @@ impl Duration {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a duration subtraction would become negative.
     pub fn checked_sub(self, rhs: Self) -> TimingResult<Self> {
         let value = self
             .attoseconds
@@ -563,6 +607,10 @@ impl Duration {
     }
 
     /// Checked multiplication by a non-negative integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow.
     pub fn checked_mul(self, multiplier: u128) -> TimingResult<Self> {
         let value = self
             .attoseconds
@@ -576,7 +624,11 @@ impl Duration {
     ///
     /// Integer division truncates toward zero, which for a non-negative
     /// duration means truncation toward zero attoseconds.
-    pub fn checked_div(self, divisor: u128) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: division by zero.
+    pub const fn checked_div(self, divisor: u128) -> TimingResult<Self> {
         if divisor == 0 {
             return Err(TimingError::DivisionByZero);
         }
@@ -585,7 +637,11 @@ impl Duration {
     }
 
     /// Checked remainder by a non-zero integer.
-    pub fn checked_rem(self, divisor: u128) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: division by zero.
+    pub const fn checked_rem(self, divisor: u128) -> TimingResult<Self> {
         if divisor == 0 {
             return Err(TimingError::DivisionByZero);
         }
@@ -619,19 +675,19 @@ impl Duration {
     /// explicit. Canonical compiler transformations should generally prefer
     /// `checked_add`.
     #[must_use]
-    pub fn saturating_add(self, rhs: Self) -> Self {
+    pub const fn saturating_add(self, rhs: Self) -> Self {
         Self::from_attoseconds(self.attoseconds.saturating_add(rhs.attoseconds))
     }
 
     /// Saturating subtraction.
     #[must_use]
-    pub fn saturating_sub(self, rhs: Self) -> Self {
+    pub const fn saturating_sub(self, rhs: Self) -> Self {
         Self::from_attoseconds(self.attoseconds.saturating_sub(rhs.attoseconds))
     }
 
     /// Saturating multiplication.
     #[must_use]
-    pub fn saturating_mul(self, multiplier: u128) -> Self {
+    pub const fn saturating_mul(self, multiplier: u128) -> Self {
         Self::from_attoseconds(self.attoseconds.saturating_mul(multiplier))
     }
 
@@ -671,9 +727,30 @@ impl Duration {
         format!("{whole}.{fraction}{unit}")
     }
 
-    /// Returns a deterministic human-readable representation.
-    ///
-    /// The largest exact conventional unit that divides the value is chosen.
+    /// Returns an exact representation in the largest unit the value fills
+    /// at least once, with a decimal fraction when needed, such as `1.5ns`.
+    #[must_use]
+    pub fn to_string_readable(self) -> String {
+        let units = [
+            TimeUnit::Second,
+            TimeUnit::Millisecond,
+            TimeUnit::Microsecond,
+            TimeUnit::Nanosecond,
+            TimeUnit::Picosecond,
+            TimeUnit::Femtosecond,
+        ];
+
+        units
+            .into_iter()
+            .find(|unit| self.attoseconds >= unit.attoseconds())
+            .map_or_else(
+                || self.format_in(TimeUnit::Attosecond),
+                |unit| self.format_in(unit),
+            )
+    }
+
+    /// Returns a deterministic representation in the largest conventional
+    /// unit that divides the value exactly, so it never has a fraction.
     #[must_use]
     pub fn to_string_exact(self) -> String {
         let units = [
@@ -687,12 +764,90 @@ impl Duration {
         ];
 
         for unit in units {
-            if self.attoseconds % unit.attoseconds() == 0 {
+            if self.attoseconds.is_multiple_of(unit.attoseconds()) {
                 return self.format_in(unit);
             }
         }
 
         self.format_in(TimeUnit::Attosecond)
+    }
+}
+
+/// Text and unit helpers that the IR's older call sites use.
+impl Duration {
+    /// Returns whether the duration is non-zero.
+    #[must_use]
+    pub const fn is_nonzero(self) -> bool {
+        self.attoseconds != 0
+    }
+
+    /// Returns the remainder after extracting whole `unit`s.
+    #[must_use]
+    pub const fn remainder_attoseconds(self, unit: TimeUnit) -> u128 {
+        self.attoseconds % unit.attoseconds()
+    }
+
+    /// Returns a deterministic canonical text form in the largest unit that
+    /// divides the duration exactly, such as `20ns` or `1500as`.
+    #[must_use]
+    pub fn canonical_string(self) -> String {
+        if self.is_zero() {
+            return "0as".to_owned();
+        }
+
+        let units = [
+            TimeUnit::Second,
+            TimeUnit::Millisecond,
+            TimeUnit::Microsecond,
+            TimeUnit::Nanosecond,
+            TimeUnit::Picosecond,
+            TimeUnit::Femtosecond,
+            TimeUnit::Attosecond,
+        ];
+
+        for unit in units {
+            if self.attoseconds.is_multiple_of(unit.attoseconds()) {
+                return format!("{}{}", self.attoseconds / unit.attoseconds(), unit);
+            }
+        }
+
+        format!("{}as", self.attoseconds)
+    }
+
+    /// Parses a complete timing literal such as `20ns`, `20 ns`, `1.5ns`,
+    /// `0.25us` or `1as`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TimingError::InvalidLiteral`] when the literal has no number
+    /// or no unit, and the unit or decimal parser's error otherwise.
+    pub fn parse(literal: &str) -> TimingResult<Self> {
+        let trimmed = literal.trim();
+        let invalid = || TimingError::InvalidLiteral {
+            literal: literal.to_owned(),
+        };
+
+        let split = trimmed
+            .find(|character: char| {
+                character.is_ascii_alphabetic() || character == '\u{b5}' || character == '\u{3bc}'
+            })
+            .ok_or_else(invalid)?;
+
+        let number = trimmed[..split].trim();
+        let number = number.strip_prefix('+').unwrap_or(number).trim_start();
+        let unit = trimmed[split..].trim();
+
+        if number.is_empty() || unit.is_empty() {
+            return Err(invalid());
+        }
+
+        Self::from_decimal(number, TimeUnit::parse(unit)?)
+    }
+}
+
+impl Default for Duration {
+    fn default() -> Self {
+        Self::ZERO
     }
 }
 
@@ -724,9 +879,14 @@ impl FromStr for Duration {
             });
         }
 
+        // Search by character, not byte: the micro sign is two bytes in
+        // UTF-8, and splitting inside it would panic.
         let split_index = text
-            .bytes()
-            .position(|byte| byte.is_ascii_alphabetic() || byte == b'\xB5')
+            .char_indices()
+            .find(|(_, character)| {
+                character.is_ascii_alphabetic() || matches!(character, '\u{b5}' | '\u{3bc}')
+            })
+            .map(|(index, _)| index)
             .ok_or_else(|| TimingError::InvalidLiteral {
                 literal: text.to_owned(),
             })?;
@@ -750,8 +910,11 @@ impl FromStr for Duration {
 // =============================================================================
 
 impl fmt::Display for Duration {
+    /// Writes the duration exactly, in the largest unit it fills at least
+    /// once: `1.5ns`, `10as`, `2s`. Zero is `0as`. The text parses back to the
+    /// same duration.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_string_exact())
+        f.write_str(&self.to_string_readable())
     }
 }
 
@@ -856,7 +1019,7 @@ fn pow10(power: usize) -> Option<u128> {
 /// Returns the number of decimal places required by an exact SI unit.
 ///
 /// Every supported SI unit is a power of ten relative to the attosecond.
-fn decimal_digits_for_unit(scale: u128) -> usize {
+const fn decimal_digits_for_unit(scale: u128) -> usize {
     let mut value = scale;
     let mut digits = 0usize;
 
@@ -881,6 +1044,10 @@ fn decimal_digits_for_unit(scale: u128) -> usize {
 /// ```text
 /// 5.25ns
 /// ```
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn remainder_to_decimal(remainder: u128, scale: u128, width: usize) -> String {
     if remainder == 0 {
         return String::new();

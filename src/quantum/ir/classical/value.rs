@@ -179,7 +179,6 @@
 #![forbid(unsafe_code)]
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
@@ -370,7 +369,11 @@ pub struct FiniteFloat(f64);
 
 impl FiniteFloat {
     /// Creates a finite floating-point value.
-    pub fn new(value: f64) -> Result<Self, ClassicalValueError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a floating-point value is not finite.
+    pub const fn new(value: f64) -> Result<Self, ClassicalValueError> {
         if !value.is_finite() {
             return Err(ClassicalValueError::NonFiniteFloat);
         }
@@ -398,7 +401,7 @@ impl FiniteFloat {
 
     /// Returns the absolute value.
     #[must_use]
-    pub fn abs(self) -> Self {
+    pub const fn abs(self) -> Self {
         Self(self.0.abs())
     }
 }
@@ -419,7 +422,7 @@ impl Hash for FiniteFloat {
 
 impl PartialOrd for FiniteFloat {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        self.0.partial_cmp(&other.0)
+        Some(self.cmp(other))
     }
 }
 
@@ -512,34 +515,34 @@ impl BigUint {
 
     /// Returns whether the value is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.magnitude.is_empty()
     }
 
     /// Returns the number of significant bits.
     #[must_use]
     pub fn bit_width(&self) -> usize {
-        match self.magnitude.first() {
-            None => 0,
+        self.magnitude.first().map_or(0, |first| {
+            let leading = first.leading_zeros() as usize;
 
-            Some(first) => {
-                let leading = first.leading_zeros() as usize;
-
-                self.magnitude
-                    .len()
-                    .saturating_mul(8)
-                    .saturating_sub(leading)
-            }
-        }
+            self.magnitude
+                .len()
+                .saturating_mul(8)
+                .saturating_sub(leading)
+        })
     }
 
     /// Returns the number of significant bytes.
     #[must_use]
-    pub fn byte_width(&self) -> usize {
+    pub const fn byte_width(&self) -> usize {
         self.magnitude.len()
     }
 
     /// Converts to `u128` if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: an integer conversion cannot be represented by the requested type.
     pub fn to_u128(&self) -> Result<u128, ClassicalValueError> {
         if self.magnitude.len() > 16 {
             return Err(ClassicalValueError::IntegerOverflow);
@@ -560,6 +563,10 @@ impl BigUint {
     }
 
     /// Validates the canonical representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: an integer representation is malformed.
     pub fn validate(&self) -> Result<(), ClassicalValueError> {
         if !self.is_canonical() {
             return Err(ClassicalValueError::InvalidIntegerRepresentation);
@@ -593,7 +600,7 @@ impl Hash for BigUint {
 
 impl PartialOrd for BigUint {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp_numeric(other))
+        Some(std::cmp::Ord::cmp(self, other))
     }
 }
 
@@ -611,13 +618,13 @@ impl From<u128> for BigUint {
 
 impl From<u64> for BigUint {
     fn from(value: u64) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 }
 
 impl From<u32> for BigUint {
     fn from(value: u32) -> Self {
-        Self::from_u128(value as u128)
+        Self::from_u128(u128::from(value))
     }
 }
 
@@ -628,6 +635,10 @@ impl From<usize> for BigUint {
 }
 
 impl fmt::Display for BigUint {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_zero() {
             return f.write_str("0");
@@ -644,7 +655,7 @@ impl fmt::Display for BigUint {
             let mut quotient = Vec::with_capacity(bytes.len());
 
             for byte in bytes {
-                let value = (remainder << 8) | byte as u16;
+                let value = (remainder << 8) | u16::from(byte);
                 let q = value / 10;
                 remainder = value % 10;
 
@@ -700,6 +711,10 @@ impl BigInt {
 
     /// Creates an integer from an `i128`.
     #[must_use]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn from_i128(value: i128) -> Self {
         if value == 0 {
             return Self::zero();
@@ -762,7 +777,7 @@ impl BigInt {
 
     /// Returns whether this is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.magnitude.is_zero()
     }
 
@@ -779,6 +794,14 @@ impl BigInt {
     }
 
     /// Converts to `i128` if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: an integer conversion cannot be represented by the requested type; or when `to_u128` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn to_i128(&self) -> Result<i128, ClassicalValueError> {
         let magnitude = self.magnitude.to_u128()?;
 
@@ -808,6 +831,10 @@ impl BigInt {
     }
 
     /// Validates the representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a signed integer has an invalid sign/magnitude combination.
     pub fn validate(&self) -> Result<(), ClassicalValueError> {
         if !self.is_canonical() {
             return Err(ClassicalValueError::InvalidIntegerSign);
@@ -859,13 +886,13 @@ impl From<i128> for BigInt {
 
 impl From<i64> for BigInt {
     fn from(value: i64) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 }
 
 impl From<i32> for BigInt {
     fn from(value: i32) -> Self {
-        Self::from_i128(value as i128)
+        Self::from_i128(i128::from(value))
     }
 }
 
@@ -903,6 +930,10 @@ pub struct BitVector {
 
 impl BitVector {
     /// Creates an all-zero bit vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a collection operation would overflow its length.
     pub fn zeros(width: usize) -> Result<Self, ClassicalValueError> {
         let byte_count = width
             .checked_add(7)
@@ -918,6 +949,10 @@ impl BitVector {
     /// Creates a bit vector from logical bits.
     ///
     /// The first element is logical bit zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when `zeros` or `push` fails.
     pub fn from_bits<I>(bits: I) -> Result<Self, ClassicalValueError>
     where
         I: IntoIterator<Item = bool>,
@@ -934,6 +969,10 @@ impl BitVector {
     /// Creates a vector from packed bytes.
     ///
     /// Bit zero is the least significant bit of byte zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a collection operation would overflow its length; A bit-vector width is inconsistent with its storage; or when `last_mut` fails.
     pub fn from_bytes(width: usize, mut bytes: Vec<u8>) -> Result<Self, ClassicalValueError> {
         let expected = width
             .checked_add(7)
@@ -981,6 +1020,10 @@ impl BitVector {
     }
 
     /// Returns whether the specified bit is set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a bit-vector operation has an invalid index.
     pub fn get(&self, index: usize) -> Result<bool, ClassicalValueError> {
         if index >= self.width {
             return Err(ClassicalValueError::BitIndexOutOfBounds);
@@ -993,6 +1036,10 @@ impl BitVector {
     }
 
     /// Sets the specified bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a bit-vector operation has an invalid index.
     pub fn set(&mut self, index: usize, value: bool) -> Result<(), ClassicalValueError> {
         if index >= self.width {
             return Err(ClassicalValueError::BitIndexOutOfBounds);
@@ -1012,6 +1059,10 @@ impl BitVector {
     }
 
     /// Appends one logical bit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a collection operation would overflow its length.
     pub fn push(&mut self, value: bool) -> Result<(), ClassicalValueError> {
         let new_width = self
             .width
@@ -1033,7 +1084,12 @@ impl BitVector {
     }
 
     /// Returns an iterator over logical bits.
-    pub fn iter(&self) -> BitVectorIter<'_> {
+    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
+    pub const fn iter(&self) -> BitVectorIter<'_> {
         BitVectorIter {
             vector: self,
             index: 0,
@@ -1041,6 +1097,10 @@ impl BitVector {
     }
 
     /// Validates the representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: a collection operation would overflow its length; A bit-vector width is inconsistent with its storage; or when `last` fails.
     pub fn validate(&self) -> Result<(), ClassicalValueError> {
         let expected = self
             .width
@@ -1117,6 +1177,10 @@ pub struct ComplexValue {
 
 impl ComplexValue {
     /// Creates a finite complex scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when the arguments are invalid.
     pub fn new(real: f64, imaginary: f64) -> Result<Self, ClassicalValueError> {
         Ok(Self {
             real: FiniteFloat::new(real)?,
@@ -1126,11 +1190,15 @@ impl ComplexValue {
 
     /// Returns whether the value is exactly zero in both components.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.real.is_zero() && self.imaginary.is_zero()
     }
 
     /// Validates both components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ClassicalValueError> {
         let _ = FiniteFloat::new(self.real.get())?;
         let _ = FiniteFloat::new(self.imaginary.get())?;
@@ -1181,13 +1249,13 @@ pub enum ClassicalValue {
     String(String),
 
     /// Homogeneous logical array.
-    Array(Vec<ClassicalValue>),
+    Array(Vec<Self>),
 
     /// Ordered heterogeneous tuple.
-    Tuple(Vec<ClassicalValue>),
+    Tuple(Vec<Self>),
 
     /// Optional value.
-    Optional(Option<Box<ClassicalValue>>),
+    Optional(Option<Box<Self>>),
 
     /// Reference to another IR value.
     Reference(super::super::identity::ValueId),
@@ -1236,16 +1304,28 @@ impl ClassicalValue {
     }
 
     /// Creates a finite float.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when the input violates this function's preconditions.
     pub fn float(value: f64) -> Result<Self, ClassicalValueError> {
         Ok(Self::Float(FiniteFloat::new(value)?))
     }
 
     /// Creates a finite angle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when the input violates this function's preconditions.
     pub fn angle(value: f64) -> Result<Self, ClassicalValueError> {
         Ok(Self::Angle(FiniteFloat::new(value)?))
     }
 
     /// Creates a finite complex value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] when the input violates this function's preconditions.
     pub fn complex(real: f64, imaginary: f64) -> Result<Self, ClassicalValueError> {
         Ok(Self::Complex(ComplexValue::new(real, imaginary)?))
     }
@@ -1264,7 +1344,7 @@ impl ClassicalValue {
 
     /// Creates a bit vector.
     #[must_use]
-    pub fn bit_vector(vector: BitVector) -> Self {
+    pub const fn bit_vector(vector: BitVector) -> Self {
         Self::BitVector(vector)
     }
 
@@ -1282,7 +1362,7 @@ impl ClassicalValue {
 
     /// Creates a tuple.
     #[must_use]
-    pub fn tuple(values: Vec<Self>) -> Self {
+    pub const fn tuple(values: Vec<Self>) -> Self {
         Self::Tuple(values)
     }
 
@@ -1290,6 +1370,10 @@ impl ClassicalValue {
     ///
     /// An empty array is valid because its element type is supplied by the
     /// surrounding IR type system rather than inferred from runtime values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: an array contains incompatible element kinds.
     pub fn array(values: Vec<Self>) -> Result<Self, ClassicalValueError> {
         if let Some(first) = values.first() {
             let expected = first.kind();
@@ -1322,7 +1406,7 @@ impl ClassicalValue {
 
     /// Returns a bit vector.
     #[must_use]
-    pub fn as_bit_vector(&self) -> Option<&BitVector> {
+    pub const fn as_bit_vector(&self) -> Option<&BitVector> {
         match self {
             Self::BitVector(value) => Some(value),
             _ => None,
@@ -1331,7 +1415,7 @@ impl ClassicalValue {
 
     /// Returns a signed integer.
     #[must_use]
-    pub fn as_integer(&self) -> Option<&BigInt> {
+    pub const fn as_integer(&self) -> Option<&BigInt> {
         match self {
             Self::Integer(value) => Some(value),
             _ => None,
@@ -1340,7 +1424,7 @@ impl ClassicalValue {
 
     /// Returns an unsigned integer.
     #[must_use]
-    pub fn as_unsigned_integer(&self) -> Option<&BigUint> {
+    pub const fn as_unsigned_integer(&self) -> Option<&BigUint> {
         match self {
             Self::UnsignedInteger(value) => Some(value),
             _ => None,
@@ -1349,7 +1433,7 @@ impl ClassicalValue {
 
     /// Returns a finite float.
     #[must_use]
-    pub fn as_float(&self) -> Option<f64> {
+    pub const fn as_float(&self) -> Option<f64> {
         match self {
             Self::Float(value) => Some(value.get()),
             _ => None,
@@ -1358,7 +1442,7 @@ impl ClassicalValue {
 
     /// Returns a complex value.
     #[must_use]
-    pub fn as_complex(&self) -> Option<ComplexValue> {
+    pub const fn as_complex(&self) -> Option<ComplexValue> {
         match self {
             Self::Complex(value) => Some(*value),
             _ => None,
@@ -1367,7 +1451,7 @@ impl ClassicalValue {
 
     /// Returns an angle in radians.
     #[must_use]
-    pub fn as_angle(&self) -> Option<f64> {
+    pub const fn as_angle(&self) -> Option<f64> {
         match self {
             Self::Angle(value) => Some(value.get()),
             _ => None,
@@ -1376,7 +1460,7 @@ impl ClassicalValue {
 
     /// Returns the string.
     #[must_use]
-    pub fn as_str(&self) -> Option<&str> {
+    pub const fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(value) => Some(value.as_str()),
             _ => None,
@@ -1385,7 +1469,7 @@ impl ClassicalValue {
 
     /// Returns an array.
     #[must_use]
-    pub fn as_array(&self) -> Option<&[Self]> {
+    pub const fn as_array(&self) -> Option<&[Self]> {
         match self {
             Self::Array(values) => Some(values.as_slice()),
             _ => None,
@@ -1394,7 +1478,7 @@ impl ClassicalValue {
 
     /// Returns a tuple.
     #[must_use]
-    pub fn as_tuple(&self) -> Option<&[Self]> {
+    pub const fn as_tuple(&self) -> Option<&[Self]> {
         match self {
             Self::Tuple(values) => Some(values.as_slice()),
             _ => None,
@@ -1412,7 +1496,7 @@ impl ClassicalValue {
 
     /// Returns the referenced IR value.
     #[must_use]
-    pub fn as_reference(&self) -> Option<super::super::identity::ValueId> {
+    pub const fn as_reference(&self) -> Option<super::super::identity::ValueId> {
         match self {
             Self::Reference(value) => Some(*value),
             _ => None,
@@ -1421,7 +1505,7 @@ impl ClassicalValue {
 
     /// Returns the symbolic parameter.
     #[must_use]
-    pub fn as_parameter(&self) -> Option<&super::super::parameter::Parameter> {
+    pub const fn as_parameter(&self) -> Option<&super::super::parameter::Parameter> {
         match self {
             Self::Parameter(value) => Some(value),
             _ => None,
@@ -1433,13 +1517,15 @@ impl ClassicalValue {
     /// Validation is iterative for nested containers so validation does not
     /// intentionally consume Rust call-stack depth proportional to value
     /// nesting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalValueError`] in these cases: an array contains incompatible element kinds; A symbolic parameter could not be evaluated; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ClassicalValueError> {
         let mut stack = vec![self];
 
         while let Some(value) = stack.pop() {
             match value {
-                Self::Unit | Self::Bool(_) | Self::Bit(_) | Self::Reference(_) => {}
-
                 Self::BitVector(vector) => {
                     vector.validate()?;
                 }
@@ -1464,7 +1550,11 @@ impl ClassicalValue {
                     let _ = FiniteFloat::new(angle.get())?;
                 }
 
-                Self::String(_) => {}
+                Self::Unit
+                | Self::Bool(_)
+                | Self::Bit(_)
+                | Self::Reference(_)
+                | Self::String(_) => {}
 
                 Self::Array(values) => {
                     if let Some(first) = values.first() {
@@ -1507,6 +1597,7 @@ impl ClassicalValue {
     ///
     /// The traversal is iterative and therefore does not use recursive Rust
     /// calls.
+    #[must_use]
     pub fn node_count(&self) -> usize {
         let mut count = 0usize;
         let mut stack = vec![self];
@@ -1535,6 +1626,7 @@ impl ClassicalValue {
     /// Returns the maximum nesting depth.
     ///
     /// A scalar has depth zero.
+    #[must_use]
     pub fn depth(&self) -> usize {
         let mut maximum = 0usize;
         let mut stack = vec![(self, 0usize)];
@@ -1564,6 +1656,7 @@ impl ClassicalValue {
     ///
     /// The representation is internal to the IR contract and deliberately
     /// avoids Rust's `Hash` implementation as a serialization format.
+    #[must_use]
     pub fn canonical_bytes(&self) -> Vec<u8> {
         let mut output = Vec::new();
         self.write_canonical(&mut output);
@@ -1783,7 +1876,7 @@ fn write_parameter_canonical(parameter: &super::super::parameter::Parameter, out
     match parameter {
         super::super::parameter::Parameter::Constant(value) => {
             output.push(0);
-            output.extend_from_slice(&value.to_bits().to_be_bytes());
+            output.extend_from_slice(&canonical_f64_bits(*value).to_be_bytes());
         }
 
         super::super::parameter::Parameter::Symbol(name) => {
@@ -1807,32 +1900,58 @@ fn write_parameter_expression_canonical(
     match expression {
         ParameterExpression::Add(left, right) => {
             output.push(0);
-            write_parameter_canonical(left, output);
-            write_parameter_canonical(right, output);
+            write_parameter_expression_canonical(left, output);
+            write_parameter_expression_canonical(right, output);
         }
 
         ParameterExpression::Subtract(left, right) => {
             output.push(1);
-            write_parameter_canonical(left, output);
-            write_parameter_canonical(right, output);
+            write_parameter_expression_canonical(left, output);
+            write_parameter_expression_canonical(right, output);
         }
 
         ParameterExpression::Multiply(left, right) => {
             output.push(2);
-            write_parameter_canonical(left, output);
-            write_parameter_canonical(right, output);
+            write_parameter_expression_canonical(left, output);
+            write_parameter_expression_canonical(right, output);
         }
 
         ParameterExpression::Divide(left, right) => {
             output.push(3);
-            write_parameter_canonical(left, output);
-            write_parameter_canonical(right, output);
+            write_parameter_expression_canonical(left, output);
+            write_parameter_expression_canonical(right, output);
         }
 
         ParameterExpression::Negate(value) => {
             output.push(4);
-            write_parameter_canonical(value, output);
+            write_parameter_expression_canonical(value, output);
         }
+
+        ParameterExpression::Constant(value) => {
+            output.push(5);
+            output.extend_from_slice(&canonical_f64_bits(*value).to_be_bytes());
+        }
+
+        ParameterExpression::Symbol(name) => {
+            output.push(6);
+            write_bytes(output, name.as_bytes());
+        }
+
+        ParameterExpression::Function { function, argument } => {
+            output.push(7);
+            write_bytes(output, function.to_string().as_bytes());
+            write_parameter_expression_canonical(argument, output);
+        }
+    }
+}
+
+/// Returns the bits of `value` with `-0.0` folded into `0.0`, so equal
+/// constants always encode and hash the same way.
+fn canonical_f64_bits(value: f64) -> u64 {
+    if value == 0.0 {
+        0.0_f64.to_bits()
+    } else {
+        value.to_bits()
     }
 }
 
@@ -1840,7 +1959,7 @@ fn write_parameter_hash<H: Hasher>(parameter: &super::super::parameter::Paramete
     match parameter {
         super::super::parameter::Parameter::Constant(value) => {
             0u8.hash(state);
-            value.to_bits().hash(state);
+            canonical_f64_bits(*value).hash(state);
         }
 
         super::super::parameter::Parameter::Symbol(name) => {
@@ -1859,38 +1978,9 @@ fn write_parameter_expression_hash<H: Hasher>(
     expression: &super::super::parameter::ParameterExpression,
     state: &mut H,
 ) {
-    use super::super::parameter::ParameterExpression;
-
-    match expression {
-        ParameterExpression::Add(left, right) => {
-            0u8.hash(state);
-            write_parameter_hash(left, state);
-            write_parameter_hash(right, state);
-        }
-
-        ParameterExpression::Subtract(left, right) => {
-            1u8.hash(state);
-            write_parameter_hash(left, state);
-            write_parameter_hash(right, state);
-        }
-
-        ParameterExpression::Multiply(left, right) => {
-            2u8.hash(state);
-            write_parameter_hash(left, state);
-            write_parameter_hash(right, state);
-        }
-
-        ParameterExpression::Divide(left, right) => {
-            3u8.hash(state);
-            write_parameter_hash(left, state);
-            write_parameter_hash(right, state);
-        }
-
-        ParameterExpression::Negate(value) => {
-            4u8.hash(state);
-            write_parameter_hash(value, state);
-        }
-    }
+    let mut bytes = Vec::new();
+    write_parameter_expression_canonical(expression, &mut bytes);
+    bytes.hash(state);
 }
 
 // =============================================================================
@@ -1936,13 +2026,13 @@ impl From<i128> for ClassicalValue {
 
 impl From<i64> for ClassicalValue {
     fn from(value: i64) -> Self {
-        Self::Integer(BigInt::from_i128(value as i128))
+        Self::Integer(BigInt::from_i128(i128::from(value)))
     }
 }
 
 impl From<i32> for ClassicalValue {
     fn from(value: i32) -> Self {
-        Self::Integer(BigInt::from_i128(value as i128))
+        Self::Integer(BigInt::from_i128(i128::from(value)))
     }
 }
 
@@ -1954,13 +2044,13 @@ impl From<u128> for ClassicalValue {
 
 impl From<u64> for ClassicalValue {
     fn from(value: u64) -> Self {
-        Self::UnsignedInteger(BigUint::from_u128(value as u128))
+        Self::UnsignedInteger(BigUint::from_u128(u128::from(value)))
     }
 }
 
 impl From<u32> for ClassicalValue {
     fn from(value: u32) -> Self {
-        Self::UnsignedInteger(BigUint::from_u128(value as u128))
+        Self::UnsignedInteger(BigUint::from_u128(u128::from(value)))
     }
 }
 

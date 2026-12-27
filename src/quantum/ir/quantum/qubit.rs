@@ -199,7 +199,10 @@ use std::ops::Range;
 ///
 /// `usize` is used for compatibility with existing Zamani IR indexing APIs.
 /// It must never be interpreted as a hardware capacity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(transparent)]
 pub struct QubitId(usize);
 
 impl QubitId {
@@ -257,7 +260,10 @@ impl fmt::Display for QubitId {
 ///
 /// Hardware availability, calibration, topology and capabilities belong to
 /// `quantum::hardware`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(transparent)]
 pub struct PhysicalQubitId(usize);
 
 impl PhysicalQubitId {
@@ -521,19 +527,19 @@ impl Qubit {
         self.state.is_reset()
     }
 
-    const fn mark_reset(&mut self) {
+    pub(crate) const fn mark_reset(&mut self) {
         self.state = QubitState::Reset;
     }
 
-    const fn mark_measured(&mut self) {
+    pub(crate) const fn mark_measured(&mut self) {
         self.state = QubitState::Measured;
     }
 
-    const fn mark_available(&mut self) {
+    pub(crate) const fn mark_available(&mut self) {
         self.state = QubitState::Available;
     }
 
-    const fn mark_disabled(&mut self) {
+    pub(crate) const fn mark_disabled(&mut self) {
         self.state = QubitState::Disabled;
     }
 }

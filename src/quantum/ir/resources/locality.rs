@@ -246,7 +246,7 @@
 
 use std::fmt;
 
-use super::qubit::{PhysicalQubitId, QubitId};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Locality arity
@@ -386,7 +386,7 @@ impl LocalityArity {
 
     /// Returns whether the arity permits more than one resource.
     #[must_use]
-    pub const fn permits_multiple(self) -> bool {
+    pub fn permits_multiple(self) -> bool {
         self.max().map_or(true, |maximum| maximum > 1)
     }
 }
@@ -1287,7 +1287,7 @@ impl LocalityConstraint {
     }
 
     /// Creates a unary local constraint.
-    pub const fn unary() -> Result<Self, LocalityError> {
+    pub fn unary() -> Result<Self, LocalityError> {
         match LocalityRequirement::unary() {
             Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Local)),
             Err(error) => Err(error),
@@ -1295,7 +1295,7 @@ impl LocalityConstraint {
     }
 
     /// Creates a pairwise local constraint.
-    pub const fn pairwise() -> Result<Self, LocalityError> {
+    pub fn pairwise() -> Result<Self, LocalityError> {
         match LocalityRequirement::pairwise() {
             Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Local)),
             Err(error) => Err(error),
@@ -1303,7 +1303,7 @@ impl LocalityConstraint {
     }
 
     /// Creates a global constraint.
-    pub const fn global() -> Result<Self, LocalityError> {
+    pub fn global() -> Result<Self, LocalityError> {
         match LocalityRequirement::global() {
             Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Unrestricted)),
             Err(error) => Err(error),
@@ -1311,7 +1311,7 @@ impl LocalityConstraint {
     }
 
     /// Creates a distributed constraint.
-    pub const fn distributed() -> Result<Self, LocalityError> {
+    pub fn distributed() -> Result<Self, LocalityError> {
         match LocalityRequirement::distributed() {
             Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Distributed)),
             Err(error) => Err(error),
@@ -1379,7 +1379,7 @@ impl LocalityDescriptor {
     }
 
     /// Creates a unary descriptor.
-    pub const fn unary() -> Result<Self, LocalityError> {
+    pub fn unary() -> Result<Self, LocalityError> {
         match LocalityConstraint::unary() {
             Ok(value) => Ok(Self::new(value)),
             Err(error) => Err(error),
@@ -1387,7 +1387,7 @@ impl LocalityDescriptor {
     }
 
     /// Creates a pairwise descriptor.
-    pub const fn pairwise() -> Result<Self, LocalityError> {
+    pub fn pairwise() -> Result<Self, LocalityError> {
         match LocalityConstraint::pairwise() {
             Ok(value) => Ok(Self::new(value)),
             Err(error) => Err(error),
@@ -1395,7 +1395,7 @@ impl LocalityDescriptor {
     }
 
     /// Creates a global descriptor.
-    pub const fn global() -> Result<Self, LocalityError> {
+    pub fn global() -> Result<Self, LocalityError> {
         match LocalityConstraint::global() {
             Ok(value) => Ok(Self::new(value)),
             Err(error) => Err(error),
@@ -1403,7 +1403,7 @@ impl LocalityDescriptor {
     }
 
     /// Creates a distributed descriptor.
-    pub const fn distributed() -> Result<Self, LocalityError> {
+    pub fn distributed() -> Result<Self, LocalityError> {
         match LocalityConstraint::distributed() {
             Ok(value) => Ok(Self::new(value)),
             Err(error) => Err(error),
@@ -1490,7 +1490,7 @@ pub fn validate_physical_constraint(
 
 /// Returns the canonical unary locality requirement.
 #[must_use]
-pub const fn unary_locality() -> LocalityRequirement {
+pub fn unary_locality() -> LocalityRequirement {
     match LocalityRequirement::unary() {
         Ok(value) => value,
         Err(_) => {
@@ -1507,7 +1507,7 @@ pub const fn unary_locality() -> LocalityRequirement {
 
 /// Returns the canonical pairwise locality requirement.
 #[must_use]
-pub const fn pairwise_locality() -> LocalityRequirement {
+pub fn pairwise_locality() -> LocalityRequirement {
     match LocalityRequirement::pairwise() {
         Ok(value) => value,
         Err(_) => {
@@ -1522,7 +1522,7 @@ pub const fn pairwise_locality() -> LocalityRequirement {
 
 /// Returns the canonical global locality requirement.
 #[must_use]
-pub const fn global_locality() -> LocalityRequirement {
+pub fn global_locality() -> LocalityRequirement {
     match LocalityRequirement::global() {
         Ok(value) => value,
         Err(_) => {
@@ -1537,7 +1537,7 @@ pub const fn global_locality() -> LocalityRequirement {
 
 /// Returns the canonical distributed locality requirement.
 #[must_use]
-pub const fn distributed_locality() -> LocalityRequirement {
+pub fn distributed_locality() -> LocalityRequirement {
     match LocalityRequirement::distributed() {
         Ok(value) => value,
         Err(_) => {

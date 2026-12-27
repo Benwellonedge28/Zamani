@@ -828,7 +828,7 @@ where
 {
     let serialized = serialize(value)?;
 
-    hash_serialized(HashDomain::Ir, &serialized)
+    hash_serialized(HashDomain::Ir, &SerializedIr::from_bytes(serialized)?)
 }
 
 /// Hashes an explicitly serialized IR document.
@@ -903,13 +903,13 @@ fn hash_u64_domain(domain: HashDomain, value: u64) -> Result<IrHash, HashError> 
 
 /// Returns whether two canonical hashes are equal.
 #[must_use]
-pub const fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
+pub fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
     left.0 == right.0
 }
 
 /// Returns whether two canonical hashes differ.
 #[must_use]
-pub const fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
+pub fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
     left.0 != right.0
 }
 

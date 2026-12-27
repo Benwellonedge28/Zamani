@@ -390,12 +390,13 @@ pub type ClassicalFeedbackResult<T> = Result<T, ClassicalFeedbackError>;
 
 /// Semantic policy describing what happens when a feedback condition is
 /// evaluated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FeedbackExecutionPolicy {
     /// Execute the referenced operations when the condition is true.
     ///
     /// If the condition is false, the operations are not enabled by this
     /// feedback object.
+    #[default]
     ExecuteIfTrue,
 
     /// Execute the referenced operations when the condition is false.
@@ -404,12 +405,6 @@ pub enum FeedbackExecutionPolicy {
     /// as an explicit policy so a lowering pass can preserve programmer intent
     /// without mutating the predicate.
     ExecuteIfFalse,
-}
-
-impl Default for FeedbackExecutionPolicy {
-    fn default() -> Self {
-        Self::ExecuteIfTrue
-    }
 }
 
 impl FeedbackExecutionPolicy {
@@ -547,6 +542,10 @@ impl ClassicalFeedbackValidationLimits {
     ///
     /// `Some(0)` is legal as a resource policy, although no non-empty feedback
     /// object can satisfy it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
     pub const fn validate(self) -> ClassicalFeedbackResult<()> {
         Ok(())
     }
@@ -737,6 +736,10 @@ impl ClassicalFeedback {
     /// Creates a feedback object with the default `ExecuteIfTrue` policy.
     ///
     /// The operation list must contain at least one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the arguments are invalid.
     pub fn new(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -749,6 +752,10 @@ impl ClassicalFeedback {
     }
 
     /// Creates feedback with an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; or when `validate` fails.
     pub fn with_policy(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -779,6 +786,10 @@ impl ClassicalFeedback {
     /// The predicate remains authoritative. The dependency vector is an
     /// ordered, deduplicated index of references for consumers that need
     /// efficient dependency inspection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; or when `validate` fails.
     pub fn with_dependencies(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -833,7 +844,7 @@ impl ClassicalFeedback {
 
     /// Returns the number of controlled operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
@@ -843,7 +854,7 @@ impl ClassicalFeedback {
     /// accessor is useful for generic callers and remains robust if a future
     /// deserialization path constructs invalid state before validation.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -928,6 +939,10 @@ impl ClassicalFeedback {
     /// Adds an operation reference atomically.
     ///
     /// Duplicate operation references are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: an operation reference occurs more than once.
     pub fn add_operation(&mut self, operation: OperationId) -> ClassicalFeedbackResult<()> {
         if let Some(first_index) = self
             .operations
@@ -949,6 +964,10 @@ impl ClassicalFeedback {
     /// Adds several operation references atomically.
     ///
     /// If any operation is invalid or duplicated, no operation is inserted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when `validate_operation_sequence` fails.
     pub fn extend_operations<I>(&mut self, operations: I) -> ClassicalFeedbackResult<()>
     where
         I: IntoIterator<Item = OperationId>,
@@ -970,6 +989,10 @@ impl ClassicalFeedback {
     ///
     /// Removing the last operation is rejected because an empty feedback
     /// construct has no semantic effect and is structurally invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets.
     pub fn remove_operation(&mut self, operation: OperationId) -> ClassicalFeedbackResult<bool> {
         let Some(index) = self.operation_position(operation) else {
             return Ok(false);
@@ -988,6 +1011,10 @@ impl ClassicalFeedback {
     ///
     /// The dependency index is rebuilt only after the predicate has passed
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a contained predicate failed structural validation; or when `validate` fails.
     pub fn set_condition(&mut self, condition: ClassicalPredicate) -> ClassicalFeedbackResult<()> {
         condition
             .validate()
@@ -1009,6 +1036,10 @@ impl ClassicalFeedback {
     /// Replaces explicit dependency metadata.
     ///
     /// The metadata is checked against the current predicate before mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when `validate_dependencies` fails.
     pub fn set_dependencies(
         &mut self,
         dependencies: Vec<FeedbackDependency>,
@@ -1032,11 +1063,19 @@ impl ClassicalFeedback {
     // -------------------------------------------------------------------------
 
     /// Performs default local validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ClassicalFeedbackResult<()> {
         self.validate_with_limits(&ClassicalFeedbackValidationLimits::default())
     }
 
     /// Performs validation under an explicit local safety policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; the number of operation references exceeds an explicit validation policy; A contained predicate failed structural validation; or when `validate`, `validate_unique_operations` or `validate_dependencies` fails.
     pub fn validate_with_limits(
         &self,
         limits: &ClassicalFeedbackValidationLimits,
@@ -1123,6 +1162,10 @@ impl ClassicalFeedback {
     /// ```text
     /// bit == true
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input is invalid.
     pub fn from_classical_bit(
         bit: super::super::classical::bit::ClassicalBitId,
         operation: OperationId,
@@ -1131,6 +1174,10 @@ impl ClassicalFeedback {
     }
 
     /// Creates feedback controlled by a classical bit with explicit polarity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input is invalid.
     pub fn from_classical_bit_value(
         bit: super::super::classical::bit::ClassicalBitId,
         value: bool,
@@ -1140,6 +1187,10 @@ impl ClassicalFeedback {
     }
 
     /// Creates feedback from an arbitrary predicate and one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input violates this function's preconditions.
     pub fn single_operation(
         condition: ClassicalPredicate,
         operation: OperationId,
@@ -1153,11 +1204,19 @@ impl ClassicalFeedback {
 // =============================================================================
 
 /// Validates a classical feedback object using the default policy.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
 pub fn validate_classical_feedback(feedback: &ClassicalFeedback) -> ClassicalFeedbackResult<()> {
     feedback.validate()
 }
 
 /// Validates a classical feedback object using an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
 pub fn validate_classical_feedback_with_limits(
     feedback: &ClassicalFeedback,
     limits: &ClassicalFeedbackValidationLimits,
@@ -1168,6 +1227,10 @@ pub fn validate_classical_feedback_with_limits(
 /// Validates that an operation sequence contains no duplicates.
 ///
 /// The sequence may be arbitrarily large subject to available memory.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] in these cases: an arithmetic operation required by validation overflowed; an operation reference occurs more than once; or when `position` fails.
 pub fn validate_unique_operations(operations: &[OperationId]) -> ClassicalFeedbackResult<()> {
     let mut seen = BTreeSet::new();
 
@@ -1193,6 +1256,10 @@ pub fn validate_unique_operations(operations: &[OperationId]) -> ClassicalFeedba
 
 /// Validates a prospective extension to an existing operation sequence
 /// without mutating either sequence.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] in these cases: an arithmetic operation required by validation overflowed; an operation reference occurs more than once; or when `position` fails.
 pub fn validate_operation_sequence(
     existing: &[OperationId],
     incoming: &[OperationId],

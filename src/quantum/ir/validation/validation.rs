@@ -174,10 +174,10 @@
 use std::collections::BTreeSet;
 
 use super::super::circuit::QuantumCircuit;
-use super::super::errors::{IrError, IrGateError, IrIdentifierError, IrResult};
 use super::super::gate::Gate;
 use super::super::limits::QuantumIrLimits;
 use super::super::qubit::QubitId;
+use crate::quantum::ir::errors::{IrError, IrGateError, IrIdentifierError, IrResult};
 
 // =============================================================================
 // Configuration
@@ -523,7 +523,7 @@ fn validate_gate_structure(gate: &Gate) -> IrResult<()> {
     let actual_operands = gate.qubits().len();
 
     if !expected_operands.accepts(actual_operands) {
-        return Err(IrError::Gate(IrGateError::InvalidOperandCount {
+        return Err(IrError::from(IrGateError::InvalidOperandCount {
             gate: kind,
             expected: expected_operands,
             actual: actual_operands,
@@ -541,7 +541,7 @@ fn validate_gate_structure(gate: &Gate) -> IrResult<()> {
     let actual_parameters = gate.parameter_count();
 
     if expected_parameters != actual_parameters {
-        return Err(IrError::Gate(IrGateError::InvalidParameterCount {
+        return Err(IrError::from(IrGateError::InvalidParameterCount {
             gate: kind,
             expected: expected_parameters,
             actual: actual_parameters,
@@ -565,8 +565,8 @@ fn validate_duplicate_qubits(gate: &Gate) -> IrResult<()> {
 
     for &qubit in gate.qubits() {
         if !seen.insert(qubit) {
-            return Err(IrError::Qubit(
-                super::super::errors::IrQubitError::Duplicate {
+            return Err(IrError::from(
+                crate::quantum::ir::errors::IrQubitError::Duplicate {
                     qubit: qubit.index(),
                 },
             ));
@@ -592,7 +592,7 @@ fn validate_gate_operands(context: &ValidationContext<'_>, gate: &Gate) -> IrRes
         let index = qubit.index();
 
         if index >= context.num_qubits {
-            return Err(IrError::Identifier(IrIdentifierError::QubitOutOfRange {
+            return Err(IrError::from(IrIdentifierError::QubitOutOfRange {
                 index,
                 count: context.num_qubits,
             }));
@@ -624,7 +624,7 @@ fn validate_gate_parameters(context: &ValidationContext<'_>, gate: &Gate) -> IrR
          */
         if parameter.is_invalid() {
             return Err(IrError::Parameter(
-                super::super::errors::IrParameterError::Invalid {
+                crate::quantum::ir::errors::IrParameterError::Invalid {
                     index,
                     parameter: parameter.clone(),
                 },
@@ -643,24 +643,22 @@ fn validate_classical_target(context: &ValidationContext<'_>, gate: &Gate) -> Ir
     match gate.classical_target() {
         Some(target) => {
             if !gate.kind().requires_classical_target() {
-                return Err(IrError::Gate(IrGateError::UnexpectedClassicalTarget {
+                return Err(IrError::from(IrGateError::UnexpectedClassicalTarget {
                     gate: gate.kind(),
                     target,
                 }));
             }
 
             if target >= context.num_classical_bits {
-                return Err(IrError::Identifier(
-                    IrIdentifierError::ClassicalBitOutOfRange {
-                        index: target,
-                        count: context.num_classical_bits,
-                    },
-                ));
+                return Err(IrError::from(IrIdentifierError::ClassicalBitOutOfRange {
+                    index: target,
+                    count: context.num_classical_bits,
+                }));
             }
         }
 
         None if gate.kind().requires_classical_target() => {
-            return Err(IrError::Gate(IrGateError::MissingClassicalTarget));
+            return Err(IrError::from(IrGateError::MissingClassicalTarget));
         }
 
         None => {}
@@ -678,9 +676,9 @@ fn validate_measurement_representation(gate: &Gate) -> IrResult<()> {
     let is_measurement = gate.kind().is_measurement();
 
     match (is_measurement, has_measurement) {
-        (true, false) => Err(IrError::Gate(IrGateError::MissingMeasurement)),
+        (true, false) => Err(IrError::from(IrGateError::MissingMeasurement)),
 
-        (false, true) => Err(IrError::Gate(IrGateError::UnexpectedMeasurement {
+        (false, true) => Err(IrError::from(IrGateError::UnexpectedMeasurement {
             gate: gate.kind(),
         })),
 
@@ -703,22 +701,22 @@ fn validate_gate_semantics(_context: &ValidationContext<'_>, gate: &Gate) -> IrR
      */
 
     if kind.is_barrier() && gate.qubits().is_empty() {
-        return Err(IrError::Gate(IrGateError::EmptyBarrier));
+        return Err(IrError::from(IrGateError::EmptyBarrier));
     }
 
     if kind.is_reset() && gate.qubits().len() != 1 {
-        return Err(IrError::Gate(IrGateError::InvalidResetOperandCount {
+        return Err(IrError::from(IrGateError::InvalidResetOperandCount {
             actual: gate.qubits().len(),
         }));
     }
 
     if kind.is_measurement() {
         if gate.measurement().is_none() {
-            return Err(IrError::Gate(IrGateError::MissingMeasurement));
+            return Err(IrError::from(IrGateError::MissingMeasurement));
         }
 
         if gate.classical_target().is_none() {
-            return Err(IrError::Gate(IrGateError::MissingClassicalTarget));
+            return Err(IrError::from(IrGateError::MissingClassicalTarget));
         }
     }
 
@@ -731,7 +729,7 @@ fn validate_gate_semantics(_context: &ValidationContext<'_>, gate: &Gate) -> IrR
     if !kind.permits_classical_target() && gate.classical_target().is_some() {
         let target = gate.classical_target().expect("checked is_some above");
 
-        return Err(IrError::Gate(IrGateError::UnexpectedClassicalTarget {
+        return Err(IrError::from(IrGateError::UnexpectedClassicalTarget {
             gate: kind,
             target,
         }));
@@ -787,8 +785,10 @@ fn validate_measurement_namespace(
              * to prevent ambiguous static write semantics.
              */
             if !classical_targets.insert(target) {
-                return Err(IrError::Measurement(
-                    super::super::errors::IrMeasurementError::DuplicateClassicalTarget { target },
+                return Err(IrError::from(
+                    crate::quantum::ir::errors::IrMeasurementError::DuplicateClassicalTarget {
+                        target,
+                    },
                 ));
             }
         }
