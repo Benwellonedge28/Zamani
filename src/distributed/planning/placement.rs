@@ -47,7 +47,8 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::partition::{PartitionId, PartitionPlan, WorkEstimate, WorkPartition};
+pub use super::partition::WorkPartition;
+use super::partition::{PartitionId, PartitionPlan, WorkEstimate};
 
 /// A candidate execution target and its caller-owned snapshot.
 ///

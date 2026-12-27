@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -71,47 +70,24 @@
 //! Real provider-backed integration tests belong in the relevant
 //! runtime, networking, HAL, and deployment integration suites.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::distributed::planning::partition::{
-    partition_workload,
-    Dependency,
-    PartitionBudget,
-    PartitionError,
-    PartitionPlan,
-    PartitionPolicy,
-    WorkUnit,
-    WorkloadGraph,
+    partition_workload, Dependency, PartitionBudget, PartitionError, PartitionPlan,
+    PartitionPolicy, WorkUnit, WorkloadGraph,
 };
 
 use crate::distributed::planning::placement::{
-    place_partitions,
-    PlacementError,
-    PlacementEvaluator,
-    PlacementPlan,
-    PlacementPolicy,
-    PlacementTarget,
-    ProjectedLoad,
-    TargetAssessment,
-    WorkPartition,
+    place_partitions, PlacementError, PlacementEvaluator, PlacementPlan, PlacementPolicy,
+    PlacementTarget, ProjectedLoad, TargetAssessment, WorkPartition,
 };
 
 use crate::distributed::planning::scheduling::{
-    schedule_workload,
-    ResourceCapacity,
-    SchedulePlan,
-    ScheduleProfile,
-    SchedulingError,
-    SchedulingPolicy,
+    schedule_workload, ResourceCapacity, ScheduleProfile, SchedulingError, SchedulingPolicy,
 };
 
 use crate::distributed::planning::routing::{
-    find_route_by_base_cost,
-    RoutePlan,
-    RoutingBudget,
-    RoutingError,
-    RoutingGraph,
-    RoutingPolicy,
+    find_route_by_base_cost, RoutePlan, RoutingBudget, RoutingError, RoutingGraph, RoutingPolicy,
 };
 
 // =============================================================================
@@ -135,9 +111,7 @@ struct TestTargetSnapshot {
 /// than embedding a fixed hardware catalogue.
 struct TestPlacementEvaluator;
 
-impl PlacementEvaluator<u64, String, TestTargetSnapshot>
-    for TestPlacementEvaluator
-{
+impl PlacementEvaluator<u64, String, TestTargetSnapshot> for TestPlacementEvaluator {
     fn assess(
         &self,
         partition: &WorkPartition<u64>,
@@ -155,9 +129,7 @@ impl PlacementEvaluator<u64, String, TestTargetSnapshot>
 
         let required = partition.estimated_work();
 
-        let projected = projected_load
-            .assigned_work()
-            .checked_add(required);
+        let projected = projected_load.assigned_work().checked_add(required);
 
         let Some(projected) = projected else {
             return Ok(TargetAssessment::ineligible(
@@ -183,9 +155,7 @@ impl PlacementEvaluator<u64, String, TestTargetSnapshot>
 /// Missing evidence must never be interpreted as proof of support.
 struct IndeterminatePlacementEvaluator;
 
-impl PlacementEvaluator<u64, String, TestTargetSnapshot>
-    for IndeterminatePlacementEvaluator
-{
+impl PlacementEvaluator<u64, String, TestTargetSnapshot> for IndeterminatePlacementEvaluator {
     fn assess(
         &self,
         _partition: &WorkPartition<u64>,
@@ -226,25 +196,15 @@ fn workload_graph(
 /// Creates a sequential workload.
 fn sequential_workload() -> WorkloadGraph<u64> {
     workload_graph(
-        vec![
-            work_unit(1, 5),
-            work_unit(2, 4),
-            work_unit(3, 3),
-        ],
-        vec![
-            dependency(1, 2),
-            dependency(2, 3),
-        ],
+        vec![work_unit(1, 5), work_unit(2, 4), work_unit(3, 3)],
+        vec![dependency(1, 2), dependency(2, 3)],
     )
 }
 
 /// Creates compatible target snapshots.
 ///
 /// Every target has its own logical identity and supplied capabilities.
-fn targets(
-    names: &[&str],
-    capacity: u128,
-) -> Vec<PlacementTarget<String, TestTargetSnapshot>> {
+fn targets(names: &[&str], capacity: u128) -> Vec<PlacementTarget<String, TestTargetSnapshot>> {
     names
         .iter()
         .map(|name| {
@@ -288,26 +248,16 @@ fn place(
 ///
 /// Time units are supplied by the test and have no hard-coded relationship
 /// to physical clocks or a particular processor architecture.
-fn profiles(
-    graph: &WorkloadGraph<u64>,
-) -> Vec<ScheduleProfile<u64, String>> {
+fn profiles(graph: &WorkloadGraph<u64>) -> Vec<ScheduleProfile<u64, String>> {
     graph
         .units()
         .iter()
-        .map(|unit| {
-            ScheduleProfile::new(
-                *unit.id(),
-                unit.estimated_work(),
-            )
-        })
+        .map(|unit| ScheduleProfile::new(*unit.id(), unit.estimated_work()))
         .collect()
 }
 
 /// Creates a fully connected test communication topology.
-fn fully_connected_topology(
-    participants: &[String],
-    edge_cost: u128,
-) -> RoutingGraph<String> {
+fn fully_connected_topology(participants: &[String], edge_cost: u128) -> RoutingGraph<String> {
     let mut graph = RoutingGraph::new();
 
     for participant in participants {
@@ -318,11 +268,7 @@ fn fully_connected_topology(
         for destination in participants {
             if source != destination {
                 graph
-                    .add_edge(
-                        source,
-                        destination.clone(),
-                        edge_cost,
-                    )
+                    .add_edge(source, destination.clone(), edge_cost)
                     .expect("unique topology edge should be accepted");
             }
         }
@@ -392,63 +338,35 @@ fn partitioning_preserves_cross_partition_dependencies() {
 /// Verify that duplicate logical work-unit identifiers are rejected.
 #[test]
 fn partitioning_rejects_duplicate_work_unit_ids() {
-    let graph = workload_graph(
-        vec![
-            work_unit(1, 5),
-            work_unit(1, 10),
-        ],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 5), work_unit(1, 10)], Vec::new());
 
-    let result = partition_workload(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let result = partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
-    assert_eq!(
-        result,
-        Err(PartitionError::DuplicateWorkUnit),
-    );
+    assert_eq!(result, Err(PartitionError::DuplicateWorkUnit),);
 }
 
 /// Verify that unknown dependency endpoints cannot be silently discarded.
 #[test]
 fn partitioning_rejects_unknown_dependency_endpoints() {
-    let graph = workload_graph(
-        vec![work_unit(1, 5)],
-        vec![dependency(1, 999)],
-    );
+    let graph = workload_graph(vec![work_unit(1, 5)], vec![dependency(1, 999)]);
 
-    let result = partition_workload(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let result = partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
-    assert_eq!(
-        result,
-        Err(PartitionError::UnknownWorkUnit),
-    );
+    assert_eq!(result, Err(PartitionError::UnknownWorkUnit),);
 }
 
 /// Verify that an exhausted operational budget produces an explicit error.
 #[test]
 fn partitioning_reports_budget_exhaustion() {
     let graph = workload_graph(
-        vec![
-            work_unit(1, 1),
-            work_unit(2, 1),
-            work_unit(3, 1),
-        ],
+        vec![work_unit(1, 1), work_unit(2, 1), work_unit(3, 1)],
         Vec::new(),
     );
 
     let result = partition_workload(
         &graph,
         PartitionPolicy::new(),
-        PartitionBudget::unlimited()
-            .with_max_work_units(Some(2)),
+        PartitionBudget::unlimited().with_max_work_units(Some(2)),
     );
 
     assert!(matches!(
@@ -464,24 +382,11 @@ fn partitioning_reports_budget_exhaustion() {
 /// Verify that arithmetic overflow is never silently wrapped.
 #[test]
 fn partitioning_detects_work_estimate_overflow() {
-    let graph = workload_graph(
-        vec![
-            work_unit(1, u128::MAX),
-            work_unit(2, 1),
-        ],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, u128::MAX), work_unit(2, 1)], Vec::new());
 
-    let result = partition_workload(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let result = partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
-    assert_eq!(
-        result,
-        Err(PartitionError::ArithmeticOverflow),
-    );
+    assert_eq!(result, Err(PartitionError::ArithmeticOverflow),);
 }
 
 // =============================================================================
@@ -501,17 +406,11 @@ fn placement_assigns_every_partition() {
         PartitionBudget::unlimited(),
     );
 
-    let candidates = targets(
-        &["target-a", "target-b", "target-c"],
-        100,
-    );
+    let candidates = targets(&["target-a", "target-b", "target-c"], 100);
 
     let result = place(&partitions, &candidates);
 
-    assert_eq!(
-        result.assignments().len(),
-        partitions.partitions().len(),
-    );
+    assert_eq!(result.assignments().len(), partitions.partitions().len(),);
 
     result
         .validate_against(&partitions)
@@ -523,22 +422,16 @@ fn placement_assigns_every_partition() {
 fn placement_rejects_incompatible_targets() {
     let graph = sequential_workload();
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
-    let candidates = vec![
-        PlacementTarget::new(
-            "unsupported".to_owned(),
-            TestTargetSnapshot {
-                eligible: false,
-                score: 0,
-                resource_capacity: 0,
-            },
-        ),
-    ];
+    let candidates = vec![PlacementTarget::new(
+        "unsupported".to_owned(),
+        TestTargetSnapshot {
+            eligible: false,
+            score: 0,
+            resource_capacity: 0,
+        },
+    )];
 
     let result = place_partitions(
         &partitions,
@@ -558,11 +451,7 @@ fn placement_rejects_incompatible_targets() {
 fn placement_rejects_indeterminate_evidence() {
     let graph = sequential_workload();
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
     let candidates = targets(&["unknown-target"], 100);
 
@@ -584,16 +473,9 @@ fn placement_rejects_indeterminate_evidence() {
 fn placement_rejects_duplicate_target_ids() {
     let graph = sequential_workload();
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
-    let candidates = targets(
-        &["duplicate", "duplicate"],
-        100,
-    );
+    let candidates = targets(&["duplicate", "duplicate"], 100);
 
     let result = place_partitions(
         &partitions,
@@ -602,25 +484,15 @@ fn placement_rejects_duplicate_target_ids() {
         &TestPlacementEvaluator,
     );
 
-    assert_eq!(
-        result,
-        Err(PlacementError::DuplicateTarget),
-    );
+    assert_eq!(result, Err(PlacementError::DuplicateTarget),);
 }
 
 /// Verify that insufficient target capacity is not ignored.
 #[test]
 fn placement_rejects_insufficient_resource_capacity() {
-    let graph = workload_graph(
-        vec![work_unit(1, 100)],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 100)], Vec::new());
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
     let candidates = targets(&["small-target"], 10);
 
@@ -646,13 +518,8 @@ fn placement_rejects_insufficient_resource_capacity() {
 fn scheduling_preserves_dependency_order() {
     let graph = sequential_workload();
 
-    let schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("valid dependency graph should schedule");
+    let schedule = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+        .expect("valid dependency graph should schedule");
 
     let first = schedule.work(&1).expect("first task");
     let second = schedule.work(&2).expect("second task");
@@ -667,31 +534,14 @@ fn scheduling_preserves_dependency_order() {
 /// Verify that independent work can execute concurrently.
 #[test]
 fn scheduling_allows_independent_work_to_overlap() {
-    let graph = workload_graph(
-        vec![
-            work_unit(1, 5),
-            work_unit(2, 7),
-        ],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 5), work_unit(2, 7)], Vec::new());
 
-    let schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("independent tasks should schedule");
+    let schedule = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+        .expect("independent tasks should schedule");
 
-    assert_eq!(
-        schedule.work(&1).expect("task one").start(),
-        0,
-    );
+    assert_eq!(schedule.work(&1).expect("task one").start(), 0,);
 
-    assert_eq!(
-        schedule.work(&2).expect("task two").start(),
-        0,
-    );
+    assert_eq!(schedule.work(&2).expect("task two").start(), 0,);
 
     assert_eq!(schedule.makespan(), 7);
 }
@@ -700,69 +550,38 @@ fn scheduling_allows_independent_work_to_overlap() {
 #[test]
 fn scheduling_rejects_dependency_cycles() {
     let graph = workload_graph(
-        vec![
-            work_unit(1, 1),
-            work_unit(2, 1),
-        ],
-        vec![
-            dependency(1, 2),
-            dependency(2, 1),
-        ],
+        vec![work_unit(1, 1), work_unit(2, 1)],
+        vec![dependency(1, 2), dependency(2, 1)],
     );
 
-    let result = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    );
+    let result = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new());
 
-    assert_eq!(
-        result,
-        Err(SchedulingError::DependencyCycle),
-    );
+    assert_eq!(result, Err(SchedulingError::DependencyCycle),);
 }
 
 /// Verify that resource capacities constrain concurrent execution.
 #[test]
 fn scheduling_respects_shared_resource_capacity() {
-    let graph = workload_graph(
-        vec![
-            work_unit(1, 1),
-            work_unit(2, 1),
-        ],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 1), work_unit(2, 1)], Vec::new());
 
     let profiles = vec![
         ScheduleProfile::new(1, 5)
             .with_resource_demands([("execution-slot".to_owned(), 1)])
             .expect("valid resource demand"),
-
         ScheduleProfile::new(2, 7)
             .with_resource_demands([("execution-slot".to_owned(), 1)])
             .expect("valid resource demand"),
     ];
 
-    let capacities = vec![
-        ResourceCapacity::new("execution-slot".to_owned(), 1),
-    ];
+    let capacities = vec![ResourceCapacity::new("execution-slot".to_owned(), 1)];
 
-    let schedule = schedule_workload(
-        &graph,
-        &profiles,
-        &capacities,
-        SchedulingPolicy::new(),
-    )
-    .expect("work should schedule within capacity");
+    let schedule = schedule_workload(&graph, &profiles, &capacities, SchedulingPolicy::new())
+        .expect("work should schedule within capacity");
 
     let first = schedule.work(&1).expect("first task");
     let second = schedule.work(&2).expect("second task");
 
-    assert!(
-        first.finish() <= second.start()
-            || second.finish() <= first.start()
-    );
+    assert!(first.finish() <= second.start() || second.finish() <= first.start());
 
     assert_eq!(schedule.makespan(), 12);
 }
@@ -770,27 +589,15 @@ fn scheduling_respects_shared_resource_capacity() {
 /// Verify that an impossible resource demand is reported.
 #[test]
 fn scheduling_rejects_impossible_resource_demands() {
-    let graph = workload_graph(
-        vec![work_unit(1, 1)],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 1)], Vec::new());
 
-    let profiles = vec![
-        ScheduleProfile::new(1, 5)
-            .with_resource_demands([("memory".to_owned(), 100)])
-            .expect("valid resource demand"),
-    ];
+    let profiles = vec![ScheduleProfile::new(1, 5)
+        .with_resource_demands([("memory".to_owned(), 100)])
+        .expect("valid resource demand")];
 
-    let capacities = vec![
-        ResourceCapacity::new("memory".to_owned(), 50),
-    ];
+    let capacities = vec![ResourceCapacity::new("memory".to_owned(), 50)];
 
-    let result = schedule_workload(
-        &graph,
-        &profiles,
-        &capacities,
-        SchedulingPolicy::new(),
-    );
+    let result = schedule_workload(&graph, &profiles, &capacities, SchedulingPolicy::new());
 
     assert!(matches!(
         result,
@@ -805,29 +612,13 @@ fn scheduling_rejects_impossible_resource_demands() {
 /// Verify that missing profiles cannot produce an incomplete schedule.
 #[test]
 fn scheduling_rejects_missing_work_profiles() {
-    let graph = workload_graph(
-        vec![
-            work_unit(1, 1),
-            work_unit(2, 1),
-        ],
-        Vec::new(),
-    );
+    let graph = workload_graph(vec![work_unit(1, 1), work_unit(2, 1)], Vec::new());
 
-    let incomplete_profiles = vec![
-        ScheduleProfile::<u64, String>::new(1, 5),
-    ];
+    let incomplete_profiles = vec![ScheduleProfile::<u64, String>::new(1, 5)];
 
-    let result = schedule_workload(
-        &graph,
-        &incomplete_profiles,
-        &[],
-        SchedulingPolicy::new(),
-    );
+    let result = schedule_workload(&graph, &incomplete_profiles, &[], SchedulingPolicy::new());
 
-    assert_eq!(
-        result,
-        Err(SchedulingError::MissingScheduleProfile),
-    );
+    assert_eq!(result, Err(SchedulingError::MissingScheduleProfile),);
 }
 
 // =============================================================================
@@ -844,19 +635,11 @@ fn routing_finds_a_valid_communication_path() {
     graph.add_node("destination".to_owned());
 
     graph
-        .add_edge(
-            &"source".to_owned(),
-            "relay".to_owned(),
-            2,
-        )
+        .add_edge(&"source".to_owned(), "relay".to_owned(), 2)
         .expect("valid edge");
 
     graph
-        .add_edge(
-            &"relay".to_owned(),
-            "destination".to_owned(),
-            3,
-        )
+        .add_edge(&"relay".to_owned(), "destination".to_owned(), 3)
         .expect("valid edge");
 
     let route = find_route_by_base_cost(
@@ -898,39 +681,22 @@ fn routing_rejects_disconnected_targets() {
         RoutingPolicy::new(),
     );
 
-    assert_eq!(
-        result,
-        Err(RoutingError::NoRoute),
-    );
+    assert_eq!(result, Err(RoutingError::NoRoute),);
 }
 
 /// Verify that route budgets are enforced.
 #[test]
 fn routing_enforces_configured_hop_budgets() {
-    let participants = vec![
-        "a".to_owned(),
-        "b".to_owned(),
-        "c".to_owned(),
-    ];
+    let participants = vec!["a".to_owned(), "b".to_owned(), "c".to_owned()];
 
     let graph = fully_connected_topology(&participants, 1);
 
-    let policy = RoutingPolicy::new().with_budget(
-        RoutingBudget::unlimited()
-            .with_max_hops(Some(0)),
-    );
+    let policy =
+        RoutingPolicy::new().with_budget(RoutingBudget::unlimited().with_max_hops(Some(0)));
 
-    let result = find_route_by_base_cost(
-        &graph,
-        &"a".to_owned(),
-        &"c".to_owned(),
-        policy,
-    );
+    let result = find_route_by_base_cost(&graph, &"a".to_owned(), &"c".to_owned(), policy);
 
-    assert_eq!(
-        result,
-        Err(RoutingError::HopBudgetExceeded),
-    );
+    assert_eq!(result, Err(RoutingError::HopBudgetExceeded),);
 }
 
 /// Verify that routing arithmetic does not wrap.
@@ -942,25 +708,13 @@ fn routing_rejects_cost_overflow() {
     graph.add_node(2_u64);
     graph.add_node(3_u64);
 
-    graph
-        .add_edge(&1, 2, u128::MAX)
-        .expect("valid edge");
+    graph.add_edge(&1, 2, u128::MAX).expect("valid edge");
 
-    graph
-        .add_edge(&2, 3, 1)
-        .expect("valid edge");
+    graph.add_edge(&2, 3, 1).expect("valid edge");
 
-    let result = find_route_by_base_cost(
-        &graph,
-        &1,
-        &3,
-        RoutingPolicy::new(),
-    );
+    let result = find_route_by_base_cost(&graph, &1, &3, RoutingPolicy::new());
 
-    assert_eq!(
-        result,
-        Err(RoutingError::CostBudgetExceeded),
-    );
+    assert_eq!(result, Err(RoutingError::CostBudgetExceeded),);
 }
 
 // =============================================================================
@@ -995,10 +749,7 @@ fn complete_distributed_planning_pipeline() {
         .expect("partitioning must preserve workload semantics");
 
     // Stage 2: Target placement.
-    let candidates = targets(
-        &["target-a", "target-b", "target-c"],
-        100,
-    );
+    let candidates = targets(&["target-a", "target-b", "target-c"], 100);
 
     let placement = place(&partitions, &candidates);
 
@@ -1007,13 +758,8 @@ fn complete_distributed_planning_pipeline() {
         .expect("placement must cover the partition plan");
 
     // Stage 3: Dependency-aware scheduling.
-    let schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("valid workload should schedule");
+    let schedule = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+        .expect("valid workload should schedule");
 
     assert_eq!(schedule.scheduled().len(), graph.units().len());
 
@@ -1026,10 +772,7 @@ fn complete_distributed_planning_pipeline() {
         .map(|target| target.id().clone())
         .collect();
 
-    let topology = fully_connected_topology(
-        &participant_ids,
-        1,
-    );
+    let topology = fully_connected_topology(&participant_ids, 1);
 
     // Stage 5: Route every cross-partition dependency.
     for boundary in partitions.boundaries() {
@@ -1073,20 +816,9 @@ fn same_workload_supports_different_resource_topologies() {
         PartitionBudget::unlimited(),
     );
 
-    let small_topology = targets(
-        &["local-executor"],
-        100,
-    );
+    let small_topology = targets(&["local-executor"], 100);
 
-    let larger_topology = targets(
-        &[
-            "edge-a",
-            "edge-b",
-            "cloud-a",
-            "accelerator-a",
-        ],
-        100,
-    );
+    let larger_topology = targets(&["edge-a", "edge-b", "cloud-a", "accelerator-a"], 100);
 
     let first = place(&partitions, &small_topology);
     let second = place(&partitions, &larger_topology);
@@ -1118,15 +850,9 @@ fn placement_is_deterministic_for_identical_snapshots() {
         PartitionBudget::unlimited(),
     );
 
-    let first_targets = targets(
-        &["a", "b", "c"],
-        100,
-    );
+    let first_targets = targets(&["a", "b", "c"], 100);
 
-    let second_targets = targets(
-        &["c", "a", "b"],
-        100,
-    );
+    let second_targets = targets(&["c", "a", "b"], 100);
 
     let first = place(&partitions, &first_targets);
     let second = place(&partitions, &second_targets);
@@ -1144,35 +870,18 @@ fn planning_results_are_deterministic() {
         .with_target_partition_count(Some(3))
         .with_max_units_per_partition(Some(1));
 
-    let first = partition(
-        &graph,
-        policy,
-        PartitionBudget::unlimited(),
-    );
+    let first = partition(&graph, policy, PartitionBudget::unlimited());
 
-    let second = partition(
-        &graph,
-        policy,
-        PartitionBudget::unlimited(),
-    );
+    let second = partition(&graph, policy, PartitionBudget::unlimited());
 
     assert_eq!(first, second);
 
-    let first_schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("first schedule");
+    let first_schedule = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+        .expect("first schedule");
 
-    let second_schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("second schedule");
+    let second_schedule =
+        schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+            .expect("second schedule");
 
     assert_eq!(first_schedule, second_schedule);
 }
@@ -1190,23 +899,14 @@ fn planning_handles_larger_generated_workloads() {
     let workload_size: usize = 257;
 
     let units = (0..workload_size)
-        .map(|index| {
-            work_unit(
-                index as u64,
-                (index as u128).saturating_add(1),
-            )
-        })
+        .map(|index| work_unit(index as u64, (index as u128).saturating_add(1)))
         .collect();
 
-    let graph = workload_graph(
-        units,
-        Vec::new(),
-    );
+    let graph = workload_graph(units, Vec::new());
 
     let plan = partition(
         &graph,
-        PartitionPolicy::new()
-            .with_target_partition_count(Some(17)),
+        PartitionPolicy::new().with_target_partition_count(Some(17)),
         PartitionBudget::unlimited(),
     );
 
@@ -1232,20 +932,11 @@ fn planning_handles_larger_generated_workloads() {
 #[test]
 fn planning_supports_large_representable_logical_identifiers() {
     let graph = workload_graph(
-        vec![
-            work_unit(1, 1),
-            work_unit(u64::MAX, 1),
-        ],
-        vec![
-            dependency(1, u64::MAX),
-        ],
+        vec![work_unit(1, 1), work_unit(u64::MAX, 1)],
+        vec![dependency(1, u64::MAX)],
     );
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
     partitions
         .validate_against(&graph)
@@ -1255,16 +946,9 @@ fn planning_supports_large_representable_logical_identifiers() {
 /// Verify that an empty workload is handled without inventing work.
 #[test]
 fn empty_workload_is_valid_across_planning_stages() {
-    let graph = workload_graph(
-        Vec::new(),
-        Vec::new(),
-    );
+    let graph = workload_graph(Vec::new(), Vec::new());
 
-    let partitions = partition(
-        &graph,
-        PartitionPolicy::new(),
-        PartitionBudget::unlimited(),
-    );
+    let partitions = partition(&graph, PartitionPolicy::new(), PartitionBudget::unlimited());
 
     assert!(partitions.is_empty());
 
@@ -1278,13 +962,8 @@ fn empty_workload_is_valid_across_planning_stages() {
 
     assert!(placement.is_empty());
 
-    let schedule = schedule_workload(
-        &graph,
-        &[],
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("empty workload should schedule");
+    let schedule = schedule_workload::<_, &str>(&graph, &[], &[], SchedulingPolicy::new())
+        .expect("empty workload should schedule");
 
     assert!(schedule.is_empty());
     assert_eq!(schedule.makespan(), 0);
@@ -1299,19 +978,10 @@ fn empty_workload_is_valid_across_planning_stages() {
 fn schedule_contains_only_original_work_units() {
     let graph = sequential_workload();
 
-    let schedule = schedule_workload(
-        &graph,
-        &profiles(&graph),
-        &[],
-        SchedulingPolicy::new(),
-    )
-    .expect("schedule should succeed");
+    let schedule = schedule_workload(&graph, &profiles(&graph), &[], SchedulingPolicy::new())
+        .expect("schedule should succeed");
 
-    let expected: BTreeSet<u64> = graph
-        .units()
-        .iter()
-        .map(|unit| *unit.id())
-        .collect();
+    let expected: BTreeSet<u64> = graph.units().iter().map(|unit| *unit.id()).collect();
 
     let actual: BTreeSet<u64> = schedule
         .scheduled()
@@ -1335,21 +1005,18 @@ fn placement_contains_only_original_partitions() {
         PartitionBudget::unlimited(),
     );
 
-    let placement = place(
-        &partitions,
-        &targets(&["a", "b", "c"], 100),
-    );
+    let placement = place(&partitions, &targets(&["a", "b", "c"], 100));
 
     let expected: BTreeSet<_> = partitions
         .partitions()
         .iter()
-        .map(|partition| partition.id())
+        .map(super::super::planning::partition::WorkPartition::id)
         .collect();
 
     let actual: BTreeSet<_> = placement
         .assignments()
         .iter()
-        .map(|assignment| assignment.partition())
+        .map(super::super::planning::placement::PlacementAssignment::partition)
         .collect();
 
     assert_eq!(actual, expected);
@@ -1358,15 +1025,9 @@ fn placement_contains_only_original_partitions() {
 /// Ensure that route plans retain their requested logical endpoints.
 #[test]
 fn route_preserves_requested_endpoints() {
-    let participants = vec![
-        "first".to_owned(),
-        "second".to_owned(),
-    ];
+    let participants = vec!["first".to_owned(), "second".to_owned()];
 
-    let graph = fully_connected_topology(
-        &participants,
-        7,
-    );
+    let graph = fully_connected_topology(&participants, 7);
 
     let route: RoutePlan<String> = find_route_by_base_cost(
         &graph,

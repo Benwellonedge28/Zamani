@@ -399,3 +399,11 @@ pub mod checkpoint;
 /// This module determines whether another attempt may be considered.
 /// It does not execute retries, schedule work, or perform network I/O.
 pub mod retry;
+
+/// Idempotency keys and duplicate-request detection, so a retried
+/// operation is applied at most once.
+pub mod idempotency;
+
+/// Recovery planning and journalled execution of recovery actions after a
+/// failure.
+pub mod recovery;

@@ -707,157 +707,9 @@ fn validate_provider_id(provider_id: &str) -> Result<(), ProviderRegistryError> 
 // Execution results
 // -----------------------------------------------------------------------------
 
-/// Successful result for one logical task.
-pub struct TaskExecutionResult<O> {
-    task_id: TaskId,
-    provider_id: String,
-    output: O,
-    elapsed: Duration,
-}
-
-impl<O> TaskExecutionResult<O> {
-    /// Returns the logical task identifier.
-    #[must_use]
-    pub const fn task_id(&self) -> TaskId {
-        self.task_id
-    }
-
-    /// Returns the provider that executed the task.
-    #[must_use]
-    pub fn provider_id(&self) -> &str {
-        &self.provider_id
-    }
-
-    /// Returns the execution output.
-    #[must_use]
-    pub const fn output(&self) -> &O {
-        &self.output
-    }
-
-    /// Consumes the result and returns its output.
-    #[must_use]
-    pub fn into_output(self) -> O {
-        self.output
-    }
-
-    /// Returns the measured local execution duration.
-    #[must_use]
-    pub const fn elapsed(&self) -> Duration {
-        self.elapsed
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for TaskExecutionResult<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TaskExecutionResult")
-            .field("task_id", &self.task_id)
-            .field("provider_id", &self.provider_id)
-            .field("output", &self.output)
-            .field("elapsed", &self.elapsed)
-            .finish()
-    }
-}
-
-/// Successful execution report.
-///
-/// A report is produced only when all work items in the validated plan
-/// have completed successfully.
-pub struct ExecutionReport<O> {
-    plan_id: PlanId,
-    results: Vec<TaskExecutionResult<O>>,
-    started_at: Instant,
-    finished_at: Instant,
-}
-
-impl<O> ExecutionReport<O> {
-    /// Returns the executed plan identifier.
-    #[must_use]
-    pub const fn plan_id(&self) -> PlanId {
-        self.plan_id
-    }
-
-    /// Returns all successful task results in execution-plan order.
-    #[must_use]
-    pub fn results(&self) -> &[TaskExecutionResult<O>] {
-        &self.results
-    }
-
-    /// Returns the number of successfully executed tasks.
-    #[must_use]
-    pub const fn completed_tasks(&self) -> usize {
-        self.results.len()
-    }
-
-    /// Returns whether the execution contained no tasks.
-    #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.results.is_empty()
-    }
-
-    /// Returns the overall local execution duration.
-    #[must_use]
-    pub fn elapsed(&self) -> Duration {
-        self.finished_at.saturating_duration_since(self.started_at)
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ExecutionReport")
-            .field("plan_id", &self.plan_id)
-            .field("results", &self.results)
-            .field("elapsed", &self.elapsed())
-            .finish_non_exhaustive()
-    }
-}
-
-/// Failure of a distributed execution invocation.
-///
-/// Completed results are retained even when a later task fails or
-/// execution is cancelled.
-///
-/// No incomplete execution is represented as a successful report.
-pub struct ExecutionFailure<O> {
-    // Both parts are boxed so `Result<_, ExecutionFailure<_>>` stays small
-    // on the success path.
-    error: Box<DistributedError>,
-    partial_report: Box<ExecutionReport<O>>,
-}
-
-impl<O> ExecutionFailure<O> {
-    /// Returns the original classified execution error.
-    #[must_use]
-    pub fn error(&self) -> &DistributedError {
-        &self.error
-    }
-
-    /// Consumes the failure and returns its original error.
-    #[must_use]
-    pub fn into_error(self) -> DistributedError {
-        *self.error
-    }
-
-    /// Returns successfully completed results preceding the failure.
-    #[must_use]
-    pub fn partial_report(&self) -> &ExecutionReport<O> {
-        &self.partial_report
-    }
-
-    /// Consumes the failure and returns both the error and partial results.
-    #[must_use]
-    pub fn into_parts(self) -> (DistributedError, ExecutionReport<O>) {
-        (*self.error, *self.partial_report)
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for ExecutionFailure<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ExecutionFailure")
-            .field("error", &self.error)
-            .field("partial_report", &self.partial_report)
-            .finish()
-    }
-}
+// The executor reports through the shared result types in `results.rs`, so
+// callers and executor implementations see one set of result types.
+pub use super::results::{ExecutionFailure, ExecutionReport, TaskExecutionResult};
 
 // -----------------------------------------------------------------------------
 // Executor
@@ -988,14 +840,11 @@ where
 
         let mut results = Vec::new();
 
-        let fail = |error, results, started_at| ExecutionFailure {
-            error: Box::new(error),
-            partial_report: Box::new(ExecutionReport {
-                plan_id,
-                results,
-                started_at,
-                finished_at: Instant::now(),
-            }),
+        let fail = |error, results, started_at| {
+            ExecutionFailure::new(
+                error,
+                ExecutionReport::new(plan_id, results, started_at, Instant::now()),
+            )
         };
 
         if let Err(error) = control.check() {

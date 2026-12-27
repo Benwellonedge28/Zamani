@@ -83,36 +83,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedErrorKind,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedErrorKind, DistributedResult};
 
-use crate::distributed::ids::{
-    PlanId,
-    TaskId,
-};
+use crate::distributed::ids::{PlanId, TaskId};
 
 use crate::distributed::execution::executor::{
-    CancellationSignal as ExecutorCancellationSignal,
-    DistributedExecutor,
-    ExecutablePlan,
-    ExecutionControl as ExecutorControl,
-    ExecutionProvider,
-    ProviderAssessment,
-    ProviderRegistry,
+    CancellationSignal as ExecutorCancellationSignal, DistributedExecutor, ExecutablePlan,
+    ExecutionControl as ExecutorControl, ExecutionProvider, ProviderAssessment, ProviderRegistry,
     ProviderRegistryError,
 };
 
-use crate::distributed::execution::lifecycle::{
-    ExecutionLifecycle,
-    ExecutionState,
-};
+use crate::distributed::execution::lifecycle::{ExecutionLifecycle, ExecutionState};
 
 use crate::distributed::execution::cancellation::{
-    CancellationToken,
-    ExecutionControl as TokenExecutionControl,
+    CancellationToken, ExecutionControl as TokenExecutionControl,
 };
 
 // =============================================================================
@@ -143,8 +127,7 @@ impl TestPlan {
     /// Constructs a valid test plan from the supplied work items.
     fn new(sequence: u128, work: Vec<TestWork>) -> Self {
         Self {
-            id: PlanId::new(1, sequence)
-                .expect("test plan identity must be valid"),
+            id: PlanId::new(1, sequence).expect("test plan identity must be valid"),
             work,
             valid: true,
         }
@@ -153,8 +136,7 @@ impl TestPlan {
     /// Constructs an invalid test plan.
     fn invalid(sequence: u128, work: Vec<TestWork>) -> Self {
         Self {
-            id: PlanId::new(1, sequence)
-                .expect("test plan identity must be valid"),
+            id: PlanId::new(1, sequence).expect("test plan identity must be valid"),
             work,
             valid: false,
         }
@@ -196,21 +178,14 @@ impl ExecutablePlan for TestPlan {
 /// Creates a test work item using a stable logical task identity.
 fn work(sequence: u128, value: u64) -> TestWork {
     TestWork {
-        id: TaskId::new(1, sequence)
-            .expect("test task identity must be valid"),
+        id: TaskId::new(1, sequence).expect("test task identity must be valid"),
         value,
     }
 }
 
 /// Creates a two-task plan for ordinary execution tests.
 fn ordinary_plan() -> TestPlan {
-    TestPlan::new(
-        1,
-        vec![
-            work(1, 10),
-            work(2, 20),
-        ],
-    )
+    TestPlan::new(1, vec![work(1, 10), work(2, 20)])
 }
 
 // =============================================================================
@@ -233,10 +208,7 @@ struct TestProvider {
 
 impl TestProvider {
     /// Constructs an eligible provider.
-    fn eligible(
-        id: impl Into<String>,
-        score: u128,
-    ) -> Self {
+    fn eligible(id: impl Into<String>, score: u128) -> Self {
         Self {
             id: id.into(),
             score,
@@ -258,11 +230,7 @@ impl TestProvider {
     }
 
     /// Constructs a provider that fails on the selected task.
-    fn failing(
-        id: impl Into<String>,
-        score: u128,
-        task_id: TaskId,
-    ) -> Self {
+    fn failing(id: impl Into<String>, score: u128, task_id: TaskId) -> Self {
         Self {
             id: id.into(),
             score,
@@ -283,10 +251,7 @@ impl ExecutionProvider<TestWork, u64> for TestProvider {
         &self.id
     }
 
-    fn assess(
-        &self,
-        _work: &TestWork,
-    ) -> DistributedResult<ProviderAssessment> {
+    fn assess(&self, _work: &TestWork) -> DistributedResult<ProviderAssessment> {
         if self.rejected {
             return Ok(ProviderAssessment::ineligible(
                 "test provider deliberately rejects this workload",
@@ -299,11 +264,7 @@ impl ExecutionProvider<TestWork, u64> for TestProvider {
         ))
     }
 
-    fn execute(
-        &self,
-        work: &TestWork,
-        control: &ExecutorControl,
-    ) -> DistributedResult<u64> {
+    fn execute(&self, work: &TestWork, control: &ExecutorControl) -> DistributedResult<u64> {
         control.check()?;
 
         self.invocations.fetch_add(1, Ordering::Relaxed);
@@ -354,10 +315,7 @@ fn executor_with_local_provider() -> DistributedExecutor<TestWork, u64> {
 }
 
 /// Registers a provider using the executor's real registry interface.
-fn register_provider(
-    executor: &DistributedExecutor<TestWork, u64>,
-    provider: TestProvider,
-) {
+fn register_provider(executor: &DistributedExecutor<TestWork, u64>, provider: TestProvider) {
     executor
         .registry()
         .register(Arc::new(provider))
@@ -448,7 +406,7 @@ fn empty_plan_succeeds_without_registered_providers() {
 
 #[test]
 fn invalid_plan_is_rejected_before_provider_execution() {
-    let executor = executor_with_local_provider();
+    let _executor = executor_with_local_provider();
 
     let provider = TestProvider::eligible("counted-provider", 1);
     let invocations = provider.invocation_counter();
@@ -457,19 +415,13 @@ fn invalid_plan_is_rejected_before_provider_execution() {
 
     register_provider(&executor, provider);
 
-    let plan = TestPlan::invalid(
-        3,
-        vec![work(3, 30)],
-    );
+    let plan = TestPlan::invalid(3, vec![work(3, 30)]);
 
     let failure = executor
         .execute(&plan, &ExecutorControl::new())
         .expect_err("invalid plan must not execute");
 
-    assert_eq!(
-        failure.error().kind(),
-        DistributedErrorKind::PlanningFailed,
-    );
+    assert_eq!(failure.error().kind(), DistributedErrorKind::PlanningFailed,);
 
     assert_eq!(failure.partial_report().completed_tasks(), 0);
     assert_eq!(invocations.load(Ordering::Relaxed), 0);
@@ -483,10 +435,7 @@ fn non_empty_plan_without_providers_is_not_reported_as_success() {
         .execute(&ordinary_plan(), &ExecutorControl::new())
         .expect_err("non-empty plan without providers must fail");
 
-    assert_eq!(
-        failure.error().kind(),
-        DistributedErrorKind::Unavailable,
-    );
+    assert_eq!(failure.error().kind(), DistributedErrorKind::Unavailable,);
 
     assert_eq!(failure.completed_tasks(), 0);
 }
@@ -495,10 +444,7 @@ fn non_empty_plan_without_providers_is_not_reported_as_success() {
 fn provider_ineligibility_is_not_treated_as_success() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    register_provider(
-        &executor,
-        TestProvider::rejecting("unsupported-provider"),
-    );
+    register_provider(&executor, TestProvider::rejecting("unsupported-provider"));
 
     let failure = executor
         .execute(&ordinary_plan(), &ExecutorControl::new())
@@ -520,10 +466,7 @@ fn provider_ineligibility_is_not_treated_as_success() {
 fn selects_the_lowest_scoring_eligible_provider() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    register_provider(
-        &executor,
-        TestProvider::eligible("slower-provider", 100),
-    );
+    register_provider(&executor, TestProvider::eligible("slower-provider", 100));
 
     let preferred = TestProvider::eligible("preferred-provider", 5);
     let preferred_calls = preferred.invocation_counter();
@@ -534,42 +477,33 @@ fn selects_the_lowest_scoring_eligible_provider() {
         .execute(&ordinary_plan(), &ExecutorControl::new())
         .expect("an eligible provider should execute the plan");
 
-    assert_eq!(
-        report.results()[0].provider_id(),
-        "preferred-provider",
-    );
+    assert_eq!(report.results()[0].provider_id(), "preferred-provider",);
 
-    assert_eq!(
-        preferred_calls.load(Ordering::Relaxed),
-        2,
-    );
+    assert_eq!(preferred_calls.load(Ordering::Relaxed), 2,);
 }
 
 #[test]
 fn provider_selection_uses_identifier_as_deterministic_tie_breaker() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    let provider_b = TestProvider::eligible("provider-b", 10);
-    let provider_b_calls = provider_b.invocation_counter();
+    let beta_provider = TestProvider::eligible("provider-b", 10);
+    let beta_calls = beta_provider.invocation_counter();
 
-    let provider_a = TestProvider::eligible("provider-a", 10);
-    let provider_a_calls = provider_a.invocation_counter();
+    let alpha_provider = TestProvider::eligible("provider-a", 10);
+    let alpha_calls = alpha_provider.invocation_counter();
 
     // Deliberately register in reverse lexical order.
-    register_provider(&executor, provider_b);
-    register_provider(&executor, provider_a);
+    register_provider(&executor, beta_provider);
+    register_provider(&executor, alpha_provider);
 
     let report = executor
         .execute(&ordinary_plan(), &ExecutorControl::new())
         .expect("execution should select an eligible provider");
 
-    assert_eq!(
-        report.results()[0].provider_id(),
-        "provider-a",
-    );
+    assert_eq!(report.results()[0].provider_id(), "provider-a",);
 
-    assert_eq!(provider_a_calls.load(Ordering::Relaxed), 2);
-    assert_eq!(provider_b_calls.load(Ordering::Relaxed), 0);
+    assert_eq!(alpha_calls.load(Ordering::Relaxed), 2);
+    assert_eq!(beta_calls.load(Ordering::Relaxed), 0);
 }
 
 #[test]
@@ -589,7 +523,9 @@ fn provider_registry_returns_deterministically_ordered_identifiers() {
         .expect("registration should succeed");
 
     assert_eq!(
-        registry.provider_ids().expect("registry read should succeed"),
+        registry
+            .provider_ids()
+            .expect("registry read should succeed"),
         vec![
             "provider-a".to_owned(),
             "provider-m".to_owned(),
@@ -666,13 +602,13 @@ fn executor_clones_share_the_same_provider_registry() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
     let cloned = executor.clone();
 
-    register_provider(
-        &executor,
-        TestProvider::eligible("shared-provider", 1),
-    );
+    register_provider(&executor, TestProvider::eligible("shared-provider", 1));
 
     assert_eq!(
-        cloned.registry().provider_ids().expect("registry read should succeed"),
+        cloned
+            .registry()
+            .provider_ids()
+            .expect("registry read should succeed"),
         vec!["shared-provider".to_owned()],
     );
 }
@@ -685,14 +621,9 @@ fn executor_clones_share_the_same_provider_registry() {
 fn provider_failure_preserves_earlier_successful_results() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    let failing_task = TaskId::new(1, 2)
-        .expect("test task identity must be valid");
+    let failing_task = TaskId::new(1, 2).expect("test task identity must be valid");
 
-    let provider = TestProvider::failing(
-        "partially-failing-provider",
-        1,
-        failing_task,
-    );
+    let provider = TestProvider::failing("partially-failing-provider", 1, failing_task);
 
     register_provider(&executor, provider);
 
@@ -720,21 +651,13 @@ fn provider_failure_preserves_earlier_successful_results() {
 fn executor_does_not_automatically_fallback_after_provider_execution_failure() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    let failing_task = TaskId::new(1, 1)
-        .expect("test task identity must be valid");
+    let failing_task = TaskId::new(1, 1).expect("test task identity must be valid");
 
-    let preferred = TestProvider::failing(
-        "preferred-provider",
-        1,
-        failing_task,
-    );
+    let preferred = TestProvider::failing("preferred-provider", 1, failing_task);
 
     let preferred_calls = preferred.invocation_counter();
 
-    let fallback = TestProvider::eligible(
-        "fallback-provider",
-        100,
-    );
+    let fallback = TestProvider::eligible("fallback-provider", 100);
 
     let fallback_calls = fallback.invocation_counter();
 
@@ -761,8 +684,7 @@ fn executor_does_not_automatically_fallback_after_provider_execution_failure() {
 fn provider_error_context_does_not_erase_original_error_classification() {
     let executor = DistributedExecutor::<TestWork, u64>::new();
 
-    let failing_task = TaskId::new(1, 1)
-        .expect("test task identity must be valid");
+    let failing_task = TaskId::new(1, 1).expect("test task identity must be valid");
 
     register_provider(
         &executor,
@@ -778,10 +700,7 @@ fn provider_error_context_does_not_erase_original_error_classification() {
         DistributedErrorKind::ExecutionFailed,
     );
 
-    assert_eq!(
-        failure.error().code(),
-        "distributed.execution_failed",
-    );
+    assert_eq!(failure.error().code(), "distributed.execution_failed",);
 }
 
 // =============================================================================
@@ -800,17 +719,13 @@ fn executor_rejects_already_cancelled_execution() {
 
     let executor = executor_with_local_provider();
 
-    let control = ExecutorControl::new()
-        .with_cancellation(Arc::new(AlreadyCancelled));
+    let control = ExecutorControl::new().with_cancellation(Arc::new(AlreadyCancelled));
 
     let failure = executor
         .execute(&ordinary_plan(), &control)
         .expect_err("cancelled execution must not start");
 
-    assert_eq!(
-        failure.error().kind(),
-        DistributedErrorKind::Cancelled,
-    );
+    assert_eq!(failure.error().kind(), DistributedErrorKind::Cancelled,);
 
     assert_eq!(failure.completed_tasks(), 0);
 }
@@ -819,8 +734,7 @@ fn executor_rejects_already_cancelled_execution() {
 fn executor_rejects_an_expired_deadline() {
     let executor = executor_with_local_provider();
 
-    let control = ExecutorControl::new()
-        .with_deadline(Instant::now());
+    let control = ExecutorControl::new().with_deadline(Instant::now());
 
     let failure = executor
         .execute(&ordinary_plan(), &control)
@@ -843,17 +757,13 @@ fn executor_observes_cancellation_token_through_explicit_adapter() {
 
     let signal = Arc::new(TokenSignalAdapter(token));
 
-    let control = ExecutorControl::new()
-        .with_cancellation(signal);
+    let control = ExecutorControl::new().with_cancellation(signal);
 
     let failure = executor
         .execute(&ordinary_plan(), &control)
         .expect_err("adapted cancellation must prevent execution");
 
-    assert_eq!(
-        failure.error().kind(),
-        DistributedErrorKind::Cancelled,
-    );
+    assert_eq!(failure.error().kind(), DistributedErrorKind::Cancelled,);
 }
 
 // =============================================================================
@@ -870,10 +780,7 @@ fn cancellation_token_clones_share_the_cancellation_state() {
     assert!(token.cancel("requested by test"));
 
     assert!(cloned.is_cancelled());
-    assert_eq!(
-        cloned.reason().as_deref(),
-        Some("requested by test"),
-    );
+    assert_eq!(cloned.reason().as_deref(), Some("requested by test"),);
 }
 
 #[test]
@@ -883,19 +790,15 @@ fn cancellation_token_preserves_the_first_cancellation_reason() {
     assert!(token.cancel("first reason"));
     assert!(!token.cancel("second reason"));
 
-    assert_eq!(
-        token.reason().as_deref(),
-        Some("first reason"),
-    );
+    assert_eq!(token.reason().as_deref(), Some("first reason"),);
 }
 
 #[test]
 fn child_cancellation_observes_parent_cancellation() {
     let parent = CancellationToken::new();
 
-    let parent_signal: Arc<
-        dyn crate::distributed::execution::cancellation::CancellationSignal,
-    > = Arc::new(parent.clone());
+    let parent_signal: Arc<dyn crate::distributed::execution::cancellation::CancellationSignal> =
+        Arc::new(parent.clone());
 
     let child = CancellationToken::linked_to(parent_signal);
 
@@ -904,10 +807,7 @@ fn child_cancellation_observes_parent_cancellation() {
     assert!(parent.cancel("parent stopped"));
 
     assert!(child.is_cancelled());
-    assert_eq!(
-        child.reason().as_deref(),
-        Some("parent stopped"),
-    );
+    assert_eq!(child.reason().as_deref(), Some("parent stopped"),);
 }
 
 #[test]
@@ -924,25 +824,18 @@ fn cancellation_module_execution_control_reports_typed_cancellation() {
         .check()
         .expect_err("token cancellation must be visible");
 
-    assert_eq!(
-        error.kind(),
-        DistributedErrorKind::Cancelled,
-    );
+    assert_eq!(error.kind(), DistributedErrorKind::Cancelled,);
 }
 
 #[test]
 fn cancellation_module_execution_control_checks_deadlines() {
-    let control = TokenExecutionControl::new()
-        .with_deadline(Instant::now());
+    let control = TokenExecutionControl::new().with_deadline(Instant::now());
 
     let error = control
         .check()
         .expect_err("expired deadline must be reported");
 
-    assert_eq!(
-        error.kind(),
-        DistributedErrorKind::DeadlineExceeded,
-    );
+    assert_eq!(error.kind(), DistributedErrorKind::DeadlineExceeded,);
 }
 
 // =============================================================================
@@ -997,10 +890,7 @@ fn lifecycle_rejects_duplicate_execution_acceptance() {
         .accept(execution_id)
         .expect_err("duplicate acceptance must fail");
 
-    assert_eq!(
-        error.kind(),
-        DistributedErrorKind::Conflict,
-    );
+    assert_eq!(error.kind(), DistributedErrorKind::Conflict,);
 }
 
 #[test]
@@ -1016,10 +906,7 @@ fn lifecycle_rejects_completion_before_execution_starts() {
         .complete(&execution_id)
         .expect_err("completion before start must fail");
 
-    assert_eq!(
-        error.kind(),
-        DistributedErrorKind::Conflict,
-    );
+    assert_eq!(error.kind(), DistributedErrorKind::Conflict,);
 }
 
 #[test]
@@ -1043,10 +930,7 @@ fn lifecycle_does_not_allow_terminal_state_reopening() {
         .start(&execution_id)
         .expect_err("terminal execution must not restart implicitly");
 
-    assert_eq!(
-        error.kind(),
-        DistributedErrorKind::Conflict,
-    );
+    assert_eq!(error.kind(), DistributedErrorKind::Conflict,);
 }
 
 #[test]
@@ -1117,11 +1001,9 @@ fn lifecycle_events_can_be_drained_without_deleting_execution_state() {
         0,
     );
 
-    assert!(
-        lifecycle
-            .contains(&execution_id)
-            .expect("execution lookup should succeed"),
-    );
+    assert!(lifecycle
+        .contains(&execution_id)
+        .expect("execution lookup should succeed"),);
 }
 
 // =============================================================================
@@ -1137,8 +1019,8 @@ fn executes_a_growing_workload_without_a_test_defined_semantic_ceiling() {
 
     let work_items = (1..=workload_size)
         .map(|sequence| {
-            let sequence = u128::try_from(sequence)
-                .expect("test sequence must fit the ID representation");
+            let sequence =
+                u128::try_from(sequence).expect("test sequence must fit the ID representation");
 
             let value = u64::try_from(sequence)
                 .expect("test value must fit the test output representation");
@@ -1156,8 +1038,8 @@ fn executes_a_growing_workload_without_a_test_defined_semantic_ceiling() {
     assert_eq!(report.completed_tasks(), workload_size);
 
     for (index, result) in report.results().iter().enumerate() {
-        let expected = u64::try_from(index + 1)
-            .expect("test index must fit the output representation");
+        let expected =
+            u64::try_from(index + 1).expect("test index must fit the output representation");
 
         assert_eq!(*result.output(), expected);
     }
@@ -1204,10 +1086,7 @@ fn the_same_logical_workload_can_use_different_provider_realizations() {
         assert_eq!(*local.output(), *alternate.output());
     }
 
-    assert_eq!(
-        local_report.results()[0].provider_id(),
-        "local-realization",
-    );
+    assert_eq!(local_report.results()[0].provider_id(), "local-realization",);
 
     assert_eq!(
         alternate_report.results()[0].provider_id(),

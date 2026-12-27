@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -102,11 +101,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
 use crate::distributed::ids::OperationId;
 
@@ -115,8 +110,7 @@ use crate::distributed::ids::OperationId;
 // ============================================================================
 
 /// Stable identifier for the distributed idempotency contract.
-pub const IDEMPOTENCY_SCHEMA_ID: &str =
-    "zamani.distributed.resilience.idempotency";
+pub const IDEMPOTENCY_SCHEMA_ID: &str = "zamani.distributed.resilience.idempotency";
 
 /// Version of the idempotency record contract.
 pub const IDEMPOTENCY_SCHEMA_VERSION: u16 = 1;
@@ -129,35 +123,9 @@ fn invalid_input(message: impl Into<String>) -> DistributedError {
     DistributedError::invalid_input(message)
 }
 
-fn conflict(
-    subject: impl Into<String>,
-    message: impl Into<String>,
-) -> DistributedError {
-    DistributedError::Conflict {
-        subject: subject.into(),
-        message: message.into(),
-    }
-}
-
-fn unknown_outcome(
-    operation_id: &OperationId,
-    message: impl Into<String>,
-) -> DistributedError {
-    DistributedError::outcome_unknown(
-        Some(operation_id.to_string()),
-        DeliveryState::Unknown,
-        message,
-    )
-}
-
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> DistributedResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> DistributedResult<()> {
     if value.trim().is_empty() {
-        return Err(invalid_input(format!(
-            "{field} must not be empty"
-        )));
+        return Err(invalid_input(format!("{field} must not be empty")));
     }
 
     if value.chars().any(char::is_control) {
@@ -176,7 +144,7 @@ fn validate_identifier(
 /// Logical idempotency key.
 ///
 /// The key combines an application-defined scope with the existing
-/// distributed OperationId.
+/// distributed `OperationId`.
 ///
 /// The scope distinguishes independent logical operation namespaces,
 /// such as services, tenants, workflows, or application boundaries.
@@ -193,12 +161,13 @@ pub struct IdempotencyKey {
 impl IdempotencyKey {
     /// Creates a validated idempotency key.
     ///
-    /// The supplied OperationId must remain stable across retries
+    /// The supplied `OperationId` must remain stable across retries
     /// and recovery attempts belonging to the same logical operation.
-    pub fn new(
-        scope: impl Into<String>,
-        operation_id: OperationId,
-    ) -> DistributedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
+    pub fn new(scope: impl Into<String>, operation_id: OperationId) -> DistributedResult<Self> {
         let scope = scope.into();
 
         validate_identifier("idempotency.scope", &scope)?;
@@ -222,6 +191,10 @@ impl IdempotencyKey {
     }
 
     /// Validates the key again after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when validation finds a violated invariant.
     pub fn validate(&self) -> DistributedResult<()> {
         validate_identifier("idempotency.scope", &self.scope)
     }
@@ -240,16 +213,7 @@ impl IdempotencyKey {
 /// semantics are defined by the owning application/domain contract.
 ///
 /// This module does not serialize arbitrary Zamani values.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct OperationFingerprint {
     sha256: [u8; 32],
 }
@@ -321,6 +285,10 @@ impl StoredResult {
     /// Creates a stored result from an opaque encoded payload.
     ///
     /// The caller must supply a stable format identifier and version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn new(
         format: impl Into<String>,
         format_version: u32,
@@ -330,11 +298,7 @@ impl StoredResult {
 
         validate_identifier("result.format", &format)?;
 
-        let digest = Self::calculate_digest(
-            &format,
-            format_version,
-            &payload,
-        );
+        let digest = Self::calculate_digest(&format, format_version, &payload);
 
         Ok(Self {
             format,
@@ -344,11 +308,7 @@ impl StoredResult {
         })
     }
 
-    fn calculate_digest(
-        format: &str,
-        version: u32,
-        payload: &[u8],
-    ) -> [u8; 32] {
+    fn calculate_digest(format: &str, version: u32, payload: &[u8]) -> [u8; 32] {
         let mut hasher = Sha256::new();
 
         hasher.update((format.len() as u128).to_be_bytes());
@@ -390,20 +350,19 @@ impl StoredResult {
     }
 
     /// Revalidates result metadata and integrity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: recovery or reconciliation failed; or when `validate_identifier` fails.
     pub fn verify(&self) -> DistributedResult<()> {
         validate_identifier("result.format", &self.format)?;
 
-        let expected = Self::calculate_digest(
-            &self.format,
-            self.format_version,
-            &self.payload,
-        );
+        let expected = Self::calculate_digest(&self.format, self.format_version, &self.payload);
 
         if expected != self.digest {
             return Err(DistributedError::RecoveryFailed {
                 subject: "idempotency.result_integrity".to_owned(),
-                message: "stored result integrity verification failed"
-                    .to_owned(),
+                message: "stored result integrity verification failed".to_owned(),
             });
         }
 
@@ -427,6 +386,10 @@ pub struct ExecutionOwner {
 
 impl ExecutionOwner {
     /// Creates a validated execution-owner identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn new(identity: impl Into<String>) -> DistributedResult<Self> {
         let identity = identity.into();
 
@@ -456,27 +419,18 @@ impl ExecutionOwner {
 /// produce duplicate effects.
 ///
 /// A fencing token is not a substitute for transactional side effects.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct FencingToken(u128);
 
 impl FencingToken {
     /// Constructs a non-zero fencing token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the arguments are invalid.
     pub fn new(value: u128) -> DistributedResult<Self> {
         if value == 0 {
-            return Err(invalid_input(
-                "fencing token must be non-zero",
-            ));
+            return Err(invalid_input("fencing token must be non-zero"));
         }
 
         Ok(Self(value))
@@ -505,7 +459,7 @@ pub struct ExecutionLease {
 impl ExecutionLease {
     /// Returns the logical operation key.
     #[must_use]
-    pub fn key(&self) -> &IdempotencyKey {
+    pub const fn key(&self) -> &IdempotencyKey {
         &self.key
     }
 
@@ -517,7 +471,7 @@ impl ExecutionLease {
 
     /// Returns the owner identity.
     #[must_use]
-    pub fn owner(&self) -> &ExecutionOwner {
+    pub const fn owner(&self) -> &ExecutionOwner {
         &self.owner
     }
 
@@ -581,7 +535,7 @@ pub struct IdempotencyRecord {
 impl IdempotencyRecord {
     /// Returns the operation key.
     #[must_use]
-    pub fn key(&self) -> &IdempotencyKey {
+    pub const fn key(&self) -> &IdempotencyKey {
         &self.key
     }
 
@@ -593,7 +547,7 @@ impl IdempotencyRecord {
 
     /// Returns the current execution owner, if one exists.
     #[must_use]
-    pub fn owner(&self) -> Option<&ExecutionOwner> {
+    pub const fn owner(&self) -> Option<&ExecutionOwner> {
         self.owner.as_ref()
     }
 
@@ -605,7 +559,7 @@ impl IdempotencyRecord {
 
     /// Returns the durable idempotency state.
     #[must_use]
-    pub fn state(&self) -> &IdempotencyState {
+    pub const fn state(&self) -> &IdempotencyState {
         &self.state
     }
 }
@@ -629,6 +583,10 @@ impl ClaimRequest {
     /// The lease duration is an operational policy, not an execution
     /// guarantee. The store evaluates lease expiry using its own
     /// authoritative clock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(
         key: IdempotencyKey,
         fingerprint: OperationFingerprint,
@@ -638,9 +596,7 @@ impl ClaimRequest {
         key.validate()?;
 
         if lease_duration.is_zero() {
-            return Err(invalid_input(
-                "idempotency lease duration must be positive",
-            ));
+            return Err(invalid_input("idempotency lease duration must be positive"));
         }
 
         Ok(Self {
@@ -653,7 +609,7 @@ impl ClaimRequest {
 
     /// Returns the requested key.
     #[must_use]
-    pub fn key(&self) -> &IdempotencyKey {
+    pub const fn key(&self) -> &IdempotencyKey {
         &self.key
     }
 
@@ -665,7 +621,7 @@ impl ClaimRequest {
 
     /// Returns the requested owner.
     #[must_use]
-    pub fn owner(&self) -> &ExecutionOwner {
+    pub const fn owner(&self) -> &ExecutionOwner {
         &self.owner
     }
 
@@ -794,50 +750,57 @@ pub enum ReconciliationDecision {
 /// a non-atomic fallback would silently violate its contract.
 pub trait IdempotencyStore: Send + Sync + fmt::Debug {
     /// Atomically claims or inspects an operation.
-    fn claim(
-        &self,
-        request: ClaimRequest,
-    ) -> DistributedResult<ClaimOutcome>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn claim(&self, request: ClaimRequest) -> DistributedResult<ClaimOutcome>;
 
     /// Durably transitions a reserved operation into execution.
     ///
     /// This MUST happen before allowing observable side effects.
     ///
     /// The fencing token and owner must match the current reservation.
-    fn mark_started(
-        &self,
-        lease: &ExecutionLease,
-    ) -> DistributedResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn mark_started(&self, lease: &ExecutionLease) -> DistributedResult<()>;
 
     /// Atomically commits the completed result.
     ///
     /// A successful return means the result is durably stored according
     /// to the provider's documented durability contract.
-    fn complete(
-        &self,
-        lease: &ExecutionLease,
-        result: StoredResult,
-    ) -> DistributedResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn complete(&self, lease: &ExecutionLease, result: StoredResult) -> DistributedResult<()>;
 
     /// Marks an operation's outcome as unknown.
     ///
     /// This is required when the caller cannot establish whether
     /// execution or its side effects completed.
-    fn mark_outcome_unknown(
-        &self,
-        lease: &ExecutionLease,
-        reason: String,
-    ) -> DistributedResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn mark_outcome_unknown(&self, lease: &ExecutionLease, reason: String)
+        -> DistributedResult<()>;
 
     /// Reconciles an unknown operation using authoritative evidence.
     ///
     /// The provider must reject stale decisions and conflicting updates.
     ///
-    /// A NotExecuted or FailedWithoutEffects decision permits a future
+    /// A `NotExecuted` or `FailedWithoutEffects` decision permits a future
     /// claim with a new fencing token.
     ///
     /// Completed permanently protects the operation from re-execution
     /// while its deduplication record is retained.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn reconcile(
         &self,
         key: &IdempotencyKey,
@@ -846,10 +809,11 @@ pub trait IdempotencyStore: Send + Sync + fmt::Debug {
     ) -> DistributedResult<IdempotencyRecord>;
 
     /// Retrieves the current durable record.
-    fn lookup(
-        &self,
-        key: &IdempotencyKey,
-    ) -> DistributedResult<Option<IdempotencyRecord>>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the item is not found.
+    fn lookup(&self, key: &IdempotencyKey) -> DistributedResult<Option<IdempotencyRecord>>;
 }
 
 // ============================================================================
@@ -880,10 +844,11 @@ impl IdempotencyCoordinator {
     ///
     /// Only `Acquired` permits the caller to continue to the
     /// execution-boundary protocol.
-    pub fn claim(
-        &self,
-        request: ClaimRequest,
-    ) -> DistributedResult<ClaimOutcome> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    pub fn claim(&self, request: ClaimRequest) -> DistributedResult<ClaimOutcome> {
         self.store.claim(request)
     }
 
@@ -891,10 +856,11 @@ impl IdempotencyCoordinator {
     ///
     /// The executor must not invoke the side-effecting provider until
     /// this method succeeds.
-    pub fn mark_started(
-        &self,
-        lease: &ExecutionLease,
-    ) -> DistributedResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    pub fn mark_started(&self, lease: &ExecutionLease) -> DistributedResult<()> {
         self.store.mark_started(lease)
     }
 
@@ -902,11 +868,11 @@ impl IdempotencyCoordinator {
     ///
     /// The executor must not report a deduplicated successful result
     /// until this method succeeds.
-    pub fn complete(
-        &self,
-        lease: &ExecutionLease,
-        result: StoredResult,
-    ) -> DistributedResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `verify` fails.
+    pub fn complete(&self, lease: &ExecutionLease, result: StoredResult) -> DistributedResult<()> {
         result.verify()?;
 
         self.store.complete(lease, result)
@@ -916,6 +882,10 @@ impl IdempotencyCoordinator {
     ///
     /// This method must be called when the execution boundary cannot
     /// prove either successful completion or absence of side effects.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn mark_outcome_unknown(
         &self,
         lease: &ExecutionLease,
@@ -929,6 +899,10 @@ impl IdempotencyCoordinator {
     }
 
     /// Applies authoritative reconciliation evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate`, `validate_identifier` or `verify` fails.
     pub fn reconcile(
         &self,
         key: &IdempotencyKey,
@@ -941,17 +915,11 @@ impl IdempotencyCoordinator {
             ReconciliationDecision::NotExecuted { evidence }
             | ReconciliationDecision::Completed { evidence, .. }
             | ReconciliationDecision::FailedWithoutEffects { evidence } => {
-                validate_identifier(
-                    "idempotency.reconciliation_evidence",
-                    evidence,
-                )?;
+                validate_identifier("idempotency.reconciliation_evidence", evidence)?;
             }
 
             ReconciliationDecision::StillUnknown { reason } => {
-                validate_identifier(
-                    "idempotency.reconciliation_reason",
-                    reason,
-                )?;
+                validate_identifier("idempotency.reconciliation_reason", reason)?;
             }
         }
 
@@ -963,10 +931,11 @@ impl IdempotencyCoordinator {
     }
 
     /// Looks up an existing operation record.
-    pub fn lookup(
-        &self,
-        key: &IdempotencyKey,
-    ) -> DistributedResult<Option<IdempotencyRecord>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
+    pub fn lookup(&self, key: &IdempotencyKey) -> DistributedResult<Option<IdempotencyRecord>> {
         key.validate()?;
 
         self.store.lookup(key)
@@ -1006,13 +975,13 @@ pub enum ExecutionDisposition {
 impl ExecutionDisposition {
     /// Returns whether execution definitely produced no side effects.
     #[must_use]
-    pub fn definitely_no_effects(&self) -> bool {
+    pub const fn definitely_no_effects(&self) -> bool {
         matches!(self, Self::NotExecuted { .. })
     }
 
     /// Returns whether the operation has an authoritative completed result.
     #[must_use]
-    pub fn completed_result(&self) -> Option<&StoredResult> {
+    pub const fn completed_result(&self) -> Option<&StoredResult> {
         match self {
             Self::Completed { result } => Some(result),
             _ => None,
@@ -1049,8 +1018,7 @@ impl IdempotencyGuarantee {
     pub const fn is_durable(self) -> bool {
         matches!(
             self,
-            Self::DurableDeduplication
-                | Self::TransactionallyCoupledEffects
+            Self::DurableDeduplication | Self::TransactionallyCoupledEffects
         )
     }
 
@@ -1058,10 +1026,7 @@ impl IdempotencyGuarantee {
     /// coupled side effects.
     #[must_use]
     pub const fn couples_effects(self) -> bool {
-        matches!(
-            self,
-            Self::TransactionallyCoupledEffects
-        )
+        matches!(self, Self::TransactionallyCoupledEffects)
     }
 }
 
@@ -1071,6 +1036,10 @@ impl IdempotencyGuarantee {
 /// against the required execution guarantee before advertising a
 /// production feature.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent capability a provider may or may not offer"
+)]
 pub struct IdempotencyCapabilities {
     /// Provider identity.
     pub provider: String,
@@ -1093,33 +1062,28 @@ pub struct IdempotencyCapabilities {
 
 impl IdempotencyCapabilities {
     /// Validates provider capability consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: configuration is invalid or inconsistent; or when `validate_identifier` fails.
     pub fn validate(&self) -> DistributedResult<()> {
-        validate_identifier(
-            "idempotency.provider",
-            &self.provider,
-        )?;
+        validate_identifier("idempotency.provider", &self.provider)?;
 
         if self.guarantee.is_durable() && !self.durable_records {
             return Err(DistributedError::InvalidConfiguration {
                 setting: "idempotency.durable_records".to_owned(),
-                message: "a durable guarantee requires durable records"
-                    .to_owned(),
+                message: "a durable guarantee requires durable records".to_owned(),
             });
         }
 
-        if self.transactional_effects
-            && !self.guarantee.couples_effects()
-        {
+        if self.transactional_effects && !self.guarantee.couples_effects() {
             return Err(DistributedError::InvalidConfiguration {
                 setting: "idempotency.transactional_effects".to_owned(),
-                message: "transactional effects require a matching guarantee"
-                    .to_owned(),
+                message: "transactional effects require a matching guarantee".to_owned(),
             });
         }
 
-        if self.guarantee.couples_effects()
-            && !self.transactional_effects
-        {
+        if self.guarantee.couples_effects() && !self.transactional_effects {
             return Err(DistributedError::InvalidConfiguration {
                 setting: "idempotency.guarantee".to_owned(),
                 message: "transactionally coupled guarantees require effect transactions"
@@ -1130,8 +1094,7 @@ impl IdempotencyCapabilities {
         if self.fencing_supported && !self.durable_records {
             return Err(DistributedError::InvalidConfiguration {
                 setting: "idempotency.fencing_supported".to_owned(),
-                message: "durable fencing requires persistent ownership records"
-                    .to_owned(),
+                message: "durable fencing requires persistent ownership records".to_owned(),
             });
         }
 
@@ -1148,18 +1111,11 @@ impl IdempotencyCapabilities {
 ///
 /// The caller supplies the subsystem identity; it must not contain
 /// credentials or sensitive connection details.
-pub fn provider_error<E>(
-    operation: &'static str,
-    error: E,
-) -> DistributedError
+pub fn provider_error<E>(operation: &'static str, error: E) -> DistributedError
 where
     E: Error + Send + Sync + 'static,
 {
-    DistributedError::external(
-        "distributed.idempotency",
-        operation,
-        error,
-    )
+    DistributedError::external("distributed.idempotency", operation, error)
 }
 
 // ============================================================================
@@ -1177,8 +1133,7 @@ mod tests {
     }
 
     fn key() -> IdempotencyKey {
-        IdempotencyKey::new("test.application", operation_id())
-            .expect("valid idempotency key")
+        IdempotencyKey::new("test.application", operation_id()).expect("valid idempotency key")
     }
 
     #[test]
@@ -1197,14 +1152,11 @@ mod tests {
 
     #[test]
     fn fingerprints_are_deterministic() {
-        let first =
-            OperationFingerprint::from_canonical_bytes(b"request");
+        let first = OperationFingerprint::from_canonical_bytes(b"request");
 
-        let second =
-            OperationFingerprint::from_canonical_bytes(b"request");
+        let second = OperationFingerprint::from_canonical_bytes(b"request");
 
-        let different =
-            OperationFingerprint::from_canonical_bytes(b"another request");
+        let different = OperationFingerprint::from_canonical_bytes(b"another request");
 
         assert_eq!(first, second);
         assert_ne!(first, different);
@@ -1226,9 +1178,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_result_format() {
-        assert!(
-            StoredResult::new("", 1, Vec::new()).is_err()
-        );
+        assert!(StoredResult::new("", 1, Vec::new()).is_err());
     }
 
     #[test]
@@ -1244,15 +1194,13 @@ mod tests {
     fn claim_rejects_zero_lease_duration() {
         let owner = ExecutionOwner::new("worker.example").unwrap();
 
-        assert!(
-            ClaimRequest::new(
-                key(),
-                OperationFingerprint::from_canonical_bytes(b"request"),
-                owner,
-                Duration::ZERO,
-            )
-            .is_err()
-        );
+        assert!(ClaimRequest::new(
+            key(),
+            OperationFingerprint::from_canonical_bytes(b"request"),
+            owner,
+            Duration::ZERO,
+        )
+        .is_err());
     }
 
     #[test]
@@ -1287,12 +1235,8 @@ mod tests {
 
     #[test]
     fn process_local_guarantee_is_not_durable() {
-        assert!(
-            !IdempotencyGuarantee::ProcessLocal.is_durable()
-        );
+        assert!(!IdempotencyGuarantee::ProcessLocal.is_durable());
 
-        assert!(
-            IdempotencyGuarantee::DurableDeduplication.is_durable()
-        );
+        assert!(IdempotencyGuarantee::DurableDeduplication.is_durable());
     }
 }

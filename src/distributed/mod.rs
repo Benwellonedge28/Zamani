@@ -692,6 +692,12 @@ pub const DISTRIBUTED_API_VERSION: u16 = 1;
 // COMPOSITION TESTS
 // ============================================================================
 
+/// Cross-module suites: execution, planning, transport, resilience,
+/// portability and scalability.
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod suites;
+
 #[cfg(test)]
 mod tests {
     use super::*;

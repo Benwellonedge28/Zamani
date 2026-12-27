@@ -438,8 +438,10 @@ impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
 /// `OperationOutcomeUnknown` error must remain uncertain; this type does
 /// not reinterpret it as a definite failure or authorize a retry.
 pub struct ExecutionFailure<O> {
-    pub(crate) error: DistributedError,
-    pub(crate) partial_report: ExecutionReport<O>,
+    // Both parts are boxed so `Result<_, ExecutionFailure<_>>` stays small
+    // on the success path.
+    pub(crate) error: Box<DistributedError>,
+    pub(crate) partial_report: Box<ExecutionReport<O>>,
 }
 
 impl<O> ExecutionFailure<O> {
@@ -448,47 +450,47 @@ impl<O> ExecutionFailure<O> {
     /// This constructor is crate-visible because the executor owns the
     /// decision that an invocation has failed.
     #[must_use]
-    pub(crate) const fn new(error: DistributedError, partial_report: ExecutionReport<O>) -> Self {
+    pub(crate) fn new(error: DistributedError, partial_report: ExecutionReport<O>) -> Self {
         Self {
-            error,
-            partial_report,
+            error: Box::new(error),
+            partial_report: Box::new(partial_report),
         }
     }
 
     /// Returns the original classified distributed error.
     #[must_use]
-    pub const fn error(&self) -> &DistributedError {
+    pub fn error(&self) -> &DistributedError {
         &self.error
     }
 
     /// Consumes the failure and returns its original distributed error.
     #[must_use]
     pub fn into_error(self) -> DistributedError {
-        self.error
+        *self.error
     }
 
     /// Returns the results confirmed successful before the failure.
     #[must_use]
-    pub const fn partial_report(&self) -> &ExecutionReport<O> {
+    pub fn partial_report(&self) -> &ExecutionReport<O> {
         &self.partial_report
     }
 
     /// Returns the logical plan identifier associated with the failure.
     #[must_use]
-    pub const fn plan_id(&self) -> PlanId {
+    pub fn plan_id(&self) -> PlanId {
         self.partial_report.plan_id()
     }
 
     /// Returns the number of tasks confirmed successful before failure.
     #[must_use]
-    pub const fn completed_tasks(&self) -> usize {
+    pub fn completed_tasks(&self) -> usize {
         self.partial_report.completed_tasks()
     }
 
     /// Consumes the failure and returns its error and partial report.
     #[must_use]
     pub fn into_parts(self) -> (DistributedError, ExecutionReport<O>) {
-        (self.error, self.partial_report)
+        (*self.error, *self.partial_report)
     }
 }
 
