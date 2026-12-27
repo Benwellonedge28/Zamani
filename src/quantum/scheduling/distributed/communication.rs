@@ -574,7 +574,7 @@ pub enum CommunicationKind {
 impl CommunicationKind {
     /// Returns a stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Quantum => "quantum",
             Self::Classical => "classical",
@@ -624,6 +624,10 @@ pub struct CommunicationResourceRequirement {
 
 impl CommunicationResourceRequirement {
     /// Creates a resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A resource requirement requested zero capacity.
     pub const fn new(resource: ResourceId, quantity: u128) -> CommunicationResult<Self> {
         if quantity == 0 {
             return Err(CommunicationError::ZeroResourceQuantity { resource });
@@ -700,6 +704,10 @@ impl CommunicationPath {
     /// Creates a communication path.
     ///
     /// At least one link is required for a remote path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A source and destination node are identical when a remote communication operation requires distinct domains; A path was required but no path was supplied; A path contains a repeated link.
     pub fn new(
         source: NodeId,
         destination: NodeId,
@@ -748,7 +756,7 @@ impl CommunicationPath {
 
     /// Returns the number of links in the path.
     #[must_use]
-    pub fn hop_count(&self) -> usize {
+    pub const fn hop_count(&self) -> usize {
         self.links.len()
     }
 
@@ -772,6 +780,10 @@ pub struct CommunicationWindow {
 
 impl CommunicationWindow {
     /// Creates a window with an earliest start and optional latest start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: the supplied end time precedes the start time.
     pub fn new(
         earliest_start: TimePoint,
         latest_start: Option<TimePoint>,
@@ -814,7 +826,11 @@ impl CommunicationWindow {
 
     /// Tests whether a start time is legal.
     #[must_use]
-    pub const fn contains(self, start: TimePoint) -> bool {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn contains(self, start: TimePoint) -> bool {
         if start < self.earliest_start {
             return false;
         }
@@ -852,7 +868,7 @@ impl CommunicationTiming {
 
     /// Creates timing with an explicit duration.
     #[must_use]
-    pub const fn duration(duration: Duration) -> Self {
+    pub const fn fixed_duration(duration: Duration) -> Self {
         Self {
             duration: Some(duration),
             latency: None,
@@ -883,6 +899,10 @@ impl CommunicationTiming {
     /// Returns the total duration represented by this timing model.
     ///
     /// The operation duration and latency are added with checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: duration arithmetic overflowed the scheduler's representable range; A duration was required but was not supplied.
     pub const fn checked_total(self) -> CommunicationResult<Duration> {
         match (self.duration, self.latency) {
             (Some(duration), Some(latency)) => match duration.checked_add(latency) {
@@ -933,7 +953,7 @@ pub enum CommunicationDependency {
 // =============================================================================
 
 /// Runtime/static readiness state of communication.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CommunicationReadiness {
     /// All known prerequisites have completed.
     Ready,
@@ -945,13 +965,8 @@ pub enum CommunicationReadiness {
     Blocked,
 
     /// The readiness cannot yet be determined.
+    #[default]
     Unknown,
-}
-
-impl Default for CommunicationReadiness {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 // =============================================================================
@@ -1044,6 +1059,10 @@ impl CommunicationRequirement {
     /// Creates a new communication requirement.
     ///
     /// No hardware or network operation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A source and destination node are identical when a remote communication operation requires distinct domains.
     pub fn new(
         operation: DistributedOperationId,
         source: NodeId,
@@ -1082,6 +1101,10 @@ impl CommunicationRequirement {
     ///
     /// Path selection remains the responsibility of routing/distributed
     /// planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A path does not connect the requested endpoints.
     pub fn with_path(mut self, path: CommunicationPath) -> CommunicationResult<Self> {
         if path.source() != self.source || path.destination() != self.destination {
             return Err(CommunicationError::PathEndpointMismatch {
@@ -1104,6 +1127,10 @@ impl CommunicationRequirement {
     }
 
     /// Adds one scheduler resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: duration arithmetic overflowed the scheduler's representable range.
     pub fn with_resource(
         mut self,
         requirement: CommunicationResourceRequirement,
@@ -1136,6 +1163,7 @@ impl CommunicationRequirement {
     }
 
     /// Adds multiple communication dependencies.
+    #[must_use]
     pub fn with_dependencies<I>(mut self, dependencies: I) -> Self
     where
         I: IntoIterator<Item = CommunicationDependency>,
@@ -1152,7 +1180,11 @@ impl CommunicationRequirement {
     }
 
     /// Sets a legal communication start window.
-    pub fn with_window(mut self, window: CommunicationWindow) -> CommunicationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] when the value is rejected.
+    pub const fn with_window(mut self, window: CommunicationWindow) -> CommunicationResult<Self> {
         self.window = Some(window);
         Ok(self)
     }
@@ -1197,31 +1229,31 @@ impl CommunicationRequirement {
 
     /// Returns communication kind.
     #[must_use]
-    pub fn kind(&self) -> &CommunicationKind {
+    pub const fn kind(&self) -> &CommunicationKind {
         &self.kind
     }
 
     /// Returns the selected path, if routing has supplied one.
     #[must_use]
-    pub fn path(&self) -> Option<&CommunicationPath> {
+    pub const fn path(&self) -> Option<&CommunicationPath> {
         self.path.as_ref()
     }
 
     /// Returns the communication payload.
     #[must_use]
-    pub fn payload(&self) -> &CommunicationPayload {
+    pub const fn payload(&self) -> &CommunicationPayload {
         &self.payload
     }
 
     /// Returns communication resource requirements.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<ResourceId, u128> {
+    pub const fn resources(&self) -> &BTreeMap<ResourceId, u128> {
         &self.resources
     }
 
     /// Returns communication dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<CommunicationDependency> {
+    pub const fn dependencies(&self) -> &BTreeSet<CommunicationDependency> {
         &self.dependencies
     }
 
@@ -1245,7 +1277,7 @@ impl CommunicationRequirement {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -1272,13 +1304,17 @@ impl CommunicationRequirement {
     /// When no communication window is supplied, the scheduler may determine
     /// readiness from its dependency/resource context.
     #[must_use]
-    pub const fn earliest_start(&self) -> Option<TimePoint> {
+    pub fn earliest_start(&self) -> Option<TimePoint> {
         self.window.map(CommunicationWindow::earliest_start)
     }
 
     /// Calculates the communication completion time for a supplied start.
     ///
     /// This does not reserve anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: the supplied end time precedes the start time; duration arithmetic overflowed the scheduler's representable range; or when `checked_total` fails.
     pub fn checked_finish(&self, start: TimePoint) -> CommunicationResult<TimePoint> {
         if let Some(window) = self.window {
             if !window.contains(start) {
@@ -1297,6 +1333,10 @@ impl CommunicationRequirement {
     }
 
     /// Validates the complete declarative communication requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A source and destination node are identical when a remote communication operation requires distinct domains; A path does not connect the requested endpoints; A resource requirement requested zero capacity; the supplied end time precedes the start time.
     pub fn validate(&self) -> CommunicationResult<()> {
         if self.source == self.destination {
             return Err(CommunicationError::SameEndpoint { node: self.source });
@@ -1359,6 +1399,10 @@ impl CommunicationSet {
     /// Inserts a communication requirement.
     ///
     /// Duplicate distributed operation identities are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] in these cases: A required identifier was duplicated; or when `validate` fails.
     pub fn insert(&mut self, requirement: CommunicationRequirement) -> CommunicationResult<()> {
         let operation = requirement.operation();
 
@@ -1394,7 +1438,6 @@ impl CommunicationSet {
     }
 
     /// Returns deterministic communication requirements.
-    #[must_use]
     pub fn iter(
         &self,
     ) -> impl Iterator<Item = (&DistributedOperationId, &CommunicationRequirement)> {
@@ -1408,12 +1451,15 @@ impl CommunicationSet {
     }
 
     /// Returns all communication operation identities in deterministic order.
-    #[must_use]
     pub fn operation_ids(&self) -> impl Iterator<Item = DistributedOperationId> + '_ {
         self.requirements.keys().copied()
     }
 
     /// Validates every communication requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationError`] when `validate` fails.
     pub fn validate(&self) -> CommunicationResult<()> {
         for requirement in self.requirements.values() {
             requirement.validate()?;

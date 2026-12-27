@@ -308,6 +308,20 @@ impl Duration {
     // Canonical representation
     // -------------------------------------------------------------------------
 
+    /// Creates a duration of this many nanoseconds.
+    #[must_use]
+    pub const fn from_nanos(nanoseconds: u64) -> Self {
+        // u64 nanoseconds times 10^9 always fits in u128 attoseconds.
+        Self::from_attoseconds(nanoseconds as u128 * 1_000_000_000)
+    }
+
+    /// Creates a duration from attoseconds; the same as
+    /// [`Duration::from_attoseconds`].
+    #[must_use]
+    pub const fn new(attoseconds: u128) -> Self {
+        Self::from_attoseconds(attoseconds)
+    }
+
     /// Creates a duration directly from canonical attoseconds.
     ///
     /// This constructor cannot fail because every `u128` is a valid finite

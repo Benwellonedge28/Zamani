@@ -327,6 +327,7 @@
 
 pub mod decode;
 pub mod encode;
+#[cfg(feature = "full")]
 pub mod schema;
 
 // ============================================================================

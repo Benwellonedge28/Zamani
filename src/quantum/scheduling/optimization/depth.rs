@@ -501,7 +501,7 @@ impl DepthScore {
     ///
     /// Smaller depth wins.
     #[must_use]
-    pub const fn better_than(self, other: Self) -> bool {
+    pub fn better_than(self, other: Self) -> bool {
         self.depth < other.depth
     }
 
@@ -509,7 +509,7 @@ impl DepthScore {
     ///
     /// Lower depth wins.
     #[must_use]
-    pub const fn min(self, other: Self) -> Self {
+    pub fn min(self, other: Self) -> Self {
         if self.depth <= other.depth {
             self
         } else {

@@ -202,6 +202,10 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "constraint violations carry the operation, resources, qubits and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::BTreeSet;
@@ -359,7 +363,7 @@ pub struct ResetOperationSet {
 impl ResetOperationSet {
     /// Creates an empty reset-operation set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operations: BTreeSet::new(),
         }
@@ -369,6 +373,10 @@ impl ResetOperationSet {
     ///
     /// Duplicate IDs are harmless and collapse naturally.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(operations: I) -> Self
     where
         I: IntoIterator<Item = OperationId>,
@@ -411,7 +419,6 @@ impl ResetOperationSet {
     }
 
     /// Returns all operation IDs in deterministic order.
-    #[must_use]
     pub fn iter(&self) -> impl Iterator<Item = &OperationId> {
         self.operations.iter()
     }
@@ -539,7 +546,7 @@ impl ResetConstraintConfig {
     }
 
     /// Sets violation severity.
-    pub fn set_severity(&mut self, severity: ConstraintSeverity) {
+    pub const fn set_severity(&mut self, severity: ConstraintSeverity) {
         self.severity = severity;
     }
 
@@ -556,7 +563,7 @@ impl ResetConstraintConfig {
 
     /// Returns reset operation identities.
     #[must_use]
-    pub fn reset_operations(&self) -> &ResetOperationSet {
+    pub const fn reset_operations(&self) -> &ResetOperationSet {
         &self.reset_operations
     }
 
@@ -571,7 +578,7 @@ impl ResetConstraintConfig {
     }
 
     /// Sets reset timing.
-    pub fn set_timing(&mut self, timing: ResetTiming) {
+    pub const fn set_timing(&mut self, timing: ResetTiming) {
         self.timing = timing;
     }
 
@@ -582,17 +589,17 @@ impl ResetConstraintConfig {
     }
 
     /// Sets whether duplicate logical qubits are rejected.
-    pub fn set_reject_duplicate_logical_qubits(&mut self, value: bool) {
+    pub const fn set_reject_duplicate_logical_qubits(&mut self, value: bool) {
         self.reject_duplicate_logical_qubits = value;
     }
 
     /// Sets whether duplicate physical qubits are rejected.
-    pub fn set_reject_duplicate_physical_qubits(&mut self, value: bool) {
+    pub const fn set_reject_duplicate_physical_qubits(&mut self, value: bool) {
         self.reject_duplicate_physical_qubits = value;
     }
 
     /// Sets whether at least one qubit operand is required.
-    pub fn set_require_qubit_operand(&mut self, value: bool) {
+    pub const fn set_require_qubit_operand(&mut self, value: bool) {
         self.require_qubit_operand = value;
     }
 
@@ -658,6 +665,10 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Validates that no logical identity is repeated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetCandidateError`] in these cases: the same logical qubit occurs more than once.
     pub fn validate_logical_uniqueness(self) -> Result<(), ResetCandidateError> {
         let mut logical = BTreeSet::new();
 
@@ -673,6 +684,10 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Validates that no physical identity is repeated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetCandidateError`] in these cases: the same physical qubit occurs more than once.
     pub fn validate_physical_uniqueness(self) -> Result<(), ResetCandidateError> {
         let mut physical = BTreeSet::new();
 
@@ -688,6 +703,10 @@ impl<'a> ResetCandidate<'a> {
     }
 
     /// Performs all intrinsic candidate validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetCandidateError`] in these cases: reset has no qubit operands; or when `validate_logical_uniqueness` or `validate_physical_uniqueness` fails.
     pub fn validate(self, config: &ResetConstraintConfig) -> Result<(), ResetCandidateError> {
         if config.require_qubit_operand && self.qubits.is_empty() {
             return Err(ResetCandidateError::NoQubitOperand);
@@ -770,13 +789,13 @@ impl ResetConstraint {
 
     /// Creates a reset constraint from explicit configuration.
     #[must_use]
-    pub fn from_config(config: ResetConstraintConfig) -> Self {
+    pub const fn from_config(config: ResetConstraintConfig) -> Self {
         Self { config }
     }
 
     /// Returns the immutable configuration.
     #[must_use]
-    pub fn config(&self) -> &ResetConstraintConfig {
+    pub const fn config(&self) -> &ResetConstraintConfig {
         &self.config
     }
 
@@ -784,13 +803,13 @@ impl ResetConstraint {
     ///
     /// Mutation is configuration mutation, not scheduling-state mutation.
     /// The constraint must be fully configured before concurrent evaluation.
-    pub fn config_mut(&mut self) -> &mut ResetConstraintConfig {
+    pub const fn config_mut(&mut self) -> &mut ResetConstraintConfig {
         &mut self.config
     }
 
     /// Creates a reset candidate view.
     #[must_use]
-    pub const fn candidate<'a>(qubits: &'a [QubitRef]) -> ResetCandidate<'a> {
+    pub const fn candidate(qubits: &[QubitRef]) -> ResetCandidate<'_> {
         ResetCandidate::new(qubits)
     }
 
@@ -799,6 +818,14 @@ impl ResetConstraint {
     /// This helper uses the generic reservation view supplied by the
     /// scheduling context and therefore does not depend on the concrete
     /// resource-calendar implementation.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn find_physical_overlap(
         &self,
         context: &ConstraintContext<'_>,
@@ -813,9 +840,8 @@ impl ResetConstraint {
             .iter()
             .copied()
             .filter(|reservation| {
-                let reservation_end = match reservation.checked_end() {
-                    Some(end) => end,
-                    None => return false,
+                let Some(reservation_end) = reservation.checked_end() else {
+                    return false;
                 };
 
                 reservation.resource() == Self::qubit_resource_placeholder(qubit)
@@ -840,7 +866,11 @@ impl ResetConstraint {
     ///
     /// It is therefore disabled from semantic use and exists only as a
     /// documentation-level boundary.
-    fn qubit_resource_placeholder(
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn qubit_resource_placeholder(
         _qubit: PhysicalQubitId,
     ) -> crate::quantum::ir::core::identity::ResourceId {
         // A physical qubit is NOT inherently a ResourceId.
@@ -856,6 +886,10 @@ impl ResetConstraint {
 
     /// Checks whether a candidate resource claim conflicts with an existing
     /// reservation.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn resource_conflict(
         &self,
         context: &ConstraintContext<'_>,
@@ -1013,18 +1047,17 @@ impl ResetConstraint {
             )
         })?;
 
-        if self.config.timing().enforce_settling() {
-            if self
+        if self.config.timing().enforce_settling()
+            && self
                 .config
                 .timing()
                 .checked_ready_time(candidate_end)
                 .is_none()
-            {
-                return Err(self.violation(
-                    context,
-                    "reset settling interval overflows the scheduling time domain",
-                ));
-            }
+        {
+            return Err(self.violation(
+                context,
+                "reset settling interval overflows the scheduling time domain",
+            ));
         }
 
         Ok(())
@@ -1144,14 +1177,12 @@ pub fn intervals_overlap(
     second_start: super::super::types::TimePoint,
     second_duration: super::super::types::Duration,
 ) -> bool {
-    let first_end = match first_start.checked_add(first_duration) {
-        Some(value) => value,
-        None => return true,
+    let Some(first_end) = first_start.checked_add(first_duration) else {
+        return true;
     };
 
-    let second_end = match second_start.checked_add(second_duration) {
-        Some(value) => value,
-        None => return true,
+    let Some(second_end) = second_start.checked_add(second_duration) else {
+        return true;
     };
 
     first_start < second_end && second_start < first_end
@@ -1161,7 +1192,7 @@ pub fn intervals_overlap(
 // Tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -353,11 +353,11 @@ pub type TimingResolutionResult<T> = Result<T, TimingResolutionError>;
 /// # Examples
 ///
 /// ```
-/// # use crate::quantum::scheduling::timing::resolution::TimingResolution;
-/// # use crate::quantum::ir::timing::Duration;
+/// # use zamani_compiler::quantum::scheduling::timing::resolution::TimingResolution;
+/// # use zamani_compiler::quantum::ir::timing::Duration;
 ///
-/// let resolution = TimingResolution::attoseconds(1_000);
-/// let time = Duration::from_attoseconds(5_000);
+/// let resolution = TimingResolution::attoseconds(1_000).unwrap();
+/// let time = Duration::new(5_000);
 ///
 /// assert!(resolution.is_aligned(time));
 /// ```
@@ -403,9 +403,8 @@ impl TimingResolution {
             return Err(TimingResolutionError::ZeroResolution);
         }
 
-        let denominator = match NonZeroU128::new(1) {
-            Some(value) => value,
-            None => unreachable!(),
+        let Some(denominator) = NonZeroU128::new(1) else {
+            unreachable!()
         };
 
         Ok(Self::Discrete {
@@ -517,7 +516,7 @@ impl TimingResolution {
     ///
     /// is an integer.
     #[must_use]
-    pub fn is_aligned(self, duration: Duration) -> bool {
+    pub const fn is_aligned(self, duration: Duration) -> bool {
         match self {
             Self::Continuous => true,
 
@@ -572,7 +571,7 @@ impl TimingResolution {
                     return true;
                 }
 
-                if reduced_duration % remaining_numerator == 0 {
+                if reduced_duration.is_multiple_of(remaining_numerator) {
                     return true;
                 }
 
@@ -596,6 +595,10 @@ impl TimingResolution {
     /// this returns `None`.
     ///
     /// For discrete resolution, the returned value is exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] in these cases: the resolution is not positive; an arithmetic operation overflowed; A conversion would require rounding.
     pub fn exact_ticks(self, duration: Duration) -> TimingResolutionResult<Option<u128>> {
         match self {
             Self::Continuous => Ok(None),
@@ -646,9 +649,43 @@ impl TimingResolution {
     // Quantization
     // =========================================================================
 
+    /// Returns whether a time, given in attoseconds from the schedule origin,
+    /// lies on the grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] when the input violates this function's preconditions.
+    pub const fn is_aligned_attoseconds(self, attoseconds: u128) -> TimingResolutionResult<bool> {
+        Ok(self.is_aligned(Duration::from_attoseconds(attoseconds)))
+    }
+
+    /// Rounds a time in attoseconds down to the grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] when the input violates this function's preconditions.
+    pub fn floor_attoseconds(self, attoseconds: u128) -> TimingResolutionResult<u128> {
+        self.floor(Duration::from_attoseconds(attoseconds))
+            .map(Duration::attoseconds)
+    }
+
+    /// Rounds a time in attoseconds up to the grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] when the input violates this function's preconditions.
+    pub fn ceil_attoseconds(self, attoseconds: u128) -> TimingResolutionResult<u128> {
+        self.ceil(Duration::from_attoseconds(attoseconds))
+            .map(Duration::attoseconds)
+    }
+
     /// Rounds a duration downward to the nearest representable grid point.
     ///
     /// For continuous resolution the input is returned unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] when `floor_ticks` fails.
     pub fn floor(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
@@ -667,6 +704,10 @@ impl TimingResolution {
     /// Rounds a duration upward to the nearest representable grid point.
     ///
     /// The operation never silently wraps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] when `ceil_ticks` fails.
     pub fn ceil(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
@@ -685,6 +726,10 @@ impl TimingResolution {
     /// Rounds a duration to the nearest representable grid point.
     ///
     /// Ties are resolved toward the larger grid point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] in these cases: A requested rounding operation cannot be represented; an arithmetic operation overflowed; or when `floor_ticks` or `duration_from_ticks` fails.
     pub fn round(self, duration: Duration) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Ok(duration),
@@ -732,6 +777,10 @@ impl TimingResolution {
     }
 
     /// Returns the number of complete resolution units at or below a duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] in these cases: A rational value cannot be represented by the requested operation; an arithmetic operation overflowed.
     pub fn floor_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
             Self::Continuous => Err(TimingResolutionError::Unrepresentable),
@@ -774,19 +823,18 @@ impl TimingResolution {
     }
 
     /// Returns the number of resolution units at or above a duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] in these cases: A rational value cannot be represented by the requested operation; A requested rounding operation cannot be represented; or when `floor_ticks` fails.
     pub fn ceil_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
             Self::Continuous => Err(TimingResolutionError::Unrepresentable),
 
-            Self::Discrete {
-                numerator_attoseconds,
-                denominator,
-            } => {
+            Self::Discrete { .. } => {
                 let floor = self.floor_ticks(duration)?;
 
-                let exact = self.exact_ticks(duration)?;
-
-                if exact.is_some() {
+                if self.is_aligned(duration) {
                     return Ok(floor);
                 }
 
@@ -805,6 +853,10 @@ impl TimingResolution {
     ///
     /// This succeeds only when the resulting semantic duration can be
     /// represented exactly in canonical attoseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingResolutionError`] in these cases: the resolution is not positive; an arithmetic operation overflowed; A rational value cannot be represented by the requested operation.
     pub fn duration_from_ticks(
         self,
         ticks: u128,
@@ -861,6 +913,10 @@ impl TimingResolution {
     // Internal helpers
     // =========================================================================
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn floor_ticks_for_discrete(
         numerator_attoseconds: u128,
         denominator: u128,
@@ -893,6 +949,10 @@ impl TimingResolution {
 
     // Kept as a dedicated helper so all construction from target ticks
     // passes through one checked boundary.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn duration_from_tick_value(
         numerator_attoseconds: u128,
         denominator: u128,
@@ -925,6 +985,10 @@ impl TimingResolution {
         Ok(Duration::from_attoseconds(product / denominator_reduced))
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn floor_ticks_internal(self, duration: Duration) -> TimingResolutionResult<u128> {
         match self {
             Self::Continuous => Err(TimingResolutionError::Unrepresentable),
@@ -936,6 +1000,10 @@ impl TimingResolution {
         }
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn duration_from_ticks_internal(self, ticks: u128) -> TimingResolutionResult<Duration> {
         match self {
             Self::Continuous => Err(TimingResolutionError::Unrepresentable),
@@ -945,25 +1013,6 @@ impl TimingResolution {
                 denominator,
             } => Self::duration_from_tick_value(numerator_attoseconds, denominator.get(), ticks),
         }
-    }
-}
-
-// =============================================================================
-// Internal implementation dispatch
-// =============================================================================
-
-impl TimingResolution {
-    fn floor_ticks(self, duration: Duration) -> TimingResolutionResult<u128> {
-        self.floor_ticks_internal(duration)
-    }
-
-    fn duration_from_ticks(
-        self,
-        ticks: u128,
-        numerator_attoseconds: u128,
-        denominator: u128,
-    ) -> TimingResolutionResult<Duration> {
-        Self::duration_from_tick_value(numerator_attoseconds, denominator, ticks)
     }
 }
 

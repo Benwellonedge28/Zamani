@@ -231,7 +231,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 /// additional built-in categories without making downstream code assume that
 /// today's list is complete.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceKind {
     /// A logical quantum bit resource.
     LogicalQubit,
@@ -291,6 +291,7 @@ pub enum ResourceKind {
     Composite,
 
     /// A target-specific resource class not known to the generic scheduler.
+    #[default]
     Custom,
 }
 
@@ -345,12 +346,6 @@ impl ResourceKind {
     }
 }
 
-impl Default for ResourceKind {
-    fn default() -> Self {
-        Self::Custom
-    }
-}
-
 impl fmt::Display for ResourceKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -377,9 +372,10 @@ impl fmt::Display for ResourceKind {
 /// - one network;
 /// - a global execution domain.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceScope {
     /// Resource local to one quantum processing unit.
+    #[default]
     Device,
 
     /// Resource local to one module/chiplet.
@@ -414,12 +410,6 @@ impl ResourceScope {
             Self::Global => "global",
             Self::Custom => "custom",
         }
-    }
-}
-
-impl Default for ResourceScope {
-    fn default() -> Self {
-        Self::Device
     }
 }
 
@@ -631,9 +621,10 @@ impl fmt::Display for ResourceQuantity {
 /// Operation-specific quantities are represented separately by
 /// `ResourceRequirement`.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceSharing {
     /// Only one compatible use may occupy the resource at a time.
+    #[default]
     Exclusive,
 
     /// Multiple operations may use the resource subject to its capacity.
@@ -675,12 +666,6 @@ impl ResourceSharing {
     }
 }
 
-impl Default for ResourceSharing {
-    fn default() -> Self {
-        Self::Exclusive
-    }
-}
-
 impl fmt::Display for ResourceSharing {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -696,7 +681,7 @@ impl fmt::Display for ResourceSharing {
 /// This is deliberately backed by the canonical quantum IR identities.
 ///
 /// The scheduling resource model does not invent a second `QubitId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceAffinity {
     /// Resource belongs to a logical qubit.
     LogicalQubit(QubitId),
@@ -705,6 +690,7 @@ pub enum ResourceAffinity {
     PhysicalQubit(PhysicalQubitId),
 
     /// Resource has no qubit-specific affinity.
+    #[default]
     None,
 }
 
@@ -764,12 +750,6 @@ impl ResourceAffinity {
     }
 }
 
-impl Default for ResourceAffinity {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 // =============================================================================
 // Resource lifecycle
 // =============================================================================
@@ -782,9 +762,10 @@ impl Default for ResourceAffinity {
 /// A resource can therefore be globally `Available` while temporarily blocked
 /// by a reservation or calibration window.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceState {
     /// Resource may be used subject to scheduling constraints.
+    #[default]
     Available,
 
     /// Resource is currently reserved or occupied.
@@ -833,12 +814,6 @@ impl ResourceState {
     }
 }
 
-impl Default for ResourceState {
-    fn default() -> Self {
-        Self::Available
-    }
-}
-
 impl fmt::Display for ResourceState {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -854,9 +829,10 @@ impl fmt::Display for ResourceState {
 /// Ownership is not authentication or authorization. It tells the scheduler
 /// which execution domain owns the resource so that distributed scheduling can
 /// distinguish local from remote resources.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceOwnership {
     /// Resource belongs to the local scheduling domain.
+    #[default]
     Local,
 
     /// Resource belongs to another execution domain.
@@ -867,12 +843,6 @@ pub enum ResourceOwnership {
 
     /// Ownership is target-defined.
     External,
-}
-
-impl Default for ResourceOwnership {
-    fn default() -> Self {
-        Self::Local
-    }
 }
 
 // =============================================================================
@@ -925,9 +895,10 @@ impl fmt::Display for ResourceRef {
 
 /// Defines how an operation uses a resource.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceUse {
     /// Resource must be occupied exclusively for the operation interval.
+    #[default]
     Exclusive,
 
     /// Resource may be shared subject to capacity.
@@ -956,12 +927,6 @@ impl ResourceUse {
             Self::Consume => "consume",
             Self::Observe => "observe",
         }
-    }
-}
-
-impl Default for ResourceUse {
-    fn default() -> Self {
-        Self::Exclusive
     }
 }
 
@@ -1123,6 +1088,10 @@ pub struct Resource {
 impl Resource {
     /// Creates a resource with explicit semantic properties.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub const fn new(
         id: ResourceId,
         kind: ResourceKind,
@@ -1397,6 +1366,10 @@ impl ResourceBuilder {
 /// describes resource-level properties that a scheduler may need when deciding
 /// whether an operation can use the resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResourceCapability {
     /// Whether the resource may participate in concurrent scheduling.
     pub concurrent: bool,
@@ -1414,6 +1387,10 @@ pub struct ResourceCapability {
 impl ResourceCapability {
     /// Creates a capability descriptor.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         concurrent: bool,
         remote: bool,
@@ -1503,7 +1480,11 @@ impl Resource {
     ///
     /// This method does not validate target-specific constraints. Those belong
     /// to hardware compatibility and target validation.
-    pub fn validate(&self) -> Result<(), ResourceValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceValidationError`] in these cases: A logical-qubit resource lacks logical-qubit affinity; A physical-qubit resource lacks physical-qubit affinity; A qubit resource has the wrong affinity kind; A consumable resource cannot expose zero capacity; an exclusive resource cannot expose a capacity other than one.
+    pub const fn validate(&self) -> Result<(), ResourceValidationError> {
         match self.kind {
             ResourceKind::LogicalQubit => {
                 if !self.affinity.is_logical_qubit() {
@@ -1559,7 +1540,11 @@ impl Resource {
 
 impl ResourceRequirement {
     /// Validates the static semantic consistency of this requirement.
-    pub fn validate(&self) -> Result<(), ResourceValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceValidationError`] in these cases: A requirement quantity cannot be zero for a capacity-consuming mode.
+    pub const fn validate(&self) -> Result<(), ResourceValidationError> {
         if self.use_mode.consumes_capacity() && self.quantity.is_zero() {
             return Err(ResourceValidationError::ZeroRequirementQuantity);
         }

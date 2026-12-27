@@ -673,6 +673,7 @@
 pub mod adaptive;
 
 /// As-Late-As-Possible scheduling algorithm.
+#[cfg(feature = "full")]
 pub mod alap;
 
 /// As-Soon-As-Possible scheduling algorithm.
@@ -680,12 +681,15 @@ pub mod alap;
 pub mod asap;
 
 /// Critical-path-oriented scheduling algorithm.
+#[cfg(feature = "full")]
 pub mod cp;
 
 /// General-purpose resource-aware list scheduling algorithm.
+#[cfg(feature = "full")]
 pub mod list;
 
 /// Resource-Constrained Project Scheduling Problem algorithm.
+#[cfg(feature = "full")]
 pub mod rcpsp;
 
 // ============================================================================
@@ -820,7 +824,7 @@ impl AlgorithmKind {
     /// Unknown identifiers return `None` rather than being silently mapped to a
     /// different algorithm.
     #[must_use]
-    pub const fn from_id(identifier: &str) -> Option<Self> {
+    pub fn from_id(identifier: &str) -> Option<Self> {
         match identifier {
             ADAPTIVE_ALGORITHM_ID => Some(Self::Adaptive),
             ALAP_ALGORITHM_ID => Some(Self::Alap),

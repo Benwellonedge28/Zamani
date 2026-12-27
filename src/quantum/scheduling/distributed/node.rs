@@ -282,7 +282,7 @@ impl Default for ResourceCapacity {
 // ============================================================================
 
 /// Scheduler-visible availability state of a node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum NodeAvailability {
     /// The node is available for scheduling.
     Available,
@@ -294,13 +294,8 @@ pub enum NodeAvailability {
     Degraded,
 
     /// The target has not supplied enough information to determine state.
+    #[default]
     Unknown,
-}
-
-impl Default for NodeAvailability {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 // ============================================================================
@@ -581,7 +576,7 @@ impl QuantumNode {
     ///
     /// No real-world resource is assumed to exist.
     #[must_use]
-    pub fn new(id: NodeId) -> Self {
+    pub const fn new(id: NodeId) -> Self {
         Self {
             id,
             label: None,
@@ -661,7 +656,7 @@ impl QuantumNode {
 
     /// Returns the optional technology classification.
     #[must_use]
-    pub fn technology_ref(&self) -> Option<&NodeTechnology> {
+    pub const fn technology_ref(&self) -> Option<&NodeTechnology> {
         self.technology.as_ref()
     }
 
@@ -673,19 +668,19 @@ impl QuantumNode {
 
     /// Returns all capabilities in deterministic order.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<NodeCapability> {
+    pub const fn capabilities(&self) -> &BTreeSet<NodeCapability> {
         &self.capabilities
     }
 
     /// Returns all resources in deterministic identifier order.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<NodeResourceId, NodeResource> {
+    pub const fn resources(&self) -> &BTreeMap<NodeResourceId, NodeResource> {
         &self.resources
     }
 
     /// Returns all logical-to-physical placements in deterministic order.
     #[must_use]
-    pub fn placements(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
+    pub const fn placements(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
         &self.placements
     }
 
@@ -704,10 +699,10 @@ impl QuantumNode {
     /// Returns all resources of a particular kind.
     ///
     /// The iterator remains lazy and does not allocate a temporary collection.
-    pub fn resources_of_kind(
-        &self,
-        kind: &NodeResourceKind,
-    ) -> impl Iterator<Item = &NodeResource> {
+    pub fn resources_of_kind<'a>(
+        &'a self,
+        kind: &'a NodeResourceKind,
+    ) -> impl Iterator<Item = &'a NodeResource> + 'a {
         self.resources
             .values()
             .filter(move |resource| resource.kind() == kind)
@@ -765,6 +760,10 @@ impl QuantumNode {
     ///
     /// This method validates only the node description itself. It does not
     /// validate hardware existence or target topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeError`] in these cases: the map key and resource's internal identifier differ; two logical qubits refer to the same physical qubit.
     pub fn validate(&self) -> Result<(), NodeError> {
         for (resource_id, resource) in &self.resources {
             if *resource_id != resource.id() {
@@ -873,11 +872,15 @@ impl NodeSet {
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<NodeId, QuantumNode> {
+    pub const fn as_map(&self) -> &BTreeMap<NodeId, QuantumNode> {
         &self.nodes
     }
 
     /// Validates every node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), NodeError> {
         for node in self.nodes.values() {
             node.validate()?;
@@ -932,9 +935,8 @@ impl fmt::Display for NodeError {
 
             Self::DuplicatePhysicalQubit { physical, logical } => write!(
                 formatter,
-                "physical qubit {:?} is assigned to more than one logical qubit; \
-                 conflicting logical qubit {:?}",
-                physical, logical
+                "physical qubit {physical:?} is assigned to more than one logical qubit; \
+                 conflicting logical qubit {logical:?}"
             ),
         }
     }
@@ -946,7 +948,7 @@ impl std::error::Error for NodeError {}
 // Tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

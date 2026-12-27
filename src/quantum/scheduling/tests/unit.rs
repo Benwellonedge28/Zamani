@@ -718,7 +718,7 @@ fn zero_parallel_workers_are_rejected() {
 fn one_parallel_worker_is_valid() {
     let policy = ParallelismPolicy::limited(1).expect("one worker is valid");
 
-    assert_eq!(policy.workers().map(|workers| workers.get()), Some(1));
+    assert_eq!(policy.workers().map(std::num::NonZero::get), Some(1));
 }
 
 #[test]
@@ -727,7 +727,7 @@ fn very_large_parallel_worker_counts_are_supported_by_the_contract() {
         ParallelismPolicy::limited(u128::MAX).expect("non-zero u128 worker count is valid");
 
     assert_eq!(
-        policy.workers().map(|workers| workers.get()),
+        policy.workers().map(std::num::NonZero::get),
         Some(u128::MAX)
     );
 }

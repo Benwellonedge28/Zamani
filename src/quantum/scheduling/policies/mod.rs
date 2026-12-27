@@ -681,9 +681,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-#[cfg(feature = "full")]
 pub mod alap;
-#[cfg(feature = "full")]
 pub mod asap;
 #[cfg(feature = "full")]
 pub mod hybrid;
@@ -691,9 +689,9 @@ pub mod hybrid;
 pub mod policy;
 #[cfg(feature = "full")]
 pub mod priority;
-#[cfg(feature = "full")]
 pub mod resource_aware;
 
+#[cfg(feature = "full")]
 pub use policy::{
     Determinism, SchedulingObjective, SchedulingPolicy, SchedulingPolicyKind, TieBreakRule,
 };
@@ -701,4 +699,5 @@ pub use policy::{
 // Re-export the custom-policy identifier when it is part of the foundational
 // policy contract. This keeps callers from depending on the internal module
 // path while preserving the semantic ownership of policy.rs.
+#[cfg(feature = "full")]
 pub use policy::CustomPolicyId;

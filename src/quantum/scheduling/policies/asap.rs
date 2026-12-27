@@ -648,7 +648,7 @@ impl AsapBounds {
     ///
     /// `earliest` is the caller's already-established baseline lower bound.
     #[must_use]
-    pub fn new(operation: OperationId, earliest: TimePoint) -> Self {
+    pub const fn new(operation: OperationId, earliest: TimePoint) -> Self {
         Self {
             operation,
             earliest,
@@ -870,6 +870,10 @@ impl AsapPolicy {
     /// ```
     ///
     /// No resource state is inspected or modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AsapError`] in these cases: A lower-bound collection contained an invalid interval relationship.
     pub fn earliest_start(&self, bounds: &AsapBounds) -> Result<TimePoint, AsapError> {
         let start = bounds.maximum_lower_bound();
 
@@ -891,6 +895,10 @@ impl AsapPolicy {
     /// `duration` is supplied by the timing subsystem or target adapter.
     ///
     /// The policy does not invent a duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AsapError`] when the input violates this function's preconditions.
     pub fn schedule(
         &self,
         bounds: &AsapBounds,
@@ -898,10 +906,7 @@ impl AsapPolicy {
     ) -> Result<AsapDecision, AsapError> {
         let start = self.earliest_start(bounds);
 
-        let start = match start {
-            Ok(value) => value,
-            Err(error) => return Err(error),
-        };
+        let start = start?;
 
         let limiting_bound = bounds.strongest_bound().cloned();
 
@@ -910,6 +915,10 @@ impl AsapPolicy {
 
     /// Calculates an ASAP decision using a baseline time and a set of lower
     /// bounds without requiring a mutable input structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AsapError`] when the input violates this function's preconditions.
     pub fn schedule_from_lower_bounds<I>(
         &self,
         operation: OperationId,
@@ -962,6 +971,10 @@ impl AsapPolicy {
 ///
 /// These values describe policy behaviour, not hardware capabilities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct AsapCapabilities {
     /// ASAP operates in the forward temporal direction.
     pub forward: bool,
@@ -1029,6 +1042,10 @@ impl AsapPolicy {
     ///
     /// This method is useful when planners want to validate inputs before
     /// committing any resource reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AsapError`] in these cases: A lower-bound collection contained an invalid interval relationship.
     pub fn validate_bounds(&self, bounds: &AsapBounds) -> Result<(), AsapError> {
         if let Some(latest) = bounds.latest() {
             let earliest = bounds.maximum_lower_bound();
@@ -1050,6 +1067,10 @@ impl AsapPolicy {
     /// This is intentionally redundant with the calculation because production
     /// schedulers benefit from cheap local invariant checks at subsystem
     /// boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AsapError`] in these cases: the supplied operation identity is inconsistent with the policy input; A lower-bound collection contained an invalid interval relationship; A temporal lower bound could not be combined because the resulting schedule coordinate exceeded the representable time domain.
     pub fn validate_decision(
         &self,
         bounds: &AsapBounds,
@@ -1081,13 +1102,12 @@ impl AsapPolicy {
             }
         }
 
-        let expected_end =
-            decision
-                .start()
-                .checked_add(decision.duration())
-                .ok_or(AsapError::TimeOverflow {
-                    operation: decision.operation(),
-                })?;
+        let expected_end = decision
+            .start()
+            .checked_add(decision.duration())
+            .ok_or_else(|| AsapError::TimeOverflow {
+                operation: decision.operation(),
+            })?;
 
         if expected_end != decision.end() {
             return Err(AsapError::TimeOverflow {

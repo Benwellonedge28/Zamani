@@ -147,6 +147,10 @@
 //! This keeps the contract stable while those subsystems evolve.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::error::Error;
@@ -755,9 +759,20 @@ impl SchedulingError {
     #[must_use]
     pub const fn operation_id(&self) -> Option<OperationId> {
         match self {
-            Self::InvalidInput { .. } => None,
-
-            Self::InvalidOperation { operation, .. } => *operation,
+            Self::InvalidOperation { operation, .. }
+            | Self::CycleDetected { operation, .. }
+            | Self::InvalidDuration { operation, .. }
+            | Self::ResourceUnavailable { operation, .. }
+            | Self::ResourceConflict { operation, .. }
+            | Self::TimingConflict { operation, .. }
+            | Self::AlignmentViolation { operation, .. }
+            | Self::ConstraintViolation { operation, .. }
+            | Self::UnsupportedOperation { operation, .. }
+            | Self::Unschedulable { operation, .. }
+            | Self::DeadlineExceeded { operation, .. }
+            | Self::CapacityExceeded { operation, .. }
+            | Self::VerificationFailed { operation, .. }
+            | Self::Timeout { operation, .. } => *operation,
 
             Self::InvalidDependencyGraph {
                 predecessor,
@@ -768,41 +783,13 @@ impl SchedulingError {
                 None => *successor,
             },
 
-            Self::CycleDetected { operation, .. } => *operation,
-
             Self::MissingDuration { operation } => Some(*operation),
 
-            Self::InvalidDuration { operation, .. } => *operation,
-
-            Self::ResourceUnavailable { operation, .. } => *operation,
-
-            Self::ResourceConflict { operation, .. } => *operation,
-
-            Self::TimingConflict { operation, .. } => *operation,
-
-            Self::AlignmentViolation { operation, .. } => *operation,
-
-            Self::ConstraintViolation { operation, .. } => *operation,
-
-            Self::UnsupportedOperation { operation, .. } => *operation,
-
-            Self::Unschedulable { operation, .. } => *operation,
-
-            Self::DeadlineExceeded { operation, .. } => *operation,
-
-            Self::CapacityExceeded { operation, .. } => *operation,
-
-            Self::VerificationFailed { operation, .. } => *operation,
-
-            Self::SerializationError { .. } => None,
-
-            Self::PluginError { .. } => None,
-
-            Self::Cancelled { .. } => None,
-
-            Self::Timeout { operation, .. } => *operation,
-
-            Self::Internal { .. } => None,
+            Self::InvalidInput { .. }
+            | Self::SerializationError { .. }
+            | Self::PluginError { .. }
+            | Self::Cancelled { .. }
+            | Self::Internal { .. } => None,
         }
     }
 
@@ -810,15 +797,12 @@ impl SchedulingError {
     #[must_use]
     pub const fn resource_id(&self) -> Option<ResourceId> {
         match self {
-            Self::ResourceUnavailable { resource, .. } => Some(*resource),
+            Self::ConstraintViolation { resource, .. }
+            | Self::VerificationFailed { resource, .. } => *resource,
 
-            Self::ResourceConflict { resource, .. } => Some(*resource),
-
-            Self::ConstraintViolation { resource, .. } => *resource,
-
-            Self::CapacityExceeded { resource, .. } => Some(*resource),
-
-            Self::VerificationFailed { resource, .. } => *resource,
+            Self::ResourceUnavailable { resource, .. }
+            | Self::ResourceConflict { resource, .. }
+            | Self::CapacityExceeded { resource, .. } => Some(*resource),
 
             _ => None,
         }
@@ -828,9 +812,9 @@ impl SchedulingError {
     #[must_use]
     pub const fn qubit_id(&self) -> Option<QubitId> {
         match self {
-            Self::InvalidOperation { qubit, .. } => *qubit,
-
-            Self::ConstraintViolation { qubit, .. } => *qubit,
+            Self::InvalidOperation { qubit, .. } | Self::ConstraintViolation { qubit, .. } => {
+                *qubit
+            }
 
             _ => None,
         }
@@ -840,9 +824,8 @@ impl SchedulingError {
     #[must_use]
     pub const fn physical_qubit_id(&self) -> Option<PhysicalQubitId> {
         match self {
-            Self::InvalidOperation { physical_qubit, .. } => *physical_qubit,
-
-            Self::ConstraintViolation { physical_qubit, .. } => *physical_qubit,
+            Self::InvalidOperation { physical_qubit, .. }
+            | Self::ConstraintViolation { physical_qubit, .. } => *physical_qubit,
 
             _ => None,
         }
@@ -933,6 +916,10 @@ impl Error for SchedulingError {}
 // ============================================================================
 
 impl fmt::Display for SchedulingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { reason } => {
@@ -1257,7 +1244,7 @@ impl fmt::Display for SchedulingError {
                 schema,
                 reason,
             } => {
-                write!(formatter, "schedule serialization {}", operation)?;
+                write!(formatter, "schedule serialization {operation}")?;
 
                 if let Some(schema) = schema {
                     write!(formatter, " using schema {schema}")?;

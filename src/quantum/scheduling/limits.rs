@@ -364,18 +364,22 @@ impl<T> Limit<T> {
     /// Returns `true` when this policy has no finite application-level
     /// ceiling.
     #[must_use]
-    pub const fn is_unbounded(self) -> bool {
+    pub fn is_unbounded(self) -> bool {
         self.0.is_none()
     }
 
     /// Returns `true` when this policy has an explicit ceiling.
     #[must_use]
-    pub const fn is_bounded(self) -> bool {
+    pub fn is_bounded(self) -> bool {
         self.0.is_some()
     }
 
     /// Returns whether `value` is permitted by this limit.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn allows(self, value: T) -> bool
     where
         T: Copy + PartialOrd,
@@ -1107,7 +1111,15 @@ impl SchedulingLimits {
     // -------------------------------------------------------------------------
 
     /// Checks a count-like value against the corresponding policy.
-    pub fn check_count(&self, kind: SchedulingLimitKind, value: u64) -> SchedulingLimitResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: A count-like scheduler resource exceeded its configured ceiling.
+    pub const fn check_count(
+        &self,
+        kind: SchedulingLimitKind,
+        value: u64,
+    ) -> SchedulingLimitResult<()> {
         let limit = self.count_limit(kind);
 
         if let Some(maximum) = limit.get() {
@@ -1124,7 +1136,11 @@ impl SchedulingLimits {
     }
 
     /// Checks schedule time against the configured policy.
-    pub fn check_schedule_time(&self, value: u128) -> SchedulingLimitResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: A schedule-time budget was exceeded.
+    pub const fn check_schedule_time(&self, value: u128) -> SchedulingLimitResult<()> {
         if let Some(maximum) = self.schedule_time.get() {
             if value > maximum {
                 return Err(SchedulingLimitError::TimeExceeded {
@@ -1179,6 +1195,10 @@ impl SchedulingLimits {
     // -------------------------------------------------------------------------
 
     /// Adds two count values without permitting integer wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: an internal accounting addition would overflow.
     pub const fn checked_add_count(
         kind: SchedulingLimitKind,
         current: u64,
@@ -1192,6 +1212,10 @@ impl SchedulingLimits {
 
     /// Adds two schedule-time quantities without permitting integer
     /// wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: A schedule-time accounting operation would overflow.
     pub const fn checked_add_time(current: u128, additional: u128) -> SchedulingLimitResult<u128> {
         match current.checked_add(additional) {
             Some(value) => Ok(value),
@@ -1200,6 +1224,10 @@ impl SchedulingLimits {
     }
 
     /// Multiplies two count values without permitting integer wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: an internal accounting addition would overflow.
     pub const fn checked_mul_count(
         kind: SchedulingLimitKind,
         left: u64,
@@ -1213,6 +1241,10 @@ impl SchedulingLimits {
 
     /// Multiplies two schedule-time quantities without permitting integer
     /// wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] in these cases: A schedule-time accounting operation would overflow.
     pub const fn checked_mul_time(left: u128, right: u128) -> SchedulingLimitResult<u128> {
         match left.checked_mul(right) {
             Some(value) => Ok(value),
@@ -1222,6 +1254,10 @@ impl SchedulingLimits {
 
     /// Adds a count to an existing accounting value and immediately checks
     /// the resulting value against the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] when `checked_add_count` or `check_count` fails.
     pub fn account_count(
         &self,
         kind: SchedulingLimitKind,
@@ -1237,6 +1273,10 @@ impl SchedulingLimits {
 
     /// Adds schedule time to an existing accounting value and immediately
     /// checks the resulting value against the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] when `checked_add_time` or `check_schedule_time` fails.
     pub fn account_time(&self, current: u128, additional: u128) -> SchedulingLimitResult<u128> {
         let next = Self::checked_add_time(current, additional)?;
 
@@ -1256,6 +1296,10 @@ impl SchedulingLimits {
     ///
     /// This method exists as a stable integration boundary so future policy
     /// fields can add structural validation without changing callers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingLimitError`] when validation finds a violated invariant.
     pub const fn validate(&self) -> SchedulingLimitResult<()> {
         // All current fields are structurally valid by construction.
         //
@@ -1268,7 +1312,7 @@ impl SchedulingLimits {
 
     /// Returns whether this policy contains no finite ceiling.
     #[must_use]
-    pub const fn is_unbounded(&self) -> bool {
+    pub fn is_unbounded(&self) -> bool {
         self.operations.is_unbounded()
             && self.dependencies.is_unbounded()
             && self.resource_requirements.is_unbounded()

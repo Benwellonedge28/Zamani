@@ -591,7 +591,7 @@ pub struct PaddingSpec {
 impl PaddingSpec {
     /// Creates a before-padding request.
     #[must_use]
-    pub const fn before(duration: Duration) -> Self {
+    pub const fn only_before(duration: Duration) -> Self {
         Self {
             placement: PaddingPlacement::Before,
             before: duration,
@@ -601,7 +601,7 @@ impl PaddingSpec {
 
     /// Creates an after-padding request.
     #[must_use]
-    pub const fn after(duration: Duration) -> Self {
+    pub const fn only_after(duration: Duration) -> Self {
         Self {
             placement: PaddingPlacement::After,
             before: Duration::ZERO,
@@ -1319,7 +1319,7 @@ impl PaddingTransformation {
                 statistics.operations_with_padding = statistics
                     .operations_with_padding
                     .checked_add(1)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1330,7 +1330,7 @@ impl PaddingTransformation {
                 statistics.padding_intervals_created = statistics
                     .padding_intervals_created
                     .checked_add(1)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1341,7 +1341,7 @@ impl PaddingTransformation {
                 statistics.before_padding_attoseconds = statistics
                     .before_padding_attoseconds
                     .checked_add(amount)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1350,7 +1350,7 @@ impl PaddingTransformation {
                 statistics.total_padding_attoseconds = statistics
                     .total_padding_attoseconds
                     .checked_add(amount)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1361,7 +1361,7 @@ impl PaddingTransformation {
                 statistics.padding_intervals_created = statistics
                     .padding_intervals_created
                     .checked_add(1)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1372,7 +1372,7 @@ impl PaddingTransformation {
                 statistics.after_padding_attoseconds = statistics
                     .after_padding_attoseconds
                     .checked_add(amount)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1381,7 +1381,7 @@ impl PaddingTransformation {
                 statistics.total_padding_attoseconds = statistics
                     .total_padding_attoseconds
                     .checked_add(amount)
-                    .ok_or_else(|| PaddingError::InvalidInterval {
+                    .map_err(|_| PaddingError::InvalidInterval {
                         operation: operation.operation_id(),
                         start: operation.start(),
                         end: operation.end(),
@@ -1465,7 +1465,7 @@ impl PaddingTransformation {
         let padding_start =
             start
                 .checked_sub(duration)
-                .ok_or_else(|| PaddingError::StartUnderflow {
+                .map_err(|_| PaddingError::StartUnderflow {
                     operation: operation.operation_id(),
                     start,
                     padding: duration,
@@ -1496,7 +1496,7 @@ impl PaddingTransformation {
 
         let padding_end = end
             .checked_add(duration)
-            .ok_or_else(|| PaddingError::EndOverflow {
+            .map_err(|_| PaddingError::EndOverflow {
                 operation: operation.operation_id(),
                 end,
                 padding: duration,
@@ -1858,7 +1858,7 @@ mod tests {
 
         let result = pad_operation_with_resources(
             &op,
-            PaddingSpec::before(Duration::from_attoseconds(10)),
+            PaddingSpec::only_before(Duration::from_attoseconds(10)),
             resources,
         );
 
@@ -1879,7 +1879,7 @@ mod tests {
 
         let padded = pad_operation_with_resources(
             &op,
-            PaddingSpec::before(Duration::from_attoseconds(10)),
+            PaddingSpec::only_before(Duration::from_attoseconds(10)),
             resources,
         )
         .expect("padding must succeed");
@@ -1900,7 +1900,7 @@ mod tests {
         let result = PaddingTransformation::new()
             .apply_many(
                 [&first, &second],
-                PaddingSpec::after(Duration::from_attoseconds(10)),
+                PaddingSpec::only_after(Duration::from_attoseconds(10)),
                 &PaddingResources::None,
             )
             .expect("collection padding must succeed");

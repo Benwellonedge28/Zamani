@@ -1031,49 +1031,40 @@
 /// Scheduling-facing canonical duration boundary.
 ///
 /// The actual semantic type is owned by `quantum::ir::timing`.
-#[cfg(feature = "full")]
 pub mod duration;
 
 /// Scheduling-facing canonical time boundary.
 ///
 /// This exposes the canonical `TimePoint`, `TimeOffset`, and `Duration`
 /// types without defining replacements.
-#[cfg(feature = "full")]
 pub mod time;
 
 /// Hardware-aware timing alignment for the Zamani quantum scheduler.
-#[cfg(feature = "full")]
 pub mod alignment;
 
 /// Temporal constraints for the Zamani quantum scheduler.
-#[cfg(feature = "full")]
 pub mod constraints;
 
 /// src/quantum/scheduling/timing/resolution.rs.
-#[cfg(feature = "full")]
 pub mod resolution;
 
 /// src/quantum/scheduling/timing/windows.rs.
-#[cfg(feature = "full")]
 pub mod windows;
 
 /// Canonical semantic duration.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::Duration`.
-#[cfg(feature = "full")]
 pub use duration::Duration;
 
 /// Canonical absolute semantic time coordinate.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::TimePoint`.
-#[cfg(feature = "full")]
 pub use time::TimePoint;
 
 /// Canonical signed semantic temporal displacement.
 ///
 /// This is exactly the same Rust type as
 /// `crate::quantum::ir::timing::TimeOffset`.
-#[cfg(feature = "full")]
 pub use time::TimeOffset;

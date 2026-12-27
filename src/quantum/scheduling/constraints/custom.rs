@@ -567,7 +567,7 @@ impl fmt::Debug for CustomConstraint {
             .field("metadata", &self.metadata)
             .field("has_applicability_predicate", &self.applicability.is_some())
             .field("supported_phases", &self.supported_phases)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -578,6 +578,10 @@ impl CustomConstraint {
     /// instance.
     ///
     /// Construction validates all static metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when the arguments are invalid.
     pub fn new<F>(
         id: ConstraintId,
         name: impl Into<String>,
@@ -592,6 +596,10 @@ impl CustomConstraint {
     }
 
     /// Creates a custom constraint from explicit metadata and predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when `validate_metadata` fails.
     pub fn from_metadata(
         metadata: CustomConstraintMetadata,
         predicate: CustomConstraintPredicate,
@@ -610,6 +618,10 @@ impl CustomConstraint {
     ///
     /// This is useful for plugin registries or applications that reuse one
     /// predicate implementation across multiple constraint instances.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when the input is invalid.
     pub fn from_predicate(
         id: ConstraintId,
         name: impl Into<String>,
@@ -661,6 +673,10 @@ impl CustomConstraint {
 
     /// Restricts this constraint to the supplied scheduling phases with
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: no executable predicate was supplied.
     pub fn try_with_supported_phases(
         mut self,
         phases: impl IntoIterator<Item = ConstraintPhase>,
@@ -693,6 +709,10 @@ impl CustomConstraint {
     ///
     /// Namespace should normally be used by plugins, research modules, or
     /// target-specific extensions to avoid identifier collisions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: the namespace was supplied but is empty.
     pub fn try_with_namespace(
         mut self,
         namespace: impl Into<String>,
@@ -723,6 +743,10 @@ impl CustomConstraint {
     }
 
     /// Adds a version identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: the version was supplied but is empty.
     pub fn try_with_version(
         mut self,
         version: impl Into<String>,
@@ -781,6 +805,10 @@ impl CustomConstraint {
 
     /// Returns whether the constraint supports a phase.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn supports(&self, phase: ConstraintPhase) -> bool {
         match &self.supported_phases {
             None => true,
@@ -789,6 +817,10 @@ impl CustomConstraint {
     }
 
     /// Validates static configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: no executable predicate was supplied; or when `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), CustomConstraintError> {
         Self::validate_metadata(&self.metadata)?;
 
@@ -807,19 +839,27 @@ impl CustomConstraint {
         if metadata
             .namespace
             .as_deref()
-            .is_some_and(str::trim.is_empty)
+            .is_some_and(|text| text.trim().is_empty())
         {
             return Err(CustomConstraintError::EmptyNamespace);
         }
 
-        if metadata.version.as_deref().is_some_and(str::trim.is_empty) {
+        if metadata
+            .version
+            .as_deref()
+            .is_some_and(|text| text.trim().is_empty())
+        {
             return Err(CustomConstraintError::EmptyVersion);
         }
 
         Ok(())
     }
 
-    fn predicate_is_missing(&self) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn predicate_is_missing(&self) -> bool {
         // `CustomConstraint` always owns a valid Arc predicate after
         // construction. This method exists so `validate()` remains explicit
         // and future internal constructors can preserve the invariant.
@@ -986,9 +1026,7 @@ pub fn compose_predicates(
     Arc::new(move |context| match composition {
         CustomComposition::All => {
             for predicate in predicates.iter() {
-                if let Err(reason) = predicate(context) {
-                    return Err(reason);
-                }
+                predicate(context)?;
             }
 
             Ok(())
@@ -1028,7 +1066,7 @@ fn normalize_phases(mut phases: Vec<ConstraintPhase>) -> Arc<[ConstraintPhase]> 
 // Tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::{
         allow_all_predicate, apply_all_predicate, apply_none_predicate, compose_predicates,

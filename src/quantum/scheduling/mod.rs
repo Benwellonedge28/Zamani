@@ -796,24 +796,17 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-#[cfg(feature = "full")]
 pub mod config;
-#[cfg(feature = "full")]
 pub mod context;
-#[cfg(feature = "full")]
 pub mod errors;
-#[cfg(feature = "full")]
 pub mod limits;
-#[cfg(feature = "full")]
 pub mod result;
-#[cfg(feature = "full")]
 pub mod types;
 
 // -----------------------------------------------------------------------------
 // Scheduling IR
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub mod ir;
 
 // -----------------------------------------------------------------------------
@@ -828,7 +821,6 @@ pub mod timing;
 // -----------------------------------------------------------------------------
 
 pub mod constraints;
-#[cfg(feature = "full")]
 pub mod policies;
 
 // -----------------------------------------------------------------------------
@@ -837,7 +829,6 @@ pub mod policies;
 
 #[cfg(feature = "full")]
 pub mod algorithms;
-#[cfg(feature = "full")]
 pub mod planners;
 
 // -----------------------------------------------------------------------------
@@ -857,7 +848,6 @@ pub mod optimization;
 // QEC, dynamic, and distributed scheduling
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub mod distributed;
 pub mod dynamic;
 #[cfg(feature = "full")]

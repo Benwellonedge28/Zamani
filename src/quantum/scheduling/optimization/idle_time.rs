@@ -518,6 +518,10 @@ pub struct IdleTimeWindow {
 
 impl IdleTimeWindow {
     /// Creates a validated half-open window.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
     pub fn new(start: TimePoint, end: TimePoint) -> Result<Self, IdleTimeOptimizationError> {
         if end < start {
             return Err(IdleTimeOptimizationError::InvalidWindow { start, end });
@@ -539,6 +543,10 @@ impl IdleTimeWindow {
     }
 
     /// Returns the window duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: arithmetic overflow occurred while calculating a metric.
     pub fn duration(self) -> Result<Duration, IdleTimeOptimizationError> {
         self.start.checked_duration_until(self.end).ok_or(
             IdleTimeOptimizationError::ArithmeticOverflow {
@@ -586,7 +594,7 @@ impl IdleResourceWeight {
 /// Configuration for idle-time optimization.
 ///
 /// This configuration contains no hardware assumptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct IdleTimeOptimizationConfig {
     /// Optional finite analysis window.
     window: Option<IdleTimeWindow>,
@@ -605,17 +613,6 @@ pub struct IdleTimeOptimizationConfig {
     ///
     /// `None` means every positive improvement is eligible.
     minimum_improvement: Option<Duration>,
-}
-
-impl Default for IdleTimeOptimizationConfig {
-    fn default() -> Self {
-        Self {
-            window: None,
-            retain_zero_length: false,
-            candidate_limit: None,
-            minimum_improvement: None,
-        }
-    }
 }
 
 impl IdleTimeOptimizationConfig {
@@ -707,6 +704,10 @@ pub struct IdleInterval {
 
 impl IdleInterval {
     /// Creates a validated idle interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
     pub fn new(
         resource: ScheduleResource,
         start: TimePoint,
@@ -748,7 +749,7 @@ impl IdleInterval {
 
     /// Returns the idle duration.
     #[must_use]
-    pub fn duration(self) -> Duration {
+    pub const fn duration(self) -> Duration {
         self.interval.duration()
     }
 
@@ -877,7 +878,7 @@ impl IdleTimeReport {
 
     /// Returns whether there is no idle time.
     #[must_use]
-    pub fn is_idle_free(&self) -> bool {
+    pub const fn is_idle_free(&self) -> bool {
         self.idle_intervals.is_empty()
     }
 }
@@ -901,6 +902,10 @@ pub struct RetimingBounds {
 
 impl RetimingBounds {
     /// Creates validated retiming bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
     pub fn new(
         earliest_start: TimePoint,
         latest_start: TimePoint,
@@ -1030,7 +1035,7 @@ impl IdleTimeOptimizationResult {
 
     /// Returns whether at least one candidate exists.
     #[must_use]
-    pub fn has_candidates(&self) -> bool {
+    pub const fn has_candidates(&self) -> bool {
         !self.candidates.is_empty()
     }
 }
@@ -1064,6 +1069,10 @@ impl IdleTimeOptimizer {
     ///
     /// `weights` supplies optional resource weights. Resources absent from the
     /// map have weight one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] when `collect_operations` or `validate_weights` fails.
     pub fn analyze<'a, I>(
         &self,
         operations: I,
@@ -1095,6 +1104,14 @@ impl IdleTimeOptimizer {
     /// Candidate generation is conservative: a candidate is generated only
     /// when the proposed movement directly reduces an observed resource-local
     /// idle interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] when `collect_operations`, `validate_weights`, `build_report` or `find_best_local_retiming` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn optimize<'a, I>(
         &self,
         operations: I,
@@ -1189,11 +1206,11 @@ impl OperationRecord {
         })
     }
 
-    fn operation_id(&self) -> crate::quantum::ir::core::identity::OperationId {
+    const fn operation_id(&self) -> crate::quantum::ir::core::identity::OperationId {
         self.operation
     }
 
-    fn interval(&self) -> TimeInterval {
+    const fn interval(&self) -> TimeInterval {
         self.interval
     }
 }
@@ -1268,6 +1285,10 @@ fn group_by_resource(
 // Weight validation
 // =============================================================================
 
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 fn validate_weights(
     weights: &BTreeMap<ScheduleResource, IdleResourceWeight>,
 ) -> Result<(), IdleTimeOptimizationError> {
@@ -1376,6 +1397,14 @@ struct ResourceAnalysis {
     idle_intervals: Vec<IdleInterval>,
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn analyze_resource(
     resource: ScheduleResource,
     operations: &[OperationRecord],
@@ -1603,11 +1632,11 @@ fn find_best_local_retiming(
             continue;
         }
 
-        let proposed_end = proposed_start.checked_add(duration).ok_or(
+        let proposed_end = proposed_start.checked_add(duration).map_err(|_| {
             IdleTimeOptimizationError::ArithmeticOverflow {
                 calculation: "retiming candidate end",
-            },
-        )?;
+            }
+        })?;
 
         let proposed = TimeInterval::new(proposed_start, proposed_end).map_err(|_| {
             IdleTimeOptimizationError::InvalidCandidateInterval {
@@ -1694,6 +1723,10 @@ fn estimate_local_improvement(
 // Local idle cost
 // =============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn local_idle_cost_for_operation(
     operation: &OperationRecord,
     interval: TimeInterval,
@@ -1795,7 +1828,7 @@ fn add_duration(
     calculation: &'static str,
 ) -> Result<Duration, IdleTimeOptimizationError> {
     left.checked_add(right)
-        .ok_or(IdleTimeOptimizationError::ArithmeticOverflow { calculation })
+        .map_err(|_| IdleTimeOptimizationError::ArithmeticOverflow { calculation })
 }
 
 fn subtract_duration(
@@ -1804,7 +1837,7 @@ fn subtract_duration(
     calculation: &'static str,
 ) -> Result<Duration, IdleTimeOptimizationError> {
     left.checked_sub(right)
-        .ok_or(IdleTimeOptimizationError::ArithmeticOverflow { calculation })
+        .map_err(|_| IdleTimeOptimizationError::ArithmeticOverflow { calculation })
 }
 
 // =============================================================================
@@ -1816,15 +1849,15 @@ fn subtract_duration(
 //
 // Zamani's canonical Duration is the source of truth for temporal semantics.
 
-fn duration_units(duration: Duration) -> u128 {
-    duration.as_nanos()
+const fn duration_units(duration: Duration) -> u128 {
+    duration.attoseconds()
 }
 
 // =============================================================================
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

@@ -705,7 +705,7 @@ impl ScheduledLink {
 
     /// Returns whether this link can carry traffic from the supplied node.
     #[must_use]
-    pub const fn can_transfer_from(&self, node: NodeId) -> bool {
+    pub fn can_transfer_from(&self, node: NodeId) -> bool {
         match self.direction {
             LinkDirection::Bidirectional => self.source == node || self.destination == node,
 
@@ -715,7 +715,7 @@ impl ScheduledLink {
 
     /// Returns whether the supplied ordered pair is a valid transfer.
     #[must_use]
-    pub const fn supports_transfer(&self, source: NodeId, destination: NodeId) -> bool {
+    pub fn supports_transfer(&self, source: NodeId, destination: NodeId) -> bool {
         match self.direction {
             LinkDirection::Bidirectional => {
                 (self.source == source && self.destination == destination)
@@ -730,7 +730,7 @@ impl ScheduledLink {
     ///
     /// For a bidirectional link, endpoint order does not matter.
     #[must_use]
-    pub const fn connects(&self, first: NodeId, second: NodeId) -> bool {
+    pub fn connects(&self, first: NodeId, second: NodeId) -> bool {
         self.supports_transfer(first, second)
             || matches!(self.direction, LinkDirection::Directed)
                 && self.source == second
@@ -743,7 +743,7 @@ impl ScheduledLink {
     /// For directed links this describes graph adjacency only; it does not
     /// imply that data may legally be transferred in the reverse direction.
     #[must_use]
-    pub const fn other_endpoint(&self, node: NodeId) -> Option<NodeId> {
+    pub fn other_endpoint(&self, node: NodeId) -> Option<NodeId> {
         if self.source == node {
             Some(self.destination)
         } else if self.destination == node {

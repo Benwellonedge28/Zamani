@@ -513,7 +513,6 @@
 ///
 /// This module owns the foundational constraint abstraction used by all
 /// specialized constraint families.
-#[cfg(feature = "full")]
 pub mod constraint;
 
 /// Logical and physical qubit occupancy constraints.
@@ -528,27 +527,21 @@ pub mod constraint;
 pub mod qubit;
 
 /// Control, drive, readout, shared-electronics and other channel constraints.
-#[cfg(feature = "full")]
 pub mod channel;
 
 /// Measurement ordering, readiness, grouping and resource constraints.
-#[cfg(feature = "full")]
 pub mod measurement;
 
 /// Reset ordering, readiness and qubit-reuse constraints.
-#[cfg(feature = "full")]
 pub mod reset;
 
 /// Classical-control, conditional-operation and feedback constraints.
-#[cfg(feature = "full")]
 pub mod control;
 
 /// Inter-device, inter-module and quantum-network communication constraints.
-#[cfg(feature = "full")]
 pub mod communication;
 
 /// Application-, target-, research-, and plugin-defined constraints.
-#[cfg(feature = "full")]
 pub mod custom;
 
 // -----------------------------------------------------------------------------
@@ -585,22 +578,16 @@ pub use constraint::{
 #[cfg(feature = "full")]
 pub use qubit::QubitConstraint;
 
-#[cfg(feature = "full")]
 pub use channel::ChannelConstraint;
 
-#[cfg(feature = "full")]
 pub use measurement::MeasurementConstraint;
 
-#[cfg(feature = "full")]
 pub use reset::ResetConstraint;
 
-#[cfg(feature = "full")]
 pub use control::ControlConstraint;
 
-#[cfg(feature = "full")]
 pub use communication::CommunicationConstraint;
 
-#[cfg(feature = "full")]
 pub use custom::CustomConstraint;
 
 // -----------------------------------------------------------------------------

@@ -24,11 +24,11 @@
 //!
 //! In particular, this file MUST NOT define another:
 //!
-//! - QubitId;
-//! - PhysicalQubitId;
+//! - `QubitId`;
+//! - `PhysicalQubitId`;
 //! - Gate;
-//! - QuantumOperation;
-//! - QuantumCircuit;
+//! - `QuantumOperation`;
+//! - `QuantumCircuit`;
 //! - Measurement;
 //! - quantum instruction semantic model.
 //!
@@ -157,7 +157,7 @@ use std::sync::Arc;
 
 use crate::quantum::ir::qubit::QubitId;
 
-use super::super::types::OperationId;
+use crate::quantum::ir::core::identity::OperationId;
 
 // ============================================================================
 // Operation class
@@ -276,9 +276,10 @@ impl fmt::Display for OperationClass {
 ///
 /// This does not replace QEC or hardware resource classification. It merely
 /// records information useful to scheduling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum OperandRole {
     /// Ordinary computational/data operand.
+    #[default]
     Data,
 
     /// Ancilla operand.
@@ -301,12 +302,6 @@ pub enum OperandRole {
 
     /// Generic/future role.
     Other,
-}
-
-impl Default for OperandRole {
-    fn default() -> Self {
-        Self::Data
-    }
 }
 
 // ============================================================================
@@ -471,7 +466,7 @@ pub enum OperationProvenance {
 impl OperationProvenance {
     /// Returns the primary source operation, if one is known.
     #[must_use]
-    pub fn origin(&self) -> Option<OperationId> {
+    pub const fn origin(&self) -> Option<OperationId> {
         match self {
             Self::CanonicalIr { operation_id } => Some(*operation_id),
 
@@ -732,7 +727,6 @@ impl SchedulingOperation {
     ///
     /// This method intentionally exposes the canonical `QubitId` values rather
     /// than introducing a scheduling-specific qubit type.
-    #[must_use]
     pub fn qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.operands.iter().map(|operand| operand.qubit())
     }
@@ -790,7 +784,7 @@ impl SchedulingOperation {
 
     /// Returns provenance information.
     #[must_use]
-    pub fn provenance(&self) -> &OperationProvenance {
+    pub const fn provenance(&self) -> &OperationProvenance {
         &self.provenance
     }
 
@@ -829,7 +823,7 @@ impl SchedulingOperation {
     /// The builder is useful for constructing derived immutable operations
     /// without making `SchedulingOperation` itself mutable.
     #[must_use]
-    pub fn builder(self) -> SchedulingOperationBuilder {
+    pub const fn builder(self) -> SchedulingOperationBuilder {
         SchedulingOperationBuilder { operation: self }
     }
 }
@@ -951,6 +945,10 @@ impl SchedulingOperations {
 
     /// Creates an operation collection from an iterator.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(operations: I) -> Self
     where
         I: IntoIterator<Item = SchedulingOperation>,
@@ -1073,6 +1071,10 @@ impl SchedulingOperation {
     ///
     /// It also does not validate gate arity because gate semantics belong to
     /// the canonical IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationValidationError`] in these cases: A canonical operation was declared as originating from a different operation identity; A classical dependency identifier is empty; an opcode/label supplied by an adapter is empty.
     pub fn validate(&self) -> Result<(), OperationValidationError> {
         if let Some(source_id) = self.source_id {
             if let OperationProvenance::CanonicalIr { operation_id } = self.provenance {
@@ -1127,6 +1129,10 @@ impl SchedulingOperation {
 
     /// Validates uniqueness when the adapter has established that duplicate
     /// operands are illegal for the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationValidationError`] in these cases: duplicate qubit operands were supplied where the operation contract requires unique operands.
     pub fn validate_unique_qubits(&self) -> Result<(), OperationValidationError> {
         if self.has_unique_qubits() {
             Ok(())

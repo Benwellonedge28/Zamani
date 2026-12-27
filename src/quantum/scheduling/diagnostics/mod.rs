@@ -809,7 +809,6 @@
 ///
 /// This module observes scheduler activity without owning scheduling
 /// semantics.
-#[cfg(feature = "full")]
 pub mod trace;
 
 /// Human-readable explanations of scheduling decisions.

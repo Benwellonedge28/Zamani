@@ -686,7 +686,7 @@ pub struct CalendarConflict {
 impl CalendarConflict {
     /// Creates conflict information.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         resource_id: ResourceId,
         query: TimeInterval,
         existing: CalendarEntry,
@@ -945,6 +945,10 @@ impl ResourceCalendar {
     /// Allocates the next calendar-local entry identity.
     ///
     /// This method is deterministic and checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: calendar identity allocation reached its representable limit; or when `checked_next` fails.
     pub fn allocate_entry_id(&mut self) -> Result<CalendarEntryId, CalendarError> {
         let current = self.next_entry_id;
 
@@ -967,6 +971,14 @@ impl ResourceCalendar {
     /// - duplicate entry identities;
     /// - entries belonging to another resource;
     /// - zero quantity for capacity-consuming reservations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; A calendar entry with the same identity already exists; or when `validate_entry` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn insert(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.validate_entry(&entry)?;
 
@@ -995,10 +1007,16 @@ impl ResourceCalendar {
         Ok(())
     }
 
-    /// Inserts an entry only when it does not create an exclusive/blocking
-    /// temporal conflict.
+    /// Inserts an entry only when no existing entry overlaps it in time.
     ///
-    /// This is the safe default for reservation-style use.
+    /// This is the safe default for reservation-style use: without capacity
+    /// information every use is treated as exclusive. Use
+    /// [`ResourceCalendar::insert_with_capacity`] to let reservations share a
+    /// resource up to its capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; an entry cannot be inserted because it conflicts with an existing entry; or when `validate_entry` fails.
     pub fn insert_non_conflicting(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.validate_entry(&entry)?;
 
@@ -1009,7 +1027,12 @@ impl ResourceCalendar {
             });
         }
 
-        if let Some(conflict) = self.first_blocking_conflict(entry.interval()) {
+        if let Some(conflict) = self
+            .entries
+            .range(..=entry.interval().end())
+            .flat_map(|(_, bucket)| bucket.values())
+            .find(|existing| existing.overlaps(entry.interval()))
+        {
             return Err(CalendarError::Conflict {
                 resource: self.resource_id,
                 interval: entry.interval(),
@@ -1030,6 +1053,10 @@ impl ResourceCalendar {
     ///
     /// This method does not store the capacity itself. The caller supplies the
     /// capacity of the immutable `Resource` descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; or when `validate_entry` or `ensure_capacity` fails.
     pub fn insert_with_capacity(
         &mut self,
         entry: CalendarEntry,
@@ -1050,6 +1077,10 @@ impl ResourceCalendar {
     }
 
     /// Removes an entry by calendar identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: an entry does not exist; or when `find_start`, `get_mut` or `remove` fails.
     pub fn remove(&mut self, id: CalendarEntryId) -> Result<CalendarEntry, CalendarError> {
         let start = self
             .find_start(id)
@@ -1085,9 +1116,8 @@ impl ResourceCalendar {
     ///
     /// Returns the number of removed entries.
     pub fn remove_operation(&mut self, operation: OperationId) -> usize {
-        let ids = match self.by_operation.remove(&operation) {
-            Some(ids) => ids,
-            None => return 0,
+        let Some(ids) = self.by_operation.remove(&operation) else {
+            return 0;
         };
 
         let mut removed = 0usize;
@@ -1122,6 +1152,7 @@ impl ResourceCalendar {
     }
 
     /// Returns all entries overlapping an interval.
+    #[must_use]
     pub fn overlapping(&self, interval: TimeInterval) -> Vec<&CalendarEntry> {
         self.entries
             .range(..=interval.end())
@@ -1149,6 +1180,7 @@ impl ResourceCalendar {
     }
 
     /// Returns all blocking entries overlapping an interval.
+    #[must_use]
     pub fn blocking_entries(&self, interval: TimeInterval) -> Vec<&CalendarEntry> {
         self.entries
             .range(..=interval.end())
@@ -1165,6 +1197,10 @@ impl ResourceCalendar {
     /// entry has zero quantity, it is treated as an exclusion marker and the
     /// result remains zero; callers should use `is_blocked_at` to distinguish
     /// that condition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed.
     pub fn occupied_quantity_at(&self, point: TimePoint) -> Result<u128, CalendarError> {
         let mut total = 0u128;
 
@@ -1197,6 +1233,10 @@ impl ResourceCalendar {
 
     /// Returns whether the resource can satisfy a requested interval under a
     /// finite capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed; or when `maximum_occupied_quantity` fails.
     pub fn can_accommodate(
         &self,
         interval: TimeInterval,
@@ -1217,11 +1257,9 @@ impl ResourceCalendar {
             return Ok(false);
         }
 
-        if capacity.is_none() {
+        let Some(limit) = capacity else {
             return Ok(true);
-        }
-
-        let limit = capacity.expect("checked above");
+        };
 
         self.maximum_occupied_quantity(interval)?
             .checked_add(quantity)
@@ -1238,6 +1276,10 @@ impl ResourceCalendar {
     ///
     /// `capacity == None` means scalar capacity is unlimited, subject only to
     /// blocking/exclusion entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: calendar identity allocation reached its representable limit; capacity arithmetic overflowed; or when `can_accommodate` or `next_candidate_after_conflict` fails.
     pub fn next_available(
         &self,
         start: TimePoint,
@@ -1248,9 +1290,8 @@ impl ResourceCalendar {
         let mut candidate = start;
 
         loop {
-            let interval = match TimeInterval::from_duration(candidate, duration) {
-                Some(value) => value,
-                None => return Ok(None),
+            let Some(interval) = TimeInterval::from_duration(candidate, duration) else {
+                return Ok(None);
             };
 
             if self.can_accommodate(interval, quantity, capacity)? {
@@ -1276,6 +1317,10 @@ impl ResourceCalendar {
     ///
     /// The implementation evaluates event boundaries rather than creating a
     /// fixed time grid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed.
     pub fn maximum_occupied_quantity(&self, interval: TimeInterval) -> Result<u128, CalendarError> {
         if interval.is_empty() {
             return self.occupied_quantity_at(interval.start());
@@ -1364,7 +1409,11 @@ impl ResourceCalendar {
     // Internal validation
     // =========================================================================
 
-    fn validate_entry(&self, entry: &CalendarEntry) -> Result<(), CalendarError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn validate_entry(&self, entry: &CalendarEntry) -> Result<(), CalendarError> {
         if entry.kind().is_reservation() && entry.quantity() == 0 {
             return Err(CalendarError::InvalidQuantity);
         }
@@ -1539,6 +1588,14 @@ impl ResourceCalendars {
     }
 
     /// Returns whether a proposed interval is available on a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn can_accommodate(
         &self,
         resource_id: ResourceId,
@@ -1560,6 +1617,14 @@ impl ResourceCalendars {
     }
 
     /// Finds the next available time for one resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn next_available(
         &self,
         resource_id: ResourceId,
@@ -1574,7 +1639,7 @@ impl ResourceCalendars {
             None => {
                 if quantity == 0 {
                     Ok(Some(start))
-                } else if capacity.map(|value| quantity <= value).unwrap_or(true) {
+                } else if capacity.is_none_or(|value| quantity <= value) {
                     Some(start).map_or_else(|| Ok(None), |value| Ok(Some(value)))
                 } else {
                     Ok(None)
@@ -1586,17 +1651,30 @@ impl ResourceCalendars {
     /// Inserts an entry into the calendar of its resource.
     ///
     /// The resource calendar is created automatically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.register(entry.resource_id()).insert(entry)
     }
 
     /// Inserts an entry with conflict checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_non_conflicting(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.register(entry.resource_id())
             .insert_non_conflicting(entry)
     }
 
     /// Returns all entries overlapping an interval for one resource.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn overlapping(
         &self,
         resource_id: ResourceId,
@@ -1767,12 +1845,9 @@ mod tests {
 
         calendar.insert(maintenance).unwrap();
 
-        assert!(
-            calendar
-                .can_accommodate(interval(15, 18), 1, Some(1),)
-                .unwrap()
-                == false
-        );
+        assert!(!calendar
+            .can_accommodate(interval(15, 18), 1, Some(1),)
+            .unwrap());
     }
 
     #[test]

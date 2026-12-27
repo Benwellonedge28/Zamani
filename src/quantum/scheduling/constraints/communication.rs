@@ -285,6 +285,10 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "constraint violations carry the operation, resources, qubits and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
@@ -342,7 +346,7 @@ pub enum CommunicationKind {
 impl CommunicationKind {
     /// Returns a stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Quantum => "quantum",
             Self::Classical => "classical",
@@ -411,7 +415,11 @@ impl CommunicationResourcePolicy {
     ///
     /// A zero capacity is rejected by the public constructor returning an
     /// error. Use `unavailable()` when a resource is intentionally disabled.
-    pub const fn capacity(capacity: u128) -> CommunicationConstraintResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationConstraintError`] in these cases: A configured capacity is zero.
+    pub const fn with_capacity(capacity: u128) -> CommunicationConstraintResult<Self> {
         if capacity == 0 {
             return Err(CommunicationConstraintError::ZeroCapacity);
         }
@@ -477,6 +485,10 @@ pub struct CommunicationRequirement {
 
 impl CommunicationRequirement {
     /// Creates a communication requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationConstraintError`] in these cases: A requirement requested zero capacity; A resource is explicitly unavailable; requirement exceeds configured capacity.
     pub fn new(
         resource: ResourceId,
         kind: CommunicationKind,
@@ -510,6 +522,10 @@ impl CommunicationRequirement {
     }
 
     /// Creates a one-unit delegated communication requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationConstraintError`] when the input violates this function's preconditions.
     pub fn delegated(
         resource: ResourceId,
         kind: CommunicationKind,
@@ -518,6 +534,10 @@ impl CommunicationRequirement {
     }
 
     /// Creates an exclusive one-unit communication requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationConstraintError`] when the input violates this function's preconditions.
     pub fn exclusive(
         resource: ResourceId,
         kind: CommunicationKind,
@@ -533,7 +553,7 @@ impl CommunicationRequirement {
 
     /// Returns the communication semantic kind.
     #[must_use]
-    pub fn kind(&self) -> &CommunicationKind {
+    pub const fn kind(&self) -> &CommunicationKind {
         &self.kind
     }
 
@@ -644,7 +664,7 @@ pub struct CommunicationRequirements {
 impl CommunicationRequirements {
     /// Creates an empty communication requirement set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operation_resources: BTreeMap::new(),
             resource_policies: BTreeMap::new(),
@@ -656,6 +676,10 @@ impl CommunicationRequirements {
     /// Registers the policy for a communication resource.
     ///
     /// Re-registering the same resource replaces the previous policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CommunicationConstraintError`] when the new value is rejected.
     pub fn set_resource_policy(
         &mut self,
         resource: ResourceId,
@@ -700,17 +724,13 @@ impl CommunicationRequirements {
     pub fn requirements_for(&self, operation: OperationId) -> &[CommunicationRequirement] {
         self.operation_resources
             .get(&operation)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Returns communication dependencies for an operation.
     #[must_use]
     pub fn dependencies_for(&self, operation: OperationId) -> &[CommunicationDependency] {
-        self.dependencies
-            .get(&operation)
-            .map(Vec::as_slice)
-            .unwrap_or(&[])
+        self.dependencies.get(&operation).map_or(&[], Vec::as_slice)
     }
 
     /// Returns readiness information for an operation.
@@ -1081,6 +1101,10 @@ impl CommunicationConstraint {
 
     /// Converts an internal communication violation into the canonical
     /// scheduler constraint violation.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn violation(
         &self,
         context: &ConstraintContext<'_>,
@@ -1162,6 +1186,10 @@ impl CommunicationConstraint {
     }
 
     /// Checks one configured communication requirement.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_requirement(
         &self,
         context: &ConstraintContext<'_>,
@@ -1236,7 +1264,7 @@ impl CommunicationConstraint {
         let policy = self
             .requirements
             .resource_policy(resource)
-            .unwrap_or(requirement.policy());
+            .unwrap_or_else(|| requirement.policy());
 
         if policy.is_exclusive() {
             let reserved = Self::reserved_quantity(
@@ -1388,7 +1416,7 @@ impl CommunicationViolationData {
 // Tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

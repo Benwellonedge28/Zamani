@@ -219,6 +219,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::fmt;
+use std::fmt::Write as _;
 
 // =============================================================================
 // Trace imports

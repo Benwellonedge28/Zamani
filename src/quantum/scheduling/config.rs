@@ -26,8 +26,8 @@
 //! It does NOT define:
 //!
 //! - quantum semantics;
-//! - QubitId;
-//! - PhysicalQubitId;
+//! - `QubitId`;
+//! - `PhysicalQubitId`;
 //! - hardware topology;
 //! - gate implementation;
 //! - calibration;
@@ -250,7 +250,7 @@ use super::limits::SchedulingLimits;
 ///
 /// New strategies should be added here only when they represent a stable
 /// public scheduling contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingStrategy {
     /// Schedule operations as early as all constraints permit.
     AsSoonAsPossible,
@@ -260,6 +260,7 @@ pub enum SchedulingStrategy {
     AsLateAsPossible,
 
     /// Deterministic readiness/list scheduling.
+    #[default]
     List,
 
     /// Critical-path-driven scheduling.
@@ -274,12 +275,6 @@ pub enum SchedulingStrategy {
     /// Let the scheduler select an appropriate strategy from the supplied
     /// graph/resource characteristics.
     Adaptive,
-}
-
-impl Default for SchedulingStrategy {
-    fn default() -> Self {
-        Self::List
-    }
 }
 
 impl fmt::Display for SchedulingStrategy {
@@ -309,12 +304,13 @@ impl fmt::Display for SchedulingStrategy {
 ///
 /// An objective is not permission to violate dependencies, resource
 /// constraints, timing constraints, or semantic correctness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingObjective {
     /// Produce any valid schedule without requesting an optimization target.
     Feasible,
 
     /// Minimize total execution duration.
+    #[default]
     Makespan,
 
     /// Minimize temporal circuit depth.
@@ -331,12 +327,6 @@ pub enum SchedulingObjective {
 
     /// Use a caller-supplied weighted multi-objective policy.
     MultiObjective,
-}
-
-impl Default for SchedulingObjective {
-    fn default() -> Self {
-        Self::Makespan
-    }
 }
 
 impl fmt::Display for SchedulingObjective {
@@ -360,7 +350,7 @@ impl fmt::Display for SchedulingObjective {
 // =============================================================================
 
 /// Verification policy for generated schedules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum VerificationPolicy {
     /// Do not perform scheduler-owned post-planning verification.
     ///
@@ -372,6 +362,7 @@ pub enum VerificationPolicy {
     Standard,
 
     /// Perform standard verification plus semantic preservation checks.
+    #[default]
     Strict,
 
     /// Perform the strongest verification available to the configured
@@ -379,23 +370,18 @@ pub enum VerificationPolicy {
     Exhaustive,
 }
 
-impl Default for VerificationPolicy {
-    fn default() -> Self {
-        Self::Strict
-    }
-}
-
 // =============================================================================
 // Transformation policy
 // =============================================================================
 
 /// Controls schedule transformations performed after temporal placement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TransformationPolicy {
     /// Do not automatically transform the schedule.
     None,
 
     /// Materialize required delays and target timing alignment.
+    #[default]
     TimingOnly,
 
     /// Apply timing transformations and legal padding.
@@ -406,21 +392,16 @@ pub enum TransformationPolicy {
     TimingPaddingAndDecoupling,
 }
 
-impl Default for TransformationPolicy {
-    fn default() -> Self {
-        Self::TimingOnly
-    }
-}
-
 // =============================================================================
 // Failure policy
 // =============================================================================
 
 /// Defines what the scheduler should do when a valid schedule cannot be
 /// produced under the selected policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FailurePolicy {
     /// Return the first structured error and stop.
+    #[default]
     FailFast,
 
     /// Collect independent planning/verification diagnostics where possible,
@@ -428,23 +409,18 @@ pub enum FailurePolicy {
     CollectDiagnostics,
 }
 
-impl Default for FailurePolicy {
-    fn default() -> Self {
-        Self::FailFast
-    }
-}
-
 // =============================================================================
 // Diagnostic policy
 // =============================================================================
 
 /// Controls scheduler diagnostic generation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DiagnosticPolicy {
     /// No scheduler diagnostic events.
     Disabled,
 
     /// Emit high-level planning diagnostics.
+    #[default]
     Basic,
 
     /// Emit operation/resource explanations.
@@ -454,18 +430,12 @@ pub enum DiagnosticPolicy {
     DetailedAndProfiled,
 }
 
-impl Default for DiagnosticPolicy {
-    fn default() -> Self {
-        Self::Basic
-    }
-}
-
 // =============================================================================
 // Timing mode
 // =============================================================================
 
 /// Determines how the scheduler treats temporal information.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TimingMode {
     /// Require all operations reaching concrete scheduling to have resolved
     /// durations.
@@ -477,16 +447,11 @@ pub enum TimingMode {
 
     /// Resolve timing information through the supplied target/context before
     /// scheduling.
+    #[default]
     ResolveFromTarget,
 
     /// Permit a mixture of concrete and symbolic timing information.
     Hybrid,
-}
-
-impl Default for TimingMode {
-    fn default() -> Self {
-        Self::ResolveFromTarget
-    }
 }
 
 // =============================================================================
@@ -497,7 +462,7 @@ impl Default for TimingMode {
 ///
 /// This is a host-side scheduling policy and must not be confused with
 /// quantum-machine parallelism.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ParallelismPolicy {
     /// Execute scheduler computation without an explicit worker limit.
     ///
@@ -509,13 +474,8 @@ pub enum ParallelismPolicy {
 
     /// Let the scheduler/runtime choose an appropriate level of host-side
     /// parallelism.
+    #[default]
     Adaptive,
-}
-
-impl Default for ParallelismPolicy {
-    fn default() -> Self {
-        Self::Adaptive
-    }
 }
 
 impl ParallelismPolicy {
@@ -655,9 +615,10 @@ impl Default for PlanningDeadline {
 // =============================================================================
 
 /// Execution mode for the scheduling engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingMode {
     /// Produce one complete static schedule.
+    #[default]
     Static,
 
     /// Permit runtime events and unresolved conditional timing.
@@ -668,12 +629,6 @@ pub enum SchedulingMode {
 
     /// Permit both static and dynamic scheduling features.
     Hybrid,
-}
-
-impl Default for SchedulingMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 // =============================================================================
@@ -722,6 +677,10 @@ impl Default for SchedulingMode {
 /// Configuration never overrides a target capability or semantic correctness
 /// requirement.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SchedulingConfig {
     strategy: SchedulingStrategy,
     objective: SchedulingObjective,
@@ -805,7 +764,7 @@ impl SchedulingConfig {
             parallelism: ParallelismPolicy::default(),
             deadline: PlanningDeadline::default(),
 
-            limits: SchedulingLimits::unlimited(),
+            limits: SchedulingLimits::unbounded(),
 
             optimize: true,
             adaptive_algorithm_selection: false,
@@ -831,7 +790,7 @@ impl SchedulingConfig {
             reproducibility: ReproducibilityConfig::deterministic(),
             parallelism: ParallelismPolicy::Adaptive,
             deadline: PlanningDeadline::unlimited(),
-            limits: SchedulingLimits::unlimited(),
+            limits: SchedulingLimits::unbounded(),
             optimize: false,
             adaptive_algorithm_selection: false,
             materialize_delays: true,
@@ -1065,7 +1024,7 @@ impl SchedulingConfig {
 
     /// Replaces scheduler guardrails.
     #[must_use]
-    pub fn with_limits(mut self, limits: SchedulingLimits) -> Self {
+    pub const fn with_limits(mut self, limits: SchedulingLimits) -> Self {
         self.limits = limits;
         self
     }
@@ -1124,6 +1083,10 @@ impl SchedulingConfig {
     /// The method intentionally returns a small static error type so the
     /// foundational configuration contract does not depend on the broader
     /// scheduling error hierarchy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigValidationError`] in these cases: ALAP requires a known execution horizon and therefore cannot be used directly as the static dynamic-mode policy; dynamical decoupling is a semantic schedule transformation and requires post-transformation verification; runtime feedback requires dynamic or hybrid scheduling; distributed communication requires distributed or hybrid scheduling; adaptive implementation selection requires the Adaptive high-level strategy.
     pub fn validate(&self) -> Result<(), ConfigValidationError> {
         if self.strategy == SchedulingStrategy::AsLateAsPossible
             && self.mode == SchedulingMode::Dynamic
@@ -1360,7 +1323,7 @@ mod tests {
         let config = SchedulingConfig::new();
 
         assert!(config.is_valid());
-        assert!(config.limits().is_unlimited());
+        assert!(config.limits().is_unbounded());
     }
 
     #[test]

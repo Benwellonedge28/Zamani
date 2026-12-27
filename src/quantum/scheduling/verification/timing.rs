@@ -369,11 +369,7 @@ use std::fmt;
 use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::ir::timing::{Duration, TimePoint};
 
-use crate::quantum::scheduling::timing::constraints::{
-    DurationConstraint, TemporalConstraint, TimingConstraintError,
-};
-
-use crate::quantum::scheduling::timing::windows::TimeWindow;
+use crate::quantum::scheduling::timing::constraints::{TemporalConstraint, TimingConstraintError};
 
 // ============================================================================
 // Verification mode
@@ -386,9 +382,10 @@ use crate::quantum::scheduling::timing::windows::TimeWindow;
 /// Dynamic or incrementally compiled programs may use
 /// [`VerificationMode::Deferred`] when timing is intentionally unresolved and
 /// represented outside the concrete interval being verified.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationMode {
     /// Require all supplied timing information to be concrete and verifiable.
+    #[default]
     Static,
 
     /// Permit explicitly deferred constraints to be omitted from the concrete
@@ -396,12 +393,6 @@ pub enum VerificationMode {
     ///
     /// This mode does not weaken checks on values that are actually supplied.
     Deferred,
-}
-
-impl Default for VerificationMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 // ============================================================================
@@ -587,7 +578,7 @@ impl TimingDiagnostic {
 
     /// Attaches a related operation.
     #[must_use]
-    pub fn with_related_operation(mut self, operation: OperationId) -> Self {
+    pub const fn with_related_operation(mut self, operation: OperationId) -> Self {
         self.related_operation = Some(operation);
         self
     }
@@ -668,7 +659,7 @@ pub struct TimingVerificationReport {
 impl TimingVerificationReport {
     /// Creates an empty successful report.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operations_checked: 0,
             operations_valid: 0,
@@ -724,7 +715,7 @@ impl TimingVerificationReport {
 
     /// Returns true if at least one diagnostic is present.
     #[must_use]
-    pub fn has_diagnostics(&self) -> bool {
+    pub const fn has_diagnostics(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 
@@ -734,11 +725,11 @@ impl TimingVerificationReport {
         self.errors != 0
     }
 
-    fn record_operation(&mut self) {
+    const fn record_operation(&mut self) {
         self.operations_checked = self.operations_checked.saturating_add(1);
     }
 
-    fn record_valid_operation(&mut self) {
+    const fn record_valid_operation(&mut self) {
         self.operations_valid = self.operations_valid.saturating_add(1);
     }
 
@@ -760,6 +751,10 @@ impl TimingVerificationReport {
     }
 
     /// Converts the report into a verification error when invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: at least one temporal verification invariant failed.
     pub fn into_result(self) -> Result<Self, TimingVerificationError> {
         if self.valid {
             Ok(self)
@@ -871,10 +866,14 @@ impl ScheduledInterval {
     }
 
     /// Calculates the finish time using checked canonical arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: A placement would require time arithmetic outside the canonical `TimePoint` representation.
     pub fn finish(&self) -> Result<TimePoint, TimingConstraintError> {
         self.start
             .checked_add_duration(self.duration)
-            .ok_or(TimingConstraintError::TimeOverflow)
+            .map_err(|_| TimingConstraintError::TimeOverflow)
     }
 }
 
@@ -917,6 +916,10 @@ impl AlignmentRequirement {
     ///
     /// A zero quantum is rejected because it cannot define a meaningful
     /// alignment lattice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: verification input was structurally invalid.
     pub fn new(
         quantum: Duration,
         origin: TimePoint,
@@ -969,13 +972,21 @@ impl AlignmentRequirement {
 
     /// Returns whether a point satisfies this alignment.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn contains(&self, point: TimePoint) -> bool {
         if point < self.origin {
             return false;
         }
 
         match self.origin.checked_duration_until(point) {
-            Some(delta) => delta.value() % self.quantum.value() == 0,
+            // A zero quantum puts no grid on the timeline.
+            Some(delta) => delta
+                .attoseconds()
+                .checked_rem(self.quantum.attoseconds())
+                .is_none_or(|remainder| remainder == 0),
             None => false,
         }
     }
@@ -1031,7 +1042,7 @@ pub struct OperationTimingSpec {
 impl OperationTimingSpec {
     /// Creates an unconstrained timing specification.
     #[must_use]
-    pub fn unconstrained(interval: ScheduledInterval) -> Self {
+    pub const fn unconstrained(interval: ScheduledInterval) -> Self {
         Self {
             interval,
             constraint: None,
@@ -1069,62 +1080,66 @@ impl OperationTimingSpec {
     }
 
     /// Calculates the finish time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the built value is invalid.
     pub fn finish(&self) -> Result<TimePoint, TimingConstraintError> {
         self.interval.finish()
     }
 
     /// Sets a general temporal constraint.
     #[must_use]
-    pub fn with_constraint(mut self, constraint: TemporalConstraint) -> Self {
+    pub const fn with_constraint(mut self, constraint: TemporalConstraint) -> Self {
         self.constraint = Some(constraint);
         self
     }
 
     /// Sets a release time.
     #[must_use]
-    pub fn with_release(mut self, release: TimePoint) -> Self {
+    pub const fn with_release(mut self, release: TimePoint) -> Self {
         self.release = Some(release);
         self
     }
 
     /// Sets a deadline.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: TimePoint) -> Self {
+    pub const fn with_deadline(mut self, deadline: TimePoint) -> Self {
         self.deadline = Some(deadline);
         self
     }
 
     /// Sets a start alignment requirement.
     #[must_use]
-    pub fn with_start_alignment(mut self, alignment: AlignmentRequirement) -> Self {
+    pub const fn with_start_alignment(mut self, alignment: AlignmentRequirement) -> Self {
         self.start_alignment = Some(alignment);
         self
     }
 
     /// Sets a finish alignment requirement.
     #[must_use]
-    pub fn with_finish_alignment(mut self, alignment: AlignmentRequirement) -> Self {
+    pub const fn with_finish_alignment(mut self, alignment: AlignmentRequirement) -> Self {
         self.finish_alignment = Some(alignment);
         self
     }
 
     /// Sets a minimum separation requirement.
     #[must_use]
-    pub fn with_minimum_separation(mut self, separation: TemporalSeparation) -> Self {
+    pub const fn with_minimum_separation(mut self, separation: TemporalSeparation) -> Self {
         self.minimum_separation = Some(separation);
         self
     }
 
     /// Sets a maximum separation requirement.
     #[must_use]
-    pub fn with_maximum_separation(mut self, separation: TemporalSeparation) -> Self {
+    pub const fn with_maximum_separation(mut self, separation: TemporalSeparation) -> Self {
         self.maximum_separation = Some(separation);
         self
     }
 
     /// Returns the general temporal constraint.
     #[must_use]
-    pub fn constraint(&self) -> Option<&TemporalConstraint> {
+    pub const fn constraint(&self) -> Option<&TemporalConstraint> {
         self.constraint.as_ref()
     }
 
@@ -1142,25 +1157,25 @@ impl OperationTimingSpec {
 
     /// Returns the start alignment.
     #[must_use]
-    pub fn start_alignment(&self) -> Option<&AlignmentRequirement> {
+    pub const fn start_alignment(&self) -> Option<&AlignmentRequirement> {
         self.start_alignment.as_ref()
     }
 
     /// Returns the finish alignment.
     #[must_use]
-    pub fn finish_alignment(&self) -> Option<&AlignmentRequirement> {
+    pub const fn finish_alignment(&self) -> Option<&AlignmentRequirement> {
         self.finish_alignment.as_ref()
     }
 
     /// Returns the minimum separation requirement.
     #[must_use]
-    pub fn minimum_separation(&self) -> Option<&TemporalSeparation> {
+    pub const fn minimum_separation(&self) -> Option<&TemporalSeparation> {
         self.minimum_separation.as_ref()
     }
 
     /// Returns the maximum separation requirement.
     #[must_use]
-    pub fn maximum_separation(&self) -> Option<&TemporalSeparation> {
+    pub const fn maximum_separation(&self) -> Option<&TemporalSeparation> {
         self.maximum_separation.as_ref()
     }
 }
@@ -1204,6 +1219,10 @@ impl TemporalSeparation {
     /// Creates a separation specification.
     ///
     /// At least one bound must be supplied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: verification input was structurally invalid.
     pub fn new(
         reference: OperationId,
         minimum: Option<Duration>,
@@ -1282,6 +1301,10 @@ pub struct DependencyTiming {
 
 impl DependencyTiming {
     /// Creates a dependency timing constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: verification input was structurally invalid.
     pub fn new(
         predecessor: OperationId,
         successor: OperationId,
@@ -1346,6 +1369,10 @@ impl DependencyTiming {
 /// Explicit resource/scheduler limits belong to `scheduling::limits` and are
 /// not silently introduced here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TimingVerificationConfig {
     /// Controls whether unresolved timing is permitted.
     pub mode: VerificationMode,
@@ -1432,6 +1459,10 @@ impl TimingVerifier {
     /// The returned report is always structured. Fatal violations are recorded
     /// in the report rather than immediately returned as a string error.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn verify_operation(&self, operation: &OperationTimingSpec) -> TimingVerificationReport {
         let mut report = TimingVerificationReport::new();
 
@@ -1554,6 +1585,10 @@ impl TimingVerifier {
     ///
     /// Verification is iterative and does not recurse through the operation
     /// graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: verification input was structurally invalid.
     pub fn verify_operations(
         &self,
         operations: &[OperationTimingSpec],
@@ -1590,6 +1625,14 @@ impl TimingVerifier {
     /// This does not construct or own the dependency graph. The caller supplies
     /// concrete dependency timing records, normally produced by
     /// `scheduling::ir`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] in these cases: verification input was structurally invalid; or when `checked_duration_until` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn verify_dependencies(
         &self,
         operations: &[OperationTimingSpec],
@@ -1608,57 +1651,48 @@ impl TimingVerifier {
         }
 
         for dependency in dependencies {
-            let predecessor = match index.get(&dependency.predecessor()) {
-                Some(value) => *value,
-                None => {
-                    report.record(
-                        TimingDiagnostic::error(
-                            TimingViolationKind::MissingDependency,
-                            Some(dependency.successor()),
-                            format!(
-                                "dependency predecessor `{}` is not present in the schedule",
-                                dependency.predecessor()
-                            ),
-                        )
-                        .with_related_operation(dependency.predecessor()),
-                    );
-                    continue;
-                }
+            let Some(&predecessor) = index.get(&dependency.predecessor()) else {
+                report.record(
+                    TimingDiagnostic::error(
+                        TimingViolationKind::MissingDependency,
+                        Some(dependency.successor()),
+                        format!(
+                            "dependency predecessor `{}` is not present in the schedule",
+                            dependency.predecessor()
+                        ),
+                    )
+                    .with_related_operation(dependency.predecessor()),
+                );
+                continue;
             };
 
-            let successor = match index.get(&dependency.successor()) {
-                Some(value) => *value,
-                None => {
-                    report.record(
-                        TimingDiagnostic::error(
-                            TimingViolationKind::MissingDependency,
-                            Some(dependency.successor()),
-                            format!(
-                                "dependency successor `{}` is not present in the schedule",
-                                dependency.successor()
-                            ),
-                        )
-                        .with_related_operation(dependency.predecessor()),
-                    );
-                    continue;
-                }
+            let Some(&successor) = index.get(&dependency.successor()) else {
+                report.record(
+                    TimingDiagnostic::error(
+                        TimingViolationKind::MissingDependency,
+                        Some(dependency.successor()),
+                        format!(
+                            "dependency successor `{}` is not present in the schedule",
+                            dependency.successor()
+                        ),
+                    )
+                    .with_related_operation(dependency.predecessor()),
+                );
+                continue;
             };
 
-            let predecessor_finish = match predecessor.finish() {
-                Ok(value) => value,
-                Err(_) => {
-                    report.record(
-                        TimingDiagnostic::error(
-                            TimingViolationKind::TimeOverflow,
-                            Some(predecessor.operation()),
-                            String::from(
-                                "predecessor finish time overflowed the canonical time domain",
-                            ),
-                        )
-                        .with_related_operation(successor.operation()),
-                    );
-                    continue;
-                }
+            let Ok(predecessor_finish) = predecessor.finish() else {
+                report.record(
+                    TimingDiagnostic::error(
+                        TimingViolationKind::TimeOverflow,
+                        Some(predecessor.operation()),
+                        String::from(
+                            "predecessor finish time overflowed the canonical time domain",
+                        ),
+                    )
+                    .with_related_operation(successor.operation()),
+                );
+                continue;
             };
 
             let successor_start = successor.start();
@@ -1724,6 +1758,10 @@ impl TimingVerifier {
     }
 
     /// Verifies all temporal separation constraints attached to operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] when verification fails.
     pub fn verify_separations(
         &self,
         operations: &[OperationTimingSpec],
@@ -1778,6 +1816,10 @@ impl TimingVerifier {
     ///
     /// This method intentionally does not verify resource conflicts. That is
     /// the responsibility of `verification::resource`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingVerificationError`] when `verify_operations`, `verify_dependencies` or `verify_separations` fails.
     pub fn verify(
         &self,
         operations: &[OperationTimingSpec],
@@ -1809,8 +1851,16 @@ impl TimingVerifier {
         Ok(report)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn verify_one_separation(
-        &self,
+        self,
         report: &mut TimingVerificationReport,
         operation: &OperationTimingSpec,
         operation_start: TimePoint,
@@ -1818,62 +1868,53 @@ impl TimingVerifier {
         minimum: bool,
         index: &std::collections::HashMap<OperationId, &OperationTimingSpec>,
     ) {
-        let reference = match index.get(&separation.reference()) {
-            Some(value) => *value,
-            None => {
-                report.record(
-                    TimingDiagnostic::error(
-                        TimingViolationKind::MissingDependency,
-                        Some(operation.operation()),
-                        format!(
-                            "temporal separation references missing operation `{}`",
-                            separation.reference()
-                        ),
-                    )
-                    .with_related_operation(separation.reference()),
-                );
-                return;
-            }
+        let Some(&reference) = index.get(&separation.reference()) else {
+            report.record(
+                TimingDiagnostic::error(
+                    TimingViolationKind::MissingDependency,
+                    Some(operation.operation()),
+                    format!(
+                        "temporal separation references missing operation `{}`",
+                        separation.reference()
+                    ),
+                )
+                .with_related_operation(separation.reference()),
+            );
+            return;
         };
 
         let reference_point = if separation.reference_finish() {
-            match reference.finish() {
-                Ok(value) => value,
-                Err(_) => {
-                    report.record(
-                        TimingDiagnostic::error(
-                            TimingViolationKind::TimeOverflow,
-                            Some(reference.operation()),
-                            String::from(
-                                "reference operation finish time overflowed the canonical time domain",
-                            ),
-                        )
-                        .with_related_operation(
-                            operation.operation(),
+            let Ok(value) = reference.finish() else {
+                report.record(
+                    TimingDiagnostic::error(
+                        TimingViolationKind::TimeOverflow,
+                        Some(reference.operation()),
+                        String::from(
+                            "reference operation finish time overflowed the canonical time domain",
                         ),
-                    );
-                    return;
-                }
-            }
+                    )
+                    .with_related_operation(operation.operation()),
+                );
+                return;
+            };
+            value
         } else {
             reference.start()
         };
 
         let separation_value = if operation_start >= reference_point {
-            match reference_point.checked_duration_until(operation_start) {
-                Some(value) => value,
-                None => {
-                    report.record(
-                        TimingDiagnostic::error(
-                            TimingViolationKind::TimeOverflow,
-                            Some(operation.operation()),
-                            String::from("temporal separation could not be represented"),
-                        )
-                        .with_related_operation(reference.operation()),
-                    );
-                    return;
-                }
-            }
+            let Some(value) = reference_point.checked_duration_until(operation_start) else {
+                report.record(
+                    TimingDiagnostic::error(
+                        TimingViolationKind::TimeOverflow,
+                        Some(operation.operation()),
+                        String::from("temporal separation could not be represented"),
+                    )
+                    .with_related_operation(reference.operation()),
+                );
+                return;
+            };
+            value
         } else {
             // The candidate occurs before the reference point. This is valid
             // only for a maximum-only relationship where the mathematical
@@ -1929,8 +1970,12 @@ impl TimingVerifier {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn constraint_diagnostic(
-        &self,
+        self,
         operation: &OperationTimingSpec,
         start: TimePoint,
         finish: TimePoint,
@@ -1973,11 +2018,16 @@ impl TimingVerifier {
 // ============================================================================
 
 /// Verifies one operation with production defaults.
+#[must_use]
 pub fn verify_operation_timing(operation: &OperationTimingSpec) -> TimingVerificationReport {
     TimingVerifier::production().verify_operation(operation)
 }
 
 /// Verifies a complete timing problem with production defaults.
+///
+/// # Errors
+///
+/// Returns a [`TimingVerificationError`] when verification fails.
 pub fn verify_timing(
     operations: &[OperationTimingSpec],
     dependencies: &[DependencyTiming],
@@ -1992,6 +2042,8 @@ pub fn verify_timing(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::timing::constraints::DurationConstraint;
+    use crate::quantum::scheduling::timing::windows::TimeWindow;
 
     fn operation_id(value: u64) -> OperationId {
         OperationId::new(value)

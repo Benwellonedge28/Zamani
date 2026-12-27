@@ -938,7 +938,7 @@ impl SchedulingPolicyBuilder {
     }
 
     /// Removes a custom policy identifier.
-    pub const fn without_custom_id(mut self) -> Self {
+    pub fn without_custom_id(mut self) -> Self {
         self.custom_id = None;
         self
     }

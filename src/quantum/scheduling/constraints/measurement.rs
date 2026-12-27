@@ -392,7 +392,7 @@ impl MeasurementDescriptor {
     /// Validation is intentionally separate so adapters can construct the
     /// descriptor incrementally and then validate it before scheduling.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         logical_qubits: Vec<QubitId>,
         physical_qubits: Vec<PhysicalQubitId>,
         kind: MeasurementSchedulingKind,
@@ -456,25 +456,25 @@ impl MeasurementDescriptor {
 
     /// Returns the number of logical qubits involved.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of physical qubits involved.
     #[must_use]
-    pub fn physical_qubit_count(&self) -> usize {
+    pub const fn physical_qubit_count(&self) -> usize {
         self.physical_qubits.len()
     }
 
     /// Returns whether this measurement has no logical targets.
     #[must_use]
-    pub fn has_no_logical_targets(&self) -> bool {
+    pub const fn has_no_logical_targets(&self) -> bool {
         self.logical_qubits.is_empty()
     }
 
     /// Returns whether this measurement has physical targets.
     #[must_use]
-    pub fn has_physical_targets(&self) -> bool {
+    pub const fn has_physical_targets(&self) -> bool {
         !self.physical_qubits.is_empty()
     }
 
@@ -482,6 +482,10 @@ impl MeasurementDescriptor {
     ///
     /// This validation does not validate qubit namespace bounds because the
     /// descriptor intentionally does not own the complete quantum program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementDescriptorError`] in these cases: the measurement contains no logical target; A logical qubit occurs more than once; A physical qubit occurs more than once; A resource is claimed more than once.
     pub fn validate(&self) -> Result<(), MeasurementDescriptorError> {
         if self.logical_qubits.is_empty() {
             return Err(MeasurementDescriptorError::NoLogicalTargets);
@@ -575,8 +579,7 @@ impl fmt::Display for MeasurementDescriptorError {
             Self::DuplicateResourceClaim { resource } => {
                 write!(
                     formatter,
-                    "measurement claims resource {} more than once",
-                    resource
+                    "measurement claims resource {resource} more than once"
                 )
             }
         }
@@ -595,6 +598,10 @@ impl std::error::Error for MeasurementDescriptorError {}
 ///
 /// There are deliberately no machine-size constants.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MeasurementConstraintConfig {
     /// Maximum number of logical qubits that one measurement operation may
     /// explicitly target.
@@ -850,7 +857,7 @@ impl MeasurementConstraint {
     }
 
     /// Sets the violation severity.
-    pub fn set_severity(&mut self, severity: ConstraintSeverity) {
+    pub const fn set_severity(&mut self, severity: ConstraintSeverity) {
         self.severity = severity;
     }
 
@@ -864,6 +871,10 @@ impl MeasurementConstraint {
     ///
     /// The operation identity comes from the canonical repository identity
     /// model; this module does not allocate it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementRegistrationError`] in these cases: the supplied descriptor is invalid; the operation is already registered; or when `validate` fails.
     pub fn register(
         &mut self,
         operation: crate::quantum::ir::core::identity::OperationId,
@@ -887,6 +898,10 @@ impl MeasurementConstraint {
     ///
     /// This is useful for incremental/dynamic compilation where an operation's
     /// target mapping becomes known later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementRegistrationError`] in these cases: the supplied descriptor is invalid; or when `validate` fails.
     pub fn upsert(
         &mut self,
         operation: crate::quantum::ir::core::identity::OperationId,
@@ -931,6 +946,10 @@ impl MeasurementConstraint {
 
     /// Validates a measurement descriptor independently of a scheduler
     /// context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementConstraintViolation`] in these cases: descriptor is structurally invalid; logical measurement arity exceeds the configured target constraint; physical measurement arity exceeds the configured target constraint; the target requires physical targets but none are available; the target requires a scheduler resource claim; or when `validate` fails.
     pub fn validate_descriptor(
         &self,
         descriptor: &MeasurementDescriptor,
@@ -1015,6 +1034,10 @@ impl MeasurementConstraint {
     ///
     /// This helper is useful for adapters and tests that have a descriptor but
     /// do not yet have a complete scheduler candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementConstraintViolation`] in these cases: operation was expected to be a measurement but has no descriptor; or when `descriptor` fails.
     pub fn validate_operation(
         &self,
         operation: crate::quantum::ir::core::identity::OperationId,
@@ -1051,6 +1074,10 @@ impl MeasurementConstraint {
     /// This method deliberately uses only the generic immutable scheduling
     /// state. Resource capacity remains the responsibility of the generic
     /// resource subsystem.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_qubit_overlap(
         &self,
         context: &ConstraintContext<'_>,
@@ -1088,6 +1115,10 @@ impl MeasurementConstraint {
     }
 
     /// Converts an internal violation into the generic scheduler violation.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn to_constraint_violation(
         &self,
         operation: crate::quantum::ir::core::identity::OperationId,
@@ -1234,13 +1265,12 @@ impl fmt::Display for MeasurementRegistrationError {
             Self::DuplicateOperation { operation } => {
                 write!(
                     formatter,
-                    "measurement operation {} is already registered",
-                    operation
+                    "measurement operation {operation} is already registered"
                 )
             }
 
             Self::InvalidDescriptor(error) => {
-                write!(formatter, "invalid measurement descriptor: {}", error)
+                write!(formatter, "invalid measurement descriptor: {error}")
             }
         }
     }
@@ -1324,30 +1354,27 @@ impl fmt::Display for MeasurementConstraintViolation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDescriptor(error) => {
-                write!(formatter, "invalid measurement descriptor: {}", error)
+                write!(formatter, "invalid measurement descriptor: {error}")
             }
 
             Self::UnregisteredMeasurement { operation } => {
                 write!(
                     formatter,
-                    "measurement operation {} has no scheduling descriptor",
-                    operation
+                    "measurement operation {operation} has no scheduling descriptor"
                 )
             }
 
             Self::LogicalArityExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "measurement logical arity {} exceeds configured maximum {}",
-                    actual, maximum
+                    "measurement logical arity {actual} exceeds configured maximum {maximum}"
                 )
             }
 
             Self::PhysicalArityExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "measurement physical arity {} exceeds configured maximum {}",
-                    actual, maximum
+                    "measurement physical arity {actual} exceeds configured maximum {maximum}"
                 )
             }
 
@@ -1382,11 +1409,7 @@ impl fmt::Display for MeasurementConstraintViolation {
             }
 
             Self::ResourceUnavailable { resource } => {
-                write!(
-                    formatter,
-                    "measurement resource {} is unavailable",
-                    resource
-                )
+                write!(formatter, "measurement resource {resource} is unavailable")
             }
         }
     }
@@ -1398,7 +1421,7 @@ impl std::error::Error for MeasurementConstraintViolation {}
 // Tests
 // ============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

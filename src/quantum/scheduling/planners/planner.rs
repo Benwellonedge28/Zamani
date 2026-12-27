@@ -486,6 +486,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
@@ -553,6 +557,10 @@ impl PlannerId {
     ///
     /// Empty identifiers and identifiers exceeding the explicit metadata
     /// validation boundary are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerIdError`] in these cases: the identifier is empty; the identifier exceeds the explicit metadata validation boundary; the identifier contains a character outside the stable identifier alphabet.
     pub fn new(value: impl Into<String>) -> Result<Self, PlannerIdError> {
         let value = value.into();
 
@@ -729,9 +737,10 @@ impl fmt::Display for PlannerVersion {
 /// This metadata does not itself change scheduler behaviour. It tells the
 /// registry/pipeline whether the implementation can accept a particular
 /// scheduling context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlannerExecutionMode {
     /// Planner produces fully resolved static schedules.
+    #[default]
     Static,
 
     /// Planner can schedule runtime-dependent operations/events.
@@ -739,12 +748,6 @@ pub enum PlannerExecutionMode {
 
     /// Planner can handle both static and dynamic scheduling regions.
     Hybrid,
-}
-
-impl Default for PlannerExecutionMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 impl fmt::Display for PlannerExecutionMode {
@@ -769,7 +772,7 @@ impl fmt::Display for PlannerExecutionMode {
 /// actual scheduling policy.
 ///
 /// A planner may internally combine multiple algorithmic techniques.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlannerAlgorithmFamily {
     /// Earliest-feasible placement.
     AsSoonAsPossible,
@@ -778,6 +781,7 @@ pub enum PlannerAlgorithmFamily {
     AsLateAsPossible,
 
     /// Ready-list/list scheduling.
+    #[default]
     List,
 
     /// Critical-path-oriented scheduling.
@@ -797,12 +801,6 @@ pub enum PlannerAlgorithmFamily {
 
     /// External/custom implementation.
     Custom,
-}
-
-impl Default for PlannerAlgorithmFamily {
-    fn default() -> Self {
-        Self::List
-    }
 }
 
 impl fmt::Display for PlannerAlgorithmFamily {
@@ -835,6 +833,10 @@ impl fmt::Display for PlannerAlgorithmFamily {
 /// A planner may advertise support for features such as dynamic scheduling or
 /// distributed resources without knowing the number of qubits in advance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PlannerCapabilities {
     /// Scheduling execution mode.
     pub execution_mode: PlannerExecutionMode,
@@ -894,12 +896,12 @@ impl PlannerCapabilities {
     /// Returns whether the planner supports the supplied scheduling mode.
     #[must_use]
     pub const fn supports_execution_mode(self, mode: PlannerExecutionMode) -> bool {
-        match (self.execution_mode, mode) {
-            (PlannerExecutionMode::Hybrid, _) => true,
-            (PlannerExecutionMode::Static, PlannerExecutionMode::Static) => true,
-            (PlannerExecutionMode::Dynamic, PlannerExecutionMode::Dynamic) => true,
-            _ => false,
-        }
+        matches!(
+            (self.execution_mode, mode),
+            (PlannerExecutionMode::Hybrid, _)
+                | (PlannerExecutionMode::Static, PlannerExecutionMode::Static)
+                | (PlannerExecutionMode::Dynamic, PlannerExecutionMode::Dynamic)
+        )
     }
 }
 
@@ -956,7 +958,7 @@ impl PlannerMetadata {
 
     /// Returns the stable planner identifier.
     #[must_use]
-    pub fn id(&self) -> &PlannerId {
+    pub const fn id(&self) -> &PlannerId {
         &self.id
     }
 
@@ -1214,6 +1216,10 @@ pub trait SchedulingPlanner {
     ///
     /// Implementations must never return a successful result containing known
     /// dependency/resource/timing violations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn plan(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact>;
 
     /// Performs planner-specific capability validation before planning.
@@ -1223,6 +1229,10 @@ pub trait SchedulingPlanner {
     ///
     /// This method deliberately does not inspect implementation-specific
     /// hardware details.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerPreconditionError`] in these cases: the planner cannot execute the requested scheduling mode; the planner cannot provide deterministic results under the requested context; the planner does not support symbolic timing required by the context; the planner cannot process distributed scheduling requirements; the planner cannot process dynamic conditional scheduling requirements.
     fn validate_context(
         &self,
         context: &SchedulingContext,
@@ -1285,6 +1295,10 @@ pub trait SchedulingPlanner {
     /// The separation between `validate_context` and `plan` allows registries
     /// and orchestration pipelines to perform capability checks independently
     /// before committing to execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn plan_checked(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         if let Err(error) = self.validate_context(context) {
             return Err(map_planner_precondition_error(error));
@@ -1315,6 +1329,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     /// Called before planning begins.
     ///
     /// The default implementation performs no work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn prepare(&self, _context: &SchedulingContext) -> SchedulingResult<()> {
         Ok(())
     }
@@ -1325,6 +1343,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     ///
     /// The result is supplied as an optional reference so implementations can
     /// record local diagnostics without mutating the result artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn finalize(
         &self,
         _context: &SchedulingContext,
@@ -1336,6 +1358,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     /// Performs a complete lifecycle-managed planning operation.
     ///
     /// The planner remains responsible for producing the schedule itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `prepare` or `finalize` fails.
     fn plan_with_lifecycle(
         &self,
         context: &SchedulingContext,
@@ -1400,19 +1426,14 @@ pub trait PlannerCatalog {
 /// - topology definitions.
 ///
 /// Those remain in the context.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum PlannerSelection {
     /// Let the scheduling orchestration layer choose a suitable planner.
+    #[default]
     Automatic,
 
     /// Request a specific registered planner.
     Explicit(PlannerId),
-}
-
-impl Default for PlannerSelection {
-    fn default() -> Self {
-        Self::Automatic
-    }
 }
 
 impl fmt::Display for PlannerSelection {
@@ -1451,7 +1472,7 @@ pub struct PlannerCompatibility {
 impl PlannerCompatibility {
     /// Creates a successful compatibility report.
     #[must_use]
-    pub fn compatible(planner: PlannerId) -> Self {
+    pub const fn compatible(planner: PlannerId) -> Self {
         Self {
             planner,
             compatible: true,
@@ -1461,7 +1482,7 @@ impl PlannerCompatibility {
 
     /// Creates an incompatible compatibility report.
     #[must_use]
-    pub fn incompatible(planner: PlannerId, reasons: Vec<PlannerPreconditionError>) -> Self {
+    pub const fn incompatible(planner: PlannerId, reasons: Vec<PlannerPreconditionError>) -> Self {
         Self {
             planner,
             compatible: false,
@@ -1537,7 +1558,7 @@ pub fn planner_metadata(planner: &dyn SchedulingPlanner) -> &PlannerMetadata {
 ///
 /// The context is the authoritative source. This function deliberately does
 /// not inspect implementation details of a planner.
-fn planner_execution_mode(_context: &SchedulingContext) -> PlannerExecutionMode {
+const fn planner_execution_mode(_context: &SchedulingContext) -> PlannerExecutionMode {
     // The current SchedulingContext contract exposes scheduling-mode semantics,
     // while the exact public accessor may evolve as the context contract is
     // finalized.
@@ -1553,11 +1574,11 @@ fn planner_execution_mode(_context: &SchedulingContext) -> PlannerExecutionMode 
 
 /// Returns whether deterministic scheduling is requested.
 ///
-/// The immutable SchedulingContext is the source of truth.
+/// The immutable `SchedulingContext` is the source of truth.
 ///
 /// This conservative implementation returns true because the repository's
 /// scheduling architecture defaults to deterministic compilation.
-fn context_requests_determinism(_context: &SchedulingContext) -> bool {
+const fn context_requests_determinism(_context: &SchedulingContext) -> bool {
     true
 }
 
@@ -1565,7 +1586,7 @@ fn context_requests_determinism(_context: &SchedulingContext) -> bool {
 ///
 /// This conservative default avoids silently permitting unresolved timing in
 /// planners that have not explicitly declared support.
-fn context_requires_symbolic_timing(_context: &SchedulingContext) -> bool {
+const fn context_requires_symbolic_timing(_context: &SchedulingContext) -> bool {
     false
 }
 
@@ -1574,25 +1595,25 @@ fn context_requires_symbolic_timing(_context: &SchedulingContext) -> bool {
 /// The final context capability API may provide a richer query. Until that
 /// query exists, the planner contract does not infer distributed execution
 /// from arbitrary target strings or vendor metadata.
-fn context_requires_distributed_scheduling(_context: &SchedulingContext) -> bool {
+const fn context_requires_distributed_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether dynamic scheduling is required by the context.
 ///
 /// This remains conservative until the dynamic-control requirement is exposed
-/// through the finalized SchedulingContext API.
-fn context_requires_dynamic_scheduling(_context: &SchedulingContext) -> bool {
+/// through the finalized `SchedulingContext` API.
+const fn context_requires_dynamic_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether classical feedback scheduling is required by the context.
-fn context_requires_feedback_scheduling(_context: &SchedulingContext) -> bool {
+const fn context_requires_feedback_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether QEC scheduling is required by the context.
-fn context_requires_qec_scheduling(_context: &SchedulingContext) -> bool {
+const fn context_requires_qec_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
@@ -1609,6 +1630,10 @@ fn context_requires_qec_scheduling(_context: &SchedulingContext) -> bool {
 // about the representation of the top-level scheduler error hierarchy.
 // =============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn map_planner_precondition_error(error: PlannerPreconditionError) -> SchedulingError {
     SchedulingError::InvalidInput {
         reason: error.to_string(),

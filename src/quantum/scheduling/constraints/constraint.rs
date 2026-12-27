@@ -327,6 +327,10 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "constraint violations carry the operation, resources, qubits and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::cmp::Ordering;
@@ -547,19 +551,14 @@ impl fmt::Display for ConstraintSeverity {
 // ============================================================================
 
 /// Determines how a constraint collection reports failures.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ConstraintEvaluationMode {
     /// Stop at the first blocking violation.
+    #[default]
     FirstFailure,
 
     /// Evaluate every applicable constraint and collect all violations.
     CollectAll,
-}
-
-impl Default for ConstraintEvaluationMode {
-    fn default() -> Self {
-        Self::FirstFailure
-    }
 }
 
 // ============================================================================
@@ -891,17 +890,13 @@ impl<'a> ConstraintState<'a> {
     /// Tests whether an operation is recorded as completed.
     #[must_use]
     pub fn is_operation_completed(&self, operation: OperationId) -> bool {
-        self.completed_operations
-            .iter()
-            .any(|candidate| *candidate == operation)
+        self.completed_operations.contains(&operation)
     }
 
     /// Tests whether a resource is unavailable.
     #[must_use]
     pub fn is_resource_unavailable(&self, resource: ResourceId) -> bool {
-        self.unavailable_resources
-            .iter()
-            .any(|candidate| *candidate == resource)
+        self.unavailable_resources.contains(&resource)
     }
 }
 
@@ -1188,6 +1183,10 @@ pub trait Constraint: Send + Sync {
     /// `Ok(())` means this constraint is satisfied.
     ///
     /// `Err(ConstraintViolation)` means the candidate violates this constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintViolation`] when the input violates this function's preconditions.
     fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation>;
 
     /// Returns whether this constraint is enabled.
@@ -1315,7 +1314,7 @@ impl ConstraintEvaluationReport {
 
     /// Returns whether the report contains any violation.
     #[must_use]
-    pub fn has_violations(&self) -> bool {
+    pub const fn has_violations(&self) -> bool {
         !self.violations.is_empty()
     }
 
@@ -1333,11 +1332,11 @@ impl ConstraintEvaluationReport {
         self.violations.first()
     }
 
-    fn record_evaluated(&mut self) {
+    const fn record_evaluated(&mut self) {
         self.evaluated = self.evaluated.saturating_add(1);
     }
 
-    fn record_skipped(&mut self) {
+    const fn record_skipped(&mut self) {
         self.skipped = self.skipped.saturating_add(1);
     }
 
@@ -1417,6 +1416,10 @@ impl ConstraintSet {
     /// Adds a constraint while preserving deterministic ID ordering.
     ///
     /// Duplicate identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintSetError`] in these cases: two constraints have the same stable identifier.
     pub fn insert(&mut self, constraint: Box<dyn Constraint>) -> Result<(), ConstraintSetError> {
         let id = constraint.id();
 
@@ -1461,7 +1464,6 @@ impl ConstraintSet {
     }
 
     /// Returns all constraints in deterministic order.
-    #[must_use]
     pub fn iter(&self) -> impl Iterator<Item = &dyn Constraint> {
         self.constraints.iter().map(Box::as_ref)
     }
@@ -1600,7 +1602,7 @@ impl ConstraintSetSummary {
 
     /// Returns semantic categories represented by the set.
     #[must_use]
-    pub fn kinds(&self) -> &BTreeSet<ConstraintKind> {
+    pub const fn kinds(&self) -> &BTreeSet<ConstraintKind> {
         &self.kinds
     }
 }
@@ -1638,7 +1640,7 @@ impl Constraint for RepresentableEndConstraint {
         ConstraintKind::Timing
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "representable_end"
     }
 
@@ -1687,7 +1689,7 @@ impl Constraint for NonZeroResourceClaimConstraint {
         ConstraintKind::Resource
     }
 
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "non_zero_resource_claim"
     }
 
@@ -1719,7 +1721,7 @@ impl ConstraintViolation {
     /// This is used internally when a collection applies policy-level severity
     /// metadata without losing diagnostic context.
     #[must_use]
-    fn with_optional_context(mut self, source: &Self) -> Self {
+    const fn with_optional_context(mut self, source: &Self) -> Self {
         self.operation = source.operation;
         self.resource = source.resource;
         self.logical_qubit = source.logical_qubit;
@@ -1745,6 +1747,7 @@ impl ConstraintViolation {
 ///
 /// This does not define scheduler semantics. It only provides deterministic
 /// diagnostic ordering.
+#[must_use]
 pub fn compare_violations(left: &ConstraintViolation, right: &ConstraintViolation) -> Ordering {
     right
         .severity()
@@ -1768,6 +1771,10 @@ pub fn compare_violations(left: &ConstraintViolation, right: &ConstraintViolatio
 ///
 /// Errors are returned as generic `ConstraintViolation` values so callers can
 /// integrate the helper into the normal constraint pipeline.
+///
+/// # Errors
+///
+/// Returns a [`ConstraintViolation`] when validation finds a violated invariant.
 pub fn validate_candidate_structure(
     constraint_id: ConstraintId,
     candidate: &SchedulingCandidate<'_>,
@@ -1866,10 +1873,7 @@ pub fn find_overlapping_reservation(
 /// This uses the canonical `quantum::ir::qubit::QubitId`.
 #[must_use]
 pub fn candidate_uses_logical_qubit(candidate: &SchedulingCandidate<'_>, qubit: QubitId) -> bool {
-    candidate
-        .logical_qubits()
-        .iter()
-        .any(|candidate_qubit| *candidate_qubit == qubit)
+    candidate.logical_qubits().contains(&qubit)
 }
 
 /// Tests whether a candidate contains a physical qubit.
@@ -1880,10 +1884,7 @@ pub fn candidate_uses_physical_qubit(
     candidate: &SchedulingCandidate<'_>,
     qubit: PhysicalQubitId,
 ) -> bool {
-    candidate
-        .physical_qubits()
-        .iter()
-        .any(|candidate_qubit| *candidate_qubit == qubit)
+    candidate.physical_qubits().contains(&qubit)
 }
 
 // ============================================================================
@@ -1930,7 +1931,7 @@ mod tests {
             ConstraintKind::Generic
         }
 
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "always_accept"
         }
 
@@ -1953,7 +1954,7 @@ mod tests {
             ConstraintKind::Generic
         }
 
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "always_reject"
         }
 

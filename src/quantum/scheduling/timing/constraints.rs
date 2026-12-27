@@ -362,7 +362,7 @@ impl TemporalConstraint {
 
     /// Returns true if the temporal constraint contains no restrictions.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.start.is_unbounded() && self.finish.is_unbounded() && self.duration.is_unbounded()
     }
 
@@ -374,6 +374,10 @@ impl TemporalConstraint {
     /// `start + duration = finish`
     ///
     /// using checked canonical IR arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: an operation's actual duration violates its duration constraint; an operation starts outside its permitted start window; A placement would require time arithmetic outside the canonical `TimePoint` representation; an operation finishes outside its permitted finish window; or when `checked_add_duration` fails.
     pub fn allows(
         &self,
         start: TimePoint,
@@ -393,7 +397,7 @@ impl TemporalConstraint {
 
         let finish = start
             .checked_add_duration(duration)
-            .ok_or(TimingConstraintError::TimeOverflow)?;
+            .map_err(|_| TimingConstraintError::TimeOverflow)?;
 
         if !self.finish.contains(finish) {
             return Err(TimingConstraintError::FinishWindowViolation { finish });
@@ -403,6 +407,10 @@ impl TemporalConstraint {
     }
 
     /// Returns the finish time for a proposed operation placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: A placement would require time arithmetic outside the canonical `TimePoint` representation.
     pub fn finish_time(
         &self,
         start: TimePoint,
@@ -410,7 +418,7 @@ impl TemporalConstraint {
     ) -> Result<TimePoint, TimingConstraintError> {
         start
             .checked_add_duration(duration)
-            .ok_or(TimingConstraintError::TimeOverflow)
+            .map_err(|_| TimingConstraintError::TimeOverflow)
     }
 
     /// Intersects this constraint with another constraint.
@@ -436,6 +444,10 @@ impl TemporalConstraint {
     ///
     /// This performs an exact temporal feasibility check without selecting a
     /// schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn is_feasible_for(&self, duration: Duration) -> Result<bool, TimingConstraintError> {
         if !self.duration.contains(duration) {
             return Ok(false);
@@ -467,7 +479,7 @@ impl TemporalConstraint {
         let mut candidate = self.start;
 
         if let Some(earliest_finish) = self.finish.earliest() {
-            if let Some(earliest_start) = earliest_finish.checked_sub_duration(duration) {
+            if let Ok(earliest_start) = earliest_finish.checked_sub_duration(duration) {
                 let shifted = TimeWindow::at_or_after(earliest_start);
 
                 candidate = match candidate.intersect(&shifted) {
@@ -478,9 +490,8 @@ impl TemporalConstraint {
         }
 
         if let Some(latest_finish) = self.finish.latest() {
-            let latest_start = match latest_finish.checked_sub_duration(duration) {
-                Some(value) => value,
-                None => return Ok(false),
+            let Some(latest_start) = latest_finish.checked_sub_duration(duration).ok() else {
+                return Ok(false);
             };
 
             let shifted = TimeWindow::at_or_before(latest_start);
@@ -502,6 +513,10 @@ impl TemporalConstraint {
     /// start interval before attempting resource reservation.
     ///
     /// `None` means that no start time can satisfy all temporal constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn admissible_start_window(
         &self,
         duration: Duration,
@@ -513,7 +528,7 @@ impl TemporalConstraint {
         let mut candidate = self.start;
 
         if let Some(earliest_finish) = self.finish.earliest() {
-            if let Some(earliest_start) = earliest_finish.checked_sub_duration(duration) {
+            if let Ok(earliest_start) = earliest_finish.checked_sub_duration(duration) {
                 candidate = match candidate.intersect(&TimeWindow::at_or_after(earliest_start)) {
                     Some(value) => value,
                     None => return Ok(None),
@@ -522,9 +537,8 @@ impl TemporalConstraint {
         }
 
         if let Some(latest_finish) = self.finish.latest() {
-            let latest_start = match latest_finish.checked_sub_duration(duration) {
-                Some(value) => value,
-                None => return Ok(None),
+            let Some(latest_start) = latest_finish.checked_sub_duration(duration).ok() else {
+                return Ok(None);
             };
 
             candidate = match candidate.intersect(&TimeWindow::at_or_before(latest_start)) {
@@ -597,11 +611,15 @@ impl ConstraintSet {
 
     /// Returns true when no constraints have been accumulated.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.temporal.is_unbounded()
     }
 
     /// Checks a concrete placement against all accumulated constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn allows(
         &self,
         start: TimePoint,
@@ -612,12 +630,20 @@ impl ConstraintSet {
 
     /// Determines whether at least one placement exists for the supplied
     /// duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn is_feasible_for(&self, duration: Duration) -> Result<bool, TimingConstraintError> {
         self.temporal.is_feasible_for(duration)
     }
 
     /// Calculates the complete admissible start window for the supplied
     /// duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn admissible_start_window(
         &self,
         duration: Duration,
@@ -632,7 +658,7 @@ impl Default for ConstraintSet {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

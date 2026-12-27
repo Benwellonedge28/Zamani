@@ -825,7 +825,6 @@
 ///
 /// This module owns makespan semantics and comparison but does not construct
 /// schedules or discover hardware.
-#[cfg(feature = "full")]
 pub mod makespan;
 
 /// Dependency-depth objective.
@@ -838,7 +837,6 @@ pub mod depth;
 /// Resource idle-time measurement and retiming-candidate generation.
 ///
 /// This module does not commit retiming changes to the canonical schedule.
-#[cfg(feature = "full")]
 pub mod idle_time;
 
 /// Provider-neutral fidelity objective and fidelity-model contract.
@@ -852,7 +850,6 @@ pub mod fidelity;
 ///
 /// This module combines independently defined objective values and does not
 /// construct schedules.
-#[cfg(feature = "full")]
 pub mod multi_objective;
 
 /// src/quantum/scheduling/optimization/energy.rs.

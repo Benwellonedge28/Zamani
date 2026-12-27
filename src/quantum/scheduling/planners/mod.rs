@@ -481,13 +481,13 @@
 /// This module defines the `SchedulingPlanner` trait and its associated
 /// metadata/identifier contract. Concrete algorithms must implement that
 /// contract rather than changing it.
-#[cfg(feature = "full")]
 pub mod planner;
 
 /// List/ready-set scheduling planners.
 ///
 /// This module contains list-based scheduling implementations that operate on
 /// the supplied dependency, timing, and resource models.
+#[cfg(feature = "full")]
 pub mod list;
 
 /// Critical-path-oriented scheduling planners.
@@ -502,12 +502,14 @@ pub mod critical_path;
 ///
 /// This module contains scheduling implementations that explicitly account for
 /// finite and time-dependent resource availability.
+#[cfg(feature = "full")]
 pub mod resource_constrained;
 
 /// Event-driven scheduling planners.
 ///
 /// This module contains planners that advance scheduling through relevant
 /// scheduling events rather than requiring a fixed machine-size timeline.
+#[cfg(feature = "full")]
 pub mod event;
 
 // =============================================================================
@@ -528,28 +530,24 @@ pub mod event;
 /// Stable planner contract.
 ///
 /// This is the primary trait implemented by every concrete scheduling planner.
-#[cfg(feature = "full")]
 pub use planner::SchedulingPlanner;
 
 /// Stable planner identifier.
 ///
 /// Planner IDs identify planner implementations without encoding machine size,
 // topology, timing units, or vendor assumptions.
-#[cfg(feature = "full")]
 pub use planner::PlannerId;
 
 /// Immutable planner metadata.
 ///
 /// Metadata describes a planner without coupling callers to its implementation
 /// state.
-#[cfg(feature = "full")]
 pub use planner::PlannerMetadata;
 
 /// Planner contract version.
 ///
 /// This is the semantic version of the planner API, not the Zamani package
 /// version.
-#[cfg(feature = "full")]
 pub use planner::PLANNER_CONTRACT_VERSION;
 
 // =============================================================================
@@ -562,9 +560,9 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // The implementation modules remain available through their canonical paths:
 //
 //     planners::list
-///     planners::critical_path
-///     planners::resource_constrained
-///     planners::event
+// ///     planners::critical_path
+// ///     planners::resource_constrained
+// ///     planners::event
 //
 // Concrete implementation APIs remain owned by those modules.
 //
@@ -580,7 +578,6 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // added. Heterogeneous planners belong behind `SchedulingPlanner` and the
 // registry/plugin boundary.
 // =============================================================================
-
 // =============================================================================
 // Public prelude
 // =============================================================================
@@ -592,13 +589,11 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // canonical child modules.
 //
 // =============================================================================
-
 /// Minimal planner API for consumers that only need to implement or invoke the
 /// stable planner contract.
 ///
 /// This does not flatten algorithm-specific types into the parent namespace.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{PlannerId, PlannerMetadata, SchedulingPlanner, PLANNER_CONTRACT_VERSION};
 }
 

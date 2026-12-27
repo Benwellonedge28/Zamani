@@ -237,12 +237,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-#[cfg(feature = "full")]
 use crate::quantum::ir::core::identity::{OperationId, ResourceId};
-#[cfg(feature = "full")]
 use crate::quantum::ir::model::distributed::{LinkId, NodeId};
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-#[cfg(feature = "full")]
 use crate::quantum::scheduling::types::{
     DependencyId, Duration, EpochId, ReservationId, ScheduleId, TimePoint,
 };
@@ -307,27 +304,25 @@ pub enum DistributedSchedulingError {
 impl fmt::Display for DistributedSchedulingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnknownNode(node) => write!(formatter, "unknown distributed node: {}", node),
-            Self::UnknownLink(link) => write!(formatter, "unknown distributed link: {}", link),
+            Self::UnknownNode(node) => write!(formatter, "unknown distributed node: {node}"),
+            Self::UnknownLink(link) => write!(formatter, "unknown distributed link: {link}"),
             Self::QubitLocationMissing(qubit) => {
                 write!(
                     formatter,
-                    "missing distributed location for logical qubit {:?}",
-                    qubit
+                    "missing distributed location for logical qubit {qubit:?}"
                 )
             }
             Self::PhysicalQubitLocationMissing(qubit) => {
                 write!(
                     formatter,
-                    "missing distributed location for physical qubit {:?}",
-                    qubit
+                    "missing distributed location for physical qubit {qubit:?}"
                 )
             }
             Self::UnknownDependency(id) => {
-                write!(formatter, "unknown scheduling dependency: {}", id)
+                write!(formatter, "unknown scheduling dependency: {id}")
             }
             Self::UnknownOperation(id) => {
-                write!(formatter, "unknown operation: {:?}", id)
+                write!(formatter, "unknown operation: {id:?}")
             }
             Self::DependencyCycle => {
                 write!(formatter, "distributed dependency graph contains a cycle")
@@ -337,37 +332,31 @@ impl fmt::Display for DistributedSchedulingError {
                 write!(formatter, "distributed scheduling arithmetic overflow")
             }
             Self::DeadlineExceeded(id) => {
-                write!(formatter, "deadline exceeded for operation {:?}", id)
+                write!(formatter, "deadline exceeded for operation {id:?}")
             }
             Self::ResourceUnavailable(id) => {
-                write!(formatter, "resource unavailable: {:?}", id)
+                write!(formatter, "resource unavailable: {id:?}")
             }
             Self::LinkUnavailable(id) => {
-                write!(formatter, "communication link unavailable: {}", id)
+                write!(formatter, "communication link unavailable: {id}")
             }
             Self::LinkCapacityExceeded(id) => {
-                write!(formatter, "communication link capacity exceeded: {}", id)
+                write!(formatter, "communication link capacity exceeded: {id}")
             }
             Self::VerificationFailed(reason) => {
                 write!(
                     formatter,
-                    "distributed schedule verification failed: {}",
-                    reason
+                    "distributed schedule verification failed: {reason}"
                 )
             }
             Self::InvalidRequest(reason) => {
                 write!(
                     formatter,
-                    "invalid distributed scheduling request: {}",
-                    reason
+                    "invalid distributed scheduling request: {reason}"
                 )
             }
             Self::Unschedulable(reason) => {
-                write!(
-                    formatter,
-                    "distributed schedule is unschedulable: {}",
-                    reason
-                )
+                write!(formatter, "distributed schedule is unschedulable: {reason}")
             }
         }
     }
@@ -446,11 +435,16 @@ pub struct AvailabilityWindow {
 
 impl AvailabilityWindow {
     /// Creates a window.
+    #[must_use]
     pub const fn new(start: TimePoint, duration: Duration) -> Self {
         Self { start, duration }
     }
 
     /// Returns the exclusive end.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: A resource reservation could not be represented because arithmetic overflow would occur.
     pub fn end(self) -> DistributedSchedulingResult<TimePoint> {
         self.start
             .checked_add(self.duration)
@@ -458,6 +452,10 @@ impl AvailabilityWindow {
     }
 
     /// Checks whether the complete interval is inside this window.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: A resource reservation could not be represented because arithmetic overflow would occur; or when `end` fails.
     pub fn contains(
         self,
         start: TimePoint,
@@ -499,7 +497,7 @@ pub struct NodeScheduleResource {
 impl NodeScheduleResource {
     /// Creates a node resource.
     #[must_use]
-    pub fn new(node: NodeId, capacity: Capacity) -> Self {
+    pub const fn new(node: NodeId, capacity: Capacity) -> Self {
         Self {
             node,
             capacity,
@@ -600,6 +598,10 @@ impl CommunicationResource {
     }
 
     /// Returns whether the resource can carry a reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] when the input violates this function's preconditions.
     pub fn supports(
         &self,
         requested_start: TimePoint,
@@ -677,6 +679,10 @@ pub struct CommunicationPath {
 
 impl CommunicationPath {
     /// Creates a path after validating its basic structural relationship.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: the request contains semantically inconsistent information.
     pub fn new(nodes: Vec<NodeId>, links: Vec<LinkId>) -> DistributedSchedulingResult<Self> {
         if nodes.is_empty() {
             return Err(DistributedSchedulingError::InvalidRequest(
@@ -782,7 +788,7 @@ pub struct DistributedOperationRequest {
 impl DistributedOperationRequest {
     /// Creates a local operation request.
     #[must_use]
-    pub fn local(operation: OperationId, duration: Duration) -> Self {
+    pub const fn local(operation: OperationId, duration: Duration) -> Self {
         Self {
             operation,
             kind: DistributedOperationKind::Local,
@@ -856,6 +862,10 @@ impl DistributedOperationRequest {
     }
 
     /// Validates intrinsic request invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: the request contains semantically inconsistent information; A resource reservation could not be represented because arithmetic overflow would occur; A deadline cannot be satisfied.
     pub fn validate(&self) -> DistributedSchedulingResult<()> {
         if let Some(path) = &self.path {
             if path.links.is_empty() && path.nodes.len() > 1 {
@@ -905,6 +915,10 @@ impl DistributedDependencyGraph {
     }
 
     /// Adds a dependency edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: the dependency graph contains a cycle.
     pub fn add_dependency(
         &mut self,
         dependency: OperationId,
@@ -951,7 +965,6 @@ impl DistributedDependencyGraph {
     }
 
     /// Returns all graph operations.
-    #[must_use]
     pub fn operations(&self) -> impl Iterator<Item = OperationId> + '_ {
         self.predecessors.keys().copied()
     }
@@ -997,6 +1010,10 @@ impl DistributedDependencyGraph {
     }
 
     /// Produces deterministic topological order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: the dependency graph contains a cycle.
     pub fn topological_order(&self) -> DistributedSchedulingResult<Vec<OperationId>> {
         if self.has_cycle() {
             return Err(DistributedSchedulingError::DependencyCycle);
@@ -1082,6 +1099,10 @@ pub struct DistributedReservation {
 
 impl DistributedReservation {
     /// Creates a reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: A resource reservation could not be represented because arithmetic overflow would occur.
     pub fn new(
         reservation: ReservationId,
         operation: OperationId,
@@ -1180,7 +1201,7 @@ pub struct DistributedSchedule {
 impl DistributedSchedule {
     /// Creates an empty schedule.
     #[must_use]
-    pub fn new(id: ScheduleId, epoch: EpochId) -> Self {
+    pub const fn new(id: ScheduleId, epoch: EpochId) -> Self {
         Self {
             id,
             epoch,
@@ -1265,6 +1286,10 @@ impl DistributedSchedulingTarget {
     }
 
     /// Validates target references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: referenced node does not exist in the scheduling target; A physical qubit has no distributed location.
     pub fn validate(&self) -> DistributedSchedulingResult<()> {
         for location in self.qubit_locations.values() {
             if !self.nodes.contains_key(&location.node) {
@@ -1361,6 +1386,10 @@ impl DistributedScheduler {
     }
 
     /// Builds a dependency graph from operation requests.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: the request contains semantically inconsistent information; an operation references another operation that is absent; or when `validate` or `add_dependency` fails.
     pub fn build_dependency_graph(
         &self,
         operations: &[DistributedOperationRequest],
@@ -1401,6 +1430,10 @@ impl DistributedScheduler {
     /// This is a deterministic earliest-feasible scheduler. It is deliberately
     /// target-agnostic: all machine-specific information enters through
     /// `DistributedSchedulingTarget`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedSchedulingError`] in these cases: an operation references another operation that is absent; or when `validate`, `build_dependency_graph`, `topological_order` or `earliest_dependency_completion` fails.
     pub fn schedule(
         &self,
         schedule_id: ScheduleId,
@@ -1448,6 +1481,10 @@ impl DistributedScheduler {
         Ok(schedule)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn earliest_dependency_completion(
         &self,
         graph: &DistributedDependencyGraph,
@@ -1480,6 +1517,10 @@ impl DistributedScheduler {
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn schedule_one(
         &self,
         schedule: &mut DistributedSchedule,
@@ -1632,6 +1673,10 @@ impl DistributedScheduler {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn nodes_available(
         &self,
         schedule: &DistributedSchedule,
@@ -1676,7 +1721,13 @@ impl DistributedScheduler {
                     total.saturating_add(reservation.quantity)
                 });
 
-            let requested = if exclusive { 1 } else { 1 };
+            // Exclusive work needs the node to itself for the whole window,
+            // whatever capacity the node offers for shared work.
+            if exclusive && used > 0 {
+                return Ok(false);
+            }
+
+            let requested = 1;
 
             if resource.capacity != Capacity::Unbounded {
                 let capacity = match resource.capacity {
@@ -1693,6 +1744,10 @@ impl DistributedScheduler {
         Ok(true)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn links_available(
         &self,
         schedule: &DistributedSchedule,
@@ -1735,6 +1790,10 @@ impl DistributedScheduler {
         Ok(true)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn resources_available(
         &self,
         schedule: &DistributedSchedule,
@@ -1829,19 +1888,15 @@ fn next_conflict_end(
     let mut candidate = end;
 
     for reservation in schedule.reservations.values() {
-        let relevant = reservation
-            .node
-            .map(|node| nodes.contains(&node))
-            .unwrap_or(false)
-            || reservation
-                .link
-                .map(|link| links.contains(&link))
-                .unwrap_or(false);
+        let relevant = reservation.node.is_some_and(|node| nodes.contains(&node))
+            || reservation.link.is_some_and(|link| links.contains(&link));
 
-        if relevant && reservation.start < end && start < reservation.end {
-            if reservation.end > candidate {
-                candidate = reservation.end;
-            }
+        if relevant
+            && reservation.start < end
+            && start < reservation.end
+            && reservation.end > candidate
+        {
+            candidate = reservation.end;
         }
     }
 
@@ -1911,6 +1966,10 @@ fn next_resource_conflict_end(
 ///
 /// This function performs structural, dependency, timing, resource and
 /// topology-independent checks. It deliberately does not contact hardware.
+///
+/// # Errors
+///
+/// Returns a [`DistributedSchedulingError`] in these cases: the dependency graph contains a cycle; A schedule invariant is violated; an operation references another operation that is absent; A resource reservation could not be represented because arithmetic overflow would occur; A deadline cannot be satisfied; or when `verify_reservation_conflicts` fails.
 pub fn verify(
     schedule: &DistributedSchedule,
     target: &DistributedSchedulingTarget,
@@ -1944,15 +2003,13 @@ pub fn verify(
 
         if expected_end != scheduled.end {
             return Err(DistributedSchedulingError::VerificationFailed(format!(
-                "operation {:?} has inconsistent start/duration/end",
-                operation_id
+                "operation {operation_id:?} has inconsistent start/duration/end"
             )));
         }
 
         if scheduled.start < request.release_time {
             return Err(DistributedSchedulingError::VerificationFailed(format!(
-                "operation {:?} starts before its release time",
-                operation_id
+                "operation {operation_id:?} starts before its release time"
             )));
         }
 
@@ -1986,8 +2043,7 @@ pub fn verify(
 
             if predecessor.end > scheduled.start {
                 return Err(DistributedSchedulingError::VerificationFailed(format!(
-                    "dependency {:?} completes after dependent {:?} starts",
-                    dependency, operation_id
+                    "dependency {dependency:?} completes after dependent {operation_id:?} starts"
                 )));
             }
         }
@@ -2014,11 +2070,11 @@ fn verify_reservation_conflicts(
             }
 
             if left.node.is_some() && left.node == right.node {
-                let node = left
-                    .node
-                    .ok_or(DistributedSchedulingError::VerificationFailed(
+                let node = left.node.ok_or_else(|| {
+                    DistributedSchedulingError::VerificationFailed(
                         "node reservation disappeared".to_string(),
-                    ))?;
+                    )
+                })?;
 
                 let capacity = target
                     .nodes
@@ -2035,18 +2091,17 @@ fn verify_reservation_conflicts(
                     )
                 {
                     return Err(DistributedSchedulingError::VerificationFailed(format!(
-                        "node {} exceeds declared scheduling capacity",
-                        node
+                        "node {node} exceeds declared scheduling capacity"
                     )));
                 }
             }
 
             if left.link.is_some() && left.link == right.link {
-                let link = left
-                    .link
-                    .ok_or(DistributedSchedulingError::VerificationFailed(
+                let link = left.link.ok_or_else(|| {
+                    DistributedSchedulingError::VerificationFailed(
                         "link reservation disappeared".to_string(),
-                    ))?;
+                    )
+                })?;
 
                 let capacity = target
                     .links
@@ -2079,6 +2134,10 @@ fn verify_reservation_conflicts(
 /// configuration.
 ///
 /// This function is deliberately free of global state.
+///
+/// # Errors
+///
+/// Returns a [`DistributedSchedulingError`] when the input violates this function's preconditions.
 pub fn schedule(
     schedule_id: ScheduleId,
     epoch: EpochId,
@@ -2098,7 +2157,6 @@ pub fn schedule(
 // ============================================================================
 
 /// src/quantum/scheduling/distributed/communication.rs.
-#[cfg(feature = "full")]
 pub mod communication;
 
 /// `src/quantum/scheduling/distributed/link.rs`.
@@ -2106,11 +2164,9 @@ pub mod communication;
 pub mod link;
 
 /// `src/quantum/scheduling/distributed/network.rs`.
-#[cfg(feature = "full")]
 pub mod network;
 
 /// Distributed quantum scheduling node model.
-#[cfg(feature = "full")]
 pub mod node;
 
 #[cfg(test)]

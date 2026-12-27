@@ -651,7 +651,7 @@ impl QubitConstraint {
 
     /// Checks one candidate requirement against one existing occupancy.
     #[must_use]
-    pub const fn conflicts(requested: QubitRequirement, existing: QubitOccupancy) -> bool {
+    pub fn conflicts(requested: QubitRequirement, existing: QubitOccupancy) -> bool {
         requested.qubit() == existing.qubit()
             && Self::accesses_conflict(requested.access(), existing.access())
     }

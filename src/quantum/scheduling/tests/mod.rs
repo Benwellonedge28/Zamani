@@ -850,7 +850,6 @@ mod integration;
 mod property;
 #[cfg(feature = "full")]
 mod regression;
-#[cfg(feature = "full")]
 mod unit;
 
 // =============================================================================

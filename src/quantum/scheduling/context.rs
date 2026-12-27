@@ -293,6 +293,10 @@ pub struct TargetId(Arc<str>);
 
 impl TargetId {
     /// Creates a target identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> SchedulingContextResult<Self> {
         let value = value.into();
 
@@ -343,6 +347,10 @@ pub struct ContextId(Arc<str>);
 
 impl ContextId {
     /// Creates a context identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A required identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> SchedulingContextResult<Self> {
         let value = value.into();
 
@@ -376,7 +384,7 @@ impl fmt::Display for ContextId {
 ///
 /// This is deliberately not tied to a hardware wall clock. Hardware-specific
 /// timestamps belong to the execution layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct SchedulingEpoch(u64);
 
 impl SchedulingEpoch {
@@ -390,12 +398,6 @@ impl SchedulingEpoch {
     #[must_use]
     pub const fn value(self) -> u64 {
         self.0
-    }
-}
-
-impl Default for SchedulingEpoch {
-    fn default() -> Self {
-        Self(0)
     }
 }
 
@@ -426,9 +428,10 @@ impl SchedulingDeadline {
 
 /// Determines whether the schedule is resolved entirely before execution or
 /// may contain runtime-resolved decisions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingMode {
     /// All schedulable decisions are resolved before execution.
+    #[default]
     Static,
 
     /// Runtime conditions may determine subsequent scheduling decisions.
@@ -436,12 +439,6 @@ pub enum SchedulingMode {
 
     /// The schedule contains both static and runtime-resolved regions.
     Hybrid,
-}
-
-impl Default for SchedulingMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 // =============================================================================
@@ -599,7 +596,7 @@ impl SchedulingTarget {
 
     /// Returns the target identity.
     #[must_use]
-    pub fn id(&self) -> &TargetId {
+    pub const fn id(&self) -> &TargetId {
         &self.id
     }
 
@@ -611,31 +608,31 @@ impl SchedulingTarget {
 
     /// Returns the technology classification.
     #[must_use]
-    pub fn technology(&self) -> &QuantumTechnology {
+    pub const fn technology(&self) -> &QuantumTechnology {
         &self.technology
     }
 
     /// Returns all known logical qubits.
     #[must_use]
-    pub fn logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.logical_qubits
     }
 
     /// Returns all known physical qubits.
     #[must_use]
-    pub fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
+    pub const fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
         &self.physical_qubits
     }
 
     /// Returns target resources.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<Arc<str>, ResourceCapability> {
+    pub const fn resources(&self) -> &BTreeMap<Arc<str>, ResourceCapability> {
         &self.resources
     }
 
     /// Returns operation capabilities.
     #[must_use]
-    pub fn operations(&self) -> &BTreeMap<Arc<str>, OperationCapability> {
+    pub const fn operations(&self) -> &BTreeMap<Arc<str>, OperationCapability> {
         &self.operations
     }
 
@@ -672,6 +669,10 @@ impl SchedulingTarget {
     }
 
     /// Adds a resource capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A resource capacity is invalid.
     pub fn with_resource(mut self, resource: ResourceCapability) -> SchedulingContextResult<Self> {
         if resource.id.is_empty() {
             return Err(SchedulingContextError::InvalidResourceCapacity {
@@ -692,14 +693,14 @@ impl SchedulingTarget {
 
     /// Sets dynamic-control capability.
     #[must_use]
-    pub fn with_dynamic_control(mut self, capability: DynamicControlCapability) -> Self {
+    pub const fn with_dynamic_control(mut self, capability: DynamicControlCapability) -> Self {
         self.dynamic_control = capability;
         self
     }
 
     /// Sets distributed capability.
     #[must_use]
-    pub fn with_distributed(mut self, capability: DistributedCapability) -> Self {
+    pub const fn with_distributed(mut self, capability: DistributedCapability) -> Self {
         self.distributed = capability;
         self
     }
@@ -723,6 +724,10 @@ pub struct ResourceCapability {
 
 impl ResourceCapability {
     /// Creates a resource capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A resource capacity is invalid.
     pub fn new(id: impl Into<Arc<str>>, capacity: u64) -> SchedulingContextResult<Self> {
         let id = id.into();
 
@@ -742,7 +747,7 @@ impl ResourceCapability {
 
     /// Marks this resource as shareable.
     #[must_use]
-    pub fn shareable(mut self, value: bool) -> Self {
+    pub const fn shareable(mut self, value: bool) -> Self {
         self.shareable = value;
         self
     }
@@ -814,7 +819,7 @@ impl OperationCapability {
 
     /// Creates an operation capability supporting an arity range.
     #[must_use]
-    pub fn with_arity_range(mut self, min_arity: usize, max_arity: usize) -> Self {
+    pub const fn with_arity_range(mut self, min_arity: usize, max_arity: usize) -> Self {
         self.min_arity = min_arity;
         self.max_arity = max_arity;
         self
@@ -822,7 +827,7 @@ impl OperationCapability {
 
     /// Associates an operation duration specification.
     #[must_use]
-    pub fn with_duration(mut self, duration: DurationSpec) -> Self {
+    pub const fn with_duration(mut self, duration: DurationSpec) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -836,7 +841,7 @@ impl OperationCapability {
 
     /// Enables dynamic-control execution for this operation.
     #[must_use]
-    pub fn supports_dynamic_control(mut self, value: bool) -> Self {
+    pub const fn with_dynamic_control(mut self, value: bool) -> Self {
         self.supports_dynamic_control = value;
         self
     }
@@ -867,7 +872,7 @@ impl OperationCapability {
 
     /// Returns required resources.
     #[must_use]
-    pub fn required_resources(&self) -> &BTreeSet<Arc<str>> {
+    pub const fn required_resources(&self) -> &BTreeSet<Arc<str>> {
         &self.required_resources
     }
 
@@ -975,7 +980,11 @@ pub struct TimingResolution {
 
 impl TimingResolution {
     /// Creates a timing resolution.
-    pub const fn new(numerator: u64, denominator: NonZeroU64) -> SchedulingContextResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A timing resolution is invalid.
+    pub fn new(numerator: u64, denominator: NonZeroU64) -> SchedulingContextResult<Self> {
         if numerator == 0 {
             return Err(SchedulingContextError::InvalidTimingResolution {
                 message: "numerator must be non-zero".to_owned(),
@@ -1007,6 +1016,10 @@ impl TimingResolution {
 
 /// Dynamic-control capability snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DynamicControlCapability {
     /// Measurements may feed classical control.
     measurement_feedback: bool,
@@ -1163,9 +1176,10 @@ impl Default for DistributedCapability {
 ///
 /// This describes intent only. Algorithms remain responsible for actually
 /// implementing the objective.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingObjective {
     /// Minimize total execution time.
+    #[default]
     MinimizeMakespan,
 
     /// Minimize logical/physical scheduled depth.
@@ -1184,12 +1198,6 @@ pub enum SchedulingObjective {
     MultiObjective,
 }
 
-impl Default for SchedulingObjective {
-    fn default() -> Self {
-        Self::MinimizeMakespan
-    }
-}
-
 // =============================================================================
 // Scheduling limits
 // =============================================================================
@@ -1200,6 +1208,10 @@ impl Default for SchedulingObjective {
 ///
 /// `None` means that this particular dimension has no scheduler-imposed limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct SchedulingLimits {
     max_operations: Option<u64>,
     max_dependency_edges: Option<u64>,
@@ -1317,6 +1329,10 @@ impl SchedulingMetadata {
     ///
     /// Keys and values are immutable after insertion into the resulting
     /// metadata value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: context metadata violates an invariant.
     pub fn with(
         mut self,
         key: impl Into<Arc<str>>,
@@ -1338,7 +1354,7 @@ impl SchedulingMetadata {
 
     /// Returns all metadata.
     #[must_use]
-    pub fn values(&self) -> &BTreeMap<Arc<str>, Arc<str>> {
+    pub const fn values(&self) -> &BTreeMap<Arc<str>, Arc<str>> {
         &self.values
     }
 
@@ -1417,7 +1433,7 @@ impl SchedulingContext {
 
     /// Returns the context identity.
     #[must_use]
-    pub fn id(&self) -> &ContextId {
+    pub const fn id(&self) -> &ContextId {
         &self.id
     }
 
@@ -1465,66 +1481,66 @@ impl SchedulingContext {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &SchedulingMetadata {
+    pub const fn metadata(&self) -> &SchedulingMetadata {
         &self.metadata
     }
 
     /// Returns the routing-produced logical-to-physical mapping.
     #[must_use]
-    pub fn mapping(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
+    pub const fn mapping(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
         &self.mapping
     }
 
     /// Returns scheduling dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeMap<u64, BTreeSet<u64>> {
+    pub const fn dependencies(&self) -> &BTreeMap<u64, BTreeSet<u64>> {
         &self.dependencies
     }
 
     /// Returns abstract resource requirements.
     #[must_use]
-    pub fn resource_requirements(&self) -> &BTreeMap<u64, BTreeSet<Arc<str>>> {
+    pub const fn resource_requirements(&self) -> &BTreeMap<u64, BTreeSet<Arc<str>>> {
         &self.resource_requirements
     }
 
     /// Sets the scheduling mode.
     #[must_use]
-    pub fn with_mode(mut self, mode: SchedulingMode) -> Self {
+    pub const fn with_mode(mut self, mode: SchedulingMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Sets the scheduling epoch.
     #[must_use]
-    pub fn with_epoch(mut self, epoch: SchedulingEpoch) -> Self {
+    pub const fn with_epoch(mut self, epoch: SchedulingEpoch) -> Self {
         self.epoch = epoch;
         self
     }
 
     /// Sets a scheduling deadline.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: SchedulingDeadline) -> Self {
+    pub const fn with_deadline(mut self, deadline: SchedulingDeadline) -> Self {
         self.deadline = Some(deadline);
         self
     }
 
     /// Sets the scheduling objective.
     #[must_use]
-    pub fn with_objective(mut self, objective: SchedulingObjective) -> Self {
+    pub const fn with_objective(mut self, objective: SchedulingObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Sets determinism configuration.
     #[must_use]
-    pub fn with_determinism(mut self, determinism: Determinism) -> Self {
+    pub const fn with_determinism(mut self, determinism: Determinism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Sets explicit invocation limits.
     #[must_use]
-    pub fn with_limits(mut self, limits: SchedulingLimits) -> Self {
+    pub const fn with_limits(mut self, limits: SchedulingLimits) -> Self {
         self.limits = limits;
         self
     }
@@ -1580,6 +1596,10 @@ impl SchedulingContext {
     /// This method performs only context validation. It does not validate the
     /// complete quantum program or dependency graph; those remain owned by
     /// their respective subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] in these cases: A required identifier was empty; A deadline is earlier than the context origin; A resource capacity is invalid; an operation references a logical qubit that is not represented by the supplied logical program snapshot; an operation references a physical qubit that is not present in the supplied target snapshot.
     pub fn validate(&self) -> SchedulingContextResult<()> {
         if self.id.as_str().is_empty() {
             return Err(SchedulingContextError::EmptyIdentifier {
@@ -1633,13 +1653,13 @@ impl SchedulingContext {
 
     /// Returns whether this context is compatible with static scheduling.
     #[must_use]
-    pub fn supports_static_scheduling(&self) -> bool {
+    pub const fn supports_static_scheduling(&self) -> bool {
         matches!(self.mode, SchedulingMode::Static | SchedulingMode::Hybrid)
     }
 
     /// Returns whether this context requires runtime scheduling support.
     #[must_use]
-    pub fn requires_dynamic_scheduling(&self) -> bool {
+    pub const fn requires_dynamic_scheduling(&self) -> bool {
         matches!(self.mode, SchedulingMode::Dynamic | SchedulingMode::Hybrid)
     }
 
@@ -1756,6 +1776,10 @@ impl SchedulingContextBuilder {
     }
 
     /// Validates and returns the immutable context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingContextError`] when `validate` fails.
     pub fn build(self) -> SchedulingContextResult<SchedulingContext> {
         self.context.validate()?;
         Ok(self.context)

@@ -353,8 +353,8 @@ fn logical_and_physical_qubits_remain_distinct_domains() {
     let _: PhysicalQubitId = physical;
 
     assert_eq!(
-        logical.value(),
-        physical.value(),
+        logical.index(),
+        physical.index(),
         "the test deliberately uses the same numeric index"
     );
 
@@ -461,7 +461,7 @@ fn scheduling_time_origin_is_target_independent() {
     );
 
     assert_eq!(
-        timing_time.value(),
+        timing_time.attoseconds(),
         0,
         "the timing subsystem time origin must be zero"
     );
@@ -484,7 +484,7 @@ fn zero_duration_is_a_valid_scheduler_value() {
     );
 
     assert_eq!(
-        timing_duration.value(),
+        timing_duration.attoseconds(),
         0,
         "timing zero duration must have zero abstract coordinate"
     );
@@ -525,7 +525,7 @@ fn scheduling_time_arithmetic_is_checked() {
         .expect("timing 100 + 25 must fit in the timing time domain");
 
     assert_eq!(
-        timing_finish.value(),
+        timing_finish.attoseconds(),
         125,
         "timing checked addition must preserve the exact abstract coordinate"
     );
@@ -768,8 +768,8 @@ fn core_scheduling_boundaries_are_available_together() {
 
     assert!(operations.is_empty());
 
-    assert_eq!(qubit.value(), 0);
-    assert_eq!(physical.value(), 0);
+    assert_eq!(qubit.index(), 0);
+    assert_eq!(physical.index(), 0);
 
     assert!(start.is_zero());
     assert!(duration.is_zero());

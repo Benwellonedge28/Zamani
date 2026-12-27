@@ -447,6 +447,10 @@ impl Makespan {
     /// ```
     ///
     /// The result is valid when `end >= origin`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MakespanError`] in these cases: the requested end time precedes the schedule origin.
     pub fn between(origin: TimePoint, end: TimePoint) -> Result<Self, MakespanError> {
         origin
             .checked_duration_until(end)
@@ -457,10 +461,14 @@ impl Makespan {
     /// Calculates completion time from an origin and makespan.
     ///
     /// This operation is checked and therefore cannot silently wrap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MakespanError`] in these cases: adding a duration to the supplied start time exceeded the representable scheduler time domain.
     pub fn completion(origin: TimePoint, makespan: Self) -> Result<TimePoint, MakespanError> {
         origin
             .checked_add(makespan.duration())
-            .ok_or(MakespanError::TimeOverflow {
+            .ok_or_else(|| MakespanError::TimeOverflow {
                 start: origin,
                 duration: makespan.duration(),
             })
@@ -475,7 +483,7 @@ impl Makespan {
     /// `None` is returned when the baseline is not strictly larger than the
     /// candidate.
     #[must_use]
-    pub fn improvement_over(self, baseline: Self) -> Option<Duration> {
+    pub const fn improvement_over(self, baseline: Self) -> Option<Duration> {
         baseline.duration().checked_sub(self.duration())
     }
 
@@ -552,6 +560,10 @@ pub struct ScheduleHorizon {
 
 impl ScheduleHorizon {
     /// Creates a validated schedule horizon.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MakespanError`] in these cases: the requested end time precedes the schedule origin.
     pub fn new(origin: TimePoint, end: TimePoint) -> Result<Self, MakespanError> {
         if end < origin {
             return Err(MakespanError::EndBeforeOrigin { origin, end });
@@ -576,6 +588,11 @@ impl ScheduleHorizon {
     ///
     /// Construction already guarantees the interval is valid, so this method
     /// cannot fail under the invariants of this type.
+    ///
+    /// # Panics
+    ///
+    /// Never in practice: it would panic only if the horizon's end came
+    /// before its origin, which construction rules out.
     #[must_use]
     pub fn makespan(self) -> Makespan {
         Makespan::between(self.origin, self.end)
@@ -584,7 +601,7 @@ impl ScheduleHorizon {
 
     /// Returns whether the horizon has zero temporal extent.
     #[must_use]
-    pub const fn is_empty(self) -> bool {
+    pub fn is_empty(self) -> bool {
         self.origin == self.end
     }
 }
@@ -628,6 +645,10 @@ impl MakespanLowerBound {
     }
 
     /// Validates this lower bound against an actual makespan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MakespanError`] in these cases: A lower bound is greater than the actual makespan.
     pub fn validate_against(self, makespan: Makespan) -> Result<(), MakespanError> {
         if self.duration() > makespan.duration() {
             return Err(MakespanError::InvalidLowerBound {
@@ -680,6 +701,10 @@ impl MakespanEvaluation {
     }
 
     /// Creates an evaluation containing a validated lower bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MakespanError`] when `validate_against` fails.
     pub fn with_lower_bound(
         makespan: Makespan,
         lower_bound: MakespanLowerBound,
@@ -774,7 +799,7 @@ impl MakespanScore {
     ///
     /// `None` means the candidate did not improve the baseline.
     #[must_use]
-    pub fn improvement_over(self, baseline: Self) -> Option<Duration> {
+    pub const fn improvement_over(self, baseline: Self) -> Option<Duration> {
         baseline.0.checked_sub(self.0)
     }
 }
@@ -858,6 +883,10 @@ impl MakespanObjective {
 ///
 /// This is the preferred helper when the caller already has a verified
 /// schedule horizon.
+///
+/// # Errors
+///
+/// Returns a [`MakespanError`] when the input violates this function's preconditions.
 pub fn calculate(origin: TimePoint, end: TimePoint) -> Result<Makespan, MakespanError> {
     Makespan::between(origin, end)
 }
@@ -865,6 +894,10 @@ pub fn calculate(origin: TimePoint, end: TimePoint) -> Result<Makespan, Makespan
 /// Computes a completion time from an origin and duration.
 ///
 /// This is useful to planners when extending a schedule horizon.
+///
+/// # Errors
+///
+/// Returns a [`MakespanError`] in these cases: adding a duration to the supplied start time exceeded the representable scheduler time domain.
 pub fn completion_time(origin: TimePoint, duration: Duration) -> Result<TimePoint, MakespanError> {
     origin
         .checked_add(duration)

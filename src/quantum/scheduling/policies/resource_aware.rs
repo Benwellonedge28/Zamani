@@ -457,7 +457,7 @@ pub const RESOURCE_AWARE_POLICY_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Primary resource-aware ranking objective.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceAwareObjective {
     /// Prefer operations that can begin sooner.
     EarliestFeasibleStart,
@@ -475,13 +475,8 @@ pub enum ResourceAwareObjective {
     CriticalResourcePath,
 
     /// Use the complete deterministic resource-aware score.
+    #[default]
     Balanced,
-}
-
-impl Default for ResourceAwareObjective {
-    fn default() -> Self {
-        Self::Balanced
-    }
 }
 
 impl ResourceAwareObjective {
@@ -605,9 +600,10 @@ impl Default for RationalWeight {
 /// Exact qualitative pressure of a resource.
 ///
 /// This is intentionally independent of the resource's capacity or identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourcePressure {
     /// The resource has no known pressure.
+    #[default]
     None,
 
     /// Resource is available with substantial remaining capacity.
@@ -621,12 +617,6 @@ pub enum ResourcePressure {
 
     /// Resource is the limiting resource for the current planning state.
     Critical,
-}
-
-impl Default for ResourcePressure {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 impl ResourcePressure {
@@ -733,7 +723,11 @@ impl ResourceCandidate {
     /// The caller is responsible for obtaining the values from the canonical
     /// scheduling IR, timing model, dependency graph, and resource model.
     #[must_use]
-    pub fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    pub const fn new(
         operation: OperationId,
         earliest_start: TimePoint,
         duration: Duration,
@@ -810,7 +804,7 @@ impl ResourceCandidate {
     /// This is only a lower bound. The planner must still verify the complete
     /// resource placement.
     #[must_use]
-    pub const fn earliest_feasible_start(&self) -> TimePoint {
+    pub fn earliest_feasible_start(&self) -> TimePoint {
         if self.earliest_start >= self.resource_ready {
             self.earliest_start
         } else {
@@ -1205,6 +1199,10 @@ impl ResourceAwarePolicy {
     /// Calculates the resource-aware score of one candidate.
     ///
     /// This operation does not reserve resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] in these cases: candidate has a duration that cannot be represented at its requested earliest feasible start; resource occupancy multiplication overflowed; aggregate scarcity pressure overflowed.
     pub fn score(
         &self,
         candidate: &ResourceCandidate,
@@ -1222,35 +1220,33 @@ impl ResourceAwarePolicy {
             let quantity = u128::from(requirement.quantity());
             let duration = candidate.duration().value();
 
-            let resource_occupancy =
-                quantity
-                    .checked_mul(duration)
-                    .ok_or(ResourceAwareError::OccupancyOverflow {
-                        operation: candidate.operation(),
-                        resource: requirement.resource(),
-                    })?;
-
-            occupancy = occupancy.checked_add(resource_occupancy).ok_or(
+            let resource_occupancy = quantity.checked_mul(duration).ok_or_else(|| {
                 ResourceAwareError::OccupancyOverflow {
                     operation: candidate.operation(),
                     resource: requirement.resource(),
-                },
-            )?;
+                }
+            })?;
+
+            occupancy = occupancy.checked_add(resource_occupancy).ok_or_else(|| {
+                ResourceAwareError::OccupancyOverflow {
+                    operation: candidate.operation(),
+                    resource: requirement.resource(),
+                }
+            })?;
 
             let pressure = u128::from(requirement.pressure().rank());
 
-            let pressure_contribution =
-                quantity
-                    .checked_mul(pressure)
-                    .ok_or(ResourceAwareError::ScarcityOverflow {
-                        operation: candidate.operation(),
-                    })?;
-
-            scarcity = scarcity.checked_add(pressure_contribution).ok_or(
+            let pressure_contribution = quantity.checked_mul(pressure).ok_or_else(|| {
                 ResourceAwareError::ScarcityOverflow {
                     operation: candidate.operation(),
-                },
-            )?;
+                }
+            })?;
+
+            scarcity = scarcity.checked_add(pressure_contribution).ok_or_else(|| {
+                ResourceAwareError::ScarcityOverflow {
+                    operation: candidate.operation(),
+                }
+            })?;
         }
 
         Ok(ResourceAwareScore::new(
@@ -1274,6 +1270,10 @@ impl ResourceAwarePolicy {
     ///
     /// A canonical `OperationId` comparison is the final deterministic
     /// tie-break.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] when `score` fails.
     pub fn compare(
         &self,
         left: &ResourceCandidate,
@@ -1299,6 +1299,10 @@ impl ResourceAwarePolicy {
     /// This method performs no resource reservation and does not remove
     /// candidates that are infeasible. The planner must perform final
     /// feasibility checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] when `score` fails.
     pub fn rank(
         &self,
         candidates: &[ResourceCandidate],
@@ -1411,6 +1415,10 @@ impl ResourceAwarePolicy {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_weighted_ascending(
         &self,
         left: u128,
@@ -1543,6 +1551,10 @@ mod tests {
         ResourceRequirement::new(resource(id), quantity, pressure)
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn candidate(
         operation_id: u64,
         start: u128,

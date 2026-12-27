@@ -478,6 +478,10 @@ pub struct FiniteValue(f64);
 
 impl FiniteValue {
     /// Creates a finite value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: an objective value is not finite.
     pub fn new(value: f64) -> MultiObjectiveResult<Self> {
         if value.is_finite() {
             Ok(Self(value))
@@ -490,6 +494,10 @@ impl FiniteValue {
     }
 
     /// Creates a finite value while associating an objective name with errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: an objective value is not finite.
     pub fn named(name: &str, value: f64) -> MultiObjectiveResult<Self> {
         if value.is_finite() {
             Ok(Self(value))
@@ -564,6 +572,10 @@ impl ObjectiveDirection {
     /// Converts a raw value into minimization orientation.
     ///
     /// This is only appropriate for normalized values in [0, 1].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: scalarization produced a non-finite value.
     pub fn to_minimization(self, normalized: f64) -> MultiObjectiveResult<f64> {
         if !normalized.is_finite() {
             return Err(MultiObjectiveError::ScalarizationOverflow);
@@ -625,7 +637,7 @@ pub enum ObjectiveKey {
 impl ObjectiveKey {
     /// Returns a stable human-readable objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Feasible => "feasible",
             Self::Makespan => "makespan",
@@ -646,18 +658,18 @@ impl ObjectiveKey {
     /// specify the direction for custom metrics rather than relying on this
     /// convenience method.
     #[must_use]
-    pub fn conventional_direction(&self) -> ObjectiveDirection {
+    pub const fn conventional_direction(&self) -> ObjectiveDirection {
         match self {
-            Self::Feasible => ObjectiveDirection::Maximize,
-            Self::Makespan => ObjectiveDirection::Minimize,
-            Self::Depth => ObjectiveDirection::Minimize,
-            Self::IdleTime => ObjectiveDirection::Minimize,
-            Self::Fidelity => ObjectiveDirection::Maximize,
-            Self::Energy => ObjectiveDirection::Minimize,
-            Self::ResourceUtilization => ObjectiveDirection::Maximize,
-            Self::Communication => ObjectiveDirection::Minimize,
-            Self::Error => ObjectiveDirection::Minimize,
-            Self::Custom(_) => ObjectiveDirection::Minimize,
+            Self::Makespan
+            | Self::Depth
+            | Self::IdleTime
+            | Self::Energy
+            | Self::Communication
+            | Self::Error
+            | Self::Custom(_) => ObjectiveDirection::Minimize,
+            Self::Feasible | Self::Fidelity | Self::ResourceUtilization => {
+                ObjectiveDirection::Maximize
+            }
         }
     }
 }
@@ -752,6 +764,10 @@ pub struct ObjectiveSpec {
 
 impl ObjectiveSpec {
     /// Creates an objective specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: A weight is invalid; or when `validate` fails.
     pub fn new(
         key: ObjectiveKey,
         direction: ObjectiveDirection,
@@ -778,6 +794,14 @@ impl ObjectiveSpec {
     }
 
     /// Creates an objective using the conventional direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn conventional(
         key: ObjectiveKey,
         weight: f64,
@@ -793,13 +817,13 @@ impl ObjectiveSpec {
 
     /// Returns the objective key.
     #[must_use]
-    pub fn key(&self) -> &ObjectiveKey {
+    pub const fn key(&self) -> &ObjectiveKey {
         &self.key
     }
 
     /// Returns the objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         self.key.name()
     }
 
@@ -827,13 +851,17 @@ impl ObjectiveSpec {
 // =============================================================================
 
 /// One evaluated objective value.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ObjectiveValue {
     raw: FiniteValue,
 }
 
 impl ObjectiveValue {
     /// Creates a validated objective value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `named` fails.
     pub fn new(objective: &ObjectiveSpec, value: f64) -> MultiObjectiveResult<Self> {
         Ok(Self {
             raw: FiniteValue::named(objective.name(), value)?,
@@ -854,18 +882,23 @@ impl ObjectiveValue {
 /// Ordered objective values for one candidate schedule.
 ///
 /// The order MUST match the objective schema supplied to the optimizer.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectiveVector {
     values: Vec<ObjectiveValue>,
 }
 
 impl ObjectiveVector {
     /// Creates an objective vector.
-    pub fn new(values: Vec<ObjectiveValue>) -> Self {
+    #[must_use]
+    pub const fn new(values: Vec<ObjectiveValue>) -> Self {
         Self { values }
     }
 
     /// Creates a vector directly from raw values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: objective vector does not match the configured objective schema.
     pub fn from_raw(objectives: &[ObjectiveSpec], values: &[f64]) -> MultiObjectiveResult<Self> {
         if objectives.len() != values.len() {
             return Err(MultiObjectiveError::SchemaMismatch {
@@ -885,13 +918,13 @@ impl ObjectiveVector {
 
     /// Returns the number of objective values.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether this vector contains no values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
@@ -917,7 +950,7 @@ impl ObjectiveVector {
 /// `T` is deliberately unconstrained. The optimizer does not know whether the
 /// candidate is a schedule, an intermediate plan, a hardware mapping, or
 /// another immutable optimization artifact.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Candidate<T> {
     /// Caller-owned candidate payload.
     pub payload: T,
@@ -932,7 +965,7 @@ pub struct Candidate<T> {
 impl<T> Candidate<T> {
     /// Creates a candidate.
     #[must_use]
-    pub fn new(payload: T, id: Option<u128>, objectives: ObjectiveVector) -> Self {
+    pub const fn new(payload: T, id: Option<u128>, objectives: ObjectiveVector) -> Self {
         Self {
             payload,
             id,
@@ -946,7 +979,7 @@ impl<T> Candidate<T> {
 // =============================================================================
 
 /// Multi-objective optimization method.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum OptimizationMethod {
     /// Weighted scalarization.
     WeightedSum,
@@ -959,16 +992,11 @@ pub enum OptimizationMethod {
 
     /// First use Pareto dominance, then weighted scoring among nondominated
     /// candidates.
+    #[default]
     ParetoThenWeighted,
 
     /// First use weighted scoring, retaining ties for Pareto analysis.
     WeightedThenPareto,
-}
-
-impl Default for OptimizationMethod {
-    fn default() -> Self {
-        Self::ParetoThenWeighted
-    }
 }
 
 // =============================================================================
@@ -976,9 +1004,10 @@ impl Default for OptimizationMethod {
 // =============================================================================
 
 /// Deterministic tie-breaking policy.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum TiePolicy {
     /// Preserve the first candidate.
+    #[default]
     First,
 
     /// Preserve the last candidate.
@@ -989,12 +1018,6 @@ pub enum TiePolicy {
 
     /// Select the candidate with the largest explicit identifier.
     HighestId,
-}
-
-impl Default for TiePolicy {
-    fn default() -> Self {
-        Self::First
-    }
 }
 
 // =============================================================================
@@ -1014,6 +1037,10 @@ pub struct MultiObjectiveConfig {
 
 impl MultiObjectiveConfig {
     /// Creates a configuration from an explicit objective list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: no objective was configured; the same objective appears more than once; all supplied weights are zero.
     pub fn new(objectives: Vec<ObjectiveSpec>) -> MultiObjectiveResult<Self> {
         if objectives.is_empty() {
             return Err(MultiObjectiveError::EmptyObjectiveSet);
@@ -1048,14 +1075,14 @@ impl MultiObjectiveConfig {
 
     /// Sets the optimization method.
     #[must_use]
-    pub fn with_method(mut self, method: OptimizationMethod) -> Self {
+    pub const fn with_method(mut self, method: OptimizationMethod) -> Self {
         self.method = method;
         self
     }
 
     /// Sets deterministic tie handling.
     #[must_use]
-    pub fn with_tie_policy(mut self, policy: TiePolicy) -> Self {
+    pub const fn with_tie_policy(mut self, policy: TiePolicy) -> Self {
         self.tie_policy = policy;
         self
     }
@@ -1064,7 +1091,7 @@ impl MultiObjectiveConfig {
     ///
     /// Production scheduling should normally retain the default `true`.
     #[must_use]
-    pub fn reject_non_finite(mut self, reject: bool) -> Self {
+    pub const fn with_reject_non_finite(mut self, reject: bool) -> Self {
         self.reject_non_finite = reject;
         self
     }
@@ -1099,7 +1126,7 @@ impl MultiObjectiveConfig {
 // =============================================================================
 
 /// Normalized objective evaluation for one candidate.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectiveEvaluation {
     raw: ObjectiveVector,
     normalized: Vec<FiniteValue>,
@@ -1110,7 +1137,7 @@ pub struct ObjectiveEvaluation {
 impl ObjectiveEvaluation {
     /// Returns raw objective values.
     #[must_use]
-    pub fn raw(&self) -> &ObjectiveVector {
+    pub const fn raw(&self) -> &ObjectiveVector {
         &self.raw
     }
 
@@ -1158,7 +1185,7 @@ pub enum Dominance {
 // =============================================================================
 
 /// Result of optimizing a candidate population.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MultiObjectiveResultArtifact<T> {
     selected: Option<Candidate<T>>,
     selected_evaluation: Option<ObjectiveEvaluation>,
@@ -1170,13 +1197,13 @@ pub struct MultiObjectiveResultArtifact<T> {
 impl<T> MultiObjectiveResultArtifact<T> {
     /// Returns the selected candidate.
     #[must_use]
-    pub fn selected(&self) -> Option<&Candidate<T>> {
+    pub const fn selected(&self) -> Option<&Candidate<T>> {
         self.selected.as_ref()
     }
 
     /// Returns the selected evaluation.
     #[must_use]
-    pub fn selected_evaluation(&self) -> Option<&ObjectiveEvaluation> {
+    pub const fn selected_evaluation(&self) -> Option<&ObjectiveEvaluation> {
         self.selected_evaluation.as_ref()
     }
 
@@ -1215,17 +1242,21 @@ pub struct MultiObjectiveOptimizer {
 impl MultiObjectiveOptimizer {
     /// Creates an optimizer from validated configuration.
     #[must_use]
-    pub fn new(config: MultiObjectiveConfig) -> Self {
+    pub const fn new(config: MultiObjectiveConfig) -> Self {
         Self { config }
     }
 
     /// Returns the optimizer configuration.
     #[must_use]
-    pub fn config(&self) -> &MultiObjectiveConfig {
+    pub const fn config(&self) -> &MultiObjectiveConfig {
         &self.config
     }
 
     /// Evaluates one objective vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector` fails.
     pub fn evaluate(&self, vector: ObjectiveVector) -> MultiObjectiveResult<ObjectiveEvaluation> {
         self.validate_vector(&vector)?;
 
@@ -1235,6 +1266,14 @@ impl MultiObjectiveOptimizer {
 
     /// Evaluates a population and selects the best candidate according to the
     /// configured method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: no feasible candidate was supplied; or when `validate_vector`, `population_ranges`, `evaluate_with_ranges` or `select_weighted` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn optimize<T: Clone>(
         &self,
         candidates: &[Candidate<T>],
@@ -1263,11 +1302,7 @@ impl MultiObjectiveOptimizer {
 
             OptimizationMethod::Lexicographic => self.select_lexicographic(candidates)?,
 
-            OptimizationMethod::Pareto => {
-                self.select_from_frontier(candidates, &evaluations, &frontier_indices)?
-            }
-
-            OptimizationMethod::ParetoThenWeighted => {
+            OptimizationMethod::Pareto | OptimizationMethod::ParetoThenWeighted => {
                 self.select_from_frontier(candidates, &evaluations, &frontier_indices)?
             }
 
@@ -1314,6 +1349,10 @@ impl MultiObjectiveOptimizer {
     }
 
     /// Returns the Pareto frontier from an already evaluated candidate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector`, `population_ranges` or `evaluate_with_ranges` fails.
     pub fn pareto_frontier<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1339,6 +1378,10 @@ impl MultiObjectiveOptimizer {
     }
 
     /// Compares two already evaluated objective vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector` or `evaluate` fails.
     pub fn dominance(
         &self,
         left: &ObjectiveVector,
@@ -1386,6 +1429,14 @@ impl MultiObjectiveOptimizer {
     // Population normalization
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::branches_sharing_code,
+        reason = "the branches mirror each other for clarity"
+    )]
     fn population_ranges<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1463,6 +1514,10 @@ impl MultiObjectiveOptimizer {
         Ok(ranges)
     }
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn evaluate_with_ranges(
         &self,
         vector: ObjectiveVector,
@@ -1596,7 +1651,7 @@ impl MultiObjectiveOptimizer {
                 continue;
             }
 
-            numerator += weight * value.get();
+            numerator = weight.mul_add(value.get(), numerator);
             denominator += weight;
 
             if !numerator.is_finite() || !denominator.is_finite() {
@@ -1655,6 +1710,10 @@ impl MultiObjectiveOptimizer {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn pareto_frontier_indices<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1710,6 +1769,10 @@ impl MultiObjectiveOptimizer {
     // Selection
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn select_weighted<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1800,6 +1863,10 @@ impl MultiObjectiveOptimizer {
         self.select_from_indices(candidates, evaluations, frontier)
     }
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn select_from_indices<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1854,9 +1921,8 @@ impl MultiObjectiveOptimizer {
                     }
                 }
 
-                (Some(_), None) => current,
+                (_, None) => current,
                 (None, Some(_)) => challenger,
-                (None, None) => current,
             },
         }
     }
@@ -1871,6 +1937,10 @@ impl MultiObjectiveOptimizer {
 ///
 /// This adapter deliberately depends only on the stable scheduling configuration
 /// contract. It does not import planners, hardware, routing, or QEC.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] in these cases: A candidate cannot be evaluated.
 pub fn specification_for(
     objective: crate::quantum::scheduling::config::SchedulingObjective,
     weight: f64,
@@ -1929,6 +1999,10 @@ pub fn specification_for(
 ///
 /// Every weight remains caller-supplied. No implicit hardware-specific weight
 /// exists here.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] when `conventional` fails.
 pub fn standard_configuration(
     makespan_weight: f64,
     depth_weight: f64,
@@ -1965,6 +2039,10 @@ pub fn standard_configuration(
 
 /// Convenience function for Pareto comparison without constructing a full
 /// optimizer.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] when the input violates this function's preconditions.
 pub fn compare_pareto(
     objectives: &[ObjectiveSpec],
     left: &ObjectiveVector,
@@ -2246,7 +2324,7 @@ mod tests {
             Candidate::new(
                 "A",
                 None,
-                ObjectiveVector::from_raw(&[objective.clone()], &[100.0]).expect("A"),
+                ObjectiveVector::from_raw(std::slice::from_ref(&objective), &[100.0]).expect("A"),
             ),
             Candidate::new(
                 "B",

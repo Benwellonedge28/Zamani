@@ -381,8 +381,8 @@
 //! # Example
 //!
 //! ```rust
-//! use crate::quantum::ir::core::identity::ResourceId;
-//! use crate::quantum::scheduling::resources::pool::ResourcePool;
+//! use zamani_compiler::quantum::ir::core::identity::ResourceId;
+//! use zamani_compiler::quantum::scheduling::resources::pool::ResourcePool;
 //!
 //! let mut pool = ResourcePool::new();
 //!
@@ -494,29 +494,25 @@ impl fmt::Display for ResourcePoolError {
             Self::DuplicateResource { resource } => {
                 write!(
                     formatter,
-                    "resource {} already exists in the resource pool",
-                    resource
+                    "resource {resource} already exists in the resource pool"
                 )
             }
             Self::UnknownResource { resource } => {
                 write!(
                     formatter,
-                    "resource {} does not exist in the resource pool",
-                    resource
+                    "resource {resource} does not exist in the resource pool"
                 )
             }
             Self::DuplicateResourceInBatch { resource } => {
                 write!(
                     formatter,
-                    "resource {} occurs more than once in the resource batch",
-                    resource
+                    "resource {resource} occurs more than once in the resource batch"
                 )
             }
             Self::MissingResourceInBatch { resource } => {
                 write!(
                     formatter,
-                    "resource {} required by the batch does not exist",
-                    resource
+                    "resource {resource} required by the batch does not exist"
                 )
             }
         }
@@ -541,7 +537,7 @@ pub struct ResourcePoolSnapshot {
 impl ResourcePoolSnapshot {
     /// Creates an empty snapshot.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -551,7 +547,7 @@ impl ResourcePoolSnapshot {
     ///
     /// This constructor is private to the pool so that snapshot invariants are
     /// established through validated pool operations.
-    fn from_entries(entries: BTreeMap<ResourceId, ResourceCapacity>) -> Self {
+    const fn from_entries(entries: BTreeMap<ResourceId, ResourceCapacity>) -> Self {
         Self { entries }
     }
 
@@ -627,6 +623,10 @@ impl ResourcePoolBuilder {
     /// Adds one resource to the builder.
     ///
     /// Returns an error if the resource already exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an insertion attempted to add a resource that already exists.
     pub fn insert(
         &mut self,
         resource: ResourceId,
@@ -644,6 +644,10 @@ impl ResourcePoolBuilder {
     ///
     /// This method intentionally returns `Result<Self, ...>` rather than
     /// silently replacing a previous resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `insert` fails.
     pub fn with_resource(
         mut self,
         resource: ResourceId,
@@ -703,7 +707,7 @@ pub struct ResourcePool {
 impl ResourcePool {
     /// Creates an empty resource pool.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -716,6 +720,10 @@ impl ResourcePool {
     /// This is useful for hardware adapters because they can prepare their
     /// complete target description without exposing a partially built pool to
     /// the scheduler.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `insert` fails.
     pub fn try_from_entries<I>(entries: I) -> Result<Self, ResourcePoolError>
     where
         I: IntoIterator<Item = (ResourceId, ResourceCapacity)>,
@@ -773,6 +781,10 @@ impl ResourcePool {
     /// Inserts a new resource.
     ///
     /// Existing resources are never silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an insertion attempted to add a resource that already exists.
     pub fn insert(
         &mut self,
         resource: ResourceId,
@@ -789,6 +801,14 @@ impl ResourcePool {
     /// Updates an existing resource's capacity.
     ///
     /// This operation cannot create a new resource accidentally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an operation referred to a resource that is not in the pool.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn set_capacity(
         &mut self,
         resource: ResourceId,
@@ -804,6 +824,14 @@ impl ResourcePool {
     }
 
     /// Removes a resource and returns its previous entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an operation referred to a resource that is not in the pool.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn remove(&mut self, resource: ResourceId) -> Result<ResourcePoolEntry, ResourcePoolError> {
         match self.entries.remove(&resource) {
             Some(capacity) => Ok(ResourcePoolEntry::new(resource, capacity)),
@@ -970,6 +998,10 @@ impl ResourcePool {
     /// The replacement is atomic from the caller's perspective: the new map is
     /// constructed independently and only installed after all validation has
     /// succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `try_from_entries` fails.
     pub fn replace<I>(&mut self, entries: I) -> Result<(), ResourcePoolError>
     where
         I: IntoIterator<Item = (ResourceId, ResourceCapacity)>,
@@ -996,7 +1028,7 @@ impl ResourcePool {
     /// Callers must not rely on the underlying container type as a long-term
     /// serialization contract.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<ResourceId, ResourceCapacity> {
+    pub const fn as_map(&self) -> &BTreeMap<ResourceId, ResourceCapacity> {
         &self.entries
     }
 
@@ -1060,7 +1092,7 @@ pub struct ResourcePoolIter<'a> {
     inner: btree_map::Iter<'a, ResourceId, ResourceCapacity>,
 }
 
-impl<'a> Iterator for ResourcePoolIter<'a> {
+impl Iterator for ResourcePoolIter<'_> {
     type Item = ResourcePoolEntry;
 
     fn next(&mut self) -> Option<Self::Item> {

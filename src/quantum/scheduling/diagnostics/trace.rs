@@ -256,7 +256,7 @@
 //! # Example
 //!
 //! ```rust
-//! use crate::quantum::scheduling::diagnostics::trace::{
+//! use zamani_compiler::quantum::scheduling::diagnostics::trace::{
 //!     TraceCategory,
 //!     TraceConfig,
 //!     TraceEvent,
@@ -424,7 +424,7 @@ impl fmt::Display for TraceSequence {
 // =============================================================================
 
 /// Severity of a trace event.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TraceLevel {
     /// Extremely verbose internal event.
     Trace,
@@ -433,6 +433,7 @@ pub enum TraceLevel {
     Debug,
 
     /// Informational scheduler event.
+    #[default]
     Info,
 
     /// Event indicating a degraded or noteworthy condition.
@@ -440,12 +441,6 @@ pub enum TraceLevel {
 
     /// Event representing a scheduling error or failure.
     Error,
-}
-
-impl Default for TraceLevel {
-    fn default() -> Self {
-        Self::Info
-    }
 }
 
 impl fmt::Display for TraceLevel {
@@ -725,6 +720,10 @@ impl Default for TraceRetention {
 
 /// Immutable trace configuration.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TraceConfig {
     level: TraceLevel,
     retention: TraceRetention,
@@ -1157,7 +1156,7 @@ impl TraceEvent {
 
     /// Attaches a phase.
     #[must_use]
-    pub fn with_phase(mut self, phase: TracePhase) -> Self {
+    pub const fn with_phase(mut self, phase: TracePhase) -> Self {
         self.phase = Some(phase);
         self
     }
@@ -1266,7 +1265,7 @@ pub struct EmittedTraceEvent {
 
 impl EmittedTraceEvent {
     /// Creates an emitted event.
-    fn new(id: TraceEventId, sequence: TraceSequence, event: TraceEvent) -> Self {
+    const fn new(id: TraceEventId, sequence: TraceSequence, event: TraceEvent) -> Self {
         Self {
             id,
             sequence,
@@ -1334,11 +1333,19 @@ impl std::error::Error for TraceSinkError {}
 /// observability boundary.
 pub trait TraceSink {
     /// Accepts one emitted event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceSinkError`] when the input violates this function's preconditions.
     fn emit(&mut self, event: &EmittedTraceEvent) -> Result<(), TraceSinkError>;
 
     /// Flushes pending sink state.
     ///
     /// The default implementation has nothing to flush.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceSinkError`] when the input violates this function's preconditions.
     fn flush(&mut self) -> Result<(), TraceSinkError> {
         Ok(())
     }
@@ -1373,7 +1380,7 @@ pub struct InMemoryTraceSink {
 impl InMemoryTraceSink {
     /// Creates an empty sink.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { events: Vec::new() }
     }
 
@@ -1527,7 +1534,7 @@ pub struct TraceSnapshot {
 impl TraceSnapshot {
     /// Creates a snapshot from retained events.
     #[must_use]
-    fn new(events: Vec<EmittedTraceEvent>) -> Self {
+    const fn new(events: Vec<EmittedTraceEvent>) -> Self {
         Self { events }
     }
 
@@ -1539,13 +1546,13 @@ impl TraceSnapshot {
 
     /// Returns the number of retained events.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.events.len()
     }
 
     /// Returns whether no events were retained.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
@@ -1602,7 +1609,7 @@ impl TraceSession {
 
     /// Returns the session configuration.
     #[must_use]
-    pub fn config(&self) -> &TraceConfig {
+    pub const fn config(&self) -> &TraceConfig {
         &self.config
     }
 
@@ -1616,23 +1623,24 @@ impl TraceSession {
     ///
     /// The event is filtered according to configuration before it receives a
     /// sequence and identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] in these cases: an internal trace invariant was violated; event identity space was exhausted; sequence space was exhausted; or when `checked_next` or `retain` fails.
     pub fn emit(&mut self, mut event: TraceEvent) -> Result<Option<EmittedTraceEvent>, TraceError> {
-        self.statistics.emitted =
-            self.statistics
-                .emitted
-                .checked_add(1)
-                .ok_or(TraceError::InvariantViolation {
-                    message: String::from("trace emitted counter overflowed"),
-                })?;
+        self.statistics.emitted = self.statistics.emitted.checked_add(1).ok_or_else(|| {
+            TraceError::InvariantViolation {
+                message: String::from("trace emitted counter overflowed"),
+            }
+        })?;
 
         if !self.config.accepts_level(event.level) {
             self.statistics.filtered =
-                self.statistics
-                    .filtered
-                    .checked_add(1)
-                    .ok_or(TraceError::InvariantViolation {
+                self.statistics.filtered.checked_add(1).ok_or_else(|| {
+                    TraceError::InvariantViolation {
                         message: String::from("trace filtered counter overflowed"),
-                    })?;
+                    }
+                })?;
 
             return Ok(None);
         }
@@ -1650,28 +1658,28 @@ impl TraceSession {
 
         let emitted = EmittedTraceEvent::new(id, sequence, event);
 
-        self.statistics.accepted =
-            self.statistics
-                .accepted
-                .checked_add(1)
-                .ok_or(TraceError::InvariantViolation {
-                    message: String::from("trace accepted counter overflowed"),
-                })?;
+        self.statistics.accepted = self.statistics.accepted.checked_add(1).ok_or_else(|| {
+            TraceError::InvariantViolation {
+                message: String::from("trace accepted counter overflowed"),
+            }
+        })?;
 
         match emitted.event.level {
             TraceLevel::Warn => {
-                self.statistics.warnings = self.statistics.warnings.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace warning counter overflowed"),
-                    },
-                )?;
+                self.statistics.warnings =
+                    self.statistics.warnings.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace warning counter overflowed"),
+                        }
+                    })?;
             }
             TraceLevel::Error => {
-                self.statistics.errors = self.statistics.errors.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace error counter overflowed"),
-                    },
-                )?;
+                self.statistics.errors =
+                    self.statistics.errors.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace error counter overflowed"),
+                        }
+                    })?;
             }
             TraceLevel::Trace | TraceLevel::Debug | TraceLevel::Info => {}
         }
@@ -1685,6 +1693,10 @@ impl TraceSession {
     ///
     /// This path is suitable for very large schedules because the caller can
     /// stream events without storing the entire trace in memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `emit` fails.
     pub fn emit_to<S>(&mut self, event: TraceEvent, sink: &mut S) -> Result<bool, TraceError>
     where
         S: TraceSink,
@@ -1702,26 +1714,27 @@ impl TraceSession {
     /// session.
     ///
     /// This method is the preferred API for truly streaming workloads.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] in these cases: an internal trace invariant was violated; event identity space was exhausted; sequence space was exhausted; or when `checked_next` or `emit` fails.
     pub fn stream_to<S>(&mut self, mut event: TraceEvent, sink: &mut S) -> Result<bool, TraceError>
     where
         S: TraceSink,
     {
-        self.statistics.emitted =
-            self.statistics
-                .emitted
-                .checked_add(1)
-                .ok_or(TraceError::InvariantViolation {
-                    message: String::from("trace emitted counter overflowed"),
-                })?;
+        self.statistics.emitted = self.statistics.emitted.checked_add(1).ok_or_else(|| {
+            TraceError::InvariantViolation {
+                message: String::from("trace emitted counter overflowed"),
+            }
+        })?;
 
         if !self.config.accepts_level(event.level) {
             self.statistics.filtered =
-                self.statistics
-                    .filtered
-                    .checked_add(1)
-                    .ok_or(TraceError::InvariantViolation {
+                self.statistics.filtered.checked_add(1).ok_or_else(|| {
+                    TraceError::InvariantViolation {
                         message: String::from("trace filtered counter overflowed"),
-                    })?;
+                    }
+                })?;
 
             return Ok(false);
         }
@@ -1739,28 +1752,28 @@ impl TraceSession {
 
         let emitted = EmittedTraceEvent::new(id, sequence, event);
 
-        self.statistics.accepted =
-            self.statistics
-                .accepted
-                .checked_add(1)
-                .ok_or(TraceError::InvariantViolation {
-                    message: String::from("trace accepted counter overflowed"),
-                })?;
+        self.statistics.accepted = self.statistics.accepted.checked_add(1).ok_or_else(|| {
+            TraceError::InvariantViolation {
+                message: String::from("trace accepted counter overflowed"),
+            }
+        })?;
 
         match emitted.event.level {
             TraceLevel::Warn => {
-                self.statistics.warnings = self.statistics.warnings.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace warning counter overflowed"),
-                    },
-                )?;
+                self.statistics.warnings =
+                    self.statistics.warnings.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace warning counter overflowed"),
+                        }
+                    })?;
             }
             TraceLevel::Error => {
-                self.statistics.errors = self.statistics.errors.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace error counter overflowed"),
-                    },
-                )?;
+                self.statistics.errors =
+                    self.statistics.errors.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace error counter overflowed"),
+                        }
+                    })?;
             }
             TraceLevel::Trace | TraceLevel::Debug | TraceLevel::Info => {}
         }
@@ -1810,34 +1823,41 @@ impl TraceSession {
         }
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn retain(&mut self, event: EmittedTraceEvent) -> Result<(), TraceError> {
         match self.config.retention {
             TraceRetention::Unlimited => {
                 self.events.push(event);
-                self.statistics.retained = self.statistics.retained.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace retained counter overflowed"),
-                    },
-                )?;
+                self.statistics.retained =
+                    self.statistics.retained.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace retained counter overflowed"),
+                        }
+                    })?;
             }
 
             TraceRetention::Bounded(capacity) => {
                 if self.events.len() >= capacity.get() as usize {
-                    self.statistics.dropped = self.statistics.dropped.checked_add(1).ok_or(
-                        TraceError::InvariantViolation {
-                            message: String::from("trace dropped counter overflowed"),
-                        },
-                    )?;
+                    self.statistics.dropped =
+                        self.statistics.dropped.checked_add(1).ok_or_else(|| {
+                            TraceError::InvariantViolation {
+                                message: String::from("trace dropped counter overflowed"),
+                            }
+                        })?;
 
                     return Ok(());
                 }
 
                 self.events.push(event);
-                self.statistics.retained = self.statistics.retained.checked_add(1).ok_or(
-                    TraceError::InvariantViolation {
-                        message: String::from("trace retained counter overflowed"),
-                    },
-                )?;
+                self.statistics.retained =
+                    self.statistics.retained.checked_add(1).ok_or_else(|| {
+                        TraceError::InvariantViolation {
+                            message: String::from("trace retained counter overflowed"),
+                        }
+                    })?;
             }
 
             TraceRetention::Streaming => {
@@ -1880,6 +1900,10 @@ impl<'a> TracePhaseGuard<'a> {
     }
 
     /// Completes the phase and emits its elapsed host time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the built value is invalid.
     pub fn finish(
         self,
         name: impl Into<String>,

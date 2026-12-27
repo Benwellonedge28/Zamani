@@ -408,6 +408,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::BTreeMap;
@@ -431,7 +435,7 @@ use super::super::types::{TimeInterval, TimePoint};
 /// introduce additional states without requiring the current API to encode
 /// every possible hardware condition.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum AvailabilityState {
     /// Resource is known to be operationally available.
     Available,
@@ -445,6 +449,7 @@ pub enum AvailabilityState {
     Unavailable,
 
     /// Resource availability cannot currently be established.
+    #[default]
     Unknown,
 }
 
@@ -496,12 +501,6 @@ impl AvailabilityState {
     }
 }
 
-impl Default for AvailabilityState {
-    fn default() -> Self {
-        Self::Unknown
-    }
-}
-
 impl fmt::Display for AvailabilityState {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -537,7 +536,7 @@ impl AvailabilityWindow {
     ///
     /// The interval itself is already validated by `TimeInterval`.
     #[must_use]
-    pub fn new(interval: TimeInterval, state: AvailabilityState) -> Self {
+    pub const fn new(interval: TimeInterval, state: AvailabilityState) -> Self {
         Self {
             interval,
             state,
@@ -594,13 +593,13 @@ impl AvailabilityWindow {
 
     /// Returns whether this window overlaps another interval.
     #[must_use]
-    pub fn overlaps(&self, interval: TimeInterval) -> bool {
+    pub const fn overlaps(&self, interval: TimeInterval) -> bool {
         self.interval.overlaps(interval)
     }
 
     /// Returns whether the interval contains a point.
     #[must_use]
-    pub fn contains(&self, point: TimePoint) -> bool {
+    pub const fn contains(&self, point: TimePoint) -> bool {
         self.interval.contains(point)
     }
 }
@@ -634,7 +633,7 @@ pub struct ResourceAvailability {
 impl ResourceAvailability {
     /// Creates an availability model with the supplied baseline state.
     #[must_use]
-    pub fn new(resource: ResourceId, baseline: AvailabilityState) -> Self {
+    pub const fn new(resource: ResourceId, baseline: AvailabilityState) -> Self {
         Self {
             resource,
             baseline,
@@ -645,13 +644,13 @@ impl ResourceAvailability {
     /// Creates an availability model that is available unless an explicit
     /// window says otherwise.
     #[must_use]
-    pub fn available(resource: ResourceId) -> Self {
+    pub const fn available(resource: ResourceId) -> Self {
         Self::new(resource, AvailabilityState::Available)
     }
 
     /// Creates an availability model whose default state is unknown.
     #[must_use]
-    pub fn unknown(resource: ResourceId) -> Self {
+    pub const fn unknown(resource: ResourceId) -> Self {
         Self::new(resource, AvailabilityState::Unknown)
     }
 
@@ -670,7 +669,7 @@ impl ResourceAvailability {
     /// Changes the baseline state.
     ///
     /// Existing explicit windows are unaffected.
-    pub fn set_baseline(&mut self, baseline: AvailabilityState) {
+    pub const fn set_baseline(&mut self, baseline: AvailabilityState) {
         self.baseline = baseline;
     }
 
@@ -708,6 +707,10 @@ impl ResourceAvailability {
     ///
     /// Zero-duration windows are accepted as values but have no effect on
     /// point/interval availability because scheduling intervals are half-open.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_window(&mut self, window: AvailabilityWindow) -> SchedulingResult<()> {
         let interval = window.interval();
 
@@ -750,17 +753,16 @@ impl ResourceAvailability {
     ///
     /// This operation is useful when replacing a target availability snapshot
     /// for a bounded region.
+    #[allow(
+        clippy::needless_collect,
+        reason = "the starts are collected first because removing windows needs the map borrowed mutably"
+    )]
     pub fn remove_overlapping(&mut self, interval: TimeInterval) -> Vec<AvailabilityWindow> {
         let starts: Vec<TimePoint> = self
             .windows
             .iter()
-            .filter_map(|(start, window)| {
-                if window.overlaps(interval) {
-                    Some(*start)
-                } else {
-                    None
-                }
-            })
+            .filter(|(_, window)| window.overlaps(interval))
+            .map(|(start, _)| *start)
             .collect();
 
         starts
@@ -929,18 +931,17 @@ impl ResourceAvailability {
         }
 
         for (_, window) in self.windows.range(interval.start()..interval.end()) {
-            if window.start().value() >= interval.end().value() {
+            if window.start() >= interval.end() {
                 break;
             }
 
-            if window.start().value() >= interval.start().value() {
+            if window.start() >= interval.start() {
                 points.push(window.start());
             }
 
-            if window.end().value() > interval.start().value()
-                && window.end().value() < interval.end().value()
-            {
-                points.push(window.end());
+            let end = window.end();
+            if interval.start() < end && end < interval.end() {
+                points.push(end);
             }
         }
 
@@ -979,6 +980,10 @@ impl ResourceAvailability {
     /// This is intentionally separate from construction so callers can use it
     /// as a verification boundary after receiving data from an external
     /// adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> SchedulingResult<()> {
         let mut previous: Option<&AvailabilityWindow> = None;
 
@@ -1048,7 +1053,7 @@ pub struct AvailabilityRegistry {
 impl AvailabilityRegistry {
     /// Creates an empty availability registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             resources: BTreeMap::new(),
         }
@@ -1072,6 +1077,10 @@ impl AvailabilityRegistry {
     ///
     /// Replacing a resource model is atomic from the caller's perspective:
     /// either the new model is accepted, or the registry remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate` fails.
     pub fn insert(
         &mut self,
         availability: ResourceAvailability,
@@ -1172,6 +1181,10 @@ impl AvailabilityRegistry {
     }
 
     /// Validates every availability model in the registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate` fails.
     pub fn validate(&self) -> SchedulingResult<()> {
         for availability in self.resources.values() {
             availability.validate()?;

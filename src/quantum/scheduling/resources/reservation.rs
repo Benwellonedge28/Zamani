@@ -627,7 +627,7 @@ impl Reservation {
         quantity: u128,
     ) -> SchedulingResult<Self> {
         let interval =
-            TimeInterval::new(start, end).map_err(|_| SchedulingError::InvalidInput {
+            TimeInterval::new(start, end).ok_or_else(|| SchedulingError::InvalidInput {
                 reason: format!("reservation `{id}` has an invalid interval [{start}, {end})"),
             })?;
 
@@ -798,7 +798,7 @@ impl Reservation {
 
     /// Returns whether the reservation has zero duration.
     #[must_use]
-    pub const fn is_zero_duration(self) -> bool {
+    pub fn is_zero_duration(self) -> bool {
         self.start() == self.end()
     }
 
@@ -839,13 +839,13 @@ impl Reservation {
 
     /// Returns whether the two reservations have the same resource identity.
     #[must_use]
-    pub const fn same_resource(self, other: Self) -> bool {
+    pub fn same_resource(self, other: Self) -> bool {
         self.resource_id() == other.resource_id()
     }
 
     /// Returns whether the two reservations belong to the same operation.
     #[must_use]
-    pub const fn same_operation(self, other: Self) -> bool {
+    pub fn same_operation(self, other: Self) -> bool {
         self.operation_id() == other.operation_id()
     }
 
@@ -893,13 +893,13 @@ impl Reservation {
 
     /// Returns whether the reservation is a positive-duration occupancy.
     #[must_use]
-    pub const fn occupies_time(self) -> bool {
+    pub fn occupies_time(self) -> bool {
         self.start() < self.end()
     }
 
     /// Returns whether the reservation represents positive resource usage.
     #[must_use]
-    pub const fn occupies_resource(self) -> bool {
+    pub fn occupies_resource(self) -> bool {
         self.occupies_time() && self.quantity > 0
     }
 

@@ -744,7 +744,7 @@ impl AlapTimeBounds {
     ///
     /// At least one upper bound must be supplied before calculation.
     #[must_use]
-    pub fn new(operation: OperationId, duration: Duration) -> Self {
+    pub const fn new(operation: OperationId, duration: Duration) -> Self {
         Self {
             operation,
             duration,
@@ -789,7 +789,7 @@ impl AlapTimeBounds {
 
     /// Returns whether at least one upper bound is available.
     #[must_use]
-    pub fn has_upper_bound(&self) -> bool {
+    pub const fn has_upper_bound(&self) -> bool {
         !self.upper_bounds.is_empty()
     }
 }
@@ -853,7 +853,7 @@ impl AlapPlacement {
     /// Returns `None` if the finish precedes the start, which should never
     /// occur for a valid placement.
     #[must_use]
-    pub fn duration(&self) -> Option<Duration> {
+    pub const fn duration(&self) -> Option<Duration> {
         self.latest_start.checked_duration_until(self.latest_finish)
     }
 }
@@ -888,6 +888,10 @@ impl AlapPolicy {
     /// ```
     ///
     /// The resulting start must satisfy every supplied lower bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlapError`] in these cases: the supplied operation identifier is not valid for the requested calculation; the supplied upper bounds do not describe a feasible temporal window; subtracting the operation duration from the latest finish would underflow the abstract schedule coordinate.
     pub fn calculate(&self, bounds: &AlapTimeBounds) -> Result<AlapPlacement, AlapError> {
         if bounds.operation().value() == 0 {
             return Err(AlapError::InvalidOperation {
@@ -907,32 +911,26 @@ impl AlapPolicy {
             .min_by(|left, right| left.time().cmp(&right.time()))
             .cloned();
 
-        let limiting_bound = match limiting_bound {
-            Some(bound) => bound,
-            None => {
-                // There is no meaningful latest placement without an upper
-                // temporal boundary. The planner must supply at least one
-                // boundary such as a schedule horizon, deadline, successor
-                // bound, or equivalent constraint.
-                return Err(AlapError::InfeasibleWindow {
-                    operation: bounds.operation(),
-                    earliest_start: TimePoint::ZERO,
-                    latest_start: TimePoint::ZERO,
-                });
-            }
+        let Some(limiting_bound) = limiting_bound else {
+            // There is no meaningful latest placement without an upper
+            // temporal boundary. The planner must supply at least one
+            // boundary such as a schedule horizon, deadline, successor
+            // bound, or equivalent constraint.
+            return Err(AlapError::InfeasibleWindow {
+                operation: bounds.operation(),
+                earliest_start: TimePoint::ZERO,
+                latest_start: TimePoint::ZERO,
+            });
         };
 
         let latest_finish = limiting_bound.time();
 
-        let latest_start = match latest_finish.checked_sub(duration) {
-            Some(time) => time,
-            None => {
-                return Err(AlapError::TimeUnderflow {
-                    operation: bounds.operation(),
-                    latest_finish,
-                    duration,
-                });
-            }
+        let Some(latest_start) = latest_finish.checked_sub(duration) else {
+            return Err(AlapError::TimeUnderflow {
+                operation: bounds.operation(),
+                latest_finish,
+                duration,
+            });
         };
 
         for lower_bound in bounds.lower_bounds() {
@@ -957,6 +955,10 @@ impl AlapPolicy {
     ///
     /// This convenience method uses the same validation and arithmetic as
     /// `calculate`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlapError`] when the input violates this function's preconditions.
     pub fn latest_start(&self, bounds: &AlapTimeBounds) -> Result<TimePoint, AlapError> {
         self.calculate(bounds)
             .map(|placement| placement.latest_start())
@@ -966,6 +968,10 @@ impl AlapPolicy {
     ///
     /// This is useful when a planner needs the limiting temporal boundary
     /// before performing resource reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlapError`] when the built value is invalid.
     pub fn latest_finish(&self, bounds: &AlapTimeBounds) -> Result<TimePoint, AlapError> {
         self.calculate(bounds)
             .map(|placement| placement.latest_finish())
@@ -995,7 +1001,11 @@ pub fn minimum_upper_bound(bounds: &[AlapUpperBound]) -> Option<AlapUpperBound> 
 ///
 /// This helper deliberately uses the canonical scheduler `TimePoint` and
 /// `Duration` checked arithmetic.
-pub fn latest_start_from_finish(
+///
+/// # Errors
+///
+/// Returns an [`AlapError`] in these cases: subtracting the operation duration from the latest finish would underflow the abstract schedule coordinate.
+pub const fn latest_start_from_finish(
     operation: OperationId,
     latest_finish: TimePoint,
     duration: Duration,
@@ -1062,9 +1072,10 @@ mod tests {
             TimePoint::new(100),
         ));
 
+        // The latest start is 80, so a release at 81 leaves no legal start.
         bounds.push_lower_bound(AlapLowerBound::new(
             AlapLowerBoundReason::Release,
-            TimePoint::new(80),
+            TimePoint::new(81),
         ));
 
         let result = AlapPolicy::new().calculate(&bounds);
@@ -1073,7 +1084,7 @@ mod tests {
             result,
             Err(AlapError::InfeasibleWindow {
                 operation: operation(2),
-                earliest_start: TimePoint::new(80),
+                earliest_start: TimePoint::new(81),
                 latest_start: TimePoint::new(80),
             })
         );

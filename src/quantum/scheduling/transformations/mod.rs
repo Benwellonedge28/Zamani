@@ -927,7 +927,6 @@
 /// the target/context.
 ///
 /// It must preserve operation identity and dependency semantics.
-#[cfg(feature = "full")]
 pub mod delays;
 
 /// Target-aware temporal alignment transformations.
@@ -952,5 +951,4 @@ pub mod padding;
 ///
 /// It must only emit sequences explicitly permitted by the supplied target
 /// capabilities and transformation policy.
-#[cfg(feature = "full")]
 pub mod dynamical_decoupling;

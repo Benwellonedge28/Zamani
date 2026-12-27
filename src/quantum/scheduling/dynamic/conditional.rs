@@ -88,27 +88,33 @@
 //!
 //! 1. Unconditional:
 //!
-//!        operation
+//!    ```text
+//!    operation
+//!    ```
 //!
 //! 2. Compile-time conditional:
 //!
-//!        known condition
-//!             |
-//!             v
-//!        operation
+//!    ```text
+//!    known condition
+//!         |
+//!         v
+//!    operation
+//!    ```
 //!
 //! 3. Runtime conditional:
 //!
-//!        measurement/classical producer
-//!                    |
-//!                    v
-//!             classical value
-//!                    |
-//!                    v
-//!                condition
-//!                    |
-//!                    v
-//!            conditional operation
+//!    ```text
+//!    measurement/classical producer
+//!                |
+//!                v
+//!         classical value
+//!                |
+//!                v
+//!            condition
+//!                |
+//!                v
+//!        conditional operation
+//!    ```
 //!
 //! Runtime conditions are not evaluated here. The runtime/control subsystem
 //! supplies the resulting readiness state.
@@ -549,7 +555,7 @@ impl DependencyReadiness {
     /// The caller must supply the source-completion time. This method adds the
     /// target-provided readiness latency using checked arithmetic.
     #[must_use]
-    pub fn earliest_consumable_at(self, source_completion: TimePoint) -> Option<TimePoint> {
+    pub const fn earliest_consumable_at(self, source_completion: TimePoint) -> Option<TimePoint> {
         source_completion.checked_add(self.requirement.latency())
     }
 }
@@ -617,7 +623,7 @@ pub struct ConditionalOperation {
 impl ConditionalOperation {
     /// Creates an unconditional operation descriptor.
     #[must_use]
-    pub fn unconditional(operation: OperationId) -> Self {
+    pub const fn unconditional(operation: OperationId) -> Self {
         Self {
             operation,
             condition: None,
@@ -631,7 +637,7 @@ impl ConditionalOperation {
 
     /// Creates a compile-time conditional operation.
     #[must_use]
-    pub fn compile_time(operation: OperationId, condition: Condition) -> Self {
+    pub const fn compile_time(operation: OperationId, condition: Condition) -> Self {
         Self {
             operation,
             condition: Some(condition),
@@ -645,7 +651,7 @@ impl ConditionalOperation {
 
     /// Creates a runtime conditional operation.
     #[must_use]
-    pub fn runtime(operation: OperationId, condition: Condition) -> Self {
+    pub const fn runtime(operation: OperationId, condition: Condition) -> Self {
         Self {
             operation,
             condition: Some(condition),
@@ -659,7 +665,7 @@ impl ConditionalOperation {
 
     /// Creates an operation known to be unreachable.
     #[must_use]
-    pub fn never(operation: OperationId, condition: Option<Condition>) -> Self {
+    pub const fn never(operation: OperationId, condition: Option<Condition>) -> Self {
         Self {
             operation,
             condition,
@@ -830,6 +836,7 @@ impl ConditionalEligibilityEvaluator {
     ///
     /// `now` is the earliest scheduler-visible point at which a newly ready
     /// operation could start.
+    #[must_use]
     pub fn evaluate(
         &self,
         operation: &ConditionalOperation,
@@ -922,7 +929,7 @@ pub struct BranchState {
 impl BranchState {
     /// Creates an unresolved branch.
     #[must_use]
-    pub fn new(branch: BranchId) -> Self {
+    pub const fn new(branch: BranchId) -> Self {
         Self {
             branch,
             entered_at: None,
@@ -980,7 +987,7 @@ impl BranchState {
 
     /// Returns all observed values in deterministic order.
     #[must_use]
-    pub fn values(&self) -> &BTreeMap<ClassicalValueId, bool> {
+    pub const fn values(&self) -> &BTreeMap<ClassicalValueId, bool> {
         &self.values
     }
 }
@@ -1135,6 +1142,10 @@ impl ConditionalValidator {
     }
 
     /// Validates one conditional operation descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: A runtime conditional operation has no canonical condition; A runtime operation has no runtime dependency and therefore cannot obtain runtime condition information from the scheduling layer; or when `validate_dependencies` fails.
     pub fn validate(
         &self,
         operation: &ConditionalOperation,
@@ -1178,8 +1189,12 @@ impl ConditionalValidator {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dependencies(
-        &self,
+        self,
         operation: &ConditionalOperation,
     ) -> Result<(), ConditionalValidationError> {
         for requirement in operation.requirements() {
@@ -1193,6 +1208,10 @@ impl ConditionalValidator {
     }
 
     /// Validates an eligibility evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: readiness records do not correspond one-to-one with requirements.
     pub fn validate_readiness(
         &self,
         operation: &ConditionalOperation,

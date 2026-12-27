@@ -601,7 +601,7 @@ impl RoundDependency {
 /// These are requirements, not a schedule.
 ///
 /// Actual placement is owned by the generic scheduling planner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RoundTiming {
     /// Earliest permitted start.
     release_time: Option<TimePoint>,

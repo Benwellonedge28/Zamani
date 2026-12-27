@@ -830,14 +830,12 @@
 /// detection, interval well-formedness, and structural invariants.
 ///
 /// It does not verify quantum semantic equivalence.
-#[cfg(feature = "full")]
 pub mod structural;
 
 /// Verifies dependency and precedence constraints.
 ///
 /// This module owns static DAG ordering and explicitly represented dynamic
 /// dependency contracts.
-#[cfg(feature = "full")]
 pub mod dependency;
 
 /// Verifies resource allocation and resource-capacity constraints.
@@ -851,7 +849,6 @@ pub mod resource;
 ///
 /// This includes durations, intervals, release times, deadlines, alignment,
 /// resolution, and target-supplied timing rules.
-#[cfg(feature = "full")]
 pub mod timing;
 
 /// Verifies semantic preservation between canonical quantum computation and
@@ -884,10 +881,8 @@ pub use dependency::DependencyViolation;
 #[cfg(feature = "full")]
 pub use semantic::{SemanticVerification, SemanticVerificationError, SemanticViolation};
 
-#[cfg(feature = "full")]
 pub use structural::{StructuralVerificationError, StructuralViolation};
 
-#[cfg(feature = "full")]
 pub use timing::TimingVerificationError;
 
 #[cfg(feature = "full")]

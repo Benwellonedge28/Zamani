@@ -448,6 +448,20 @@ impl TimePoint {
         attoseconds: u128::MAX,
     };
 
+    /// Creates a time point this many attoseconds after the origin; the same
+    /// as [`TimePoint::from_attoseconds`].
+    #[must_use]
+    pub const fn new(attoseconds: u128) -> Self {
+        Self::from_attoseconds(attoseconds)
+    }
+
+    /// Creates a time point this many nanoseconds after the origin.
+    #[must_use]
+    pub const fn from_nanos(nanoseconds: u64) -> Self {
+        // u64 nanoseconds times 10^9 always fits in u128 attoseconds.
+        Self::from_attoseconds(nanoseconds as u128 * 1_000_000_000)
+    }
+
     /// Creates a time point from an exact canonical attosecond coordinate.
     ///
     /// Every `u128` represents a valid non-negative semantic coordinate, so
@@ -613,6 +627,13 @@ impl TimePoint {
         }
 
         Duration::from_attoseconds(self.attoseconds % divisor)
+    }
+
+    /// Returns the duration from this point to a later one, or `None` when
+    /// `later` is earlier than this point.
+    #[must_use]
+    pub fn checked_duration_until(self, later: Self) -> Option<Duration> {
+        later.duration_since(self).ok()
     }
 
     /// Returns the exact semantic distance from `earlier` to `self`.

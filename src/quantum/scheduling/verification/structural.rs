@@ -161,7 +161,7 @@ pub struct StructuralVerificationReport {
 impl StructuralVerificationReport {
     /// Creates an empty successful report.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries_checked: 0,
             unique_operations: 0,
@@ -174,13 +174,13 @@ impl StructuralVerificationReport {
 
     /// Returns whether structural verification succeeded.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.violations.is_empty()
     }
 
     /// Returns whether at least one violation was found.
     #[must_use]
-    pub fn has_violations(&self) -> bool {
+    pub const fn has_violations(&self) -> bool {
         !self.violations.is_empty()
     }
 
@@ -319,6 +319,10 @@ pub enum StructuralViolation {
 }
 
 impl fmt::Display for StructuralViolation {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingOperationIdentity { entry_index } => {
@@ -611,6 +615,10 @@ impl StructuralVerifier {
     /// 8. required source-operation coverage validation.
     ///
     /// The method never mutates the schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralVerificationError`] when verification fails.
     pub fn verify<V>(&self, view: &V) -> StructuralResult<StructuralVerificationReport>
     where
         V: StructuralScheduleView + ?Sized,
@@ -634,7 +642,9 @@ impl StructuralVerifier {
                 continue;
             };
 
-            if !seen_operations.insert(operation) {
+            if seen_operations.insert(operation) {
+                report.unique_operations = report.unique_operations.saturating_add(1);
+            } else {
                 report.duplicate_operations = report.duplicate_operations.saturating_add(1);
 
                 // Find the first occurrence deterministically by scanning the
@@ -651,8 +661,6 @@ impl StructuralVerifier {
                     first_entry,
                     duplicate_entry: entry_index,
                 });
-            } else {
-                report.unique_operations = report.unique_operations.saturating_add(1);
             }
 
             if !view.source_contains_operation(operation) {
@@ -692,6 +700,10 @@ impl StructuralVerifier {
     ///    ├── Ok(report)  -> continue
     ///    └── Err(report) -> reject schedule
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructuralVerificationReport`] when verification fails.
     pub fn verify_or_reject<V>(
         &self,
         view: &V,
@@ -829,6 +841,10 @@ impl StructuralVerifier {
     }
 
     /// Finds the first occurrence of a qubit before the supplied operand.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn find_first_qubit_occurrence(
         operands: &[QubitId],
         qubit: QubitId,
@@ -927,6 +943,10 @@ impl StructuralVerifier {
 ///
 /// This free function is the preferred API for call sites that do not need to
 /// retain a verifier instance.
+///
+/// # Errors
+///
+/// Returns a [`StructuralVerificationError`] when verification fails.
 pub fn verify<V>(view: &V) -> StructuralResult<StructuralVerificationReport>
 where
     V: StructuralScheduleView + ?Sized,
@@ -938,6 +958,10 @@ where
 ///
 /// Unlike `verify`, this API distinguishes verification-process errors from
 /// schedule violations using `StructuralResult`.
+///
+/// # Errors
+///
+/// Returns a [`StructuralVerificationError`] in these cases: the schedule view could not provide its structural source information; or when `verify` fails.
 pub fn verify_strict<V>(view: &V) -> StructuralResult<StructuralVerificationReport>
 where
     V: StructuralScheduleView + ?Sized,
@@ -967,6 +991,10 @@ mod tests {
     use super::*;
 
     #[derive(Debug)]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     struct TestSchedule {
         operations: Vec<Option<OperationId>>,
         source: Vec<OperationId>,
@@ -975,6 +1003,10 @@ mod tests {
     }
 
     impl TestSchedule {
+        #[allow(
+            dead_code,
+            reason = "unused in the default build; kept with its module for code still behind the full switch"
+        )]
         fn new(
             operations: Vec<Option<OperationId>>,
             source: Vec<OperationId>,

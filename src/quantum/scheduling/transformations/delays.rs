@@ -888,7 +888,11 @@ impl DelayMaterializationConfig {
     }
 
     /// Validates the configuration independently.
-    pub fn validate(self) -> DelayMaterializationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> DelayMaterializationResult<()> {
         // The current configuration has no mutually exclusive fields.
         //
         // This explicit method exists so future configuration expansion can
@@ -919,6 +923,10 @@ pub struct DelayRequest {
 
 impl DelayRequest {
     /// Creates and validates a delay request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] in these cases: an emitted delay interval was invalid.
     pub fn new(
         resource: ScheduleResource,
         interval: TimeInterval,
@@ -980,7 +988,7 @@ impl DelayRequest {
 
     /// Returns the exact delay duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 
@@ -1021,6 +1029,10 @@ impl DelayRequest {
     }
 
     /// Verifies the internal delay invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] in these cases: internal validation detected a materialization invariant violation.
     pub fn verify(&self) -> DelayMaterializationResult<()> {
         if self.interval.is_empty() {
             return Err(DelayMaterializationError::VerificationFailed {
@@ -1064,6 +1076,10 @@ impl DelayMaterializationPlan {
     /// Creates a plan from already validated requests.
     ///
     /// Requests are sorted into deterministic canonical order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when `verify` fails.
     pub fn new(mut requests: Vec<DelayRequest>) -> DelayMaterializationResult<Self> {
         requests.sort_by(|left, right| {
             left.start()
@@ -1089,13 +1105,13 @@ impl DelayMaterializationPlan {
 
     /// Returns the number of delay requests.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requests.len()
     }
 
     /// Returns whether the plan contains no delays.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requests.is_empty()
     }
 
@@ -1114,6 +1130,10 @@ impl DelayMaterializationPlan {
     ///
     /// This is a diagnostic aggregate only. If several resources are idle at
     /// the same time, their durations are intentionally counted independently.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when the input violates this function's preconditions.
     pub fn total_resource_idle_time(&self) -> DelayMaterializationResult<Duration> {
         let mut total = Duration::ZERO;
 
@@ -1127,6 +1147,10 @@ impl DelayMaterializationPlan {
     }
 
     /// Verifies every request and pairwise resource-local non-overlap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] in these cases: internal validation detected a materialization invariant violation; or when `verify` fails.
     pub fn verify(&self) -> DelayMaterializationResult<()> {
         for request in &self.requests {
             request.verify()?;
@@ -1182,6 +1206,10 @@ pub struct DelayMaterializer {
 
 impl DelayMaterializer {
     /// Creates a materializer from explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when `validate` fails.
     pub fn new(configuration: DelayMaterializationConfig) -> DelayMaterializationResult<Self> {
         configuration.validate()?;
 
@@ -1199,6 +1227,10 @@ impl DelayMaterializer {
     /// This is the normal production path.
     ///
     /// No arbitrary global start or end is invented.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when the input violates this function's preconditions.
     pub fn materialize<I>(
         &self,
         operations: I,
@@ -1216,6 +1248,10 @@ impl DelayMaterializer {
     /// `window_end` is required when trailing delays are enabled.
     ///
     /// The window is not inferred from zero or from a hardware-specific clock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DelayMaterializationError`] when `validate_window` or `materialize_resource_gaps` fails.
     pub fn materialize_with_window<I>(
         &self,
         operations: I,
@@ -1260,7 +1296,7 @@ impl DelayMaterializer {
     }
 
     fn validate_window(
-        &self,
+        self,
         window_start: Option<TimePoint>,
         window_end: Option<TimePoint>,
     ) -> DelayMaterializationResult<()> {
@@ -1289,7 +1325,11 @@ impl DelayMaterializer {
         Ok(())
     }
 
-    fn collect_selected_operations<I>(&self, operations: I) -> Vec<ScheduledOperation>
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn collect_selected_operations<I>(self, operations: I) -> Vec<ScheduledOperation>
     where
         I: IntoIterator<Item = ScheduledOperation>,
     {
@@ -1306,7 +1346,7 @@ impl DelayMaterializer {
     }
 
     fn materialize_resource_gaps(
-        &self,
+        self,
         resource: ScheduleResource,
         operations: &[ScheduledOperation],
         window_start: Option<TimePoint>,
@@ -1450,6 +1490,10 @@ impl DelayMaterializer {
 /// DelayMaterializer::new(DelayMaterializationConfig::new())
 ///     .materialize(operations)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`DelayMaterializationError`] when the input violates this function's preconditions.
 pub fn materialize_delays<I>(operations: I) -> DelayMaterializationResult<DelayMaterializationPlan>
 where
     I: IntoIterator<Item = ScheduledOperation>,
@@ -1458,6 +1502,10 @@ where
 }
 
 /// Materializes schedule gaps using explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`DelayMaterializationError`] when the input violates this function's preconditions.
 pub fn materialize_delays_with_config<I>(
     operations: I,
     configuration: DelayMaterializationConfig,
@@ -1472,7 +1520,7 @@ where
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
 

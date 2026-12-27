@@ -519,6 +519,9 @@ impl Duration {
     /// Zero duration.
     pub const ZERO: Self = Self(0);
 
+    /// One attosecond, the smallest positive duration.
+    pub const ONE: Self = Self(1);
+
     /// Creates a non-negative duration.
     #[must_use]
     pub const fn new(value: u128) -> Self {
@@ -1227,7 +1230,8 @@ impl DependencyRef {
     ///
     /// Self-dependencies are rejected because they cannot represent a useful
     /// strict scheduling relationship.
-    pub const fn new(
+    #[must_use]
+    pub fn new(
         id: DependencyId,
         from: OperationRef,
         to: OperationRef,
@@ -1417,9 +1421,10 @@ impl ReservationRef {
 /// This is scheduler bookkeeping.
 ///
 /// It is not an execution state of a quantum processor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ScheduleState {
     /// Scheduling has been created but planning has not started.
+    #[default]
     Created,
 
     /// Dependency/resource analysis is in progress.
@@ -1467,12 +1472,6 @@ impl ScheduleState {
     #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Finalized | Self::Cancelled)
-    }
-}
-
-impl Default for ScheduleState {
-    fn default() -> Self {
-        Self::Created
     }
 }
 

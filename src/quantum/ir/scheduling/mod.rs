@@ -279,7 +279,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use self::schedule::{Schedule, ScheduleError, ScheduleResource, ScheduledOperation};
+pub use self::schedule::{Schedule, ScheduleError, ScheduleResource, ScheduledOperation};
 use super::identity::{IrVersion, OperationId, ScheduleId};
 use super::limits::{LimitsError, QuantumIrLimits};
 use super::qubit::QubitId;

@@ -242,6 +242,10 @@
 //! No `unsafe` code is used.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -342,16 +346,14 @@ impl DependencyCycle {
     ///
     /// Because the path is closed, this is one less than `operations().len()`.
     #[must_use]
-    pub fn node_count(&self) -> usize {
+    pub const fn node_count(&self) -> usize {
         self.operations.len().saturating_sub(1)
     }
 
     /// Returns whether the cycle contains the supplied operation.
     #[must_use]
     pub fn contains(&self, operation: OperationRef) -> bool {
-        self.operations
-            .iter()
-            .any(|candidate| *candidate == operation)
+        self.operations.contains(&operation)
     }
 }
 
@@ -409,7 +411,7 @@ impl Default for DependencyGraph {
 impl DependencyGraph {
     /// Creates an empty dependency graph.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             nodes: BTreeSet::new(),
             dependencies: BTreeMap::new(),
@@ -426,8 +428,8 @@ impl DependencyGraph {
     /// "maximum dependency" policy. Capacity is merely an initial allocation
     /// hint and Rust collections remain dynamically growable.
     #[must_use]
-    pub fn with_capacity_hint(node_capacity: usize, dependency_capacity: usize) -> Self {
-        let mut graph = Self::new();
+    pub const fn with_capacity_hint(node_capacity: usize, dependency_capacity: usize) -> Self {
+        let graph = Self::new();
 
         // BTreeMap/BTreeSet do not expose stable reserve APIs on the supported
         // Rust contract. The parameters are therefore intentionally ignored
@@ -487,6 +489,10 @@ impl DependencyGraph {
     /// A different `OperationRef` carrying the same canonical operation
     /// identity is rejected because one semantic operation must not have two
     /// scheduler identities in one graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item cannot be added, for example because it is already present.
     pub fn add_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if self.nodes.contains(&operation) {
             return Ok(false);
@@ -515,6 +521,10 @@ impl DependencyGraph {
     ///
     /// The operation list may be supplied in any order. The graph's internal
     /// representation remains deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `add_operation` fails.
     pub fn add_operations<I>(&mut self, operations: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = OperationRef>,
@@ -545,6 +555,10 @@ impl DependencyGraph {
     ///
     /// Multiple distinct dependency IDs between the same operation pair are
     /// allowed because they may represent distinct semantic reasons.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item cannot be added, for example because it is already present.
     pub fn add_dependency(&mut self, dependency: DependencyRef) -> SchedulingResult<bool> {
         let predecessor = dependency.from();
         let successor = dependency.to();
@@ -606,6 +620,10 @@ impl DependencyGraph {
     /// If any dependency fails validation, no rollback is attempted. Callers
     /// requiring transactional construction should construct a temporary graph
     /// and replace their working graph only after this method succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `add_dependency` fails.
     pub fn add_dependencies<I>(&mut self, dependencies: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = DependencyRef>,
@@ -633,6 +651,10 @@ impl DependencyGraph {
     /// Removes a dependency by stable dependency identity.
     ///
     /// Returns the removed dependency when it existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item is not present.
     pub fn remove_dependency(
         &mut self,
         dependency_id: DependencyId,
@@ -659,6 +681,10 @@ impl DependencyGraph {
     ///
     /// This operation is intentionally explicit because removing a node changes
     /// the dependency graph semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `remove_dependency` fails.
     pub fn remove_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if !self.nodes.contains(&operation) {
             return Ok(false);
@@ -690,19 +716,16 @@ impl DependencyGraph {
     }
 
     /// Returns all dependency records in deterministic dependency-ID order.
-    #[must_use]
     pub fn dependencies(&self) -> impl Iterator<Item = &DependencyRef> {
         self.dependencies.values()
     }
 
     /// Returns all registered operations in deterministic order.
-    #[must_use]
     pub fn operations(&self) -> impl Iterator<Item = &OperationRef> {
         self.nodes.iter()
     }
 
     /// Returns outgoing dependency IDs for an operation.
-    #[must_use]
     pub fn outgoing_dependencies(
         &self,
         operation: OperationRef,
@@ -714,7 +737,6 @@ impl DependencyGraph {
     }
 
     /// Returns incoming dependency IDs for an operation.
-    #[must_use]
     pub fn incoming_dependencies(
         &self,
         operation: OperationRef,
@@ -839,6 +861,10 @@ impl DependencyGraph {
     ///
     /// Returns `CycleDetected` when mandatory graph ordering cannot be
     /// represented as a DAG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn topological_order(&self) -> SchedulingResult<Vec<OperationRef>> {
         let mut indegree: BTreeMap<OperationRef, usize> = self
             .nodes
@@ -901,10 +927,10 @@ impl DependencyGraph {
         }
 
         if order.len() != self.nodes.len() {
-            let cycle = self
-                .find_cycle()
-                .map(|cycle| cycle.to_string())
-                .unwrap_or_else(|| String::from("one or more dependency cycles exist"));
+            let cycle = self.find_cycle().map_or_else(
+                || String::from("one or more dependency cycles exist"),
+                |cycle| cycle.to_string(),
+            );
 
             return Err(SchedulingError::CycleDetected {
                 operation: None,
@@ -918,6 +944,10 @@ impl DependencyGraph {
     }
 
     /// Validates that the graph is a DAG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `topological_order` fails.
     pub fn validate_acyclic(&self) -> SchedulingResult<()> {
         let _ = self.topological_order()?;
         Ok(())
@@ -1010,7 +1040,6 @@ impl DependencyGraph {
                         return DependencyCycle::new(cycle);
                     }
 
-                    2 => {}
                     _ => {}
                 }
             }
@@ -1023,6 +1052,14 @@ impl DependencyGraph {
     ///
     /// This should be used by deserialization and adapter boundaries before a
     /// graph is accepted by a production scheduler.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate_structure(&self) -> SchedulingResult<()> {
         // Every registered node must have both adjacency entries.
         for operation in &self.nodes {
@@ -1081,8 +1118,7 @@ impl DependencyGraph {
             let outgoing_contains = self
                 .outgoing
                 .get(&predecessor)
-                .map(|edges| edges.contains(dependency_id))
-                .unwrap_or(false);
+                .is_some_and(|edges| edges.contains(dependency_id));
 
             if !outgoing_contains {
                 return Err(SchedulingError::InvalidDependencyGraph {
@@ -1096,8 +1132,7 @@ impl DependencyGraph {
             let incoming_contains = self
                 .incoming
                 .get(&successor)
-                .map(|edges| edges.contains(dependency_id))
-                .unwrap_or(false);
+                .is_some_and(|edges| edges.contains(dependency_id));
 
             if !incoming_contains {
                 return Err(SchedulingError::InvalidDependencyGraph {
@@ -1434,19 +1469,13 @@ mod tests {
         let mut graph = DependencyGraph::new();
         let first = operation(1);
 
-        assert_eq!(
-            graph
-                .add_operation(first)
-                .expect("registration must succeed"),
-            true
-        );
+        assert!(graph
+            .add_operation(first)
+            .expect("registration must succeed"));
 
-        assert_eq!(
-            graph
-                .add_operation(first)
-                .expect("duplicate registration must be idempotent"),
-            false
-        );
+        assert!(!graph
+            .add_operation(first)
+            .expect("duplicate registration must be idempotent"));
 
         assert_eq!(graph.node_count(), 1);
     }
@@ -1589,19 +1618,17 @@ mod tests {
 
     #[test]
     fn self_dependency_is_rejected() {
-        let mut graph = DependencyGraph::new();
         let first = operation(1);
 
-        graph.add_operation(first).expect("operation must register");
-
-        let error = graph
-            .add_dependency(dependency(1, first, first))
-            .expect_err("self dependency must be rejected");
-
-        assert_eq!(
-            error.kind(),
-            crate::quantum::scheduling::errors::SchedulingErrorKind::InvalidDependencyGraph
-        );
+        // A dependency of an operation on itself cannot even be constructed,
+        // so no graph can hold one.
+        assert!(DependencyRef::new(
+            DependencyId::new(1),
+            first,
+            first,
+            DependencyKind::QuantumData
+        )
+        .is_none());
     }
 
     #[test]

@@ -266,7 +266,7 @@ use std::time::{Duration as HostDuration, Instant};
 
 use crate::quantum::ir::qubit::QubitId;
 
-use super::types::{Duration, OperationId, ResourceId, TimePoint};
+use crate::quantum::scheduling::types::{Duration, OperationId, ResourceId, TimePoint};
 
 // =============================================================================
 // Result type
@@ -909,7 +909,7 @@ impl PhaseMeasurement {
 
     /// Returns aggregate elapsed host time.
     #[must_use]
-    pub const fn elapsed(self) -> HostDuration {
+    pub fn elapsed(self) -> HostDuration {
         nanos_to_duration(self.elapsed_nanos)
     }
 

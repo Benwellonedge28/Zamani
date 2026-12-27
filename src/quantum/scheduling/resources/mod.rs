@@ -1436,15 +1436,11 @@
 //
 // The declarations are intentionally explicit rather than wildcard-based.
 
-#[cfg(feature = "full")]
 pub mod availability;
-#[cfg(feature = "full")]
 pub mod calendar;
-#[cfg(feature = "full")]
 pub mod pool;
 #[cfg(feature = "full")]
 pub mod reservation;
-#[cfg(feature = "full")]
 pub mod resource;
 
 // =============================================================================
@@ -1460,7 +1456,6 @@ pub mod resource;
 // Do not add local aliases for QubitId or PhysicalQubitId here. Those identities
 // belong to `crate::quantum::ir::qubit`.
 
-#[cfg(feature = "full")]
 pub use resource::{Resource, ResourceCapacity, ResourceKind, ResourceQuantity, ResourceScope};
 
 // =============================================================================

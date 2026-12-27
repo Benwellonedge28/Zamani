@@ -399,7 +399,6 @@ pub mod interface;
 pub mod syndrome;
 
 /// This module defines the scheduler-independent representation of quantum.
-#[cfg(feature = "full")]
 pub mod rounds;
 
 /// This module defines the scheduling-side representation of stabilizer.

@@ -256,6 +256,10 @@
 //! No unsafe code is used.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -358,16 +362,14 @@ impl DependencyCycle {
 
     /// Returns the number of distinct operation nodes in the cycle.
     #[must_use]
-    pub fn node_count(&self) -> usize {
+    pub const fn node_count(&self) -> usize {
         self.operations.len().saturating_sub(1)
     }
 
     /// Returns whether the cycle contains an operation.
     #[must_use]
     pub fn contains(&self, operation: OperationRef) -> bool {
-        self.operations
-            .iter()
-            .any(|candidate| *candidate == operation)
+        self.operations.contains(&operation)
     }
 
     /// Returns the first operation in the cycle.
@@ -428,7 +430,7 @@ impl DependencyGraph {
 
     /// Creates an empty dependency graph.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             nodes: BTreeSet::new(),
             dependencies: BTreeMap::new(),
@@ -447,7 +449,7 @@ impl DependencyGraph {
     /// turning it into a machine-size limit or changing the public constructor
     /// when a future storage implementation can make use of it.
     #[must_use]
-    pub fn with_capacity_hint(node_capacity: usize, dependency_capacity: usize) -> Self {
+    pub const fn with_capacity_hint(node_capacity: usize, dependency_capacity: usize) -> Self {
         let graph = Self::new();
 
         let _ = node_capacity;
@@ -499,13 +501,11 @@ impl DependencyGraph {
     }
 
     /// Returns all registered operations in deterministic order.
-    #[must_use]
     pub fn operations(&self) -> impl Iterator<Item = OperationRef> + '_ {
         self.nodes.iter().copied()
     }
 
     /// Returns all dependency records in deterministic identity order.
-    #[must_use]
     pub fn dependencies(&self) -> impl Iterator<Item = &DependencyRef> + '_ {
         self.dependencies.values()
     }
@@ -527,6 +527,10 @@ impl DependencyGraph {
     ///
     /// Registering a different scheduler reference for an already registered
     /// canonical operation identity is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item cannot be added, for example because it is already present.
     pub fn add_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if self.nodes.contains(&operation) {
             return Ok(false);
@@ -555,6 +559,10 @@ impl DependencyGraph {
     /// Registers multiple operation nodes.
     ///
     /// Input ordering does not affect internal ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `add_operation` fails.
     pub fn add_operations<I>(&mut self, operations: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = OperationRef>,
@@ -585,6 +593,10 @@ impl DependencyGraph {
     /// Returns `true` when the operation existed.
     ///
     /// Removal is deterministic and maintains all graph indexes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item is not present.
     pub fn remove_operation(&mut self, operation: OperationRef) -> SchedulingResult<bool> {
         if !self.nodes.remove(&operation) {
             return Ok(false);
@@ -594,7 +606,7 @@ impl DependencyGraph {
 
         let incoming_ids = self.incoming.remove(&operation).unwrap_or_default();
 
-        for dependency_id in outgoing_ids.into_iter().chain(incoming_ids.into_iter()) {
+        for dependency_id in outgoing_ids.into_iter().chain(incoming_ids) {
             self.remove_dependency_internal(dependency_id);
         }
 
@@ -626,6 +638,10 @@ impl DependencyGraph {
     /// A dependency ID may occur only once.
     ///
     /// Distinct dependency IDs may connect the same pair of operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item cannot be added, for example because it is already present.
     pub fn add_dependency(&mut self, dependency: DependencyRef) -> SchedulingResult<bool> {
         let dependency_id = dependency.id();
         let predecessor = dependency.from();
@@ -690,6 +706,10 @@ impl DependencyGraph {
     ///
     /// This transactional behavior prevents partially constructed dependency
     /// sets from escaping after invalid input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the item cannot be added, for example because it is already present.
     pub fn add_dependencies<I>(&mut self, dependencies: I) -> SchedulingResult<usize>
     where
         I: IntoIterator<Item = DependencyRef>,
@@ -742,7 +762,6 @@ impl DependencyGraph {
     // =========================================================================
 
     /// Returns dependency IDs leaving an operation in deterministic order.
-    #[must_use]
     pub fn outgoing_dependencies(
         &self,
         operation: OperationRef,
@@ -754,7 +773,6 @@ impl DependencyGraph {
     }
 
     /// Returns dependency IDs entering an operation in deterministic order.
-    #[must_use]
     pub fn incoming_dependencies(
         &self,
         operation: OperationRef,
@@ -874,6 +892,14 @@ impl DependencyGraph {
     /// This does not require the graph to be acyclic.
     ///
     /// Use `validate_acyclic()` when DAG semantics are required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate_structure(&self) -> SchedulingResult<()> {
         // Every node must have both adjacency entries.
         for operation in &self.nodes {
@@ -1055,6 +1081,10 @@ impl DependencyGraph {
     /// multiple operations are simultaneously ready.
     ///
     /// This method is iterative and therefore safe for extremely deep DAGs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_structure` or `find_cycle` fails.
     pub fn topological_order(&self) -> SchedulingResult<Vec<OperationRef>> {
         self.validate_structure()?;
 
@@ -1079,36 +1109,30 @@ impl DependencyGraph {
 
             if let Some(dependencies) = self.outgoing.get(&operation) {
                 for dependency_id in dependencies {
-                    let dependency = match self.dependencies.get(dependency_id) {
-                        Some(value) => value,
-                        None => {
-                            return Err(SchedulingError::InvalidDependencyGraph {
-                                dependency: Some(*dependency_id),
-                                predecessor: Some(operation.id()),
-                                successor: None,
-                                reason: String::from(
-                                    "outgoing adjacency references a \
+                    let Some(dependency) = self.dependencies.get(dependency_id) else {
+                        return Err(SchedulingError::InvalidDependencyGraph {
+                            dependency: Some(*dependency_id),
+                            predecessor: Some(operation.id()),
+                            successor: None,
+                            reason: String::from(
+                                "outgoing adjacency references a \
                                          missing dependency",
-                                ),
-                            });
-                        }
+                            ),
+                        });
                     };
 
                     let successor = dependency.to();
 
-                    let indegree = match indegrees.get_mut(&successor) {
-                        Some(value) => value,
-                        None => {
-                            return Err(SchedulingError::InvalidDependencyGraph {
-                                dependency: Some(*dependency_id),
-                                predecessor: Some(operation.id()),
-                                successor: Some(successor.id()),
-                                reason: String::from(
-                                    "dependency destination is not \
+                    let Some(indegree) = indegrees.get_mut(&successor) else {
+                        return Err(SchedulingError::InvalidDependencyGraph {
+                            dependency: Some(*dependency_id),
+                            predecessor: Some(operation.id()),
+                            successor: Some(successor.id()),
+                            reason: String::from(
+                                "dependency destination is not \
                                          registered in indegree state",
-                                ),
-                            });
-                        }
+                            ),
+                        });
                     };
 
                     if *indegree == 0 {
@@ -1136,13 +1160,11 @@ impl DependencyGraph {
             return Ok(order);
         }
 
-        let cycle = self
-            .find_cycle()
-            .ok_or_else(|| SchedulingError::CycleDetected {
-                operation: None,
-                dependency: None,
-                cycle_size: None,
-            })?;
+        let cycle = self.find_cycle().ok_or(SchedulingError::CycleDetected {
+            operation: None,
+            dependency: None,
+            cycle_size: None,
+        })?;
 
         let cycle_size = u128::try_from(cycle.node_count()).ok();
 
@@ -1160,6 +1182,10 @@ impl DependencyGraph {
     }
 
     /// Validates that the graph is acyclic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `topological_order` fails.
     pub fn validate_acyclic(&self) -> SchedulingResult<()> {
         let _ = self.topological_order()?;
         Ok(())
@@ -1193,6 +1219,10 @@ impl DependencyGraph {
     ///
     /// The traversal is iterative.
     #[must_use]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn find_cycle(&self) -> Option<DependencyCycle> {
         if self.nodes.is_empty() {
             return None;
@@ -1489,13 +1519,11 @@ impl DependencyGraphSnapshot {
     }
 
     /// Returns all operations in deterministic order.
-    #[must_use]
     pub fn operations(&self) -> impl Iterator<Item = OperationRef> + '_ {
         self.nodes.iter().copied()
     }
 
     /// Returns all dependencies in deterministic order.
-    #[must_use]
     pub fn dependencies(&self) -> impl Iterator<Item = &DependencyRef> + '_ {
         self.dependencies.values()
     }
@@ -1533,6 +1561,10 @@ impl DependencyGraphSnapshot {
     }
 
     /// Returns deterministic topological order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn topological_order(&self) -> SchedulingResult<Vec<OperationRef>> {
         let mut indegrees = BTreeMap::<OperationRef, usize>::new();
 
@@ -1613,6 +1645,10 @@ impl DependencyGraphSnapshot {
     }
 
     /// Validates DAG semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `topological_order` fails.
     pub fn validate_acyclic(&self) -> SchedulingResult<()> {
         let _ = self.topological_order()?;
         Ok(())
@@ -1623,7 +1659,7 @@ impl DependencyGraphSnapshot {
 // Tests
 // =============================================================================
 
-#[cfg(test)]
+#[cfg(all(test, feature = "full"))]
 mod tests {
     use super::*;
     use crate::quantum::ir::core::identity::OperationId;
