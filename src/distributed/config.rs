@@ -286,11 +286,9 @@ fn duration_from_nanos_saturating(nanos: u128) -> Duration {
     let seconds = nanos / 1_000_000_000;
     let subsecond_nanos = (nanos % 1_000_000_000) as u32;
 
-    if seconds > u128::from(u64::MAX) {
-        Duration::MAX
-    } else {
-        Duration::new(seconds as u64, subsecond_nanos)
-    }
+    u64::try_from(seconds).map_or(Duration::MAX, |seconds| {
+        Duration::new(seconds, subsecond_nanos)
+    })
 }
 
 impl Default for RetryPolicy {
@@ -314,6 +312,10 @@ impl Default for RetryPolicy {
 /// limits must be reported honestly rather than represented as if this
 /// configuration had established a universal maximum.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct ResourceBudgets {
     max_concurrent_tasks: Option<NonZeroUsize>,
     max_in_flight_operations: Option<NonZeroUsize>,
@@ -335,28 +337,28 @@ impl ResourceBudgets {
 
     /// Sets the optional maximum number of concurrently executing tasks.
     #[must_use]
-    pub fn with_max_concurrent_tasks(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_concurrent_tasks(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_concurrent_tasks = limit;
         self
     }
 
     /// Sets the optional maximum number of in-flight operations.
     #[must_use]
-    pub fn with_max_in_flight_operations(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_in_flight_operations(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_in_flight_operations = limit;
         self
     }
 
     /// Sets the optional maximum encoded message size in bytes.
     #[must_use]
-    pub fn with_max_message_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_message_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_message_bytes = limit;
         self
     }
 
     /// Sets the optional maximum aggregate in-flight byte budget.
     #[must_use]
-    pub fn with_max_in_flight_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_in_flight_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_in_flight_bytes = limit;
         self
     }
@@ -432,7 +434,7 @@ impl DistributedConfig {
     /// `None` means this configuration imposes no operation timeout.
     /// A runtime may still have a deadline from a caller or external policy.
     #[must_use]
-    pub fn with_operation_timeout(mut self, timeout: Option<Duration>) -> Self {
+    pub const fn with_operation_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.operation_timeout = timeout;
         self
     }
@@ -441,21 +443,21 @@ impl DistributedConfig {
     ///
     /// `None` means this configuration does not set a shutdown deadline.
     #[must_use]
-    pub fn with_shutdown_timeout(mut self, timeout: Option<Duration>) -> Self {
+    pub const fn with_shutdown_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.shutdown_timeout = timeout;
         self
     }
 
     /// Sets the resource-budget policy.
     #[must_use]
-    pub fn with_resource_budgets(mut self, budgets: ResourceBudgets) -> Self {
+    pub const fn with_resource_budgets(mut self, budgets: ResourceBudgets) -> Self {
         self.resource_budgets = budgets;
         self
     }
 
     /// Sets the retry policy.
     #[must_use]
-    pub fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
         self.retry_policy = policy;
         self
     }
@@ -496,7 +498,7 @@ impl DistributedConfig {
 
     /// Returns all extension settings in deterministic key order.
     #[must_use]
-    pub fn extensions(&self) -> &BTreeMap<ExtensionKey, ExtensionValue> {
+    pub const fn extensions(&self) -> &BTreeMap<ExtensionKey, ExtensionValue> {
         &self.extensions
     }
 
@@ -554,10 +556,9 @@ impl fmt::Display for ConfigError {
         match self {
             Self::InvalidExtensionKey { namespace, name } => write!(
                 f,
-                "invalid distributed extension key: namespace {:?}, \
-                 name {:?}; components must be non-empty and contain \
-                 no control characters",
-                namespace, name
+                "invalid distributed extension key: namespace {namespace:?}, \
+                 name {name:?}; components must be non-empty and contain \
+                 no control characters"
             ),
             Self::ZeroBackoffMultiplier => f.write_str("retry backoff multiplier must be positive"),
             Self::MaximumBackoffBelowInitial => f.write_str(

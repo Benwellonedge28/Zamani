@@ -65,13 +65,15 @@
 //!
 //! A retry decision requires:
 //!
-//!     error retry advice
-//!     + execution-state evidence
-//!     + explicit retry-safety evidence
-//!     + configured retry policy
-//!     + deadline validity
-//!     + cancellation validity
-//!     + capacity availability
+//! ```text
+//! error retry advice
+//! + execution-state evidence
+//! + explicit retry-safety evidence
+//! + configured retry policy
+//! + deadline validity
+//! + cancellation validity
+//! + capacity availability
+//! ```
 //!
 //! Unknown outcomes must be reconciled before another submission.
 //!
@@ -133,9 +135,7 @@ use core::fmt;
 use std::time::Duration;
 
 use crate::distributed::config::RetryPolicy;
-use crate::distributed::error::{
-    DeliveryState, DistributedError, DistributedErrorKind, RetryAdvice,
-};
+use crate::distributed::error::{DistributedError, DistributedErrorKind, RetryAdvice};
 
 // ============================================================================
 // SCHEMA
@@ -338,6 +338,10 @@ pub struct RetryEvaluationInput<'a> {
 impl<'a> RetryEvaluationInput<'a> {
     /// Creates an evaluation input from explicit evidence.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct, required part of the record"
+    )]
     pub const fn new(
         error: &'a DistributedError,
         previous_state: PreviousAttemptState,
@@ -539,6 +543,10 @@ impl RetryEvaluator {
     /// It does not sleep, read the clock, perform I/O, execute an operation,
     /// or generate randomness.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     pub fn evaluate(
         &self,
         policy: &RetryPolicy,
@@ -731,6 +739,7 @@ impl fmt::Display for RetryStopReason {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::distributed::error::DeliveryState;
 
     use std::num::NonZeroUsize;
 

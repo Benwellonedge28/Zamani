@@ -116,10 +116,19 @@ struct CancellationState {
 ///
 /// Tokens are local in-process coordination objects. They are not wire
 /// messages, durable records, or distributed consensus objects.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct CancellationToken {
     state: Arc<CancellationState>,
     parent: Option<Arc<dyn CancellationSignal>>,
+}
+
+impl fmt::Debug for CancellationToken {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CancellationToken")
+            .field("state", &self.state)
+            .field("has_parent", &self.parent.is_some())
+            .finish()
+    }
 }
 
 impl CancellationToken {
@@ -225,7 +234,7 @@ impl CancellationToken {
 
 impl CancellationSignal for CancellationToken {
     fn is_cancelled(&self) -> bool {
-        CancellationToken::is_cancelled(self)
+        Self::is_cancelled(self)
     }
 
     fn cancellation_reason(&self) -> Option<String> {
@@ -258,7 +267,7 @@ impl fmt::Debug for ExecutionControl {
             .field("cancelled", &self.is_cancelled())
             .field("deadline", &self.deadline)
             .field("remaining", &self.remaining())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -295,7 +304,7 @@ impl ExecutionControl {
     ///
     /// The supplied instant must originate from the same process clock.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: Instant) -> Self {
+    pub const fn with_deadline(mut self, deadline: Instant) -> Self {
         self.deadline = Some(deadline);
         self
     }
@@ -306,7 +315,7 @@ impl ExecutionControl {
     ///
     /// # Errors
     ///
-    /// Returns InvalidInput if the duration cannot be represented by
+    /// Returns `InvalidInput` if the duration cannot be represented by
     /// the platform's monotonic clock.
     pub fn with_timeout(self, timeout: Duration) -> DistributedResult<Self> {
         let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
@@ -361,7 +370,7 @@ impl ExecutionControl {
     /// # Errors
     ///
     /// Returns a typed cancellation or deadline error. A deadline error
-    /// reports NotSent because this check itself performs no dispatch.
+    /// reports `NotSent` because this check itself performs no dispatch.
     /// The caller must preserve separate delivery information if an
     /// operation was already dispatched.
     pub fn check(&self) -> DistributedResult<()> {
@@ -539,8 +548,11 @@ mod tests {
 
     #[test]
     fn control_reports_expired_deadline() {
-        let control =
-            ExecutionControl::new().with_deadline(Instant::now() - Duration::from_millis(1));
+        let control = ExecutionControl::new().with_deadline(
+            Instant::now()
+                .checked_sub(Duration::from_millis(1))
+                .unwrap(),
+        );
 
         let error = control.check().expect_err("deadline must expire");
 

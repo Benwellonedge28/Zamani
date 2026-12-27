@@ -86,8 +86,6 @@
 use std::io::{self, Write};
 use std::num::NonZeroUsize;
 
-use serde::Serialize;
-
 use crate::distributed::config::ResourceBudgets;
 use crate::distributed::error::DeliveryState;
 
@@ -132,6 +130,10 @@ pub enum ProtocolCompatibility {
 /// Actual memory availability, address-space limits, and
 /// implementation constraints still apply.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct CodecLimits {
     max_wire_bytes: Option<NonZeroUsize>,
     max_payload_bytes: Option<NonZeroUsize>,
@@ -159,7 +161,7 @@ impl CodecLimits {
     /// Other codec-specific limits remain unset unless configured
     /// separately.
     #[must_use]
-    pub fn from_resource_budgets(budgets: &ResourceBudgets) -> Self {
+    pub const fn from_resource_budgets(budgets: &ResourceBudgets) -> Self {
         Self {
             max_wire_bytes: budgets.max_message_bytes(),
             max_payload_bytes: None,
@@ -170,21 +172,21 @@ impl CodecLimits {
 
     /// Sets the optional maximum encoded or decoded wire size.
     #[must_use]
-    pub fn with_max_wire_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_wire_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_wire_bytes = limit;
         self
     }
 
     /// Sets the optional maximum opaque payload size.
     #[must_use]
-    pub fn with_max_payload_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_payload_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_payload_bytes = limit;
         self
     }
 
     /// Sets the optional maximum number of extension entries.
     #[must_use]
-    pub fn with_max_extension_entries(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_extension_entries(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_extension_entries = limit;
         self
     }
@@ -193,7 +195,7 @@ impl CodecLimits {
     ///
     /// This counts extension keys and their opaque byte values.
     #[must_use]
-    pub fn with_max_extension_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
+    pub const fn with_max_extension_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_extension_bytes = limit;
         self
     }
@@ -258,7 +260,7 @@ impl DistributedMessageCodec {
 
     /// Creates a codec using the repository's distributed resource budgets.
     #[must_use]
-    pub fn from_resource_budgets(
+    pub const fn from_resource_budgets(
         local_version: ProtocolVersion,
         compatibility: ProtocolCompatibility,
         budgets: &ResourceBudgets,
@@ -290,9 +292,9 @@ impl DistributedMessageCodec {
 
     /// Encodes a validated distributed message into JSON wire bytes.
     ///
-    /// The original MessageEnvelope is serialized directly.
+    /// The original `MessageEnvelope` is serialized directly.
     /// This avoids cloning its potentially large payload into
-    /// an intermediate WireMessageEnvelope.
+    /// an intermediate `WireMessageEnvelope`.
     ///
     /// When a wire-size budget exists, the writer refuses to
     /// append bytes beyond that budget.
@@ -318,7 +320,7 @@ impl DistributedMessageCodec {
         match serde_json::to_writer(&mut writer, message) {
             Ok(()) => Ok(writer.into_inner()),
 
-            Err(error) if writer.budget_exceeded() => Err(Self::resource_exhausted(
+            Err(_error) if writer.budget_exceeded() => Err(Self::resource_exhausted(
                 "encode",
                 "encoded message exceeds the configured wire-size budget",
             )),
@@ -335,7 +337,7 @@ impl DistributedMessageCodec {
     /// 2. Deserialize the wire DTO.
     /// 3. Validate protocol compatibility.
     /// 4. Validate payload and extension budgets.
-    /// 5. Convert the DTO into a validated MessageEnvelope.
+    /// 5. Convert the DTO into a validated `MessageEnvelope`.
     ///
     /// The returned envelope is structurally valid.
     ///
@@ -380,6 +382,10 @@ impl DistributedMessageCodec {
     ///
     /// This is an envelope compatibility check, not a complete
     /// application protocol negotiation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when validation finds a violated invariant.
     pub fn validate_protocol_version(&self, remote: ProtocolVersion) -> TransportResult<()> {
         let compatible = match self.compatibility {
             ProtocolCompatibility::Exact => self.local_version == remote,
@@ -526,7 +532,7 @@ struct BoundedWriter {
 }
 
 impl BoundedWriter {
-    fn new(limit: Option<NonZeroUsize>) -> Self {
+    const fn new(limit: Option<NonZeroUsize>) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
@@ -534,7 +540,7 @@ impl BoundedWriter {
         }
     }
 
-    fn budget_exceeded(&self) -> bool {
+    const fn budget_exceeded(&self) -> bool {
         self.exceeded
     }
 
@@ -723,7 +729,7 @@ mod tests {
 
         extensions.insert("zamani.provenance".to_owned(), vec![4, 5, 6]);
 
-        let mut parts = MessageEnvelopeParts {
+        let parts = MessageEnvelopeParts {
             protocol_version: message.protocol_version(),
             message_id: message.message_id(),
             kind: message.kind().clone(),
@@ -765,7 +771,7 @@ mod tests {
 
         extensions.insert("zamani.trace".to_owned(), vec![1, 2, 3, 4, 5]);
 
-        let mut parts = MessageEnvelopeParts {
+        let parts = MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
             message_id: MessageId::new(1, 10).unwrap(),
             kind: MessageKind::new("zamani", "task_request").unwrap(),

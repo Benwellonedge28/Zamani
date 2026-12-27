@@ -137,15 +137,16 @@ pub struct TaskExecutionResult<O> {
 impl<O> TaskExecutionResult<O> {
     /// Construct a task result from a confirmed successful provider response.
     ///
-    /// This constructor is crate-visible because result creation belongs
-    /// to the execution subsystem. External callers should obtain results
-    /// through the executor rather than manufacture successful records.
+    /// Executor implementations call this once a provider has confirmed that
+    /// a task completed, then hand the result to an
+    /// [`ExecutionResultCollector`]. Record only confirmed completions: a
+    /// result is not evidence of success by itself.
     ///
     /// # Errors
     ///
     /// Returns an error if the provider identifier is empty, whitespace-only,
     /// or contains control characters.
-    pub(crate) fn new(
+    pub fn new(
         task_id: TaskId,
         provider_id: String,
         output: O,
@@ -178,7 +179,7 @@ impl<O> TaskExecutionResult<O> {
 
     /// Returns the output produced by the execution provider.
     #[must_use]
-    pub fn output(&self) -> &O {
+    pub const fn output(&self) -> &O {
         &self.output
     }
 
@@ -320,7 +321,7 @@ impl<O> ExecutionReport<O> {
     /// This constructor is crate-visible. Only the execution subsystem
     /// should finalize a successful report after all work has succeeded.
     #[must_use]
-    pub(crate) fn new(
+    pub(crate) const fn new(
         plan_id: PlanId,
         results: Vec<TaskExecutionResult<O>>,
         started_at: Instant,
@@ -348,13 +349,13 @@ impl<O> ExecutionReport<O> {
 
     /// Returns the number of successful task results.
     #[must_use]
-    pub fn completed_tasks(&self) -> usize {
+    pub const fn completed_tasks(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether the report contains no task results.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -395,6 +396,7 @@ impl<O> ExecutionReport<O> {
     /// Returns an iterator over successful results.
     ///
     /// The iterator preserves report order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &TaskExecutionResult<O>> {
         self.results.iter()
     }
@@ -418,7 +420,7 @@ impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
             .field("plan_id", &self.plan_id)
             .field("results", &self.results)
             .field("summary", &self.summary())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -446,7 +448,7 @@ impl<O> ExecutionFailure<O> {
     /// This constructor is crate-visible because the executor owns the
     /// decision that an invocation has failed.
     #[must_use]
-    pub(crate) fn new(error: DistributedError, partial_report: ExecutionReport<O>) -> Self {
+    pub(crate) const fn new(error: DistributedError, partial_report: ExecutionReport<O>) -> Self {
         Self {
             error,
             partial_report,
@@ -455,7 +457,7 @@ impl<O> ExecutionFailure<O> {
 
     /// Returns the original classified distributed error.
     #[must_use]
-    pub fn error(&self) -> &DistributedError {
+    pub const fn error(&self) -> &DistributedError {
         &self.error
     }
 
@@ -467,7 +469,7 @@ impl<O> ExecutionFailure<O> {
 
     /// Returns the results confirmed successful before the failure.
     #[must_use]
-    pub fn partial_report(&self) -> &ExecutionReport<O> {
+    pub const fn partial_report(&self) -> &ExecutionReport<O> {
         &self.partial_report
     }
 
@@ -479,7 +481,7 @@ impl<O> ExecutionFailure<O> {
 
     /// Returns the number of tasks confirmed successful before failure.
     #[must_use]
-    pub fn completed_tasks(&self) -> usize {
+    pub const fn completed_tasks(&self) -> usize {
         self.partial_report.completed_tasks()
     }
 
@@ -538,13 +540,13 @@ impl<O> ExecutionResultCollector<O> {
 
     /// Returns the number of results currently collected.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether no results have been collected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 

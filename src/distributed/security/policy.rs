@@ -143,6 +143,10 @@ impl PolicyIdentifier {
     /// - must not contain control characters.
     ///
     /// No arbitrary maximum length is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DistributedResult<Self> {
         let value = value.into();
 
@@ -239,7 +243,7 @@ impl AuthenticatedSubject {
 
     /// Return the authenticated principal.
     #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
+    pub const fn principal(&self) -> &PrincipalId {
         &self.principal
     }
 
@@ -251,7 +255,7 @@ impl AuthenticatedSubject {
 
     /// Return the authentication method identifier.
     #[must_use]
-    pub fn authentication_method(&self) -> &PolicyIdentifier {
+    pub const fn authentication_method(&self) -> &PolicyIdentifier {
         &self.authentication_method
     }
 }
@@ -291,7 +295,7 @@ impl SubjectSelector {
     ///
     /// This is an explicit broad policy choice, not a default.
     #[must_use]
-    pub fn any() -> Self {
+    pub const fn any() -> Self {
         Self {
             kind: SubjectSelectorKind::Any,
         }
@@ -301,6 +305,10 @@ impl SubjectSelector {
     ///
     /// An empty set is rejected so that an accidentally empty selector
     /// cannot be confused with an unrestricted selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn only(principals: impl IntoIterator<Item = PrincipalId>) -> DistributedResult<Self> {
         let principals: BTreeSet<_> = principals.into_iter().collect();
 
@@ -324,11 +332,10 @@ impl SubjectSelector {
 
     fn validate(&self) -> DistributedResult<()> {
         match &self.kind {
-            SubjectSelectorKind::Any => Ok(()),
             SubjectSelectorKind::Only(principals) if principals.is_empty() => Err(
                 DistributedError::invalid_input("a restricted subject selector cannot be empty"),
             ),
-            SubjectSelectorKind::Only(_) => Ok(()),
+            SubjectSelectorKind::Any | SubjectSelectorKind::Only(_) => Ok(()),
         }
     }
 }
@@ -348,7 +355,7 @@ pub type PolicyAttributes = BTreeMap<String, Value>;
 
 /// A request to authorize one operation against one resource.
 ///
-/// Requests are constructed from an AuthenticatedSubject, never from an
+/// Requests are constructed from an `AuthenticatedSubject`, never from an
 /// arbitrary principal string or an unauthenticated identity document.
 #[derive(Clone)]
 pub struct PolicyRequest {
@@ -360,7 +367,8 @@ pub struct PolicyRequest {
 
 impl PolicyRequest {
     /// Construct a policy request.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         subject: AuthenticatedSubject,
         action: PolicyIdentifier,
         resource: PolicyIdentifier,
@@ -375,19 +383,19 @@ impl PolicyRequest {
 
     /// Return the authenticated subject.
     #[must_use]
-    pub fn subject(&self) -> &AuthenticatedSubject {
+    pub const fn subject(&self) -> &AuthenticatedSubject {
         &self.subject
     }
 
     /// Return the requested action.
     #[must_use]
-    pub fn action(&self) -> &PolicyIdentifier {
+    pub const fn action(&self) -> &PolicyIdentifier {
         &self.action
     }
 
     /// Return the requested resource.
     #[must_use]
-    pub fn resource(&self) -> &PolicyIdentifier {
+    pub const fn resource(&self) -> &PolicyIdentifier {
         &self.resource
     }
 
@@ -396,7 +404,7 @@ impl PolicyRequest {
     /// Attribute values may contain sensitive application data. Evaluators
     /// should inspect only the values required by their policy.
     #[must_use]
-    pub fn attributes(&self) -> &PolicyAttributes {
+    pub const fn attributes(&self) -> &PolicyAttributes {
         &self.attributes
     }
 
@@ -410,6 +418,10 @@ impl PolicyRequest {
     ///
     /// Attribute names are open-ended but must be non-empty and must not
     /// contain whitespace or control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_attribute(
         &mut self,
         name: impl Into<String>,
@@ -452,7 +464,7 @@ pub enum PolicyEffect {
 
 /// Result of evaluating a policy request.
 ///
-/// Only `Permit` can lead to a PolicyPermit.
+/// Only `Permit` can lead to a `PolicyPermit`.
 ///
 /// `NotApplicable` is not permission.
 ///
@@ -461,24 +473,37 @@ pub enum PolicyEffect {
 /// Evaluation errors are also not permission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyDecision {
+    /// A rule permitted the request.
     Permit {
+        /// Policy that produced the decision.
         policy_id: PolicyIdentifier,
+        /// Rule that permitted the request.
         rule_id: PolicyIdentifier,
+        /// Obligations the caller must fulfil before acting on the permit.
         obligations: Vec<PolicyIdentifier>,
     },
 
+    /// A rule denied the request.
     Deny {
+        /// Policy that produced the decision.
         policy_id: PolicyIdentifier,
+        /// Rule that denied the request.
         rule_id: PolicyIdentifier,
     },
 
+    /// No rule in the policy matched the request.
     NotApplicable {
+        /// Policy that was evaluated.
         policy_id: PolicyIdentifier,
     },
 
+    /// The policy could not reach a decision.
     Indeterminate {
+        /// Policy that was evaluated.
         policy_id: PolicyIdentifier,
+        /// Rule that could not be evaluated, when one is known.
         rule_id: Option<PolicyIdentifier>,
+        /// Stable code that says why no decision was reached.
         reason_code: String,
     },
 }
@@ -486,7 +511,7 @@ pub enum PolicyDecision {
 impl PolicyDecision {
     /// Return true only for an explicit Permit decision.
     #[must_use]
-    pub fn is_permit(&self) -> bool {
+    pub const fn is_permit(&self) -> bool {
         matches!(self, Self::Permit { .. })
     }
 }
@@ -509,6 +534,10 @@ impl PolicyDecision {
 /// converted into `Ok(true)`.
 pub trait PolicyCondition: Send + Sync {
     /// Evaluate a condition against a policy request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<bool>;
 }
 
@@ -528,7 +557,7 @@ where
 
 /// One runtime policy rule.
 ///
-/// Rules are immutable after construction. Build a new PolicySet when policy
+/// Rules are immutable after construction. Build a new `PolicySet` when policy
 /// configuration changes, then replace the active provider through the
 /// owning authorization/runtime lifecycle.
 ///
@@ -549,7 +578,11 @@ impl PolicyRule {
     ///
     /// Action and resource sets must be non-empty.
     ///
-    /// Broad matching must be explicit through SubjectSelector::any().
+    /// Broad matching must be explicit through `SubjectSelector::any()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(
         id: PolicyIdentifier,
         effect: PolicyEffect,
@@ -594,7 +627,7 @@ impl PolicyRule {
 
     /// Attach obligations that must be fulfilled before enforcement succeeds.
     ///
-    /// The PolicyEnforcer rejects a Permit containing obligations if no
+    /// The `PolicyEnforcer` rejects a Permit containing obligations if no
     /// obligation handler is configured.
     #[must_use]
     pub fn with_obligations(
@@ -607,13 +640,13 @@ impl PolicyRule {
 
     /// Return the rule identifier.
     #[must_use]
-    pub fn id(&self) -> &PolicyIdentifier {
+    pub const fn id(&self) -> &PolicyIdentifier {
         &self.id
     }
 
     /// Return the rule effect.
     #[must_use]
-    pub fn effect(&self) -> PolicyEffect {
+    pub const fn effect(&self) -> PolicyEffect {
         self.effect
     }
 
@@ -624,10 +657,9 @@ impl PolicyRule {
     }
 
     fn evaluate_condition(&self, request: &PolicyRequest) -> DistributedResult<bool> {
-        match &self.condition {
-            Some(condition) => condition.evaluate(request),
-            None => Ok(true),
-        }
+        self.condition
+            .as_ref()
+            .map_or_else(|| Ok(true), |condition| condition.evaluate(request))
     }
 }
 
@@ -652,12 +684,12 @@ impl fmt::Debug for PolicyRule {
 
 /// Rule-combination behavior.
 ///
-/// DenyOverrides is the default and recommended algorithm.
+/// `DenyOverrides` is the default and recommended algorithm.
 ///
-/// FirstApplicable is available for deployments whose policy contract
+/// `FirstApplicable` is available for deployments whose policy contract
 /// explicitly defines ordered rule evaluation.
 ///
-/// Rule order is significant only under FirstApplicable.
+/// Rule order is significant only under `FirstApplicable`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PolicyCombiningAlgorithm {
     /// Any applicable Deny takes precedence over Permit.
@@ -688,6 +720,10 @@ pub enum PolicyCombiningAlgorithm {
 /// the authentication, integrity, and deployment controls of the runtime.
 pub trait PolicyEngine: Send + Sync {
     /// Evaluate one policy request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<PolicyDecision>;
 }
 
@@ -710,12 +746,16 @@ pub struct PolicySet {
 }
 
 impl PolicySet {
-    /// Construct a policy set using DenyOverrides.
+    /// Construct a policy set using `DenyOverrides`.
     ///
     /// Duplicate rule identifiers are rejected.
     ///
     /// An empty policy set is valid but denies every request through
     /// NotApplicable/default-deny behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the arguments are invalid.
     pub fn new(id: PolicyIdentifier, rules: Vec<PolicyRule>) -> DistributedResult<Self> {
         let mut rule_ids = BTreeSet::new();
 
@@ -736,26 +776,26 @@ impl PolicySet {
 
     /// Select the policy-combining algorithm explicitly.
     #[must_use]
-    pub fn with_combining_algorithm(mut self, algorithm: PolicyCombiningAlgorithm) -> Self {
+    pub const fn with_combining_algorithm(mut self, algorithm: PolicyCombiningAlgorithm) -> Self {
         self.combining_algorithm = algorithm;
         self
     }
 
     /// Return the policy identifier.
     #[must_use]
-    pub fn id(&self) -> &PolicyIdentifier {
+    pub const fn id(&self) -> &PolicyIdentifier {
         &self.id
     }
 
     /// Return the number of configured rules.
     #[must_use]
-    pub fn rule_count(&self) -> usize {
+    pub const fn rule_count(&self) -> usize {
         self.rules.len()
     }
 
     /// Return the selected combining algorithm.
     #[must_use]
-    pub fn combining_algorithm(&self) -> PolicyCombiningAlgorithm {
+    pub const fn combining_algorithm(&self) -> PolicyCombiningAlgorithm {
         self.combining_algorithm
     }
 
@@ -787,7 +827,7 @@ impl PolicyEngine for PolicySet {
             }
 
             match rule.evaluate_condition(request) {
-                Ok(false) => continue,
+                Ok(false) => {}
 
                 Ok(true) => {
                     let decision = self.decision_for_rule(rule);
@@ -874,9 +914,13 @@ impl PolicyEngine for PolicySet {
 /// semantic/runtime contract. Merely logging an obligation is not fulfillment
 /// unless that obligation explicitly defines logging as its required action.
 ///
-/// A failure prevents the PolicyEnforcer from returning a PolicyPermit.
+/// A failure prevents the `PolicyEnforcer` from returning a `PolicyPermit`.
 pub trait PolicyObligationHandler: Send + Sync {
     /// Fulfil every obligation associated with the decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn fulfill(
         &self,
         request: &PolicyRequest,
@@ -916,31 +960,31 @@ pub struct PolicyPermit {
 impl PolicyPermit {
     /// Return the principal for which this request was permitted.
     #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
+    pub const fn principal(&self) -> &PrincipalId {
         &self.principal
     }
 
     /// Return the permitted action.
     #[must_use]
-    pub fn action(&self) -> &PolicyIdentifier {
+    pub const fn action(&self) -> &PolicyIdentifier {
         &self.action
     }
 
     /// Return the protected resource.
     #[must_use]
-    pub fn resource(&self) -> &PolicyIdentifier {
+    pub const fn resource(&self) -> &PolicyIdentifier {
         &self.resource
     }
 
     /// Return the policy that produced the decision.
     #[must_use]
-    pub fn policy_id(&self) -> &PolicyIdentifier {
+    pub const fn policy_id(&self) -> &PolicyIdentifier {
         &self.policy_id
     }
 
     /// Return the rule that produced the decision.
     #[must_use]
-    pub fn rule_id(&self) -> &PolicyIdentifier {
+    pub const fn rule_id(&self) -> &PolicyIdentifier {
         &self.rule_id
     }
 }
@@ -949,7 +993,7 @@ impl PolicyPermit {
 // Policy enforcer
 // ============================================================================
 
-/// Enforces decisions produced by a configured PolicyEngine.
+/// Enforces decisions produced by a configured `PolicyEngine`.
 ///
 /// The enforcer:
 ///
@@ -957,7 +1001,7 @@ impl PolicyPermit {
 /// - delegates policy evaluation to an injected engine;
 /// - treats all non-Permit outcomes as denial;
 /// - requires obligation fulfillment before returning a permit;
-/// - uses the canonical DistributedError::AuthorizationDenied variant.
+/// - uses the canonical `DistributedError::AuthorizationDenied` variant.
 ///
 /// It does not perform authentication, trust evaluation, or the protected
 /// operation itself.
@@ -992,6 +1036,10 @@ impl PolicyEnforcer {
     /// This method is useful for diagnostics and policy analysis. Callers
     /// protecting an operation should use `enforce`, not treat a raw
     /// decision as an enforcement permit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<PolicyDecision> {
         self.engine.evaluate(request)
     }
@@ -1002,6 +1050,10 @@ impl PolicyEnforcer {
     /// 2. every associated obligation is fulfilled successfully.
     ///
     /// Every other decision is denied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `evaluate`, `as_ref` or `fulfill` fails.
     pub fn enforce(&self, request: &PolicyRequest) -> DistributedResult<PolicyPermit> {
         let decision = self.engine.evaluate(request)?;
 

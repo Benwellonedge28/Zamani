@@ -133,7 +133,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::distributed::ids::ParticipantId;
 use crate::distributed::membership::registry::{
-    MembershipRegistry, MembershipRegistryError, ParticipantRecord, ParticipantRegistration,
+    MembershipRegistry, MembershipRegistryError, ParticipantRegistration,
 };
 
 /// Error returned by a discovery provider.
@@ -278,7 +278,10 @@ impl DiscoveryPage {
     /// An empty registration list is valid. A provider may have no new
     /// participants on a page while still returning a continuation cursor.
     #[must_use]
-    pub fn new(registrations: Vec<ParticipantRegistration>, next_cursor: Option<String>) -> Self {
+    pub const fn new(
+        registrations: Vec<ParticipantRegistration>,
+        next_cursor: Option<String>,
+    ) -> Self {
         Self {
             registrations,
             next_cursor,
@@ -336,10 +339,10 @@ pub trait DiscoveryProvider: Send + Sync {
     /// # Errors
     ///
     /// Returns the provider's original error when discovery fails.
-    fn discover<'a>(
-        &'a self,
+    fn discover(
+        &self,
         cursor: Option<String>,
-    ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>>;
+    ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>>;
 }
 
 /// Outcome of submitting one discovered registration to the registry.
@@ -583,7 +586,7 @@ impl fmt::Debug for DiscoveryService {
             Ok(providers) => f
                 .debug_struct("DiscoveryService")
                 .field("provider_ids", &providers.keys().collect::<Vec<_>>())
-                .finish(),
+                .finish_non_exhaustive(),
             Err(_) => f
                 .debug_struct("DiscoveryService")
                 .field("state", &"poisoned")
@@ -741,6 +744,10 @@ impl DiscoveryService {
     /// Returns an error if the provider catalog cannot be read.
     /// Provider-specific failures are retained in the returned report
     /// rather than aborting discovery of other providers.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     pub async fn discover_all(&self) -> DiscoveryCatalogResult<DiscoveryReport> {
         let providers: Vec<(String, Arc<dyn DiscoveryProvider>)> = {
             let providers = self.providers.read()?;
@@ -779,18 +786,17 @@ impl DiscoveryService {
                     }
                 };
 
-                pages_retrieved = match pages_retrieved.checked_add(1) {
-                    Some(value) => value,
-                    None => {
-                        provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
-                            provider_id: provider_id.clone(),
-                            pages_retrieved,
-                            registrations_discovered,
-                            registrations_added,
-                            source: Box::new(DiscoveryError::PageCounterExhausted { provider_id }),
-                        });
-                        break;
-                    }
+                pages_retrieved = if let Some(value) = pages_retrieved.checked_add(1) {
+                    value
+                } else {
+                    provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
+                        provider_id: provider_id.clone(),
+                        pages_retrieved,
+                        registrations_discovered,
+                        registrations_added,
+                        source: Box::new(DiscoveryError::PageCounterExhausted { provider_id }),
+                    });
+                    break;
                 };
 
                 let (registrations, next_cursor) = page.into_parts();
@@ -890,7 +896,7 @@ mod tests {
 
     use std::collections::HashSet;
     use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
+    use std::task::{Context, Poll, Waker};
 
     use crate::distributed::ids::ParticipantId;
     use crate::distributed::model::participant::Participant;
@@ -898,14 +904,8 @@ mod tests {
     use crate::distributed::transport::messages::ProtocolVersion;
     use crate::frontend::semantic::capabilities::evidence::CapabilityEvidenceSet;
 
-    struct TestWake;
-
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
-    }
-
     fn block_on<F: Future>(future: F) -> F::Output {
-        let waker = Waker::from(Arc::new(TestWake));
+        let waker = Waker::noop().clone();
         let mut context = Context::from_waker(&waker);
         let mut future = Box::pin(future);
 
@@ -942,10 +942,10 @@ mod tests {
     }
 
     impl DiscoveryProvider for StaticProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 if cursor.is_some() {
                     return Ok(DiscoveryPage::new(Vec::new(), None));
@@ -959,10 +959,10 @@ mod tests {
     struct PaginatedProvider;
 
     impl DiscoveryProvider for PaginatedProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 match cursor.as_deref() {
                     None => Ok(DiscoveryPage::new(
@@ -970,7 +970,7 @@ mod tests {
                         Some("page-2".to_owned()),
                     )),
                     Some("page-2") => Ok(DiscoveryPage::new(vec![registration(2)], None)),
-                    Some(_) => Err(Box::new(std::io::Error::other("unexpected cursor"))),
+                    Some(_) => Err(std::io::Error::other("unexpected cursor").into()),
                 }
             })
         }
@@ -979,10 +979,10 @@ mod tests {
     struct RepeatingCursorProvider;
 
     impl DiscoveryProvider for RepeatingCursorProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 Ok(DiscoveryPage::new(
                     Vec::new(),
@@ -995,15 +995,11 @@ mod tests {
     struct FailingProvider;
 
     impl DiscoveryProvider for FailingProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             _cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
-            Box::pin(async {
-                Err(Box::new(std::io::Error::other(
-                    "simulated discovery failure",
-                )))
-            })
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
+            Box::pin(async { Err(std::io::Error::other("simulated discovery failure").into()) })
         }
     }
 

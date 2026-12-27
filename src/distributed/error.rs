@@ -598,11 +598,29 @@ pub enum DistributedError {
         context: String,
 
         /// Original distributed error.
-        source: Box<DistributedError>,
+        source: Box<Self>,
     },
 }
 
 impl DistributedError {
+    /// Creates an internal-invariant error.
+    #[must_use]
+    pub fn internal_invariant(invariant: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::InternalInvariantViolation {
+            invariant: invariant.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Creates an execution-failure error.
+    #[must_use]
+    pub fn execution_failed(execution_id: Option<String>, message: impl Into<String>) -> Self {
+        Self::ExecutionFailed {
+            execution_id,
+            message: message.into(),
+        }
+    }
+
     /// Creates an invalid-input error.
     #[must_use]
     pub fn invalid_input(message: impl Into<String>) -> Self {
@@ -818,10 +836,11 @@ impl DistributedError {
                 DistributedErrorSeverity::Cancellation
             }
 
-            DistributedErrorKind::InternalInvariantViolation => DistributedErrorSeverity::Internal,
-
-            // `kind()` unwraps contextual errors. This branch is defensive.
-            DistributedErrorKind::Context => DistributedErrorSeverity::Internal,
+            // `kind()` unwraps contextual errors, so `Context` only arrives
+            // here defensively.
+            DistributedErrorKind::InternalInvariantViolation | DistributedErrorKind::Context => {
+                DistributedErrorSeverity::Internal
+            }
         }
     }
 
@@ -904,7 +923,7 @@ impl DistributedError {
     /// Returns the underlying distributed error, transparently traversing
     /// context wrappers.
     #[must_use]
-    pub fn root(&self) -> &DistributedError {
+    pub fn root(&self) -> &Self {
         match self {
             Self::Context { source, .. } => source.root(),
             _ => self,
@@ -913,6 +932,10 @@ impl DistributedError {
 }
 
 impl fmt::Display for DistributedError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { message } => {

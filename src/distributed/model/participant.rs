@@ -165,10 +165,14 @@ impl fmt::Display for ParticipantLabel {
 
 /// The category of text rejected by participant descriptor validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TextField {
+pub enum TextField {
+    /// The participant role.
     Role,
+    /// The participant label.
     Label,
+    /// A metadata key.
     MetadataKey,
+    /// A metadata value.
     MetadataValue,
 }
 
@@ -275,7 +279,7 @@ impl Participant {
     /// A successful construction does not register, discover, authenticate,
     /// schedule, or start the participant.
     #[must_use]
-    pub fn new(id: ParticipantId, role: ParticipantRole) -> Self {
+    pub const fn new(id: ParticipantId, role: ParticipantRole) -> Self {
         Self {
             id,
             role,
@@ -304,7 +308,7 @@ impl Participant {
 
     /// Return the participant's logical role.
     #[must_use]
-    pub fn role(&self) -> &ParticipantRole {
+    pub const fn role(&self) -> &ParticipantRole {
         &self.role
     }
 
@@ -318,7 +322,7 @@ impl Participant {
 
     /// Return the optional human-readable label.
     #[must_use]
-    pub fn label(&self) -> Option<&ParticipantLabel> {
+    pub const fn label(&self) -> Option<&ParticipantLabel> {
         self.label.as_ref()
     }
 
@@ -337,7 +341,7 @@ impl Participant {
     /// The returned map is ordered for deterministic iteration and
     /// reproducible presentation.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 

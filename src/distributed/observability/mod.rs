@@ -516,10 +516,11 @@ mod tests {
     /// Verify that public modules remain accessible independently.
     #[test]
     fn child_module_namespaces_are_available() {
-        let _event_module = events::EventCategory::Execution;
-
-        let _metric_module = metrics::MetricKind::Counter;
-
-        let _trace_module = tracing::SpanStatus::Ok;
+        assert_eq!(
+            events::EventCategory::Execution,
+            events::EventCategory::Execution
+        );
+        assert_eq!(metrics::MetricKind::Counter, metrics::MetricKind::Counter);
+        assert_eq!(tracing::SpanStatus::Ok, tracing::SpanStatus::Ok);
     }
 }

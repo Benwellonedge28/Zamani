@@ -264,6 +264,10 @@ impl std::error::Error for PlacementEvaluationError {}
 /// `TargetAssessment::Indeterminate`.
 pub trait PlacementEvaluator<WorkId, TargetId, Snapshot> {
     /// Assesses whether one partition may be placed on one target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementEvaluationError`] when the input violates this function's preconditions.
     fn assess(
         &self,
         partition: &WorkPartition<WorkId>,
@@ -317,7 +321,7 @@ impl<TargetId> PlacementAssignment<TargetId> {
 
     /// Returns the selected target identifier.
     #[must_use]
-    pub fn target(&self) -> &TargetId {
+    pub const fn target(&self) -> &TargetId {
         &self.target
     }
 
@@ -394,7 +398,7 @@ impl<TargetId> PlacementPlan<TargetId> {
 
     /// Returns whether the placement result contains no assignments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assignments.is_empty()
     }
 
@@ -572,6 +576,10 @@ impl std::error::Error for PlacementError {}
 /// This is a deterministic greedy algorithm, not a global optimizer. It does
 /// not reserve resources. A runtime must revalidate or atomically reserve the
 /// selected resources before execution to address changing availability.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn place_partitions<WorkId, TargetId, Snapshot, Evaluator>(
     partitions: &PartitionPlan<WorkId>,
     targets: &[PlacementTarget<TargetId, Snapshot>],
@@ -928,7 +936,25 @@ mod tests {
 
     #[test]
     fn per_target_partition_limit_is_enforced() {
-        let partitions = test_partitions();
+        // Locality-first partitioning keeps the a-b-c chain together, so cap
+        // each partition at one unit to get three partitions.
+        let graph = WorkloadGraph::new(
+            vec![
+                WorkUnit::new("a", 9, None),
+                WorkUnit::new("b", 5, None),
+                WorkUnit::new("c", 2, None),
+            ],
+            vec![Dependency::new("a", "b", 1), Dependency::new("b", "c", 1)],
+        );
+        let partitions = partition_workload(
+            &graph,
+            PartitionPolicy::new()
+                .with_target_partition_count(Some(3))
+                .with_max_units_per_partition(Some(1)),
+            PartitionBudget::unlimited(),
+        )
+        .expect("test workload should partition");
+        assert_eq!(partitions.partitions().len(), 3);
         let targets = vec![PlacementTarget::new(
             "only-target",
             TestSnapshot {

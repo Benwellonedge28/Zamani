@@ -243,6 +243,10 @@ impl MessageKind {
     /// Whether the receiving implementation supports this kind is decided
     /// by the protocol registry and receiving provider, not by this
     /// constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> DistributedResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
@@ -275,6 +279,10 @@ impl MessageKind {
     ///
     /// Serde deserialization does not call [`Self::new`], so all values
     /// received from an external wire representation MUST be validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn validate(&self) -> DistributedResult<()> {
         validate_identifier("message_kind.namespace", &self.namespace)?;
         validate_identifier("message_kind.name", &self.name)
@@ -416,6 +424,10 @@ impl MessageEnvelope {
     ///
     /// These rules describe the transport interaction shape. They do not
     /// decide whether an operation is semantically valid or authorized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(parts: MessageEnvelopeParts) -> DistributedResult<Self> {
         let envelope = Self {
             protocol_version: parts.protocol_version,
@@ -440,6 +452,10 @@ impl MessageEnvelope {
     /// Validate every envelope invariant.
     ///
     /// This method is also called after decoding untrusted wire data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> DistributedResult<()> {
         self.kind.validate()?;
 
@@ -525,7 +541,7 @@ impl MessageEnvelope {
 
     /// Return the message kind.
     #[must_use]
-    pub fn kind(&self) -> &MessageKind {
+    pub const fn kind(&self) -> &MessageKind {
         &self.kind
     }
 
@@ -585,7 +601,7 @@ impl MessageEnvelope {
 
     /// Borrow the extension metadata.
     #[must_use]
-    pub fn extensions(&self) -> &MessageExtensions {
+    pub const fn extensions(&self) -> &MessageExtensions {
         &self.extensions
     }
 
@@ -670,6 +686,10 @@ impl WireMessageEnvelope {
     /// This conversion checks structural invariants. The caller must still
     /// perform protocol compatibility, authentication, authorization,
     /// payload-schema validation, and resource-policy checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn into_envelope(self) -> DistributedResult<MessageEnvelope> {
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: self.protocol_version,
@@ -752,15 +772,17 @@ mod tests {
     }
 
     fn response(request: &MessageEnvelope) -> MessageEnvelope {
-        let (_, response_id, correlation_id, sender, recipient, _, _) = ids();
+        let (_, response_id, correlation_id, requester, responder, _, _) = ids();
 
+        // A reply travels the other way: the responder sends it back to the
+        // requester.
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
             message_id: response_id,
             kind: MessageKind::new("zamani", "task_result").unwrap(),
             role: MessageRole::Response,
-            sender,
-            recipient: Some(recipient),
+            sender: responder,
+            recipient: Some(requester),
             correlation_id: Some(correlation_id),
             in_reply_to: Some(request.message_id()),
             operation_id: request.operation_id(),

@@ -128,7 +128,6 @@ pub mod ai;
 pub mod hybrid;
 
 /// Distributed computation.
-#[cfg(feature = "full")]
 pub mod distributed;
 
 // ============================================================================

@@ -163,6 +163,10 @@ impl TraceError {
     }
 
     /// Construct an error with a non-sensitive machine-readable code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the value is rejected.
     pub fn with_code(kind: TraceErrorKind, code: impl Into<String>) -> TraceResult<Self> {
         let code = code.into();
 
@@ -248,9 +252,9 @@ impl TraceFlags {
 
 /// Portable identity and parent relationship for one span.
 ///
-/// The trace identity reuses the canonical distributed CorrelationId.
+/// The trace identity reuses the canonical distributed `CorrelationId`.
 /// Span identity belongs to the tracing subsystem and uses the canonical
-/// SpanId type declared in distributed::ids.
+/// `SpanId` type declared in `distributed::ids`.
 ///
 /// A context is correlation metadata only. It is not proof of trust.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -306,6 +310,10 @@ impl TraceContext {
     ///
     /// This checks representation consistency only. It does not prove
     /// that the trace or parent span exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> TraceResult<()> {
         if self.parent_span_id == Some(self.span_id) {
             return Err(TraceError::new(TraceErrorKind::InvalidContext));
@@ -317,6 +325,10 @@ impl TraceContext {
     /// Encode the context for a transport extension.
     ///
     /// The caller must enforce its configured transport/message byte budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `validate` or `to_vec` fails.
     pub fn encode(&self) -> TraceResult<Vec<u8>> {
         self.validate()?;
         Ok(serde_json::to_vec(self)?)
@@ -326,6 +338,10 @@ impl TraceContext {
     ///
     /// `maximum_bytes` is supplied by the caller's operational policy.
     /// It is not a universal language or protocol ceiling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `from_slice` or `validate` fails.
     pub fn decode(bytes: &[u8], maximum_bytes: Option<usize>) -> TraceResult<Self> {
         if maximum_bytes.is_some_and(|limit| bytes.len() > limit) {
             return Err(TraceError::new(TraceErrorKind::PropagationBudgetExceeded));
@@ -345,7 +361,11 @@ impl TraceContext {
 ///
 /// This function does not create a message, send a message, or authenticate
 /// a remote participant. The caller supplies the existing message-extension
-/// collection before constructing its MessageEnvelope.
+/// collection before constructing its `MessageEnvelope`.
+///
+/// # Errors
+///
+/// Returns a [`TraceError`] when `validate` or `encode` fails.
 pub fn inject_context(
     extensions: &mut MessageExtensions,
     context: &TraceContext,
@@ -361,6 +381,10 @@ pub fn inject_context(
 ///
 /// The decoded context remains untrusted correlation metadata. The caller
 /// must independently authenticate the peer and authorize the operation.
+///
+/// # Errors
+///
+/// Returns a [`TraceError`] when `decode` fails.
 pub fn extract_context(
     extensions: &MessageExtensions,
     maximum_bytes: Option<usize>,
@@ -442,7 +466,7 @@ pub struct CompletedSpan {
 impl CompletedSpan {
     /// Return the trace and span identity.
     #[must_use]
-    pub fn context(&self) -> &TraceContext {
+    pub const fn context(&self) -> &TraceContext {
         &self.context
     }
 
@@ -481,7 +505,7 @@ impl CompletedSpan {
 
     /// Return the structured attributes.
     #[must_use]
-    pub fn attributes(&self) -> &TraceAttributes {
+    pub const fn attributes(&self) -> &TraceAttributes {
         &self.attributes
     }
 }
@@ -509,6 +533,10 @@ pub enum SamplingDecision {
 /// placement, retries, or distributed correctness.
 pub trait SpanSampler: Send + Sync + fmt::Debug {
     /// Decide how a new span should be instrumented.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the input violates this function's preconditions.
     fn decide(&self, name: &str, parent: Option<&TraceContext>) -> TraceResult<SamplingDecision>;
 }
 
@@ -544,6 +572,10 @@ pub struct ExportFailure {
 
 impl ExportFailure {
     /// Construct an exporter failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the arguments are invalid.
     pub fn new(code: impl Into<String>) -> TraceResult<Self> {
         let code = code.into();
 
@@ -574,6 +606,10 @@ pub type ExportResult = Result<(), ExportFailure>;
 /// policy.
 pub trait SpanExporter: Send + Sync + fmt::Debug {
     /// Export one completed span.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn export(&self, span: &CompletedSpan) -> ExportResult;
 }
 
@@ -627,6 +663,10 @@ impl Tracer {
     ///
     /// Exporters are called outside the registry lock. An exporter may
     /// therefore interact with the registry without holding its lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `write` fails.
     pub fn register_exporter(&self, exporter: Arc<dyn SpanExporter>) -> TraceResult<()> {
         let mut exporters = self
             .inner
@@ -639,6 +679,10 @@ impl Tracer {
     }
 
     /// Return the current number of registered exporters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `read` fails.
     pub fn exporter_count(&self) -> TraceResult<usize> {
         let exporters = self
             .inner
@@ -650,6 +694,10 @@ impl Tracer {
     }
 
     /// Start a root span with a newly allocated trace identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the input violates this function's preconditions.
     pub fn start_root(&self, name: impl Into<String>) -> TraceResult<SpanStart> {
         self.start_span(name, None)
     }
@@ -658,6 +706,10 @@ impl Tracer {
     ///
     /// The parent context is correlation metadata. It is not treated as
     /// an authenticated identity or an authorization grant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `validate` fails.
     pub fn start_child(
         &self,
         name: impl Into<String>,
@@ -759,7 +811,7 @@ pub struct SpanStart {
 impl SpanStart {
     /// Return the span context for propagation to child operations.
     #[must_use]
-    pub fn context(&self) -> &TraceContext {
+    pub const fn context(&self) -> &TraceContext {
         &self.context
     }
 
@@ -773,6 +825,10 @@ impl SpanStart {
     ///
     /// Export failures are returned to the caller. They must not be
     /// interpreted as failure of the computation being observed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when `now` or `export` fails.
     pub fn end(
         self,
         status: SpanStatus,
@@ -802,6 +858,10 @@ impl SpanStart {
     }
 
     /// Complete a span successfully without additional attributes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the input violates this function's preconditions.
     pub fn end_ok(self) -> TraceResult<Option<CompletedSpan>> {
         self.end(SpanStatus::Ok, TraceAttributes::new())
     }
@@ -809,6 +869,10 @@ impl SpanStart {
     /// Complete a span as failed without recording arbitrary error text.
     ///
     /// Use a stable, non-sensitive error code as an attribute if needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceError`] when the input violates this function's preconditions.
     pub fn end_error(self) -> TraceResult<Option<CompletedSpan>> {
         self.end(SpanStatus::Error, TraceAttributes::new())
     }
@@ -822,6 +886,10 @@ impl SpanStart {
 ///
 /// Attribute names must be qualified, for example
 /// `zamani.execution.stage` or `zamani.planning.outcome`.
+///
+/// # Errors
+///
+/// Returns a [`TraceError`] when the entry cannot be inserted, for example because it is already present.
 pub fn insert_attribute(
     attributes: &mut TraceAttributes,
     key: impl Into<String>,

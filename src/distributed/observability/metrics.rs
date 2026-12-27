@@ -245,6 +245,10 @@ impl MetricName {
     ///
     /// Accepted characters are ASCII letters, digits, underscore, dot,
     /// and hyphen. The first character must be a letter or underscore.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a metric name is empty or malformed.
     pub fn new(value: impl Into<String>) -> MetricsResult<Self> {
         let value = value.into();
 
@@ -285,6 +289,10 @@ pub struct MetricUnit(String);
 
 impl MetricUnit {
     /// Creates a unit identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a metric unit is empty or malformed.
     pub fn new(value: impl Into<String>) -> MetricsResult<Self> {
         let value = value.into();
 
@@ -316,7 +324,22 @@ pub struct LabelName(String);
 
 impl LabelName {
     /// Creates a label name and rejects obvious secret-bearing names.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a label name is empty or malformed; a label name appears to contain sensitive information.
     pub fn new(value: impl Into<String>) -> MetricsResult<Self> {
+        const SENSITIVE_PARTS: &[&str] = &[
+            "password",
+            "passwd",
+            "secret",
+            "credential",
+            "authorization",
+            "access_token",
+            "private_key",
+            "payload",
+        ];
+
         let value = value.into();
 
         let mut chars = value.chars();
@@ -332,17 +355,6 @@ impl LabelName {
         }
 
         let normalized = value.to_ascii_lowercase();
-
-        const SENSITIVE_PARTS: &[&str] = &[
-            "password",
-            "passwd",
-            "secret",
-            "credential",
-            "authorization",
-            "access_token",
-            "private_key",
-            "payload",
-        ];
 
         if SENSITIVE_PARTS.iter().any(|part| normalized.contains(part)) {
             return Err(MetricsError::SensitiveLabelName);
@@ -367,6 +379,10 @@ pub struct LabelValue(String);
 
 impl LabelValue {
     /// Creates a non-empty label value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a label value is empty.
     pub fn new(value: impl Into<String>) -> MetricsResult<Self> {
         let value = value.into();
 
@@ -417,7 +433,7 @@ impl MetricDescriptor {
 
     /// Returns the metric name.
     #[must_use]
-    pub fn name(&self) -> &MetricName {
+    pub const fn name(&self) -> &MetricName {
         &self.name
     }
 
@@ -429,7 +445,7 @@ impl MetricDescriptor {
 
     /// Returns the unit.
     #[must_use]
-    pub fn unit(&self) -> &MetricUnit {
+    pub const fn unit(&self) -> &MetricUnit {
         &self.unit
     }
 
@@ -566,6 +582,13 @@ impl MetricsRegistry {
     ///
     /// Re-registering an identical descriptor and series is idempotent.
     /// Registering an incompatible descriptor under the same name fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "callers build the descriptor and labels to hand over; the registry keeps what it needs"
+    )]
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a metric was registered with an incompatible kind or unit; the configured metric-series budget has been exhausted; a histogram boundary is invalid; or when `lock` fails.
     pub fn register(
         &self,
         descriptor: MetricDescriptor,
@@ -620,6 +643,13 @@ impl MetricsRegistry {
     ///
     /// The boundaries must be strictly increasing. The implementation adds
     /// an implicit final +infinity bucket.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "callers build the descriptor and labels to hand over; the registry keeps what it needs"
+    )]
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a metric was registered with an incompatible kind or unit; the configured metric-series budget has been exhausted; a snapshot or update encountered an invalid internal invariant; or when `validate_boundaries` or `lock` fails.
     pub fn register_histogram(
         &self,
         descriptor: MetricDescriptor,
@@ -697,6 +727,10 @@ impl MetricsRegistry {
     }
 
     /// Adds to a registered counter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a snapshot or update encountered an invalid internal invariant; a counter would overflow its representation; a metric was registered with an incompatible kind or unit; or when `lock` or `get_mut` fails.
     pub fn increment(
         &self,
         name: &MetricName,
@@ -734,6 +768,10 @@ impl MetricsRegistry {
     }
 
     /// Sets a registered gauge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a gauge value is not finite; a snapshot or update encountered an invalid internal invariant; a metric was registered with an incompatible kind or unit; or when `lock` or `get_mut` fails.
     pub fn set_gauge(
         &self,
         name: &MetricName,
@@ -768,6 +806,10 @@ impl MetricsRegistry {
     }
 
     /// Records a non-negative finite histogram observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a histogram observation is negative or not finite; a snapshot or update encountered an invalid internal invariant; a metric was registered with an incompatible kind or unit; or when `lock` or `get_mut` fails.
     pub fn observe(
         &self,
         name: &MetricName,
@@ -836,6 +878,10 @@ impl MetricsRegistry {
     }
 
     /// Returns a deterministic snapshot of all registered metric series.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: a snapshot or update encountered an invalid internal invariant; or when `lock` fails.
     pub fn snapshot(&self) -> MetricsResult<MetricSnapshot> {
         let state = self.state.lock()?;
 
@@ -879,6 +925,10 @@ impl MetricsRegistry {
     }
 
     /// Returns the number of registered metric series.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] when `lock` fails.
     pub fn series_count(&self) -> MetricsResult<usize> {
         Ok(self.state.lock()?.values.len())
     }
@@ -1030,7 +1080,7 @@ mod tests {
         };
 
         assert_eq!(*count, 4);
-        assert_eq!(*sum, 25.5);
+        assert!((*sum - 25.5).abs() < f64::EPSILON);
         assert_eq!(*minimum, Some(0.5));
         assert_eq!(*maximum, Some(15.0));
         assert_eq!(bucket_counts, &[1, 1, 1, 1]);

@@ -46,8 +46,7 @@
 use core::fmt;
 
 use crate::distributed::requirements::{
-    DirectiveKind, DirectiveValue, DistributedDirective, DistributedRequirements,
-    RequirementStrength,
+    DirectiveKind, DistributedDirective, DistributedRequirements, RequirementStrength,
 };
 use crate::frontend::semantic::capabilities::evidence::{
     CapabilityEvidenceResult, CapabilityEvidenceSet, EvidenceSubject,
@@ -267,12 +266,20 @@ impl ResourceDecision {
 /// `ResourceDecision::Unknown`, not an invented failure.
 pub trait ResourceFeasibilityEvaluator {
     /// Evaluates one canonical resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_requirement(
         &self,
         requirement: &ResourceRequirement,
     ) -> Result<ResourceDecision, FeasibilityEvaluationError>;
 
     /// Evaluates one canonical resource constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_constraint(
         &self,
         constraint: &ResourceConstraint,
@@ -294,6 +301,10 @@ pub trait DirectiveFeasibilityEvaluator {
     /// Return `None` when this evaluator does not own the directive namespace.
     /// Unknown mandatory directives must remain indeterminate; they must
     /// never be treated as satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_directive(
         &self,
         directive: &DistributedDirective,
@@ -377,13 +388,13 @@ impl<'a> FeasibilityContext<'a> {
 
     /// Returns the requested capability-evidence scope.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         self.subject
     }
 
     /// Returns the canonical capability evidence.
     #[must_use]
-    pub fn capability_evidence(&self) -> &CapabilityEvidenceSet {
+    pub const fn capability_evidence(&self) -> &CapabilityEvidenceSet {
         self.capability_evidence
     }
 }
@@ -398,6 +409,10 @@ impl<'a> FeasibilityContext<'a> {
 /// A budget exhaustion produces an indeterminate report rather than a
 /// truncated report incorrectly marked feasible.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct FeasibilityBudget {
     max_capability_requirements: Option<usize>,
     max_resource_requirements: Option<usize>,
@@ -540,6 +555,10 @@ impl FeasibilityReport {
 ///
 /// Returns an evaluation error when a resource or directive evaluator fails.
 /// Such a failure is not silently converted into feasibility or infeasibility.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn analyze_feasibility(
     requirements: &DistributedRequirements,
     context: &FeasibilityContext<'_>,
@@ -570,7 +589,6 @@ pub fn analyze_feasibility(
             "distributed.feasibility",
             "An explicitly configured analysis budget was exceeded; no truncated result can be certified feasible.",
         ));
-        indeterminate = true;
 
         return Ok(FeasibilityReport {
             status: FeasibilityStatus::Indeterminate,
@@ -585,7 +603,9 @@ pub fn analyze_feasibility(
     for entry in requirements.capabilities() {
         evaluated_capabilities += 1;
 
-        let decision = context.capability_evidence.evaluate(entry.predicate());
+        let decision = context
+            .capability_evidence
+            .evaluate(context.subject, entry.predicate());
 
         let (severity, message) = match decision {
             CapabilityEvidenceResult::Satisfied => (
@@ -614,11 +634,7 @@ pub fn analyze_feasibility(
         let severity = match (entry.strength(), severity) {
             (
                 RequirementStrength::Preferred | RequirementStrength::Allowed,
-                FindingSeverity::Error,
-            ) => FindingSeverity::Warning,
-            (
-                RequirementStrength::Preferred | RequirementStrength::Allowed,
-                FindingSeverity::Indeterminate,
+                FindingSeverity::Error | FindingSeverity::Indeterminate,
             ) => FindingSeverity::Warning,
             _ => severity,
         };
@@ -632,7 +648,7 @@ pub fn analyze_feasibility(
         findings.push(FeasibilityFinding::new(
             FindingKind::Capability,
             severity,
-            entry.predicate().capability().capability().qualified_name(),
+            entry.predicate().capability().qualified_name(),
             message,
         ));
     }

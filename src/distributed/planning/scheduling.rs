@@ -129,7 +129,7 @@ impl<WorkId, ResourceId> ScheduleProfile<WorkId, ResourceId> {
     /// Use [`ScheduleProfile::with_resource_demands`] when the work unit
     /// requires explicitly identified resources.
     #[must_use]
-    pub fn new(work_id: WorkId, duration: ScheduleTime) -> Self {
+    pub const fn new(work_id: WorkId, duration: ScheduleTime) -> Self {
         Self {
             work_id,
             duration,
@@ -215,7 +215,7 @@ pub enum SchedulingStrategy {
 /// `max_concurrent_units`, `max_work_units`, and `deadline` are explicit
 /// caller policies, not universal language limits. An omitted value imposes
 /// no additional restriction for that dimension.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SchedulingPolicy {
     strategy: SchedulingStrategy,
     max_concurrent_units: Option<usize>,
@@ -351,7 +351,7 @@ impl<WorkId, ResourceId> SchedulePlan<WorkId, ResourceId> {
 
     /// Returns whether the plan contains no work units.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.scheduled.is_empty()
     }
 
@@ -538,6 +538,10 @@ impl std::error::Error for SchedulingError {}
 /// endpoint is unknown, the graph contains a cycle, a resource demand cannot
 /// be satisfied, a configured budget is exceeded, or checked arithmetic
 /// fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn schedule_workload<WorkId, ResourceId>(
     graph: &WorkloadGraph<WorkId>,
     profiles: &[ScheduleProfile<WorkId, ResourceId>],
@@ -748,12 +752,12 @@ where
                 completed.insert(id.clone());
             } else {
                 for (resource_id, amount) in profile.resource_demands() {
-                    let current = used.get_mut(resource_id).ok_or(
+                    let current = used.get_mut(resource_id).ok_or_else(|| {
                         SchedulingError::MissingResourceCapacity {
                             work_unit: format!("{id:?}"),
                             resource: format!("{resource_id:?}"),
-                        },
-                    )?;
+                        }
+                    })?;
 
                     *current = current
                         .checked_add(*amount)
@@ -928,8 +932,8 @@ fn order_ready_work<WorkId, ResourceId>(
                 .cmp(&critical_path.get(left))
                 .then_with(|| left.cmp(right)),
             SchedulingStrategy::LongestProcessingTimeFirst => right_profile
-                .map(|profile| profile.duration())
-                .cmp(&left_profile.map(|profile| profile.duration()))
+                .map(ScheduleProfile::duration)
+                .cmp(&left_profile.map(ScheduleProfile::duration))
                 .then_with(|| left.cmp(right)),
             SchedulingStrategy::StableIdentifierOrder => left.cmp(right),
         }
@@ -971,6 +975,10 @@ where
 ///
 /// This validation does not certify that the resource snapshot remains
 /// current, that placement is authorized, or that runtime dispatch succeeds.
+///
+/// # Errors
+///
+/// Returns a [`SchedulingError`] in these cases: the input graph contains repeated logical work-unit identifiers; a scheduling profile refers to a work unit not in the graph; multiple scheduling profiles refer to the same work unit; a work unit has no scheduling profile; the input graph contains a dependency whose endpoint is unknown.
 pub fn validate_schedule<WorkId, ResourceId>(
     graph: &WorkloadGraph<WorkId>,
     profiles: &[ScheduleProfile<WorkId, ResourceId>],
@@ -1054,7 +1062,7 @@ where
     let makespan = plan
         .scheduled()
         .iter()
-        .map(|work| work.finish())
+        .map(ScheduledWork::finish)
         .max()
         .unwrap_or(0);
 
@@ -1215,7 +1223,7 @@ mod tests {
     fn empty_workload_has_empty_schedule() {
         let workload = graph(&[], &[]);
 
-        let plan = schedule_workload(&workload, &[], &[], SchedulingPolicy::new())
+        let plan = schedule_workload::<u64, &str>(&workload, &[], &[], SchedulingPolicy::new())
             .expect("empty workload is valid");
 
         assert!(plan.is_empty());

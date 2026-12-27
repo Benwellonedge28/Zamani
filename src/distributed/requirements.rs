@@ -421,7 +421,7 @@ pub enum RequirementAnalysisStatus {
 impl RequirementAnalysisStatus {
     /// Returns whether analysis completed without known omissions.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         matches!(self, Self::Complete)
     }
 }
@@ -450,9 +450,8 @@ impl fmt::Display for RequirementError {
         match self {
             Self::InvalidDirectiveKey { namespace, name } => write!(
                 f,
-                "invalid distributed directive key: namespace {:?}, name {:?}; \
-                 components must be non-empty and contain no control characters",
-                namespace, name
+                "invalid distributed directive key: namespace {namespace:?}, name {name:?}; \
+                 components must be non-empty and contain no control characters"
             ),
             Self::IncompleteAnalysis { reasons } => {
                 f.write_str("distributed requirement analysis is incomplete")?;
@@ -502,7 +501,7 @@ impl DistributedRequirements {
     /// An empty collection is meaningful only when the caller knows that all
     /// relevant requirement sources have been examined.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             capabilities: Vec::new(),
             resources: Vec::new(),
@@ -538,13 +537,13 @@ impl DistributedRequirements {
 
     /// Returns the current analysis status.
     #[must_use]
-    pub fn status(&self) -> &RequirementAnalysisStatus {
+    pub const fn status(&self) -> &RequirementAnalysisStatus {
         &self.status
     }
 
     /// Returns whether the collection is known to be complete.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.status.is_complete()
     }
 
@@ -627,7 +626,7 @@ impl DistributedRequirements {
     /// This does not establish that the source program has no requirements;
     /// check [`Self::is_complete`] as well.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.capabilities.is_empty()
             && self.resources.is_empty()
             && self.resource_constraints.is_empty()
@@ -639,7 +638,7 @@ impl DistributedRequirements {
     /// The return type is `usize` because it counts elements in this
     /// in-memory Rust collection; it is not a semantic capacity limit.
     #[must_use]
-    pub fn entry_count(&self) -> usize {
+    pub const fn entry_count(&self) -> usize {
         self.capabilities
             .len()
             .saturating_add(self.resources.len())

@@ -75,7 +75,7 @@
 use core::fmt;
 use core::num::NonZeroU128;
 use core::str::FromStr;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use rand::random;
 use serde::{Deserialize, Serialize};
@@ -135,7 +135,7 @@ impl<T> From<PoisonError<T>> for IdError {
 /// This representation is public for inspection and explicit integration,
 /// but its fields remain private so invalid values cannot be constructed
 /// through ordinary struct literals.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct DistributedId {
     namespace: NonZeroU128,
     sequence: NonZeroU128,
@@ -143,6 +143,10 @@ pub struct DistributedId {
 
 impl DistributedId {
     /// Construct an ID from its namespace and sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdError`] in these cases: the namespace component must be non-zero; the sequence component must be non-zero.
     pub fn new(namespace: u128, sequence: u128) -> Result<Self, IdError> {
         let namespace = NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
         let sequence = NonZeroU128::new(sequence).ok_or(IdError::ZeroSequence)?;
@@ -187,10 +191,10 @@ impl DistributedId {
 /// supplied through [`IdAllocator::with_namespace`].
 ///
 /// The namespace is an identity partition, not an authentication token.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct IdAllocator {
     namespace: NonZeroU128,
-    next_sequence: Mutex<Option<NonZeroU128>>,
+    next_sequence: Arc<Mutex<Option<NonZeroU128>>>,
 }
 
 impl IdAllocator {
@@ -200,13 +204,14 @@ impl IdAllocator {
     /// but does not provide a formal uniqueness guarantee across independent
     /// allocators. Use `with_namespace` when namespace uniqueness is managed
     /// externally.
+    #[must_use]
     pub fn new() -> Self {
         loop {
             let candidate = random::<u128>();
             if let Some(namespace) = NonZeroU128::new(candidate) {
                 return Self {
                     namespace,
-                    next_sequence: Mutex::new(NonZeroU128::new(1)),
+                    next_sequence: Arc::new(Mutex::new(NonZeroU128::new(1))),
                 };
             }
         }
@@ -216,12 +221,16 @@ impl IdAllocator {
     ///
     /// The caller is responsible for ensuring that the namespace is unique
     /// wherever globally unique IDs are required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdError`] in these cases: the namespace component must be non-zero.
     pub fn with_namespace(namespace: u128) -> Result<Self, IdError> {
         let namespace = NonZeroU128::new(namespace).ok_or(IdError::ZeroNamespace)?;
 
         Ok(Self {
             namespace,
-            next_sequence: Mutex::new(NonZeroU128::new(1)),
+            next_sequence: Arc::new(Mutex::new(NonZeroU128::new(1))),
         })
     }
 
@@ -248,20 +257,6 @@ impl IdAllocator {
     }
 }
 
-impl Clone for IdAllocator {
-    fn clone(&self) -> Self {
-        Self {
-            namespace: self.namespace,
-            next_sequence: Mutex::new(
-                *self
-                    .next_sequence
-                    .lock()
-                    .expect("cannot clone a poisoned distributed ID allocator"),
-            ),
-        }
-    }
-}
-
 impl Default for IdAllocator {
     fn default() -> Self {
         Self::new()
@@ -275,12 +270,18 @@ impl Default for IdAllocator {
 macro_rules! define_distributed_id {
     ($name:ident, $prefix:literal) => {
         #[doc = concat!("Typed logical identifier for `", stringify!($name), "`.")]
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        #[derive(
+            Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+        )]
         #[serde(transparent)]
         pub struct $name(DistributedId);
 
         impl $name {
             /// Construct an ID from its namespace and sequence.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`IdError`] when the arguments are invalid.
             pub fn new(namespace: u128, sequence: u128) -> Result<Self, IdError> {
                 Ok(Self(DistributedId::new(namespace, sequence)?))
             }
@@ -304,6 +305,10 @@ macro_rules! define_distributed_id {
             }
 
             /// Parse this category's canonical textual representation.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`IdError`] when the input cannot be parsed.
             pub fn parse(value: &str) -> Result<Self, IdError> {
                 value.parse()
             }
@@ -357,11 +362,18 @@ define_distributed_id!(ChannelId, "channel");
 define_distributed_id!(DistributedStateId, "state");
 define_distributed_id!(CheckpointId, "checkpoint");
 define_distributed_id!(DeploymentId, "deployment");
+define_distributed_id!(DependencyId, "dependency");
+define_distributed_id!(SpanId, "span");
 
 /// Allocate a typed ID using the shared allocator.
 macro_rules! allocator_method {
     ($method:ident, $type:ident) => {
         /// Allocate a fresh identity of this category.
+        ///
+        /// # Errors
+        ///
+        /// Returns [`IdError::Exhausted`] once the sequence space is used up,
+        /// or [`IdError::AllocatorPoisoned`] when its lock is poisoned.
         pub fn $method(&self) -> Result<$type, IdError> {
             Ok($type(self.allocate()?))
         }
@@ -381,6 +393,8 @@ impl IdAllocator {
     allocator_method!(state_id, DistributedStateId);
     allocator_method!(checkpoint_id, CheckpointId);
     allocator_method!(deployment_id, DeploymentId);
+    allocator_method!(dependency_id, DependencyId);
+    allocator_method!(span_id, SpanId);
 }
 
 #[cfg(test)]
@@ -505,7 +519,7 @@ mod tests {
     fn maximum_sequence_is_allocated_without_wrapping() {
         let allocator = IdAllocator {
             namespace: NonZeroU128::new(1).unwrap(),
-            next_sequence: Mutex::new(NonZeroU128::new(u128::MAX)),
+            next_sequence: Arc::new(Mutex::new(NonZeroU128::new(u128::MAX))),
         };
 
         assert_eq!(allocator.task_id().unwrap().sequence(), u128::MAX);

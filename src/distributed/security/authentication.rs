@@ -151,7 +151,7 @@ impl Default for AuthenticationConfig {
     fn default() -> Self {
         Self {
             challenge_lifetime: Duration::from_secs(30),
-            session_lifetime: Duration::from_secs(3600),
+            session_lifetime: Duration::from_hours(1),
             max_pending_challenges: None,
             max_sessions: None,
         }
@@ -163,6 +163,10 @@ impl AuthenticationConfig {
     ///
     /// A zero duration is rejected because it would make the corresponding
     /// operation expire immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when validation finds a violated invariant.
     pub fn validate(&self) -> DistributedResult<()> {
         if self.challenge_lifetime.is_zero() {
             return Err(DistributedError::invalid_configuration(
@@ -233,8 +237,12 @@ pub struct AuthenticationResponse {
 impl AuthenticationResponse {
     /// Construct a response using an existing identity key pair.
     ///
-    /// The private key remains inside IdentityKeyPair. It is not serialized
+    /// The private key remains inside `IdentityKeyPair`. It is not serialized
     /// or returned by this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `prove_challenge` fails.
     pub fn create(
         key_pair: &IdentityKeyPair,
         challenge: &AuthenticationChallenge,
@@ -256,7 +264,7 @@ impl AuthenticationResponse {
 
     /// Return the public identity document.
     #[must_use]
-    pub fn identity(&self) -> &PeerIdentityDocument {
+    pub const fn identity(&self) -> &PeerIdentityDocument {
         &self.identity
     }
 }
@@ -283,6 +291,10 @@ impl AuthenticationResponse {
 /// trusted. It does not grant authorization for any particular operation.
 pub trait PeerTrustStore: Send + Sync {
     /// Verify that this principal and public key are trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when verification fails.
     fn verify_peer(&self, identity: &PeerIdentity) -> DistributedResult<()>;
 }
 
@@ -294,7 +306,7 @@ pub trait PeerTrustStore: Send + Sync {
 ///
 /// This implementation is useful for local deployments, tests and
 /// controlled environments. Production deployments may inject a persistent
-/// or externally managed PeerTrustStore.
+/// or externally managed `PeerTrustStore`.
 ///
 /// An empty registry trusts nobody.
 ///
@@ -314,8 +326,12 @@ impl InMemoryPeerTrustStore {
 
     /// Explicitly trust the principal/public-key binding.
     ///
-    /// Registering a new key does not remove older keys. Use revoke_key or
-    /// revoke_principal to remove trust.
+    /// Registering a new key does not remove older keys. Use `revoke_key` or
+    /// `revoke_principal` to remove trust.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn trust_peer(&self, identity: &PeerIdentity) -> DistributedResult<()> {
         identity.validate()?;
 
@@ -335,6 +351,10 @@ impl InMemoryPeerTrustStore {
     }
 
     /// Revoke one principal/public-key binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn revoke_key(
         &self,
         principal: &PrincipalId,
@@ -361,6 +381,10 @@ impl InMemoryPeerTrustStore {
     }
 
     /// Revoke all registered keys for one principal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn revoke_principal(&self, principal: &PrincipalId) -> DistributedResult<bool> {
         let mut trusted = self.trusted.write().map_err(|_| {
             authentication_error(
@@ -411,7 +435,7 @@ impl PeerTrustStore for InMemoryPeerTrustStore {
 /// cloud IAM, API-key systems or other external mechanisms.
 ///
 /// The provider must validate all protocol-specific properties before
-/// returning a PeerIdentity. Examples include:
+/// returning a `PeerIdentity`. Examples include:
 ///
 /// - issuer and audience validation;
 /// - token signature and expiry validation;
@@ -421,7 +445,7 @@ impl PeerTrustStore for InMemoryPeerTrustStore {
 /// - proof-of-possession requirements;
 /// - provider-specific revocation checks.
 ///
-/// The returned identity is still checked against PeerTrustStore.
+/// The returned identity is still checked against `PeerTrustStore`.
 ///
 /// The evidence parameter is borrowed so this module does not retain or
 /// clone provider credentials or assertions.
@@ -432,6 +456,10 @@ pub trait ExternalAuthenticationProvider: Send + Sync {
     fn method(&self) -> &PolicyIdentifier;
 
     /// Validate provider-specific evidence and return the verified identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn authenticate(&self, evidence: &[u8]) -> DistributedResult<PeerIdentity>;
 }
 
@@ -497,7 +525,7 @@ impl AuthenticatedSession {
 
     /// Return the authenticated subject.
     #[must_use]
-    pub fn subject(&self) -> &AuthenticatedSubject {
+    pub const fn subject(&self) -> &AuthenticatedSubject {
         &self.subject
     }
 
@@ -521,7 +549,7 @@ impl fmt::Debug for AuthenticatedSession {
             .field("id", &"[REDACTED]")
             .field("subject", &self.subject)
             .field("expired", &self.is_expired())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -544,6 +572,10 @@ impl fmt::Debug for AuthenticatedSession {
 /// sessions must be validated across multiple runtime processes.
 pub trait AuthenticationSessionStore: Send + Sync {
     /// Persist or register a new session.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the entry cannot be inserted, for example because it is already present.
     fn insert(
         &self,
         id: SessionId,
@@ -554,11 +586,19 @@ pub trait AuthenticationSessionStore: Send + Sync {
     /// Return the subject for an active session.
     ///
     /// Expired or revoked sessions must return `Ok(None)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the item is not found.
     fn get(&self, id: &SessionId) -> DistributedResult<Option<AuthenticatedSubject>>;
 
     /// Revoke a session.
     ///
     /// Returns true when an active session was removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn revoke(&self, id: &SessionId) -> DistributedResult<bool>;
 }
 
@@ -720,6 +760,10 @@ impl AuthenticationService {
     ///
     /// An explicit trust store is mandatory. An empty trust store is
     /// default-deny.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(
         config: AuthenticationConfig,
         trust_store: Arc<dyn PeerTrustStore>,
@@ -734,6 +778,10 @@ impl AuthenticationService {
     /// Construct an authentication service with an injected session store.
     ///
     /// Use this constructor for shared or durable session storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn with_session_store(
         config: AuthenticationConfig,
         trust_store: Arc<dyn PeerTrustStore>,
@@ -753,6 +801,13 @@ impl AuthenticationService {
     ///
     /// The challenge is recorded locally and expires after the configured
     /// challenge lifetime.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "callers hand over a freshly chosen method; the challenge records it"
+    )]
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `try_fill_bytes` or `lock` fails.
     pub fn issue_challenge(
         &self,
         method: PolicyIdentifier,
@@ -820,6 +875,10 @@ impl AuthenticationService {
     ///
     /// A successful cryptographic proof is not sufficient by itself:
     /// the principal/public-key binding must also be trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock`, `from_document`, `verify` or `verify_peer` fails.
     pub fn complete_authentication(
         &self,
         response: AuthenticationResponse,
@@ -873,7 +932,7 @@ impl AuthenticationService {
 
         self.trust_store.verify_peer(&identity)?;
 
-        self.establish_session(identity, pending.method)
+        self.establish_session(&identity, pending.method)
     }
 
     /// Authenticate using an external provider adapter.
@@ -884,6 +943,10 @@ impl AuthenticationService {
     ///
     /// This service still validates the returned identity and requires an
     /// explicit trusted principal/public-key binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `authenticate`, `validate` or `verify_peer` fails.
     pub fn authenticate_external(
         &self,
         provider: &dyn ExternalAuthenticationProvider,
@@ -895,12 +958,16 @@ impl AuthenticationService {
 
         self.trust_store.verify_peer(&identity)?;
 
-        self.establish_session(identity, provider.method().clone())
+        self.establish_session(&identity, provider.method().clone())
     }
 
     /// Resolve an active session into its authenticated subject.
     ///
     /// A missing, expired or revoked session is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn authenticate_session(&self, id: &SessionId) -> DistributedResult<AuthenticatedSubject> {
         self.session_store
             .get(id)?
@@ -908,6 +975,10 @@ impl AuthenticationService {
     }
 
     /// Revoke a session.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn revoke_session(&self, id: &SessionId) -> DistributedResult<bool> {
         self.session_store.revoke(id)
     }
@@ -926,10 +997,10 @@ impl AuthenticationService {
 
     fn establish_session(
         &self,
-        identity: PeerIdentity,
+        identity: &PeerIdentity,
         method: PolicyIdentifier,
     ) -> DistributedResult<AuthenticatedSession> {
-        let subject = AuthenticatedSubject::from_verified_identity(&identity, method)?;
+        let subject = AuthenticatedSubject::from_verified_identity(identity, method)?;
 
         let expires_at = Instant::now()
             .checked_add(self.config.session_lifetime)
@@ -1152,13 +1223,17 @@ mod tests {
 
     #[test]
     fn configuration_rejects_zero_lifetimes() {
-        let mut config = AuthenticationConfig::default();
-        config.challenge_lifetime = Duration::ZERO;
+        let config = AuthenticationConfig {
+            challenge_lifetime: Duration::ZERO,
+            ..AuthenticationConfig::default()
+        };
 
         assert!(config.validate().is_err());
 
-        let mut config = AuthenticationConfig::default();
-        config.session_lifetime = Duration::ZERO;
+        let config = AuthenticationConfig {
+            session_lifetime: Duration::ZERO,
+            ..AuthenticationConfig::default()
+        };
 
         assert!(config.validate().is_err());
     }

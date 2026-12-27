@@ -267,8 +267,7 @@ impl fmt::Display for DependencyValidationError {
         match self {
             Self::InvalidKind { namespace, name } => write!(
                 formatter,
-                "invalid dependency kind namespace {:?}, name {:?}",
-                namespace, name
+                "invalid dependency kind namespace {namespace:?}, name {name:?}"
             ),
             Self::SelfDependency { task } => {
                 write!(formatter, "task {task} cannot depend on itself")
@@ -567,6 +566,10 @@ impl DependencyGraph {
     /// Iterates over dependencies leaving a task in deterministic ID order.
     ///
     /// Returns an error when the task is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: the task is not registered in this graph.
     pub fn outgoing(
         &self,
         task: TaskId,
@@ -582,6 +585,10 @@ impl DependencyGraph {
     /// Iterates over dependencies entering a task in deterministic ID order.
     ///
     /// Returns an error when the task is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: the task is not registered in this graph.
     pub fn incoming(
         &self,
         task: TaskId,

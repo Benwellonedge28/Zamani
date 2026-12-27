@@ -239,7 +239,7 @@ impl CommunicationChannel {
     /// authority. This constructor does not allocate IDs or register the
     /// channel with a runtime.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ChannelId,
         name: ChannelName,
         operation: CommunicationOperation,
@@ -263,13 +263,13 @@ impl CommunicationChannel {
 
     /// Return the channel's descriptive name.
     #[must_use]
-    pub fn name(&self) -> &ChannelName {
+    pub const fn name(&self) -> &ChannelName {
         &self.name
     }
 
     /// Return the open-world operation associated with this channel.
     #[must_use]
-    pub fn operation(&self) -> &CommunicationOperation {
+    pub const fn operation(&self) -> &CommunicationOperation {
         &self.operation
     }
 
@@ -343,7 +343,7 @@ impl CommunicationRecipients {
 
     /// Return the number of recipients represented by this value.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.participants.len()
     }
 
@@ -351,7 +351,7 @@ impl CommunicationRecipients {
     ///
     /// Values constructed successfully by [`Self::new`] are never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.participants.is_empty()
     }
 
@@ -395,7 +395,7 @@ impl<P> CommunicationMessage<P> {
     /// if a future semantic policy explicitly forbids self-delivery. This
     /// constructor does not forbid self-delivery: local communication is a
     /// valid possible realization.
-    pub fn new(
+    pub const fn new(
         id: MessageId,
         channel: ChannelId,
         sender: ParticipantId,
@@ -435,7 +435,7 @@ impl<P> CommunicationMessage<P> {
 
     /// Return the validated logical recipients.
     #[must_use]
-    pub fn recipients(&self) -> &CommunicationRecipients {
+    pub const fn recipients(&self) -> &CommunicationRecipients {
         &self.recipients
     }
 
@@ -457,7 +457,7 @@ impl<P> CommunicationMessage<P> {
     /// remains semantically valid. Callers must preserve their canonical
     /// payload invariants.
     #[must_use]
-    pub fn payload_mut(&mut self) -> &mut P {
+    pub const fn payload_mut(&mut self) -> &mut P {
         &mut self.payload
     }
 
@@ -520,7 +520,7 @@ impl fmt::Display for CommunicationValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidText { field } => {
-                write!(f, "invalid communication {}", field)
+                write!(f, "invalid communication {field}")
             }
             Self::NoRecipients => {
                 f.write_str("a communication message requires at least one recipient")

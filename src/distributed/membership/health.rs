@@ -108,7 +108,7 @@ use std::time::{Duration, Instant};
 
 use crate::distributed::ids::ParticipantId;
 use crate::distributed::membership::registry::{
-    MembershipRegistry, MembershipRegistryError, MembershipState, ParticipantRecord,
+    MembershipRegistry, MembershipRegistryError, MembershipState,
 };
 use crate::distributed::transport::traits::AuthenticatedPeer;
 
@@ -491,7 +491,7 @@ struct PeerSession {
 }
 
 impl PeerSession {
-    fn new(session_id: PeerSessionId, now: Instant) -> Self {
+    const fn new(session_id: PeerSessionId, now: Instant) -> Self {
         Self {
             session_id,
             started_at: now,
@@ -534,7 +534,7 @@ impl fmt::Debug for HealthMonitor {
                 .debug_struct("HealthMonitor")
                 .field("policy", &self.policy)
                 .field("tracked_sessions", &sessions.len())
-                .finish(),
+                .finish_non_exhaustive(),
 
             Err(_) => formatter
                 .debug_struct("HealthMonitor")
@@ -762,6 +762,10 @@ impl HealthMonitor {
     /// monotonic clock domain as the registry records.
     ///
     /// Remote wall-clock timestamps must never be supplied here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthMonitorError`] when `snapshot`, `lock` or `mark_suspected` fails.
     pub fn evaluate_at(&self, now: Instant) -> HealthResult<Vec<HealthObservation>> {
         let records = self.registry.snapshot()?;
         let mut sessions = self.sessions.lock()?;
@@ -827,9 +831,9 @@ impl HealthMonitor {
                 HealthStatus::Leaving
             } else if effective_state == MembershipState::Unavailable {
                 HealthStatus::Unavailable
-            } else if session.suspected && session.last_heartbeat.is_some() {
-                HealthStatus::Recovering
             } else if age >= self.policy.suspect_after {
+                // A participant that has gone quiet again is suspected, even
+                // if it was part-way through recovering.
                 HealthStatus::Suspected
             } else if session.suspected {
                 HealthStatus::Recovering
@@ -859,6 +863,10 @@ impl HealthMonitor {
     /// Return the current health observation for one participant.
     ///
     /// Returns `None` if the participant is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthMonitorError`] when `evaluate` fails.
     pub fn observe(
         &self,
         participant_id: ParticipantId,
@@ -877,11 +885,19 @@ impl HealthMonitor {
     ///
     /// It is intended for transport-session teardown and controlled runtime
     /// cleanup. A later session must be explicitly authenticated and begun.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthMonitorError`] when `lock` fails.
     pub fn forget_session(&self, participant_id: ParticipantId) -> HealthResult<bool> {
         Ok(self.sessions.lock()?.remove(&participant_id).is_some())
     }
 
     /// Return the number of participants with tracked authenticated sessions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthMonitorError`] when `lock` fails.
     pub fn tracked_session_count(&self) -> HealthResult<usize> {
         Ok(self.sessions.lock()?.len())
     }

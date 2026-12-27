@@ -235,6 +235,10 @@ impl EventName {
     /// - `membership.participant_joined`
     /// - `checkpoint.restoration_completed`
     /// - `vendor.extension.operation_observed`
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: event name is invalid.
     pub fn new(value: impl Into<String>) -> EventResult<Self> {
         let value = value.into();
 
@@ -345,7 +349,11 @@ pub struct EventTimestamp {
 
 impl EventTimestamp {
     /// Construct a timestamp from Unix seconds and nanoseconds.
-    pub fn new(unix_seconds: u64, nanoseconds: u32) -> EventResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: event timestamp is invalid.
+    pub const fn new(unix_seconds: u64, nanoseconds: u32) -> EventResult<Self> {
         if nanoseconds >= 1_000_000_000 {
             return Err(EventError::InvalidTimestamp);
         }
@@ -360,13 +368,16 @@ impl EventTimestamp {
     ///
     /// A system clock earlier than the Unix epoch is reported rather
     /// than silently replaced with an invented timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: system clock is unavailable; or when `duration_since` fails.
     pub fn now() -> EventResult<Self> {
         let duration = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| EventError::ClockUnavailable)?;
 
-        let unix_seconds =
-            u64::try_from(duration.as_secs()).map_err(|_| EventError::TimestampOutOfRange)?;
+        let unix_seconds = duration.as_secs();
 
         Ok(Self {
             unix_seconds,
@@ -415,7 +426,7 @@ pub enum EventValue {
 
 /// Structured event attributes.
 ///
-/// BTreeMap provides deterministic iteration order.
+/// `BTreeMap` provides deterministic iteration order.
 ///
 /// Keys should be qualified and stable. Attribute values must contain
 /// operational metadata rather than private computational data.
@@ -499,27 +510,27 @@ impl EventContext {
 
     /// Associate a correlation identity.
     #[must_use]
-    pub fn with_correlation(mut self, correlation_id: CorrelationId) -> Self {
+    pub const fn with_correlation(mut self, correlation_id: CorrelationId) -> Self {
         self.correlation_id = Some(correlation_id);
         self
     }
 
     /// Associate the message that directly caused the observation.
     #[must_use]
-    pub fn with_causation(mut self, message_id: MessageId) -> Self {
+    pub const fn with_causation(mut self, message_id: MessageId) -> Self {
         self.causation_message_id = Some(message_id);
         self
     }
 
     /// Return the correlation identity.
     #[must_use]
-    pub fn correlation_id(&self) -> Option<&CorrelationId> {
+    pub const fn correlation_id(&self) -> Option<&CorrelationId> {
         self.correlation_id.as_ref()
     }
 
     /// Return the causation message identity.
     #[must_use]
-    pub fn causation_message_id(&self) -> Option<&MessageId> {
+    pub const fn causation_message_id(&self) -> Option<&MessageId> {
         self.causation_message_id.as_ref()
     }
 }
@@ -547,7 +558,8 @@ impl DistributedEvent {
     ///
     /// Supplying the timestamp explicitly allows deterministic tests,
     /// replay, and integration with externally established clocks.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         category: EventCategory,
         name: EventName,
         timestamp: EventTimestamp,
@@ -566,6 +578,10 @@ impl DistributedEvent {
     }
 
     /// Construct an event using the current system clock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] when `now` fails.
     pub fn observed(
         category: EventCategory,
         name: EventName,
@@ -583,7 +599,7 @@ impl DistributedEvent {
 
     /// Attach correlation and causation context.
     #[must_use]
-    pub fn with_context(mut self, context: EventContext) -> Self {
+    pub const fn with_context(mut self, context: EventContext) -> Self {
         self.context = context;
         self
     }
@@ -594,6 +610,10 @@ impl DistributedEvent {
     ///
     /// This method deliberately does not accept arbitrary serialized
     /// execution payloads.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: attribute key is invalid.
     pub fn with_attribute(
         mut self,
         key: impl Into<String>,
@@ -622,7 +642,7 @@ impl DistributedEvent {
 
     /// Return the qualified event name.
     #[must_use]
-    pub fn name(&self) -> &EventName {
+    pub const fn name(&self) -> &EventName {
         &self.name
     }
 
@@ -634,7 +654,7 @@ impl DistributedEvent {
 
     /// Return the logical event subject.
     #[must_use]
-    pub fn subject(&self) -> &EventSubject {
+    pub const fn subject(&self) -> &EventSubject {
         &self.subject
     }
 
@@ -646,13 +666,13 @@ impl DistributedEvent {
 
     /// Return correlation and causation context.
     #[must_use]
-    pub fn context(&self) -> &EventContext {
+    pub const fn context(&self) -> &EventContext {
         &self.context
     }
 
     /// Return structured operational attributes.
     #[must_use]
-    pub fn attributes(&self) -> &EventAttributes {
+    pub const fn attributes(&self) -> &EventAttributes {
         &self.attributes
     }
 }
@@ -749,6 +769,10 @@ pub trait EventSink: Send + Sync + fmt::Debug {
     /// Returning an error means that this observer did not confirm
     /// successful acceptance. It does not mean that the underlying
     /// computational operation failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] when the input violates this function's preconditions.
     fn emit(&self, event: &DistributedEvent) -> EventResult<()>;
 }
 
@@ -778,6 +802,10 @@ impl CompositeEventSink {
     /// Register an additional observer.
     ///
     /// The caller controls observer lifecycle through its Arc ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: event observer registry synchronization failed; or when `write` fails.
     pub fn register(&self, observer: Arc<dyn EventSink>) -> EventResult<()> {
         let mut observers = self
             .observers
@@ -790,6 +818,10 @@ impl CompositeEventSink {
     }
 
     /// Return the number of registered observers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: event observer registry synchronization failed; or when `read` fails.
     pub fn observer_count(&self) -> EventResult<usize> {
         let observers = self
             .observers
@@ -805,6 +837,10 @@ impl CompositeEventSink {
     /// receiving the same event.
     ///
     /// The result reports all observer failures encountered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventError`] in these cases: event observer registry synchronization failed; one or more event observers failed; or when `read` fails.
     pub fn emit_all(&self, event: &DistributedEvent) -> EventResult<()> {
         let observers = self
             .observers

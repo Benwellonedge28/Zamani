@@ -206,7 +206,7 @@ impl ExecutionControl {
 
     /// Sets an absolute monotonic-clock deadline.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: Instant) -> Self {
+    pub const fn with_deadline(mut self, deadline: Instant) -> Self {
         self.deadline = Some(deadline);
         self
     }
@@ -215,6 +215,10 @@ impl ExecutionControl {
     ///
     /// Returns an error if the duration cannot be represented by the
     /// underlying clock.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the value is rejected.
     pub fn with_timeout(self, timeout: Duration) -> DistributedResult<Self> {
         let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
             DistributedError::invalid_input("execution timeout exceeds the supported clock range")
@@ -312,6 +316,10 @@ pub trait ExecutablePlan: Send + Sync {
     ///
     /// Runtime-specific resource revalidation and reservation remain
     /// responsibilities of the appropriate runtime/resource provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when validation finds a violated invariant.
     fn validate_for_execution(&self) -> DistributedResult<()>;
 }
 
@@ -502,6 +510,12 @@ impl fmt::Display for ProviderRegistryError {
 
 impl std::error::Error for ProviderRegistryError {}
 
+/// A provider shared between the registry and running executions.
+pub type SharedProvider<W, O> = Arc<dyn ExecutionProvider<W, O>>;
+
+/// A registered provider together with the identifier it was registered under.
+pub type NamedProvider<W, O> = (String, SharedProvider<W, O>);
+
 /// Dynamically managed execution-provider registry.
 ///
 /// The registry has no global singleton.
@@ -666,9 +680,7 @@ where
         Ok(providers.keys().cloned().collect())
     }
 
-    fn snapshot(
-        &self,
-    ) -> Result<Vec<(String, Arc<dyn ExecutionProvider<W, O>>)>, ProviderRegistryError> {
+    fn snapshot(&self) -> Result<Vec<NamedProvider<W, O>>, ProviderRegistryError> {
         let providers = self
             .providers
             .read()
@@ -718,7 +730,7 @@ impl<O> TaskExecutionResult<O> {
 
     /// Returns the execution output.
     #[must_use]
-    pub fn output(&self) -> &O {
+    pub const fn output(&self) -> &O {
         &self.output
     }
 
@@ -772,13 +784,13 @@ impl<O> ExecutionReport<O> {
 
     /// Returns the number of successfully executed tasks.
     #[must_use]
-    pub fn completed_tasks(&self) -> usize {
+    pub const fn completed_tasks(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether the execution contained no tasks.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -795,7 +807,7 @@ impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
             .field("plan_id", &self.plan_id)
             .field("results", &self.results)
             .field("elapsed", &self.elapsed())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -806,8 +818,10 @@ impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
 ///
 /// No incomplete execution is represented as a successful report.
 pub struct ExecutionFailure<O> {
-    error: DistributedError,
-    partial_report: ExecutionReport<O>,
+    // Both parts are boxed so `Result<_, ExecutionFailure<_>>` stays small
+    // on the success path.
+    error: Box<DistributedError>,
+    partial_report: Box<ExecutionReport<O>>,
 }
 
 impl<O> ExecutionFailure<O> {
@@ -820,7 +834,7 @@ impl<O> ExecutionFailure<O> {
     /// Consumes the failure and returns its original error.
     #[must_use]
     pub fn into_error(self) -> DistributedError {
-        self.error
+        *self.error
     }
 
     /// Returns successfully completed results preceding the failure.
@@ -832,7 +846,7 @@ impl<O> ExecutionFailure<O> {
     /// Consumes the failure and returns both the error and partial results.
     #[must_use]
     pub fn into_parts(self) -> (DistributedError, ExecutionReport<O>) {
-        (self.error, self.partial_report)
+        (*self.error, *self.partial_report)
     }
 }
 
@@ -926,7 +940,7 @@ where
 
     /// Returns the shared provider registry.
     #[must_use]
-    pub fn registry(&self) -> &Arc<ProviderRegistry<W, O>> {
+    pub const fn registry(&self) -> &Arc<ProviderRegistry<W, O>> {
         &self.providers
     }
 
@@ -957,6 +971,10 @@ where
     ///
     /// A successful report is returned only after every work item
     /// completes successfully.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     pub fn execute<P>(
         &self,
         plan: &P,
@@ -971,13 +989,13 @@ where
         let mut results = Vec::new();
 
         let fail = |error, results, started_at| ExecutionFailure {
-            error,
-            partial_report: ExecutionReport {
+            error: Box::new(error),
+            partial_report: Box::new(ExecutionReport {
                 plan_id,
                 results,
                 started_at,
                 finished_at: Instant::now(),
-            },
+            }),
         };
 
         if let Err(error) = control.check() {
@@ -1025,7 +1043,7 @@ where
 
             let task_id = plan.task_id(work);
 
-            let mut selected: Option<(u128, String, Arc<dyn ExecutionProvider<W, O>>)> = None;
+            let mut selected: Option<(u128, String, SharedProvider<W, O>)> = None;
 
             let mut assessment_errors = Vec::new();
 
@@ -1373,7 +1391,7 @@ mod tests {
         struct RejectingProvider;
 
         impl ExecutionProvider<TestWork, u64> for RejectingProvider {
-            fn provider_id(&self) -> &str {
+            fn provider_id(&self) -> &'static str {
                 "rejecting"
             }
 

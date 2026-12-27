@@ -2,6 +2,10 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
 #![deny(unused_must_use)]
+#![allow(
+    clippy::significant_drop_tightening,
+    reason = "lock guards here cover a whole check-and-update, so no other thread sees a half-applied change"
+)]
 
 //! # Zamani Distributed Computing
 //!
@@ -720,7 +724,7 @@ mod tests {
     /// Execution remains a dedicated subsystem.
     #[test]
     fn execution_subsystem_is_composed() {
-        assert_ne!(execution::DISTRIBUTED_EXECUTOR_API_VERSION, 0);
+        assert_ne!(execution::executor::DISTRIBUTED_EXECUTOR_API_VERSION, 0);
     }
 
     /// Transport remains independent of the execution implementation.
@@ -744,7 +748,7 @@ mod tests {
     /// Resilience remains an independent authority.
     #[test]
     fn resilience_subsystem_is_composed() {
-        let _ = core::any::type_name::<resilience::RetryCoordinator>();
+        let _ = core::any::type_name::<resilience::retry::RetryEvaluator>();
     }
 
     /// Observability remains an independent authority.
@@ -753,5 +757,11 @@ mod tests {
         let _ = core::any::type_name::<observability::DistributedEvent>();
     }
 }
+/// Placeholder executor for state teleportation and HDL synthesis.
+///
+/// Built only with `full`: it was written against the legacy
+/// `crate::ir_gen` and `crate::ast` modules, which this crate no longer has.
+#[cfg(feature = "full")]
 pub mod omni_exec;
+#[cfg(feature = "full")]
 pub use omni_exec::*;

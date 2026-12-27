@@ -291,7 +291,7 @@ impl MembershipSubsystem {
     /// This is the preferred access point for direct membership
     /// queries and generation-checked membership operations.
     #[must_use]
-    pub fn registry(&self) -> &MembershipRegistry {
+    pub const fn registry(&self) -> &MembershipRegistry {
         &self.registry
     }
 
@@ -309,7 +309,7 @@ impl MembershipSubsystem {
     /// Use this service to register, replace and unregister discovery
     /// providers and to execute discovery scans.
     #[must_use]
-    pub fn discovery(&self) -> &DiscoveryService {
+    pub const fn discovery(&self) -> &DiscoveryService {
         &self.discovery
     }
 
@@ -318,7 +318,7 @@ impl MembershipSubsystem {
     /// Use this service to establish authenticated peer sessions,
     /// observe heartbeat sequences and evaluate participant health.
     #[must_use]
-    pub fn health(&self) -> &HealthMonitor {
+    pub const fn health(&self) -> &HealthMonitor {
         &self.health
     }
 

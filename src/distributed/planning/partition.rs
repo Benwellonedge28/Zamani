@@ -113,7 +113,7 @@ impl<Id> WorkUnit<Id> {
     /// Work units sharing an affinity key are preferentially grouped
     /// together. Affinity is a heuristic, not a correctness constraint.
     #[must_use]
-    pub fn new(id: Id, estimated_work: WorkEstimate, affinity: Option<String>) -> Self {
+    pub const fn new(id: Id, estimated_work: WorkEstimate, affinity: Option<String>) -> Self {
         Self {
             id,
             estimated_work,
@@ -123,7 +123,7 @@ impl<Id> WorkUnit<Id> {
 
     /// Returns the logical work-unit identifier.
     #[must_use]
-    pub fn id(&self) -> &Id {
+    pub const fn id(&self) -> &Id {
         &self.id
     }
 
@@ -162,7 +162,7 @@ impl<Id> Dependency<Id> {
     /// communication penalty for this edge. It does not mean that physical
     /// communication is necessarily free.
     #[must_use]
-    pub fn new(source: Id, destination: Id, communication_cost: WorkEstimate) -> Self {
+    pub const fn new(source: Id, destination: Id, communication_cost: WorkEstimate) -> Self {
         Self {
             source,
             destination,
@@ -172,13 +172,13 @@ impl<Id> Dependency<Id> {
 
     /// Returns the source work-unit identifier.
     #[must_use]
-    pub fn source(&self) -> &Id {
+    pub const fn source(&self) -> &Id {
         &self.source
     }
 
     /// Returns the destination work-unit identifier.
     #[must_use]
-    pub fn destination(&self) -> &Id {
+    pub const fn destination(&self) -> &Id {
         &self.destination
     }
 
@@ -215,7 +215,11 @@ pub enum PartitionStrategy {
 /// this budget dimension imposes no additional limit.
 ///
 /// A budget violation returns an error instead of truncating the graph.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct PartitionBudget {
     max_work_units: Option<usize>,
     max_dependencies: Option<usize>,
@@ -290,7 +294,7 @@ impl<Id> WorkloadGraph<Id> {
     /// Structural validation occurs when the graph is partitioned. This
     /// allows graph construction to remain independent of partition policy.
     #[must_use]
-    pub fn new(units: Vec<WorkUnit<Id>>, dependencies: Vec<Dependency<Id>>) -> Self {
+    pub const fn new(units: Vec<WorkUnit<Id>>, dependencies: Vec<Dependency<Id>>) -> Self {
         Self {
             units,
             dependencies,
@@ -390,13 +394,13 @@ pub struct BoundaryEdge<Id> {
 impl<Id> BoundaryEdge<Id> {
     /// Returns the source work-unit identifier.
     #[must_use]
-    pub fn source(&self) -> &Id {
+    pub const fn source(&self) -> &Id {
         &self.source
     }
 
     /// Returns the destination work-unit identifier.
     #[must_use]
-    pub fn destination(&self) -> &Id {
+    pub const fn destination(&self) -> &Id {
         &self.destination
     }
 
@@ -487,7 +491,7 @@ impl<Id> PartitionPlan<Id> {
 
     /// Returns whether this plan contains no work units.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.partitions.is_empty()
     }
 
@@ -719,7 +723,7 @@ impl fmt::Display for PartitionError {
 
 impl std::error::Error for PartitionError {}
 
-fn check_budget(
+const fn check_budget(
     dimension: &'static str,
     actual: usize,
     maximum: Option<usize>,
@@ -773,6 +777,10 @@ fn check_budget(
 /// the number of generated partitions. For very large graphs, the planning
 /// coordinator should use an alternative strategy or implementation through
 /// the same contract rather than impose a universal graph-size ceiling.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn partition_workload<Id>(
     workload: &WorkloadGraph<Id>,
     policy: PartitionPolicy,
@@ -936,51 +944,49 @@ where
 
         let selected = candidates.first().map(|candidate| candidate.0);
 
-        let partition_id = match selected {
-            Some(id) => id,
-            None => {
-                let id = u64::try_from(partitions.len())
-                    .map(PartitionId)
-                    .map_err(|_| PartitionError::PartitionIdentifierOverflow)?;
+        let partition_id = if let Some(id) = selected {
+            id
+        } else {
+            let id = u64::try_from(partitions.len())
+                .map(PartitionId)
+                .map_err(|_| PartitionError::PartitionIdentifierOverflow)?;
 
-                if let Some(maximum) = budget.max_partitions {
-                    let next_count = partitions
-                        .len()
-                        .checked_add(1)
-                        .ok_or(PartitionError::ArithmeticOverflow)?;
+            if let Some(maximum) = budget.max_partitions {
+                let next_count = partitions
+                    .len()
+                    .checked_add(1)
+                    .ok_or(PartitionError::ArithmeticOverflow)?;
 
-                    if next_count > maximum {
-                        return Err(PartitionError::BudgetExceeded {
-                            dimension: "output partitions",
-                            actual: next_count,
-                            maximum,
-                        });
-                    }
+                if next_count > maximum {
+                    return Err(PartitionError::BudgetExceeded {
+                        dimension: "output partitions",
+                        actual: next_count,
+                        maximum,
+                    });
                 }
-
-                if let Some(target) = policy.target_partition_count {
-                    if partitions.len() >= target {
-                        if policy.max_work_per_partition.is_some()
-                            || policy.max_units_per_partition.is_some()
-                        {
-                            return Err(PartitionError::UnitCapacityUnsatisfied);
-                        }
-
-                        // A requested count is a target, not a semantic
-                        // guarantee that every target slot must be used.
-                        // If all existing partitions are eligible, this
-                        // branch is not reached.
-                    }
-                }
-
-                partitions.push(WorkPartition {
-                    id,
-                    units: Vec::new(),
-                    estimated_work: 0,
-                });
-
-                id
             }
+
+            if let Some(target) = policy.target_partition_count {
+                if partitions.len() >= target
+                    && (policy.max_work_per_partition.is_some()
+                        || policy.max_units_per_partition.is_some())
+                {
+                    return Err(PartitionError::UnitCapacityUnsatisfied);
+                }
+
+                // A requested count is a target, not a semantic
+                // guarantee that every target slot must be used.
+                // If all existing partitions are eligible, this
+                // branch is not reached.
+            }
+
+            partitions.push(WorkPartition {
+                id,
+                units: Vec::new(),
+                estimated_work: 0,
+            });
+
+            id
         };
 
         let partition = partitions

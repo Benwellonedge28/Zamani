@@ -35,7 +35,6 @@
 use core::fmt;
 use std::error::Error;
 use std::io::{self, Write};
-use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
@@ -282,6 +281,10 @@ impl CheckpointManifest {
     /// # Errors
     ///
     /// Returns an error when required metadata is invalid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct, required part of the record"
+    )]
     pub fn new(
         checkpoint_id: CheckpointId,
         task_id: TaskId,
@@ -437,12 +440,24 @@ pub trait CheckpointPayload: Send + Sync + fmt::Debug {
 /// succeeds. `abort` must discard the staged result.
 pub trait CheckpointRestoreTarget: fmt::Debug {
     /// Writes another portion of the restored payload into staging.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when writing fails.
     fn write_chunk(&mut self, bytes: &[u8]) -> Result<(), CheckpointProviderError>;
 
     /// Makes the fully verified staged payload available to the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the input violates this function's preconditions.
     fn commit(&mut self) -> Result<(), CheckpointProviderError>;
 
     /// Discards any staged payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the input violates this function's preconditions.
     fn abort(&mut self) -> Result<(), CheckpointProviderError>;
 }
 
@@ -499,6 +514,10 @@ pub trait CheckpointStore: Send + Sync + fmt::Debug {
     /// Atomically creates a checkpoint.
     ///
     /// `AlreadyExists` must not overwrite the existing checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the arguments are invalid.
     fn create_atomic(
         &self,
         manifest: &CheckpointManifest,
@@ -506,6 +525,10 @@ pub trait CheckpointStore: Send + Sync + fmt::Debug {
     ) -> Result<CheckpointCreateOutcome, CheckpointProviderError>;
 
     /// Loads the manifest for an existing checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the input violates this function's preconditions.
     fn load_manifest(
         &self,
         checkpoint_id: CheckpointId,
@@ -515,6 +538,10 @@ pub trait CheckpointStore: Send + Sync + fmt::Debug {
     ///
     /// The manager performs independent digest and length verification
     /// before committing the restore target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the input violates this function's preconditions.
     fn stream_payload(
         &self,
         checkpoint_id: CheckpointId,
@@ -525,6 +552,10 @@ pub trait CheckpointStore: Send + Sync + fmt::Debug {
     ///
     /// Implementations must make deletion semantics explicit and must
     /// not report success when the checkpoint remains accessible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointProviderError`] when the input violates this function's preconditions.
     fn delete(&self, checkpoint_id: CheckpointId) -> Result<bool, CheckpointProviderError>;
 }
 
@@ -741,8 +772,12 @@ impl<'a> VerifiedRestoreWriter<'a> {
         }
     }
 
-    fn finish_digest(self) -> ([u8; 32], u128) {
-        let digest = self.hasher.finalize();
+    /// Returns the payload digest and length seen so far.
+    ///
+    /// Takes `&mut self` rather than consuming the writer so a mismatch can
+    /// still abort the restore target afterwards.
+    fn finish_digest(&mut self) -> ([u8; 32], u128) {
+        let digest = self.hasher.finalize_reset();
         let mut bytes = [0_u8; 32];
         bytes.copy_from_slice(&digest);
         (bytes, self.length)

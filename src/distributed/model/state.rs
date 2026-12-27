@@ -400,7 +400,7 @@ impl DistributedStateDescriptor {
 
     /// Return the optional descriptive label.
     #[must_use]
-    pub fn label(&self) -> Option<&StateLabel> {
+    pub const fn label(&self) -> Option<&StateLabel> {
         self.label.as_ref()
     }
 
@@ -446,7 +446,7 @@ impl DistributedStateDescriptor {
     ///
     /// This updates metadata only. It does not perform ownership transfer,
     /// authorization, migration, or synchronization.
-    pub fn set_owner(&mut self, owner: Option<ParticipantId>) {
+    pub const fn set_owner(&mut self, owner: Option<ParticipantId>) {
         self.owner = owner;
     }
 
@@ -454,7 +454,7 @@ impl DistributedStateDescriptor {
     ///
     /// This updates intent only. It does not create a checkpoint or verify
     /// that checkpointing is supported.
-    pub fn set_checkpoint_policy(&mut self, policy: CheckpointPolicy) {
+    pub const fn set_checkpoint_policy(&mut self, policy: CheckpointPolicy) {
         self.checkpoint_policy = policy;
     }
 
@@ -732,16 +732,13 @@ mod tests {
         )
         .expect("valid immutable descriptor");
 
-        assert_eq!(
-            descriptor
-                .with_version(StateVersion::new(1))
-                .expect("version can advance")
-                .version(),
-            StateVersion::new(1)
-        );
+        let advanced = descriptor
+            .with_version(StateVersion::new(1))
+            .expect("version can advance");
+        assert_eq!(advanced.version(), StateVersion::new(1));
 
         assert!(matches!(
-            descriptor.with_version(StateVersion::new(0)),
+            advanced.with_version(StateVersion::new(0)),
             Err(StateValidationError::VersionRegression { .. })
         ));
     }

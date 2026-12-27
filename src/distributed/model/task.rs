@@ -221,13 +221,13 @@ impl TaskPorts {
 
     /// Return the number of declared ports.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.names.len()
     }
 
     /// Return whether no ports have been declared.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.names.is_empty()
     }
 
@@ -260,9 +260,11 @@ impl TaskPorts {
 /// lifecycle behavior is available on every target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum TaskLifecycleExpectation {
     /// The caller expects the task to complete before the enclosing operation
     /// is considered complete.
+    #[default]
     CompleteBeforeReturn,
 
     /// The caller permits the task to continue independently after acceptance.
@@ -275,12 +277,6 @@ pub enum TaskLifecycleExpectation {
     /// The task is part of a longer-lived execution whose lifetime is governed
     /// by an external owner.
     OwnerManaged,
-}
-
-impl Default for TaskLifecycleExpectation {
-    fn default() -> Self {
-        Self::CompleteBeforeReturn
-    }
 }
 
 /// A validated, open-world reference to a failure-policy definition.
@@ -356,11 +352,16 @@ impl fmt::Display for FailurePolicyRef {
     }
 }
 
+/// The task text field that failed validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TextField {
+pub enum TextField {
+    /// The task label.
     Label,
+    /// A logical input or output port name.
     PortName,
+    /// The namespace of a failure-policy reference.
     PolicyNamespace,
+    /// The name of a failure-policy reference.
     PolicyName,
 }
 
@@ -427,6 +428,10 @@ pub enum TaskValidationError {
         /// The supplied policy name.
         name: String,
     },
+
+    /// The task's requirements envelope is not complete yet, so semantic
+    /// analysis has not finished describing what the task needs.
+    IncompleteRequirements,
 }
 
 impl fmt::Display for TaskValidationError {
@@ -448,6 +453,9 @@ impl fmt::Display for TaskValidationError {
                     "invalid failure-policy reference: namespace {namespace:?}, \
                      name {name:?}"
                 )
+            }
+            Self::IncompleteRequirements => {
+                f.write_str("task requirements are incomplete; semantic analysis has not finished")
             }
         }
     }
@@ -509,7 +517,7 @@ impl Task {
 
     /// Return the optional descriptive label.
     #[must_use]
-    pub fn label(&self) -> Option<&TaskLabel> {
+    pub const fn label(&self) -> Option<&TaskLabel> {
         self.label.as_ref()
     }
 
@@ -525,13 +533,13 @@ impl Task {
 
     /// Return the declared input ports in declaration order.
     #[must_use]
-    pub fn inputs(&self) -> &TaskPorts {
+    pub const fn inputs(&self) -> &TaskPorts {
         &self.inputs
     }
 
     /// Return the declared output ports in declaration order.
     #[must_use]
-    pub fn outputs(&self) -> &TaskPorts {
+    pub const fn outputs(&self) -> &TaskPorts {
         &self.outputs
     }
 
@@ -564,7 +572,7 @@ impl Task {
 
     /// Return the canonical distributed requirement envelope.
     #[must_use]
-    pub fn requirements(&self) -> &DistributedRequirements {
+    pub const fn requirements(&self) -> &DistributedRequirements {
         &self.requirements
     }
 
@@ -579,7 +587,7 @@ impl Task {
 
     /// Return whether requirement analysis is complete.
     #[must_use]
-    pub fn requirements_are_complete(&self) -> bool {
+    pub const fn requirements_are_complete(&self) -> bool {
         self.requirements.is_complete()
     }
 
@@ -593,13 +601,13 @@ impl Task {
     ///
     /// This is intent only. A runtime must establish whether it can honor
     /// the requested lifecycle behavior.
-    pub fn set_lifecycle(&mut self, lifecycle: TaskLifecycleExpectation) {
+    pub const fn set_lifecycle(&mut self, lifecycle: TaskLifecycleExpectation) {
         self.lifecycle = lifecycle;
     }
 
     /// Return the optional external failure-policy reference.
     #[must_use]
-    pub fn failure_policy(&self) -> Option<&FailurePolicyRef> {
+    pub const fn failure_policy(&self) -> Option<&FailurePolicyRef> {
         self.failure_policy.as_ref()
     }
 
@@ -663,13 +671,6 @@ impl TaskValidationError {
     pub const fn is_incomplete_analysis(&self) -> bool {
         matches!(self, Self::IncompleteRequirements)
     }
-}
-
-// The incomplete-analysis case is distinct from local descriptor errors.
-// It is added here so planners can fail closed without inventing a target
-// feasibility result.
-impl TaskValidationError {
-    // Kept as a separate method block to make the semantic distinction clear.
 }
 
 /// Unit tests for task-model invariants.

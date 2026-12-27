@@ -142,6 +142,10 @@ impl AuthenticatedPeer {
     ///
     /// `identity_reference` must be a non-secret reference to an identity
     /// record, never a password, private key, bearer token, or credential.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the arguments are invalid.
     pub fn new(
         participant: ParticipantId,
         authentication_method: impl Into<String>,
@@ -222,7 +226,7 @@ impl TransportOperationContext {
     /// The provider remains subject to actual system and implementation
     /// resource limits.
     #[must_use]
-    pub fn new(control: ExecutionControl) -> Self {
+    pub const fn new(control: ExecutionControl) -> Self {
         Self {
             control,
             budgets: ResourceBudgets::new(),
@@ -231,7 +235,7 @@ impl TransportOperationContext {
 
     /// Creates an operation context using the repository's resource budgets.
     #[must_use]
-    pub fn with_budgets(control: ExecutionControl, budgets: ResourceBudgets) -> Self {
+    pub const fn with_budgets(control: ExecutionControl, budgets: ResourceBudgets) -> Self {
         Self { control, budgets }
     }
 
@@ -288,6 +292,10 @@ impl TransportOperationContext {
     ///
     /// An error from this method means that this check did not dispatch
     /// the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the check fails.
     pub fn check(&self, operation: &'static str) -> DistributedResult<()> {
         self.control.check_operation(operation)
     }
@@ -781,6 +789,10 @@ pub trait TransportProvider: Send + Sync {
 /// logical event/control messages whose routing is handled elsewhere.
 ///
 /// This function does not encode the message or perform network I/O.
+///
+/// # Errors
+///
+/// Returns a [`TransportError`] when validation finds a violated invariant.
 pub fn validate_outgoing_message(
     message: &MessageEnvelope,
     local_participant: ParticipantId,
@@ -824,6 +836,10 @@ pub fn validate_outgoing_message(
 ///
 /// The response must originate from the authenticated peer and must
 /// identify the original request and correlation relationship.
+///
+/// # Errors
+///
+/// Returns a [`TransportError`] when validation finds a violated invariant.
 pub fn validate_response(
     request: &MessageEnvelope,
     response: &MessageEnvelope,
@@ -873,6 +889,7 @@ pub fn validate_response(
 /// The caller must supply the actual delivery state. Use `NotSent` only
 /// when dispatch definitely did not begin. Use `Unknown`, `MayHaveExecuted`,
 /// or `ResponseLost` when the remote outcome cannot be established.
+#[must_use]
 pub fn control_error(
     error: DistributedError,
     delivery: DeliveryState,

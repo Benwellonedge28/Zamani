@@ -291,13 +291,13 @@ pub struct CapabilityDiscoveryReport {
 impl CapabilityDiscoveryReport {
     /// Returns the requested evidence scope.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         &self.subject
     }
 
     /// Returns the canonical aggregated evidence set.
     #[must_use]
-    pub fn evidence(&self) -> &CapabilityEvidenceSet {
+    pub const fn evidence(&self) -> &CapabilityEvidenceSet {
         &self.evidence
     }
 
@@ -315,7 +315,7 @@ impl CapabilityDiscoveryReport {
 
     /// Returns the number of providers that returned an outcome.
     #[must_use]
-    pub fn attempted_provider_count(&self) -> usize {
+    pub const fn attempted_provider_count(&self) -> usize {
         self.provider_results.len()
     }
 

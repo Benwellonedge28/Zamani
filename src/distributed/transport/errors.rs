@@ -381,7 +381,7 @@ impl TransportErrorContext {
 
     /// Associates the error with a transport phase.
     #[must_use]
-    pub fn with_phase(mut self, phase: TransportFailurePhase) -> Self {
+    pub const fn with_phase(mut self, phase: TransportFailurePhase) -> Self {
         self.phase = Some(phase);
         self
     }
@@ -447,7 +447,8 @@ pub struct TransportFailureClassification {
 #[derive(Debug)]
 pub struct TransportError {
     kind: TransportErrorKind,
-    context: TransportErrorContext,
+    // Boxed so `Result<_, TransportError>` stays small on the success path.
+    context: Box<TransportErrorContext>,
     delivery: DeliveryState,
     message: String,
     source: Option<TransportErrorSource>,
@@ -469,7 +470,7 @@ impl TransportError {
     ) -> Self {
         Self {
             kind,
-            context: TransportErrorContext::new(),
+            context: Box::new(TransportErrorContext::new()),
             delivery,
             message: message.into(),
             source: None,
@@ -486,7 +487,7 @@ impl TransportError {
     ) -> Self {
         Self {
             kind,
-            context,
+            context: Box::new(context),
             delivery,
             message: message.into(),
             source: None,
@@ -507,7 +508,7 @@ impl TransportError {
     {
         Self {
             kind,
-            context,
+            context: Box::new(context),
             delivery,
             message: message.into(),
             source: Some(Box::new(source)),
@@ -528,7 +529,7 @@ impl TransportError {
 
     /// Returns the contextual information.
     #[must_use]
-    pub const fn context(&self) -> &TransportErrorContext {
+    pub fn context(&self) -> &TransportErrorContext {
         &self.context
     }
 
@@ -588,8 +589,8 @@ impl TransportError {
     /// Converts this error into the canonical distributed error while
     /// preserving the original transport error as its source.
     ///
-    /// The resulting canonical classification is ExternalFailure because
-    /// the existing DistributedError model cannot attach arbitrary source
+    /// The resulting canonical classification is `ExternalFailure` because
+    /// the existing `DistributedError` model cannot attach arbitrary source
     /// errors to every specialized variant.
     ///
     /// Use `into_classified_distributed_error` when retaining the specific
@@ -742,6 +743,10 @@ impl Error for TransportError {
 /// Converts a transport result into the canonical distributed result.
 ///
 /// This conversion preserves the original transport error as a source.
+///
+/// # Errors
+///
+/// Returns a [`DistributedError`] when the input violates this function's preconditions.
 pub fn normalize_transport_result<T>(result: TransportResult<T>) -> DistributedResult<T> {
     result.map_err(TransportError::into_distributed_error)
 }
@@ -751,6 +756,10 @@ pub fn normalize_transport_result<T>(result: TransportResult<T>) -> DistributedR
 ///
 /// See `TransportError::into_classified_distributed_error` for
 /// source-preservation limitations.
+///
+/// # Errors
+///
+/// Returns a [`DistributedError`] when the input violates this function's preconditions.
 pub fn classify_transport_result<T>(result: TransportResult<T>) -> DistributedResult<T> {
     result.map_err(TransportError::into_classified_distributed_error)
 }
@@ -828,8 +837,18 @@ mod tests {
 
         assert_eq!(normalized.kind(), DistributedErrorKind::ExternalFailure);
 
-        assert!(StdError::source(&normalized).is_some());
-        assert!(normalized.to_string().contains("connection reset"));
+        // Display stays one level deep; the original text is reachable by
+        // walking the source chain.
+        let mut chain_text = Vec::new();
+        let mut current: Option<&(dyn StdError + 'static)> = Some(&normalized);
+        while let Some(error) = current {
+            chain_text.push(error.to_string());
+            current = error.source();
+        }
+        assert!(chain_text.len() >= 3, "chain: {chain_text:?}");
+        assert!(chain_text
+            .iter()
+            .any(|text| text.contains("connection reset")));
     }
 
     #[test]
