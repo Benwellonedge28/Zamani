@@ -29,7 +29,7 @@
 //! - grammar/specification/scalability-model.md
 //! - grammar/specification/poco-reaf.md
 //! - src/frontend/ast/node/program/
-//! - src/frontend/ast/node/node_id.rs
+//! - `src/frontend/ast/node/node_id.rs`
 //! - src/frontend/ast/node/source/span.rs
 //! - src/frontend/semantic/api.rs
 //! - src/frontend/semantic/config.rs
@@ -44,7 +44,7 @@
 //! - Semantic-result lifecycle and validity-gate property tests.
 //! - Operational-budget boundary tests.
 //!
-//! # DOES_NOT_OWN
+//! # `DOES_NOT_OWN`
 //!
 //! - Source parsing or lexical recognition.
 //! - Semantic analysis implementation.
@@ -70,8 +70,8 @@
 //!
 //! These tests do not claim to fuzz source-to-AST parsing or a production
 //! semantic-analysis pipeline. Such end-to-end fuzzing requires a concrete,
-//! integrated ParserService and semantic service implementation, plus the
-//! canonical AST storage/provider needed to resolve child NodeIds.
+//! integrated `ParserService` and semantic service implementation, plus the
+//! canonical AST storage/provider needed to resolve child `NodeIds`.
 //!
 //! Once those services are available, add a separate integration harness that
 //! feeds generated source and AST graphs into the actual implementations.
@@ -112,20 +112,15 @@
 use core::num::NonZeroUsize;
 
 use crate::frontend::ast::node::metadata::NodeMetadata;
+use crate::frontend::ast::node::node::AstNode;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::program::Program;
 use crate::frontend::ast::node::source::span::{SourceId, SourceOffset, Span};
 
 use crate::frontend::semantic::api::{
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticStatus,
+    SemanticDiagnostic, SemanticModelState, SemanticResult, SemanticStatus,
 };
-use crate::frontend::semantic::config::{
-    SemanticLimits,
-    WorkBudget,
-};
+use crate::frontend::semantic::config::{SemanticLimits, WorkBudget};
 
 // ============================================================================
 // Deterministic input generation
@@ -180,7 +175,7 @@ impl DeterministicGenerator {
 /// Test representation of the model's lifecycle assertions.
 ///
 /// This type is not a production semantic model. It allows the generic
-/// SemanticResult validity gates to be tested independently of the current
+/// `SemanticResult` validity gates to be tested independently of the current
 /// semantic pipeline implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct ProbeModel {
@@ -251,13 +246,12 @@ fn make_span(source: u64, start: u64, end: u64) -> Span {
 
 /// Construct an empty canonical program root with an explicit identity.
 fn empty_program(raw_id: u64, span: Span) -> Program {
-    let id = NodeId::new(raw_id)
-        .expect("generated root identity must be nonzero");
+    let id = NodeId::new(raw_id).expect("generated root identity must be nonzero");
 
     Program::new(id, span, NodeMetadata::default())
 }
 
-/// Return a positive NodeId, rejecting zero by construction.
+/// Return a positive `NodeId`, rejecting zero by construction.
 fn node_id(raw_id: u64) -> NodeId {
     NodeId::new(raw_id).expect("generated node identity must be nonzero")
 }
@@ -309,13 +303,10 @@ fn generated_programs_preserve_child_order_and_validate() {
 
         let root_id = node_id(root_raw);
         let span = make_span(case_index, 0, generator.bounded_u64(1_000_000));
-        let mut program = Program::new(
-            root_id,
-            span,
-            NodeMetadata::default(),
-        );
+        let mut program = Program::new(root_id, span, NodeMetadata::default());
 
-        let child_count = generator.bounded_u64(48) as usize;
+        let child_count =
+            usize::try_from(generator.bounded_u64(48)).expect("a bound of 48 fits usize");
 
         for child_index in 0..child_count {
             let offset = u64::try_from(child_index)
@@ -345,7 +336,7 @@ fn generated_programs_preserve_child_order_and_validate() {
                 .expect("test child offset must not overflow");
 
             assert_eq!(
-                child.as_u64(),
+                child.get(),
                 root_raw
                     .checked_add(expected_offset)
                     .expect("test child identity must not overflow")
@@ -359,11 +350,7 @@ fn duplicate_child_ids_are_rejected_without_corrupting_the_program() {
     let root = node_id(1);
     let child = node_id(2);
 
-    let mut program = Program::new(
-        root,
-        make_span(1, 0, 10),
-        NodeMetadata::default(),
-    );
+    let mut program = Program::new(root, make_span(1, 0, 10), NodeMetadata::default());
 
     assert!(program.push_child(child).is_ok());
     assert!(program.push_child(child).is_err());
@@ -378,11 +365,7 @@ fn duplicate_child_ids_are_rejected_without_corrupting_the_program() {
 fn root_self_reference_is_rejected_without_corrupting_the_program() {
     let root = node_id(42);
 
-    let mut program = Program::new(
-        root,
-        make_span(2, 0, 0),
-        NodeMetadata::default(),
-    );
+    let mut program = Program::new(root, make_span(2, 0, 0), NodeMetadata::default());
 
     assert!(program.push_child(root).is_err());
 
@@ -415,7 +398,7 @@ fn program_root_identity_and_span_boundary_values_are_representable() {
     let program = Program::new(root, span, NodeMetadata::default());
 
     assert_eq!(program.id(), root);
-    assert_eq!(program.span(), span);
+    assert_eq!(*program.span(), span);
     assert!(program.validate().is_ok());
 }
 
@@ -458,12 +441,7 @@ fn incomplete_analysis_is_never_certified_valid() {
     ];
 
     for status in statuses {
-        let result = result_for(
-            status,
-            Some(complete_valid_model()),
-            Vec::new(),
-            true,
-        );
+        let result = result_for(status, Some(complete_valid_model()), Vec::new(), true);
 
         assert!(!result.is_valid());
         assert!(!result.is_complete());
@@ -472,12 +450,7 @@ fn incomplete_analysis_is_never_certified_valid() {
 
 #[test]
 fn absent_models_are_never_certified_valid() {
-    let result = result_for(
-        SemanticStatus::Complete,
-        None,
-        Vec::new(),
-        true,
-    );
+    let result = result_for(SemanticStatus::Complete, None, Vec::new(), true);
 
     assert!(!result.has_model());
     assert!(!result.is_valid());
@@ -501,12 +474,7 @@ fn incomplete_or_invalid_models_are_never_certified_valid() {
     ];
 
     for model in model_states {
-        let result = result_for(
-            SemanticStatus::Complete,
-            Some(model),
-            Vec::new(),
-            true,
-        );
+        let result = result_for(SemanticStatus::Complete, Some(model), Vec::new(), true);
 
         assert!(!result.is_valid());
     }
@@ -590,18 +558,11 @@ fn generated_result_combinations_obey_the_validity_truth_table() {
                     };
 
                     let expected_validity = status == SemanticStatus::Complete
-                        && model.is_some_and(|value| {
-                            value.complete && value.valid
-                        })
+                        && model.is_some_and(|value| value.complete && value.valid)
                         && !has_error
                         && diagnostics_complete;
 
-                    let result = result_for(
-                        status,
-                        model,
-                        diagnostics,
-                        diagnostics_complete,
-                    );
+                    let result = result_for(status, model, diagnostics, diagnostics_complete);
 
                     assert_eq!(
                         result.is_valid(),
@@ -657,8 +618,7 @@ fn unlimited_work_budgets_do_not_impose_policy_limits() {
 
 #[test]
 fn bounded_work_budgets_accept_the_limit_and_reject_excess() {
-    let limit = NonZeroUsize::new(17)
-        .expect("test limit must be nonzero");
+    let limit = NonZeroUsize::new(17).expect("test limit must be nonzero");
     let budget = WorkBudget::bounded(limit);
 
     assert!(!budget.is_unlimited());

@@ -134,6 +134,9 @@ pub mod import;
 /// propagation.
 pub mod export;
 
+/// Migration of interchange artifacts between format versions.
+pub mod migration;
+
 // =============================================================================
 // Public API
 // =============================================================================

@@ -196,6 +196,9 @@ pub mod scopes;
 /// Deterministic storage and indexing of canonical semantic symbol records.
 pub mod table;
 
+/// Symbols a module exports and the names it exports them under.
+pub mod exports;
+
 // ---------------------------------------------------------------------------
 // Stable convenience re-exports
 // ---------------------------------------------------------------------------

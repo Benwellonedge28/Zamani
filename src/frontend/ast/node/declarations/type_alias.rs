@@ -60,8 +60,41 @@
 //!
 //! Designed for Rust 1.97 / 1.97.1 and uses no `unsafe` code.
 
-use crate::ast::{Identifier, TypeExpr, TypeParameter};
-use crate::source_map::Span;
+use super::super::source::Span;
+use super::super::types::type_expr::TypeExpr;
+use super::super::types::type_parameter::TypeParameter;
+
+/// The identifier a type alias introduces, with its source span.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TypeAliasName {
+    name: String,
+    span: Span,
+}
+
+impl TypeAliasName {
+    /// Creates an alias name. An empty name is kept so that error recovery
+    /// can preserve malformed source; [`TypeAlias::validate_structure`]
+    /// rejects it.
+    #[must_use]
+    pub fn new(name: impl Into<String>, span: Span) -> Self {
+        Self {
+            name: name.into(),
+            span,
+        }
+    }
+
+    /// Returns the alias name as written.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// Returns the span of the identifier.
+    #[must_use]
+    pub const fn span(&self) -> &Span {
+        &self.span
+    }
+}
 
 /// A source-level Zamani type-alias declaration.
 ///
@@ -95,13 +128,13 @@ use crate::source_map::Span;
 /// Duplicate generic parameter names, unresolved names, recursive aliases,
 /// invalid bounds, and other semantic conditions are deliberately handled by
 /// semantic analysis rather than this source AST node.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeAlias {
     /// Complete source span of the declaration.
     span: Span,
 
     /// Alias identifier introduced by this declaration.
-    name: Identifier,
+    name: TypeAliasName,
 
     /// Generic parameters declared by the alias.
     ///
@@ -122,9 +155,9 @@ impl TypeAlias {
     /// Callers that require complete AST validation should additionally run
     /// the frontend AST validation phase.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         span: Span,
-        name: Identifier,
+        name: TypeAliasName,
         parameters: Vec<TypeParameter>,
         target: TypeExpr,
     ) -> Self {
@@ -138,13 +171,13 @@ impl TypeAlias {
 
     /// Returns the complete source span of this declaration.
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         &self.span
     }
 
     /// Returns the identifier introduced by this alias.
     #[must_use]
-    pub fn name(&self) -> &Identifier {
+    pub const fn name(&self) -> &TypeAliasName {
         &self.name
     }
 
@@ -162,19 +195,19 @@ impl TypeAlias {
 
     /// Returns the target type expression.
     #[must_use]
-    pub fn target(&self) -> &TypeExpr {
+    pub const fn target(&self) -> &TypeExpr {
         &self.target
     }
 
     /// Returns whether this alias declares generic parameters.
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.parameters.is_empty()
     }
 
     /// Returns the number of generic parameters.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
@@ -186,7 +219,7 @@ impl TypeAlias {
 
     /// Consumes the node and returns its identifier.
     #[must_use]
-    pub fn into_name(self) -> Identifier {
+    pub fn into_name(self) -> TypeAliasName {
         self.name
     }
 
@@ -207,7 +240,7 @@ impl TypeAlias {
     /// This is useful for compiler passes that need ownership without
     /// cloning potentially large type-expression trees.
     #[must_use]
-    pub fn into_parts(self) -> (Span, Identifier, Vec<TypeParameter>, TypeExpr) {
+    pub fn into_parts(self) -> (Span, TypeAliasName, Vec<TypeParameter>, TypeExpr) {
         (self.span, self.name, self.parameters, self.target)
     }
 
@@ -228,23 +261,30 @@ impl TypeAlias {
     ///
     /// The returned strings are intentionally independent of backend,
     /// hardware, and semantic-resolution infrastructure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeAliasValidationError`] in these cases: the alias identifier contains no source text; the declaration has no source range; the identifier is not contained by the declaration span.
     pub fn validate_structure(&self) -> Result<(), TypeAliasValidationError> {
         if self.name_str().is_empty() {
             return Err(TypeAliasValidationError::EmptyName {
-                span: self.name.span().clone(),
+                span: *self.name.span(),
             });
         }
 
         if self.span.is_empty() {
-            return Err(TypeAliasValidationError::EmptyDeclarationSpan {
-                span: self.span.clone(),
-            });
+            return Err(TypeAliasValidationError::EmptyDeclarationSpan { span: self.span });
         }
 
-        if !self.span.contains(self.name.span()) {
+        let name_span = self.name.span();
+        let contained = name_span.source() == self.span.source()
+            && name_span.start_raw() >= self.span.start_raw()
+            && name_span.end_raw() <= self.span.end_raw();
+
+        if !contained {
             return Err(TypeAliasValidationError::NameOutsideDeclaration {
-                declaration: self.span.clone(),
-                name: self.name.span().clone(),
+                declaration: self.span,
+                name: *self.name.span(),
             });
         }
 
@@ -306,7 +346,7 @@ impl std::error::Error for TypeAliasValidationError {}
 /// ```text
 /// Statement::TypeAlias(
 ///     Span,
-///     Identifier,
+///     TypeAliasName,
 ///     Vec<TypeParameter>,
 ///     TypeExpr,
 /// )
@@ -324,29 +364,33 @@ impl std::error::Error for TypeAliasValidationError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::Identifier;
-    use crate::source_map::{BytePos, FileId, Span};
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
+    use crate::frontend::ast::node::types::type_expr::TypePath;
 
-    fn span(start: u32, end: u32) -> Span {
-        Span::new(FileId::new(1), BytePos::new(start), BytePos::new(end), 1, 1)
+    fn span(start: u64, end: u64) -> Span {
+        Span::new(
+            SourceId::from_raw(1),
+            SourceOffset::from_raw(start),
+            SourceOffset::from_raw(end),
+        )
+        .expect("ordered test span")
     }
 
-    fn identifier(name: &str, start: u32, end: u32) -> Identifier {
-        Identifier::new(name, span(start, end))
+    fn identifier(name: &str, start: u64, end: u64) -> TypeAliasName {
+        TypeAliasName::new(name, span(start, end))
+    }
+
+    fn named(name: &str) -> TypeExpr {
+        TypeExpr::Identifier(TypePath::single(name))
     }
 
     #[test]
     fn constructs_non_generic_alias() {
         let declaration_span = span(0, 22);
         let name = identifier("UserId", 5, 11);
-        let target = TypeExpr::Identifier(identifier("String", 14, 20));
+        let target = named("String");
 
-        let alias = TypeAlias::new(
-            declaration_span.clone(),
-            name.clone(),
-            Vec::new(),
-            target.clone(),
-        );
+        let alias = TypeAlias::new(declaration_span, name.clone(), Vec::new(), target.clone());
 
         assert_eq!(alias.span(), &declaration_span);
         assert_eq!(alias.name(), &name);
@@ -358,71 +402,52 @@ mod tests {
 
     #[test]
     fn constructs_generic_alias() {
-        let declaration_span = span(0, 30);
-        let name = identifier("Pair", 5, 9);
-        let parameter_name = identifier("T", 10, 11);
-
-        let parameter = TypeParameter {
-            name: parameter_name,
-            bounds: Vec::new(),
-        };
-
-        let target = TypeExpr::Tuple(vec![
-            TypeExpr::Identifier(identifier("T", 16, 17)),
-            TypeExpr::Identifier(identifier("T", 19, 20)),
-        ]);
-
-        let alias = TypeAlias::new(declaration_span, name, vec![parameter], target);
+        let target = TypeExpr::Tuple(vec![named("T"), named("T")]);
+        let alias = TypeAlias::new(
+            span(0, 30),
+            identifier("Pair", 5, 9),
+            vec![TypeParameter::new("T")],
+            target,
+        );
 
         assert!(alias.is_generic());
         assert_eq!(alias.parameter_count(), 1);
-        assert_eq!(alias.parameters()[0].name.name(), "T");
+        assert_eq!(alias.parameters()[0].name_str(), "T");
     }
 
     #[test]
     fn preserves_parameter_order() {
-        let declaration_span = span(0, 40);
-        let name = identifier("Map", 5, 8);
-
-        let first = TypeParameter {
-            name: identifier("K", 9, 10),
-            bounds: Vec::new(),
-        };
-
-        let second = TypeParameter {
-            name: identifier("V", 11, 12),
-            bounds: Vec::new(),
-        };
-
         let alias = TypeAlias::new(
-            declaration_span,
-            name,
-            vec![first, second],
-            TypeExpr::Identifier(identifier("V", 20, 21)),
+            span(0, 40),
+            identifier("Map", 5, 8),
+            vec![TypeParameter::new("K"), TypeParameter::new("V")],
+            named("V"),
         );
 
-        assert_eq!(alias.parameters()[0].name.name(), "K");
-        assert_eq!(alias.parameters()[1].name.name(), "V");
+        assert_eq!(alias.parameters()[0].name_str(), "K");
+        assert_eq!(alias.parameters()[1].name_str(), "V");
     }
 
     #[test]
     fn validates_structural_invariants() {
-        let declaration_span = span(0, 22);
-        let name = identifier("UserId", 5, 11);
-        let target = TypeExpr::Identifier(identifier("String", 14, 20));
-
-        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
+        let alias = TypeAlias::new(
+            span(0, 22),
+            identifier("UserId", 5, 11),
+            Vec::new(),
+            named("String"),
+        );
 
         assert!(alias.validate_structure().is_ok());
     }
 
     #[test]
     fn rejects_empty_name() {
-        let declaration_span = span(0, 10);
-        let name = identifier("", 5, 5);
-        let target = TypeExpr::Unit;
-
-        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
+        let alias = TypeAlias::new(
+            span(0, 10),
+            identifier("", 5, 5),
+            Vec::new(),
+            TypeExpr::Unit,
+        );
 
         assert!(matches!(
             alias.validate_structure(),
@@ -432,11 +457,12 @@ mod tests {
 
     #[test]
     fn rejects_empty_declaration_span() {
-        let declaration_span = span(0, 0);
-        let name = identifier("T", 0, 1);
-        let target = TypeExpr::Unit;
-
-        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
+        let alias = TypeAlias::new(
+            span(0, 0),
+            identifier("T", 0, 1),
+            Vec::new(),
+            TypeExpr::Unit,
+        );
 
         assert!(matches!(
             alias.validate_structure(),
@@ -446,11 +472,12 @@ mod tests {
 
     #[test]
     fn rejects_name_outside_declaration() {
-        let declaration_span = span(0, 5);
-        let name = identifier("T", 10, 11);
-        let target = TypeExpr::Unit;
-
-        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
+        let alias = TypeAlias::new(
+            span(0, 5),
+            identifier("T", 10, 11),
+            Vec::new(),
+            TypeExpr::Unit,
+        );
 
         assert!(matches!(
             alias.validate_structure(),
@@ -462,15 +489,9 @@ mod tests {
     fn into_parts_preserves_all_components() {
         let declaration_span = span(0, 22);
         let name = identifier("UserId", 5, 11);
-        let target = TypeExpr::Identifier(identifier("String", 14, 20));
+        let target = named("String");
 
-        let alias = TypeAlias::new(
-            declaration_span.clone(),
-            name.clone(),
-            Vec::new(),
-            target.clone(),
-        );
-
+        let alias = TypeAlias::new(declaration_span, name.clone(), Vec::new(), target.clone());
         let (actual_span, actual_name, actual_parameters, actual_target) = alias.into_parts();
 
         assert_eq!(actual_span, declaration_span);
@@ -481,37 +502,25 @@ mod tests {
 
     #[test]
     fn supports_quantum_wrapped_types_without_quantum_coupling() {
-        let declaration_span = span(0, 35);
-        let name = identifier("QState", 5, 11);
+        let target = TypeExpr::generic(named("Quantum"), vec![named("State")]);
+        let alias = TypeAlias::new(span(0, 35), identifier("QState", 5, 11), Vec::new(), target);
 
-        let inner = TypeExpr::Identifier(identifier("State", 21, 26));
-        let target = TypeExpr::Quantum(Box::new(inner));
-
-        let alias = TypeAlias::new(declaration_span, name, Vec::new(), target);
-
-        assert_eq!(alias.target().name(), "Quantum<State>");
+        assert_eq!(alias.target().to_string(), "Quantum<State>");
         assert!(alias.validate_structure().is_ok());
     }
 
     #[test]
     fn supports_symbolic_generic_targets() {
-        let declaration_span = span(0, 25);
-        let name = identifier("Buffer", 5, 11);
-
-        let parameter = TypeParameter {
-            name: identifier("T", 12, 13),
-            bounds: Vec::new(),
-        };
-
-        let target = TypeExpr::Generic(
-            Box::new(TypeExpr::Identifier(identifier("Vec", 16, 19))),
-            vec![TypeExpr::Identifier(identifier("T", 20, 21))],
+        let target = TypeExpr::generic(named("Vec"), vec![named("T")]);
+        let alias = TypeAlias::new(
+            span(0, 25),
+            identifier("Buffer", 5, 11),
+            vec![TypeParameter::new("T")],
+            target,
         );
 
-        let alias = TypeAlias::new(declaration_span, name, vec![parameter], target);
-
         assert_eq!(alias.parameters().len(), 1);
-        assert_eq!(alias.target().name(), "Vec<T>");
+        assert_eq!(alias.target().to_string(), "Vec<T>");
         assert!(alias.validate_structure().is_ok());
     }
 }

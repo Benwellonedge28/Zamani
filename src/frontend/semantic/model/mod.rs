@@ -278,6 +278,9 @@ pub mod program;
 /// and verification evidence for semantic entities and artifacts.
 pub mod provenance;
 
+/// Semantic validity: whether analysis results can be trusted, and why not.
+pub mod validity;
+
 // =============================================================================
 // Stable public re-exports
 // =============================================================================

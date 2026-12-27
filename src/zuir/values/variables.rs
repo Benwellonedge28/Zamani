@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -79,9 +78,7 @@
 use crate::zuir::ids::{SymbolId, ValueId};
 use crate::zuir::types::type_def::TypeRef;
 use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 use serde::{Deserialize, Serialize};
@@ -205,7 +202,7 @@ pub struct ExternalInput {
 impl ExternalInput {
     /// Construct an external-input reference.
     #[must_use]
-    pub fn new(provider: SymbolId, contract: Option<String>) -> Self {
+    pub const fn new(provider: SymbolId, contract: Option<String>) -> Self {
         Self { provider, contract }
     }
 
@@ -213,6 +210,10 @@ impl ExternalInput {
     ///
     /// The provider's existence and contract compatibility require
     /// repository-level symbol and contract verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] in these cases: an external contract identifier is empty or whitespace-only.
     pub fn validate(&self) -> Result<(), VariableValidationError> {
         if self
             .contract
@@ -270,7 +271,7 @@ impl VariableBinding {
     /// establish type compatibility. Call `validate()` and then the full
     /// ZUIR verifier before using untrusted or externally constructed IR.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         symbol: SymbolId,
         ty: TypeRef,
         mutability: Mutability,
@@ -287,11 +288,7 @@ impl VariableBinding {
 
     /// Construct an immutable binding with a constant initializer.
     #[must_use]
-    pub fn immutable_constant(
-        symbol: SymbolId,
-        ty: TypeRef,
-        value: ConstantValue,
-    ) -> Self {
+    pub const fn immutable_constant(symbol: SymbolId, ty: TypeRef, value: ConstantValue) -> Self {
         Self::new(
             symbol,
             ty,
@@ -302,17 +299,13 @@ impl VariableBinding {
 
     /// Construct a mutable binding with a represented initializer.
     #[must_use]
-    pub fn mutable(
-        symbol: SymbolId,
-        ty: TypeRef,
-        initialization: Initialization,
-    ) -> Self {
+    pub const fn mutable(symbol: SymbolId, ty: TypeRef, initialization: Initialization) -> Self {
         Self::new(symbol, ty, Mutability::Mutable, initialization)
     }
 
     /// Construct an immutable binding initialized from an IR value.
     #[must_use]
-    pub fn from_value(symbol: SymbolId, ty: TypeRef, value: ValueId) -> Self {
+    pub const fn from_value(symbol: SymbolId, ty: TypeRef, value: ValueId) -> Self {
         Self::new(
             symbol,
             ty,
@@ -361,6 +354,10 @@ impl VariableBinding {
     ///
     /// An empty key is rejected. Attribute namespaces and semantic meaning
     /// belong to the canonical schema and extension systems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] in these cases: an attribute key is empty or whitespace-only.
     pub fn insert_attribute(
         &mut self,
         key: impl Into<String>,
@@ -380,6 +377,10 @@ impl VariableBinding {
     /// "Unlimited" means that this call does not impose an additional
     /// configured node or text budget. It does not promise infinite memory,
     /// stack, address space, or execution time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), VariableValidationError> {
         self.validate_with(&VariableValidationBudget::unlimited())
     }
@@ -389,6 +390,10 @@ impl VariableBinding {
     /// This checks the initialization payload, external-input metadata,
     /// attribute keys, and configured node/text budgets. It intentionally
     /// does not resolve symbols or prove semantic type compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] in these cases: a constant initializer failed its own representation validation; or when `visit_node`, `add_text`, `validate_with` or `validate` fails.
     pub fn validate_with(
         &self,
         budget: &VariableValidationBudget,
@@ -399,6 +404,10 @@ impl VariableBinding {
         counter.add_text(self.attributes.keys().map(String::as_str))?;
         counter.add_text(self.attributes.values().map(String::as_str))?;
 
+        #[expect(
+            clippy::match_same_arms,
+            reason = "each arm documents a different initialization kind"
+        )]
         match &self.initialization {
             Initialization::Uninitialized => {}
 
@@ -495,7 +504,7 @@ struct ValidationCounter<'a> {
 }
 
 impl<'a> ValidationCounter<'a> {
-    fn new(budget: &'a VariableValidationBudget) -> Self {
+    const fn new(budget: &'a VariableValidationBudget) -> Self {
         Self {
             budget,
             nodes: 0,
@@ -576,24 +585,16 @@ pub enum VariableValidationError {
 impl fmt::Display for VariableValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyAttributeKey => {
-                f.write_str("variable attribute key must not be empty")
-            }
+            Self::EmptyAttributeKey => f.write_str("variable attribute key must not be empty"),
             Self::EmptyExternalContract => {
                 f.write_str("external contract identifier must not be empty")
             }
             Self::InvalidConstant(error) => {
                 write!(f, "invalid variable constant initializer: {error}")
             }
-            Self::CounterOverflow => {
-                f.write_str("variable validation counter overflowed")
-            }
-            Self::NodeBudgetExceeded => {
-                f.write_str("variable validation node budget exceeded")
-            }
-            Self::TextBudgetExceeded => {
-                f.write_str("variable validation text budget exceeded")
-            }
+            Self::CounterOverflow => f.write_str("variable validation counter overflowed"),
+            Self::NodeBudgetExceeded => f.write_str("variable validation node budget exceeded"),
+            Self::TextBudgetExceeded => f.write_str("variable validation text budget exceeded"),
         }
     }
 }

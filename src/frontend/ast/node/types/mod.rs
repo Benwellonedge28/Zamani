@@ -307,6 +307,8 @@ pub mod result;
 pub mod slice;
 pub mod tuple;
 pub mod type_expr;
+pub mod type_operator;
+pub mod type_parameter;
 pub mod unit;
 
 // =============================================================================

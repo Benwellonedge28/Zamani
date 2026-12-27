@@ -612,6 +612,9 @@ pub mod traversal;
 pub mod validation;
 pub mod visitors;
 
+/// Versioned AST serialization: schema, JSON and binary encodings.
+pub mod serialization;
+
 // =============================================================================
 // Canonical foundational re-exports
 // =============================================================================

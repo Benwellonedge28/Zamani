@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -101,6 +100,10 @@ impl ExportPath {
     ///
     /// Empty paths and empty or whitespace-only segments are rejected.
     /// Segment spelling is otherwise preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a qualified path has no segments; a path segment is empty or whitespace-only.
     pub fn new<I, S>(segments: I) -> Result<Self, ExportError>
     where
         I: IntoIterator<Item = S>,
@@ -131,12 +134,12 @@ impl ExportPath {
     #[must_use]
     pub fn name(&self) -> &str {
         // `new` guarantees at least one segment.
-        self.segments.last().map(String::as_str).unwrap_or("")
+        self.segments.last().map_or("", String::as_str)
     }
 
     /// Return the number of path segments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.segments.len()
     }
 
@@ -145,7 +148,7 @@ impl ExportPath {
     /// Valid constructed paths are never empty. This method is provided for
     /// conventional collection-style inspection.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }
 }
@@ -185,6 +188,10 @@ impl ExportSource {
     ///
     /// Empty and whitespace-only values are rejected. The supplied value is
     /// otherwise preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a source reference is empty or whitespace-only.
     pub fn literal(value: impl Into<String>) -> Result<Self, ExportError> {
         let value = value.into();
 
@@ -197,7 +204,7 @@ impl ExportSource {
 
     /// Construct a qualified-name source.
     #[must_use]
-    pub fn qualified(path: ExportPath) -> Self {
+    pub const fn qualified(path: ExportPath) -> Self {
         Self::Qualified(path)
     }
 }
@@ -214,10 +221,11 @@ impl ExportSpecifier {
     ///
     /// `alias` is the public name introduced by this specifier. If absent,
     /// the final segment of `path` is the requested public name.
-    pub fn new(
-        path: ExportPath,
-        alias: Option<String>,
-    ) -> Result<Self, ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: an alias is empty or whitespace-only.
+    pub fn new(path: ExportPath, alias: Option<String>) -> Result<Self, ExportError> {
         if alias.as_deref().is_some_and(|name| name.trim().is_empty()) {
             return Err(ExportError::EmptyAlias);
         }
@@ -227,7 +235,7 @@ impl ExportSpecifier {
 
     /// Return the referenced source-level path.
     #[must_use]
-    pub fn path(&self) -> &ExportPath {
+    pub const fn path(&self) -> &ExportPath {
         &self.path
     }
 
@@ -253,10 +261,11 @@ pub struct PathExport {
 
 impl PathExport {
     /// Construct a direct export target.
-    pub fn new(
-        path: ExportPath,
-        alias: Option<String>,
-    ) -> Result<Self, ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: an alias is empty or whitespace-only.
+    pub fn new(path: ExportPath, alias: Option<String>) -> Result<Self, ExportError> {
         if alias.as_deref().is_some_and(|name| name.trim().is_empty()) {
             return Err(ExportError::EmptyAlias);
         }
@@ -266,7 +275,7 @@ impl PathExport {
 
     /// Return the referenced path.
     #[must_use]
-    pub fn path(&self) -> &ExportPath {
+    pub const fn path(&self) -> &ExportPath {
         &self.path
     }
 
@@ -295,6 +304,10 @@ impl NamedExports {
     /// Duplicate public names within the same list are rejected. Cross-module
     /// and cross-declaration collisions must still be checked after name and
     /// namespace resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a named export list has no entries; a public name is repeated in one named export list.
     pub fn new<I>(specifiers: I) -> Result<Self, ExportError>
     where
         I: IntoIterator<Item = ExportSpecifier>,
@@ -327,7 +340,7 @@ impl NamedExports {
 
     /// Return the number of specifiers.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.specifiers.len()
     }
 
@@ -335,7 +348,7 @@ impl NamedExports {
     ///
     /// A valid `NamedExports` value is never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.specifiers.is_empty()
     }
 }
@@ -351,6 +364,10 @@ impl WildcardExport {
     ///
     /// A namespace alias is only meaningful for a source-qualified wildcard
     /// re-export. `ExportDirective::new` enforces that relationship.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: an alias is empty or whitespace-only.
     pub fn new(alias: Option<String>) -> Result<Self, ExportError> {
         if alias.as_deref().is_some_and(|name| name.trim().is_empty()) {
             return Err(ExportError::EmptyAlias);
@@ -386,14 +403,19 @@ pub enum ExportTarget {
 
 impl ExportTarget {
     /// Construct a direct path export.
-    pub fn path(
-        path: ExportPath,
-        alias: Option<String>,
-    ) -> Result<Self, ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
+    pub fn path(path: ExportPath, alias: Option<String>) -> Result<Self, ExportError> {
         Ok(Self::Path(PathExport::new(path, alias)?))
     }
 
     /// Construct a named export list.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     pub fn named<I>(specifiers: I) -> Result<Self, ExportError>
     where
         I: IntoIterator<Item = ExportSpecifier>,
@@ -402,6 +424,10 @@ impl ExportTarget {
     }
 
     /// Construct a wildcard export.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     pub fn wildcard(alias: Option<String>) -> Result<Self, ExportError> {
         Ok(Self::Wildcard(WildcardExport::new(alias)?))
     }
@@ -421,10 +447,11 @@ impl ExportDirective {
     /// A wildcard namespace alias requires a source-qualified re-export.
     /// Whether the source exists and whether the export is legal remain
     /// semantic-resolution responsibilities.
-    pub fn new(
-        target: ExportTarget,
-        source: Option<ExportSource>,
-    ) -> Result<Self, ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a wildcard namespace alias was specified without a source.
+    pub fn new(target: ExportTarget, source: Option<ExportSource>) -> Result<Self, ExportError> {
         if matches!(
             &target,
             ExportTarget::Wildcard(WildcardExport { alias: Some(_) })
@@ -438,19 +465,19 @@ impl ExportDirective {
 
     /// Return the export target.
     #[must_use]
-    pub fn target(&self) -> &ExportTarget {
+    pub const fn target(&self) -> &ExportTarget {
         &self.target
     }
 
     /// Return the optional source reference.
     #[must_use]
-    pub fn source(&self) -> Option<&ExportSource> {
+    pub const fn source(&self) -> Option<&ExportSource> {
         self.source.as_ref()
     }
 
     /// Return whether this directive is a source-qualified re-export.
     #[must_use]
-    pub fn is_reexport(&self) -> bool {
+    pub const fn is_reexport(&self) -> bool {
         self.source.is_some()
     }
 }
@@ -480,19 +507,20 @@ impl ExportPlan {
     }
 
     /// Return the directives in insertion/source order.
+    #[must_use]
     pub fn directives(&self) -> &[ExportDirective] {
         &self.directives
     }
 
     /// Return the number of collected directives.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.directives.len()
     }
 
     /// Return whether no directives have been collected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.directives.is_empty()
     }
 
@@ -536,19 +564,19 @@ impl fmt::Display for ExportError {
             Self::EmptyPathSegment { index } => {
                 write!(formatter, "export path segment {index} must not be empty")
             }
-            Self::EmptySource => {
-                formatter.write_str("export source must not be empty")
-            }
+            Self::EmptySource => formatter.write_str("export source must not be empty"),
             Self::EmptyAlias => formatter.write_str("export alias must not be empty"),
             Self::EmptyNamedExportList => {
                 formatter.write_str("named export list must contain at least one entry")
             }
             Self::DuplicateNameInList { name } => {
-                write!(formatter, "export name `{name}` is repeated in the same list")
+                write!(
+                    formatter,
+                    "export name `{name}` is repeated in the same list"
+                )
             }
-            Self::WildcardAliasRequiresSource => formatter.write_str(
-                "a wildcard namespace alias requires a source-qualified re-export",
-            ),
+            Self::WildcardAliasRequiresSource => formatter
+                .write_str("a wildcard namespace alias requires a source-qualified re-export"),
         }
     }
 }
@@ -587,29 +615,26 @@ mod tests {
 
     #[test]
     fn aliases_determine_requested_public_names() {
-        let direct =
-            PathExport::new(path(&["internal", "compute"]), Some("compute_public".into()))
-                .expect("valid direct export");
+        let direct = PathExport::new(
+            path(&["internal", "compute"]),
+            Some("compute_public".into()),
+        )
+        .expect("valid direct export");
 
         assert_eq!(direct.exported_name(), "compute_public");
 
-        let item = ExportSpecifier::new(
-            path(&["internal", "value"]),
-            Some("public_value".into()),
-        )
-        .expect("valid specifier");
+        let item = ExportSpecifier::new(path(&["internal", "value"]), Some("public_value".into()))
+            .expect("valid specifier");
 
         assert_eq!(item.exported_name(), "public_value");
     }
 
     #[test]
     fn named_export_lists_reject_duplicate_public_names() {
-        let first =
-            ExportSpecifier::new(path(&["module_a", "item"]), Some("shared".into()))
-                .expect("valid first item");
-        let second =
-            ExportSpecifier::new(path(&["module_b", "item"]), Some("shared".into()))
-                .expect("valid second item");
+        let first = ExportSpecifier::new(path(&["module_a", "item"]), Some("shared".into()))
+            .expect("valid first item");
+        let second = ExportSpecifier::new(path(&["module_b", "item"]), Some("shared".into()))
+            .expect("valid second item");
 
         assert_eq!(
             NamedExports::new([first, second]),
@@ -629,8 +654,7 @@ mod tests {
 
     #[test]
     fn wildcard_namespace_alias_requires_a_source() {
-        let target = ExportTarget::wildcard(Some("library".into()))
-            .expect("valid wildcard target");
+        let target = ExportTarget::wildcard(Some("library".into())).expect("valid wildcard target");
 
         assert_eq!(
             ExportDirective::new(target, None),
@@ -640,16 +664,11 @@ mod tests {
 
     #[test]
     fn qualified_and_literal_sources_remain_distinct() {
-        let qualified =
-            ExportSource::qualified(path(&["math", "linear"]));
-        let literal =
-            ExportSource::literal("math-library").expect("valid literal source");
+        let qualified = ExportSource::qualified(path(&["math", "linear"]));
+        let literal = ExportSource::literal("math-library").expect("valid literal source");
 
         assert!(matches!(qualified, ExportSource::Qualified(_)));
-        assert_eq!(
-            literal,
-            ExportSource::Literal("math-library".into())
-        );
+        assert_eq!(literal, ExportSource::Literal("math-library".into()));
     }
 
     #[test]
@@ -676,9 +695,6 @@ mod tests {
 
     #[test]
     fn literal_sources_must_not_be_empty() {
-        assert_eq!(
-            ExportSource::literal("  "),
-            Err(ExportError::EmptySource)
-        );
+        assert_eq!(ExportSource::literal("  "), Err(ExportError::EmptySource));
     }
 }

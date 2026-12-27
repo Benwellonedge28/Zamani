@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -192,9 +191,7 @@ impl fmt::Display for ProofValidationError {
                 f.write_str("digest algorithm and digest value must be provided together")
             }
             Self::MissingVerificationEvidence => {
-                f.write_str(
-                    "a verified proof record must reference evidence or a supporting proof",
-                )
+                f.write_str("a verified proof record must reference evidence or a supporting proof")
             }
             Self::EvidenceBudgetExceeded { actual, limit } => {
                 write!(f, "proof evidence budget exceeded: {actual}, limit {limit}")
@@ -206,11 +203,12 @@ impl fmt::Display for ProofValidationError {
                 )
             }
             Self::TextBudgetExceeded { actual, limit } => {
-                write!(f, "proof text budget exceeded: {actual} bytes, limit {limit}")
+                write!(
+                    f,
+                    "proof text budget exceeded: {actual} bytes, limit {limit}"
+                )
             }
-            Self::CounterOverflow => {
-                f.write_str("proof validation counter overflowed")
-            }
+            Self::CounterOverflow => f.write_str("proof validation counter overflowed"),
         }
     }
 }
@@ -261,10 +259,7 @@ impl ProofValidationBudget {
     }
 }
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProofValidationError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), ProofValidationError> {
     if value.is_empty() {
         return Err(ProofValidationError::EmptyText { field });
     }
@@ -294,10 +289,7 @@ fn validate_qualified_name(
         })
 }
 
-fn add_count(
-    current: usize,
-    amount: usize,
-) -> Result<usize, ProofValidationError> {
+fn add_count(current: usize, amount: usize) -> Result<usize, ProofValidationError> {
     current
         .checked_add(amount)
         .ok_or(ProofValidationError::CounterOverflow)
@@ -326,22 +318,16 @@ fn check_budget(
 /// This identity is not a content fingerprint and does not automatically
 /// remain stable across compiler runs. The enclosing IR owner is responsible
 /// for uniqueness within its proof-record collection.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ProofId(String);
 
 impl ProofId {
     /// Construct a proof identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProofValidationError> {
         let value = value.into();
         validate_text("proof ID", &value)?;
@@ -355,6 +341,10 @@ impl ProofId {
     }
 
     /// Revalidate a deserialized identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ProofValidationError> {
         validate_text("proof ID", &self.0)
     }
@@ -374,29 +364,27 @@ impl fmt::Display for ProofId {
 ///
 /// The name is open-world. A registered checker or semantic subsystem defines
 /// what the claim means; this type does not hard-code claim categories.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct ClaimKind {
     name: QualifiedName,
 }
 
 impl ClaimKind {
     /// Construct a claim kind from a qualified name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when `validate_qualified_name` fails.
     pub fn new(name: QualifiedName) -> Result<Self, ProofValidationError> {
         validate_qualified_name("claim kind", &name)?;
         Ok(Self { name })
     }
 
     /// Parse a canonical qualified name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] in these cases: a qualified name failed its schema-level validation; or when `parse` fails.
     pub fn parse(value: &str) -> Result<Self, ProofValidationError> {
         let name = QualifiedName::parse(value).map_err(|error| {
             ProofValidationError::InvalidQualifiedName {
@@ -410,11 +398,15 @@ impl ClaimKind {
 
     /// Borrow the qualified claim identity.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     /// Revalidate the claim kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ProofValidationError> {
         validate_qualified_name("claim kind", &self.name)
     }
@@ -438,6 +430,10 @@ pub struct ProofClaim {
 
 impl ProofClaim {
     /// Construct a claim.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when `validate` fails.
     pub fn new(
         subject: QualifiedName,
         kind: ClaimKind,
@@ -455,23 +451,27 @@ impl ProofClaim {
 
     /// Borrow the subject identity.
     #[must_use]
-    pub fn subject(&self) -> &QualifiedName {
+    pub const fn subject(&self) -> &QualifiedName {
         &self.subject
     }
 
     /// Borrow the claim kind.
     #[must_use]
-    pub fn kind(&self) -> &ClaimKind {
+    pub const fn kind(&self) -> &ClaimKind {
         &self.kind
     }
 
     /// Borrow the claim parameters.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 
     /// Validate the claim, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] in these cases: a textual value contains a NUL character; or when `validate_qualified_name`, `validate` or `validate_text` fails.
     pub fn validate(&self) -> Result<(), ProofValidationError> {
         validate_qualified_name("claim subject", &self.subject)?;
         self.kind.validate()?;
@@ -498,18 +498,7 @@ impl ProofClaim {
 ///
 /// These categories describe how a result was obtained; they do not establish
 /// trustworthiness or equivalent assurance between different methods.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProofMethod {
     /// A formal proof artifact checked against a defined proof system.
@@ -533,18 +522,7 @@ pub enum ProofMethod {
 /// `Verified` means that the producing system reports a successful result.
 /// Consumers must still decide whether that system, context, assumptions,
 /// and evidence satisfy their trust and validation policies.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProofOutcome {
     /// The producer reports that the claim passed its declared check.
@@ -586,6 +564,10 @@ pub struct EvidenceReference {
 
 impl EvidenceReference {
     /// Construct an evidence reference without a digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when the arguments are invalid.
     pub fn new(
         kind: QualifiedName,
         locator: impl Into<String>,
@@ -594,6 +576,10 @@ impl EvidenceReference {
     }
 
     /// Construct an evidence reference with optional paired digest fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when `validate` fails.
     pub fn with_digest(
         kind: QualifiedName,
         locator: impl Into<String>,
@@ -613,7 +599,7 @@ impl EvidenceReference {
 
     /// Borrow the evidence kind.
     #[must_use]
-    pub fn kind(&self) -> &QualifiedName {
+    pub const fn kind(&self) -> &QualifiedName {
         &self.kind
     }
 
@@ -625,7 +611,7 @@ impl EvidenceReference {
 
     /// Borrow the optional digest algorithm.
     #[must_use]
-    pub fn digest_algorithm(&self) -> Option<&QualifiedName> {
+    pub const fn digest_algorithm(&self) -> Option<&QualifiedName> {
         self.digest_algorithm.as_ref()
     }
 
@@ -636,6 +622,10 @@ impl EvidenceReference {
     }
 
     /// Validate the evidence reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] in these cases: a record contains a digest algorithm without a digest, or vice versa; or when `validate_qualified_name` or `validate_text` fails.
     pub fn validate(&self) -> Result<(), ProofValidationError> {
         validate_qualified_name("evidence kind", &self.kind)?;
         validate_text("evidence locator", &self.locator)?;
@@ -713,6 +703,10 @@ pub struct ProofRecord {
 
 impl ProofRecord {
     /// Construct a proof record and validate its local representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when `validate` fails.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: ProofId,
@@ -747,31 +741,31 @@ impl ProofRecord {
 
     /// Return the proof-record identity.
     #[must_use]
-    pub fn id(&self) -> &ProofId {
+    pub const fn id(&self) -> &ProofId {
         &self.id
     }
 
     /// Return the evaluated claim.
     #[must_use]
-    pub fn claim(&self) -> &ProofClaim {
+    pub const fn claim(&self) -> &ProofClaim {
         &self.claim
     }
 
     /// Return the declared proof method.
     #[must_use]
-    pub fn method(&self) -> ProofMethod {
+    pub const fn method(&self) -> ProofMethod {
         self.method
     }
 
     /// Return the producer-declared outcome.
     #[must_use]
-    pub fn outcome(&self) -> ProofOutcome {
+    pub const fn outcome(&self) -> ProofOutcome {
         self.outcome
     }
 
     /// Return the checker identity.
     #[must_use]
-    pub fn checker(&self) -> &QualifiedName {
+    pub const fn checker(&self) -> &QualifiedName {
         &self.checker
     }
 
@@ -789,13 +783,13 @@ impl ProofRecord {
 
     /// Return the assumptions.
     #[must_use]
-    pub fn assumptions(&self) -> &BTreeSet<QualifiedName> {
+    pub const fn assumptions(&self) -> &BTreeSet<QualifiedName> {
         &self.assumptions
     }
 
     /// Return the supporting proof dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<ProofId> {
+    pub const fn dependencies(&self) -> &BTreeSet<ProofId> {
         &self.dependencies
     }
 
@@ -812,6 +806,10 @@ impl ProofRecord {
     }
 
     /// Validate local invariants without imposing explicit operational limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ProofValidationError> {
         self.validate_with(&ProofValidationBudget::unlimited())
     }
@@ -820,6 +818,10 @@ impl ProofRecord {
     ///
     /// Call this after deserializing untrusted records. Serde deserialization
     /// alone does not enforce this module's cross-field invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProofValidationError`] in these cases: a textual value contains a NUL character; a textual value contains a forbidden whitespace or control character; a record declares a successful outcome but provides no evidence or supporting proof dependency; an evidence-count budget was exceeded; a dependency-count budget was exceeded; or when `validate`, `validate_qualified_name`, `validate_text` or `check_budget` fails.
     pub fn validate_with(
         &self,
         budget: &ProofValidationBudget,
@@ -868,34 +870,21 @@ impl ProofRecord {
             return Err(ProofValidationError::MissingVerificationEvidence);
         }
 
-        check_budget(
-            self.evidence.len(),
-            budget.max_evidence,
-            |actual, limit| ProofValidationError::EvidenceBudgetExceeded {
-                actual,
-                limit,
-            },
-        )?;
+        check_budget(self.evidence.len(), budget.max_evidence, |actual, limit| {
+            ProofValidationError::EvidenceBudgetExceeded { actual, limit }
+        })?;
 
         check_budget(
             self.dependencies.len(),
             budget.max_dependencies,
-            |actual, limit| ProofValidationError::DependencyBudgetExceeded {
-                actual,
-                limit,
-            },
+            |actual, limit| ProofValidationError::DependencyBudgetExceeded { actual, limit },
         )?;
 
         let text_bytes = self.text_bytes()?;
 
-        check_budget(
-            text_bytes,
-            budget.max_text_bytes,
-            |actual, limit| ProofValidationError::TextBudgetExceeded {
-                actual,
-                limit,
-            },
-        )?;
+        check_budget(text_bytes, budget.max_text_bytes, |actual, limit| {
+            ProofValidationError::TextBudgetExceeded { actual, limit }
+        })?;
 
         Ok(())
     }
@@ -986,10 +975,7 @@ mod tests {
             record.claim().kind().name().canonical_string(),
             "type::well_formed"
         );
-        assert_eq!(
-            record.checker().canonical_string(),
-            "checker::formal"
-        );
+        assert_eq!(record.checker().canonical_string(), "checker::formal");
     }
 
     #[test]
@@ -1139,8 +1125,7 @@ mod tests {
     fn serde_round_trip_preserves_proof_record() {
         let original = verified_record();
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialize proof record");
+        let encoded = serde_json::to_string(&original).expect("serialize proof record");
         let decoded: ProofRecord =
             serde_json::from_str(&encoded).expect("deserialize proof record");
 

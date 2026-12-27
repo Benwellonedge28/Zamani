@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -185,9 +184,7 @@ impl fmt::Display for EffectValidationError {
             Self::NulCharacter { field } => {
                 write!(f, "{field} must not contain a NUL character")
             }
-            Self::CounterOverflow => {
-                f.write_str("effect validation counter overflowed")
-            }
+            Self::CounterOverflow => f.write_str("effect validation counter overflowed"),
             Self::EffectBudgetExceeded { actual, limit } => {
                 write!(f, "effect budget exceeded: {actual} effects, limit {limit}")
             }
@@ -262,10 +259,7 @@ impl EffectValidationBudget {
     }
 }
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), EffectValidationError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), EffectValidationError> {
     if value.is_empty() {
         return Err(EffectValidationError::EmptyText { field });
     }
@@ -274,17 +268,17 @@ fn validate_text(
         return Err(EffectValidationError::NulCharacter { field });
     }
 
-    if value.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+    if value
+        .chars()
+        .any(|ch| ch.is_whitespace() || ch.is_control())
+    {
         return Err(EffectValidationError::InvalidText { field });
     }
 
     Ok(())
 }
 
-fn add_count(
-    current: usize,
-    amount: usize,
-) -> Result<usize, EffectValidationError> {
+fn add_count(current: usize, amount: usize) -> Result<usize, EffectValidationError> {
     current
         .checked_add(amount)
         .ok_or(EffectValidationError::CounterOverflow)
@@ -315,17 +309,7 @@ fn check_budget(
 ///
 /// Names are preserved as supplied. This type does not perform alias
 /// resolution, case folding, or source-name parsing.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct EffectId {
     namespace: String,
     name: String,
@@ -333,6 +317,10 @@ pub struct EffectId {
 
 impl EffectId {
     /// Construct a structurally valid effect identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -368,6 +356,10 @@ impl EffectId {
     }
 
     /// Revalidate this value, including values created by deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         validate_text("effect namespace", &self.namespace)?;
         validate_text("effect name", &self.name)
@@ -388,22 +380,16 @@ impl fmt::Display for EffectId {
 ///
 /// The key must be produced by the canonical constant/evaluation subsystem.
 /// This wrapper does not parse or evaluate a source expression.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct EffectConstantKey(String);
 
 impl EffectConstantKey {
     /// Construct a constant key from a canonical, non-empty identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, EffectValidationError> {
         let value = value.into();
         validate_text("effect constant key", &value)?;
@@ -417,6 +403,10 @@ impl EffectConstantKey {
     }
 
     /// Revalidate a value obtained from an untrusted source.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         validate_text("effect constant key", &self.0)
     }
@@ -427,17 +417,7 @@ impl EffectConstantKey {
 /// The variants reference canonical ZUIR identities where possible. Opaque
 /// keys are reserved for symbolic constants and extension-defined identities;
 /// they are not substitutes for ordinary type, symbol, or value IDs.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum EffectArgument {
     /// A resolved canonical type identity.
@@ -470,6 +450,10 @@ pub enum EffectArgument {
 
 impl EffectArgument {
     /// Construct a symbolic argument after validating its key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn symbolic(value: impl Into<String>) -> Result<Self, EffectValidationError> {
         let value = value.into();
         validate_text("symbolic effect argument", &value)?;
@@ -477,6 +461,10 @@ impl EffectArgument {
     }
 
     /// Construct an extension-defined argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn extension(
         namespace: impl Into<String>,
         key: impl Into<String>,
@@ -492,13 +480,15 @@ impl EffectArgument {
 
     /// Validate textual payloads, including those deserialized without
     /// invoking checked constructors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         match self {
             Self::Type(_) | Self::Symbol(_) | Self::Value(_) => Ok(()),
             Self::Constant(key) => key.validate(),
-            Self::Symbolic(value) => {
-                validate_text("symbolic effect argument", value)
-            }
+            Self::Symbolic(value) => validate_text("symbolic effect argument", value),
             Self::Extension { namespace, key } => {
                 validate_text("effect argument extension namespace", namespace)?;
                 validate_text("effect argument extension key", key)
@@ -511,9 +501,7 @@ impl EffectArgument {
             Self::Type(_) | Self::Symbol(_) | Self::Value(_) => Ok(0),
             Self::Constant(key) => Ok(key.as_str().len()),
             Self::Symbolic(value) => Ok(value.len()),
-            Self::Extension { namespace, key } => {
-                add_count(namespace.len(), key.len())
-            }
+            Self::Extension { namespace, key } => add_count(namespace.len(), key.len()),
         }
     }
 }
@@ -527,17 +515,7 @@ impl EffectArgument {
 /// The same effect with different arguments is represented as a distinct
 /// instance. Whether those instances may coexist in a particular effect row
 /// is a semantic question, not decided here.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct EffectInstance {
     effect: EffectId,
     arguments: Vec<EffectArgument>,
@@ -545,6 +523,10 @@ pub struct EffectInstance {
 
 impl EffectInstance {
     /// Construct a parameterized effect instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate` fails.
     pub fn new(
         effect: EffectId,
         arguments: Vec<EffectArgument>,
@@ -563,7 +545,7 @@ impl EffectInstance {
     /// The identity must still be structurally validated before an
     /// externally supplied instance is trusted.
     #[must_use]
-    pub fn simple(effect: EffectId) -> Self {
+    pub const fn simple(effect: EffectId) -> Self {
         Self {
             effect,
             arguments: Vec::new(),
@@ -572,7 +554,7 @@ impl EffectInstance {
 
     /// Return the effect identity.
     #[must_use]
-    pub fn effect(&self) -> &EffectId {
+    pub const fn effect(&self) -> &EffectId {
         &self.effect
     }
 
@@ -584,11 +566,15 @@ impl EffectInstance {
 
     /// Return whether this instance has no arguments.
     #[must_use]
-    pub fn is_unparameterized(&self) -> bool {
+    pub const fn is_unparameterized(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Validate the complete local representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         self.effect.validate()?;
 
@@ -600,10 +586,7 @@ impl EffectInstance {
     }
 
     fn text_bytes(&self) -> Result<usize, EffectValidationError> {
-        let mut total = add_count(
-            self.effect.namespace().len(),
-            self.effect.name().len(),
-        )?;
+        let mut total = add_count(self.effect.namespace().len(), self.effect.name().len())?;
 
         for argument in &self.arguments {
             total = add_count(total, argument.text_bytes()?)?;
@@ -621,22 +604,16 @@ impl EffectInstance {
 ///
 /// This identifies an unresolved row tail in polymorphic effect notation.
 /// It does not resolve or infer the variable.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct EffectVariable(String);
 
 impl EffectVariable {
     /// Construct a row variable from a canonical identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, EffectValidationError> {
         let value = value.into();
         validate_text("effect-row variable", &value)?;
@@ -650,6 +627,10 @@ impl EffectVariable {
     }
 
     /// Revalidate a value obtained through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         validate_text("effect-row variable", &self.0)
     }
@@ -694,6 +675,10 @@ impl EffectRow {
     ///
     /// Exact duplicate instances are normalized by set insertion. This does
     /// not merge distinct parameterizations or declare them compatible.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate` fails.
     pub fn closed(
         effects: impl IntoIterator<Item = EffectInstance>,
     ) -> Result<Self, EffectValidationError> {
@@ -708,6 +693,10 @@ impl EffectRow {
     }
 
     /// Construct an open row with a row variable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate` or `closed` fails.
     pub fn open(
         effects: impl IntoIterator<Item = EffectInstance>,
         tail: EffectVariable,
@@ -720,13 +709,13 @@ impl EffectRow {
 
     /// Return the normalized effect set.
     #[must_use]
-    pub fn effects(&self) -> &BTreeSet<EffectInstance> {
+    pub const fn effects(&self) -> &BTreeSet<EffectInstance> {
         &self.effects
     }
 
     /// Return the open-row tail, if present.
     #[must_use]
-    pub fn tail(&self) -> Option<&EffectVariable> {
+    pub const fn tail(&self) -> Option<&EffectVariable> {
         self.tail.as_ref()
     }
 
@@ -738,7 +727,7 @@ impl EffectRow {
 
     /// Return whether the row is closed.
     #[must_use]
-    pub fn is_closed(&self) -> bool {
+    pub const fn is_closed(&self) -> bool {
         self.tail.is_none()
     }
 
@@ -761,10 +750,11 @@ impl EffectRow {
     ///
     /// Exact duplicates are ignored by set semantics. The row tail is
     /// preserved.
-    pub fn insert(
-        &mut self,
-        effect: EffectInstance,
-    ) -> Result<bool, EffectValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when `validate` fails.
+    pub fn insert(&mut self, effect: EffectInstance) -> Result<bool, EffectValidationError> {
         effect.validate()?;
         Ok(self.effects.insert(effect))
     }
@@ -785,6 +775,10 @@ impl EffectRow {
     ///
     /// This is structural set union, not a substitute for language-specific
     /// effect subtyping, authorization, or row unification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] in these cases: two distinct open row variables cannot be combined by this row model; or when `validate` fails.
     pub fn union(&self, other: &Self) -> Result<Self, EffectValidationError> {
         let tail = match (&self.tail, &other.tail) {
             (None, None) => None,
@@ -811,6 +805,10 @@ impl EffectRow {
     }
 
     /// Validate a row without local operational limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), EffectValidationError> {
         self.validate_with(&EffectValidationBudget::unlimited())
     }
@@ -819,6 +817,10 @@ impl EffectRow {
     ///
     /// Revalidation is required for deserialized data because Serde can
     /// construct values without calling the checked constructors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectValidationError`] in these cases: the configured effect-count budget was exceeded; the configured argument-count budget was exceeded; the configured text-byte budget was exceeded; or when `validate`, `check_budget` or `add_count` fails.
     pub fn validate_with(
         &self,
         budget: &EffectValidationBudget,
@@ -828,14 +830,9 @@ impl EffectRow {
         }
 
         let effect_count = self.effects.len();
-        check_budget(
-            effect_count,
-            budget.max_effects,
-            |actual, limit| EffectValidationError::EffectBudgetExceeded {
-                actual,
-                limit,
-            },
-        )?;
+        check_budget(effect_count, budget.max_effects, |actual, limit| {
+            EffectValidationError::EffectBudgetExceeded { actual, limit }
+        })?;
 
         let mut argument_count = 0usize;
         let mut text_bytes = 0usize;
@@ -850,34 +847,19 @@ impl EffectRow {
             argument_count = add_count(argument_count, effect.arguments().len())?;
             text_bytes = add_count(text_bytes, effect.text_bytes()?)?;
 
-            check_budget(
-                argument_count,
-                budget.max_arguments,
-                |actual, limit| EffectValidationError::ArgumentBudgetExceeded {
-                    actual,
-                    limit,
-                },
-            )?;
+            check_budget(argument_count, budget.max_arguments, |actual, limit| {
+                EffectValidationError::ArgumentBudgetExceeded { actual, limit }
+            })?;
 
-            check_budget(
-                text_bytes,
-                budget.max_text_bytes,
-                |actual, limit| EffectValidationError::TextBudgetExceeded {
-                    actual,
-                    limit,
-                },
-            )?;
+            check_budget(text_bytes, budget.max_text_bytes, |actual, limit| {
+                EffectValidationError::TextBudgetExceeded { actual, limit }
+            })?;
         }
 
         // Check even an empty row's tail text against the configured budget.
-        check_budget(
-            text_bytes,
-            budget.max_text_bytes,
-            |actual, limit| EffectValidationError::TextBudgetExceeded {
-                actual,
-                limit,
-            },
-        )?;
+        check_budget(text_bytes, budget.max_text_bytes, |actual, limit| {
+            EffectValidationError::TextBudgetExceeded { actual, limit }
+        })?;
 
         Ok(())
     }
@@ -892,9 +874,7 @@ mod tests {
     use super::*;
 
     fn effect(namespace: &str, name: &str) -> EffectInstance {
-        EffectInstance::simple(
-            EffectId::new(namespace, name).expect("valid test effect identity"),
-        )
+        EffectInstance::simple(EffectId::new(namespace, name).expect("valid test effect identity"))
     }
 
     #[test]
@@ -931,8 +911,7 @@ mod tests {
         let a = effect("core", "read");
         let b = effect("network", "send");
 
-        let left = EffectRow::closed([a.clone(), b.clone(), a.clone()])
-            .expect("valid row");
+        let left = EffectRow::closed([a.clone(), b.clone(), a.clone()]).expect("valid row");
         let right = EffectRow::closed([b, a]).expect("valid row");
 
         assert_eq!(left, right);
@@ -961,10 +940,8 @@ mod tests {
     #[test]
     fn union_preserves_one_open_tail() {
         let tail = EffectVariable::new("row.r").expect("valid tail");
-        let open = EffectRow::open([effect("core", "read")], tail.clone())
-            .expect("valid open row");
-        let closed = EffectRow::closed([effect("core", "write")])
-            .expect("valid closed row");
+        let open = EffectRow::open([effect("core", "read")], tail.clone()).expect("valid open row");
+        let closed = EffectRow::closed([effect("core", "write")]).expect("valid closed row");
 
         let combined = open.union(&closed).expect("compatible tails");
 
@@ -974,16 +951,10 @@ mod tests {
 
     #[test]
     fn union_rejects_distinct_open_tails() {
-        let left = EffectRow::open(
-            [],
-            EffectVariable::new("row.left").expect("valid tail"),
-        )
-        .expect("valid row");
-        let right = EffectRow::open(
-            [],
-            EffectVariable::new("row.right").expect("valid tail"),
-        )
-        .expect("valid row");
+        let left = EffectRow::open([], EffectVariable::new("row.left").expect("valid tail"))
+            .expect("valid row");
+        let right = EffectRow::open([], EffectVariable::new("row.right").expect("valid tail"))
+            .expect("valid row");
 
         assert!(matches!(
             left.union(&right),
@@ -993,11 +964,8 @@ mod tests {
 
     #[test]
     fn validation_budget_fails_explicitly() {
-        let row = EffectRow::closed([
-            effect("core", "read"),
-            effect("core", "write"),
-        ])
-        .expect("valid row");
+        let row = EffectRow::closed([effect("core", "read"), effect("core", "write")])
+            .expect("valid row");
 
         let budget = EffectValidationBudget::new(Some(1), None, None);
 
@@ -1012,8 +980,7 @@ mod tests {
 
     #[test]
     fn text_budget_counts_utf8_bytes() {
-        let row = EffectRow::closed([effect("core", "read")])
-            .expect("valid row");
+        let row = EffectRow::closed([effect("core", "read")]).expect("valid row");
         let budget = EffectValidationBudget::new(None, None, Some(1));
 
         assert!(matches!(
@@ -1037,8 +1004,7 @@ mod tests {
         let symbolic = EffectArgument::symbolic("shape.dimension").unwrap();
         symbolic.validate().unwrap();
 
-        let extension =
-            EffectArgument::extension("future.extension", "opaque-key").unwrap();
+        let extension = EffectArgument::extension("future.extension", "opaque-key").unwrap();
         extension.validate().unwrap();
 
         assert!(EffectArgument::symbolic("").is_err());
@@ -1054,8 +1020,7 @@ mod tests {
         .expect("valid row");
 
         let encoded = serde_json::to_string(&row).expect("serialize row");
-        let decoded: EffectRow =
-            serde_json::from_str(&encoded).expect("deserialize row");
+        let decoded: EffectRow = serde_json::from_str(&encoded).expect("deserialize row");
 
         decoded.validate().expect("revalidate decoded row");
         assert_eq!(decoded, row);

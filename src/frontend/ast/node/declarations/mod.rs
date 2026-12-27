@@ -475,11 +475,6 @@ pub mod r#struct;
 pub mod r#trait;
 
 /// Source-level type-alias declarations.
-///
-/// Kept out of the build until it is ported: it was written against the
-/// legacy `crate::ast` and `crate::source_map` modules, which this crate no
-/// longer has.
-#[cfg(any())]
 pub mod type_alias;
 
 /// Source-level variable declarations.

@@ -501,6 +501,8 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+/// Export declarations: what a module makes visible, under which names.
+pub mod export;
 mod import;
 mod path;
 mod segment;

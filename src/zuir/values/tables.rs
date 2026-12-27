@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -88,16 +87,14 @@
 //! - Applies caller-supplied budgets without silent fallback.
 //! - Contains no unsafe code or target-specific assumptions.
 //! - Module integration, compilation, and tests pass.
- 
+
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::TypeRef;
 use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 /// A typed, ordered table value.
@@ -120,10 +117,11 @@ impl Table {
     /// Construct a table and validate its local structure.
     ///
     /// This does not resolve column types or validate cell/type compatibility.
-    pub fn new(
-        schema: TableSchema,
-        rows: Vec<TableRow>,
-    ) -> Result<Self, TableValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when `validate` fails.
+    pub fn new(schema: TableSchema, rows: Vec<TableRow>) -> Result<Self, TableValidationError> {
         let table = Self { schema, rows };
         table.validate()?;
         Ok(table)
@@ -132,6 +130,10 @@ impl Table {
     /// Construct a table with a schema and no rows.
     ///
     /// This is useful for typed empty results and incremental construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when the input violates this function's preconditions.
     pub fn empty(schema: TableSchema) -> Result<Self, TableValidationError> {
         Self::new(schema, Vec::new())
     }
@@ -140,6 +142,10 @@ impl Table {
     ///
     /// Each cell is still subject to the supplied constant subsystem's
     /// unlimited validation policy. Actual work remains resource-bounded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TableValidationError> {
         self.validate_with(&TableValidationBudget::unlimited())
     }
@@ -152,6 +158,10 @@ impl Table {
     ///
     /// The cell-value budget is per value, not an aggregate budget across
     /// all nested values in the table.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] in these cases: the row count exceeded the configured budget; a row contains a different number of cells from the schema width; a checked validation counter could not be represented; the total cell count exceeded the configured budget; a null cell appears in a non-nullable column; or when `validate_with` or `check_limit` fails.
     pub fn validate_with(
         &self,
         budget: &TableValidationBudget,
@@ -201,12 +211,10 @@ impl Table {
                     Some(value) => {
                         value
                             .validate_with(&budget.constant_budget)
-                            .map_err(|source| {
-                                TableValidationError::InvalidCellValue {
-                                    row: row_index,
-                                    column: column_index,
-                                    source,
-                                }
+                            .map_err(|source| TableValidationError::InvalidCellValue {
+                                row: row_index,
+                                column: column_index,
+                                source,
                             })?;
                     }
                 }
@@ -218,13 +226,13 @@ impl Table {
 
     /// Return the number of rows.
     #[must_use]
-    pub fn row_count(&self) -> usize {
+    pub const fn row_count(&self) -> usize {
         self.rows.len()
     }
 
     /// Return the number of columns.
     #[must_use]
-    pub fn column_count(&self) -> usize {
+    pub const fn column_count(&self) -> usize {
         self.schema.columns.len()
     }
 
@@ -235,9 +243,7 @@ impl Table {
     pub fn cell_count(&self) -> Option<usize> {
         self.rows
             .iter()
-            .try_fold(0usize, |total, row| {
-                total.checked_add(row.cells.len())
-            })
+            .try_fold(0usize, |total, row| total.checked_add(row.cells.len()))
     }
 
     /// Return a column by its exact name.
@@ -246,7 +252,10 @@ impl Table {
     /// perform language-specific identifier normalization.
     #[must_use]
     pub fn column(&self, name: &str) -> Option<&TableColumn> {
-        self.schema.columns.iter().find(|column| column.name == name)
+        self.schema
+            .columns
+            .iter()
+            .find(|column| column.name == name)
     }
 
     /// Return a row by its zero-based position.
@@ -271,6 +280,10 @@ pub struct TableSchema {
 
 impl TableSchema {
     /// Construct and locally validate a table schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when `validate` fails.
     pub fn new(columns: Vec<TableColumn>) -> Result<Self, TableValidationError> {
         let schema = Self {
             name: None,
@@ -281,6 +294,10 @@ impl TableSchema {
     }
 
     /// Construct a named schema and locally validate it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when `validate` fails.
     pub fn named(
         name: QualifiedName,
         columns: Vec<TableColumn>,
@@ -294,6 +311,10 @@ impl TableSchema {
     }
 
     /// Validate without explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TableValidationError> {
         self.validate_with(&TableValidationBudget::unlimited())
     }
@@ -301,6 +322,10 @@ impl TableSchema {
     /// Validate column names, uniqueness, and schema text budgets.
     ///
     /// Type references are deliberately not resolved here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] in these cases: the column count exceeded the configured budget; a table name is malformed; a checked validation counter could not be represented; two columns have the same exact name; schema-name text exceeded the configured budget; or when `check_limit`, `validate` or `validate_column_name` fails.
     pub fn validate_with(
         &self,
         budget: &TableValidationBudget,
@@ -364,31 +389,37 @@ pub struct TableColumn {
     /// Whether a missing cell value is permitted.
     ///
     /// This flag describes table nullability. It does not redefine the
-    /// semantics of ConstantValue::Unit.
+    /// semantics of `ConstantValue::Unit`.
     #[serde(default)]
     pub nullable: bool,
 }
 
 impl TableColumn {
     /// Construct a non-nullable column.
-    pub fn required(
-        name: impl Into<String>,
-        ty: TypeRef,
-    ) -> Result<Self, TableValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when the input violates this function's preconditions.
+    pub fn required(name: impl Into<String>, ty: TypeRef) -> Result<Self, TableValidationError> {
         Self::new(name, ty, false)
     }
 
     /// Construct a nullable column.
-    pub fn optional(
-        name: impl Into<String>,
-        ty: TypeRef,
-    ) -> Result<Self, TableValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when the input violates this function's preconditions.
+    pub fn optional(name: impl Into<String>, ty: TypeRef) -> Result<Self, TableValidationError> {
         Self::new(name, ty, true)
     }
 
     /// Construct and validate a column identifier.
     ///
     /// Type existence and type compatibility are checked by the type system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when `validate` fails.
     pub fn new(
         name: impl Into<String>,
         ty: TypeRef,
@@ -404,6 +435,10 @@ impl TableColumn {
     }
 
     /// Validate the column's local identifier representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TableValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), TableValidationError> {
         validate_column_name(&self.name)
     }
@@ -425,19 +460,19 @@ impl TableRow {
     ///
     /// Width validation requires a schema and is performed by Table.
     #[must_use]
-    pub fn new(cells: Vec<Option<ConstantValue>>) -> Self {
+    pub const fn new(cells: Vec<Option<ConstantValue>>) -> Self {
         Self { cells }
     }
 
     /// Return the number of cells in the row.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.cells.len()
     }
 
     /// Return whether the row contains no cells.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.cells.is_empty()
     }
 
@@ -515,26 +550,18 @@ impl TableValidationBudget {
 pub enum TableValidationError {
     /// A table name is malformed.
     #[error("invalid table name: {message}")]
-    InvalidTableName {
-        message: String,
-    },
+    InvalidTableName { message: String },
 
     /// A column name is empty or not a single valid name component.
     #[error("invalid table column name: {name:?}")]
-    InvalidColumnName {
-        name: String,
-    },
+    InvalidColumnName { name: String },
 
     /// Two columns have the same exact name.
     #[error("duplicate table column name: {name}")]
-    DuplicateColumnName {
-        name: String,
-    },
+    DuplicateColumnName { name: String },
 
     /// A row contains a different number of cells from the schema width.
-    #[error(
-        "table row {row} has {actual} cells, but the schema requires {expected}"
-    )]
+    #[error("table row {row} has {actual} cells, but the schema requires {expected}")]
     RowWidthMismatch {
         row: usize,
         expected: usize,
@@ -542,19 +569,15 @@ pub enum TableValidationError {
     },
 
     /// A null cell appears in a non-nullable column.
-    #[error(
-        "null value in non-nullable column {name:?} at row {row}, column {column}"
-    )]
+    #[error("null value in non-nullable column {name:?} at row {row}, column {column}")]
     NullInNonNullableColumn {
         row: usize,
         column: usize,
         name: String,
     },
 
-    /// A cell's local ConstantValue representation is invalid.
-    #[error(
-        "invalid constant at row {row}, column {column}: {source}"
-    )]
+    /// A cell's local `ConstantValue` representation is invalid.
+    #[error("invalid constant at row {row}, column {column}: {source}")]
     InvalidCellValue {
         row: usize,
         column: usize,
@@ -585,11 +608,10 @@ pub enum TableValidationError {
 
 /// Validate that a column name is one valid qualified-name component.
 fn validate_column_name(name: &str) -> Result<(), TableValidationError> {
-    let parsed = QualifiedName::parse(name).map_err(|_| {
-        TableValidationError::InvalidColumnName {
+    let parsed =
+        QualifiedName::parse(name).map_err(|_| TableValidationError::InvalidColumnName {
             name: name.to_owned(),
-        }
-    })?;
+        })?;
 
     if parsed.depth() != 1 || parsed.local_name() != name {
         return Err(TableValidationError::InvalidColumnName {
@@ -619,24 +641,20 @@ mod tests {
 
     fn boolean_type() -> TypeRef {
         TypeRef::Named(
-            QualifiedName::parse("core::Boolean")
-                .expect("test type name should be valid"),
+            QualifiedName::parse("core::Boolean").expect("test type name should be valid"),
         )
     }
 
     fn string_type() -> TypeRef {
         TypeRef::Named(
-            QualifiedName::parse("core::String")
-                .expect("test type name should be valid"),
+            QualifiedName::parse("core::String").expect("test type name should be valid"),
         )
     }
 
     fn sample_schema() -> TableSchema {
         TableSchema::new(vec![
-            TableColumn::required("enabled", boolean_type())
-                .expect("valid column"),
-            TableColumn::optional("description", string_type())
-                .expect("valid column"),
+            TableColumn::required("enabled", boolean_type()).expect("valid column"),
+            TableColumn::optional("description", string_type()).expect("valid column"),
         ])
         .expect("valid schema")
     }
@@ -660,10 +678,7 @@ mod tests {
                     Some(ConstantValue::Boolean(true)),
                     Some(ConstantValue::String("ready".to_owned())),
                 ]),
-                TableRow::new(vec![
-                    Some(ConstantValue::Boolean(false)),
-                    None,
-                ]),
+                TableRow::new(vec![Some(ConstantValue::Boolean(false)), None]),
             ],
         )
         .expect("valid table");
@@ -677,9 +692,7 @@ mod tests {
     fn rejects_a_row_with_the_wrong_width() {
         let result = Table::new(
             sample_schema(),
-            vec![TableRow::new(vec![
-                Some(ConstantValue::Boolean(true)),
-            ])],
+            vec![TableRow::new(vec![Some(ConstantValue::Boolean(true))])],
         );
 
         assert!(matches!(
@@ -715,10 +728,8 @@ mod tests {
     #[test]
     fn rejects_duplicate_column_names() {
         let result = TableSchema::new(vec![
-            TableColumn::required("value", boolean_type())
-                .expect("valid first column"),
-            TableColumn::optional("value", string_type())
-                .expect("valid second column"),
+            TableColumn::required("value", boolean_type()).expect("valid first column"),
+            TableColumn::optional("value", string_type()).expect("valid second column"),
         ]);
 
         assert!(matches!(
@@ -738,7 +749,11 @@ mod tests {
         let schema = sample_schema();
 
         assert_eq!(
-            schema.columns.iter().find(|c| c.name == "enabled").map(|c| c.name.as_str()),
+            schema
+                .columns
+                .iter()
+                .find(|c| c.name == "enabled")
+                .map(|c| c.name.as_str()),
             Some("enabled")
         );
     }
@@ -747,12 +762,10 @@ mod tests {
     fn enforces_row_budget() {
         let table = Table {
             schema: sample_schema(),
-            rows: vec![
-                TableRow::new(vec![
-                    Some(ConstantValue::Boolean(true)),
-                    None,
-                ]),
-            ],
+            rows: vec![TableRow::new(vec![
+                Some(ConstantValue::Boolean(true)),
+                None,
+            ])],
         };
 
         let budget = TableValidationBudget::new(
@@ -852,8 +865,7 @@ mod tests {
     #[test]
     fn distinguishes_null_from_unit() {
         let schema = TableSchema::new(vec![
-            TableColumn::required("value", boolean_type())
-                .expect("valid column"),
+            TableColumn::required("value", boolean_type()).expect("valid column")
         ])
         .expect("valid schema");
 
@@ -864,9 +876,7 @@ mod tests {
 
         let unit_table = Table {
             schema,
-            rows: vec![TableRow::new(vec![
-                Some(ConstantValue::Unit),
-            ])],
+            rows: vec![TableRow::new(vec![Some(ConstantValue::Unit)])],
         };
 
         assert!(matches!(
@@ -898,11 +908,9 @@ mod tests {
         )
         .expect("valid table");
 
-        let encoded =
-            serde_json::to_string(&table).expect("table should serialize");
+        let encoded = serde_json::to_string(&table).expect("table should serialize");
 
-        let decoded: Table =
-            serde_json::from_str(&encoded).expect("table should deserialize");
+        let decoded: Table = serde_json::from_str(&encoded).expect("table should deserialize");
 
         assert_eq!(decoded, table);
         assert!(decoded.validate().is_ok());

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -80,7 +79,7 @@ impl ArrayShape {
     ///
     /// Call `validate` after construction and after deserialization.
     #[must_use]
-    pub fn new(dimensions: Vec<Dimension>) -> Self {
+    pub const fn new(dimensions: Vec<Dimension>) -> Self {
         Self { dimensions }
     }
 
@@ -92,7 +91,7 @@ impl ArrayShape {
 
     /// Return the number of dimensions.
     #[must_use]
-    pub fn rank(&self) -> usize {
+    pub const fn rank(&self) -> usize {
         self.dimensions.len()
     }
 
@@ -108,9 +107,11 @@ impl ArrayShape {
     ///
     /// Multiplication is checked. Overflow is an error, never a wrapped
     /// value. A zero dimension produces a zero element count.
-    pub fn known_element_count(
-        &self,
-    ) -> Result<Option<u128>, ArrayValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayValidationError`] when the input violates this function's preconditions.
+    pub fn known_element_count(&self) -> Result<Option<u128>, ArrayValidationError> {
         let mut count = 1_u128;
 
         for dimension in &self.dimensions {
@@ -132,6 +133,10 @@ impl ArrayShape {
     /// Validate locally represented dimensions.
     ///
     /// This does not solve symbolic expressions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayValidationError`] when `known_element_count` fails.
     pub fn validate(&self) -> Result<(), ArrayValidationError> {
         for dimension in &self.dimensions {
             if let Dimension::Symbolic(expression) = dimension {
@@ -163,9 +168,7 @@ pub enum ArrayContents {
     Sparse(BTreeMap<Vec<u128>, ConstantValue>),
 
     /// An unevaluated array initializer or array-producing expression.
-    Symbolic {
-        expression: String,
-    },
+    Symbolic { expression: String },
 }
 
 /// A typed array value in the canonical ZUIR value model.
@@ -187,11 +190,7 @@ pub struct ArrayValue {
 impl ArrayValue {
     /// Construct an array value without asserting semantic validity.
     #[must_use]
-    pub fn new(
-        element_type: TypeRef,
-        shape: ArrayShape,
-        contents: ArrayContents,
-    ) -> Self {
+    pub const fn new(element_type: TypeRef, shape: ArrayShape, contents: ArrayContents) -> Self {
         Self {
             element_type,
             shape,
@@ -201,30 +200,22 @@ impl ArrayValue {
 
     /// Construct a dense array from flat row-major elements.
     #[must_use]
-    pub fn dense(
+    pub const fn dense(
         element_type: TypeRef,
         shape: ArrayShape,
         elements: Vec<ConstantValue>,
     ) -> Self {
-        Self::new(
-            element_type,
-            shape,
-            ArrayContents::Dense(elements),
-        )
+        Self::new(element_type, shape, ArrayContents::Dense(elements))
     }
 
     /// Construct a sparse array from explicit coordinates.
     #[must_use]
-    pub fn sparse(
+    pub const fn sparse(
         element_type: TypeRef,
         shape: ArrayShape,
         elements: BTreeMap<Vec<u128>, ConstantValue>,
     ) -> Self {
-        Self::new(
-            element_type,
-            shape,
-            ArrayContents::Sparse(elements),
-        )
+        Self::new(element_type, shape, ArrayContents::Sparse(elements))
     }
 
     /// Construct an array with a symbolic initializer.
@@ -245,20 +236,26 @@ impl ArrayValue {
 
     /// Return the logical array rank.
     #[must_use]
-    pub fn rank(&self) -> usize {
+    pub const fn rank(&self) -> usize {
         self.shape.rank()
     }
 
     /// Return the element count if the shape is fully known.
-    pub fn known_element_count(
-        &self,
-    ) -> Result<Option<u128>, ArrayValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayValidationError`] when the input violates this function's preconditions.
+    pub fn known_element_count(&self) -> Result<Option<u128>, ArrayValidationError> {
         self.shape.known_element_count()
     }
 
     /// Validate using a policy without explicit budgets.
     ///
     /// Use `validate_with` when handling untrusted or potentially large data.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ArrayValidationError> {
         self.validate_with(&ArrayValidationBudget::unlimited())
     }
@@ -268,6 +265,10 @@ impl ArrayValue {
     /// Rank and materialized-element limits apply to the entire array.
     /// Nested-value node and text budgets apply separately to each element;
     /// they are not aggregate whole-array budgets.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArrayValidationError`] when `validate`, `check_element_budget`, `known_element_count` or `validate_element` fails.
     pub fn validate_with(
         &self,
         budget: &ArrayValidationBudget,
@@ -293,17 +294,13 @@ impl ArrayValue {
                     .ok_or(ArrayValidationError::DenseShapeNotFullyKnown)?;
 
                 let actual = u128::try_from(elements.len())
-                    .map_err(|_| {
-                        ArrayValidationError::ElementCountNotRepresentable
-                    })?;
+                    .map_err(|_| ArrayValidationError::ElementCountNotRepresentable)?;
 
                 if actual != expected {
-                    return Err(
-                        ArrayValidationError::DenseElementCountMismatch {
-                            expected,
-                            actual,
-                        },
-                    );
+                    return Err(ArrayValidationError::DenseElementCountMismatch {
+                        expected,
+                        actual,
+                    });
                 }
 
                 for element in elements {
@@ -316,30 +313,24 @@ impl ArrayValue {
 
                 for (coordinate, value) in elements {
                     if coordinate.len() != self.rank() {
-                        return Err(
-                            ArrayValidationError::SparseCoordinateRankMismatch {
-                                expected: self.rank(),
-                                actual: coordinate.len(),
-                            },
-                        );
+                        return Err(ArrayValidationError::SparseCoordinateRankMismatch {
+                            expected: self.rank(),
+                            actual: coordinate.len(),
+                        });
                     }
 
                     for (axis, index) in coordinate.iter().enumerate() {
                         match &self.shape.dimensions()[axis] {
                             Dimension::Known(size) if index >= size => {
-                                return Err(
-                                    ArrayValidationError::SparseIndexOutOfBounds {
-                                        axis,
-                                        index: *index,
-                                        size: *size,
-                                    },
-                                );
+                                return Err(ArrayValidationError::SparseIndexOutOfBounds {
+                                    axis,
+                                    index: *index,
+                                    size: *size,
+                                });
                             }
                             Dimension::Known(_) => {}
                             Dimension::Symbolic(_) | Dimension::Dynamic => {
-                                return Err(
-                                    ArrayValidationError::SparseShapeNotFullyKnown,
-                                );
+                                return Err(ArrayValidationError::SparseShapeNotFullyKnown);
                             }
                         }
                     }
@@ -350,19 +341,15 @@ impl ArrayValue {
 
             ArrayContents::Symbolic { expression } => {
                 if expression.trim().is_empty() {
-                    return Err(
-                        ArrayValidationError::EmptySymbolicInitializer,
-                    );
+                    return Err(ArrayValidationError::EmptySymbolicInitializer);
                 }
 
                 if let Some(limit) = budget.max_symbolic_expression_bytes {
                     if expression.len() > limit {
-                        return Err(
-                            ArrayValidationError::SymbolicExpressionBudgetExceeded {
-                                actual: expression.len(),
-                                limit,
-                            },
-                        );
+                        return Err(ArrayValidationError::SymbolicExpressionBudgetExceeded {
+                            actual: expression.len(),
+                            limit,
+                        });
                     }
                 }
             }
@@ -372,16 +359,13 @@ impl ArrayValue {
     }
 }
 
-fn check_element_budget(
+const fn check_element_budget(
     actual: usize,
     budget: &ArrayValidationBudget,
 ) -> Result<(), ArrayValidationError> {
     if let Some(limit) = budget.max_materialized_elements {
         if actual > limit {
-            return Err(ArrayValidationError::ElementBudgetExceeded {
-                actual,
-                limit,
-            });
+            return Err(ArrayValidationError::ElementBudgetExceeded { actual, limit });
         }
     }
 
@@ -499,12 +483,8 @@ pub enum ArrayValidationError {
 impl fmt::Display for ArrayValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySymbolicDimension => {
-                f.write_str("symbolic array dimension is empty")
-            }
-            Self::ShapeProductOverflow => {
-                f.write_str("array shape product overflowed")
-            }
+            Self::EmptySymbolicDimension => f.write_str("symbolic array dimension is empty"),
+            Self::ShapeProductOverflow => f.write_str("array shape product overflowed"),
             Self::DenseShapeNotFullyKnown => {
                 f.write_str("dense array requires a fully known shape")
             }
@@ -521,15 +501,10 @@ impl fmt::Display for ArrayValidationError {
                 write!(f, "array rank budget exceeded: {actual} > {limit}")
             }
             Self::ElementBudgetExceeded { actual, limit } => {
-                write!(
-                    f,
-                    "array element budget exceeded: {actual} > {limit}"
-                )
+                write!(f, "array element budget exceeded: {actual} > {limit}")
             }
             Self::SparseShapeNotFullyKnown => {
-                f.write_str(
-                    "sparse coordinates require fully known dimensions",
-                )
+                f.write_str("sparse coordinates require fully known dimensions")
             }
             Self::SparseCoordinateRankMismatch { expected, actual } => {
                 write!(
@@ -543,9 +518,7 @@ impl fmt::Display for ArrayValidationError {
                     "sparse index {index} is out of bounds on axis {axis} of size {size}"
                 )
             }
-            Self::EmptySymbolicInitializer => {
-                f.write_str("symbolic array initializer is empty")
-            }
+            Self::EmptySymbolicInitializer => f.write_str("symbolic array initializer is empty"),
             Self::SymbolicExpressionBudgetExceeded { actual, limit } => {
                 write!(
                     f,
@@ -575,26 +548,15 @@ mod tests {
     use crate::zuir::values::constants::ArbitraryInteger;
 
     fn integer_type() -> TypeRef {
-        TypeRef::Named(
-            QualifiedName::parse("core::Integer")
-                .expect("test type name must be valid"),
-        )
+        TypeRef::Named(QualifiedName::parse("core::Integer").expect("test type name must be valid"))
     }
 
     fn shape(dimensions: &[u128]) -> ArrayShape {
-        ArrayShape::new(
-            dimensions
-                .iter()
-                .copied()
-                .map(Dimension::Known)
-                .collect(),
-        )
+        ArrayShape::new(dimensions.iter().copied().map(Dimension::Known).collect())
     }
 
     fn integer(value: &str) -> ConstantValue {
-        ConstantValue::Integer(
-            ArbitraryInteger::new(value).expect("test integer must be valid"),
-        )
+        ConstantValue::Integer(ArbitraryInteger::new(value).expect("test integer must be valid"))
     }
 
     #[test]
@@ -611,11 +573,7 @@ mod tests {
 
     #[test]
     fn rejects_dense_element_count_mismatch() {
-        let array = ArrayValue::dense(
-            integer_type(),
-            shape(&[2, 2]),
-            vec![integer("1")],
-        );
+        let array = ArrayValue::dense(integer_type(), shape(&[2, 2]), vec![integer("1")]);
 
         assert!(matches!(
             array.validate(),
@@ -630,10 +588,7 @@ mod tests {
     fn supports_symbolic_shapes_without_materialization() {
         let array = ArrayValue::symbolic(
             integer_type(),
-            ArrayShape::new(vec![
-                Dimension::Dynamic,
-                Dimension::Known(4),
-            ]),
+            ArrayShape::new(vec![Dimension::Dynamic, Dimension::Known(4)]),
             "compute_values()",
         );
 
@@ -654,11 +609,7 @@ mod tests {
         let mut elements = BTreeMap::new();
         elements.insert(vec![2, 0], integer("7"));
 
-        let array = ArrayValue::sparse(
-            integer_type(),
-            shape(&[2, 3]),
-            elements,
-        );
+        let array = ArrayValue::sparse(integer_type(), shape(&[2, 3]), elements);
 
         assert!(matches!(
             array.validate(),
@@ -678,13 +629,7 @@ mod tests {
             vec![integer("1"), integer("2")],
         );
 
-        let budget = ArrayValidationBudget::new(
-            Some(0),
-            Some(10),
-            None,
-            None,
-            None,
-        );
+        let budget = ArrayValidationBudget::new(Some(0), Some(10), None, None, None);
 
         assert!(matches!(
             array.validate_with(&budget),

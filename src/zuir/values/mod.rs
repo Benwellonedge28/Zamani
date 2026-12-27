@@ -168,6 +168,33 @@ pub mod results;
 /// module.
 pub mod symbols;
 
+/// Array values: element type, extent and element storage.
+pub mod arrays;
+
+/// Table values keyed by portable constants.
+pub mod tables;
+
+/// Function values and their signatures.
+pub mod functions;
+
+/// Variable bindings and their mutability.
+pub mod variables;
+
+/// Effect values attached to operations and functions.
+pub mod effects;
+
+/// Capability values that grant or require access.
+pub mod capability;
+
+/// Proof and evidence values that justify a claim.
+pub mod proofs;
+
+/// Error values carried through the IR.
+pub mod errors;
+
+/// Backend-specific opaque values.
+pub mod backend;
+
 // =============================================================================
 // Canonical public API
 // =============================================================================

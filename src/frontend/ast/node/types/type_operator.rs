@@ -143,7 +143,7 @@
 //! This means that source-level type expressions can remain independent of the
 //! eventual computational scale.
 //!
-//! # Canonical TypeExpr boundary
+//! # Canonical `TypeExpr` boundary
 //!
 //! `type_expr.rs` is the authoritative owner of the canonical `TypeExpr`
 //! representation. This module MUST NOT create a second competing definition
@@ -430,19 +430,19 @@ impl TypeOperator {
 
     /// Returns whether the operator has no namespace.
     #[must_use]
-    pub fn is_unqualified(&self) -> bool {
+    pub const fn is_unqualified(&self) -> bool {
         self.namespace.is_empty()
     }
 
     /// Returns whether the operator name is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
     /// Returns the number of namespace components.
     #[must_use]
-    pub fn namespace_depth(&self) -> usize {
+    pub const fn namespace_depth(&self) -> usize {
         self.namespace.len()
     }
 
@@ -465,6 +465,10 @@ impl TypeOperator {
     ///
     /// Semantic questions such as "does this operator exist?" belong to the
     /// semantic registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeOperatorError`] in these cases: operator name is empty; a namespace component is empty.
     pub fn validate(&self) -> Result<(), TypeOperatorError> {
         if self.name.is_empty() {
             return Err(TypeOperatorError::EmptyName);
@@ -532,13 +536,13 @@ impl TypeOperatorExpr {
     ///
     /// Structural validation is intentionally deferred.
     #[must_use]
-    pub fn new(operator: TypeOperator, operands: Vec<TypeExpr>) -> Self {
+    pub const fn new(operator: TypeOperator, operands: Vec<TypeExpr>) -> Self {
         Self { operator, operands }
     }
 
     /// Returns the operator identity.
     #[must_use]
-    pub fn operator(&self) -> &TypeOperator {
+    pub const fn operator(&self) -> &TypeOperator {
         &self.operator
     }
 
@@ -550,13 +554,13 @@ impl TypeOperatorExpr {
 
     /// Returns the number of operands.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operands.len()
     }
 
     /// Returns whether there are no operands.
     #[must_use]
-    pub fn is_nullary(&self) -> bool {
+    pub const fn is_nullary(&self) -> bool {
         self.operands.is_empty()
     }
 
@@ -579,6 +583,7 @@ impl TypeOperatorExpr {
     }
 
     /// Returns an iterator over operands.
+    #[must_use]
     pub fn iter_operands(&self) -> impl ExactSizeIterator<Item = &TypeExpr> {
         self.operands.iter()
     }
@@ -627,6 +632,10 @@ impl TypeOperatorExpr {
 
     /// Performs structural validation using the canonical `TypeExpr`
     /// validation implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeOperatorError`] in these cases: an operand contains an invalid canonical `TypeExpr`; or when `validate` fails.
     pub fn validate(&self) -> Result<(), TypeOperatorError> {
         self.operator.validate()?;
 
@@ -683,7 +692,10 @@ impl fmt::Display for TypeOperatorError {
             Self::EmptyName => formatter.write_str("type operator name must not be empty"),
 
             Self::EmptyNamespaceComponent { index } => {
-                write!(formatter, "type operator namespace component {index} is empty")
+                write!(
+                    formatter,
+                    "type operator namespace component {index} is empty"
+                )
             }
 
             Self::InvalidOperand(error) => {
@@ -721,10 +733,7 @@ mod tests {
 
     #[test]
     fn namespaced_operator_preserves_namespace_order() {
-        let operator = TypeOperator::namespaced(
-            ["core", "types"],
-            "union",
-        );
+        let operator = TypeOperator::namespaced(["core", "types"], "union");
 
         assert_eq!(operator.namespace(), ["core", "types"]);
         assert_eq!(operator.namespace_depth(), 2);
@@ -750,10 +759,8 @@ mod tests {
 
     #[test]
     fn operator_expression_preserves_operand_order() {
-        let expression = TypeOperatorExpr::new(
-            TypeOperator::new("union"),
-            vec![named("A"), named("B")],
-        );
+        let expression =
+            TypeOperatorExpr::new(TypeOperator::new("union"), vec![named("A"), named("B")]);
 
         assert_eq!(expression.operand_count(), 2);
         assert_eq!(expression.first_operand(), Some(&named("A")));
@@ -762,73 +769,57 @@ mod tests {
 
     #[test]
     fn operator_expression_formats_deterministically() {
-        let expression = TypeOperatorExpr::new(
-            TypeOperator::new("union"),
-            vec![named("A"), named("B")],
-        );
+        let expression =
+            TypeOperatorExpr::new(TypeOperator::new("union"), vec![named("A"), named("B")]);
 
         assert_eq!(expression.to_source_string(), "union<A, B>");
     }
 
     #[test]
     fn operator_expression_supports_arbitrary_arity() {
-        let operands = vec![
-            named("A"),
-            named("B"),
-            named("C"),
-            named("D"),
-            named("E"),
-        ];
+        let operands = vec![named("A"), named("B"), named("C"), named("D"), named("E")];
 
-        let expression =
-            TypeOperatorExpr::new(TypeOperator::new("product"), operands);
+        let expression = TypeOperatorExpr::new(TypeOperator::new("product"), operands);
 
         assert_eq!(expression.operand_count(), 5);
     }
 
     #[test]
     fn operator_expression_supports_nested_type_expressions() {
-        let inner = TypeExpr::generic(
-            named("Container"),
-            vec![named("T")],
-        );
+        let inner = TypeExpr::generic(named("Container"), vec![named("T")]);
 
-        let expression = TypeOperatorExpr::new(
-            TypeOperator::new("transform"),
-            vec![inner],
-        );
+        let expression = TypeOperatorExpr::new(TypeOperator::new("transform"), vec![inner]);
 
         assert!(expression.validate().is_ok());
     }
 
     #[test]
     fn inference_delegates_to_canonical_type_expr() {
-        let expression = TypeOperatorExpr::new(
+        let inferred = TypeOperatorExpr::new(TypeOperator::new("transform"), vec![TypeExpr::Infer]);
+        assert!(inferred.requires_inference());
+
+        // A named generic parameter is declared, not inferred.
+        let declared = TypeOperatorExpr::new(
             TypeOperator::new("transform"),
             vec![TypeExpr::GenericParameter(
                 super::super::type_expr::TypeParameterName::from("T"),
             )],
         );
-
-        assert!(expression.requires_inference());
+        assert!(!declared.requires_inference());
     }
 
     #[test]
     fn validation_delegates_to_type_expr() {
-        let expression = TypeOperatorExpr::new(
-            TypeOperator::new("union"),
-            vec![named("A"), named("B")],
-        );
+        let expression =
+            TypeOperatorExpr::new(TypeOperator::new("union"), vec![named("A"), named("B")]);
 
         assert!(expression.validate().is_ok());
     }
 
     #[test]
     fn into_parts_preserves_structure() {
-        let expression = TypeOperatorExpr::new(
-            TypeOperator::new("union"),
-            vec![named("A"), named("B")],
-        );
+        let expression =
+            TypeOperatorExpr::new(TypeOperator::new("union"), vec![named("A"), named("B")]);
 
         let (operator, operands) = expression.into_parts();
 

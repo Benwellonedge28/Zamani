@@ -358,6 +358,9 @@ pub enum CoreNodeKind {
     /// Use/reference declaration.
     Use,
 
+    /// Export declaration.
+    Export,
+
     /// Generic parameter or generic declaration component.
     GenericParameter,
 
@@ -539,6 +542,7 @@ impl CoreNodeKind {
             Self::ExternalDeclaration => "external-declaration",
             Self::Import => "import",
             Self::Use => "use",
+            Self::Export => "export",
             Self::GenericParameter => "generic-parameter",
             Self::GenericArgument => "generic-argument",
             Self::Parameter => "parameter",
@@ -618,6 +622,7 @@ impl CoreNodeKind {
             | Self::ExternalDeclaration
             | Self::Import
             | Self::Use
+            | Self::Export
             | Self::GenericParameter
             | Self::GenericArgument
             | Self::Parameter => CoreNodeCategory::Declaration,
@@ -1216,6 +1221,7 @@ mod tests {
             CoreNodeKind::ExternalDeclaration,
             CoreNodeKind::Import,
             CoreNodeKind::Use,
+            CoreNodeKind::Export,
             CoreNodeKind::GenericParameter,
             CoreNodeKind::GenericArgument,
             CoreNodeKind::Parameter,

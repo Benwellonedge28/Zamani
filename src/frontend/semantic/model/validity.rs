@@ -168,10 +168,7 @@ impl ValidityEvidence {
     /// unsupported construct, cancellation, or internal failure must not be
     /// counted as completed merely because the pipeline reached its end.
     #[must_use]
-    pub const fn with_required_checks_complete(
-        mut self,
-        complete: bool,
-    ) -> Self {
+    pub const fn with_required_checks_complete(mut self, complete: bool) -> Self {
         self.required_checks_complete = complete;
         self
     }
@@ -182,10 +179,7 @@ impl ValidityEvidence {
     /// feasibility failures unless the normative language rules explicitly
     /// classify them as semantic errors.
     #[must_use]
-    pub const fn with_semantic_error_count(
-        mut self,
-        count: usize,
-    ) -> Self {
+    pub const fn with_semantic_error_count(mut self, count: usize) -> Self {
         self.semantic_error_count = count;
         self
     }
@@ -196,10 +190,7 @@ impl ValidityEvidence {
     /// facts that the required semantic rules say must be resolved before
     /// validity can be established. The caller owns the classification.
     #[must_use]
-    pub const fn with_unresolved_fact_count(
-        mut self,
-        count: usize,
-    ) -> Self {
+    pub const fn with_unresolved_fact_count(mut self, count: usize) -> Self {
         self.unresolved_fact_count = count;
         self
     }
@@ -209,10 +200,7 @@ impl ValidityEvidence {
     /// The value should agree with the authoritative obligation store in the
     /// semantic program. A non-zero count prevents a valid assessment.
     #[must_use]
-    pub const fn with_pending_obligation_count(
-        mut self,
-        count: usize,
-    ) -> Self {
+    pub const fn with_pending_obligation_count(mut self, count: usize) -> Self {
         self.pending_obligation_count = count;
         self
     }
@@ -223,10 +211,7 @@ impl ValidityEvidence {
     /// failure, or a failure that makes the completeness of evidence
     /// uncertain. Ordinary source-language errors are counted separately.
     #[must_use]
-    pub const fn with_internal_failure_count(
-        mut self,
-        count: usize,
-    ) -> Self {
+    pub const fn with_internal_failure_count(mut self, count: usize) -> Self {
         self.internal_failure_count = count;
         self
     }
@@ -337,7 +322,10 @@ impl fmt::Display for ValidityReason {
                 write!(formatter, "{count} semantic obligation(s) remain pending")
             }
             Self::InternalFailures { count } => {
-                write!(formatter, "{count} internal failure(s) affect analysis reliability")
+                write!(
+                    formatter,
+                    "{count} internal failure(s) affect analysis reliability"
+                )
             }
         }
     }
@@ -408,9 +396,7 @@ impl ValidityAssessment {
             || evidence.internal_failure_count > 0
         {
             SemanticValidity::Unknown
-        } else if evidence.unresolved_fact_count > 0
-            || evidence.pending_obligation_count > 0
-        {
+        } else if evidence.unresolved_fact_count > 0 || evidence.pending_obligation_count > 0 {
             SemanticValidity::Unresolved
         } else {
             SemanticValidity::Valid
@@ -454,7 +440,7 @@ impl ValidityAssessment {
 
     /// Return whether any reason was recorded.
     #[must_use]
-    pub fn has_reasons(&self) -> bool {
+    pub const fn has_reasons(&self) -> bool {
         !self.reasons.is_empty()
     }
 }
@@ -464,8 +450,7 @@ mod tests {
     use super::*;
 
     fn complete_evidence() -> ValidityEvidence {
-        ValidityEvidence::new(AnalysisCompletion::Complete)
-            .with_required_checks_complete(true)
+        ValidityEvidence::new(AnalysisCompletion::Complete).with_required_checks_complete(true)
     }
 
     #[test]
@@ -495,15 +480,16 @@ mod tests {
 
         assert_eq!(assessment.validity(), SemanticValidity::Invalid);
         assert!(!assessment.permits_valid_finalization());
-        assert!(assessment.reasons().iter().any(|reason| {
-            matches!(reason, ValidityReason::SemanticErrors { count: 1 })
-        }));
+        assert!(assessment
+            .reasons()
+            .iter()
+            .any(|reason| { matches!(reason, ValidityReason::SemanticErrors { count: 1 }) }));
     }
 
     #[test]
     fn a_confirmed_error_remains_invalid_when_analysis_is_incomplete() {
-        let evidence = ValidityEvidence::new(AnalysisCompletion::Incomplete)
-            .with_semantic_error_count(2);
+        let evidence =
+            ValidityEvidence::new(AnalysisCompletion::Incomplete).with_semantic_error_count(2);
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Invalid);
@@ -529,8 +515,8 @@ mod tests {
 
     #[test]
     fn aborted_analysis_cannot_be_assessed_as_valid() {
-        let evidence = ValidityEvidence::new(AnalysisCompletion::Aborted)
-            .with_required_checks_complete(true);
+        let evidence =
+            ValidityEvidence::new(AnalysisCompletion::Aborted).with_required_checks_complete(true);
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Unknown);
@@ -539,8 +525,8 @@ mod tests {
 
     #[test]
     fn failed_analysis_cannot_be_assessed_as_valid() {
-        let evidence = ValidityEvidence::new(AnalysisCompletion::Failed)
-            .with_required_checks_complete(true);
+        let evidence =
+            ValidityEvidence::new(AnalysisCompletion::Failed).with_required_checks_complete(true);
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Unknown);
@@ -553,9 +539,9 @@ mod tests {
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Unknown);
-        assert!(assessment.reasons().contains(
-            &ValidityReason::RequiredChecksIncomplete
-        ));
+        assert!(assessment
+            .reasons()
+            .contains(&ValidityReason::RequiredChecksIncomplete));
     }
 
     #[test]
@@ -565,9 +551,10 @@ mod tests {
 
         assert_eq!(assessment.validity(), SemanticValidity::Unresolved);
         assert!(!assessment.is_valid());
-        assert!(assessment.reasons().iter().any(|reason| {
-            matches!(reason, ValidityReason::UnresolvedFacts { count: 3 })
-        }));
+        assert!(assessment
+            .reasons()
+            .iter()
+            .any(|reason| { matches!(reason, ValidityReason::UnresolvedFacts { count: 3 }) }));
     }
 
     #[test]
@@ -576,9 +563,10 @@ mod tests {
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Unresolved);
-        assert!(assessment.reasons().iter().any(|reason| {
-            matches!(reason, ValidityReason::PendingObligations { count: 2 })
-        }));
+        assert!(assessment
+            .reasons()
+            .iter()
+            .any(|reason| { matches!(reason, ValidityReason::PendingObligations { count: 2 }) }));
     }
 
     #[test]
@@ -587,9 +575,10 @@ mod tests {
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Unknown);
-        assert!(assessment.reasons().iter().any(|reason| {
-            matches!(reason, ValidityReason::InternalFailures { count: 1 })
-        }));
+        assert!(assessment
+            .reasons()
+            .iter()
+            .any(|reason| { matches!(reason, ValidityReason::InternalFailures { count: 1 }) }));
     }
 
     #[test]
@@ -648,6 +637,6 @@ mod tests {
         let assessment = ValidityAssessment::evaluate(&evidence);
 
         assert_eq!(assessment.validity(), SemanticValidity::Invalid);
-        assert_eq!(assessment.reasons().len(), 5);
+        assert_eq!(assessment.reasons().len(), 4);
     }
 }

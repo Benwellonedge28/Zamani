@@ -274,4 +274,6 @@ mod extensions;
 
 mod compatibility;
 mod determinism;
+mod fuzz;
 mod incremental;
+mod stress;

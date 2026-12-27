@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -87,6 +86,10 @@ impl BackendId {
     ///
     /// This validates the identifier format only. Registration and trust
     /// decisions belong to the backend registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValueError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ValueResult<Self> {
         let value = value.into();
 
@@ -134,7 +137,11 @@ pub struct BackendVersion {
 impl BackendVersion {
     #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 }
 
@@ -181,6 +188,9 @@ impl BackendDomain {
 pub struct CapabilityId(String);
 
 impl CapabilityId {
+    /// # Errors
+    ///
+    /// Returns a [`ValueError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ValueResult<Self> {
         let value = value.into();
 
@@ -232,6 +242,9 @@ pub struct ValueDescriptor {
 }
 
 impl ValueDescriptor {
+    /// # Errors
+    ///
+    /// Returns a [`ValueError`] when the arguments are invalid.
     pub fn new(kind: impl Into<String>) -> ValueResult<Self> {
         let kind = kind.into();
 
@@ -263,11 +276,7 @@ impl ValueDescriptor {
     }
 
     #[must_use]
-    pub fn with_attribute(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_attribute(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.attributes.insert(key.into(), value.into());
         self
     }
@@ -326,7 +335,7 @@ pub struct SupportReport {
 
 impl SupportReport {
     #[must_use]
-    pub fn is_supported(&self) -> bool {
+    pub const fn is_supported(&self) -> bool {
         matches!(self.level, SupportLevel::Native | SupportLevel::Lowerable)
             && self.reasons.is_empty()
     }
@@ -351,6 +360,9 @@ pub struct ResourceRequirement {
 }
 
 impl ResourceRequirement {
+    /// # Errors
+    ///
+    /// Returns a [`ValueError`] when the arguments are invalid.
     pub fn new(
         dimension: impl Into<String>,
         relation: RequirementRelation,
@@ -515,20 +527,22 @@ pub trait ValueBackend: Send + Sync {
     fn capabilities(&self) -> &BackendCapabilities;
 
     /// Queries support without executing the value.
-    fn query_support(
-        &self,
-        request: &LoweringRequest,
-    ) -> Result<SupportReport, BackendError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the input violates this function's preconditions.
+    fn query_support(&self, request: &LoweringRequest) -> Result<SupportReport, BackendError>;
 
     /// Lowers a value after support and policy checks.
     ///
     /// Implementations must validate the request again where necessary;
     /// a previous support query is not an authorization or allocation
     /// guarantee.
-    fn lower(
-        &self,
-        request: &LoweringRequest,
-    ) -> Result<LoweredValue, BackendError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when lowering fails.
+    fn lower(&self, request: &LoweringRequest) -> Result<LoweredValue, BackendError>;
 }
 
 /// Shared ownership of a backend implementation.
@@ -538,6 +552,10 @@ pub type SharedValueBackend = Arc<dyn ValueBackend>;
 ///
 /// This is a policy pre-check, not a substitute for the backend's own
 /// support query or semantic verification.
+///
+/// # Errors
+///
+/// Returns a [`ValueError`] when validation finds a violated invariant.
 pub fn validate_request(
     capabilities: &BackendCapabilities,
     request: &LoweringRequest,
@@ -546,7 +564,10 @@ pub fn validate_request(
         if !capabilities.supports_capability(required) {
             return Err(ValueError::new(
                 ValueErrorKind::UnsupportedValueKind,
-                format!("required backend capability is unavailable: {}", required.as_str()),
+                format!(
+                    "required backend capability is unavailable: {}",
+                    required.as_str()
+                ),
             ));
         }
     }
@@ -555,23 +576,22 @@ pub fn validate_request(
         if !capabilities.supports_capability(required) {
             return Err(ValueError::new(
                 ValueErrorKind::UnsupportedValueKind,
-                format!("value requires unavailable capability: {}", required.as_str()),
+                format!(
+                    "value requires unavailable capability: {}",
+                    required.as_str()
+                ),
             ));
         }
     }
 
-    if request.context.deterministic_required
-        && !capabilities.deterministic_lowering
-    {
+    if request.context.deterministic_required && !capabilities.deterministic_lowering {
         return Err(ValueError::new(
             ValueErrorKind::UnsupportedValueKind,
             "request requires deterministic lowering",
         ));
     }
 
-    if request.context.provenance_required
-        && !capabilities.preserves_source_provenance
-    {
+    if request.context.provenance_required && !capabilities.preserves_source_provenance {
         return Err(ValueError::new(
             ValueErrorKind::UnsupportedValueKind,
             "request requires source provenance preservation",
@@ -581,7 +601,10 @@ pub fn validate_request(
     if !capabilities.supports_value_kind(&request.value.kind) {
         return Err(ValueError::new(
             ValueErrorKind::UnsupportedValueKind,
-            format!("backend does not declare support for {}", request.value.kind),
+            format!(
+                "backend does not declare support for {}",
+                request.value.kind
+            ),
         ));
     }
 
@@ -595,9 +618,7 @@ mod tests {
     fn sample_capabilities() -> BackendCapabilities {
         BackendCapabilities {
             domains: vec![BackendDomain::Classical],
-            capabilities: vec![
-                CapabilityId::new("core.integer").expect("valid capability"),
-            ],
+            capabilities: vec![CapabilityId::new("core.integer").expect("valid capability")],
             supported_value_kinds: vec!["core.integer".to_owned()],
             deterministic_lowering: true,
             preserves_source_provenance: true,
@@ -609,10 +630,7 @@ mod tests {
         LoweringRequest {
             value: ValueDescriptor::new("core.integer")
                 .expect("valid descriptor")
-                .requiring(
-                    CapabilityId::new("core.integer")
-                        .expect("valid capability"),
-                ),
+                .requiring(CapabilityId::new("core.integer").expect("valid capability")),
             context: BackendContext {
                 deterministic_required: true,
                 provenance_required: true,
@@ -654,15 +672,12 @@ mod tests {
         let request = LoweringRequest {
             value: ValueDescriptor::new("core.integer")
                 .expect("valid descriptor")
-                .requiring(
-                    CapabilityId::new("future.required_feature")
-                        .expect("valid capability"),
-                ),
+                .requiring(CapabilityId::new("future.required_feature").expect("valid capability")),
             context: BackendContext::default(),
         };
 
-        let error = validate_request(&capabilities, &request)
-            .expect_err("missing capability must fail");
+        let error =
+            validate_request(&capabilities, &request).expect_err("missing capability must fail");
 
         assert_eq!(error.kind(), ValueErrorKind::UnsupportedValueKind);
     }
