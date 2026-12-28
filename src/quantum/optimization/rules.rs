@@ -256,7 +256,7 @@ pub enum ParameterConstraint {
 impl ParameterConstraint {
     /// Returns whether the constraint contains only valid finite constants.
     #[must_use]
-    pub fn is_valid(self) -> bool {
+    pub const fn is_valid(self) -> bool {
         match self {
             Self::Constant { value, .. } => value.is_finite(),
 
@@ -383,7 +383,7 @@ pub enum ReplacementParameter {
 impl ReplacementParameter {
     /// Returns whether all embedded constants are finite.
     #[must_use]
-    pub fn is_valid(self) -> bool {
+    pub const fn is_valid(self) -> bool {
         match self {
             Self::Constant(value) => value.is_finite(),
 
@@ -624,6 +624,10 @@ pub struct RuleCost {
 impl RuleCost {
     /// Cost for complete identity elimination.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub const fn identity(input_operations: usize) -> Self {
         let amount = input_operations as isize;
 
@@ -702,6 +706,10 @@ pub struct RuleMetadata {
 impl RuleMetadata {
     /// Converts the stable rule ID into the optimization error-system
     /// identifier type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] when the input violates this function's preconditions.
     pub fn identifier(
         self,
     ) -> Result<RuleIdentifier, crate::quantum::optimization::errors::InvalidIdentifierError> {
@@ -735,6 +743,10 @@ impl RuleMetadata {
     }
 
     /// Validates the static rule descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuleValidationError`] in these cases: empty identifier; empty pattern; no qubit slots; non-finite constant; safety/equivalence mismatch.
     pub fn validate(self) -> Result<(), RuleValidationError> {
         if self.id.trim().is_empty() {
             return Err(RuleValidationError::EmptyId);
@@ -848,10 +860,18 @@ const P0_ONLY: &[ParameterSlot] = &[P0];
 const P01: &[ParameterSlot] = &[P0, P1];
 const NO_PARAMETERS: &[ParameterSlot] = &[];
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const RP0: &[ReplacementParameter] = &[ReplacementParameter::Slot(P0)];
 
 const RP_ADD_01: &[ReplacementParameter] = &[ReplacementParameter::Add(P0, P1)];
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const EMPTY_PRECONDITIONS: &[RulePrecondition] = &[];
 
 const UNITARY_PRECONDITIONS: &[RulePrecondition] = &[RulePrecondition::Unitary];
@@ -1676,6 +1696,10 @@ pub fn default_rules() -> Vec<RuleMetadata> {
 ///
 /// This should be used by tests and CI and may also be called by an optimizer
 /// initialization/self-check path.
+///
+/// # Errors
+///
+/// Returns a [`RuleValidationError`] when `validate` fails.
 pub fn validate_builtin_rules() -> Result<(), RuleValidationError> {
     for rule in BUILTIN_RULES {
         rule.validate()?;

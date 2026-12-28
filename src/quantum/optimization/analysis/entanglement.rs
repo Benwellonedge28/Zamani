@@ -247,7 +247,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, QuantumCircuit, QubitId};
+use crate::quantum::ir::{QuantumCircuit, QubitId};
 
 // ============================================================================
 // Public semantic classification
@@ -474,7 +474,11 @@ pub struct EntanglementComponent {
 
 impl EntanglementComponent {
     /// Creates an empty component.
-    fn new(id: usize) -> Self {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn new(id: usize) -> Self {
         Self {
             id,
             qubits: Vec::new(),
@@ -496,7 +500,7 @@ impl EntanglementComponent {
 
     /// Returns the number of logical qubits in the component.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
 
@@ -509,7 +513,7 @@ impl EntanglementComponent {
 
     /// Returns whether this component contains more than one qubit.
     #[must_use]
-    pub fn is_multi_qubit(&self) -> bool {
+    pub const fn is_multi_qubit(&self) -> bool {
         self.qubits.len() > 1
     }
 }
@@ -680,7 +684,11 @@ impl DisjointSet {
         }
     }
 
-    fn len(&self) -> usize {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn len(&self) -> usize {
         self.parent.len()
     }
 
@@ -723,14 +731,14 @@ impl DisjointSet {
         let first_rank = self.rank[first_root];
         let second_rank = self.rank[second_root];
 
-        if first_rank < second_rank {
-            self.parent[first_root] = second_root;
-        } else if first_rank > second_rank {
-            self.parent[second_root] = first_root;
-        } else {
-            self.parent[second_root] = first_root;
+        match first_rank.cmp(&second_rank) {
+            std::cmp::Ordering::Less => self.parent[first_root] = second_root,
+            std::cmp::Ordering::Greater => self.parent[second_root] = first_root,
+            std::cmp::Ordering::Equal => {
+                self.parent[second_root] = first_root;
 
-            self.rank[first_root] = self.rank[first_root].saturating_add(1);
+                self.rank[first_root] = self.rank[first_root].saturating_add(1);
+            }
         }
     }
 }
@@ -779,6 +787,10 @@ impl EntanglementAnalysis {
     ///
     /// This is the preferred API when optimizing extremely large circuits
     /// because it does not retain component membership lists.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate` or `qubit_index` fails.
     pub fn summarize(
         &self,
         circuit: &QuantumCircuit,
@@ -876,6 +888,10 @@ impl EntanglementAnalysis {
     ///
     /// This API materializes component membership and is therefore protected by
     /// `max_materialized_qubits` and `max_materialized_components`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; the requested materialized result exceeds the configured result limit; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze(
         &self,
         circuit: &QuantumCircuit,
@@ -1016,6 +1032,10 @@ impl EntanglementAnalysis {
     ///
     /// This API is intended for large circuits where retaining all component
     /// vectors would be unnecessary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze_into<F>(
         &self,
         circuit: &QuantumCircuit,
@@ -1121,7 +1141,10 @@ impl EntanglementAnalysis {
     ///
     /// This uses the same potential-interaction semantics as the complete
     /// analysis.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; or when `validate` or `qubit_index` fails.
     pub fn relationship(
         &self,
         circuit: &QuantumCircuit,
@@ -1175,6 +1198,10 @@ impl EntanglementAnalysis {
     ///
     /// This performs the same connectivity analysis but returns only the
     /// requested qubit's result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn qubit_info(
         &self,
         circuit: &QuantumCircuit,
@@ -1255,6 +1282,10 @@ impl EntanglementAnalysis {
 // ============================================================================
 
 /// Performs production-default potential-entanglement analysis.
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the analysis input is invalid.
 pub fn analyze(
     circuit: &QuantumCircuit,
 ) -> Result<Vec<EntanglementComponent>, EntanglementAnalysisError> {
@@ -1262,6 +1293,10 @@ pub fn analyze(
 }
 
 /// Produces a compact production-default summary.
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
 pub fn summarize(
     circuit: &QuantumCircuit,
 ) -> Result<EntanglementSummary, EntanglementAnalysisError> {
@@ -1270,6 +1305,10 @@ pub fn summarize(
 
 /// Determines the conservative potential-correlation relationship between
 /// two logical qubits.
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
 pub fn relationship(
     circuit: &QuantumCircuit,
     first: QubitId,
@@ -1287,7 +1326,10 @@ pub fn relationship(
 /// The canonical IR exposes logical qubit identities separately from the
 /// optimizer's internal indexing representation. This helper keeps that
 /// conversion at one boundary.
-fn qubit_index(qubit: QubitId, qubit_count: usize) -> Result<usize, EntanglementAnalysisError> {
+const fn qubit_index(
+    qubit: QubitId,
+    qubit_count: usize,
+) -> Result<usize, EntanglementAnalysisError> {
     let index = qubit.index();
 
     if index >= qubit_count {

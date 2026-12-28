@@ -1,6 +1,6 @@
-//! OpenQASM 3 standard-library gate catalogue.
+//! `OpenQASM` 3 standard-library gate catalogue.
 //!
-//! This module is the single source of truth for the OpenQASM 3
+//! This module is the single source of truth for the `OpenQASM` 3
 //! `stdgates.inc` namespace as understood by the Zamani frontend.
 //!
 //! # Architectural boundary
@@ -30,11 +30,11 @@
 //! canonical quantum::ir::GateKind
 //! ```
 //!
-//! This module owns only the OpenQASM standard-library catalogue.
+//! This module owns only the `OpenQASM` standard-library catalogue.
 //!
 //! It deliberately does NOT:
 //!
-//! - parse OpenQASM;
+//! - parse `OpenQASM`;
 //! - resolve arbitrary include files;
 //! - access the filesystem;
 //! - access the network;
@@ -51,45 +51,45 @@
 //!
 //! # Standard-library boundary
 //!
-//! OpenQASM 3 has a standard include file named:
+//! `OpenQASM` 3 has a standard include file named:
 //!
 //! ```text
 //! include "stdgates.inc";
 //! ```
 //!
-//! The standard library is versioned with OpenQASM itself. Therefore this
+//! The standard library is versioned with `OpenQASM` itself. Therefore this
 //! catalogue must never claim that an entry is available merely because a
 //! future language version happens to have a greater numeric version.
 //!
-//! The current production baseline is OpenQASM 3.0 and 3.1.
+//! The current production baseline is `OpenQASM` 3.0 and 3.1.
 //!
 //! # Important distinction
 //!
 //! A gate can be:
 //!
-//! 1. a real OpenQASM standard-library gate;
+//! 1. a real `OpenQASM` standard-library gate;
 //! 2. directly representable by the current Zamani Quantum IR;
 //! 3. syntactically/semantically valid but unsupported by the current IR.
 //!
 //! These are deliberately separate concepts.
 //!
-//! For example, `sx`, `cp`, and `cu` are real OpenQASM standard-library
+//! For example, `sx`, `cp`, and `cu` are real `OpenQASM` standard-library
 //! gates, but the current Zamani IR does not have corresponding canonical
 //! `GateKind` variants. They therefore remain visible in this catalogue and
 //! return `StandardGateLowering::Unsupported`.
 //!
 //! They must NOT be silently decomposed into other gates here.
 //!
-//! # OpenQASM built-ins are intentionally excluded
+//! # `OpenQASM` built-ins are intentionally excluded
 //!
-//! `U` and `gphase` are OpenQASM language built-ins rather than entries of
+//! `U` and `gphase` are `OpenQASM` language built-ins rather than entries of
 //! `stdgates.inc`. They therefore do not belong in [`STANDARD_GATES`].
 //!
-//! The OpenQASM validator already treats these as language-level constructs.
+//! The `OpenQASM` validator already treats these as language-level constructs.
 //!
 //! # Compatibility aliases
 //!
-//! The OpenQASM 3 standard library also carries several OpenQASM 2
+//! The `OpenQASM` 3 standard library also carries several `OpenQASM` 2
 //! compatibility aliases:
 //!
 //! - `CX`
@@ -105,15 +105,15 @@
 //!
 //! # Version policy
 //!
-//! Every entry currently has an introduction version of OpenQASM 3.0 because
+//! Every entry currently has an introduction version of `OpenQASM` 3.0 because
 //! the current standard library entries in this catalogue were introduced in
-//! OpenQASM 3.0.
+//! `OpenQASM` 3.0.
 //!
 //! `available_in()` deliberately rejects:
 //!
-//! - OpenQASM 2.x;
-//! - unknown future OpenQASM 3.x versions;
-//! - OpenQASM 4.x and later.
+//! - `OpenQASM` 2.x;
+//! - unknown future `OpenQASM` 3.x versions;
+//! - `OpenQASM` 4.x and later.
 //!
 //! This prevents the dangerous assumption that a future language version has
 //! exactly the same standard-library namespace.
@@ -127,11 +127,11 @@
 //!
 //! # Specification
 //!
-//! The catalogue follows the OpenQASM 3 standard-library specification:
+//! The catalogue follows the `OpenQASM` 3 standard-library specification:
 //!
 //! <https://openqasm.com/language/standard_library.html>
 //!
-//! The OpenQASM specification defines `stdgates.inc` as the standard library
+//! The `OpenQASM` specification defines `stdgates.inc` as the standard library
 //! and requires implementations to make available exactly the gates belonging
 //! to the selected language version.
 //!
@@ -158,46 +158,82 @@
 //! Future format frontends must not depend on this module.
 //!
 //! This file is therefore independently completable and frozen as the
-//! OpenQASM standard-library contract.
+//! `OpenQASM` standard-library contract.
 
 use crate::quantum::ir::GateKind;
 
-/// Canonical OpenQASM standard-library include name.
+/// Canonical `OpenQASM` standard-library include name.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_LIBRARY_INCLUDE: &str = "stdgates.inc";
 
-/// OpenQASM major version implemented by this catalogue.
+/// `OpenQASM` major version implemented by this catalogue.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const OPENQASM_MAJOR_VERSION: u16 = 3;
 
-/// First supported OpenQASM minor version.
+/// First supported `OpenQASM` minor version.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const OPENQASM_MIN_MINOR_VERSION: u16 = 0;
 
-/// Last OpenQASM minor version for which this catalogue has an explicit
+/// Last `OpenQASM` minor version for which this catalogue has an explicit
 /// standard-library definition.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const OPENQASM_MAX_MINOR_VERSION: u16 = 1;
 
 /// Minimum language version represented by this catalogue.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_LIBRARY_MIN_MAJOR: u16 = 3;
 
 /// Minimum language minor version represented by this catalogue.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_LIBRARY_MIN_MINOR: u16 = 0;
 
 /// Maximum language version represented by this catalogue.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_LIBRARY_MAX_MAJOR: u16 = 3;
 
 /// Maximum language minor version represented by this catalogue.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_LIBRARY_MAX_MINOR: u16 = 1;
 
-/// Describes how an OpenQASM standard-library gate maps into the canonical
+/// Describes how an `OpenQASM` standard-library gate maps into the canonical
 /// Zamani Quantum IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub enum StandardGateLowering {
-    /// The OpenQASM operation has a directly corresponding canonical IR gate.
+    /// The `OpenQASM` operation has a directly corresponding canonical IR gate.
     ///
     /// This does not imply that the importer may ignore other semantic
     /// properties such as parameters, operands, modifiers, or global phase.
     Direct(GateKind),
 
-    /// The operation is part of the OpenQASM standard library but the current
+    /// The operation is part of the `OpenQASM` standard library but the current
     /// canonical IR has no semantically equivalent operation.
     ///
     /// The reason is static and machine-readable. Source spans and diagnostic
@@ -209,6 +245,10 @@ impl StandardGateLowering {
     /// Returns the canonical IR gate when the operation is directly
     /// representable.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn gate_kind(self) -> Option<GateKind> {
         match self {
             Self::Direct(kind) => Some(kind),
@@ -218,12 +258,20 @@ impl StandardGateLowering {
 
     /// Returns whether the operation is directly representable.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn is_supported(self) -> bool {
         matches!(self, Self::Direct(_))
     }
 
     /// Returns the static reason why lowering is unsupported.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn unsupported_reason(self) -> Option<&'static str> {
         match self {
             Self::Direct(_) => None,
@@ -232,12 +280,16 @@ impl StandardGateLowering {
     }
 }
 
-/// Immutable description of one OpenQASM standard-library gate.
+/// Immutable description of one `OpenQASM` standard-library gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub struct StandardGate {
-    /// Exact OpenQASM source spelling.
+    /// Exact `OpenQASM` source spelling.
     ///
-    /// OpenQASM identifiers are case-sensitive.
+    /// `OpenQASM` identifiers are case-sensitive.
     name: &'static str,
 
     /// Canonical standard-library spelling.
@@ -251,10 +303,10 @@ pub struct StandardGate {
     /// Number of source-level parameters.
     parameter_count: usize,
 
-    /// First OpenQASM major version containing this entry.
+    /// First `OpenQASM` major version containing this entry.
     introduced_major: u16,
 
-    /// First OpenQASM minor version containing this entry.
+    /// First `OpenQASM` minor version containing this entry.
     introduced_minor: u16,
 
     /// Canonical IR lowering capability.
@@ -263,6 +315,10 @@ pub struct StandardGate {
 
 impl StandardGate {
     /// Constructs immutable standard-gate metadata.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     const fn new(
         name: &'static str,
         canonical_name: &'static str,
@@ -283,50 +339,82 @@ impl StandardGate {
         }
     }
 
-    /// Exact OpenQASM spelling.
+    /// Exact `OpenQASM` spelling.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn name(self) -> &'static str {
         self.name
     }
 
     /// Canonical standard-library spelling.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn canonical_name(self) -> &'static str {
         self.canonical_name
     }
 
     /// Required quantum operand count.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn qubit_count(self) -> usize {
         self.qubit_count
     }
 
     /// Required source-level parameter count.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn parameter_count(self) -> usize {
         self.parameter_count
     }
 
-    /// First OpenQASM major version containing the gate.
+    /// First `OpenQASM` major version containing the gate.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn introduced_major(self) -> u16 {
         self.introduced_major
     }
 
-    /// First OpenQASM minor version containing the gate.
+    /// First `OpenQASM` minor version containing the gate.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn introduced_minor(self) -> u16 {
         self.introduced_minor
     }
 
     /// Returns the lowering capability.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn lowering(self) -> StandardGateLowering {
         self.lowering
     }
 
     /// Returns the direct canonical IR representation, if one exists.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn gate_kind(self) -> Option<GateKind> {
         self.lowering.gate_kind()
     }
@@ -334,22 +422,34 @@ impl StandardGate {
     /// Returns whether this gate can currently be represented directly by
     /// the canonical Quantum IR.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn is_supported(self) -> bool {
         self.lowering.is_supported()
     }
 
     /// Returns whether this entry is a compatibility alias.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn is_alias(self) -> bool {
         !const_str_eq(self.name, self.canonical_name)
     }
 
     /// Returns whether this entry is available in the explicitly supported
-    /// OpenQASM language version.
+    /// `OpenQASM` language version.
     ///
     /// Future language versions are rejected until their standard-library
     /// contents have been explicitly audited and added to this catalogue.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     pub const fn available_in(self, major: u16, minor: u16) -> bool {
         if major != OPENQASM_MAJOR_VERSION {
             return false;
@@ -363,10 +463,10 @@ impl StandardGate {
     }
 }
 
-/// Complete OpenQASM 3.0/3.1 `stdgates.inc` catalogue.
+/// Complete `OpenQASM` 3.0/3.1 `stdgates.inc` catalogue.
 ///
 /// The entries correspond to the standard-library namespace, not to every
-/// quantum operation understood by OpenQASM itself.
+/// quantum operation understood by `OpenQASM` itself.
 ///
 /// In particular, the following are deliberately NOT present here:
 ///
@@ -378,7 +478,7 @@ impl StandardGate {
 /// - `delay` — language operation.
 ///
 /// Those constructs belong to the AST/semantic layer and are handled by the
-/// appropriate OpenQASM frontend modules.
+/// appropriate `OpenQASM` frontend modules.
 ///
 /// The catalogue is intentionally kept as a static table:
 ///
@@ -388,6 +488,10 @@ impl StandardGate {
 /// - no allocation for normal lookup;
 /// - no filesystem dependency;
 /// - no network dependency.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_GATES: &[StandardGate] = &[
     // =====================================================================
     // Single-qubit standard gates.
@@ -707,24 +811,36 @@ pub const STANDARD_GATES: &[StandardGate] = &[
 ];
 
 /// Number of entries in [`STANDARD_GATES`].
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const STANDARD_GATE_COUNT: usize = STANDARD_GATES.len();
 
 /// Returns the complete immutable standard-library catalogue.
 ///
 /// The returned slice has deterministic ordering and requires no allocation.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub const fn all() -> &'static [StandardGate] {
     STANDARD_GATES
 }
 
-/// Looks up an exact, case-sensitive OpenQASM standard-library name.
+/// Looks up an exact, case-sensitive `OpenQASM` standard-library name.
 ///
-/// OpenQASM identifiers are case-sensitive:
+/// `OpenQASM` identifiers are case-sensitive:
 ///
 /// ```text
 /// cx  != CX
 /// ```
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn lookup(name: &str) -> Option<StandardGate> {
     STANDARD_GATES
         .iter()
@@ -743,6 +859,10 @@ pub fn lookup(name: &str) -> Option<StandardGate> {
 /// cphase  -> cp
 /// ```
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn lookup_canonical(name: &str) -> Option<StandardGate> {
     let entry = lookup(name)?;
 
@@ -756,6 +876,10 @@ pub fn lookup_canonical(name: &str) -> Option<StandardGate> {
 ///
 /// The returned vector is deterministic and follows the catalogue order.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn supported() -> Vec<StandardGate> {
     STANDARD_GATES
         .iter()
@@ -770,6 +894,10 @@ pub fn supported() -> Vec<StandardGate> {
 /// Unsupported entries remain visible so that validation/import can produce
 /// an explicit capability error instead of an unknown-gate error.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn unsupported() -> Vec<StandardGate> {
     STANDARD_GATES
         .iter()
@@ -779,10 +907,14 @@ pub fn unsupported() -> Vec<StandardGate> {
 }
 
 /// Returns whether the named entry belongs to `stdgates.inc` for the supplied
-/// explicitly supported OpenQASM language version.
+/// explicitly supported `OpenQASM` language version.
 ///
 /// Unknown future versions return `false`.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn is_available(name: &str, major: u16, minor: u16) -> bool {
     lookup(name).is_some_and(|gate| gate.available_in(major, minor))
 }
@@ -797,6 +929,10 @@ pub fn is_available(name: &str, major: u16, minor: u16) -> bool {
 ///
 /// Use [`lookup`] first when the caller must distinguish those cases.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn gate_kind(name: &str) -> Option<GateKind> {
     lookup(name).and_then(StandardGate::gate_kind)
 }
@@ -807,12 +943,20 @@ pub fn gate_kind(name: &str) -> Option<GateKind> {
 /// preserve the distinction between the source spelling and semantic
 /// identity.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn canonical_name(name: &str) -> Option<&'static str> {
     lookup(name).map(StandardGate::canonical_name)
 }
 
 /// Returns whether a name is a standard-library compatibility alias.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn is_alias(name: &str) -> bool {
     lookup(name).is_some_and(StandardGate::is_alias)
 }
@@ -820,6 +964,14 @@ pub fn is_alias(name: &str) -> bool {
 /// Returns whether the supplied version is explicitly supported by this
 /// standard-library catalogue.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 pub const fn is_supported_language_version(major: u16, minor: u16) -> bool {
     major == OPENQASM_MAJOR_VERSION
         && minor >= OPENQASM_MIN_MINOR_VERSION
@@ -842,6 +994,10 @@ pub const fn is_supported_language_version(major: u16, minor: u16) -> bool {
 /// - unsupported entries carry a reason;
 /// - aliases have a different source spelling from their canonical spelling.
 #[must_use]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub fn catalogue_is_consistent() -> bool {
     for gate in STANDARD_GATES {
         if gate.name().is_empty() || gate.canonical_name().is_empty() {
@@ -868,9 +1024,8 @@ pub fn catalogue_is_consistent() -> bool {
             return false;
         }
 
-        let canonical = match lookup(gate.canonical_name()) {
-            Some(value) => value,
-            None => return false,
+        let Some(canonical) = lookup(gate.canonical_name()) else {
+            return false;
         };
 
         if canonical.canonical_name() != gate.canonical_name() {
@@ -893,6 +1048,10 @@ pub fn catalogue_is_consistent() -> bool {
 ///
 /// The standard library catalogue uses only ASCII identifiers, so comparing
 /// bytes is sufficient and avoids introducing an external dependency.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const fn const_str_eq(left: &str, right: &str) -> bool {
     let left_bytes = left.as_bytes();
     let right_bytes = right.as_bytes();
@@ -941,7 +1100,7 @@ mod tests {
 
     #[test]
     fn catalogue_is_consistent() {
-        assert!(catalogue_is_consistent());
+        assert!(super::catalogue_is_consistent());
     }
 
     #[test]

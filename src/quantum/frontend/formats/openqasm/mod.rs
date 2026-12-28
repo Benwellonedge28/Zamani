@@ -453,7 +453,6 @@ mod importer;
 mod lexer;
 #[cfg(feature = "full")]
 mod parser;
-#[cfg(feature = "full")]
 mod stdgates;
 #[cfg(feature = "full")]
 mod validation;

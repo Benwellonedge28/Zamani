@@ -738,7 +738,6 @@ pub mod local;
 pub mod matcher;
 
 /// Optimization-level semantic operation classification.
-#[cfg(feature = "full")]
 pub mod operation;
 
 /// Symbolic and constant parameter optimization.
@@ -776,7 +775,6 @@ pub mod provenance;
 pub mod registry;
 
 /// Final optimization result/reporting types.
-#[cfg(feature = "full")]
 pub mod result;
 
 /// Generic circuit rewrite engine.
@@ -784,7 +782,6 @@ pub mod result;
 pub mod rewrite;
 
 /// Rewrite-rule metadata and rule catalog.
-#[cfg(feature = "full")]
 pub mod rules;
 
 /// Optimization-pass scheduling and analysis scheduling.
@@ -805,7 +802,6 @@ pub mod stochastic;
 pub mod structure;
 
 /// Unitary, Clifford, phase, isometry, and decomposition synthesis.
-#[cfg(feature = "full")]
 pub mod synthesis;
 
 /// Target gate sets, target constraints, and target profiles.
@@ -816,7 +812,6 @@ pub mod targets;
 pub mod validation;
 
 /// Semantic, structural, randomized, exhaustive, and certificate verification.
-#[cfg(feature = "full")]
 pub mod verification;
 
 // -----------------------------------------------------------------------------

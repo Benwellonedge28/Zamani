@@ -724,6 +724,10 @@ impl ContentHash {
     }
 
     /// Parses and validates an externally supplied SHA-256 identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: A digest does not have the required SHA-256 length; or when `decode_hex` fails.
     pub fn parse_sha256(value: impl Into<String>) -> CertificateResult<Self> {
         let value = value.into();
 
@@ -750,6 +754,10 @@ impl ContentHash {
     }
 
     /// Validates this content hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: the certificate uses an unsupported hash algorithm; A digest does not have the required SHA-256 length; or when `decode_hex` fails.
     pub fn validate(&self) -> CertificateResult<()> {
         if self.algorithm != CERTIFICATE_HASH_ALGORITHM {
             return Err(CertificateError::UnsupportedHashAlgorithm {
@@ -810,6 +818,10 @@ pub struct CircuitIdentities {
 
 impl CircuitIdentities {
     /// Creates identities from externally supplied hashes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate` fails.
     pub fn new(original: ContentHash, optimized: ContentHash) -> CertificateResult<Self> {
         original.validate()?;
         optimized.validate()?;
@@ -839,6 +851,10 @@ impl CircuitIdentities {
     }
 
     /// Validates circuit identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate` fails.
     pub fn validate(&self) -> CertificateResult<()> {
         self.original.validate()?;
         self.optimized.validate()?;
@@ -909,6 +925,10 @@ pub struct VerificationEvidence {
 
 impl VerificationEvidence {
     /// Creates generic evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: an evidence record is inconsistent with the certificate; or when `validate_text` fails.
     pub fn new(
         kind: EvidenceKind,
         verifier_id: impl Into<String>,
@@ -960,6 +980,10 @@ impl VerificationEvidence {
     }
 
     /// Adds a maximum numerical error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: A numeric value is invalid.
     pub fn with_max_error(mut self, error: f64) -> CertificateResult<Self> {
         if !error.is_finite() || error < 0.0 {
             return Err(CertificateError::InvalidNumber {
@@ -1003,6 +1027,10 @@ impl VerificationEvidence {
     }
 
     /// Adds an explanatory reason.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn with_reason(mut self, reason: impl Into<String>) -> CertificateResult<Self> {
         let reason = reason.into();
 
@@ -1013,6 +1041,10 @@ impl VerificationEvidence {
     }
 
     /// Adds an externally supplied evidence digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate` fails.
     pub fn with_evidence_digest(mut self, digest: ContentHash) -> CertificateResult<Self> {
         digest.validate()?;
         self.evidence_digest = Some(digest);
@@ -1020,6 +1052,10 @@ impl VerificationEvidence {
     }
 
     /// Validates this evidence record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: A numeric value is invalid; an evidence record is inconsistent with the certificate; or when `validate_text` or `validate` fails.
     pub fn validate(&self) -> CertificateResult<()> {
         validate_text("verifier_id", &self.verifier_id, DEFAULT_MAX_FIELD_BYTES)?;
 
@@ -1058,7 +1094,7 @@ impl VerificationEvidence {
 ///
 /// This is intentionally generic so new optimizer passes do not require a
 /// certificate schema change.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct CertificateMetadata {
     /// Compiler/optimizer name.
     pub producer: Option<String>,
@@ -1085,23 +1121,12 @@ pub struct CertificateMetadata {
     pub note: Option<String>,
 }
 
-impl Default for CertificateMetadata {
-    fn default() -> Self {
-        Self {
-            producer: None,
-            producer_version: None,
-            profile: None,
-            target: None,
-            objective: None,
-            seed: None,
-            compilation_id: None,
-            note: None,
-        }
-    }
-}
-
 impl CertificateMetadata {
     /// Validates textual metadata using the default certificate field limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_optional_text` fails.
     pub fn validate(&self) -> CertificateResult<()> {
         validate_optional_text(
             "producer",
@@ -1170,6 +1195,7 @@ impl Default for CertificateLimits {
 
 impl CertificateLimits {
     /// Creates explicit certificate limits.
+    #[must_use]
     pub const fn new(
         max_evidence: usize,
         max_parents: usize,
@@ -1185,6 +1211,10 @@ impl CertificateLimits {
     }
 
     /// Validates the limits themselves.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: A numeric value is invalid.
     pub fn validate(&self) -> CertificateResult<()> {
         if self.max_evidence == 0 {
             return Err(CertificateError::InvalidNumber {
@@ -1267,7 +1297,7 @@ impl VerificationCertificate {
 
     /// Returns the stable certificate digest.
     #[must_use]
-    pub fn digest(&self) -> &ContentHash {
+    pub const fn digest(&self) -> &ContentHash {
         &self.certificate_digest
     }
 
@@ -1296,6 +1326,10 @@ impl VerificationCertificate {
     }
 
     /// Validates the complete certificate and its internal integrity digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: the certificate's stored digest does not match its canonical content; or when `validate_certificate` or `recompute_digest` fails.
     pub fn validate(&self) -> CertificateResult<()> {
         validate_certificate(self)?;
 
@@ -1312,6 +1346,10 @@ impl VerificationCertificate {
     }
 
     /// Recomputes the certificate digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: canonical JSON serialization failed.
     pub fn recompute_digest(&self) -> CertificateResult<ContentHash> {
         let unsigned = UnsignedCertificate::from_certificate(self);
 
@@ -1322,6 +1360,10 @@ impl VerificationCertificate {
     }
 
     /// Serializes this certificate into deterministic compact JSON.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: canonical JSON serialization failed; or when `validate` fails.
     pub fn to_json(&self) -> CertificateResult<String> {
         self.validate()?;
 
@@ -1330,6 +1372,10 @@ impl VerificationCertificate {
     }
 
     /// Serializes this certificate into deterministic pretty JSON.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: canonical JSON serialization failed; or when `validate` fails.
     pub fn to_json_pretty(&self) -> CertificateResult<String> {
         self.validate()?;
 
@@ -1338,10 +1384,14 @@ impl VerificationCertificate {
     }
 
     /// Imports and validates a certificate from JSON.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: A textual field exceeded the configured limit; JSON deserialization failed; or when `validate` or `validate_with_limits` fails.
     pub fn from_json(json: &str, limits: CertificateLimits) -> CertificateResult<Self> {
         limits.validate()?;
 
-        let byte_length = json.as_bytes().len() as u64;
+        let byte_length = json.len() as u64;
 
         if byte_length > limits.max_serialized_bytes {
             return Err(CertificateError::FieldTooLarge {
@@ -1360,6 +1410,10 @@ impl VerificationCertificate {
     }
 
     /// Validates a certificate using explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: the certificate contains an unsupported schema version; too many evidence records were supplied; too many parent certificate references were supplied; the certificate's stored digest does not match its canonical content; or when `validate`, `validate_text`, `validate_evidence_text` or `validate_status` fails.
     pub fn validate_with_limits(&self, limits: CertificateLimits) -> CertificateResult<()> {
         limits.validate()?;
 
@@ -1420,6 +1474,10 @@ impl VerificationCertificate {
     ///
     /// This constructor consumes only normalized evidence so the certificate
     /// layer does not become coupled to a specific semantic-verifier struct.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: an evidence record is inconsistent with the certificate; or when `add_evidence` fails.
     pub fn from_exact_evidence(
         circuits: CircuitIdentities,
         evidence: VerificationEvidence,
@@ -1453,6 +1511,10 @@ impl VerificationCertificate {
     ///
     /// This is the correct representation for randomized verification that
     /// completed without finding a counterexample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `add_evidence` fails.
     pub fn from_evidence(
         circuits: CircuitIdentities,
         evidence: VerificationEvidence,
@@ -1544,6 +1606,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Applies explicit certificate limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate` fails.
     pub fn with_limits(mut self, limits: CertificateLimits) -> CertificateResult<Self> {
         limits.validate()?;
         self.limits = limits;
@@ -1551,12 +1617,15 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets the certificate status.
-    #[must_use]
     pub const fn set_status(&mut self, status: CertificateStatus) {
         self.status = Some(status);
     }
 
     /// Sets producer metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn producer(
         &mut self,
         producer: impl Into<String>,
@@ -1576,6 +1645,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets optimization profile metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn profile(&mut self, profile: impl Into<String>) -> CertificateResult<&mut Self> {
         let profile = profile.into();
 
@@ -1587,6 +1660,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets target metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn target(&mut self, target: impl Into<String>) -> CertificateResult<&mut Self> {
         let target = target.into();
 
@@ -1598,6 +1675,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets optimization objective metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn objective(&mut self, objective: impl Into<String>) -> CertificateResult<&mut Self> {
         let objective = objective.into();
 
@@ -1615,6 +1696,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets a compilation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn compilation_id(
         &mut self,
         compilation_id: impl Into<String>,
@@ -1633,6 +1718,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Sets an audit note.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate_text` fails.
     pub fn note(&mut self, note: impl Into<String>) -> CertificateResult<&mut Self> {
         let note = note.into();
 
@@ -1644,6 +1733,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Adds a parent certificate reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: too many parent certificate references were supplied; or when `validate` fails.
     pub fn add_parent(&mut self, parent: ContentHash) -> CertificateResult<&mut Self> {
         parent.validate()?;
 
@@ -1660,6 +1753,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Adds verification evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] in these cases: too many evidence records were supplied; or when `validate` fails.
     pub fn add_evidence(&mut self, evidence: VerificationEvidence) -> CertificateResult<&mut Self> {
         evidence.validate()?;
 
@@ -1683,6 +1780,10 @@ impl VerificationCertificateBuilder {
     }
 
     /// Builds and cryptographically finalizes the certificate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CertificateError`] when `validate`, `validate_certificate_with_limits` or `recompute_digest` fails.
     pub fn build(self) -> CertificateResult<VerificationCertificate> {
         self.limits.validate()?;
 
@@ -1723,6 +1824,14 @@ impl VerificationCertificateBuilder {
 ///
 /// This helper is intentionally independent of the concrete semantic verifier
 /// report so `certificates.rs` remains stable when that implementation grows.
+///
+/// # Errors
+///
+/// Returns a [`CertificateError`] when `with_max_error` fails.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn exact_semantic_evidence(
     verifier_id: impl Into<String>,
     verifier_version: u32,
@@ -1759,6 +1868,10 @@ pub fn exact_semantic_evidence(
 }
 
 /// Creates structural-equivalence evidence.
+///
+/// # Errors
+///
+/// Returns a [`CertificateError`] when the input violates this function's preconditions.
 pub fn structural_evidence(
     verifier_id: impl Into<String>,
     verifier_version: u32,
@@ -1792,6 +1905,14 @@ pub fn structural_evidence(
 ///
 /// This function deliberately returns `proof = false`, even when every trial
 /// matches. Randomized verification is statistical evidence, not exact proof.
+///
+/// # Errors
+///
+/// Returns a [`CertificateError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn randomized_evidence(
     verifier_id: impl Into<String>,
     verifier_version: u32,
@@ -1825,6 +1946,14 @@ pub fn randomized_evidence(
 ///
 /// `proof` is caller-controlled only through the explicit `complete_domain`
 /// flag. An incomplete exhaustive sample is treated as evidence only.
+///
+/// # Errors
+///
+/// Returns a [`CertificateError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 pub fn exhaustive_evidence(
     verifier_id: impl Into<String>,
     verifier_version: u32,
@@ -2037,7 +2166,7 @@ fn validate_text(field: &str, value: &str, maximum: u64) -> CertificateResult<()
         });
     }
 
-    let actual = value.as_bytes().len() as u64;
+    let actual = value.len() as u64;
 
     if actual > maximum {
         return Err(CertificateError::FieldTooLarge {
@@ -2078,7 +2207,7 @@ fn encode_hex(bytes: &[u8]) -> String {
 }
 
 fn decode_hex(value: &str) -> CertificateResult<Vec<u8>> {
-    if value.len() % 2 != 0 {
+    if !value.len().is_multiple_of(2) {
         return Err(CertificateError::InvalidDigestEncoding);
     }
 
@@ -2100,7 +2229,7 @@ fn decode_hex(value: &str) -> CertificateResult<Vec<u8>> {
     Ok(bytes)
 }
 
-fn hex_value(value: u8) -> Option<u8> {
+const fn hex_value(value: u8) -> Option<u8> {
     match value {
         b'0'..=b'9' => Some(value - b'0'),
         b'a'..=b'f' => Some(value - b'a' + 10),

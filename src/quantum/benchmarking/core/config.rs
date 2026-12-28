@@ -94,9 +94,6 @@ use core::fmt;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-#[cfg(feature = "full")]
-use serde::{Deserialize, Serialize};
-
 // =============================================================================
 // Public constants
 // =============================================================================

@@ -604,7 +604,6 @@ pub mod parameter_usage;
 /// Conservative interaction/entanglement analysis.
 ///
 /// Provides logical interaction information useful for optimization planning.
-#[cfg(feature = "full")]
 pub mod entanglement;
 
 // =============================================================================

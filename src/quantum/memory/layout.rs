@@ -293,7 +293,7 @@ impl std::error::Error for LayoutError {}
 // =============================================================================
 
 /// Defines how a qubit position contributes to a basis-state integer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum BitOrder {
     /// Position zero contributes the least-significant bit.
     ///
@@ -304,6 +304,7 @@ pub enum BitOrder {
     /// q1 -> bit 1
     /// q2 -> bit 2
     /// ```
+    #[default]
     LittleEndian,
 
     /// Position zero contributes the most-significant bit.
@@ -318,15 +319,10 @@ pub enum BitOrder {
     BigEndian,
 }
 
-impl Default for BitOrder {
-    fn default() -> Self {
-        Self::LittleEndian
-    }
-}
-
 impl BitOrder {
     /// Returns the bit position corresponding to a zero-based storage
     /// position.
+    #[must_use]
     pub const fn bit_position(self, position: usize, num_qubits: usize) -> usize {
         match self {
             Self::LittleEndian => position,
@@ -336,12 +332,14 @@ impl BitOrder {
 
     /// Returns whether the position is interpreted as the least-significant
     /// side of the basis index.
+    #[must_use]
     pub const fn is_little_endian(self) -> bool {
         matches!(self, Self::LittleEndian)
     }
 
     /// Returns whether the position is interpreted as the most-significant
     /// side of the basis index.
+    #[must_use]
     pub const fn is_big_endian(self) -> bool {
         matches!(self, Self::BigEndian)
     }
@@ -354,9 +352,10 @@ impl BitOrder {
 /// Describes the physical organization of logical positions in memory.
 ///
 /// This enum describes the layout contract, not a concrete allocator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum StorageLayout {
     /// Positions are contiguous with unit stride.
+    #[default]
     Contiguous,
 
     /// Positions are separated by a fixed positive stride.
@@ -371,12 +370,6 @@ pub enum StorageLayout {
     ///
     /// The actual mapping is carried by `QubitOrder`.
     Permuted,
-}
-
-impl Default for StorageLayout {
-    fn default() -> Self {
-        Self::Contiguous
-    }
 }
 
 impl StorageLayout {
@@ -448,6 +441,10 @@ impl QubitOrder {
     /// ```text
     /// q0, q1, q2, ..., q(n-1)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_qubit_count` fails.
     pub fn identity(num_qubits: usize) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
@@ -462,6 +459,10 @@ impl QubitOrder {
     ///
     /// The input must contain every logical qubit exactly once and must use
     /// identifiers in `0..num_qubits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A supplied qubit order has the wrong length; A supplied logical qubit is outside the permitted namespace; A supplied qubit order contains the same logical qubit more than once; or when `validate_qubit_count` fails.
     pub fn try_from_logical_order(num_qubits: usize, order: Vec<QubitId>) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
@@ -494,26 +495,37 @@ impl QubitOrder {
     }
 
     /// Creates an order from a slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the conversion fails.
     pub fn try_from_slice(num_qubits: usize, order: &[QubitId]) -> LayoutResult<Self> {
         Self::try_from_logical_order(num_qubits, order.to_vec())
     }
 
     /// Returns the number of logical qubits.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.logical_by_position.len()
     }
 
     /// Returns whether the order contains no qubits.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.logical_by_position.is_empty()
     }
 
     /// Returns the logical qubit stored at a storage position.
+    #[must_use]
     pub fn logical_at(&self, position: usize) -> Option<QubitId> {
         self.logical_by_position.get(position).copied()
     }
 
     /// Returns the storage position of a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A logical qubit is outside the layout's logical namespace; A supplied logical qubit is outside the permitted namespace.
     pub fn position_of(&self, qubit: QubitId) -> LayoutResult<usize> {
         if qubit.index() >= self.len() {
             return Err(LayoutError::LogicalQubitOutOfRange {
@@ -534,11 +546,13 @@ impl QubitOrder {
     }
 
     /// Returns the complete storage-position → logical-qubit mapping.
+    #[must_use]
     pub fn as_slice(&self) -> &[QubitId] {
         &self.logical_by_position
     }
 
     /// Returns whether this order is the canonical identity order.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.logical_by_position
             .iter()
@@ -547,6 +561,10 @@ impl QubitOrder {
     }
 
     /// Returns a reversed logical order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_qubit_count` fails.
     pub fn reversed(num_qubits: usize) -> LayoutResult<Self> {
         validate_qubit_count(num_qubits)?;
 
@@ -559,6 +577,10 @@ impl QubitOrder {
     /// `new_position -> old_position`.
     ///
     /// This method does not mutate the original order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A supplied qubit order has the wrong length; A requested storage position cannot be represented; A supplied physical position is duplicated.
     pub fn permute(&self, new_to_old: &[usize]) -> LayoutResult<Self> {
         if new_to_old.len() != self.len() {
             return Err(LayoutError::InvalidOrderLength {
@@ -633,6 +655,10 @@ pub struct MemoryLayout {
 
 impl MemoryLayout {
     /// Creates the canonical contiguous little-endian layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `identity` fails.
     pub fn new(num_qubits: usize) -> LayoutResult<Self> {
         Self::try_new(
             num_qubits,
@@ -643,6 +669,10 @@ impl MemoryLayout {
     }
 
     /// Creates a layout with explicit bit order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `identity` fails.
     pub fn with_bit_order(num_qubits: usize, bit_order: BitOrder) -> LayoutResult<Self> {
         Self::try_new(
             num_qubits,
@@ -655,6 +685,10 @@ impl MemoryLayout {
     /// Creates a fully specified layout.
     ///
     /// This constructor validates all structural invariants before returning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A supplied qubit order has the wrong length; A requested storage position cannot be represented; or when `validate_qubit_count`, `validate` or `logical_at` fails.
     pub fn try_new(
         num_qubits: usize,
         bit_order: BitOrder,
@@ -695,6 +729,10 @@ impl MemoryLayout {
     }
 
     /// Creates an explicitly permuted layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input is invalid.
     pub fn from_order(
         num_qubits: usize,
         bit_order: BitOrder,
@@ -704,31 +742,40 @@ impl MemoryLayout {
     }
 
     /// Returns the number of logical qubits.
+    #[must_use]
     pub const fn num_qubits(&self) -> usize {
         self.num_qubits
     }
 
     /// Returns the configured bit order.
+    #[must_use]
     pub const fn bit_order(&self) -> BitOrder {
         self.bit_order
     }
 
     /// Returns the storage organization.
+    #[must_use]
     pub const fn storage_layout(&self) -> StorageLayout {
         self.storage_layout
     }
 
     /// Returns the complete logical ordering.
-    pub fn qubit_order(&self) -> &QubitOrder {
+    #[must_use]
+    pub const fn qubit_order(&self) -> &QubitOrder {
         &self.order
     }
 
     /// Returns whether the layout is the canonical identity ordering.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.order.is_identity() && matches!(self.storage_layout, StorageLayout::Contiguous)
     }
 
     /// Returns the storage position of a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_logical_qubit` fails.
     #[inline]
     pub fn position_of(&self, qubit: QubitId) -> LayoutResult<usize> {
         self.validate_logical_qubit(qubit)?;
@@ -736,6 +783,10 @@ impl MemoryLayout {
     }
 
     /// Returns the logical qubit at a storage position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A requested storage position cannot be represented.
     #[inline]
     pub fn logical_at(&self, position: usize) -> LayoutResult<QubitId> {
         self.order
@@ -747,6 +798,10 @@ impl MemoryLayout {
     }
 
     /// Returns the basis-index bit associated with a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `position_of` fails.
     #[inline]
     pub fn bit_position(&self, qubit: QubitId) -> LayoutResult<usize> {
         let storage_position = self.position_of(qubit)?;
@@ -760,6 +815,10 @@ impl MemoryLayout {
     ///
     /// Returns an error instead of shifting when the shift would not be
     /// representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `bit_position` fails.
     #[inline]
     pub fn bit_mask(&self, qubit: QubitId) -> LayoutResult<usize> {
         let bit = self.bit_position(qubit)?;
@@ -781,6 +840,10 @@ impl MemoryLayout {
     ///
     /// basis = 0b101 = 5
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A supplied qubit order has the wrong length; or when `bit_mask` fails.
     pub fn basis_index_from_bits(&self, bits: &[bool]) -> LayoutResult<usize> {
         if bits.len() != self.num_qubits {
             return Err(LayoutError::InvalidOrderLength {
@@ -802,6 +865,10 @@ impl MemoryLayout {
     }
 
     /// Returns the logical bit value for a qubit in a basis-state index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_basis` or `bit_mask` fails.
     #[inline]
     pub fn bit_value(&self, basis: usize, qubit: QubitId) -> LayoutResult<bool> {
         self.validate_basis(basis)?;
@@ -819,6 +886,10 @@ impl MemoryLayout {
     /// result[q1] -> q1 bit
     /// ...
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_basis` or `bit_value` fails.
     pub fn bits_from_basis(&self, basis: usize) -> LayoutResult<Vec<bool>> {
         self.validate_basis(basis)?;
 
@@ -833,6 +904,10 @@ impl MemoryLayout {
 
     /// Returns the basis index obtained by changing one logical qubit to the
     /// requested bit value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_basis` or `bit_mask` fails.
     #[inline]
     pub fn with_bit(&self, basis: usize, qubit: QubitId, value: bool) -> LayoutResult<usize> {
         self.validate_basis(basis)?;
@@ -846,6 +921,10 @@ impl MemoryLayout {
     }
 
     /// Flips one logical qubit in a basis-state index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_basis` or `bit_mask` fails.
     #[inline]
     pub fn flip_bit(&self, basis: usize, qubit: QubitId) -> LayoutResult<usize> {
         self.validate_basis(basis)?;
@@ -857,6 +936,10 @@ impl MemoryLayout {
     /// Returns the dense basis-space dimension `2^n`.
     ///
     /// This method checks the exponent before shifting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input violates this function's preconditions.
     pub fn basis_dimension(&self) -> LayoutResult<usize> {
         checked_basis_dimension(self.num_qubits)
     }
@@ -865,6 +948,10 @@ impl MemoryLayout {
     ///
     /// This is useful for validation without calculating a potentially
     /// overflowing `2^n`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A stride or offset calculation overflowed; or when `basis_dimension` fails.
     pub fn maximum_basis_index(&self) -> LayoutResult<usize> {
         let dimension = self.basis_dimension()?;
         dimension
@@ -892,6 +979,10 @@ impl MemoryLayout {
     /// ```
     ///
     /// This describes basis-index stride, not necessarily byte stride.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `bit_position` fails.
     #[inline]
     pub fn qubit_stride(&self, qubit: QubitId) -> LayoutResult<usize> {
         let bit = self.bit_position(qubit)?;
@@ -900,6 +991,10 @@ impl MemoryLayout {
 
     /// Returns the byte stride for a dense element array when the element size
     /// is known.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A stride or offset calculation overflowed; or when `qubit_stride` fails.
     pub fn byte_stride(&self, qubit: QubitId, element_size: usize) -> LayoutResult<usize> {
         let basis_stride = self.qubit_stride(qubit)?;
 
@@ -909,8 +1004,12 @@ impl MemoryLayout {
     }
 
     /// Validates a logical qubit against this layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A logical qubit is outside the layout's logical namespace.
     #[inline]
-    pub fn validate_logical_qubit(&self, qubit: QubitId) -> LayoutResult<()> {
+    pub const fn validate_logical_qubit(&self, qubit: QubitId) -> LayoutResult<()> {
         if qubit.index() >= self.num_qubits {
             return Err(LayoutError::LogicalQubitOutOfRange {
                 qubit,
@@ -922,8 +1021,12 @@ impl MemoryLayout {
     }
 
     /// Validates a storage position against this layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A requested storage position cannot be represented.
     #[inline]
-    pub fn validate_storage_position(&self, position: usize) -> LayoutResult<()> {
+    pub const fn validate_storage_position(&self, position: usize) -> LayoutResult<()> {
         if position >= self.num_qubits {
             return Err(LayoutError::StoragePositionOutOfRange {
                 position,
@@ -935,6 +1038,10 @@ impl MemoryLayout {
     }
 
     /// Validates a basis-state index against this layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A basis-index operation was requested for a basis value containing an invalid bit; or when `maximum_basis_index` fails.
     #[inline]
     pub fn validate_basis(&self, basis: usize) -> LayoutResult<()> {
         let maximum = self.maximum_basis_index()?;
@@ -953,6 +1060,10 @@ impl MemoryLayout {
     /// ordering.
     ///
     /// This is a semantic transformation, not a state transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the value is rejected.
     pub fn with_bit_ordered_copy(&self, bit_order: BitOrder) -> LayoutResult<Self> {
         Self::try_new(
             self.num_qubits,
@@ -963,6 +1074,10 @@ impl MemoryLayout {
     }
 
     /// Creates a layout with a different logical/storage ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the value is rejected.
     pub fn with_order(&self, order: QubitOrder) -> LayoutResult<Self> {
         Self::try_new(
             self.num_qubits,
@@ -980,11 +1095,13 @@ impl MemoryLayout {
     ///
     /// The returned slice is read-only so the layout's invariants cannot be
     /// broken after construction.
+    #[must_use]
     pub fn logical_to_storage(&self) -> &[usize] {
         &self.logical_to_position
     }
 
     /// Returns the storage-to-logical mapping.
+    #[must_use]
     pub fn storage_to_logical(&self) -> &[QubitId] {
         self.order.as_slice()
     }
@@ -999,6 +1116,14 @@ impl MemoryLayout {
 /// This function is intentionally public because `limits.rs`, state-vector
 /// memory estimation, and other memory modules need exactly the same checked
 /// definition.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] in these cases: A stride or offset calculation overflowed; or when `validate_qubit_count` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn checked_basis_dimension(qubits: usize) -> LayoutResult<usize> {
     validate_qubit_count(qubits)?;
 
@@ -1008,6 +1133,10 @@ pub fn checked_basis_dimension(qubits: usize) -> LayoutResult<usize> {
 }
 
 /// Calculates the maximum valid basis index for a qubit count.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] in these cases: A stride or offset calculation overflowed; or when `checked_basis_dimension` fails.
 pub fn checked_maximum_basis_index(qubits: usize) -> LayoutResult<usize> {
     let dimension = checked_basis_dimension(qubits)?;
 
@@ -1017,6 +1146,14 @@ pub fn checked_maximum_basis_index(qubits: usize) -> LayoutResult<usize> {
 }
 
 /// Calculates `1 << bit` safely.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] in these cases: A stride or offset calculation overflowed.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn checked_bit_mask(bit: usize) -> LayoutResult<usize> {
     if bit >= usize::BITS as usize {
         return Err(LayoutError::ArithmeticOverflow);
@@ -1029,7 +1166,11 @@ pub fn checked_bit_mask(bit: usize) -> LayoutResult<usize> {
 
 /// Validates a qubit count for operations whose basis index is represented by
 /// `usize`.
-pub fn validate_qubit_count(count: usize) -> LayoutResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] in these cases: the requested qubit count cannot be represented by the basis-index API.
+pub const fn validate_qubit_count(count: usize) -> LayoutResult<()> {
     if count == 0 {
         // Zero-qubit quantum states are mathematically meaningful in some
         // tensor/composition contexts, but a concrete memory layout with zero
@@ -1050,6 +1191,7 @@ pub fn validate_qubit_count(count: usize) -> LayoutResult<()> {
 
 /// Returns the maximum number of qubits representable by this layout's
 /// `usize` basis-index API.
+#[must_use]
 pub const fn maximum_basis_index_qubits() -> usize {
     MAX_BASIS_INDEX_QUBITS
 }
@@ -1059,16 +1201,28 @@ pub const fn maximum_basis_index_qubits() -> usize {
 // =============================================================================
 
 /// Creates the canonical little-endian contiguous layout.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] when the input violates this function's preconditions.
 pub fn identity_layout(num_qubits: usize) -> LayoutResult<MemoryLayout> {
     MemoryLayout::new(num_qubits)
 }
 
 /// Creates the canonical big-endian contiguous layout.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] when the input violates this function's preconditions.
 pub fn big_endian_layout(num_qubits: usize) -> LayoutResult<MemoryLayout> {
     MemoryLayout::with_bit_order(num_qubits, BitOrder::BigEndian)
 }
 
 /// Creates a layout from an explicit logical ordering.
+///
+/// # Errors
+///
+/// Returns a [`LayoutError`] when `try_from_slice` fails.
 pub fn permuted_layout(
     num_qubits: usize,
     bit_order: BitOrder,
@@ -1408,15 +1562,15 @@ mod tests {
     fn changed_bit_value_preserves_other_bits() {
         let layout = MemoryLayout::new(6).expect("valid layout");
 
-        let original = 0b101011usize;
+        let original = 0b10_1011_usize;
 
         let cleared = layout.with_bit(original, q(3), false).unwrap();
 
-        assert_eq!(cleared, 0b100011);
+        assert_eq!(cleared, 0b10_0011);
 
         let set = layout.with_bit(cleared, q(4), true).unwrap();
 
-        assert_eq!(set, 0b110011);
+        assert_eq!(set, 0b11_0011);
     }
 
     #[test]

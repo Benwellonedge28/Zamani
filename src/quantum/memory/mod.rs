@@ -579,7 +579,6 @@ pub mod types;
 
 #[cfg(feature = "full")]
 pub mod indexing;
-#[cfg(feature = "full")]
 pub mod layout;
 #[cfg(feature = "full")]
 pub mod limits;
@@ -606,7 +605,6 @@ pub mod reservation;
 pub mod classical;
 #[cfg(feature = "full")]
 pub mod lifetime;
-#[cfg(feature = "full")]
 pub mod qubit;
 #[cfg(feature = "full")]
 pub mod register;

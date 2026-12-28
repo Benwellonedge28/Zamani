@@ -733,7 +733,6 @@
 pub mod invariant;
 
 /// Semantic equivalence verification against canonical quantum semantics.
-#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Execution-result validation.

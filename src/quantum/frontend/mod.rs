@@ -616,7 +616,6 @@ pub use core::errors::{FrontendError, FrontendErrorKind, FrontendResult};
 
 pub use core::limits::FrontendLimits;
 
-#[cfg(feature = "full")]
 pub use core::source::{LineColumn, SourceFile, SourceId, SourceMap, SourcePosition, SourceSpan};
 
 // =============================================================================

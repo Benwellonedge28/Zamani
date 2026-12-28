@@ -199,8 +199,10 @@ pub const MAX_GENERATION: u64 = u64::MAX;
 /// The actual quantum state is owned by `memory::state` implementations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum QubitLifecycle {
     /// The memory resource has been created but is not currently allocated.
+    #[default]
     Unallocated,
 
     /// The memory resource is reserved for a future allocation.
@@ -231,12 +233,6 @@ pub enum QubitLifecycle {
     /// The qubit has been permanently invalidated because its generation is
     /// no longer valid.
     Invalid,
-}
-
-impl Default for QubitLifecycle {
-    fn default() -> Self {
-        Self::Unallocated
-    }
 }
 
 impl QubitLifecycle {
@@ -309,8 +305,10 @@ impl fmt::Display for QubitLifecycle {
 /// `memory::address`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum QubitAllocationState {
     /// No memory allocation currently exists.
+    #[default]
     None,
 
     /// Allocation has been reserved but not committed.
@@ -324,12 +322,6 @@ pub enum QubitAllocationState {
 
     /// Allocation has been released.
     Released,
-}
-
-impl Default for QubitAllocationState {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 impl QubitAllocationState {
@@ -352,6 +344,7 @@ impl QubitAllocationState {
 /// of a quantum-memory resource.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum QubitOwnership {
     /// Resource is owned by the quantum execution context.
     Execution,
@@ -369,13 +362,8 @@ pub enum QubitOwnership {
     Shared,
 
     /// No active owner.
+    #[default]
     None,
-}
-
-impl Default for QubitOwnership {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 // =============================================================================
@@ -443,6 +431,10 @@ pub struct ResourceReference(String);
 
 impl ResourceReference {
     /// Creates a validated resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, QubitError> {
         let value = value.into();
 
@@ -750,19 +742,19 @@ impl Qubit {
 
     /// Returns the current physical placement, if one exists.
     #[must_use]
-    pub fn placement(&self) -> Option<&QubitPlacement> {
+    pub const fn placement(&self) -> Option<&QubitPlacement> {
         self.placement.as_ref()
     }
 
     /// Returns the provider-neutral resource reference, if present.
     #[must_use]
-    pub fn resource_reference(&self) -> Option<&ResourceReference> {
+    pub const fn resource_reference(&self) -> Option<&ResourceReference> {
         self.resource.as_ref()
     }
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -807,6 +799,10 @@ impl Qubit {
     // =========================================================================
 
     /// Reserves the qubit for an upcoming allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when capacity is exhausted.
     pub fn reserve(&mut self) -> Result<(), QubitError> {
         self.transition(QubitLifecycle::Reserved)
     }
@@ -815,6 +811,10 @@ impl Qubit {
     ///
     /// The actual memory allocation must be performed by `memory::allocator`.
     /// This method only commits the qubit's logical memory metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is already allocated; A released qubit was accessed; an invalid qubit was accessed.
     pub fn allocate(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Reserved | QubitLifecycle::Unallocated => {
@@ -840,6 +840,10 @@ impl Qubit {
     }
 
     /// Marks the qubit as actively used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: the requested state transition is not legal; A qubit is not currently allocated; A qubit is currently migrating; A released qubit was accessed; an invalid qubit was accessed.
     pub fn begin_use(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Allocated | QubitLifecycle::Reset => {
@@ -877,6 +881,10 @@ impl Qubit {
     ///
     /// The quantum measurement operation itself belongs to the state/measurement
     /// subsystem. This method only records the memory lifecycle consequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is not currently allocated; A qubit is currently migrating; A released qubit was accessed; an invalid qubit was accessed.
     pub fn mark_measured(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Allocated | QubitLifecycle::InUse | QubitLifecycle::Reset => {
@@ -908,6 +916,10 @@ impl Qubit {
     /// Marks the qubit as reset and usable again.
     ///
     /// The actual quantum reset operation belongs to the state subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is not currently allocated; A qubit is currently migrating; A released qubit was accessed; an invalid qubit was accessed.
     pub fn reset(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Allocated
@@ -936,6 +948,10 @@ impl Qubit {
     }
 
     /// Begins a representation/storage migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is not currently allocated; A released qubit was accessed; an invalid qubit was accessed.
     pub fn begin_migration(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Allocated
@@ -962,6 +978,10 @@ impl Qubit {
     }
 
     /// Completes a migration and returns the qubit to allocated state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: the requested state transition is not legal.
     pub fn complete_migration(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Migrating => self.transition(QubitLifecycle::Allocated),
@@ -980,6 +1000,10 @@ impl Qubit {
     ///
     /// Once released, the generation is incremented so stale external handles
     /// can be detected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is currently migrating; A released qubit was accessed; an invalid qubit was accessed; or when `transition` or `bump_generation` fails.
     pub fn release(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Unallocated => self.transition(QubitLifecycle::Released),
@@ -1016,6 +1040,10 @@ impl Qubit {
     ///
     /// This is intended for unrecoverable resource invalidation, not ordinary
     /// allocation release.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `bump_generation` fails.
     pub fn invalidate(&mut self) -> Result<(), QubitError> {
         if self.lifecycle == QubitLifecycle::Invalid {
             return Ok(());
@@ -1039,6 +1067,10 @@ impl Qubit {
     ///
     /// This should be called by `memory::allocator` only after successful
     /// allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A released qubit was accessed; an invalid qubit was accessed; the requested state transition is not legal.
     pub fn commit_allocation(&mut self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Reserved | QubitLifecycle::Allocated => {
@@ -1067,7 +1099,11 @@ impl Qubit {
     }
 
     /// Marks the allocation as migrating.
-    pub fn mark_allocation_migrating(&mut self) -> Result<(), QubitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A qubit is not currently allocated.
+    pub const fn mark_allocation_migrating(&mut self) -> Result<(), QubitError> {
         if !self.lifecycle.is_allocated() {
             return Err(QubitError::NotAllocated {
                 qubit: self.logical_id,
@@ -1083,6 +1119,10 @@ impl Qubit {
     /// Marks the allocation as released without changing the logical identity.
     ///
     /// This is intended for allocator transaction completion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: an invalid qubit was accessed; or when `bump_generation` fails.
     pub fn mark_allocation_released(&mut self) -> Result<(), QubitError> {
         if self.lifecycle == QubitLifecycle::Invalid {
             return Err(QubitError::Invalid {
@@ -1105,6 +1145,10 @@ impl Qubit {
     // =========================================================================
 
     /// Sets the memory-side ownership class.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn set_ownership(&mut self, ownership: QubitOwnership) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1130,6 +1174,10 @@ impl Qubit {
     /// The caller should supply the generation corresponding to the routing
     /// decision. A later routing operation can replace the placement only
     /// through `replace_placement`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A physical mapping already exists; or when `ensure_not_terminal` fails.
     pub fn set_placement(&mut self, physical: PhysicalQubitId) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1152,6 +1200,10 @@ impl Qubit {
     ///
     /// The operation is metadata-only. Routing remains responsible for
     /// determining whether the new mapping is legal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn replace_placement(&mut self, physical: PhysicalQubitId) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1165,6 +1217,10 @@ impl Qubit {
     }
 
     /// Removes the physical placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn clear_placement(&mut self) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1180,7 +1236,11 @@ impl Qubit {
     }
 
     /// Validates that a supplied placement belongs to this qubit's generation.
-    pub fn validate_placement_generation(&self) -> Result<(), QubitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A generation does not match.
+    pub const fn validate_placement_generation(&self) -> Result<(), QubitError> {
         if let Some(placement) = &self.placement {
             if placement.generation() != self.generation {
                 return Err(QubitError::GenerationMismatch {
@@ -1199,6 +1259,10 @@ impl Qubit {
     // =========================================================================
 
     /// Associates the qubit with an opaque provider-neutral resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn set_resource_reference(
         &mut self,
         resource: ResourceReference,
@@ -1211,6 +1275,10 @@ impl Qubit {
     }
 
     /// Removes the provider-neutral resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn clear_resource_reference(&mut self) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1227,6 +1295,10 @@ impl Qubit {
     ///
     /// `BTreeMap` is used deliberately so serialization and iteration are
     /// deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: too many metadata entries were supplied; or when `ensure_not_terminal`, `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1250,6 +1322,10 @@ impl Qubit {
     }
 
     /// Removes metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn remove_metadata(&mut self, key: &str) -> Result<Option<String>, QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1263,6 +1339,10 @@ impl Qubit {
     }
 
     /// Clears all metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] when `ensure_not_terminal` fails.
     pub fn clear_metadata(&mut self) -> Result<(), QubitError> {
         self.ensure_not_terminal()?;
 
@@ -1276,7 +1356,11 @@ impl Qubit {
     // =========================================================================
 
     /// Checks whether a caller's generation is still current.
-    pub fn validate_generation(&self, expected: u64) -> Result<(), QubitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: A generation does not match.
+    pub const fn validate_generation(&self, expected: u64) -> Result<(), QubitError> {
         if expected != self.generation {
             return Err(QubitError::GenerationMismatch {
                 qubit: self.logical_id,
@@ -1332,23 +1416,21 @@ impl Qubit {
                 self.allocation = QubitAllocationState::Migrating;
             }
 
-            QubitLifecycle::Released => {
+            // An invalid qubit is treated as released so it is never reused
+            // as if it still held state.
+            QubitLifecycle::Released | QubitLifecycle::Invalid => {
                 self.allocation = QubitAllocationState::Released;
             }
 
             QubitLifecycle::Unallocated => {
                 self.allocation = QubitAllocationState::None;
             }
-
-            QubitLifecycle::Invalid => {
-                self.allocation = QubitAllocationState::Released;
-            }
         }
 
         Ok(())
     }
 
-    fn ensure_not_terminal(&self) -> Result<(), QubitError> {
+    const fn ensure_not_terminal(&self) -> Result<(), QubitError> {
         match self.lifecycle {
             QubitLifecycle::Released => Err(QubitError::Released {
                 qubit: self.logical_id,
@@ -1420,6 +1502,10 @@ impl QubitHandle {
     }
 
     /// Validates this handle against a current qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitError`] in these cases: the logical identifier is invalid for the requested operation; the supplied memory resource does not match.
     pub fn validate(&self, qubit: &Qubit) -> Result<(), QubitError> {
         if self.logical_id != qubit.logical_id {
             return Err(QubitError::InvalidLogicalQubit {
@@ -1448,41 +1534,51 @@ impl QubitHandle {
 /// Keeping this table centralized means future modules can rely on one
 /// lifecycle contract rather than duplicating transition rules.
 const fn is_valid_transition(from: QubitLifecycle, to: QubitLifecycle) -> bool {
-    match (from, to) {
-        (QubitLifecycle::Unallocated, QubitLifecycle::Reserved)
-        | (QubitLifecycle::Unallocated, QubitLifecycle::Allocated)
-        | (QubitLifecycle::Unallocated, QubitLifecycle::Released)
-        | (QubitLifecycle::Reserved, QubitLifecycle::Allocated)
-        | (QubitLifecycle::Reserved, QubitLifecycle::Released)
-        | (QubitLifecycle::Allocated, QubitLifecycle::InUse)
-        | (QubitLifecycle::Allocated, QubitLifecycle::Measured)
-        | (QubitLifecycle::Allocated, QubitLifecycle::Reset)
-        | (QubitLifecycle::Allocated, QubitLifecycle::Migrating)
-        | (QubitLifecycle::Allocated, QubitLifecycle::Released)
-        | (QubitLifecycle::InUse, QubitLifecycle::Measured)
-        | (QubitLifecycle::InUse, QubitLifecycle::Reset)
-        | (QubitLifecycle::InUse, QubitLifecycle::Migrating)
-        | (QubitLifecycle::InUse, QubitLifecycle::Released)
-        | (QubitLifecycle::Measured, QubitLifecycle::Reset)
-        | (QubitLifecycle::Measured, QubitLifecycle::Migrating)
-        | (QubitLifecycle::Measured, QubitLifecycle::Released)
-        | (QubitLifecycle::Reset, QubitLifecycle::InUse)
-        | (QubitLifecycle::Reset, QubitLifecycle::Measured)
-        | (QubitLifecycle::Reset, QubitLifecycle::Migrating)
-        | (QubitLifecycle::Reset, QubitLifecycle::Released)
-        | (QubitLifecycle::Migrating, QubitLifecycle::Allocated)
-        | (QubitLifecycle::Migrating, QubitLifecycle::Released)
-        | (QubitLifecycle::Unallocated, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Reserved, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Allocated, QubitLifecycle::Invalid)
-        | (QubitLifecycle::InUse, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Measured, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Reset, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Migrating, QubitLifecycle::Invalid)
-        | (QubitLifecycle::Released, QubitLifecycle::Invalid) => true,
-
-        _ => false,
-    }
+    matches!(
+        (from, to),
+        (
+            QubitLifecycle::Unallocated,
+            QubitLifecycle::Reserved
+                | QubitLifecycle::Allocated
+                | QubitLifecycle::Released
+                | QubitLifecycle::Invalid
+        ) | (
+            QubitLifecycle::Reserved | QubitLifecycle::Migrating,
+            QubitLifecycle::Allocated
+        ) | (
+            QubitLifecycle::Reserved
+                | QubitLifecycle::Allocated
+                | QubitLifecycle::InUse
+                | QubitLifecycle::Measured
+                | QubitLifecycle::Reset
+                | QubitLifecycle::Migrating,
+            QubitLifecycle::Released
+        ) | (
+            QubitLifecycle::Allocated | QubitLifecycle::Reset,
+            QubitLifecycle::InUse
+        ) | (
+            QubitLifecycle::Allocated | QubitLifecycle::InUse | QubitLifecycle::Reset,
+            QubitLifecycle::Measured
+        ) | (
+            QubitLifecycle::Allocated | QubitLifecycle::InUse | QubitLifecycle::Measured,
+            QubitLifecycle::Reset
+        ) | (
+            QubitLifecycle::Allocated
+                | QubitLifecycle::InUse
+                | QubitLifecycle::Measured
+                | QubitLifecycle::Reset,
+            QubitLifecycle::Migrating
+        ) | (
+            QubitLifecycle::Reserved
+                | QubitLifecycle::Allocated
+                | QubitLifecycle::InUse
+                | QubitLifecycle::Measured
+                | QubitLifecycle::Reset
+                | QubitLifecycle::Migrating
+                | QubitLifecycle::Released,
+            QubitLifecycle::Invalid
+        )
+    )
 }
 
 // =============================================================================

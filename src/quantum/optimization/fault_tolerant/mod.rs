@@ -537,7 +537,6 @@ pub mod t_gate_reduction;
 ///
 /// This module measures T, Tdg, and related T-family resources without
 /// modifying the circuit.
-#[cfg(feature = "full")]
 pub mod t_count;
 
 /// Exact/conservative logical T-depth analysis.
@@ -552,11 +551,9 @@ pub mod t_depth;
 pub mod magic_state;
 
 /// Exact optimization for circuits expressed in the Clifford+T gate set.
-#[cfg(feature = "full")]
 pub mod clifford_t;
 
 /// Production-grade logical resource accounting for quantum circuits.
-#[cfg(feature = "full")]
 pub mod logical_cost;
 
 // =============================================================================

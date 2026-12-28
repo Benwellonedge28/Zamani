@@ -896,7 +896,6 @@ pub mod api;
 pub mod adaptation;
 
 /// Checkpoint coordination and integrity contracts.
-#[cfg(feature = "full")]
 pub mod checkpoint;
 
 /// Distributed resilience coordination.

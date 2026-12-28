@@ -133,7 +133,6 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-#[cfg(feature = "full")]
 use crate::quantum::ir::{GateParameter, Parameter, ParameterExpression};
 
 /// Maximum number of nodes processed by the default parameter optimizer.
@@ -1829,12 +1828,15 @@ fn checked_neg(value: f64) -> ParameterOptimizationResult<f64> {
 // =============================================================================
 
 /// Production-grade symbolic parameter binding for the canonical Zamani.
+#[cfg(feature = "full")]
 pub mod binding;
 
 /// Production-grade compile-time simplification of [`crate::quantum::ir::parameter::Parameter`].
+#[cfg(feature = "full")]
 pub mod constant_fold;
 
 /// Production-grade symbolic/structural simplification for the canonical.
+#[cfg(feature = "full")]
 pub mod simplification;
 
 /// Production-grade symbolic parameter normalization for the canonical.

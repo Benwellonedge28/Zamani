@@ -535,13 +535,13 @@
 //! # Example
 //!
 //! ```rust
-//! use crate::quantum::resilience::checkpoint::{
-//!     Checkpoint,
-//!     CheckpointId,
-//! };
+//! use zamani_compiler::quantum::resilience::checkpoint::CheckpointId;
 //!
-//! let _checkpoint_id = CheckpointId::new("example-checkpoint")?;
-//! # let _ = core::result::Result::<(), Box<dyn std::error::Error>>::Ok(());
+//! # fn main() -> Result<(), Box<dyn std::error::Error>> {
+//! let checkpoint_id = CheckpointId::new("example-checkpoint")?;
+//! # let _ = checkpoint_id;
+//! # Ok(())
+//! # }
 //! ```
 //!
 //! The concrete constructor requirements of `Checkpoint` remain owned by
@@ -562,7 +562,10 @@
 /// Canonical checkpoint semantic model, identity, lifecycle and validation.
 ///
 /// This is the authoritative owner of checkpoint semantics.
-#[cfg(feature = "full")]
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod checkpoint;
 
 /// Checkpoint compatibility negotiation.
@@ -588,7 +591,6 @@ pub mod manifest;
 ///
 /// This module describes explicitly supported snapshot forms and does not
 /// imply that arbitrary unknown quantum states are serializable.
-#[cfg(feature = "full")]
 pub mod snapshot;
 
 /// Provider-neutral physical checkpoint persistence.
@@ -612,7 +614,6 @@ pub mod storage;
 // checkpoint.rs
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use self::checkpoint::{
     ArtifactId, Checkpoint, CheckpointBoundary, CheckpointError, CheckpointId,
     CheckpointPayloadLocation, CheckpointResourceScope, CheckpointStateKind, CheckpointTimestamp,
@@ -635,7 +636,6 @@ pub use self::manifest::{
 // snapshot.rs
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub use self::snapshot::SnapshotError;
 
 // -----------------------------------------------------------------------------
@@ -694,6 +694,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn schema_identity_is_stable_and_non_empty() {
         assert!(!CHECKPOINT_SCHEMA_ID.is_empty());
         assert!(!schema_id().is_empty());
@@ -703,6 +707,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "full")]
     fn checkpoint_modules_are_reachable() {
         let _ = checkpoint::CHECKPOINT_SCHEMA_ID;
         let _ = manifest::CHECKPOINT_MANIFEST_SCHEMA_ID;
@@ -733,6 +738,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "full")]
     fn storage_limits_can_be_unbounded() {
         let limits = StorageLimits::unbounded();
 

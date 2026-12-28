@@ -486,7 +486,6 @@ pub mod diagonal;
 pub mod phase_polynomial;
 
 /// Production-grade binary symplectic representation for Clifford.
-#[cfg(feature = "full")]
 pub mod symplectic;
 
 // =============================================================================

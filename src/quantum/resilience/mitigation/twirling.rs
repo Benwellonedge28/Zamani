@@ -396,7 +396,7 @@ pub enum Pauli {
 }
 
 impl Pauli {
-    /// Returns the canonical GateKind corresponding to this Pauli.
+    /// Returns the canonical `GateKind` corresponding to this Pauli.
     #[must_use]
     pub const fn gate_kind(self) -> Option<GateKind> {
         match self {
@@ -475,6 +475,10 @@ impl PauliFrame {
     ///
     /// - non-empty qubit identity;
     /// - duplicate qubit identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated frame contains a duplicate logical qubit.
     pub fn new<I>(entries: I) -> TwirlingResult<Self>
     where
         I: IntoIterator<Item = (QubitId, Pauli)>,
@@ -524,6 +528,10 @@ impl PauliFrame {
     /// Converts the frame into canonical Pauli gates.
     ///
     /// Identity elements intentionally produce no Gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated insertion could not be constructed using canonical IR; or when `simple` fails.
     pub fn to_gates(&self) -> TwirlingResult<Vec<Gate>> {
         let mut gates = Vec::new();
 
@@ -547,7 +555,7 @@ impl PauliFrame {
 /// Deterministic, non-cryptographic generator used only for reproducible
 /// twirling plan construction.
 ///
-/// SplitMix64 is used because it has:
+/// `SplitMix64` is used because it has:
 ///
 /// - no external dependency;
 /// - deterministic behavior;
@@ -570,7 +578,7 @@ impl TwirlingRng {
 
     /// Advances the generator.
     #[must_use]
-    pub fn next_u64(&mut self) -> u64 {
+    pub const fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
@@ -585,6 +593,14 @@ impl TwirlingRng {
     /// Generates an unbiased value in `[0, upper)`.
     ///
     /// Rejection sampling avoids modulo bias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A seed is invalid for the selected configuration.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn gen_below(&mut self, upper: u64) -> TwirlingResult<u64> {
         if upper == 0 {
             return Err(TwirlingError::InvalidSeed);
@@ -602,6 +618,10 @@ impl TwirlingRng {
     }
 
     /// Selects one of the four Pauli operators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when `gen_below` fails.
     pub fn random_pauli(&mut self) -> TwirlingResult<Pauli> {
         match self.gen_below(4)? {
             0 => Ok(Pauli::I),
@@ -663,6 +683,10 @@ impl Default for TwirlingConfig {
 
 impl TwirlingConfig {
     /// Creates a validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested.
     pub fn new(num_randomizations: usize, seed: Option<u64>) -> TwirlingResult<Self> {
         if num_randomizations == 0 {
             return Err(TwirlingError::ZeroRandomizations);
@@ -676,12 +700,9 @@ impl TwirlingConfig {
     }
 
     /// Adds a gate kind to the twirling set.
+    #[must_use]
     pub fn with_gate(mut self, gate: GateKind) -> Self {
-        if !self
-            .enabled_gates
-            .iter()
-            .any(|candidate| *candidate == gate)
-        {
+        if !self.enabled_gates.contains(&gate) {
             let mut gates = self.enabled_gates.to_vec();
             gates.push(gate);
             self.enabled_gates = gates.into();
@@ -691,6 +712,7 @@ impl TwirlingConfig {
     }
 
     /// Replaces the twirling gate set.
+    #[must_use]
     pub fn with_gates<I>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = GateKind>,
@@ -700,13 +722,15 @@ impl TwirlingConfig {
     }
 
     /// Replaces the logical mitigation scope.
+    #[must_use]
     pub fn with_scope(mut self, scope: MitigationScope) -> Self {
         self.scope = scope;
         self
     }
 
     /// Enables or disables provenance recording.
-    pub fn with_randomness_provenance(mut self, enabled: bool) -> Self {
+    #[must_use]
+    pub const fn with_randomness_provenance(mut self, enabled: bool) -> Self {
         self.record_randomness_provenance = enabled;
         self
     }
@@ -734,6 +758,14 @@ impl TwirlingInsertion {
     }
 
     /// Converts the insertion to a canonical Gate when it is non-identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated insertion could not be constructed using canonical IR.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn to_gate(&self) -> TwirlingResult<Option<Gate>> {
         match self.pauli.gate_kind() {
             Some(kind) => Gate::simple(kind, vec![self.qubit])
@@ -767,11 +799,19 @@ pub struct TwirlingVariant {
 
 impl TwirlingVariant {
     /// Returns all canonical gates to insert before the selected operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the input violates this function's preconditions.
     pub fn before_gates(&self) -> TwirlingResult<Vec<Gate>> {
         self.before.to_gates()
     }
 
     /// Returns all canonical gates to insert after the selected operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the input violates this function's preconditions.
     pub fn after_gates(&self) -> TwirlingResult<Vec<Gate>> {
         self.after.to_gates()
     }
@@ -836,11 +876,19 @@ pub struct PauliTwirling {
 
 impl PauliTwirling {
     /// Constructs the default production strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the arguments are invalid.
     pub fn new() -> TwirlingResult<Self> {
         Self::with_config(TwirlingConfig::default())
     }
 
     /// Constructs a strategy from validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested; the strategy identity could not be constructed.
     pub fn with_config(config: TwirlingConfig) -> TwirlingResult<Self> {
         if config.num_randomizations == 0 {
             return Err(TwirlingError::ZeroRandomizations);
@@ -884,28 +932,29 @@ impl PauliTwirling {
 
     /// Returns immutable configuration.
     #[must_use]
-    pub fn config(&self) -> &TwirlingConfig {
+    pub const fn config(&self) -> &TwirlingConfig {
         &self.config
     }
 
     /// Returns the stable descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &StrategyDescriptor {
+    pub const fn descriptor_ref(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
     /// Returns whether a gate is explicitly enabled.
     #[must_use]
     pub fn supports_gate(&self, gate: GateKind) -> bool {
-        self.config
-            .enabled_gates
-            .iter()
-            .any(|candidate| *candidate == gate)
+        self.config.enabled_gates.contains(&gate)
     }
 
     /// Builds one logically equivalent twirling plan for a canonical gate.
     ///
     /// This method does not mutate the gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when `validate_gate`, `random_frame` or `conjugate_frame` fails.
     pub fn plan_gate(&self, gate: &Gate) -> TwirlingResult<TwirlingPlan> {
         self.validate_gate(gate)?;
 
@@ -944,6 +993,10 @@ impl PauliTwirling {
     }
 
     /// Generates one frame for the selected gate.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn random_frame(&self, gate: &Gate, rng: &mut TwirlingRng) -> TwirlingResult<PauliFrame> {
         let mut entries = Vec::with_capacity(gate.qubits().len());
 
@@ -1055,8 +1108,8 @@ fn validate_scope(scope: &MitigationScope, gate: &Gate) -> TwirlingResult<()> {
         MitigationScope::Program | MitigationScope::Execution => Ok(()),
 
         MitigationScope::LogicalQubits(qubits) => {
-            for gate_qubit in gate.qubits().iter().copied() {
-                if !qubits.iter().any(|candidate| *candidate == gate_qubit) {
+            for gate_qubit in gate.qubits() {
+                if !qubits.contains(gate_qubit) {
                     return Err(TwirlingError::ScopeMismatch);
                 }
             }
@@ -1316,6 +1369,10 @@ fn conjugate_swap(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<Pau
 ///
 /// This is intentionally public so `executor.rs` and verification can perform
 /// a pre-execution validation pass without duplicating the invariants.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested; A target operation has no canonical operands; A generated plan would contain an unsupported operation.
 pub fn validate_plan(plan: &TwirlingPlan) -> TwirlingResult<()> {
     if plan.variants.is_empty() {
         return Err(TwirlingError::ZeroRandomizations);
@@ -1349,11 +1406,19 @@ pub fn validate_plan(plan: &TwirlingPlan) -> TwirlingResult<()> {
 // ============================================================================
 
 /// Converts the before frame of a variant into canonical gates.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when the input violates this function's preconditions.
 pub fn before_gates(variant: &TwirlingVariant) -> TwirlingResult<Vec<Gate>> {
     variant.before_gates()
 }
 
 /// Converts the after frame of a variant into canonical gates.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when the input violates this function's preconditions.
 pub fn after_gates(variant: &TwirlingVariant) -> TwirlingResult<Vec<Gate>> {
     variant.after_gates()
 }
@@ -1368,6 +1433,10 @@ pub fn after_gates(variant: &TwirlingVariant) -> TwirlingResult<Vec<Gate>> {
 ///
 /// This function does NOT insert the sequence into a circuit. The caller owns
 /// the containing `QuantumCircuit`.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when `before_gates` or `after_gates` fails.
 pub fn materialize_variant(
     variant: &TwirlingVariant,
     original: &Gate,
@@ -1413,7 +1482,12 @@ pub const fn single_qubit_pauli_group_size() -> usize {
 ///
 /// This returns `4^qubits` only when that value is representable as `usize`.
 /// No machine-size limit is imposed by the twirling subsystem.
-pub fn pauli_frame_space_size(qubits: usize) -> Option<usize> {
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub const fn pauli_frame_space_size(qubits: usize) -> Option<usize> {
     4usize.checked_pow(qubits as u32)
 }
 
@@ -1540,7 +1614,7 @@ mod tests {
     fn twirling_rejects_measurement() {
         let strategy = PauliTwirling::new().expect("default strategy");
 
-        let measurement = Gate::simple(GateKind::Measure, vec![q(0)]).expect("measurement gate");
+        let measurement = Gate::measure_to(q(0), 0).expect("measurement gate");
 
         assert!(matches!(
             strategy.plan_gate(&measurement),
@@ -1554,7 +1628,14 @@ mod tests {
     fn twirling_rejects_unsupported_gate() {
         let strategy = PauliTwirling::new().expect("default strategy");
 
-        let gate = gate(GateKind::RX, &[0]);
+        let gate = Gate::new(
+            GateKind::RX,
+            vec![q(0)],
+            vec![crate::quantum::ir::Parameter::constant(0.25).expect("finite angle")],
+            None,
+            None,
+        )
+        .expect("RX gate must be valid");
 
         assert!(matches!(
             strategy.plan_gate(&gate),

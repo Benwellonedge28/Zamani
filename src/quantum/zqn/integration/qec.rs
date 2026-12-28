@@ -468,6 +468,10 @@ pub enum ExecutionContract {
 
 impl ExecutionContract {
     /// Validates the numerical parameters of the contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid.
     pub fn validate(self) -> QecIntegrationResult<()> {
         match self {
             Self::Exact => Ok(()),
@@ -513,7 +517,7 @@ fn validate_finite_non_negative(value: f64, field: &'static str) -> QecIntegrati
 /// No field is a semantic limit on quantum-system size.
 ///
 /// They are only execution-safety policies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct QecIntegrationLimits {
     /// Maximum number of events a materializing consumer may retain.
     pub max_events: Option<u128>,
@@ -526,17 +530,6 @@ pub struct QecIntegrationLimits {
 
     /// Maximum processing steps permitted by the integration consumer.
     pub max_work: Option<u128>,
-}
-
-impl Default for QecIntegrationLimits {
-    fn default() -> Self {
-        Self {
-            max_events: None,
-            max_bytes: None,
-            max_correlated_resources: None,
-            max_work: None,
-        }
-    }
 }
 
 impl QecIntegrationLimits {
@@ -558,7 +551,11 @@ impl QecIntegrationLimits {
     }
 
     /// Checks an event-count request.
-    pub fn check_events(&self, requested: u128) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_events(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_events {
             if requested > maximum {
                 return Err(QecIntegrationError::ResourceLimitExceeded {
@@ -573,7 +570,11 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a byte-count request.
-    pub fn check_bytes(&self, requested: u128) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_bytes(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_bytes {
             if requested > maximum {
                 return Err(QecIntegrationError::ResourceLimitExceeded {
@@ -588,7 +589,11 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a correlation-domain size.
-    pub fn check_correlated_resources(&self, requested: u128) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_correlated_resources(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_correlated_resources {
             if requested > maximum {
                 return Err(QecIntegrationError::ResourceLimitExceeded {
@@ -603,7 +608,11 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a work estimate.
-    pub fn check_work(&self, requested: u128) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_work(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_work {
             if requested > maximum {
                 return Err(QecIntegrationError::ResourceLimitExceeded {
@@ -735,8 +744,13 @@ impl QecExecutionContext {
     /// The value is intended to provide a stable identity for deterministic
     /// partitioning, ordering, or caller-owned seed derivation.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn event_key(self, operation_id: Option<OperationId>, event_ordinal: u128) -> u64 {
-        let operation = operation_id.map(|id| id.value()).unwrap_or(0);
+        let operation =
+            operation_id.map_or(0, crate::quantum::ir::core::identity::OperationId::value);
 
         let mut value = self.master_seed;
 
@@ -758,7 +772,7 @@ impl QecExecutionContext {
 ///
 /// This is not intended as cryptography and must not be used as a security
 /// primitive.
-fn mix_u64(left: u64, right: u64) -> u64 {
+const fn mix_u64(left: u64, right: u64) -> u64 {
     let mut x = left ^ right.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     x ^= x >> 30;
@@ -819,6 +833,10 @@ impl QecFaultLocation {
     /// Creates a canonical composite location.
     ///
     /// Empty composites are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A composite fault location was empty; A composite fault contained the same location more than once.
     pub fn composite(locations: impl IntoIterator<Item = Self>) -> QecIntegrationResult<Self> {
         let mut locations: Vec<Self> = locations.into_iter().collect();
 
@@ -846,7 +864,7 @@ impl QecFaultLocation {
             Self::Composite(locations) => locations
                 .iter()
                 .map(Self::cardinality)
-                .fold(0_u128, |total, value| total.saturating_add(value)),
+                .fold(0_u128, u128::saturating_add),
 
             _ => 1,
         }
@@ -856,9 +874,8 @@ impl QecFaultLocation {
     #[must_use]
     pub fn contains_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         match self {
-            Self::PhysicalQubit(candidate) => *candidate == qubit,
-
-            Self::OperationPhysicalQubit {
+            Self::PhysicalQubit(candidate)
+            | Self::OperationPhysicalQubit {
                 qubit: candidate, ..
             } => *candidate == qubit,
 
@@ -874,9 +891,8 @@ impl QecFaultLocation {
     #[must_use]
     pub fn contains_logical_qubit(&self, qubit: QubitId) -> bool {
         match self {
-            Self::LogicalQubit(candidate) => *candidate == qubit,
-
-            Self::OperationLogicalQubit {
+            Self::LogicalQubit(candidate)
+            | Self::OperationLogicalQubit {
                 qubit: candidate, ..
             } => *candidate == qubit,
 
@@ -980,6 +996,14 @@ pub struct QecFaultEvent {
 
 impl QecFaultEvent {
     /// Creates a fault event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid; or when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         event_id: u128,
         operation_id: Option<OperationId>,
@@ -1031,7 +1055,7 @@ impl QecFaultEvent {
 
     /// Returns the fault location.
     #[must_use]
-    pub fn location(&self) -> &QecFaultLocation {
+    pub const fn location(&self) -> &QecFaultLocation {
         &self.location
     }
 
@@ -1066,6 +1090,10 @@ impl QecFaultEvent {
     }
 
     /// Validates event invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid; A composite fault location was empty; or when `validate` fails.
     pub fn validate(&self) -> QecIntegrationResult<()> {
         self.contract.validate()?;
 
@@ -1091,8 +1119,12 @@ impl QecFaultEvent {
     #[must_use]
     pub fn ordering_key(&self) -> FaultOrderingKey {
         FaultOrderingKey {
-            start: self.interval.map(|interval| interval.start()),
-            end: self.interval.map(|interval| interval.end()),
+            start: self
+                .interval
+                .map(crate::quantum::ir::timing::interval::TimeInterval::start),
+            end: self
+                .interval
+                .map(crate::quantum::ir::timing::interval::TimeInterval::end),
             operation_id: self.operation_id,
             event_id: self.event_id,
             ordinal: self.ordinal,
@@ -1150,6 +1182,10 @@ pub trait QecFaultSource {
     /// Returns the next fault event.
     ///
     /// `None` means the source is exhausted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the input violates this function's preconditions.
     fn next_fault(&mut self) -> QecIntegrationResult<Option<QecFaultEvent>>;
 }
 
@@ -1163,9 +1199,17 @@ pub trait QecFaultSource {
 /// about their internal decoder, code, syndrome or correction structures.
 pub trait QecFaultSink {
     /// Accepts one validated fault event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the input violates this function's preconditions.
     fn accept_fault(&mut self, event: QecFaultEvent) -> QecIntegrationResult<()>;
 
     /// Signals the end of a fault stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the built value is invalid.
     fn finish(&mut self) -> QecIntegrationResult<()> {
         Ok(())
     }
@@ -1192,6 +1236,10 @@ pub struct QecIntegrationContext<'a> {
 
 impl<'a> QecIntegrationContext<'a> {
     /// Creates an integration context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A configured resource policy was invalid; or when `validate` fails.
     pub fn new(
         execution: QecExecutionContext,
         limits: QecIntegrationLimits,
@@ -1231,6 +1279,10 @@ impl<'a> QecIntegrationContext<'a> {
     }
 
     /// Checks cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: an execution cancellation was requested.
     pub fn checkpoint(&self) -> QecIntegrationResult<()> {
         if self.cancellation.is_cancelled() {
             return Err(QecIntegrationError::Cancelled);
@@ -1241,17 +1293,16 @@ impl<'a> QecIntegrationContext<'a> {
 
     /// Checks that a produced event satisfies the required execution
     /// contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: an execution contract was invalid or unsupported; or when `validate` fails.
     pub fn validate_event_contract(&self, event: &QecFaultEvent) -> QecIntegrationResult<()> {
         event.validate()?;
 
         match (self.contract, event.contract) {
-            (ExecutionContract::Exact, ExecutionContract::Exact) => Ok(()),
-
-            (ExecutionContract::Approximate { .. }, ExecutionContract::Exact) => Ok(()),
-
-            (ExecutionContract::Bounded { .. }, ExecutionContract::Exact) => Ok(()),
-
-            (ExecutionContract::Statistical { .. }, ExecutionContract::Exact) => Ok(()),
+            // Exact evidence satisfies every requirement.
+            (_, ExecutionContract::Exact) => Ok(()),
 
             (required, provided) => {
                 if execution_contract_is_compatible(required, provided) {
@@ -1278,9 +1329,8 @@ fn execution_contract_is_compatible(
             ExecutionContract::Approximate {
                 tolerance: provided,
             },
-        ) => provided <= required,
-
-        (
+        )
+        | (
             ExecutionContract::Bounded {
                 error_bound: required,
             },
@@ -1320,6 +1370,10 @@ impl QecFaultBridge {
     /// produces non-monotonic event identities is rejected rather than
     /// silently reordered, because silently reordering a stochastic source can
     /// change its semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A source emitted events in non-deterministic order; event arithmetic overflowed; or when `checkpoint`, `next_fault`, `validate_event_contract` or `check_events` fails.
     pub fn stream<S, T>(
         source: &mut S,
         sink: &mut T,
@@ -1335,9 +1389,8 @@ impl QecFaultBridge {
         loop {
             context.checkpoint()?;
 
-            let event = match source.next_fault()? {
-                Some(event) => event,
-                None => break,
+            let Some(event) = source.next_fault()? else {
+                break;
             };
 
             context.validate_event_contract(&event)?;
@@ -1371,6 +1424,10 @@ impl QecFaultBridge {
     /// This is intentionally an explicit materialization operation.
     ///
     /// Callers handling large or unbounded systems should prefer `stream`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A collection size could not be represented by the platform collection type; A source emitted events in non-deterministic order; or when `checkpoint`, `check_events`, `next_fault` or `validate_event_contract` fails.
     pub fn collect_bounded<S>(
         source: &mut S,
         context: &QecIntegrationContext<'_>,
@@ -1392,9 +1449,8 @@ impl QecFaultBridge {
         while events.len() < capacity {
             context.checkpoint()?;
 
-            let event = match source.next_fault()? {
-                Some(event) => event,
-                None => break,
+            let Some(event) = source.next_fault()? else {
+                break;
             };
 
             context.validate_event_contract(&event)?;
@@ -1420,6 +1476,10 @@ impl QecFaultBridge {
 // =============================================================================
 
 /// Validates that all physical resources represented by an event are unique.
+///
+/// # Errors
+///
+/// Returns a [`QecIntegrationError`] when `collect_resource_ids` fails.
 pub fn validate_event_resource_uniqueness(event: &QecFaultEvent) -> QecIntegrationResult<()> {
     let mut physical = BTreeSet::new();
     let mut logical = BTreeSet::new();

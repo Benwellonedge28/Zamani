@@ -175,6 +175,10 @@ pub struct SnapshotId(String);
 
 impl SnapshotId {
     /// Creates a validated snapshot identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: an opaque identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, SnapshotError> {
         let value = value.into();
 
@@ -251,8 +255,9 @@ impl SnapshotKind {
             Self::MeasurementBoundary => CheckpointStateKind::MeasurementBoundary,
             Self::LogicalQec => CheckpointStateKind::LogicalQec,
             Self::ReconstructibleRuntime => CheckpointStateKind::ReconstructibleRuntime,
-            Self::ProviderSupportedQuantum => CheckpointStateKind::SupportedQuantumSnapshot,
-            Self::OpaqueProviderState => CheckpointStateKind::SupportedQuantumSnapshot,
+            Self::ProviderSupportedQuantum | Self::OpaqueProviderState => {
+                CheckpointStateKind::SupportedQuantumSnapshot
+            }
         }
     }
 
@@ -370,6 +375,10 @@ impl SnapshotScope {
     }
 
     /// Creates a logical-qubit scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_unique_logical_qubits` fails.
     pub fn logical_qubits(
         qubits: impl IntoIterator<Item = QubitId>,
     ) -> Result<Self, SnapshotError> {
@@ -381,6 +390,10 @@ impl SnapshotScope {
     }
 
     /// Creates a physical-qubit scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_unique_physical_qubits` fails.
     pub fn physical_qubits(
         qubits: impl IntoIterator<Item = PhysicalQubitId>,
     ) -> Result<Self, SnapshotError> {
@@ -462,6 +475,10 @@ pub enum SnapshotPayloadLocation {
 
 impl SnapshotPayloadLocation {
     /// Creates an external payload reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn external(object_reference: impl Into<String>) -> Result<Self, SnapshotError> {
         let object_reference = object_reference.into();
 
@@ -471,6 +488,10 @@ impl SnapshotPayloadLocation {
     }
 
     /// Creates a runtime payload reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn runtime(object_reference: impl Into<String>) -> Result<Self, SnapshotError> {
         let object_reference = object_reference.into();
 
@@ -534,6 +555,10 @@ pub struct SnapshotPayload {
 
 impl SnapshotPayload {
     /// Creates a new payload descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn new(
         artifact_id: impl Into<String>,
         content_type: impl Into<String>,
@@ -588,6 +613,10 @@ impl SnapshotPayload {
     /// Adds provider/runtime metadata.
     ///
     /// A `BTreeMap` is deliberately used to preserve deterministic ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -603,6 +632,10 @@ impl SnapshotPayload {
     }
 
     /// Validates the payload descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` or `validate` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.artifact_id, "artifact_id")?;
         validate_non_empty(&self.content_type, "content_type")?;
@@ -652,6 +685,10 @@ pub struct IntegrityDescriptor {
 
 impl IntegrityDescriptor {
     /// Creates an integrity descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn new(
         algorithm: impl Into<String>,
         digest: impl Into<String>,
@@ -670,6 +707,10 @@ impl IntegrityDescriptor {
     }
 
     /// Associates a signer/key identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_signer(mut self, signer: impl Into<String>) -> Result<Self, SnapshotError> {
         let signer = signer.into();
 
@@ -681,6 +722,10 @@ impl IntegrityDescriptor {
     }
 
     /// Validates the descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.algorithm, "integrity_algorithm")?;
 
@@ -715,6 +760,10 @@ pub struct CompressionDescriptor {
 
 impl CompressionDescriptor {
     /// Creates compression metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn new(algorithm: impl Into<String>, lossless: bool) -> Result<Self, SnapshotError> {
         let algorithm = algorithm.into();
 
@@ -728,6 +777,10 @@ impl CompressionDescriptor {
     }
 
     /// Sets an algorithm version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_version(mut self, version: impl Into<String>) -> Result<Self, SnapshotError> {
         let version = version.into();
 
@@ -739,6 +792,10 @@ impl CompressionDescriptor {
     }
 
     /// Validates compression metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.algorithm, "compression_algorithm")?;
 
@@ -771,6 +828,10 @@ pub struct EncryptionDescriptor {
 
 impl EncryptionDescriptor {
     /// Creates encryption metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn new(
         algorithm: impl Into<String>,
         key_reference: impl Into<String>,
@@ -790,6 +851,10 @@ impl EncryptionDescriptor {
     }
 
     /// Sets an encryption version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_version(mut self, version: impl Into<String>) -> Result<Self, SnapshotError> {
         let version = version.into();
 
@@ -801,6 +866,10 @@ impl EncryptionDescriptor {
     }
 
     /// Validates encryption metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.algorithm, "encryption_algorithm")?;
 
@@ -841,6 +910,10 @@ pub struct SnapshotRuntimeMetadata {
 
 impl SnapshotRuntimeMetadata {
     /// Creates runtime/provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn new(
         implementation: impl Into<String>,
         version: impl Into<String>,
@@ -866,6 +939,10 @@ impl SnapshotRuntimeMetadata {
     }
 
     /// Sets a state-format version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_state_version(
         mut self,
         state_version: impl Into<String>,
@@ -880,6 +957,10 @@ impl SnapshotRuntimeMetadata {
     }
 
     /// Inserts deterministic implementation metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -895,6 +976,10 @@ impl SnapshotRuntimeMetadata {
     }
 
     /// Validates runtime/provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.implementation, "runtime_implementation")?;
 
@@ -953,6 +1038,10 @@ pub enum SnapshotPosition {
 
 impl SnapshotPosition {
     /// Validates the position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         match self {
             Self::ProgramBoundary { boundary_id }
@@ -1025,20 +1114,24 @@ impl SnapshotProvenance {
     }
 
     /// Validates provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_optional_string` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
-        validate_optional_string(&self.program_reference, "program_reference")?;
+        validate_optional_string(self.program_reference.as_ref(), "program_reference")?;
 
-        validate_optional_string(&self.ir_reference, "ir_reference")?;
+        validate_optional_string(self.ir_reference.as_ref(), "ir_reference")?;
 
-        validate_optional_string(&self.compilation_reference, "compilation_reference")?;
+        validate_optional_string(self.compilation_reference.as_ref(), "compilation_reference")?;
 
-        validate_optional_string(&self.target_reference, "target_reference")?;
+        validate_optional_string(self.target_reference.as_ref(), "target_reference")?;
 
-        validate_optional_string(&self.mapping_reference, "mapping_reference")?;
+        validate_optional_string(self.mapping_reference.as_ref(), "mapping_reference")?;
 
-        validate_optional_string(&self.schedule_reference, "schedule_reference")?;
+        validate_optional_string(self.schedule_reference.as_ref(), "schedule_reference")?;
 
-        validate_optional_string(&self.qec_reference, "qec_reference")?;
+        validate_optional_string(self.qec_reference.as_ref(), "qec_reference")?;
 
         Ok(())
     }
@@ -1104,6 +1197,14 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// Creates a new snapshot.
+    ///
+    /// Provider-backed kinds and provider snapshot boundaries need runtime
+    /// metadata from the start; create those with
+    /// [`Snapshot::new_with_runtime`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when the arguments are invalid.
     pub fn new(
         id: SnapshotId,
         kind: SnapshotKind,
@@ -1111,6 +1212,48 @@ impl Snapshot {
         restoration: RestorationSemantics,
         scope: SnapshotScope,
         position: SnapshotPosition,
+    ) -> Result<Self, SnapshotError> {
+        Self::build(id, kind, boundary, restoration, scope, position, None)
+    }
+
+    /// Creates a new snapshot that carries runtime/provider metadata.
+    ///
+    /// This is the constructor for snapshots whose kind or boundary requires
+    /// that metadata, such as provider-supported quantum state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
+    pub fn new_with_runtime(
+        id: SnapshotId,
+        kind: SnapshotKind,
+        boundary: CheckpointBoundary,
+        restoration: RestorationSemantics,
+        scope: SnapshotScope,
+        position: SnapshotPosition,
+        runtime: SnapshotRuntimeMetadata,
+    ) -> Result<Self, SnapshotError> {
+        runtime.validate()?;
+
+        Self::build(
+            id,
+            kind,
+            boundary,
+            restoration,
+            scope,
+            position,
+            Some(runtime),
+        )
+    }
+
+    fn build(
+        id: SnapshotId,
+        kind: SnapshotKind,
+        boundary: CheckpointBoundary,
+        restoration: RestorationSemantics,
+        scope: SnapshotScope,
+        position: SnapshotPosition,
+        runtime: Option<SnapshotRuntimeMetadata>,
     ) -> Result<Self, SnapshotError> {
         position.validate()?;
 
@@ -1124,7 +1267,7 @@ impl Snapshot {
             scope,
             position,
             payloads: Arc::from(Vec::<SnapshotPayload>::new()),
-            runtime: None,
+            runtime,
             provenance: SnapshotProvenance::empty(),
             metadata: BTreeMap::new(),
         };
@@ -1138,6 +1281,10 @@ impl Snapshot {
     ///
     /// Returning a new snapshot keeps the semantic snapshot immutable after
     /// publication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
     pub fn with_payload(mut self, payload: SnapshotPayload) -> Result<Self, SnapshotError> {
         payload.validate()?;
 
@@ -1153,6 +1300,10 @@ impl Snapshot {
     }
 
     /// Adds runtime/provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
     pub fn with_runtime(mut self, runtime: SnapshotRuntimeMetadata) -> Result<Self, SnapshotError> {
         runtime.validate()?;
 
@@ -1164,6 +1315,10 @@ impl Snapshot {
     }
 
     /// Adds provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
     pub fn with_provenance(
         mut self,
         provenance: SnapshotProvenance,
@@ -1178,6 +1333,10 @@ impl Snapshot {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` or `validate` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1221,6 +1380,10 @@ impl Snapshot {
     }
 
     /// Validates the complete snapshot contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: snapshot schema is unsupported; schema version is zero/invalid; or when `validate_non_empty`, `validate`, `validate_payload_uniqueness` or `validate_semantics` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(self.id.as_str(), "snapshot_id")?;
 
@@ -1384,6 +1547,10 @@ pub struct SnapshotRequest {
 
 impl SnapshotRequest {
     /// Creates a request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
     pub fn new(
         kind: SnapshotKind,
         boundary: CheckpointBoundary,
@@ -1431,6 +1598,10 @@ impl SnapshotRequest {
     }
 
     /// Adds a capture requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_requirement(
         mut self,
         key: impl Into<String>,
@@ -1446,6 +1617,10 @@ impl SnapshotRequest {
     }
 
     /// Validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: provider state was requested without permission; opaque provider state was requested without permission; logical/QEC state was not scoped to logical qubits; or when `validate` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         self.position.validate()?;
 
@@ -1488,6 +1663,10 @@ pub struct SnapshotCapture {
 
 impl SnapshotCapture {
     /// Creates a successful capture result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate` fails.
     pub fn new(snapshot: Snapshot, atomic: bool) -> Result<Self, SnapshotError> {
         snapshot.validate()?;
 
@@ -1500,6 +1679,10 @@ impl SnapshotCapture {
     }
 
     /// Adds an implementation-defined capture reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_reference(mut self, reference: impl Into<String>) -> Result<Self, SnapshotError> {
         let reference = reference.into();
 
@@ -1532,6 +1715,10 @@ pub trait SnapshotSource {
     type Error;
 
     /// Captures a snapshot according to the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn capture(&self, request: &SnapshotRequest) -> Result<SnapshotCapture, Self::Error>;
 }
 
@@ -1549,11 +1736,19 @@ pub trait SnapshotRestorer {
     type Error;
 
     /// Returns whether this implementation supports the supplied snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn supports(&self, snapshot: &Snapshot) -> Result<bool, Self::Error>;
 
     /// Restores the snapshot.
     ///
     /// The returned value is deliberately implementation-defined.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn restore(&self, snapshot: &Snapshot) -> Result<(), Self::Error>;
 }
 
@@ -1615,6 +1810,10 @@ impl SnapshotCompatibilityRequirements {
     }
 
     /// Adds a capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] when `validate_non_empty` fails.
     pub fn with_capability(
         mut self,
         key: impl Into<String>,
@@ -1630,6 +1829,10 @@ impl SnapshotCompatibilityRequirements {
     }
 
     /// Validates the requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SnapshotError`] in these cases: schema version is zero/invalid; or when `validate_non_empty` or `validate_optional_string` fails.
     pub fn validate(&self) -> Result<(), SnapshotError> {
         validate_non_empty(&self.schema_id, "schema_id")?;
 
@@ -1637,14 +1840,14 @@ impl SnapshotCompatibilityRequirements {
             return Err(SnapshotError::InvalidSchemaVersion);
         }
 
-        validate_optional_string(&self.implementation, "implementation")?;
+        validate_optional_string(self.implementation.as_ref(), "implementation")?;
 
         validate_optional_string(
-            &self.minimum_implementation_version,
+            self.minimum_implementation_version.as_ref(),
             "minimum_implementation_version",
         )?;
 
-        validate_optional_string(&self.format, "format")?;
+        validate_optional_string(self.format.as_ref(), "format")?;
 
         Ok(())
     }
@@ -1769,7 +1972,7 @@ fn validate_non_empty(value: &str, field: &'static str) -> Result<(), SnapshotEr
 }
 
 fn validate_optional_string(
-    value: &Option<String>,
+    value: Option<&String>,
     field: &'static str,
 ) -> Result<(), SnapshotError> {
     if let Some(value) = value {
@@ -1945,18 +2148,32 @@ mod tests {
 
     #[test]
     fn provider_snapshot_requires_explicit_runtime() {
-        let snapshot = Snapshot::new(
+        let position = SnapshotPosition::ProgramBoundary {
+            boundary_id: "boundary".to_owned(),
+        };
+
+        // Without runtime metadata a provider snapshot is refused.
+        assert!(matches!(
+            Snapshot::new(
+                SnapshotId::new("snapshot-provider-bare").unwrap(),
+                SnapshotKind::ProviderSupportedQuantum,
+                CheckpointBoundary::ProviderSupportedSnapshot,
+                RestorationSemantics::ProviderNativeRestore,
+                SnapshotScope::execution(),
+                position.clone(),
+            ),
+            Err(SnapshotError::RuntimeMetadataRequired)
+        ));
+
+        let snapshot = Snapshot::new_with_runtime(
             SnapshotId::new("snapshot-provider-valid").unwrap(),
             SnapshotKind::ProviderSupportedQuantum,
             CheckpointBoundary::ProviderSupportedSnapshot,
             RestorationSemantics::ProviderNativeRestore,
             SnapshotScope::execution(),
-            SnapshotPosition::ProgramBoundary {
-                boundary_id: "boundary".to_owned(),
-            },
-        )
-        .unwrap()
-        .with_runtime(SnapshotRuntimeMetadata::new("runtime", "1", "snapshot-v1").unwrap());
+            position,
+            SnapshotRuntimeMetadata::new("runtime", "1", "snapshot-v1").unwrap(),
+        );
 
         assert!(snapshot.is_ok());
         assert!(snapshot.as_ref().unwrap().requires_provider_support());

@@ -290,6 +290,10 @@ impl InverseKind {
 ///
 /// Callers must not treat these properties as mutually exclusive categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OperationProperties {
     unitary: bool,
     identity: bool,
@@ -314,6 +318,10 @@ pub struct OperationProperties {
 impl OperationProperties {
     /// Creates a complete property set.
     #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     const fn new(
         unitary: bool,
         identity: bool,
@@ -552,7 +560,6 @@ impl OperationDescriptor {
     /// Creates the descriptor for a canonical gate.
     #[must_use]
     pub fn from_gate(gate: &Gate) -> Self {
-        let kind = gate.kind();
         let properties = classify_properties(gate);
         let parameter_class = classify_parameters(gate);
         let family = classify_family(gate);
@@ -1001,7 +1008,7 @@ fn classify_properties(gate: &Gate) -> OperationProperties {
     )
 }
 
-fn classify_inverse(gate: &Gate) -> InverseKind {
+const fn classify_inverse(gate: &Gate) -> InverseKind {
     let kind = gate.kind();
 
     if !kind.is_unitary() {
@@ -1032,10 +1039,12 @@ fn classify_inverse(gate: &Gate) -> InverseKind {
         | GateKind::CRZ => InverseKind::NegateParameters,
 
         // The inverse of U2/U3 is representable as another U gate but
-        // requires parameter algebra rather than simple metadata.
-        GateKind::U2 | GateKind::U3 => InverseKind::General,
-
-        GateKind::I
+        // requires parameter algebra rather than simple metadata. The other
+        // kinds listed here are handled by the self-inverse and non-unitary
+        // checks above, or (like iSWAP) need a general inverse.
+        GateKind::U2
+        | GateKind::U3
+        | GateKind::I
         | GateKind::X
         | GateKind::Y
         | GateKind::Z
@@ -1055,6 +1064,10 @@ fn classify_inverse(gate: &Gate) -> InverseKind {
     }
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn classify_safety(gate: &Gate) -> OptimizationSafety {
     let kind = gate.kind();
 
@@ -1085,15 +1098,15 @@ fn classify_safety(gate: &Gate) -> OptimizationSafety {
 // Gate-family predicates
 // =============================================================================
 
-fn is_identity_kind(kind: GateKind) -> bool {
+const fn is_identity_kind(kind: GateKind) -> bool {
     matches!(kind, GateKind::I)
 }
 
-fn is_pauli_kind(kind: GateKind) -> bool {
+const fn is_pauli_kind(kind: GateKind) -> bool {
     matches!(kind, GateKind::X | GateKind::Y | GateKind::Z)
 }
 
-fn is_rotation_kind(kind: GateKind) -> bool {
+const fn is_rotation_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::RX
@@ -1109,7 +1122,7 @@ fn is_rotation_kind(kind: GateKind) -> bool {
     )
 }
 
-fn is_controlled_kind(kind: GateKind) -> bool {
+const fn is_controlled_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::CX
@@ -1124,11 +1137,11 @@ fn is_controlled_kind(kind: GateKind) -> bool {
     )
 }
 
-fn is_permutation_kind(kind: GateKind) -> bool {
+const fn is_permutation_kind(kind: GateKind) -> bool {
     matches!(kind, GateKind::SWAP | GateKind::ISWAP | GateKind::CSWAP)
 }
 
-fn is_diagonal_kind(kind: GateKind) -> bool {
+const fn is_diagonal_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::I
@@ -1161,6 +1174,10 @@ fn is_diagonal_kind(kind: GateKind) -> bool {
 ///
 /// That matters because an optimizer must never turn an approximate numerical
 /// coincidence into an exact semantic rewrite.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn value_sensitive_clifford(gate: &Gate) -> bool {
     let kind = gate.kind();
 
@@ -1191,9 +1208,7 @@ fn value_sensitive_clifford(gate: &Gate) -> bool {
 
         // U2/U3 have multiple parameters and require a complete matrix-level
         // or symbolic-normal-form analysis. This module intentionally does not
-        // attempt that analysis.
-        GateKind::U2 | GateKind::U3 => false,
-
+        // attempt that analysis, so they fall through with every other gate.
         _ => false,
     }
 }
@@ -1209,6 +1224,10 @@ fn value_sensitive_clifford(gate: &Gate) -> bool {
 ///
 /// `rem_euclid` is stable on Rust versions predating the required Rust 1.97.1
 /// target. 4
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_clifford_angle(angle: f64) -> bool {
     if !angle.is_finite() {
         return false;
@@ -1577,7 +1596,8 @@ mod tests {
 
     #[test]
     fn measurement_is_a_non_unitary_boundary() {
-        let gate = gate(GateKind::Measure, 1, Vec::new());
+        let gate = Gate::measure_to(crate::quantum::ir::QubitId::new(0), 0)
+            .expect("measurement gate must be valid");
 
         let descriptor = describe(&gate);
 
@@ -1663,7 +1683,7 @@ mod tests {
 
     #[test]
     fn arbitrary_angle_is_not_assumed_clifford() {
-        assert!(!is_clifford_angle(0.123456789));
+        assert!(!is_clifford_angle(0.123_456_789));
     }
 
     #[test]

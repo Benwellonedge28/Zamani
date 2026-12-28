@@ -376,6 +376,10 @@ impl<'a> OptimizationReport<'a> {
     ///
     /// For very large optimization results, prefer [`Self::write_json`] so
     /// the caller can control the output sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
     pub fn to_json_string(&self) -> Result<String, ReportSerializationError> {
         serde_json::to_string(self).map_err(ReportSerializationError::Json)
     }
@@ -384,6 +388,10 @@ impl<'a> OptimizationReport<'a> {
     ///
     /// For very large reports, prefer [`Self::write_json_pretty`] so the caller
     /// can stream directly to an output sink.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
     pub fn to_json_pretty_string(&self) -> Result<String, ReportSerializationError> {
         serde_json::to_string_pretty(self).map_err(ReportSerializationError::Json)
     }
@@ -391,6 +399,10 @@ impl<'a> OptimizationReport<'a> {
     /// Streams compact JSON into the supplied writer.
     ///
     /// No complete intermediate JSON `Value` is constructed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
     pub fn write_json<W: Write>(&self, writer: W) -> Result<(), ReportSerializationError> {
         serde_json::to_writer(writer, self).map_err(ReportSerializationError::Json)
     }
@@ -398,6 +410,10 @@ impl<'a> OptimizationReport<'a> {
     /// Streams human-readable JSON into the supplied writer.
     ///
     /// No complete intermediate JSON `Value` is constructed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
     pub fn write_json_pretty<W: Write>(&self, writer: W) -> Result<(), ReportSerializationError> {
         serde_json::to_writer_pretty(writer, self).map_err(ReportSerializationError::Json)
     }
@@ -835,11 +851,19 @@ impl Serialize for ProvenanceView<'_> {
 ///
 /// For large results, prefer [`write_json`] to avoid requiring the complete
 /// JSON document to remain in memory.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when serialization fails.
 pub fn serialize_json(result: &OptimizationResult) -> Result<String, ReportSerializationError> {
     OptimizationReport::new(result).to_json_string()
 }
 
 /// Serializes an optimization result as pretty JSON.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when serialization fails.
 pub fn serialize_json_pretty(
     result: &OptimizationResult,
 ) -> Result<String, ReportSerializationError> {
@@ -850,6 +874,10 @@ pub fn serialize_json_pretty(
 /// writer.
 ///
 /// This is the preferred API for large reports.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when writing fails.
 pub fn write_json<W: Write>(
     result: &OptimizationResult,
     writer: W,
@@ -861,6 +889,10 @@ pub fn write_json<W: Write>(
 /// writer.
 ///
 /// This is useful for human inspection while remaining streaming-oriented.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when writing fails.
 pub fn write_json_pretty<W: Write>(
     result: &OptimizationResult,
     writer: W,
@@ -878,7 +910,12 @@ mod tests {
     use std::time::Duration;
 
     fn minimal_result() -> OptimizationResult {
-        let circuit = crate::quantum::ir::QuantumCircuit::new();
+        let circuit = crate::quantum::ir::QuantumCircuit::new(
+            crate::quantum::ir::identity::CircuitId::new(1),
+            1,
+            0,
+        )
+        .expect("an empty one-qubit circuit is valid");
         OptimizationResult::new(circuit)
     }
 
@@ -989,7 +1026,7 @@ mod tests {
 
         assert_eq!(
             value["total_nanoseconds"],
-            serde_json::Value::from(12_000_000_345_u128)
+            serde_json::Value::from(12_000_000_345_u64)
         );
     }
 

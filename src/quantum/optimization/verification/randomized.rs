@@ -279,7 +279,7 @@ impl fmt::Display for RandomizedVerificationVerdict {
 // =============================================================================
 
 /// Strategy for generating randomized verification probes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ProbeStrategy {
     /// Generate uniformly distributed computational-basis assignments.
     ComputationalBasis,
@@ -292,18 +292,13 @@ pub enum ProbeStrategy {
 
     /// Use a deterministic mixture of all-zero, all-one, alternating, and
     /// pseudo-random basis assignments.
+    #[default]
     StructuredBasis,
 
     /// Let the oracle interpret the seed as a general randomized probe request.
     ///
     /// This is the most extensible strategy for future simulators.
     OracleDefined,
-}
-
-impl Default for ProbeStrategy {
-    fn default() -> Self {
-        Self::StructuredBasis
-    }
 }
 
 impl ProbeStrategy {
@@ -351,6 +346,10 @@ pub struct VerificationProbe {
 
 impl VerificationProbe {
     /// Creates a probe from explicit logical-qubit assignments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProbeError`] when `validate_assignments` fails.
     pub fn new(
         trial: u64,
         seed: u64,
@@ -394,13 +393,13 @@ impl VerificationProbe {
 
     /// Returns the number of logical qubits represented by this probe.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.assignments.len()
     }
 
     /// Returns whether the probe contains no logical qubits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assignments.is_empty()
     }
 }
@@ -563,6 +562,10 @@ impl OracleComparison {
 /// ownership and should not perform hidden QPU/network I/O.
 pub trait RandomizedVerificationOracle: Send + Sync {
     /// Compares two circuits under one verification probe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn compare(
         &self,
         original: &QuantumCircuit,
@@ -618,6 +621,10 @@ impl RandomizedVerificationConfig {
     }
 
     /// Creates a validated production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationConfigError`] when the arguments are invalid.
     pub fn new() -> Result<Self, RandomizedVerificationConfigError> {
         Self::default().validate()
     }
@@ -703,6 +710,10 @@ impl RandomizedVerificationConfig {
     }
 
     /// Validates this configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationConfigError`] in these cases: at least one verification trial is required; numerical tolerance was invalid.
     pub fn validate(self) -> Result<Self, RandomizedVerificationConfigError> {
         if self.trials == 0 {
             return Err(RandomizedVerificationConfigError::ZeroTrials);
@@ -858,6 +869,10 @@ impl RandomizedVerificationReport {
     ///
     /// Returns `None` when no probes were executed.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn match_ratio(&self) -> Option<f64> {
         if self.statistics.probes_executed == 0 {
             return None;
@@ -870,6 +885,10 @@ impl RandomizedVerificationReport {
     ///
     /// Returns `None` when no probes were executed.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn mismatch_ratio(&self) -> Option<f64> {
         if self.statistics.probes_executed == 0 {
             return None;
@@ -888,7 +907,7 @@ impl RandomizedVerificationReport {
 /// A semantic mismatch is NOT represented by this error type. A mismatch is a
 /// successful verification observation and is represented by
 /// `RandomizedVerificationVerdict::CounterexampleFound`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RandomizedVerificationError {
     /// The input circuit failed canonical IR validation.
     InvalidOriginalCircuit(String),
@@ -977,6 +996,10 @@ impl RandomizedVerifier {
     }
 
     /// Verifies two circuits using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] when verification fails.
     pub fn verify(
         &self,
         original: &QuantumCircuit,
@@ -996,6 +1019,10 @@ impl RandomizedVerifier {
     /// The function validates both circuits before any randomized execution.
     ///
     /// It also validates the logical namespace before generating probes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] in these cases: the configured verification policy was invalid; probe generation failed; the oracle failed to execute a requested comparison; or when `validate`, `validate_circuits`, `generate_probe` or `checked_increment` fails.
     pub fn verify_with_config(
         &self,
         original: &QuantumCircuit,
@@ -1115,6 +1142,10 @@ impl RandomizedVerifier {
     /// provide:
     ///
     /// every requested probe completed and no counterexample was found.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] when `verify_with_config` fails.
     pub fn verify_no_counterexample(
         &self,
         original: &QuantumCircuit,
@@ -1136,8 +1167,12 @@ impl RandomizedVerifier {
     }
 
     /// Validates the circuit-level invariants needed by randomized verification.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_circuits(
-        &self,
+        self,
         original: &QuantumCircuit,
         optimized: &QuantumCircuit,
     ) -> Result<(), RandomizedVerificationError> {
@@ -1170,6 +1205,10 @@ impl RandomizedVerifier {
 // =============================================================================
 
 /// Verifies two circuits using production randomized-verification defaults.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify(
     original: &QuantumCircuit,
     optimized: &QuantumCircuit,
@@ -1179,6 +1218,10 @@ pub fn verify(
 }
 
 /// Verifies two circuits using explicit randomized-verification settings.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify_with_config(
     original: &QuantumCircuit,
     optimized: &QuantumCircuit,
@@ -1208,15 +1251,17 @@ fn generate_probe(
     };
 
     let assignments = match config.strategy {
-        ProbeStrategy::ComputationalBasis => generate_random_basis(qubit_count, maximum, seed),
+        // An oracle-defined strategy has no probe generator of its own, so it
+        // samples computational basis states like the default strategy.
+        ProbeStrategy::ComputationalBasis | ProbeStrategy::OracleDefined => {
+            generate_random_basis(qubit_count, maximum, seed)
+        }
 
         ProbeStrategy::SeededBasis => generate_seeded_basis(qubit_count, maximum, seed),
 
         ProbeStrategy::StructuredBasis => {
             generate_structured_basis(qubit_count, maximum, trial, seed)
         }
-
-        ProbeStrategy::OracleDefined => generate_random_basis(qubit_count, maximum, seed),
     };
 
     VerificationProbe::new(trial, seed, assignments).map_err(|error| error.to_string())
@@ -1332,17 +1377,21 @@ fn validate_assignments(assignments: &[(QubitId, bool)]) -> Result<(), ProbeErro
 
 /// Derives one probe seed from the verification root seed and trial number.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn derive_probe_seed(root_seed: u64, trial: u64) -> u64 {
     splitmix64(root_seed ^ splitmix64(trial.wrapping_add(1)))
 }
 
-/// Stable SplitMix64 mixing function.
+/// Stable `SplitMix64` mixing function.
 ///
 /// This is deterministic testing randomness only.
 ///
 /// It is NOT cryptographically secure.
 #[must_use]
-pub fn splitmix64(mut value: u64) -> u64 {
+pub const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;

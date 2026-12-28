@@ -962,6 +962,7 @@ pub mod region;
 /// is a reserved keyword. `loop_` is provided as a stable, readable alias.
 ///
 /// Both names refer to the same module; no implementation is duplicated.
+#[cfg(feature = "full")]
 pub use r#loop as loop_;
 
 // =============================================================================
@@ -998,6 +999,7 @@ pub use r#loop as loop_;
 pub mod prelude {
     pub use super::block;
     pub use super::conditional;
+    #[cfg(feature = "full")]
     pub use super::control_flow;
     pub use super::loop_;
     pub use super::region;

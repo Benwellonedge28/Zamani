@@ -337,7 +337,6 @@
 pub mod config;
 
 /// Serialization of `OptimizationResult` as an optimization report.
-#[cfg(feature = "full")]
 pub mod report;
 
 /// Serialization of `OptimizationProvenanceSnapshot`.

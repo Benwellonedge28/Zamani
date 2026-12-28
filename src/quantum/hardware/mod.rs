@@ -665,7 +665,6 @@ pub mod invariants {
 /// implementation type into one namespace. This protects callers from future
 /// file-layout changes.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::adapters;
     #[cfg(feature = "full")]
     pub use super::analog;

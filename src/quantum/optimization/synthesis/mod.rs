@@ -543,10 +543,10 @@
 //! - arbitrary-gate-set synthesis.
 //!
 //! The implementation remains Zamani-owned and uses Zamani's canonical IR.
-//!
-//! -----------------------------------------------------------------------------
-//! Module declarations
-//! -----------------------------------------------------------------------------
+
+// -----------------------------------------------------------------------------
+// Module declarations
+// -----------------------------------------------------------------------------
 //
 // These declarations are deliberately kept together and explicit. They are
 // the only namespace-composition responsibility of this file.
@@ -555,11 +555,11 @@
 // limits, validation and tests.
 //
 // Adding a future synthesis domain is therefore additive:
-////
-//!     pub mod new_domain;
+//
+//     pub mod new_domain;
 //
 // No existing child module needs to be edited merely because another synthesis
-//! domain is introduced.
+// domain is introduced.
 
 #![deny(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -577,7 +577,6 @@ pub const SYNTHESIS_API_VERSION: u32 = 1;
 /// This module operates on fixed-size 2×2 complex matrices and can decompose
 /// arbitrary validated single-qubit unitaries into canonical Zamani gate
 /// operations.
-#[cfg(feature = "full")]
 pub mod single_qubit;
 
 /// Two-qubit unitary synthesis and decomposition.
@@ -612,6 +611,7 @@ pub mod unitary;
 ///
 /// Potentially exponential algorithms in this module must expose explicit
 /// resource controls and failure modes.
+#[cfg(feature = "full")]
 pub mod isometry;
 
 /// Backend-independent decomposition infrastructure for Zamani's canonical Quantum IR.
@@ -690,6 +690,10 @@ impl SynthesisDomain {
 /// capabilities. Concrete target capabilities belong to
 /// `optimization::targets`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SynthesisCapabilities {
     /// Whether single-qubit synthesis is available.
     pub single_qubit: bool,
@@ -824,11 +828,16 @@ pub mod prelude {
         SYNTHESIS_API_VERSION,
     };
 
+    #[cfg(feature = "full")]
     pub use super::clifford;
+    #[cfg(feature = "full")]
     pub use super::isometry;
+    #[cfg(feature = "full")]
     pub use super::phase;
     pub use super::single_qubit;
+    #[cfg(feature = "full")]
     pub use super::two_qubit;
+    #[cfg(feature = "full")]
     pub use super::unitary;
 }
 
@@ -841,6 +850,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn api_version_is_stable_and_nonzero() {
         assert!(SYNTHESIS_API_VERSION > 0);
         assert_eq!(info().api_version, SYNTHESIS_API_VERSION);

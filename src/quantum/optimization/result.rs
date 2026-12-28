@@ -187,7 +187,7 @@ impl OptimizationResult {
 
     /// Returns the final optimized circuit by shared reference.
     #[must_use]
-    pub fn circuit(&self) -> &QuantumCircuit {
+    pub const fn circuit(&self) -> &QuantumCircuit {
         &self.circuit
     }
 
@@ -264,27 +264,27 @@ impl OptimizationResult {
     }
 
     /// Sets the final status.
-    pub fn set_status(&mut self, status: OptimizationStatus) {
+    pub const fn set_status(&mut self, status: OptimizationStatus) {
         self.status = status;
     }
 
     /// Replaces the result summary.
-    pub fn set_summary(&mut self, summary: OptimizationSummary) {
+    pub const fn set_summary(&mut self, summary: OptimizationSummary) {
         self.summary = summary;
     }
 
     /// Replaces result-facing aggregate metrics.
-    pub fn set_metrics(&mut self, metrics: OptimizationMetrics) {
+    pub const fn set_metrics(&mut self, metrics: OptimizationMetrics) {
         self.metrics = metrics;
     }
 
     /// Replaces the cost snapshot.
-    pub fn set_cost(&mut self, cost: OptimizationCostSnapshot) {
+    pub const fn set_cost(&mut self, cost: OptimizationCostSnapshot) {
         self.cost = cost;
     }
 
     /// Records verification performed by the verification subsystem.
-    pub fn set_verification(&mut self, verification: VerificationSummary) {
+    pub const fn set_verification(&mut self, verification: VerificationSummary) {
         self.verification = verification;
     }
 
@@ -306,7 +306,7 @@ impl OptimizationResult {
     /// Returns mutable access to result-facing metrics.
     ///
     /// The circuit itself remains protected behind the canonical IR API.
-    pub fn metrics_mut(&mut self) -> &mut OptimizationMetrics {
+    pub const fn metrics_mut(&mut self) -> &mut OptimizationMetrics {
         &mut self.metrics
     }
 }
@@ -323,7 +323,9 @@ impl fmt::Debug for OptimizationResult {
             .field("passes", &self.passes)
             .field("diagnostics", &self.diagnostics)
             .field("provenance", &self.provenance)
-            .finish()
+            // The circuit can be large; its own Debug output is available
+            // through `circuit()`.
+            .finish_non_exhaustive()
     }
 }
 

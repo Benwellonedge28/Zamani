@@ -413,6 +413,10 @@ pub struct SemanticOperation {
 impl SemanticOperation {
     /// Creates a semantic operation fingerprint.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         operation_id: OperationId,
         kind: impl Into<String>,
@@ -451,7 +455,7 @@ impl SemanticOperation {
 
     /// Returns the canonical operation identity.
     #[must_use]
-    pub fn operation_id(&self) -> OperationId {
+    pub const fn operation_id(&self) -> OperationId {
         self.operation_id
     }
 
@@ -481,7 +485,7 @@ impl SemanticOperation {
 
     /// Returns the dynamic control condition.
     #[must_use]
-    pub fn condition(&self) -> Option<&SemanticCondition> {
+    pub const fn condition(&self) -> Option<&SemanticCondition> {
         self.condition.as_ref()
     }
 
@@ -517,7 +521,7 @@ pub struct SemanticProgram {
 impl SemanticProgram {
     /// Creates a semantic program view.
     #[must_use]
-    pub fn new(operations: Vec<SemanticOperation>) -> Self {
+    pub const fn new(operations: Vec<SemanticOperation>) -> Self {
         Self { operations }
     }
 
@@ -535,13 +539,13 @@ impl SemanticProgram {
 
     /// Returns the operation count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether there are no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -708,7 +712,7 @@ pub struct SemanticVerificationReport {
 }
 
 impl SemanticVerificationReport {
-    fn new(compared_operations: usize) -> Self {
+    const fn new(compared_operations: usize) -> Self {
         Self {
             valid: true,
             compared_operations,
@@ -719,13 +723,13 @@ impl SemanticVerificationReport {
 
     /// Returns whether semantic equivalence was established.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.valid
     }
 
     /// Returns the number of source operations considered.
     #[must_use]
-    pub fn compared_operations(&self) -> usize {
+    pub const fn compared_operations(&self) -> usize {
         self.compared_operations
     }
 
@@ -737,7 +741,7 @@ impl SemanticVerificationReport {
 
     /// Returns whether diagnostic collection was truncated.
     #[must_use]
-    pub fn diagnostics_truncated(&self) -> bool {
+    pub const fn diagnostics_truncated(&self) -> bool {
         self.diagnostics_truncated
     }
 
@@ -783,16 +787,16 @@ impl SemanticVerifier {
     ) -> SemanticVerificationReport {
         let mut report = SemanticVerificationReport::new(expected.len());
 
-        if expected.len() != actual.len() {
-            if !self.push(
+        if expected.len() != actual.len()
+            && !self.push(
                 &mut report,
                 SemanticViolation::OperationCountMismatch {
                     expected: expected.len(),
                     actual: actual.len(),
                 },
-            ) {
-                return report;
-            }
+            )
+        {
+            return report;
         }
 
         if self.config.require_operation_identity {
@@ -912,6 +916,10 @@ impl SemanticVerifier {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn compare_operation(
         &self,
         expected: &SemanticOperation,
@@ -1016,17 +1024,17 @@ impl SemanticVerifier {
             expected_dependencies.sort();
             actual_dependencies.sort();
 
-            if expected_dependencies != actual_dependencies
-                && !self.push(
+            if expected_dependencies != actual_dependencies {
+                // This is the last check, so whether the report is full no
+                // longer changes what happens next.
+                self.push(
                     report,
                     SemanticViolation::DependencyMismatch {
                         operation_id: expected.operation_id,
                         expected: expected.dependencies.clone(),
                         actual: actual.dependencies.clone(),
                     },
-                )
-            {
-                return;
+                );
             }
         }
     }
@@ -1081,7 +1089,7 @@ impl SemanticVerifier {
         }
     }
 
-    fn should_stop(&self, report: &SemanticVerificationReport) -> bool {
+    const fn should_stop(&self, report: &SemanticVerificationReport) -> bool {
         self.config.fail_fast || report.diagnostics_truncated
     }
 }
@@ -1123,7 +1131,7 @@ pub fn verify_semantics_with_config(
 mod tests {
     use super::*;
 
-    fn operation(id: usize, kind: &str, qubits: &[usize]) -> SemanticOperation {
+    fn operation(id: u64, kind: &str, qubits: &[usize]) -> SemanticOperation {
         SemanticOperation::new(
             OperationId::new(id),
             kind,

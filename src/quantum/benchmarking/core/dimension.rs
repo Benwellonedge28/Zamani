@@ -41,9 +41,6 @@ use std::collections::BTreeSet;
 use std::convert::TryFrom;
 use std::str::FromStr;
 
-#[cfg(feature = "full")]
-use serde::{Deserialize, Serialize};
-
 /// Maximum UTF-8 byte length of a custom dimension identifier.
 ///
 /// A bounded identifier prevents malformed benchmark metadata from creating

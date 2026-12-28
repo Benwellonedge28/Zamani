@@ -882,7 +882,6 @@ pub mod scheduling;
 ///
 /// QEC remains responsible for encoding, decoding, syndrome processing, and
 /// correction; ZQN remains responsible for universal noise/fault semantics.
-#[cfg(feature = "full")]
 pub mod qec;
 
 /// Integration with the hardware abstraction layer.

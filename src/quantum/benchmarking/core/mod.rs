@@ -577,7 +577,6 @@ pub use metric as metric_api;
 pub use observation as observation_api;
 #[cfg(feature = "full")]
 pub use provenance as provenance_api;
-#[cfg(feature = "full")]
 pub use reproducibility as reproducibility_api;
 #[cfg(feature = "full")]
 pub use result as result_api;

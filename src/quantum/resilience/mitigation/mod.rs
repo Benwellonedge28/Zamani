@@ -614,7 +614,6 @@ pub mod probabilistic;
 /// Randomized compiling and twirling mechanisms.
 ///
 /// Randomness and provenance must remain explicit.
-#[cfg(feature = "full")]
 pub mod twirling;
 
 /// Dynamical-decoupling mechanisms.

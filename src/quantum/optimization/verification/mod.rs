@@ -649,7 +649,6 @@ pub mod exhaustive;
 ///
 /// This verifier can discover counterexamples and provide probabilistic
 /// evidence but MUST NOT be interpreted as an unconditional exact proof.
-#[cfg(feature = "full")]
 pub mod randomized;
 
 /// Deterministic verification certificates.
@@ -735,11 +734,8 @@ impl VerificationKind {
     #[must_use]
     pub const fn can_prove_exact_equivalence(self) -> bool {
         match self {
-            Self::Structural => false,
-            Self::Semantic => true,
-            Self::Exhaustive => true,
-            Self::Randomized => false,
-            Self::Certificate => false,
+            Self::Semantic | Self::Exhaustive => true,
+            Self::Structural | Self::Randomized | Self::Certificate => false,
         }
     }
 
@@ -819,7 +815,7 @@ impl VerificationStrength {
 /// Detailed algorithm-specific settings remain in the individual verifier
 /// modules. This type exists only so compiler orchestration can express intent
 /// without depending on implementation details.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationPolicy {
     /// Do not perform verification.
     ///
@@ -832,6 +828,7 @@ pub enum VerificationPolicy {
 
     /// Request semantic verification using the semantic verifier's automatic
     /// safe method selection.
+    #[default]
     Semantic,
 
     /// Require deterministic exhaustive verification where supported.
@@ -844,12 +841,6 @@ pub enum VerificationPolicy {
     /// Require a proof or fail the compiler operation if proof cannot be
     /// established.
     StrictProof,
-}
-
-impl Default for VerificationPolicy {
-    fn default() -> Self {
-        Self::Semantic
-    }
 }
 
 impl VerificationPolicy {
@@ -907,7 +898,7 @@ impl VerificationPolicy {
 type _CanonicalQubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Compile-time marker proving that verification consumes the canonical
-/// QuantumCircuit type.
+/// `QuantumCircuit` type.
 type _CanonicalQuantumCircuit = crate::quantum::ir::QuantumCircuit;
 
 // =============================================================================

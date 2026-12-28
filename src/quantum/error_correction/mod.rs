@@ -226,12 +226,15 @@ pub mod limits;
 pub mod cancellation;
 
 /// Deterministic execution context and ordering.
+#[cfg(feature = "full")]
 pub mod deterministic;
 
 /// Allocation and memory-reservation enforcement.
+#[cfg(feature = "full")]
 pub mod memory;
 
 /// Runtime resource accounting and snapshots.
+#[cfg(feature = "full")]
 pub mod resources;
 
 /* ========================================================================= */
@@ -239,15 +242,19 @@ pub mod resources;
 /* ========================================================================= */
 
 /// Input and structural validation.
+#[cfg(feature = "full")]
 pub mod validation;
 
 /// Capability-based authorization.
+#[cfg(feature = "full")]
 pub mod capabilities;
 
 /// Complete validated QEC configuration.
+#[cfg(feature = "full")]
 pub mod configuration;
 
 /// Structured QEC execution metrics.
+#[cfg(feature = "full")]
 pub mod metrics;
 
 /// Privacy-aware observability and telemetry.
@@ -262,9 +269,11 @@ pub mod telemetry;
 pub mod sparse;
 
 /// Stabilizer and Pauli algebra.
+#[cfg(feature = "full")]
 pub mod stabilizer;
 
 /// Syndrome representation and validation.
+#[cfg(feature = "full")]
 pub mod syndrome;
 
 /// Logical-state and logical-outcome classification.
@@ -272,6 +281,7 @@ pub mod syndrome;
 pub mod logical;
 
 /// Pauli-frame state tracking.
+#[cfg(feature = "full")]
 pub mod pauli_frame;
 
 /// Formal stabilizer/logical equivalence analysis.
@@ -283,12 +293,15 @@ pub mod logical_equivalence;
 /* ========================================================================= */
 
 /// Surface-code mathematical topology.
+#[cfg(feature = "full")]
 pub mod surface_code;
 
 /// Code-distance verification.
+#[cfg(feature = "full")]
 pub mod distance;
 
 /// Sparse decoding graph construction and validation.
+#[cfg(feature = "full")]
 pub mod decoding_graph;
 
 /* ========================================================================= */
@@ -308,6 +321,7 @@ pub mod decoder_result;
 pub mod mwpm;
 
 /// Union-Find decoder.
+#[cfg(feature = "full")]
 pub mod union_find;
 
 /* ========================================================================= */
@@ -315,12 +329,15 @@ pub mod union_find;
 /* ========================================================================= */
 
 /// Execution backend abstraction.
+#[cfg(feature = "full")]
 pub mod backend;
 
 /// Configurable physical noise models.
+#[cfg(feature = "full")]
 pub mod noise;
 
 /// Statistical QEC simulation.
+#[cfg(feature = "full")]
 pub mod simulation;
 
 /// Surface-code circuit/execution integration.
@@ -332,15 +349,19 @@ pub mod surface_coder;
 /* ========================================================================= */
 
 /// Bounded incremental/streaming decoding.
+#[cfg(feature = "full")]
 pub mod streaming;
 
 /// Partitioned decoding and boundary reconciliation.
+#[cfg(feature = "full")]
 pub mod partition;
 
 /// Distributed classical decoding.
+#[cfg(feature = "full")]
 pub mod distributed;
 
 /// Execution scheduling and lifecycle management.
+#[cfg(feature = "full")]
 pub mod scheduler;
 
 /* ========================================================================= */
@@ -348,9 +369,11 @@ pub mod scheduler;
 /* ========================================================================= */
 
 /// Resource estimation before execution/allocation.
+#[cfg(feature = "full")]
 pub mod resource_estimator;
 
 /// Checkpoint creation, validation and recovery.
+#[cfg(feature = "full")]
 pub mod checkpoint;
 
 /// Validated reusable computation/cache layer.
@@ -365,9 +388,11 @@ pub mod replay;
 /* ========================================================================= */
 
 /// Explicit QPU execution boundary.
+#[cfg(feature = "full")]
 pub mod qpu_adapter;
 
 /// Conversion of QPU measurements into validated syndrome events.
+#[cfg(feature = "full")]
 pub mod syndrome_extractor;
 
 /* ========================================================================= */
@@ -378,6 +403,7 @@ pub mod syndrome_extractor;
 pub mod statistical;
 
 /// Cross-layer mathematical and execution verification.
+#[cfg(feature = "full")]
 pub mod verification;
 
 /* ========================================================================= */
@@ -426,14 +452,17 @@ pub use version::{
 // `DecodeResult` is deliberately re-exported from `decoder_result`, not
 // `decoder`, because decoder.rs owns execution while decoder_result.rs owns
 // the result contract.
+#[cfg(feature = "full")]
 pub use decoder::{DecodeContext, Decoder, DecoderRegistry};
 
+#[cfg(feature = "full")]
 pub use decoder_result::{
     Correction, DecodeMetadata, DecodeResourceUsage, DecodeResult, DecodeTermination,
     DecodeWitness, DecoderId,
 };
 
 // Mathematical public primitives.
+#[cfg(feature = "full")]
 pub use logical::LogicalOutcome;
 
 pub use stabilizer::{

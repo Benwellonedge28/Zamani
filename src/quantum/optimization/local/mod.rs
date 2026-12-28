@@ -131,7 +131,6 @@ pub mod inverse;
 pub mod peephole;
 #[cfg(feature = "full")]
 pub mod rotation;
-#[cfg(feature = "full")]
 pub mod templates;
 
 // -----------------------------------------------------------------------------

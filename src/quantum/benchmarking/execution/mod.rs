@@ -670,6 +670,7 @@ pub mod batching;
 /// Sampling-oriented execution helpers.
 ///
 /// Sampling remains distinct from protocol-specific statistical analysis.
+#[cfg(feature = "full")]
 pub mod sampler;
 
 /// Monotonic execution lifecycle timing.
