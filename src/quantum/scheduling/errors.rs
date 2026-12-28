@@ -703,6 +703,15 @@ pub enum PluginOperation {
     /// Plugin shutdown.
     Shutdown,
 
+    /// Plugin registration in a registry.
+    Register,
+
+    /// Plugin lookup in a registry.
+    Lookup,
+
+    /// Planner creation through a plugin factory.
+    Create,
+
     /// Other plugin-defined operation.
     Other,
 }
@@ -715,6 +724,9 @@ impl fmt::Display for PluginOperation {
             Self::Schedule => "schedule",
             Self::Verify => "verify",
             Self::Shutdown => "shutdown",
+            Self::Register => "register",
+            Self::Lookup => "lookup",
+            Self::Create => "create",
             Self::Other => "other",
         };
 

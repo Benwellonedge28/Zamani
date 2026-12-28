@@ -362,11 +362,16 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
 use crate::quantum::scheduling::context::SchedulingContext;
 use crate::quantum::scheduling::errors::SchedulingResult;
+use crate::quantum::scheduling::planners::placement::{self, PlacementDirection, PlacementOptions};
 use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 
 // ============================================================================
@@ -434,6 +439,10 @@ impl AlapAlgorithm {
     ///
     /// This method is therefore the stable algorithm boundary used by
     /// orchestration code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn schedule(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::schedule_with_planner(context)
     }
@@ -445,6 +454,10 @@ impl AlapAlgorithm {
     /// ```text
     /// AlapAlgorithm::new().schedule(context)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when a pass fails.
     pub fn run(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::new().schedule(context)
     }
@@ -454,11 +467,10 @@ impl AlapAlgorithm {
     /// This method deliberately remains isolated so the algorithm's public
     /// contract does not change when the concrete ALAP planner implementation
     /// changes.
-    fn schedule_with_planner(_context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
-        Err(crate::quantum::scheduling::errors::SchedulingError::Unsupported(
-            "ALAP planner implementation is not yet registered in the scheduling planner registry"
-                .to_owned(),
-        ))
+    fn schedule_with_planner(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
+        let options = PlacementOptions::new().with_direction(PlacementDirection::Backward);
+
+        placement::schedule(context, options, ALAP_ALGORITHM_ID).map(|(artifact, _)| artifact)
     }
 }
 
@@ -469,6 +481,16 @@ impl AlapAlgorithm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::placement::test_support::{diamond_context, span};
+
+    #[test]
+    fn alap_starts_slack_operations_late() {
+        let artifact = AlapAlgorithm::run(&diamond_context()).expect("ALAP schedules");
+
+        assert_eq!(span(&artifact, 3), (35, 40));
+        assert_eq!(span(&artifact, 5), (45, 50));
+        assert_eq!(span(&artifact, 4), (40, 50));
+    }
 
     #[test]
     fn algorithm_identity_is_stable() {

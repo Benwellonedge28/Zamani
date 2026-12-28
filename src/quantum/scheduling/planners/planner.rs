@@ -1061,6 +1061,15 @@ pub enum PlannerPreconditionError {
         /// Planner identifier.
         planner: PlannerId,
     },
+
+    /// The planner's factory could not produce a usable planner.
+    FactoryUnavailable {
+        /// Planner identifier.
+        planner: PlannerId,
+
+        /// Why the factory failed.
+        reason: String,
+    },
 }
 
 impl fmt::Display for PlannerPreconditionError {
@@ -1118,6 +1127,13 @@ impl fmt::Display for PlannerPreconditionError {
                     formatter,
                     "planner `{planner}` does not support QEC scheduling \
                      requirements"
+                )
+            }
+
+            Self::FactoryUnavailable { planner, reason } => {
+                write!(
+                    formatter,
+                    "planner `{planner}` could not be created: {reason}"
                 )
             }
         }

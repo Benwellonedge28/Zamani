@@ -347,6 +347,10 @@ pub const RCPSP_ALGORITHM_VERSION: u32 = 1;
 
 /// Algorithm capability description.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RcpspCapabilities {
     /// RCPSP is dependency aware.
     pub dependency_aware: bool,
@@ -404,11 +408,11 @@ impl RcpspLimits {
         }
     }
 
-    fn decision_allowed(self, count: u64) -> bool {
+    const fn decision_allowed(self, count: u64) -> bool {
         self.max_decisions == 0 || count < self.max_decisions
     }
 
-    fn resource_attempt_allowed(self, count: u64) -> bool {
+    const fn resource_attempt_allowed(self, count: u64) -> bool {
         self.max_resource_attempts == 0 || count < self.max_resource_attempts
     }
 }
@@ -501,7 +505,7 @@ struct CandidateKey {
 }
 
 impl CandidateKey {
-    fn new(
+    const fn new(
         slack: Option<Duration>,
         priority: i64,
         downstream: Duration,
@@ -630,6 +634,14 @@ impl RcpspScheduler {
     /// - execute a QPU job.
     ///
     /// It only constructs an invocation-local schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] in these cases: the model returned inconsistent data; an explicit scheduler work limit was reached; A dependency graph contains a cycle; an operation is unknown to the scheduling problem; or when `validate_operations`, `build_successors`, `topological_order` or `calculate_downstream_lengths` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<R>(
         &self,
         problem: &ResourceConstrainedProblem<'_, R>,
@@ -709,8 +721,7 @@ impl RcpspScheduler {
                     .operations
                     .iter()
                     .find(|operation| !scheduled.contains_key(&operation.id))
-                    .map(|operation| operation.id)
-                    .unwrap_or(OperationId::from(0_u64));
+                    .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
                 ResourceConstrainedSchedulingError::CycleDetected { operation }
             })?;
@@ -831,8 +842,7 @@ impl RcpspScheduler {
                 .operations
                 .iter()
                 .find(|operation| !scheduled.contains_key(&operation.id))
-                .map(|operation| operation.id)
-                .unwrap_or(OperationId::from(0_u64));
+                .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
             return Err(ResourceConstrainedSchedulingError::InvalidModel { operation });
         }
@@ -850,6 +860,10 @@ impl RcpspScheduler {
     ///
     /// This convenience method deliberately does not modify the supplied
     /// operation collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] when the input violates this function's preconditions.
     pub fn schedule_with_configured_window<R>(
         &self,
         operations: &[ResourceConstrainedOperation],
@@ -869,6 +883,10 @@ impl RcpspScheduler {
         self.schedule(&problem)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operations<'a>(
         &self,
         operations: &'a [ResourceConstrainedOperation],
@@ -908,6 +926,10 @@ impl RcpspScheduler {
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_successors(
         &self,
         operations: &[ResourceConstrainedOperation],
@@ -947,6 +969,10 @@ impl RcpspScheduler {
         Ok(successors)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn topological_order(
         &self,
         operations: &[ResourceConstrainedOperation],
@@ -1004,9 +1030,8 @@ impl RcpspScheduler {
         if order.len() != operations.len() {
             let operation = operations
                 .iter()
-                .find(|operation| !order.binary_search(&operation.id).is_ok())
-                .map(|operation| operation.id)
-                .unwrap_or(OperationId::from(0_u64));
+                .find(|operation| order.binary_search(&operation.id).is_err())
+                .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
             return Err(ResourceConstrainedSchedulingError::CycleDetected { operation });
         }
@@ -1014,6 +1039,10 @@ impl RcpspScheduler {
         Ok(order)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_downstream_lengths(
         &self,
         topological: &[OperationId],
@@ -1055,6 +1084,10 @@ impl RcpspScheduler {
         Ok(downstream)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn initial_earliest_start(
         &self,
         operation: &ResourceConstrainedOperation,
@@ -1079,6 +1112,10 @@ impl RcpspScheduler {
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn predecessor_finish_time(
         &self,
         operation: &ResourceConstrainedOperation,
@@ -1116,6 +1153,10 @@ impl RcpspScheduler {
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_slack(
         &self,
         operation: &ResourceConstrainedOperation,
@@ -1139,6 +1180,10 @@ impl RcpspScheduler {
         Ok(finish.checked_duration_until(deadline))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_global_deadline(
         &self,
         operation: OperationId,
@@ -1229,6 +1274,10 @@ impl RcpspScheduler {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_resource_requirements<R>(
         &self,
         operation: &ResourceConstrainedOperation,
@@ -1317,6 +1366,10 @@ impl RcpspScheduler {
         Ok(result)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn next_resource_boundary(
         &self,
         resource: crate::quantum::ir::core::identity::ResourceId,
@@ -1346,7 +1399,7 @@ impl RcpspScheduler {
             });
         }
 
-        boundary.ok_or(ResourceConstrainedSchedulingError::Unschedulable {
+        boundary.ok_or_else(|| ResourceConstrainedSchedulingError::Unschedulable {
             operation: OperationId::from(0_u64),
         })
     }
@@ -1356,6 +1409,10 @@ impl RcpspScheduler {
 ///
 /// This function uses production defaults and introduces no machine-size
 /// assumptions.
+///
+/// # Errors
+///
+/// Returns a [`ResourceConstrainedSchedulingError`] when the input violates this function's preconditions.
 pub fn schedule<R>(
     problem: &ResourceConstrainedProblem<'_, R>,
 ) -> ResourceConstrainedResult<ResourceConstrainedSchedule>
@@ -1457,9 +1514,8 @@ mod tests {
             amount: u64,
             reservations: &[Reservation],
         ) -> bool {
-            let capacity = match self.capacity(resource) {
-                Some(capacity) => capacity,
-                None => return false,
+            let Some(capacity) = self.capacity(resource) else {
+                return false;
             };
 
             let mut used = 0_u64;
@@ -1477,10 +1533,8 @@ mod tests {
                 }
             }
 
-            match used.checked_add(amount) {
-                Some(total) => total <= capacity,
-                None => false,
-            }
+            used.checked_add(amount)
+                .is_some_and(|total| total <= capacity)
         }
     }
 

@@ -1,7 +1,7 @@
 //! Zamani Quantum Scheduling — Critical-Path Planner
 //!
 //! Path:
-//!     src/quantum/scheduling/planners/critical_path.rs
+//!     `src/quantum/scheduling/planners/critical_path.rs`
 //!
 //! # Purpose
 //!
@@ -309,23 +309,17 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
-
-use crate::quantum::ir::core::identity::{IrVersion, OperationId};
 use crate::quantum::scheduling::context::SchedulingContext;
-use crate::quantum::scheduling::errors::{SchedulingError, SchedulingResult};
-use crate::quantum::scheduling::ir::critical_path::{CriticalPathAnalyzer, CriticalPathResult};
-use crate::quantum::scheduling::ir::graph::{DependencyGraph, DependencyGraphError};
-use crate::quantum::scheduling::result::{
-    ResultProvenance, ScheduledOperation, SchedulingResult as ScheduleArtifact,
-    SchedulingResultBuilder, SchedulingResultError,
-};
-use crate::quantum::scheduling::types::{
-    DependencyId, DependencyKind, DependencyRef, Duration, EpochId, OperationRef, ScheduleId,
-    SchedulerSessionId, TimePoint,
-};
+use crate::quantum::scheduling::errors::SchedulingResult;
+use crate::quantum::scheduling::ir::critical_path::CriticalPathResult;
+use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 
+#[cfg(test)]
+use crate::quantum::ir::core::identity::OperationId;
+#[cfg(test)]
+use crate::quantum::scheduling::types::{Duration, TimePoint};
+
+use super::placement::{self, PlacementOptions, PlacementPriority};
 use super::planner::{
     PlannerAlgorithmFamily, PlannerCapabilities, PlannerExecutionMode, PlannerId, PlannerMetadata,
     PlannerVersion, SchedulingPlanner,
@@ -513,95 +507,6 @@ impl CriticalPathPlannerStatistics {
 }
 
 // =============================================================================
-// Candidate
-// =============================================================================
-
-/// Internal candidate representation.
-///
-/// This type is intentionally private. Candidate ordering is an implementation
-/// detail and must not become part of the stable scheduler API.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Candidate {
-    operation: OperationRef,
-    earliest_start: TimePoint,
-    slack: Duration,
-    critical: bool,
-}
-
-impl Candidate {
-    /// Orders candidates so the most urgent one is the greatest, because the
-    /// ready queue is a max heap: critical operations first, then smaller
-    /// slack, then the earlier start, then the smaller operation identity.
-    fn priority_cmp(&self, other: &Self) -> Ordering {
-        self.critical
-            .cmp(&other.critical)
-            .then_with(|| other.slack.cmp(&self.slack))
-            .then_with(|| other.earliest_start.cmp(&self.earliest_start))
-            .then_with(|| other.operation.cmp(&self.operation))
-    }
-}
-
-impl Ord for Candidate {
-    fn cmp(&self, other: &Self) -> Ordering {
-        self.priority_cmp(other)
-    }
-}
-
-impl PartialOrd for Candidate {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
-// =============================================================================
-// Resource occupancy
-// =============================================================================
-
-/// Finish times of the operations currently holding the units of one named
-/// target resource. A resource with capacity `n` holds at most `n`
-/// operations at once.
-#[derive(Debug, Clone, Default)]
-struct ResourceTimeline {
-    busy_until: Vec<TimePoint>,
-}
-
-impl ResourceTimeline {
-    /// Returns the earliest time at or after `ready` when a unit is free.
-    fn earliest_free(&self, ready: TimePoint, capacity: usize) -> TimePoint {
-        if self.busy_until.len() < capacity {
-            return ready;
-        }
-
-        let mut finishes = self.busy_until.clone();
-        finishes.sort_unstable();
-
-        // With every unit busy, the unit that frees first decides.
-        let free = finishes[finishes.len() - capacity];
-
-        if free > ready {
-            free
-        } else {
-            ready
-        }
-    }
-
-    /// Commits one unit from `start` until `finish`.
-    fn occupy(&mut self, start: TimePoint, finish: TimePoint, capacity: usize) {
-        if self.busy_until.len() >= capacity {
-            if let Some(position) = self
-                .busy_until
-                .iter()
-                .position(|busy_until| *busy_until <= start)
-            {
-                self.busy_until.swap_remove(position);
-            }
-        }
-
-        self.busy_until.push(finish);
-    }
-}
-
-// =============================================================================
 // Public planner
 // =============================================================================
 
@@ -686,384 +591,53 @@ impl CriticalPathPlanner {
     ///
     /// # Errors
     ///
-    /// Returns a [`SchedulingError`] when an operation has no duration, a
+    /// Returns a [`SchedulingError`](crate::quantum::scheduling::errors::SchedulingError) when an operation has no duration, a
     /// dependency names an unknown operation, or the dependencies form a
     /// cycle.
     pub fn analyze(&self, context: &SchedulingContext) -> SchedulingResult<CriticalPathResult> {
-        let (graph, durations) = self.build_graph(context)?;
-
-        CriticalPathAnalyzer::new().analyze(&graph, &durations)
+        placement::analyze(context, self.config.allows_zero_duration())
     }
 
     /// Plans a schedule and returns the planner statistics with it.
     ///
     /// # Errors
     ///
-    /// Returns a [`SchedulingError`] when the context cannot be analyzed, an
-    /// operation needs a resource the target does not offer, a time
-    /// overflows, or the schedule finishes after the context deadline.
-    ///
-    /// # Panics
-    ///
-    /// Never in practice: every successor is registered with its
-    /// predecessor count before placement starts.
-    #[allow(
-        clippy::too_many_lines,
-        reason = "one sequential algorithm; splitting it would scatter the steps"
-    )]
+    /// Returns a [`SchedulingError`](crate::quantum::scheduling::errors::SchedulingError) when the context cannot be analyzed, a
+    /// time overflows, or the schedule finishes after the context deadline.
     pub fn plan_with_statistics(
         &self,
         context: &SchedulingContext,
     ) -> SchedulingResult<(ScheduleArtifact, CriticalPathPlannerStatistics)> {
-        let analysis = self.analyze(context)?;
-        let capacities = Self::resource_capacities(context)?;
-        let origin = TimePoint::new(u128::from(context.epoch().value()));
+        let options = PlacementOptions::new()
+            .with_priority(PlacementPriority::CriticalPath)
+            .with_zero_duration(self.config.allows_zero_duration());
 
-        let mut statistics = CriticalPathPlannerStatistics {
-            operation_count: analysis.operation_count() as u128,
-            dependency_count: analysis.dependency_count() as u128,
-            critical_operation_count: analysis.critical_operations().len() as u128,
-            ..CriticalPathPlannerStatistics::default()
-        };
+        let (artifact, statistics) =
+            placement::schedule(context, options, CRITICAL_PATH_PLANNER_ID)?;
 
-        let mut remaining_predecessors: BTreeMap<OperationRef, usize> = BTreeMap::new();
-        let mut successors: BTreeMap<OperationRef, Vec<OperationRef>> = BTreeMap::new();
-
-        for operation in analysis.entries().keys().copied() {
-            let predecessors: BTreeSet<u64> =
-                context.predecessors(operation_key(operation)).collect();
-            remaining_predecessors.insert(operation, predecessors.len());
-
-            for predecessor in predecessors {
-                successors
-                    .entry(operation_ref(predecessor))
-                    .or_default()
-                    .push(operation);
-            }
-        }
-
-        let mut ready = BinaryHeap::new();
-
-        for (operation, count) in &remaining_predecessors {
-            if *count == 0 {
-                ready.push(Self::candidate(&analysis, *operation, origin)?);
-            }
-        }
-
-        let mut finishes: BTreeMap<OperationRef, TimePoint> = BTreeMap::new();
-        let mut placements: Vec<(OperationRef, TimePoint, TimePoint)> = Vec::new();
-        let mut timelines: BTreeMap<std::sync::Arc<str>, ResourceTimeline> = BTreeMap::new();
-
-        while let Some(candidate) = ready.pop() {
-            statistics.candidate_selection_count += 1;
-
-            let operation = candidate.operation;
-            let duration = analysis.duration(operation).unwrap_or(Duration::ZERO);
-
-            if duration.is_zero() && !self.config.allows_zero_duration() {
-                return Err(SchedulingError::InvalidDuration {
-                    operation: Some(operation.id()),
-                    duration: Some(duration),
-                    reason: "zero-duration operations are disabled for this planner".to_owned(),
-                });
-            }
-
-            let mut start = Self::dependency_ready(context, operation, &finishes, origin);
-
-            let resources = context
-                .resource_requirements()
-                .get(&operation_key(operation))
-                .cloned()
-                .unwrap_or_default();
-
-            // Find a start when every required resource has a free unit. A
-            // later start on one resource can only delay the others, so a
-            // few passes reach a fixed point.
-            loop {
-                let mut moved = false;
-
-                for resource in &resources {
-                    statistics.resource_attempt_count += 1;
-
-                    let capacity = capacities.get(resource.as_ref()).copied().unwrap_or(1);
-                    let free = timelines
-                        .get(resource.as_ref())
-                        .map_or(start, |timeline| timeline.earliest_free(start, capacity));
-
-                    if free > start {
-                        start = free;
-                        moved = true;
-                    }
-                }
-
-                if !moved {
-                    break;
-                }
-
-                statistics.deferred_candidate_count += 1;
-            }
-
-            let finish = Self::checked_finish(operation.id(), start, duration)?;
-
-            for resource in &resources {
-                let capacity = capacities.get(resource.as_ref()).copied().unwrap_or(1);
-                timelines
-                    .entry(resource.clone())
-                    .or_default()
-                    .occupy(start, finish, capacity);
-            }
-
-            finishes.insert(operation, finish);
-            placements.push((operation, start, finish));
-            statistics.scheduled_operation_count += 1;
-
-            for successor in successors.get(&operation).into_iter().flatten() {
-                let count = remaining_predecessors
-                    .get_mut(successor)
-                    .expect("every successor was registered with its predecessor count");
-                *count -= 1;
-
-                if *count == 0 {
-                    ready.push(Self::candidate(&analysis, *successor, origin)?);
-                }
-            }
-        }
-
-        if placements.len() != analysis.operation_count() {
-            let stuck = remaining_predecessors
-                .iter()
-                .find(|(_, count)| **count > 0)
-                .map(|(operation, _)| operation.id());
-
-            return Err(SchedulingError::Unschedulable {
-                operation: stuck,
-                reason: "some operations never had all their predecessors placed".to_owned(),
-            });
-        }
-
-        if let Some(deadline) = context.deadline() {
-            let deadline = TimePoint::new(u128::from(deadline.value()));
-
-            if let Some((operation, _, finish)) =
-                placements.iter().find(|(_, _, finish)| *finish > deadline)
-            {
-                return Err(SchedulingError::DeadlineExceeded {
-                    operation: Some(operation.id()),
-                    schedule: None,
-                    deadline,
-                    completion: Some(*finish),
-                });
-            }
-        }
-
-        let artifact = Self::build_result(context, &placements)?;
-
-        Ok((artifact, statistics))
+        Ok((
+            artifact,
+            CriticalPathPlannerStatistics {
+                operation_count: statistics.operation_count,
+                dependency_count: statistics.dependency_count,
+                critical_operation_count: statistics.critical_operation_count,
+                scheduled_operation_count: statistics.scheduled_operation_count,
+                candidate_selection_count: statistics.candidate_selection_count,
+                resource_attempt_count: statistics.resource_attempt_count,
+                deferred_candidate_count: statistics.deferred_candidate_count,
+            },
+        ))
     }
 
     /// Converts an operation duration into a checked finish time.
+    #[cfg(test)]
     fn checked_finish(
         operation: OperationId,
         start: TimePoint,
         duration: Duration,
     ) -> SchedulingResult<TimePoint> {
-        start
-            .checked_add(duration)
-            .ok_or_else(|| SchedulingError::TimingConflict {
-                operation: Some(operation),
-                earliest_start: Some(start),
-                latest_start: None,
-                reason: "the operation's finish time overflows the time domain".to_owned(),
-            })
+        placement::checked_finish(operation, start, duration)
     }
-
-    /// Builds the dependency graph and duration map from the context.
-    fn build_graph(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<(DependencyGraph, BTreeMap<OperationRef, Duration>)> {
-        let mut graph = DependencyGraph::new();
-        let mut durations = BTreeMap::new();
-
-        for operation in context.operation_ids() {
-            let duration = context.operation_duration(operation).ok_or_else(|| {
-                SchedulingError::MissingDuration {
-                    operation: OperationId::new(operation),
-                }
-            })?;
-
-            if duration.is_zero() && !self.config.allows_zero_duration() {
-                return Err(SchedulingError::InvalidDuration {
-                    operation: Some(OperationId::new(operation)),
-                    duration: Some(duration),
-                    reason: "zero-duration operations are disabled for this planner".to_owned(),
-                });
-            }
-
-            graph
-                .add_operation(operation_ref(operation))
-                .map_err(Self::graph_error)?;
-            durations.insert(operation_ref(operation), duration);
-        }
-
-        let mut next_dependency = 0_u64;
-
-        for operation in context.operation_ids() {
-            for predecessor in context.predecessors(operation) {
-                let dependency = DependencyRef::new(
-                    DependencyId::new(next_dependency),
-                    operation_ref(predecessor),
-                    operation_ref(operation),
-                    DependencyKind::QuantumData,
-                )
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
-                    dependency: Some(DependencyId::new(next_dependency)),
-                    predecessor: Some(OperationId::new(predecessor)),
-                    successor: Some(OperationId::new(operation)),
-                    reason: "an operation cannot depend on itself".to_owned(),
-                })?;
-
-                graph
-                    .add_dependency(dependency)
-                    .map_err(Self::graph_error)?;
-                next_dependency += 1;
-            }
-        }
-
-        Ok((graph, durations))
-    }
-
-    /// Returns the capacity of every resource the target offers.
-    fn resource_capacities(context: &SchedulingContext) -> SchedulingResult<BTreeMap<&str, usize>> {
-        context
-            .target()
-            .resources()
-            .iter()
-            .map(|(name, resource)| {
-                usize::try_from(resource.capacity())
-                    .map(|capacity| (name.as_ref(), capacity.max(1)))
-                    .map_err(|_| SchedulingError::InvalidInput {
-                        reason: format!(
-                            "resource `{name}` has a capacity this platform cannot hold"
-                        ),
-                    })
-            })
-            .collect()
-    }
-
-    /// Returns when every predecessor of `operation` has finished, or the
-    /// schedule origin when it has none.
-    fn dependency_ready(
-        context: &SchedulingContext,
-        operation: OperationRef,
-        finishes: &BTreeMap<OperationRef, TimePoint>,
-        origin: TimePoint,
-    ) -> TimePoint {
-        context
-            .predecessors(operation_key(operation))
-            .filter_map(|predecessor| finishes.get(&operation_ref(predecessor)).copied())
-            .fold(
-                origin,
-                |ready, finish| if finish > ready { finish } else { ready },
-            )
-    }
-
-    /// Creates the ready-queue entry for an operation from the analysis.
-    fn candidate(
-        analysis: &CriticalPathResult,
-        operation: OperationRef,
-        origin: TimePoint,
-    ) -> SchedulingResult<Candidate> {
-        let entry = analysis
-            .entry(operation)
-            .ok_or_else(|| SchedulingError::Internal {
-                invariant: "critical_path.entry".to_owned(),
-                reason: format!(
-                    "critical-path analysis has no entry for `{}`",
-                    operation.id()
-                ),
-            })?;
-
-        let offset = Duration::new(entry.earliest_start().value());
-        let earliest_start = Self::checked_finish(operation.id(), origin, offset)?;
-
-        Ok(Candidate {
-            operation,
-            earliest_start,
-            slack: entry.slack(),
-            critical: entry.is_critical(),
-        })
-    }
-
-    /// Builds the final canonical scheduling artifact.
-    fn build_result(
-        context: &SchedulingContext,
-        placements: &[(OperationRef, TimePoint, TimePoint)],
-    ) -> SchedulingResult<ScheduleArtifact> {
-        let mut builder = SchedulingResultBuilder::new().with_provenance(ResultProvenance::new(
-            IrVersion::CURRENT,
-            SchedulerSessionId::new(0),
-            EpochId::new(context.epoch().value()),
-            ScheduleId::new(0),
-            CRITICAL_PATH_PLANNER_ID,
-            CRITICAL_PATH_PLANNER_ID,
-            format!("{:?}", context.objective()),
-            true,
-            None,
-        ));
-
-        for (operation, start, finish) in placements {
-            let mut scheduled = ScheduledOperation::new(operation.id(), *start, *finish)
-                .map_err(Self::result_error)?;
-
-            for predecessor in context.predecessors(operation_key(*operation)) {
-                scheduled.add_predecessor(OperationId::new(predecessor));
-            }
-
-            builder
-                .add_operation(scheduled)
-                .map_err(Self::result_error)?;
-        }
-
-        builder.mark_planned().map_err(Self::result_error)?;
-        builder.build().map_err(Self::result_error)
-    }
-
-    /// Maps a dependency-graph error into the scheduler error boundary.
-    #[allow(
-        clippy::needless_pass_by_value,
-        reason = "public signature kept stable for callers"
-    )]
-    fn graph_error(error: DependencyGraphError) -> SchedulingError {
-        SchedulingError::InvalidDependencyGraph {
-            dependency: None,
-            predecessor: None,
-            successor: None,
-            reason: error.to_string(),
-        }
-    }
-
-    /// Maps a result-construction error into the scheduler error boundary.
-    #[allow(
-        clippy::needless_pass_by_value,
-        reason = "public signature kept stable for callers"
-    )]
-    fn result_error(error: SchedulingResultError) -> SchedulingError {
-        SchedulingError::Internal {
-            invariant: "critical_path.result".to_owned(),
-            reason: format!("the planned schedule could not be assembled: {error}"),
-        }
-    }
-}
-
-/// Converts a context operation identity into a scheduler reference.
-const fn operation_ref(operation: u64) -> OperationRef {
-    OperationRef::new(OperationId::new(operation))
-}
-
-/// Converts a scheduler reference back into the context's identity.
-const fn operation_key(operation: OperationRef) -> u64 {
-    operation.id().value()
 }
 
 // =============================================================================
@@ -1094,6 +668,7 @@ mod tests {
         ContextId, QuantumTechnology, ResourceCapability, SchedulingDeadline, SchedulingTarget,
         TargetId, TargetRevision, TimingCapability, TimingResolution,
     };
+    use crate::quantum::scheduling::errors::SchedulingError;
 
     fn target() -> SchedulingTarget {
         let one = NonZeroU64::new(1).expect("one is non-zero");
@@ -1141,31 +716,6 @@ mod tests {
                 .algorithm_family,
             PlannerAlgorithmFamily::CriticalPath
         );
-    }
-
-    #[test]
-    fn candidate_order_prefers_critical_then_smaller_slack() {
-        let critical = Candidate {
-            operation: OperationRef::new(OperationId::new(2)),
-            earliest_start: TimePoint::ZERO,
-            slack: Duration::ZERO,
-            critical: true,
-        };
-
-        let tight = Candidate {
-            operation: OperationRef::new(OperationId::new(1)),
-            earliest_start: TimePoint::ZERO,
-            slack: Duration::new(5),
-            critical: false,
-        };
-
-        let loose = Candidate {
-            slack: Duration::new(50),
-            ..tight
-        };
-
-        assert_eq!(critical.cmp(&tight), Ordering::Greater);
-        assert_eq!(tight.cmp(&loose), Ordering::Greater);
     }
 
     #[test]

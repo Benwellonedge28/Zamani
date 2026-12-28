@@ -939,7 +939,6 @@
 ///
 /// The canonical IR remains authoritative for quantum semantics and canonical
 /// qubit identity.
-#[cfg(feature = "full")]
 pub mod ir;
 
 /// Routing → scheduling adapter.

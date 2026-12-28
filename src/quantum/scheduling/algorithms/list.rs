@@ -307,11 +307,16 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
 use crate::quantum::scheduling::context::SchedulingContext;
 use crate::quantum::scheduling::errors::SchedulingResult;
+use crate::quantum::scheduling::planners::placement::{self, PlacementOptions, PlacementPriority};
 use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 
 // ============================================================================
@@ -461,52 +466,38 @@ impl ListAlgorithm {
         false
     }
 
-    /// Plans the supplied scheduling context using list scheduling.
+    /// Schedules the context's operations in operation order.
     ///
-    /// # Important integration boundary
+    /// Among the operations whose predecessors are placed, the one with the
+    /// smallest identity goes next; it starts once its predecessors finish
+    /// and every named resource it needs has a free unit.
     ///
-    /// `SchedulingPlanner::plan` accepts an immutable `SchedulingContext`.
+    /// # Errors
     ///
-    /// The canonical low-level list scheduler currently accepts:
-    ///
-    /// ```text
-    /// &dependencies
-    /// &mut resources
-    /// ```
-    ///
-    /// through its `ListDependencyModel` and `ListResourceModel` contracts.
-    ///
-    /// Consequently the context-to-list-model adapter must exist before this
-    /// algorithm can perform an actual production invocation.
-    ///
-    /// That adapter belongs outside this file, normally in:
-    ///
-    /// ```text
-    /// crate::quantum::scheduling::adapters
-    /// ```
-    ///
-    /// This method deliberately does NOT fabricate an adapter, access hardware,
-    /// mutate a `SchedulingContext`, or silently return a partial schedule.
-    ///
-    /// Until the canonical context/planner bridge is registered, returning a
-    /// structured `Unsupported` error is safer than pretending to have
-    /// scheduled the program.
-    ///
-    /// Once that bridge is present, this method is the stable public entry point
-    /// and should delegate to the registered list planner without changing this
-    /// algorithm's public identity.
-    pub fn schedule(&self, _context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
-        Err(
-            crate::quantum::scheduling::errors::SchedulingError::Unsupported(
-                "list scheduling requires the canonical SchedulingContext-to-list-planner adapter to be registered"
-                    .to_owned(),
-            ),
-        )
+    /// Returns a scheduling error when the context is empty and empty
+    /// problems are disabled, an operation has no duration, the
+    /// dependencies form a cycle, or the schedule misses the deadline.
+    pub fn schedule(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
+        if !self.config.allow_empty && context.operation_ids().is_empty() {
+            return Err(
+                crate::quantum::scheduling::errors::SchedulingError::InvalidInput {
+                    reason: "list scheduling received no operations".to_owned(),
+                },
+            );
+        }
+
+        let options = PlacementOptions::new().with_priority(PlacementPriority::OperationOrder);
+
+        placement::schedule(context, options, LIST_ALGORITHM_ID).map(|(artifact, _)| artifact)
     }
 
     /// Convenience entry point using production defaults.
     ///
     /// This has the same integration requirements as [`Self::schedule`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when a pass fails.
     pub fn run(context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         Self::new().schedule(context)
     }
@@ -522,6 +513,10 @@ impl ListAlgorithm {
 /// authoritative planner capability contract remains in
 /// `scheduling::planners::planner`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ListAlgorithmCapabilities {
     /// List scheduling understands dependency relationships.
     pub dependency_aware: bool,
@@ -612,6 +607,23 @@ impl ListSchedulingStrategy for ListAlgorithm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::placement::test_support::{diamond_context, span};
+
+    #[test]
+    fn list_scheduling_shares_a_unit_resource_in_operation_order() {
+        let context = diamond_context()
+            .with_resource_requirement(3, "readout")
+            .with_resource_requirement(5, "readout");
+
+        let artifact = ListAlgorithm::new()
+            .schedule(&context)
+            .expect("list scheduling works");
+
+        // Operations are taken by identity, so 3 claims the readout before
+        // 5 and 5 waits for it.
+        assert_eq!(span(&artifact, 3), (10, 15));
+        assert_eq!(span(&artifact, 5), (15, 20));
+    }
 
     #[test]
     fn identity_is_stable() {

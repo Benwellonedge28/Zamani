@@ -494,6 +494,8 @@ pub mod list;
 /// This module contains critical-path scheduling implementations. It does not
 /// own the canonical critical-path analysis type; it consumes the appropriate
 /// scheduling analysis contracts.
+pub mod placement;
+
 pub mod critical_path;
 
 /// Resource-constrained scheduling planners.

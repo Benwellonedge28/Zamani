@@ -371,14 +371,12 @@
 /// This module contains the plugin-facing implementation abstraction and
 /// plugin metadata/factory contracts. It delegates actual scheduling behavior
 /// to the canonical `SchedulingPlanner`.
-#[cfg(feature = "full")]
 pub mod scheduler;
 
 /// Caller-owned scheduler-plugin registry.
 ///
 /// This module owns registration, deterministic discovery, compatibility
 /// inspection, and fresh planner construction.
-#[cfg(feature = "full")]
 pub mod registry;
 
 // =============================================================================
@@ -395,14 +393,12 @@ pub mod registry;
 ///
 /// No algorithm implementation is re-exported here.
 // =============================================================================
-#[cfg(feature = "full")]
 pub use registry::{
     RegisteredSchedulerPlugin, SchedulerPluginDescriptor, SchedulerPluginFactory,
     SchedulerPluginFactoryProvider, SchedulerPluginId, SchedulerPluginRegistry,
     SchedulerPluginRegistryError, SCHEDULER_PLUGIN_REGISTRY_API_VERSION,
 };
 
-#[cfg(feature = "full")]
 pub use scheduler::{SchedulerPluginError, SCHEDULER_PLUGIN_API_VERSION};
 
 // =============================================================================

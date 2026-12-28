@@ -827,7 +827,6 @@ pub mod policies;
 // Planning and algorithms
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub mod algorithms;
 pub mod planners;
 
@@ -870,7 +869,6 @@ pub mod serialization;
 // Extension mechanism
 // -----------------------------------------------------------------------------
 
-#[cfg(feature = "full")]
 pub mod plugins;
 
 // -----------------------------------------------------------------------------

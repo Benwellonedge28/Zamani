@@ -265,6 +265,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
@@ -306,6 +310,10 @@ pub struct SchedulerPluginId(PlannerId);
 
 impl SchedulerPluginId {
     /// Creates a scheduler-plugin identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] in these cases: plugin identifier is invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, SchedulerPluginRegistryError> {
         let value = value.into();
 
@@ -327,7 +335,7 @@ impl SchedulerPluginId {
 
     /// Returns the underlying canonical planner identifier.
     #[must_use]
-    pub fn as_planner_id(&self) -> &PlannerId {
+    pub const fn as_planner_id(&self) -> &PlannerId {
         &self.0
     }
 
@@ -393,6 +401,10 @@ pub struct SchedulerPluginDescriptor {
 
 impl SchedulerPluginDescriptor {
     /// Creates a descriptor using the current registry API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when the arguments are invalid.
     pub fn new(
         id: impl Into<String>,
         version: PlannerVersion,
@@ -409,6 +421,10 @@ impl SchedulerPluginDescriptor {
     }
 
     /// Creates a descriptor with an explicit registry API version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when `validate_text` fails.
     pub fn with_registry_api_version(
         id: impl Into<String>,
         version: PlannerVersion,
@@ -432,6 +448,10 @@ impl SchedulerPluginDescriptor {
     }
 
     /// Adds optional author/vendor metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when `validate_text` fails.
     pub fn with_author(
         mut self,
         author: impl Into<String>,
@@ -442,6 +462,10 @@ impl SchedulerPluginDescriptor {
     }
 
     /// Adds optional description metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when `validate_text` fails.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -453,7 +477,7 @@ impl SchedulerPluginDescriptor {
 
     /// Returns the stable plugin identifier.
     #[must_use]
-    pub fn id(&self) -> &SchedulerPluginId {
+    pub const fn id(&self) -> &SchedulerPluginId {
         &self.id
     }
 
@@ -494,6 +518,10 @@ impl SchedulerPluginDescriptor {
     }
 
     /// Validates registry API compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] in these cases: registry API version is unsupported.
     pub fn validate_api_version(&self) -> Result<(), SchedulerPluginRegistryError> {
         if self.registry_api_version != SCHEDULER_PLUGIN_REGISTRY_API_VERSION {
             return Err(SchedulerPluginRegistryError::UnsupportedRegistryApi {
@@ -535,6 +563,10 @@ pub type SchedulerPluginFactory =
 /// Helper abstraction for callers that prefer factory providers.
 pub trait SchedulerPluginFactoryProvider {
     /// Creates a fresh planner.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     fn create(&self) -> SchedulingResult<Box<dyn SchedulingPlanner>>;
 }
 
@@ -581,6 +613,10 @@ impl RegisteredSchedulerPlugin {
     ///
     /// Registration remains transactional because the registry only inserts
     /// the plugin after this function succeeds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when `validate_api_version` or `validate_factory_contract` fails.
     pub fn new(
         descriptor: SchedulerPluginDescriptor,
         factory: SchedulerPluginFactory,
@@ -599,11 +635,15 @@ impl RegisteredSchedulerPlugin {
 
     /// Returns immutable plugin metadata.
     #[must_use]
-    pub fn descriptor(&self) -> &SchedulerPluginDescriptor {
+    pub const fn descriptor(&self) -> &SchedulerPluginDescriptor {
         &self.descriptor
     }
 
     /// Creates a fresh planner.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_planner_metadata` fails.
     pub fn create(&self) -> SchedulingResult<Box<dyn SchedulingPlanner>> {
         let planner = (self.factory)().map_err(|error| SchedulingError::PluginError {
             plugin: self.descriptor.id.as_str().to_owned(),
@@ -618,6 +658,10 @@ impl RegisteredSchedulerPlugin {
     }
 
     /// Creates a fresh planner and validates it against a context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `create` or `validate_context` fails.
     pub fn create_for_context(
         &self,
         context: &SchedulingContext,
@@ -649,7 +693,7 @@ impl RegisteredSchedulerPlugin {
                 return PlannerCompatibility::incompatible(
                     metadata.id.clone(),
                     vec![PlannerPreconditionError::FactoryUnavailable {
-                        planner: metadata.id.clone(),
+                        planner: metadata.id,
                         reason: error.to_string(),
                     }],
                 );
@@ -660,16 +704,16 @@ impl RegisteredSchedulerPlugin {
             return PlannerCompatibility::incompatible(
                 metadata.id.clone(),
                 vec![PlannerPreconditionError::FactoryUnavailable {
-                    planner: metadata.id.clone(),
+                    planner: metadata.id,
                     reason: error.to_string(),
                 }],
             );
         }
 
         match planner.validate_context(context) {
-            Ok(()) => PlannerCompatibility::compatible(metadata.id.clone()),
+            Ok(()) => PlannerCompatibility::compatible(metadata.id),
 
-            Err(reason) => PlannerCompatibility::incompatible(metadata.id.clone(), vec![reason]),
+            Err(reason) => PlannerCompatibility::incompatible(metadata.id, vec![reason]),
         }
     }
 
@@ -743,7 +787,7 @@ impl fmt::Debug for SchedulerPluginRegistry {
 impl SchedulerPluginRegistry {
     /// Creates an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             plugins: BTreeMap::new(),
         }
@@ -768,6 +812,10 @@ impl SchedulerPluginRegistry {
     /// Duplicate identifiers are rejected.
     ///
     /// The registry remains unchanged if registration fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] in these cases: plugin identifier is already registered.
     pub fn register(
         &mut self,
         plugin: RegisteredSchedulerPlugin,
@@ -784,6 +832,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Registers a plugin from metadata and a factory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when registration conflicts with an existing entry.
     pub fn register_factory(
         &mut self,
         descriptor: SchedulerPluginDescriptor,
@@ -806,6 +858,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Returns a registered plugin by string identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when the item is not found.
     pub fn get_str(
         &self,
         id: &str,
@@ -821,6 +877,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Returns whether a string identifier exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerPluginRegistryError`] when `get_str` fails.
     pub fn contains_str(&self, id: &str) -> Result<bool, SchedulerPluginRegistryError> {
         Ok(self.get_str(id)?.is_some())
     }
@@ -868,6 +928,10 @@ impl SchedulerPluginRegistry {
     /// Creates a planner by explicit identifier.
     ///
     /// There is deliberately no fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     pub fn create(&self, id: &SchedulerPluginId) -> SchedulingResult<Box<dyn SchedulingPlanner>> {
         let plugin = self
             .plugins
@@ -882,6 +946,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Creates a planner by string identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     pub fn create_str(&self, id: &str) -> SchedulingResult<Box<dyn SchedulingPlanner>> {
         let validated =
             SchedulerPluginId::new(id).map_err(|error| SchedulingError::PluginError {
@@ -894,6 +962,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Creates a planner and validates compatibility with a context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     pub fn create_for_context(
         &self,
         id: &SchedulerPluginId,
@@ -913,6 +985,10 @@ impl SchedulerPluginRegistry {
 
     /// Creates a planner by string identifier and validates context
     /// compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the arguments are invalid.
     pub fn create_str_for_context(
         &self,
         id: &str,
@@ -931,6 +1007,10 @@ impl SchedulerPluginRegistry {
     /// Executes one explicitly selected scheduler plugin.
     ///
     /// A fresh planner instance is created for every invocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `create_for_context` fails.
     pub fn schedule(
         &self,
         id: &SchedulerPluginId,
@@ -948,6 +1028,10 @@ impl SchedulerPluginRegistry {
     }
 
     /// Executes one explicitly selected scheduler plugin by string name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn schedule_str(
         &self,
         id: &str,
@@ -998,13 +1082,13 @@ pub struct SchedulerPluginRegistrySnapshot {
 impl SchedulerPluginRegistrySnapshot {
     /// Returns the number of descriptors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.plugins.len()
     }
 
     /// Returns whether the snapshot contains no plugins.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.plugins.is_empty()
     }
 
@@ -1170,7 +1254,7 @@ impl From<SchedulerPluginRegistryError> for SchedulingError {
             }
         };
 
-        SchedulingError::PluginError {
+        Self::PluginError {
             plugin,
             operation: PluginOperation::Register,
             reason: error.to_string(),
@@ -1211,6 +1295,10 @@ fn validate_text(
 /// Registers a scheduler planner using a constructor closure.
 ///
 /// The constructor must return a fresh planner instance each time.
+///
+/// # Errors
+///
+/// Returns a [`SchedulerPluginRegistryError`] when registration conflicts with an existing entry.
 pub fn register_planner<F>(
     registry: &mut SchedulerPluginRegistry,
     descriptor: SchedulerPluginDescriptor,
@@ -1226,6 +1314,10 @@ where
 ///
 /// The planner must be stateless with respect to individual scheduling
 /// invocations or otherwise construct all invocation state inside `plan`.
+///
+/// # Errors
+///
+/// Returns a [`SchedulerPluginRegistryError`] when registration conflicts with an existing entry.
 pub fn register_default_planner<P>(
     registry: &mut SchedulerPluginRegistry,
     descriptor: SchedulerPluginDescriptor,
@@ -1268,6 +1360,14 @@ mod tests {
 
     struct TestPlanner {
         metadata: PlannerMetadata,
+    }
+
+    impl TestPlanner {
+        fn named(id: &str) -> Self {
+            let mut planner = Self::default();
+            planner.metadata.id = PlannerId::new(id).expect("test planner ID must be valid");
+            planner
+        }
     }
 
     impl Default for TestPlanner {
@@ -1395,8 +1495,10 @@ mod tests {
         })
         .expect("z registration");
 
-        register_planner(&mut registry, a, || Ok(Box::new(TestPlanner::default())))
-            .expect("a registration");
+        register_planner(&mut registry, a, || {
+            Ok(Box::new(TestPlanner::named("a.scheduler")))
+        })
+        .expect("a registration");
 
         let names = registry
             .ids()
@@ -1440,8 +1542,10 @@ mod tests {
         })
         .expect("z registration");
 
-        register_planner(&mut registry, a, || Ok(Box::new(TestPlanner::default())))
-            .expect("a registration");
+        register_planner(&mut registry, a, || {
+            Ok(Box::new(TestPlanner::named("a.scheduler")))
+        })
+        .expect("a registration");
 
         let snapshot = registry.snapshot();
 

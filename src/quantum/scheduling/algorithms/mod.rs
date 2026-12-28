@@ -669,27 +669,21 @@
 ///
 /// Selects among supported scheduling strategies according to explicit
 /// scheduling context/problem characteristics.
-#[cfg(feature = "full")]
 pub mod adaptive;
 
 /// As-Late-As-Possible scheduling algorithm.
-#[cfg(feature = "full")]
 pub mod alap;
 
 /// As-Soon-As-Possible scheduling algorithm.
-#[cfg(feature = "full")]
 pub mod asap;
 
 /// Critical-path-oriented scheduling algorithm.
-#[cfg(feature = "full")]
 pub mod cp;
 
 /// General-purpose resource-aware list scheduling algorithm.
-#[cfg(feature = "full")]
 pub mod list;
 
 /// Resource-Constrained Project Scheduling Problem algorithm.
-#[cfg(feature = "full")]
 pub mod rcpsp;
 
 // ============================================================================
@@ -992,7 +986,7 @@ impl Algorithm for cp::CriticalPathAlgorithm {
     }
 }
 
-impl Algorithm for list::ListScheduler {
+impl Algorithm for list::ListAlgorithm {
     fn kind(&self) -> AlgorithmKind {
         AlgorithmKind::List
     }

@@ -380,12 +380,15 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use crate::quantum::scheduling::planners::list::{
-    ListDependencyModel, ListOperation, ListProblem, ListResourceModel, ListScheduler,
-};
+use crate::quantum::scheduling::context::SchedulingContext;
+use crate::quantum::scheduling::planners::placement::{self, PlacementOptions, PlacementPriority};
 
 /// Stable identifier for the ASAP scheduling algorithm.
 ///
@@ -433,6 +436,12 @@ pub struct AsapScheduler {
     config: AsapConfig,
 }
 
+impl Default for AsapScheduler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AsapScheduler {
     /// Creates an ASAP scheduler with production defaults.
     ///
@@ -474,55 +483,37 @@ impl AsapScheduler {
         ASAP_ALGORITHM_VERSION
     }
 
-    /// Schedules a canonical list-scheduling problem using ASAP semantics.
+    /// Schedules the context's operations as soon as possible.
     ///
-    /// # Contract
-    ///
-    /// The supplied `ListProblem` must already contain:
-    ///
-    /// - canonical operation identities;
-    /// - validated operation metadata;
-    /// - dependency information;
-    /// - timing information;
-    /// - resource requirements;
-    /// - target-derived constraints.
-    ///
-    /// This function does not construct any of those models.
-    ///
-    /// # Earliest-start guarantee
-    ///
-    /// For every operation successfully scheduled by the underlying list
-    /// scheduler, the selected start is the earliest start permitted by the
-    /// supplied model and the algorithm's dependency/resource policy.
+    /// Each operation starts once its predecessors finish and every named
+    /// resource it needs has a free unit; among ready operations the one
+    /// with the earliest dependency-only start goes first.
     ///
     /// # Errors
     ///
-    /// Errors are returned from the underlying production list scheduler and
-    /// are never silently converted into partial success.
-    pub fn schedule<D, R>(
+    /// Returns a [`SchedulingError`](crate::quantum::scheduling::errors::SchedulingError)
+    /// when the context is empty and empty problems are disabled, an
+    /// operation has no duration, the dependencies form a cycle, or the
+    /// schedule misses the context deadline. Errors are never turned into a
+    /// partial schedule.
+    pub fn schedule(
         &self,
-        problem: &ListProblem<D, R>,
+        context: &SchedulingContext,
     ) -> Result<
         crate::quantum::scheduling::result::SchedulingResult,
         crate::quantum::scheduling::errors::SchedulingError,
-    >
-    where
-        D: ListDependencyModel,
-        R: ListResourceModel,
-    {
-        if problem.operations.is_empty() && !self.config.allow_empty {
+    > {
+        if !self.config.allow_empty && context.operation_ids().is_empty() {
             return Err(
-                crate::quantum::scheduling::errors::SchedulingError::InvalidInput(
-                    "ASAP scheduling received an empty problem".to_owned(),
-                ),
+                crate::quantum::scheduling::errors::SchedulingError::InvalidInput {
+                    reason: "ASAP scheduling received an empty problem".to_owned(),
+                },
             );
         }
 
-        let scheduler = ListScheduler::new();
+        let options = PlacementOptions::new().with_priority(PlacementPriority::EarliestStart);
 
-        scheduler.schedule(problem).map_err(|error| {
-            crate::quantum::scheduling::errors::SchedulingError::InvalidInput(error.to_string())
-        })
+        placement::schedule(context, options, ASAP_ALGORITHM_ID).map(|(artifact, _)| artifact)
     }
 }
 
@@ -530,17 +521,17 @@ impl AsapScheduler {
 /// retaining a scheduler object.
 ///
 /// This function deliberately contains no machine-specific defaults.
-pub fn schedule<D, R>(
-    problem: &ListProblem<D, R>,
+///
+/// # Errors
+///
+/// Returns the same errors as [`AsapScheduler::schedule`].
+pub fn schedule(
+    context: &SchedulingContext,
 ) -> Result<
     crate::quantum::scheduling::result::SchedulingResult,
     crate::quantum::scheduling::errors::SchedulingError,
->
-where
-    D: ListDependencyModel,
-    R: ListResourceModel,
-{
-    AsapScheduler::new().schedule(problem)
+> {
+    AsapScheduler::new().schedule(context)
 }
 
 /// Marker trait describing ASAP scheduling intent.
@@ -594,6 +585,29 @@ pub const fn asap_uses_no_unsafe() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::placement::test_support::{diamond_context, span};
+
+    #[test]
+    fn asap_starts_operations_early() {
+        let artifact = schedule(&diamond_context()).expect("ASAP schedules");
+
+        assert_eq!(span(&artifact, 3), (10, 15));
+        assert_eq!(span(&artifact, 5), (0, 5));
+        assert_eq!(span(&artifact, 4), (40, 50));
+    }
+
+    #[test]
+    fn asap_can_reject_empty_problems() {
+        let empty = diamond_context();
+        let empty = crate::quantum::scheduling::context::SchedulingContext::new(
+            empty.id().clone(),
+            empty.target().clone(),
+        );
+        let scheduler = AsapScheduler::with_config(AsapConfig { allow_empty: false });
+
+        assert!(scheduler.schedule(&empty).is_err());
+        assert!(AsapScheduler::new().schedule(&empty).is_ok());
+    }
 
     #[test]
     fn default_configuration_accepts_empty_problems() {
@@ -626,7 +640,7 @@ mod tests {
 
     #[test]
     fn asap_has_no_machine_size_limit() {
-        assert!(asap_has_no_machine_size_limit());
+        assert!(super::asap_has_no_machine_size_limit());
     }
 
     #[test]

@@ -258,9 +258,10 @@ pub const ADAPTIVE_ALGORITHM_VERSION: u32 = 1;
 /// The adaptive implementation intentionally does not contain hardware-vendor
 /// branches. Target-specific information must be represented by the
 /// `SchedulingContext`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum AdaptiveStrategy {
     /// Automatically choose a planner using context characteristics.
+    #[default]
     Automatic,
 
     /// Prefer dependency/critical-path scheduling.
@@ -274,12 +275,6 @@ pub enum AdaptiveStrategy {
 
     /// Prefer event-driven scheduling.
     EventDriven,
-}
-
-impl Default for AdaptiveStrategy {
-    fn default() -> Self {
-        Self::Automatic
-    }
 }
 
 // ============================================================================
@@ -347,13 +342,14 @@ pub struct AdaptiveSelection {
 
 impl AdaptiveSelection {
     /// Creates a selection.
-    pub fn new(planner: PlannerId, reason: SelectionReason) -> Self {
+    #[must_use]
+    pub const fn new(planner: PlannerId, reason: SelectionReason) -> Self {
         Self { planner, reason }
     }
 
     /// Returns the selected planner identifier.
     #[must_use]
-    pub fn planner(&self) -> &PlannerId {
+    pub const fn planner(&self) -> &PlannerId {
         &self.planner
     }
 
@@ -449,9 +445,7 @@ pub trait AdaptivePlannerProvider {
     ///
     /// The returned collection must remain stable for the duration of one
     /// adaptive scheduling operation.
-    fn planners(
-        &self,
-    ) -> &[Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>];
+    fn planners(&self) -> &[Box<dyn SchedulingPlanner>];
 }
 
 // ============================================================================
@@ -463,9 +457,7 @@ pub trait AdaptivePlannerProvider {
 /// This provides a simple production-safe dependency-injection boundary
 /// without global mutable state.
 pub struct PlannerSet {
-    planners: Vec<
-        Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>,
-    >,
+    planners: Vec<Box<dyn SchedulingPlanner>>,
 }
 
 impl PlannerSet {
@@ -479,23 +471,14 @@ impl PlannerSet {
 
     /// Creates a planner set from an existing collection.
     #[must_use]
-    pub fn from_planners(
-        planners: Vec<
-            Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>,
-        >,
-    ) -> Self {
+    pub fn from_planners(planners: Vec<Box<dyn SchedulingPlanner>>) -> Self {
         Self { planners }
     }
 
     /// Adds a planner.
     ///
     /// Planner ownership remains inside this invocation-local collection.
-    pub fn push(
-        &mut self,
-        planner: Box<
-            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
-        >,
-    ) {
+    pub fn push(&mut self, planner: Box<dyn SchedulingPlanner>) {
         self.planners.push(planner);
     }
 
@@ -512,6 +495,19 @@ impl PlannerSet {
     }
 }
 
+impl PlannerSet {
+    /// Returns a set holding every built-in context-driven planner.
+    #[must_use]
+    pub fn with_defaults() -> Self {
+        Self::from_planners(vec![Box::new(
+            crate::quantum::scheduling::planners::critical_path::CriticalPathPlanner::new(),
+        )])
+    }
+}
+
+/// Adaptive scheduling over the built-in planners.
+pub type AdaptiveAlgorithm = AdaptiveScheduler<PlannerSet>;
+
 impl Default for PlannerSet {
     fn default() -> Self {
         Self::new()
@@ -519,10 +515,7 @@ impl Default for PlannerSet {
 }
 
 impl AdaptivePlannerProvider for PlannerSet {
-    fn planners(
-        &self,
-    ) -> &[Box<dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>>]
-    {
+    fn planners(&self) -> &[Box<dyn SchedulingPlanner>] {
         &self.planners
     }
 }
@@ -583,6 +576,10 @@ where
     ///
     /// This method is useful for diagnostics, testing, explainability, and
     /// compilation planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AdaptiveSchedulingError`] in these cases: no planner satisfying the required capabilities was available.
     pub fn select(
         &self,
         context: &SchedulingContext,
@@ -629,6 +626,10 @@ where
     }
 
     /// Executes the selected planner.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AdaptiveSchedulingError`] in these cases: no planner satisfying the required capabilities was available; the selected planner rejected the supplied context; the selected planner failed during scheduling; or when `select` or `find` fails.
     pub fn schedule(
         &self,
         context: &SchedulingContext,
@@ -639,17 +640,12 @@ where
             .provider
             .planners()
             .iter()
-            .find(|candidate| {
-                candidate
-                    .metadata()
-                    .map(|metadata| metadata.id() == selection.planner())
-                    .unwrap_or_else(|| candidate.name() == selection.planner().as_str())
-            })
-            .ok_or_else(|| AdaptiveSchedulingError::NoCompatiblePlanner {
+            .find(|candidate| candidate.metadata().id == *selection.planner())
+            .ok_or(AdaptiveSchedulingError::NoCompatiblePlanner {
                 strategy: self.strategy,
             })?;
 
-        if !planner.supports(context) {
+        if planner.validate_context(context).is_err() {
             return Err(AdaptiveSchedulingError::PlannerUnsupported {
                 planner: selection.planner().clone(),
             });
@@ -666,9 +662,7 @@ where
     fn select_named(
         &self,
         context: &SchedulingContext,
-        planners: &[Box<
-            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
-        >],
+        planners: &[Box<dyn SchedulingPlanner>],
         requested: &str,
         reason: SelectionReason,
     ) -> AdaptiveSchedulingResult<AdaptiveSelection> {
@@ -678,23 +672,17 @@ where
             }
         })?;
 
-        let planner = planners.iter().find(|candidate| {
-            candidate
-                .metadata()
-                .map(|metadata| metadata.id() == &requested_id)
-                .unwrap_or_else(|| candidate.name() == requested)
-        });
+        let planner = planners
+            .iter()
+            .find(|candidate| candidate.metadata().id == requested_id);
 
-        let planner = match planner {
-            Some(planner) => planner,
-            None => {
-                return Err(AdaptiveSchedulingError::NoCompatiblePlanner {
-                    strategy: self.strategy,
-                });
-            }
+        let Some(planner) = planner else {
+            return Err(AdaptiveSchedulingError::NoCompatiblePlanner {
+                strategy: self.strategy,
+            });
         };
 
-        if !planner.supports(context) {
+        if planner.validate_context(context).is_err() {
             return Err(AdaptiveSchedulingError::PlannerUnsupported {
                 planner: requested_id,
             });
@@ -706,9 +694,7 @@ where
     fn select_automatic(
         &self,
         context: &SchedulingContext,
-        planners: &[Box<
-            dyn SchedulingPlanner<Error = crate::quantum::scheduling::errors::SchedulingError>,
-        >],
+        planners: &[Box<dyn SchedulingPlanner>],
     ) -> AdaptiveSchedulingResult<AdaptiveSelection> {
         /*
          * Automatic selection deliberately uses planner capability metadata
@@ -726,27 +712,16 @@ where
         let mut best: Option<(u8, PlannerId, SelectionReason)> = None;
 
         for planner in planners {
-            if !planner.supports(context) {
+            if planner.validate_context(context).is_err() {
                 continue;
             }
 
-            let metadata = match planner.metadata() {
-                Some(metadata) => metadata,
-                None => continue,
-            };
-
-            let id = match PlannerId::new(metadata.id().as_str().to_owned()) {
-                Ok(id) => id,
-                Err(_) => continue,
-            };
-
+            let metadata = planner.metadata();
             let (rank, reason) = Self::score_planner(metadata, context);
-
-            let candidate = (rank, id, reason);
+            let candidate = (rank, metadata.id.clone(), reason);
 
             let replace = match &best {
                 None => true,
-
                 Some(current) => {
                     candidate.0 > current.0 || (candidate.0 == current.0 && candidate.1 < current.1)
                 }
@@ -757,73 +732,57 @@ where
             }
         }
 
-        /*
-         * Metadata-free planners remain usable as a general fallback.
-         *
-         * This fallback is intentionally deterministic and does not depend on
-         * hash-map ordering.
-         */
-        if best.is_none() {
-            for planner in planners {
-                if !planner.supports(context) {
-                    continue;
-                }
-
-                let name = planner.name();
-
-                let id = PlannerId::new(name.to_owned()).map_err(|_| {
-                    AdaptiveSchedulingError::NoCompatiblePlanner {
-                        strategy: self.strategy,
-                    }
-                })?;
-
-                return Ok(AdaptiveSelection::new(
-                    id,
-                    SelectionReason::GeneralPurposeFallback,
-                ));
-            }
-        }
-
-        let (_, planner, reason) =
-            best.ok_or_else(|| AdaptiveSchedulingError::NoCompatiblePlanner {
-                strategy: self.strategy,
-            })?;
+        let (_, planner, reason) = best.ok_or(AdaptiveSchedulingError::NoCompatiblePlanner {
+            strategy: self.strategy,
+        })?;
 
         Ok(AdaptiveSelection::new(planner, reason))
     }
 
+    #[allow(
+        clippy::useless_let_if_seq,
+        reason = "the flag is set across several later statements"
+    )]
     fn score_planner(
         metadata: &crate::quantum::scheduling::planners::planner::PlannerMetadata,
-        _context: &SchedulingContext,
+        context: &SchedulingContext,
     ) -> (u8, SelectionReason) {
-        /*
-         * This scoring function intentionally remains conservative.
-         *
-         * It recognizes stable planner identifiers instead of embedding
-         * assumptions about hardware, qubit count, topology, or vendor.
-         *
-         * Future planner capability metadata can replace these identifier
-         * checks without changing the adaptive scheduling contract.
-         */
+        use crate::quantum::scheduling::planners::planner::PlannerAlgorithmFamily;
 
-        match metadata.id().as_str() {
-            "scheduling.event" => {
-                /*
-                 * Event scheduling is the most general representation for
-                 * runtime/event-driven workloads. It receives the highest
-                 * generic rank, but only when its planner declares support.
-                 */
-                (40, SelectionReason::DynamicExecution)
-            }
+        // Scores come from declared capabilities and from what the context
+        // asks for, never from hardware, qubit counts or vendors.
+        let capabilities = metadata.capabilities;
+        let mut rank = 10_u8;
+        let mut reason = SelectionReason::GeneralPurposeFallback;
 
-            "scheduling.resource_constrained" => (35, SelectionReason::ResourcePressure),
-
-            "scheduling.list" => (30, SelectionReason::StaticDependencyWorkload),
-
-            "scheduling.critical_path" => (25, SelectionReason::CriticalPathStructure),
-
-            _ => (10, SelectionReason::GeneralPurposeFallback),
+        if context.requires_dynamic_scheduling() && capabilities.feedback {
+            rank = rank.saturating_add(40);
+            reason = SelectionReason::DynamicExecution;
         }
+
+        if !context.resource_requirements().is_empty() && capabilities.resource_aware {
+            rank = rank.saturating_add(25);
+            if reason == SelectionReason::GeneralPurposeFallback {
+                reason = SelectionReason::ResourcePressure;
+            }
+        }
+
+        if !context.dependencies().is_empty() && capabilities.dependency_aware {
+            rank = rank.saturating_add(15);
+            if reason == SelectionReason::GeneralPurposeFallback {
+                reason = if capabilities.algorithm_family == PlannerAlgorithmFamily::CriticalPath {
+                    SelectionReason::CriticalPathStructure
+                } else {
+                    SelectionReason::StaticDependencyWorkload
+                };
+            }
+        }
+
+        if capabilities.algorithm_family == PlannerAlgorithmFamily::CriticalPath {
+            rank = rank.saturating_add(5);
+        }
+
+        (rank, reason)
     }
 }
 
@@ -847,6 +806,32 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::placement::test_support::{diamond_context, span};
+
+    #[test]
+    fn adaptive_selects_and_runs_a_builtin_planner() {
+        let context = diamond_context().with_resource_requirement(5, "readout");
+        let scheduler: AdaptiveAlgorithm = AdaptiveScheduler::new(PlannerSet::with_defaults());
+
+        let selection = scheduler.select(&context).expect("a planner is selected");
+        assert_eq!(selection.planner().as_str(), "scheduling.critical_path");
+        assert_eq!(selection.reason(), &SelectionReason::ResourcePressure);
+
+        let artifact = scheduler
+            .schedule(&context)
+            .expect("adaptive scheduling works");
+        assert_eq!(span(&artifact, 4), (40, 50));
+    }
+
+    #[test]
+    fn adaptive_reports_a_missing_planner() {
+        let scheduler = AdaptiveScheduler::with_strategy(PlannerSet::new(), AdaptiveStrategy::List);
+
+        assert!(matches!(
+            scheduler.select(&diamond_context()),
+            Err(AdaptiveSchedulingError::NoCompatiblePlanner { .. })
+        ));
+    }
 
     #[test]
     fn strategy_defaults_to_automatic() {

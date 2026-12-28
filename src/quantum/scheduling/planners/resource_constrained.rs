@@ -573,7 +573,7 @@ impl ResourceConstrainedOperation {
         self
     }
 
-    fn finish(&self, start: TimePoint) -> ResourceConstrainedResult<TimePoint> {
+    pub(crate) fn finish(&self, start: TimePoint) -> ResourceConstrainedResult<TimePoint> {
         start
             .checked_add(self.duration)
             .ok_or(ResourceConstrainedSchedulingError::TimeOverflow { operation: self.id })
