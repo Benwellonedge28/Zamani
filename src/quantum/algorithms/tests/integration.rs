@@ -44,21 +44,9 @@
 #![deny(unused_must_use)]
 
 use super::super::error::AlgorithmError;
-use super::super::objective::{
-    ClassicalObjective,
-    Objective,
-    ObjectiveDirection,
-};
-use super::super::optimizer::{
-    ConvergenceStatus,
-    GradientDescent,
-    OptimizationConfig,
-    Optimizer,
-};
-use super::super::types::{
-    ObjectiveValue,
-    ParameterVector,
-};
+use super::super::objective::{ClassicalObjective, Objective, ObjectiveDirection};
+use super::super::optimizer::{ConvergenceStatus, GradientDescent, OptimizationConfig, Optimizer};
+use super::super::types::{ObjectiveValue, ParameterVector};
 
 /// Deterministic scalar objective used to exercise the complete classical
 /// algorithm pipeline.
@@ -66,14 +54,12 @@ use super::super::types::{
 /// f(x) = (x - 2)^2
 fn quadratic_objective() -> ClassicalObjective {
     ClassicalObjective::new(|parameters| {
-        let x = parameters
-            .get(0)
-            .ok_or_else(|| {
-                AlgorithmError::invalid_input(
-                    "parameters",
-                    "quadratic integration objective requires parameter 0",
-                )
-            })?;
+        let x = parameters.get(0).ok_or_else(|| {
+            AlgorithmError::invalid_input(
+                "parameters",
+                "quadratic integration objective requires parameter 0",
+            )
+        })?;
 
         ObjectiveValue::new((x - 2.0).powi(2))
     })
@@ -100,8 +86,7 @@ fn integration_config() -> OptimizationConfig {
 
 #[test]
 fn parameter_objective_optimizer_result_pipeline_composes() {
-    let initial = ParameterVector::new(vec![0.0])
-        .expect("integration parameters must be valid");
+    let initial = ParameterVector::new(vec![0.0]).expect("integration parameters must be valid");
 
     let config = integration_config();
 
@@ -126,10 +111,7 @@ fn parameter_objective_optimizer_result_pipeline_composes() {
     assert!(!result.parameters.is_empty());
     assert!(!result.best_parameters.is_empty());
 
-    assert_eq!(
-        result.parameters.len(),
-        result.best_parameters.len()
-    );
+    assert_eq!(result.parameters.len(), result.best_parameters.len());
 
     let x = result
         .parameters
@@ -148,8 +130,7 @@ fn parameter_objective_optimizer_result_pipeline_composes() {
     );
 
     assert!(
-        result.best_objective.get()
-            <= result.objective.get() + 1.0e-12,
+        result.best_objective.get() <= result.objective.get() + 1.0e-12,
         "best objective must not be worse than the final objective"
     );
 
@@ -158,31 +139,18 @@ fn parameter_objective_optimizer_result_pipeline_composes() {
         objective.statistics().evaluations
     );
 
-    assert_eq!(
-        result.statistics.iterations,
-        result.history.len() as u64
-    );
+    assert_eq!(result.statistics.iterations, result.history.len() as u64);
 
-    assert!(
-        result.statistics.objective_evaluations
-            <= config.max_objective_evaluations
-    );
+    assert!(result.statistics.objective_evaluations <= config.max_objective_evaluations);
 
-    assert!(
-        result.statistics.gradient_evaluations
-            <= config.max_gradient_evaluations
-    );
+    assert!(result.statistics.gradient_evaluations <= config.max_gradient_evaluations);
 
-    assert!(
-        result.statistics.optimizer_steps
-            <= config.max_optimizer_steps
-    );
+    assert!(result.statistics.optimizer_steps <= config.max_optimizer_steps);
 }
 
 #[test]
 fn objective_statistics_survive_optimizer_composition() {
-    let initial = ParameterVector::new(vec![1.0])
-        .expect("integration parameters must be valid");
+    let initial = ParameterVector::new(vec![1.0]).expect("integration parameters must be valid");
 
     let config = OptimizationConfig {
         max_iterations: 2,
@@ -210,16 +178,12 @@ fn objective_statistics_survive_optimizer_composition() {
     assert_eq!(statistics.circuit_executions, 0);
     assert_eq!(statistics.shots, 0);
 
-    assert_eq!(
-        result.history.len() as u64,
-        result.statistics.iterations
-    );
+    assert_eq!(result.history.len() as u64, result.statistics.iterations);
 }
 
 #[test]
 fn integration_pipeline_is_deterministic_across_independent_instances() {
-    let initial = ParameterVector::new(vec![-0.5])
-        .expect("integration parameters must be valid");
+    let initial = ParameterVector::new(vec![-0.5]).expect("integration parameters must be valid");
 
     let config = integration_config();
 
@@ -227,48 +191,34 @@ fn integration_pipeline_is_deterministic_across_independent_instances() {
     let mut optimizer_a = GradientDescent::new();
 
     let result_a = optimizer_a
-        .optimize(
-            &mut objective_a,
-            initial.clone(),
-            &config,
-        )
+        .optimize(&mut objective_a, initial.clone(), &config)
         .expect("first integration run must succeed");
 
     let mut objective_b = quadratic_objective();
     let mut optimizer_b = GradientDescent::new();
 
     let result_b = optimizer_b
-        .optimize(
-            &mut objective_b,
-            initial,
-            &config,
-        )
+        .optimize(&mut objective_b, initial, &config)
         .expect("second integration run must succeed");
 
     assert_eq!(result_a, result_b);
-    assert_eq!(
-        objective_a.statistics(),
-        objective_b.statistics()
-    );
+    assert_eq!(objective_a.statistics(), objective_b.statistics());
 }
 
 #[test]
 fn integration_pipeline_preserves_objective_direction() {
-    let initial = ParameterVector::new(vec![0.0])
-        .expect("integration parameters must be valid");
+    let initial = ParameterVector::new(vec![0.0]).expect("integration parameters must be valid");
 
     let config = integration_config();
 
     let mut objective = ClassicalObjective::with_direction(
         |parameters| {
-            let x = parameters
-                .get(0)
-                .ok_or_else(|| {
-                    AlgorithmError::invalid_input(
-                        "parameters",
-                        "maximization integration objective requires parameter 0",
-                    )
-                })?;
+            let x = parameters.get(0).ok_or_else(|| {
+                AlgorithmError::invalid_input(
+                    "parameters",
+                    "maximization integration objective requires parameter 0",
+                )
+            })?;
 
             ObjectiveValue::new(-((x - 2.0).powi(2)))
         },
@@ -277,17 +227,10 @@ fn integration_pipeline_preserves_objective_direction() {
 
     let mut optimizer = GradientDescent::new();
 
-    assert_eq!(
-        objective.direction(),
-        ObjectiveDirection::Maximize
-    );
+    assert_eq!(objective.direction(), ObjectiveDirection::Maximize);
 
     let result = optimizer
-        .optimize(
-            &mut objective,
-            initial,
-            &config,
-        )
+        .optimize(&mut objective, initial, &config)
         .expect("maximization pipeline must succeed");
 
     result
@@ -305,16 +248,14 @@ fn integration_pipeline_preserves_objective_direction() {
     );
 
     assert!(
-        result.best_objective.get()
-            >= result.objective.get() - 1.0e-12,
+        result.best_objective.get() >= result.objective.get() - 1.0e-12,
         "best maximization objective must not be worse than final objective"
     );
 }
 
 #[test]
 fn bounded_integration_run_reports_a_valid_terminal_status() {
-    let initial = ParameterVector::new(vec![10.0])
-        .expect("integration parameters must be valid");
+    let initial = ParameterVector::new(vec![10.0]).expect("integration parameters must be valid");
 
     let config = OptimizationConfig {
         max_iterations: 1,
@@ -328,11 +269,7 @@ fn bounded_integration_run_reports_a_valid_terminal_status() {
     let mut optimizer = GradientDescent::new();
 
     let result = optimizer
-        .optimize(
-            &mut objective,
-            initial,
-            &config,
-        )
+        .optimize(&mut objective, initial, &config)
         .expect("bounded integration run must return a result");
 
     result

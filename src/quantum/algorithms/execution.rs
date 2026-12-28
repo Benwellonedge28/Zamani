@@ -126,10 +126,11 @@ use std::time::Duration;
 
 use crate::quantum::ir::QuantumCircuit;
 
-use super::error::{AlgorithmError, Result};
+use super::error::{AlgorithmError, AlgorithmResource, Result};
+pub use super::types::ExecutionConfig;
 use super::types::{
-    ExecutionConfig, ExecutionDigests, ExecutionMetadata, ExpectationValue, MeasurementCounts,
-    Probability, QubitCount, ResourceKind, ShotCount,
+    ExecutionDigests, ExecutionMetadata, ExpectationValue, MeasurementCounts, Probability,
+    QubitCount, ShotCount,
 };
 
 // =============================================================================
@@ -209,21 +210,37 @@ impl ExecutionRequest {
     /// Creates a measurement execution request.
     ///
     /// Measurement execution requires a positive shot count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn measurement(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::Measurement)
     }
 
     /// Creates an expectation-value execution request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn expectation(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::Expectation)
     }
 
     /// Creates a state-preparation execution request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn state_preparation(circuit: QuantumCircuit, config: ExecutionConfig) -> Result<Self> {
         Self::new(circuit, config, ExecutionMode::StatePreparation)
     }
 
     /// Creates an execution request for an explicit execution mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `validate_circuit` fails.
     pub fn new(
         circuit: QuantumCircuit,
         config: ExecutionConfig,
@@ -234,10 +251,10 @@ impl ExecutionRequest {
         validate_circuit(&circuit, &config)?;
 
         if mode == ExecutionMode::Measurement && config.shots.is_none() {
-            return Err(AlgorithmError::InvalidConfiguration {
-                field: "shots".to_string(),
-                message: "measurement execution requires a positive shot count".to_string(),
-            });
+            return Err(AlgorithmError::invalid_configuration(
+                "shots".to_string(),
+                "measurement execution requires a positive shot count".to_string(),
+            ));
         }
 
         Ok(Self {
@@ -251,6 +268,10 @@ impl ExecutionRequest {
     }
 
     /// Associates the request with an algorithm identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn with_algorithm<S: Into<String>>(mut self, algorithm: S) -> Result<Self> {
         self.algorithm = Some(validate_text(algorithm.into(), "algorithm", 256)?);
 
@@ -258,6 +279,10 @@ impl ExecutionRequest {
     }
 
     /// Associates the request with an algorithm operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn with_operation<S: Into<String>>(mut self, operation: S) -> Result<Self> {
         self.operation = Some(validate_text(operation.into(), "operation", 256)?);
 
@@ -269,6 +294,10 @@ impl ExecutionRequest {
     ///
     /// The observable's mathematical representation is deliberately not
     /// duplicated here.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: requested operation is unsupported; or when `validate_text` fails.
     pub fn with_observable<S: Into<String>>(mut self, observable: S) -> Result<Self> {
         if self.mode != ExecutionMode::Expectation {
             return Err(AlgorithmError::UnsupportedOperation {
@@ -283,36 +312,46 @@ impl ExecutionRequest {
     }
 
     /// Returns the immutable logical circuit.
-    pub fn circuit(&self) -> &QuantumCircuit {
+    #[must_use]
+    pub const fn circuit(&self) -> &QuantumCircuit {
         &self.circuit
     }
 
     /// Returns the execution configuration.
+    #[must_use]
     pub const fn config(&self) -> &ExecutionConfig {
         &self.config
     }
 
     /// Returns the execution mode.
+    #[must_use]
     pub const fn mode(&self) -> ExecutionMode {
         self.mode
     }
 
     /// Returns the optional algorithm identifier.
+    #[must_use]
     pub fn algorithm(&self) -> Option<&str> {
         self.algorithm.as_deref()
     }
 
     /// Returns the optional operation identifier.
+    #[must_use]
     pub fn operation(&self) -> Option<&str> {
         self.operation.as_deref()
     }
 
     /// Returns the optional observable identifier.
+    #[must_use]
     pub fn requested_observable(&self) -> Option<&str> {
         self.requested_observable.as_deref()
     }
 
     /// Returns the logical qubit count using the canonical algorithm type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: qubit count is invalid.
     pub fn qubit_count(&self) -> Result<QubitCount> {
         let count = u64::try_from(self.circuit.num_qubits()).map_err(|_| {
             AlgorithmError::InvalidQubitCount {
@@ -325,11 +364,13 @@ impl ExecutionRequest {
     }
 
     /// Returns the requested measurement-shot count.
+    #[must_use]
     pub const fn shots(&self) -> Option<ShotCount> {
         self.config.shots
     }
 
     /// Returns the configured timeout.
+    #[must_use]
     pub const fn timeout(&self) -> Option<Duration> {
         self.config.timeout
     }
@@ -372,11 +413,16 @@ pub struct ExecutionResult {
 
 impl ExecutionResult {
     /// Creates an empty execution result with valid backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(metadata: ExecutionMetadata) -> Result<Self> {
         if metadata.backend_id.is_empty() {
-            return Err(AlgorithmError::InvalidInput {
-                message: "backend identifier cannot be empty".to_string(),
-            });
+            return Err(AlgorithmError::invalid_input(
+                "execution",
+                "backend identifier cannot be empty".to_string(),
+            ));
         }
 
         Ok(Self {
@@ -391,15 +437,20 @@ impl ExecutionResult {
     }
 
     /// Adds measurement counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `total_shots` fails.
     pub fn with_measurement_counts(mut self, counts: MeasurementCounts) -> Result<Self> {
         counts.validate()?;
 
-        let total = counts.total_shots();
+        let total = counts.total_shots()?;
 
         if total == 0 {
-            return Err(AlgorithmError::InvalidInput {
-                message: "measurement counts cannot represent zero shots".to_string(),
-            });
+            return Err(AlgorithmError::invalid_input(
+                "execution",
+                "measurement counts cannot represent zero shots".to_string(),
+            ));
         }
 
         self.measurement_counts = Some(counts);
@@ -410,7 +461,8 @@ impl ExecutionResult {
     }
 
     /// Adds an expectation value.
-    pub fn with_expectation(mut self, expectation: ExpectationValue) -> Self {
+    #[must_use]
+    pub const fn with_expectation(mut self, expectation: ExpectationValue) -> Self {
         self.expectation = Some(expectation);
         self
     }
@@ -419,6 +471,10 @@ impl ExecutionResult {
     ///
     /// Probabilities are required to be normalized within a strict numerical
     /// tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_probabilities` fails.
     pub fn with_probabilities(
         mut self,
         probabilities: BTreeMap<String, Probability>,
@@ -431,11 +487,16 @@ impl ExecutionResult {
     }
 
     /// Sets the number of circuit executions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the value is rejected.
     pub fn with_circuit_executions(mut self, count: u64) -> Result<Self> {
         if count == 0 {
-            return Err(AlgorithmError::InvalidInput {
-                message: "circuit execution count must be greater than zero".to_string(),
-            });
+            return Err(AlgorithmError::invalid_input(
+                "execution",
+                "circuit execution count must be greater than zero".to_string(),
+            ));
         }
 
         self.circuit_executions = count;
@@ -444,48 +505,57 @@ impl ExecutionResult {
     }
 
     /// Sets explicit shot accounting.
-    pub fn with_shots_executed(mut self, shots: ShotCount) -> Self {
+    #[must_use]
+    pub const fn with_shots_executed(mut self, shots: ShotCount) -> Self {
         self.shots_executed = Some(shots);
         self
     }
 
     /// Sets reproducibility/provenance digests.
+    #[must_use]
     pub fn with_digests(mut self, digests: ExecutionDigests) -> Self {
         self.digests = digests;
         self
     }
 
     /// Returns execution metadata.
+    #[must_use]
     pub const fn metadata(&self) -> &ExecutionMetadata {
         &self.metadata
     }
 
     /// Returns measurement counts, if available.
-    pub fn measurement_counts(&self) -> Option<&MeasurementCounts> {
+    #[must_use]
+    pub const fn measurement_counts(&self) -> Option<&MeasurementCounts> {
         self.measurement_counts.as_ref()
     }
 
     /// Returns the probability distribution in deterministic key order.
-    pub fn probabilities(&self) -> &BTreeMap<String, Probability> {
+    #[must_use]
+    pub const fn probabilities(&self) -> &BTreeMap<String, Probability> {
         &self.probabilities
     }
 
     /// Returns the expectation value, if available.
+    #[must_use]
     pub const fn expectation(&self) -> Option<ExpectationValue> {
         self.expectation
     }
 
     /// Returns the number of executed logical circuits.
+    #[must_use]
     pub const fn circuit_executions(&self) -> u64 {
         self.circuit_executions
     }
 
     /// Returns the number of executed shots, when meaningful.
+    #[must_use]
     pub const fn shots_executed(&self) -> Option<ShotCount> {
         self.shots_executed
     }
 
     /// Returns reproducibility/provenance digests.
+    #[must_use]
     pub const fn digests(&self) -> &ExecutionDigests {
         &self.digests
     }
@@ -495,11 +565,16 @@ impl ExecutionResult {
     /// This is deliberately performed after backend execution so that an
     /// executor cannot silently violate the algorithm-level execution
     /// contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: determinism contract was violated; execution failed after request acceptance.
     pub fn validate_against(&self, request: &ExecutionRequest) -> Result<()> {
         if self.circuit_executions == 0 {
-            return Err(AlgorithmError::InternalInvariantViolation {
-                message: "execution result reports zero circuit executions".to_string(),
-            });
+            return Err(AlgorithmError::internal_invariant(
+                "execution",
+                "execution result reports zero circuit executions".to_string(),
+            ));
         }
 
         // A deterministic request must never be satisfied by a backend that
@@ -526,12 +601,12 @@ impl ExecutionResult {
                 if let Some(requested) = request.config.shots {
                     if let Some(actual) = self.shots_executed {
                         if actual.get() > requested.get() {
-                            return Err(AlgorithmError::ResourceLimitExceeded {
-                                resource: "shots".to_string(),
-                                requested: actual.get() as u128,
-                                limit: requested.get() as u128,
-                                message: "executor returned more shots than requested".to_string(),
-                            });
+                            return Err(AlgorithmError::resource_limit_exceeded(
+                                "shots".to_string(),
+                                actual.get(),
+                                requested.get(),
+                                "executor returned more shots than requested".to_string(),
+                            ));
                         }
                     }
                 }
@@ -577,6 +652,10 @@ pub trait QuantumExecutor {
     ///
     /// The request and its circuit are immutable for the duration of this
     /// call.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn execute(&mut self, request: &ExecutionRequest) -> Result<ExecutionResult>;
 }
 
@@ -600,6 +679,10 @@ pub trait DeterministicQuantumExecutor: QuantumExecutor {}
 /// 3. validates the backend result;
 /// 4. rejects deterministic-contract violations;
 /// 5. returns only a contract-valid result.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when `validate`, `execute` or `validate_against` fails.
 pub fn execute(
     executor: &mut dyn QuantumExecutor,
     request: &ExecutionRequest,
@@ -614,6 +697,10 @@ pub fn execute(
 }
 
 /// Executes a measurement request.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when `measurement` fails.
 pub fn execute_measurement(
     executor: &mut dyn QuantumExecutor,
     circuit: QuantumCircuit,
@@ -625,6 +712,10 @@ pub fn execute_measurement(
 }
 
 /// Executes an expectation-value request and returns the expectation.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] in these cases: execution failed after request acceptance; or when `expectation` or `execute` fails.
 pub fn execute_expectation(
     executor: &mut dyn QuantumExecutor,
     circuit: QuantumCircuit,
@@ -658,26 +749,27 @@ fn validate_circuit(circuit: &QuantumCircuit, config: &ExecutionConfig) -> Resul
             message: "logical qubit count cannot be represented as u64".to_string(),
         })?;
 
-    let gates =
-        u64::try_from(circuit.len()).map_err(|_| AlgorithmError::ResourceLimitExceeded {
-            resource: "gates".to_string(),
-            requested: u128::MAX,
-            limit: config.limits.max_gates as u128,
-            message: "gate count cannot be represented as u64".to_string(),
-        })?;
+    let gates = u64::try_from(circuit.len()).map_err(|_| {
+        AlgorithmError::resource_limit_exceeded(
+            "gates".to_string(),
+            u128::MAX,
+            config.limits.max_gates,
+            "gate count cannot be represented as u64".to_string(),
+        )
+    })?;
 
-    config.limits.check(ResourceKind::Qubits, qubits)?;
+    config.limits.check(AlgorithmResource::Qubits, qubits)?;
 
-    config.limits.check(ResourceKind::Gates, gates)?;
+    config.limits.check(AlgorithmResource::Gates, gates)?;
 
     // The Quantum IR owns circuit semantics. Do not duplicate gate,
     // measurement, namespace, version, or structural validation here.
-    crate::quantum::ir::validate_circuit(circuit).map_err(|error| {
-        AlgorithmError::InvalidCircuit {
+    circuit
+        .validate()
+        .map_err(|error| AlgorithmError::InvalidCircuit {
             circuit: Some(circuit.id().to_string()),
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     Ok(())
 }
@@ -689,6 +781,10 @@ fn validate_circuit(circuit: &QuantumCircuit, config: &ExecutionConfig) -> Resul
 /// Validates a probability distribution.
 ///
 /// The map is deterministic because callers provide a `BTreeMap`.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn validate_probabilities(probabilities: &BTreeMap<String, Probability>) -> Result<()> {
     if probabilities.is_empty() {
         return Ok(());
@@ -710,9 +806,10 @@ fn validate_probabilities(probabilities: &BTreeMap<String, Probability>) -> Resu
     const NORMALIZATION_TOLERANCE: f64 = 1.0e-12;
 
     if (sum - 1.0).abs() > NORMALIZATION_TOLERANCE {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!("probability distribution is not normalized: sum={sum}"),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "execution",
+            format!("probability distribution is not normalized: sum={sum}"),
+        ));
     }
 
     Ok(())
@@ -728,24 +825,26 @@ fn validate_probabilities(probabilities: &BTreeMap<String, Probability>) -> Resu
 /// characters are therefore rejected.
 fn validate_text(value: String, field: &str, maximum_bytes: usize) -> Result<String> {
     if value.is_empty() {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!("{field} cannot be empty"),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "execution",
+            format!("{field} cannot be empty"),
+        ));
     }
 
     if value.len() > maximum_bytes {
-        return Err(AlgorithmError::ResourceLimitExceeded {
-            resource: format!("{field}_bytes"),
-            requested: value.len() as u128,
-            limit: maximum_bytes as u128,
-            message: format!("{field} exceeds its maximum byte length"),
-        });
+        return Err(AlgorithmError::resource_limit_exceeded(
+            format!("{field}_bytes"),
+            value.len(),
+            maximum_bytes,
+            format!("{field} exceeds its maximum byte length"),
+        ));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!("{field} contains control characters"),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "execution",
+            format!("{field} contains control characters"),
+        ));
     }
 
     Ok(value)
@@ -756,6 +855,10 @@ fn validate_text(value: String, field: &str, maximum_bytes: usize) -> Result<Str
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -796,8 +899,13 @@ mod tests {
     // -------------------------------------------------------------------------
 
     fn test_circuit() -> QuantumCircuit {
-        QuantumCircuit::try_new_with_limits(1, 1, QuantumIrLimits::production())
-            .expect("valid test circuit")
+        QuantumCircuit::try_new_with_limits(
+            crate::quantum::ir::CircuitId::new(1),
+            1,
+            1,
+            QuantumIrLimits::production(),
+        )
+        .expect("valid test circuit")
     }
 
     // -------------------------------------------------------------------------

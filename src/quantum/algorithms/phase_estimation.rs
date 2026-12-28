@@ -102,8 +102,8 @@
 
 use std::fmt;
 
-use super::error::{AlgorithmError, Result};
-use super::types::{AlgorithmId, AlgorithmVersion, ExecutionConfig};
+use super::error::{AlgorithmError, AlgorithmResource, Result};
+use super::types::{AlgorithmId, AlgorithmVersion, ExecutionConfig, ShotCount};
 
 // =============================================================================
 // Algorithm identity
@@ -135,6 +135,19 @@ const PHASE_MAX: f64 = 1.0;
 /// This is intentionally conservative. Resource limits remain configurable
 /// below and are always checked before execution.
 const MAX_PHASE_REGISTER_BITS: usize = 64;
+
+/// Shots taken by the default phase-estimation configuration.
+const DEFAULT_PHASE_ESTIMATION_SHOTS: u64 = 1_024;
+
+/// The error for a phase register wider than [`MAX_PHASE_REGISTER_BITS`].
+fn phase_register_limit(requested: usize) -> AlgorithmError {
+    AlgorithmError::resource_limit_exceeded(
+        AlgorithmResource::Qubits,
+        requested,
+        MAX_PHASE_REGISTER_BITS,
+        "phase register exceeds the maximum supported width",
+    )
+}
 
 // =============================================================================
 // Unitary abstraction
@@ -199,6 +212,10 @@ pub struct ControlledPower {
 
 impl ControlledPower {
     /// Creates a controlled power from a phase-register index.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `checked_power_of_two` fails.
     pub fn new(control_index: usize) -> Result<Self> {
         let exponent = checked_power_of_two(control_index)?;
 
@@ -225,12 +242,16 @@ pub struct InverseQftPlan {
 
 impl InverseQftPlan {
     /// Creates a validated inverse-QFT plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(qubit_count: usize) -> Result<Self> {
         if qubit_count == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         Ok(Self {
@@ -267,61 +288,81 @@ pub struct PhaseEstimationPlan {
 
 impl PhaseEstimationPlan {
     /// Total number of logical qubits required by QPE.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn total_qubits(&self) -> Result<usize> {
         self.phase_qubits
             .checked_add(self.target_qubits)
             .ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded(
-                    "total QPE qubit count overflowed usize".to_owned(),
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::Qubits,
+                    (self.phase_qubits as u128) + (self.target_qubits as u128),
+                    usize::MAX,
+                    "total QPE qubit count does not fit in usize",
                 )
             })
     }
 
     /// Validates the logical plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `checked_power_of_two` fails.
     pub fn validate(&self) -> Result<()> {
         if self.phase_qubits == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         if self.target_qubits == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         if self.phase_qubits != self.controlled_powers.len() {
-            return Err(AlgorithmError::DimensionMismatch {
-                expected: self.phase_qubits,
-                actual: self.controlled_powers.len(),
-            });
+            return Err(AlgorithmError::dimension_mismatch(
+                "expected",
+                self.phase_qubits,
+                "actual",
+                self.controlled_powers.len(),
+                "dimension mismatch",
+            ));
         }
 
         if self.inverse_qft.qubit_count != self.phase_qubits {
-            return Err(AlgorithmError::DimensionMismatch {
-                expected: self.phase_qubits,
-                actual: self.inverse_qft.qubit_count,
-            });
+            return Err(AlgorithmError::dimension_mismatch(
+                "expected",
+                self.phase_qubits,
+                "actual",
+                self.inverse_qft.qubit_count,
+                "dimension mismatch",
+            ));
         }
 
         if self.unitary_id.is_empty() {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "phase_estimation",
                 "unitary identifier must not be empty".to_owned(),
             ));
         }
 
         if self.eigenstate_id.is_empty() {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "phase_estimation",
                 "eigenstate identifier must not be empty".to_owned(),
             ));
         }
 
         for (expected_index, operation) in self.controlled_powers.iter().enumerate() {
             if operation.control_index != expected_index {
-                return Err(AlgorithmError::InternalInvariantViolation(
+                return Err(AlgorithmError::internal_invariant(
+                    "phase_estimation",
                     "controlled powers must be ordered by phase-register index".to_owned(),
                 ));
             }
@@ -329,7 +370,8 @@ impl PhaseEstimationPlan {
             let expected_exponent = checked_power_of_two(expected_index)?;
 
             if operation.exponent != expected_exponent {
-                return Err(AlgorithmError::InternalInvariantViolation(
+                return Err(AlgorithmError::internal_invariant(
+                    "phase_estimation",
                     "controlled-unitary exponent does not match phase-register index".to_owned(),
                 ));
             }
@@ -376,40 +418,49 @@ impl Default for PhaseEstimationLimits {
 
 impl PhaseEstimationLimits {
     /// Validates the resource policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<()> {
         if self.max_phase_qubits == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "max_phase_qubits must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_phase_qubits > MAX_PHASE_REGISTER_BITS {
-            return Err(AlgorithmError::InvalidConfiguration(format!(
-                "max_phase_qubits cannot exceed {}",
-                MAX_PHASE_REGISTER_BITS
-            )));
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
+                format!("max_phase_qubits cannot exceed {MAX_PHASE_REGISTER_BITS}"),
+            ));
         }
 
         if self.max_target_qubits == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "max_target_qubits must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_total_qubits == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "max_total_qubits must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_controlled_powers == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "max_controlled_powers must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_shots == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "max_shots must be greater than zero".to_owned(),
             ));
         }
@@ -419,10 +470,12 @@ impl PhaseEstimationLimits {
 
     fn validate_phase_qubits(&self, value: usize) -> Result<()> {
         if value > self.max_phase_qubits {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "QPE requires {} phase qubits but the limit is {}",
-                value, self.max_phase_qubits
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Qubits,
+                value,
+                self.max_phase_qubits,
+                "QPE requires phase qubits beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -430,10 +483,12 @@ impl PhaseEstimationLimits {
 
     fn validate_target_qubits(&self, value: usize) -> Result<()> {
         if value > self.max_target_qubits {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "QPE requires {} target qubits but the limit is {}",
-                value, self.max_target_qubits
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Qubits,
+                value,
+                self.max_target_qubits,
+                "QPE requires target qubits beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -441,10 +496,12 @@ impl PhaseEstimationLimits {
 
     fn validate_total_qubits(&self, value: usize) -> Result<()> {
         if value > self.max_total_qubits {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "QPE requires {} total logical qubits but the limit is {}",
-                value, self.max_total_qubits
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Qubits,
+                value,
+                self.max_total_qubits,
+                "QPE requires total logical qubits beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -452,10 +509,12 @@ impl PhaseEstimationLimits {
 
     fn validate_shots(&self, value: u64) -> Result<()> {
         if value > self.max_shots {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "QPE requests {} shots but the limit is {}",
-                value, self.max_shots
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Shots,
+                value,
+                self.max_shots,
+                "QPE requests shots beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -486,19 +545,20 @@ pub struct PhasePrecision {
 
 impl PhasePrecision {
     /// Creates precision from an explicit phase-register size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input is invalid.
     pub fn from_qubits(phase_qubits: usize) -> Result<Self> {
         if phase_qubits == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         if phase_qubits > MAX_PHASE_REGISTER_BITS {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "phase register cannot exceed {} qubits",
-                MAX_PHASE_REGISTER_BITS
-            )));
+            return Err(phase_register_limit(phase_qubits));
         }
 
         Ok(Self {
@@ -514,25 +574,21 @@ impl PhasePrecision {
     /// ```text
     /// 2^-n <= target_precision
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_precision` fails.
     pub fn from_target(target_precision: f64) -> Result<Self> {
         validate_precision(target_precision)?;
 
-        let mut qubits = 0usize;
-        let mut resolution = 1.0_f64;
-
-        while resolution > target_precision {
-            qubits = qubits.checked_add(1).ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded("phase-register size overflowed".to_owned())
-            })?;
-
-            if qubits > MAX_PHASE_REGISTER_BITS {
-                return Err(AlgorithmError::ResourceLimitExceeded(
-                    "requested phase precision requires too many phase qubits".to_owned(),
-                ));
-            }
-
-            resolution *= 0.5;
-        }
+        // Halving is exact in binary floating point, so 2^-n is computed
+        // without rounding for every supported register width.
+        let qubits = (0..=MAX_PHASE_REGISTER_BITS)
+            .find(|&bits| {
+                i32::try_from(bits)
+                    .is_ok_and(|exponent| 2.0_f64.powi(-exponent) <= target_precision)
+            })
+            .ok_or_else(|| phase_register_limit(MAX_PHASE_REGISTER_BITS + 1))?;
 
         Ok(Self {
             phase_qubits: qubits.max(1),
@@ -541,24 +597,29 @@ impl PhasePrecision {
     }
 
     /// Binary phase resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn resolution(&self) -> Result<f64> {
         phase_resolution(self.phase_qubits)
     }
 
     /// Validates this precision policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_precision` fails.
     pub fn validate(&self) -> Result<()> {
         if self.phase_qubits == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         if self.phase_qubits > MAX_PHASE_REGISTER_BITS {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "phase register cannot exceed {} qubits",
-                MAX_PHASE_REGISTER_BITS
-            )));
+            return Err(phase_register_limit(self.phase_qubits));
         }
 
         if let Some(value) = self.target_precision {
@@ -597,12 +658,17 @@ pub struct PhaseEstimationConfig {
 }
 
 impl Default for PhaseEstimationConfig {
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn default() -> Self {
-        let execution = ExecutionConfig::default();
+        let mut execution = ExecutionConfig::default();
+        execution.shots = ShotCount::new(DEFAULT_PHASE_ESTIMATION_SHOTS).ok();
 
         Self {
             precision: PhasePrecision::from_qubits(8).expect("constant default precision is valid"),
-            shots: execution.shots,
+            shots: DEFAULT_PHASE_ESTIMATION_SHOTS,
             confidence: 0.95,
             execution,
             limits: PhaseEstimationLimits::default(),
@@ -613,6 +679,10 @@ impl Default for PhaseEstimationConfig {
 
 impl PhaseEstimationConfig {
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `validate_phase_qubits`, `validate_shots` or `validate_confidence` fails.
     pub fn validate(&self) -> Result<()> {
         self.precision.validate()?;
         self.limits.validate()?;
@@ -621,7 +691,8 @@ impl PhaseEstimationConfig {
             .validate_phase_qubits(self.precision.phase_qubits)?;
 
         if self.shots == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "QPE requires at least one execution shot".to_owned(),
             ));
         }
@@ -632,8 +703,9 @@ impl PhaseEstimationConfig {
 
         self.execution.validate()?;
 
-        if self.execution.shots != self.shots {
-            return Err(AlgorithmError::InvalidConfiguration(
+        if self.execution.requested_shots() != self.shots {
+            return Err(AlgorithmError::invalid_configuration(
+                "phase_estimation",
                 "execution.shots must equal PhaseEstimationConfig.shots".to_owned(),
             ));
         }
@@ -650,7 +722,7 @@ impl PhaseEstimationConfig {
 ///
 /// This is the adapter boundary between the algorithm and the shared
 /// execution subsystem.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PhaseEstimationExecutionRequest {
     /// Logical QPE plan.
     pub plan: PhaseEstimationPlan,
@@ -670,6 +742,10 @@ pub struct PhaseEstimationExecutionRequest {
 
 impl PhaseEstimationExecutionRequest {
     /// Validates the execution request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         self.plan.validate()?;
         self.execution.validate()?;
@@ -691,9 +767,14 @@ pub struct PhaseMeasurement {
 
 impl PhaseMeasurement {
     /// Creates a validated phase measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(value: u64, count: u64) -> Result<Self> {
         if count == 0 {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "phase_estimation",
                 "phase measurement count must be greater than zero".to_owned(),
             ));
         }
@@ -703,7 +784,7 @@ impl PhaseMeasurement {
 }
 
 /// Execution result consumed by the QPE decoder.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PhaseEstimationExecutionResult {
     /// Number of phase-register qubits.
     pub phase_qubits: usize,
@@ -723,27 +804,33 @@ pub struct PhaseEstimationExecutionResult {
 
 impl PhaseEstimationExecutionResult {
     /// Creates a validated execution result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `max_phase_measurement` fails.
     pub fn new(
         phase_qubits: usize,
         shots: u64,
         measurements: Vec<PhaseMeasurement>,
     ) -> Result<Self> {
         if phase_qubits == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         if shots == 0 {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "phase_estimation",
                 "QPE execution requires at least one shot".to_owned(),
             ));
         }
 
         if measurements.is_empty() {
-            return Err(AlgorithmError::EmptyInput(
-                "QPE execution returned no phase measurements".to_owned(),
+            return Err(AlgorithmError::invalid_input(
+                "measurements",
+                "QPE execution returned no phase measurements",
             ));
         }
 
@@ -753,23 +840,30 @@ impl PhaseEstimationExecutionResult {
 
         for measurement in &measurements {
             if measurement.value > max_value {
-                return Err(AlgorithmError::InvalidInput(
+                return Err(AlgorithmError::invalid_input(
+                    "phase_estimation",
                     "phase measurement exceeds phase-register range".to_owned(),
                 ));
             }
 
             total = total.checked_add(measurement.count).ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded(
-                    "phase measurement count overflowed u64".to_owned(),
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::Shots,
+                    u128::from(total) + u128::from(measurement.count),
+                    u64::MAX,
+                    "phase measurement count does not fit in u64",
                 )
             })?;
         }
 
         if total != shots {
-            return Err(AlgorithmError::ExecutionFailed(format!(
-                "phase measurement counts total {} but execution reports {} shots",
-                total, shots
-            )));
+            return Err(AlgorithmError::execution_failed(
+                None,
+                "phase_estimation",
+                format!(
+                    "phase measurement counts total {total} but execution reports {shots} shots"
+                ),
+            ));
         }
 
         Ok(Self {
@@ -789,6 +883,10 @@ impl PhaseEstimationExecutionResult {
 /// selected backend.
 pub trait PhaseEstimationExecutor {
     /// Executes a QPE request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn execute(
         &mut self,
         request: &PhaseEstimationExecutionRequest,
@@ -833,6 +931,10 @@ pub struct PhaseEstimate {
 impl PhaseEstimate {
     /// Returns whether the statistical interval satisfies a requested
     /// absolute half-width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_precision` fails.
     pub fn meets_precision(&self, precision: f64) -> Result<bool> {
         validate_precision(precision)?;
 
@@ -911,6 +1013,10 @@ pub struct PhaseEstimation {
 
 impl PhaseEstimation {
     /// Creates a validated QPE instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn new(config: PhaseEstimationConfig) -> Result<Self> {
         config.validate()?;
 
@@ -918,11 +1024,16 @@ impl PhaseEstimation {
     }
 
     /// Returns the immutable configuration.
-    pub fn config(&self) -> &PhaseEstimationConfig {
+    #[must_use]
+    pub const fn config(&self) -> &PhaseEstimationConfig {
         &self.config
     }
 
     /// Builds the backend-independent logical QPE plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_problem`, `validate`, `total_qubits` or `validate_phase_qubits` fails.
     pub fn build_plan<U, S>(&self, unitary: &U, eigenstate: &S) -> Result<PhaseEstimationPlan>
     where
         U: Unitary,
@@ -963,8 +1074,11 @@ impl PhaseEstimation {
         self.config.limits.validate_total_qubits(total_qubits)?;
 
         if phase_qubits > self.config.limits.max_controlled_powers {
-            return Err(AlgorithmError::ResourceLimitExceeded(
-                "QPE controlled-power count exceeds configured limit".to_owned(),
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Custom,
+                phase_qubits,
+                self.config.limits.max_controlled_powers,
+                "QPE controlled-power count exceeds configured limit",
             ));
         }
 
@@ -972,6 +1086,10 @@ impl PhaseEstimation {
     }
 
     /// Builds a complete execution request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `build_plan` or `validate` fails.
     pub fn build_request<U, S>(
         &self,
         unitary: &U,
@@ -988,7 +1106,7 @@ impl PhaseEstimation {
             execution: self.config.execution.clone(),
             algorithm: PHASE_ESTIMATION_ID,
             algorithm_version: PHASE_ESTIMATION_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
         };
 
         request.validate()?;
@@ -997,6 +1115,10 @@ impl PhaseEstimation {
     }
 
     /// Executes QPE through the injected executor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `build_request`, `execute` or `decode_phase` fails.
     pub fn run<U, S, E>(
         &self,
         unitary: &U,
@@ -1013,17 +1135,25 @@ impl PhaseEstimation {
         let execution = executor.execute(&request)?;
 
         if execution.phase_qubits != request.plan.phase_qubits {
-            return Err(AlgorithmError::ExecutionFailed(format!(
-                "executor returned {} phase qubits but {} were requested",
-                execution.phase_qubits, request.plan.phase_qubits
-            )));
+            return Err(AlgorithmError::execution_failed(
+                None,
+                "phase_estimation",
+                format!(
+                    "executor returned {} phase qubits but {} were requested",
+                    execution.phase_qubits, request.plan.phase_qubits
+                ),
+            ));
         }
 
         if execution.shots != self.config.shots {
-            return Err(AlgorithmError::ExecutionFailed(format!(
-                "executor returned {} shots but {} were requested",
-                execution.shots, self.config.shots
-            )));
+            return Err(AlgorithmError::execution_failed(
+                None,
+                "phase_estimation",
+                format!(
+                    "executor returned {} shots but {} were requested",
+                    execution.shots, self.config.shots
+                ),
+            ));
         }
 
         let estimate = decode_phase(&execution, self.config.confidence)?;
@@ -1034,7 +1164,7 @@ impl PhaseEstimation {
             phase_qubits: request.plan.phase_qubits,
             algorithm: PHASE_ESTIMATION_ID,
             algorithm_version: PHASE_ESTIMATION_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
             unitary_id: request.plan.unitary_id,
             eigenstate_id: request.plan.eigenstate_id,
             backend_id: execution.backend_id,
@@ -1057,36 +1187,41 @@ where
     let eigenstate_qubits = eigenstate.qubit_count();
 
     if unitary_qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if eigenstate_qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if unitary_qubits != eigenstate_qubits {
-        return Err(AlgorithmError::DimensionMismatch {
-            expected: unitary_qubits,
-            actual: eigenstate_qubits,
-        });
+        return Err(AlgorithmError::dimension_mismatch(
+            "expected",
+            unitary_qubits,
+            "actual",
+            eigenstate_qubits,
+            "dimension mismatch",
+        ));
     }
 
     limits.validate_target_qubits(unitary_qubits)?;
 
     if unitary.identifier().is_empty() {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "phase_estimation",
             "unitary identifier must not be empty".to_owned(),
         ));
     }
 
     if eigenstate.identifier().is_empty() {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "phase_estimation",
             "eigenstate identifier must not be empty".to_owned(),
         ));
     }
@@ -1104,6 +1239,14 @@ where
 /// estimate. This is deterministic when the distribution is deterministic.
 ///
 /// Ties are resolved by selecting the numerically smaller measurement value.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when `validate_confidence`, `phase_resolution`, `max_by` or `phase_register_size` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn decode_phase(
     execution: &PhaseEstimationExecutionResult,
     confidence: f64,
@@ -1111,8 +1254,9 @@ pub fn decode_phase(
     validate_confidence(confidence)?;
 
     if execution.measurements.is_empty() {
-        return Err(AlgorithmError::EmptyInput(
-            "cannot decode phase from an empty measurement distribution".to_owned(),
+        return Err(AlgorithmError::invalid_input(
+            "measurements",
+            "cannot decode phase from an empty measurement distribution",
         ));
     }
 
@@ -1127,7 +1271,7 @@ pub fn decode_phase(
                 .then_with(|| right.value.cmp(&left.value))
         })
         .ok_or_else(|| {
-            AlgorithmError::EmptyInput("cannot select a phase measurement".to_owned())
+            AlgorithmError::invalid_input("measurements", "cannot select a phase measurement")
         })?;
 
     let phase = selected.value as f64 / phase_register_size(execution.phase_qubits)?;
@@ -1140,7 +1284,8 @@ pub fn decode_phase(
     let width = upper_bound - lower_bound;
 
     if !width.is_finite() || width < 0.0 {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "phase_estimation",
             "phase confidence interval is invalid".to_owned(),
         ));
     }
@@ -1163,6 +1308,10 @@ pub fn decode_phase(
 /// The interval is derived from the empirical frequency of the selected phase
 /// bin. It represents the statistical uncertainty of selecting that bin; the
 /// separate binary quantization error is reported through `resolution`.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn phase_confidence_interval(
     execution: &PhaseEstimationExecutionResult,
     selected_value: u64,
@@ -1172,11 +1321,11 @@ fn phase_confidence_interval(
         .measurements
         .iter()
         .find(|measurement| measurement.value == selected_value)
-        .map(|measurement| measurement.count)
-        .unwrap_or(0);
+        .map_or(0, |measurement| measurement.count);
 
     if selected_count == 0 {
-        return Err(AlgorithmError::InternalInvariantViolation(
+        return Err(AlgorithmError::internal_invariant(
+            "phase_estimation",
             "selected phase measurement has zero count".to_owned(),
         ));
     }
@@ -1193,7 +1342,8 @@ fn phase_confidence_interval(
     let variance = (p * (1.0 - p) / n) + (z2 / (4.0 * n * n));
 
     if !variance.is_finite() || variance < 0.0 {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "phase_estimation",
             "phase confidence variance is invalid".to_owned(),
         ));
     }
@@ -1238,40 +1388,34 @@ fn phase_confidence_interval(
 /// measurement value is represented by u64.
 fn phase_register_size(qubits: usize) -> Result<f64> {
     if qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if qubits > MAX_PHASE_REGISTER_BITS {
-        return Err(AlgorithmError::ResourceLimitExceeded(format!(
-            "phase register cannot exceed {} qubits",
-            MAX_PHASE_REGISTER_BITS
-        )));
+        return Err(phase_register_limit(qubits));
     }
 
-    let size = 2_u64.checked_pow(qubits as u32).ok_or_else(|| {
-        AlgorithmError::ResourceLimitExceeded("phase-register size overflowed u64".to_owned())
-    })?;
+    // Every power of two up to 2^64 is exactly representable as f64, so this
+    // also covers the full 64-qubit register whose size does not fit in u64.
+    let exponent = i32::try_from(qubits).map_err(|_| phase_register_limit(qubits))?;
 
-    Ok(size as f64)
+    Ok(2.0_f64.powi(exponent))
 }
 
 /// Returns the maximum valid phase-register measurement.
 fn max_phase_measurement(qubits: usize) -> Result<u64> {
     if qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if qubits > MAX_PHASE_REGISTER_BITS {
-        return Err(AlgorithmError::ResourceLimitExceeded(format!(
-            "phase register cannot exceed {} qubits",
-            MAX_PHASE_REGISTER_BITS
-        )));
+        return Err(phase_register_limit(qubits));
     }
 
     if qubits == 64 {
@@ -1288,7 +1432,8 @@ fn phase_resolution(qubits: usize) -> Result<f64> {
     let resolution = 1.0 / size;
 
     if !resolution.is_finite() || resolution <= 0.0 {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "phase_estimation",
             "phase resolution is invalid".to_owned(),
         ));
     }
@@ -1299,8 +1444,11 @@ fn phase_resolution(qubits: usize) -> Result<f64> {
 /// Safely calculates 2^index.
 fn checked_power_of_two(index: usize) -> Result<u64> {
     if index >= 64 {
-        return Err(AlgorithmError::ResourceLimitExceeded(
-            "controlled-unitary exponent cannot be represented by u64".to_owned(),
+        return Err(AlgorithmError::resource_limit_exceeded(
+            AlgorithmResource::Custom,
+            index,
+            63_u32,
+            "controlled-unitary exponent cannot be represented by u64",
         ));
     }
 
@@ -1310,16 +1458,14 @@ fn checked_power_of_two(index: usize) -> Result<u64> {
 /// Validates a phase.
 fn validate_phase(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "phase must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("phase", value));
     }
 
     if !(PHASE_MIN..PHASE_MAX).contains(&value) {
-        return Err(AlgorithmError::InvalidParameter(format!(
-            "phase must be in [0, 1), received {}",
-            value
-        )));
+        return Err(AlgorithmError::invalid_parameter(
+            "phase_estimation",
+            format!("phase must be in [0, 1), received {value}"),
+        ));
     }
 
     Ok(())
@@ -1328,13 +1474,12 @@ fn validate_phase(value: f64) -> Result<()> {
 /// Validates a phase precision.
 fn validate_precision(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "phase precision must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("phase precision", value));
     }
 
     if value <= 0.0 || value >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "phase_estimation",
             "phase precision must be greater than zero and less than one".to_owned(),
         ));
     }
@@ -1345,13 +1490,12 @@ fn validate_precision(value: f64) -> Result<()> {
 /// Validates a confidence level.
 fn validate_confidence(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "confidence must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("confidence", value));
     }
 
     if value <= 0.0 || value >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "phase_estimation",
             "confidence must be strictly between zero and one".to_owned(),
         ));
     }
@@ -1364,15 +1508,21 @@ fn validate_confidence(value: f64) -> Result<()> {
 /// Acklam rational approximation.
 ///
 /// No external statistics dependency is required.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn inverse_standard_normal(p: f64) -> Result<f64> {
     if !p.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "normal-distribution probability must be finite".to_owned(),
+        return Err(AlgorithmError::non_finite_value(
+            "normal-distribution probability",
+            p,
         ));
     }
 
     if p <= 0.0 || p >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "phase_estimation",
             "normal-distribution probability must be strictly between zero and one".to_owned(),
         ));
     }
@@ -1418,23 +1568,53 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     } else if p <= HIGH {
         let q = p - 0.5;
         let r = q * q;
 
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
+        result = A[0]
+            .mul_add(r, A[1])
+            .mul_add(r, A[2])
+            .mul_add(r, A[3])
+            .mul_add(r, A[4])
+            .mul_add(r, A[5])
+            * q
+            / B[0]
+                .mul_add(r, B[1])
+                .mul_add(r, B[2])
+                .mul_add(r, B[3])
+                .mul_add(r, B[4])
+                .mul_add(r, 1.0);
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = -C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     }
 
     if !result.is_finite() {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "phase_estimation",
             "inverse normal approximation produced a non-finite result".to_owned(),
         ));
     }
@@ -1447,6 +1627,10 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1497,7 +1681,9 @@ mod tests {
             self.calls += 1;
 
             if request.plan.phase_qubits != self.phase_qubits {
-                return Err(AlgorithmError::ExecutionFailed(
+                return Err(AlgorithmError::execution_failed(
+                    None,
+                    "phase_estimation",
                     "test executor received unexpected phase-register size".to_owned(),
                 ));
             }
@@ -1510,11 +1696,15 @@ mod tests {
         }
     }
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn execution_config(shots: u64) -> ExecutionConfig {
         let mut config = ExecutionConfig::default();
 
-        config.shots = shots;
-        config.seed = Some(42);
+        config.shots = Some(ShotCount::new(shots).expect("test shots are positive"));
+        config.seed = Some(super::super::types::Seed::new(42));
         config.deterministic = true;
 
         config

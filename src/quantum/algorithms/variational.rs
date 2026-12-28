@@ -117,12 +117,24 @@ pub const VARIATIONAL_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0)
 /// simulator, QPU, hardware topology, credentials, or transport.
 pub trait Ansatz {
     /// Returns the number of classical parameters accepted by this ansatz.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn parameter_count(&self) -> Result<usize>;
 
     /// Builds a logical Quantum IR circuit from validated parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn build(&self, parameters: &ParameterVector) -> Result<QuantumCircuit>;
 
     /// Performs ansatz-local validation independent of a parameter vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn validate(&self) -> Result<()> {
         let parameter_count = self.parameter_count()?;
 
@@ -169,6 +181,10 @@ where
     A: Ansatz,
 {
     /// Creates and fully validates a variational problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: required dimensions do not agree; or when `validate`, `require_non_empty` or `parameter_count` fails.
     pub fn new(ansatz: A, initial_parameters: ParameterVector) -> Result<Self> {
         ansatz.validate()?;
         initial_parameters.validate()?;
@@ -197,17 +213,21 @@ where
 
     /// Returns the immutable ansatz.
     #[must_use]
-    pub fn ansatz(&self) -> &A {
+    pub const fn ansatz(&self) -> &A {
         &self.ansatz
     }
 
     /// Returns the immutable initial parameters.
     #[must_use]
-    pub fn initial_parameters(&self) -> &ParameterVector {
+    pub const fn initial_parameters(&self) -> &ParameterVector {
         &self.initial_parameters
     }
 
     /// Returns the validated number of classical parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn parameter_count(&self) -> Result<usize> {
         self.ansatz.parameter_count()
     }
@@ -216,6 +236,10 @@ where
     ///
     /// This is the explicit integration point between generic variational
     /// orchestration and the canonical Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the built value is invalid.
     pub fn build_initial_circuit(&self) -> Result<QuantumCircuit> {
         self.ansatz.build(&self.initial_parameters)
     }
@@ -226,7 +250,7 @@ where
 // =============================================================================
 
 /// Policy controlling one generic variational optimization invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct VariationalConfig {
     /// Canonical classical optimization policy.
     pub optimization: OptimizationConfig,
@@ -236,17 +260,12 @@ pub struct VariationalConfig {
     pub require_convergence: bool,
 }
 
-impl Default for VariationalConfig {
-    fn default() -> Self {
-        Self {
-            optimization: OptimizationConfig::default(),
-            require_convergence: false,
-        }
-    }
-}
-
 impl VariationalConfig {
     /// Validates the complete variational policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<()> {
         self.optimization.validate()
     }
@@ -310,29 +329,33 @@ impl VariationalResult {
 
     /// Returns the final parameter vector.
     #[must_use]
-    pub fn parameters(&self) -> &ParameterVector {
+    pub const fn parameters(&self) -> &ParameterVector {
         &self.optimization.parameters
     }
 
     /// Returns the best parameter vector.
     #[must_use]
-    pub fn best_parameters(&self) -> &ParameterVector {
+    pub const fn best_parameters(&self) -> &ParameterVector {
         &self.optimization.best_parameters
     }
 
     /// Returns the final objective value.
     #[must_use]
-    pub fn objective(&self) -> super::types::ObjectiveValue {
+    pub const fn objective(&self) -> super::types::ObjectiveValue {
         self.optimization.objective
     }
 
     /// Returns the best objective value observed.
     #[must_use]
-    pub fn best_objective(&self) -> super::types::ObjectiveValue {
+    pub const fn best_objective(&self) -> super::types::ObjectiveValue {
         self.optimization.best_objective
     }
 
     /// Validates the complete result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.metadata.algorithm != AlgorithmId::Variational {
             return Err(AlgorithmError::internal_invariant(
@@ -394,6 +417,10 @@ where
     O: Optimizer,
 {
     /// Creates a validated variational orchestrator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn new(optimizer: O, config: VariationalConfig) -> Result<Self> {
         config.validate()?;
 
@@ -405,6 +432,10 @@ where
     }
 
     /// Associates an implementation identifier with result metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `with_implementation` fails.
     pub fn with_implementation<S: Into<String>>(mut self, implementation: S) -> Result<Self> {
         self.metadata = self.metadata.with_implementation(implementation)?;
 
@@ -428,6 +459,10 @@ where
     /// This is the low-level integration point used by specialized algorithms
     /// such as VQE and QAOA. The objective remains responsible for converting
     /// parameters into quantum execution when required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `require_non_empty` or `optimize` fails.
     pub fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -474,6 +509,10 @@ where
     /// The ansatz is validated by `VariationalProblem`. The objective remains
     /// the execution-aware component, so this method does not execute the
     /// initial circuit merely to validate the problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: required dimensions do not agree; or when `parameter_count` fails.
     pub fn solve<A>(
         &mut self,
         problem: &VariationalProblem<A>,

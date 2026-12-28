@@ -90,18 +90,8 @@
 #![deny(unused_must_use)]
 
 use super::super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    Energy,
-    ExpectationValue,
-    ParameterIndex,
-    Probability,
-    QubitCount,
-    Seed,
-    ShotCount,
-    DEFAULT_MAX_QUBITS,
-    DEFAULT_MAX_SHOTS,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, Energy, ExpectationValue, ParameterIndex,
+    Probability, QubitCount, Seed, ShotCount, DEFAULT_MAX_QUBITS, DEFAULT_MAX_SHOTS,
 };
 
 /// All currently supported algorithm identifiers must have stable,
@@ -121,10 +111,7 @@ fn algorithm_ids_are_stable_and_non_empty() {
     for algorithm in algorithms {
         let name = algorithm.as_str();
 
-        assert!(
-            !name.is_empty(),
-            "algorithm identifier must not be empty"
-        );
+        assert!(!name.is_empty(), "algorithm identifier must not be empty");
 
         assert!(
             name.is_ascii(),
@@ -162,7 +149,7 @@ fn algorithm_ids_are_unique() {
     }
 }
 
-/// Display for AlgorithmId must be exactly its stable machine-readable name.
+/// Display for `AlgorithmId` must be exactly its stable machine-readable name.
 #[test]
 fn algorithm_id_display_matches_stable_name() {
     let algorithms = [
@@ -214,8 +201,7 @@ fn algorithm_version_ordering_is_component_wise() {
 /// Algorithm metadata must preserve algorithm identity and version.
 #[test]
 fn algorithm_metadata_preserves_identity() {
-    let metadata =
-        AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial());
+    let metadata = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial());
 
     assert_eq!(metadata.algorithm_id(), AlgorithmId::Vqe);
     assert_eq!(metadata.version(), AlgorithmVersion::initial());
@@ -225,15 +211,11 @@ fn algorithm_metadata_preserves_identity() {
 /// Valid implementation identifiers must be retained.
 #[test]
 fn algorithm_metadata_accepts_valid_implementation_identifier() {
-    let metadata =
-        AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial())
-            .with_implementation("zamani-vqe")
-            .expect("valid implementation identifier must be accepted");
+    let metadata = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial())
+        .with_implementation("zamani-vqe")
+        .expect("valid implementation identifier must be accepted");
 
-    assert_eq!(
-        metadata.implementation.as_deref(),
-        Some("zamani-vqe")
-    );
+    assert_eq!(metadata.implementation.as_deref(), Some("zamani-vqe"));
 }
 
 /// Oversized implementation identifiers must be rejected at the public
@@ -242,11 +224,7 @@ fn algorithm_metadata_accepts_valid_implementation_identifier() {
 fn algorithm_metadata_rejects_oversized_implementation_identifier() {
     let oversized = "x".repeat(1025);
 
-    let result =
-        AlgorithmMetadata::new(
-            AlgorithmId::Vqe,
-            AlgorithmVersion::initial(),
-        )
+    let result = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial())
         .with_implementation(oversized);
 
     assert!(
@@ -258,21 +236,12 @@ fn algorithm_metadata_rejects_oversized_implementation_identifier() {
 /// Seed construction must be lossless.
 #[test]
 fn seeds_are_lossless() {
-    let values = [
-        0_u64,
-        1_u64,
-        42_u64,
-        u64::MAX,
-    ];
+    let values = [0_u64, 1_u64, 42_u64, u64::MAX];
 
     for value in values {
         let seed = Seed::new(value);
 
-        assert_eq!(
-            seed.get(),
-            value,
-            "Seed must preserve its input exactly"
-        );
+        assert_eq!(seed.get(), value, "Seed must preserve its input exactly");
 
         assert_eq!(
             Seed::from(value),
@@ -285,13 +254,7 @@ fn seeds_are_lossless() {
 /// Parameter indices must preserve their exact index.
 #[test]
 fn parameter_indices_are_lossless() {
-    let values = [
-        0_usize,
-        1_usize,
-        7_usize,
-        1024_usize,
-        usize::MAX,
-    ];
+    let values = [0_usize, 1_usize, 7_usize, 1024_usize, usize::MAX];
 
     for value in values {
         let index = ParameterIndex::new(value);
@@ -308,26 +271,16 @@ fn parameter_indices_are_lossless() {
 /// contain at least one qubit.
 #[test]
 fn zero_qubits_are_rejected() {
-    assert!(
-        QubitCount::new(0).is_err(),
-        "zero qubits must be rejected"
-    );
+    assert!(QubitCount::new(0).is_err(), "zero qubits must be rejected");
 }
 
 /// Valid qubit-count boundaries must be accepted.
 #[test]
 fn valid_qubit_count_boundaries_are_accepted() {
-    let values = [
-        1_u64,
-        2_u64,
-        3_u64,
-        DEFAULT_MAX_QUBITS,
-    ];
+    let values = [1_u64, 2_u64, 3_u64, DEFAULT_MAX_QUBITS];
 
     for value in values {
-        let count =
-            QubitCount::new(value)
-                .expect("valid qubit count must be accepted");
+        let count = QubitCount::new(value).expect("valid qubit count must be accepted");
 
         assert_eq!(count.get(), value);
         assert_eq!(count.to_string(), value.to_string());
@@ -347,26 +300,16 @@ fn qubit_count_above_global_limit_is_rejected() {
 /// least one shot.
 #[test]
 fn zero_shots_are_rejected() {
-    assert!(
-        ShotCount::new(0).is_err(),
-        "zero shots must be rejected"
-    );
+    assert!(ShotCount::new(0).is_err(), "zero shots must be rejected");
 }
 
 /// Valid shot-count boundaries must be accepted.
 #[test]
 fn valid_shot_count_boundaries_are_accepted() {
-    let values = [
-        1_u64,
-        2_u64,
-        100_u64,
-        DEFAULT_MAX_SHOTS,
-    ];
+    let values = [1_u64, 2_u64, 100_u64, DEFAULT_MAX_SHOTS];
 
     for value in values {
-        let shots =
-            ShotCount::new(value)
-                .expect("valid shot count must be accepted");
+        let shots = ShotCount::new(value).expect("valid shot count must be accepted");
 
         assert_eq!(shots.get(), value);
         assert_eq!(shots.to_string(), value.to_string());
@@ -384,14 +327,14 @@ fn shot_count_above_global_limit_is_rejected() {
 
 /// Probability accepts both mathematical boundaries.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn probability_accepts_closed_interval_boundaries() {
-    let zero =
-        Probability::new(0.0)
-            .expect("zero is a valid probability");
+    let zero = Probability::new(0.0).expect("zero is a valid probability");
 
-    let one =
-        Probability::new(1.0)
-            .expect("one is a valid probability");
+    let one = Probability::new(1.0).expect("one is a valid probability");
 
     assert_eq!(zero.get(), 0.0);
     assert_eq!(one.get(), 1.0);
@@ -399,6 +342,10 @@ fn probability_accepts_closed_interval_boundaries() {
 
 /// Probability accepts representative interior values.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn probability_accepts_interior_values() {
     let values = [
         0.000_001_f64,
@@ -410,9 +357,7 @@ fn probability_accepts_interior_values() {
     ];
 
     for value in values {
-        let probability =
-            Probability::new(value)
-                .expect("interior probability must be accepted");
+        let probability = Probability::new(value).expect("interior probability must be accepted");
 
         assert_eq!(probability.get(), value);
     }
@@ -421,12 +366,7 @@ fn probability_accepts_interior_values() {
 /// Values outside [0, 1] must never be accepted as probabilities.
 #[test]
 fn probability_rejects_values_outside_closed_interval() {
-    let values = [
-        -f64::EPSILON,
-        -1.0,
-        1.0 + f64::EPSILON,
-        2.0,
-    ];
+    let values = [-f64::EPSILON, -1.0, 1.0 + f64::EPSILON, 2.0];
 
     for value in values {
         assert!(
@@ -439,11 +379,7 @@ fn probability_rejects_values_outside_closed_interval() {
 /// NaN and infinities must never be accepted as probabilities.
 #[test]
 fn probability_rejects_non_finite_values() {
-    let values = [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
     for value in values {
         assert!(
@@ -455,19 +391,16 @@ fn probability_rejects_non_finite_values() {
 
 /// Expectation values must accept all finite IEEE-754 values.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn expectation_values_accept_finite_values() {
-    let values = [
-        -1.0e12_f64,
-        -1.0_f64,
-        0.0_f64,
-        1.0_f64,
-        1.0e12_f64,
-    ];
+    let values = [-1.0e12_f64, -1.0_f64, 0.0_f64, 1.0_f64, 1.0e12_f64];
 
     for value in values {
         let expectation =
-            ExpectationValue::new(value)
-                .expect("finite expectation value must be accepted");
+            ExpectationValue::new(value).expect("finite expectation value must be accepted");
 
         assert_eq!(expectation.get(), value);
     }
@@ -476,11 +409,7 @@ fn expectation_values_accept_finite_values() {
 /// Expectation values must reject NaN and infinities.
 #[test]
 fn expectation_values_reject_non_finite_values() {
-    let values = [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
     for value in values {
         assert!(
@@ -492,19 +421,16 @@ fn expectation_values_reject_non_finite_values() {
 
 /// Objective values must accept finite values.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn objective_values_accept_finite_values() {
-    let values = [
-        -1.0e12_f64,
-        -1.0_f64,
-        0.0_f64,
-        1.0_f64,
-        1.0e12_f64,
-    ];
+    let values = [-1.0e12_f64, -1.0_f64, 0.0_f64, 1.0_f64, 1.0e12_f64];
 
     for value in values {
-        let objective =
-            super::super::types::ObjectiveValue::new(value)
-                .expect("finite objective value must be accepted");
+        let objective = super::super::types::ObjectiveValue::new(value)
+            .expect("finite objective value must be accepted");
 
         assert_eq!(objective.get(), value);
     }
@@ -513,11 +439,7 @@ fn objective_values_accept_finite_values() {
 /// Objective values must reject non-finite values.
 #[test]
 fn objective_values_reject_non_finite_values() {
-    let values = [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
     for value in values {
         assert!(
@@ -529,19 +451,15 @@ fn objective_values_reject_non_finite_values() {
 
 /// Energies must accept finite values.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn energies_accept_finite_values() {
-    let values = [
-        -1.0e12_f64,
-        -1.0_f64,
-        0.0_f64,
-        1.0_f64,
-        1.0e12_f64,
-    ];
+    let values = [-1.0e12_f64, -1.0_f64, 0.0_f64, 1.0_f64, 1.0e12_f64];
 
     for value in values {
-        let energy =
-            Energy::new(value)
-                .expect("finite energy must be accepted");
+        let energy = Energy::new(value).expect("finite energy must be accepted");
 
         assert_eq!(energy.get(), value);
     }
@@ -550,11 +468,7 @@ fn energies_accept_finite_values() {
 /// Energies must reject non-finite values.
 #[test]
 fn energies_reject_non_finite_values() {
-    let values = [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
     for value in values {
         assert!(
@@ -566,6 +480,10 @@ fn energies_reject_non_finite_values() {
 
 /// Typed finite scalar values must preserve exact finite inputs.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn finite_scalar_types_are_lossless() {
     let values = [
         -1234.5_f64,
@@ -577,17 +495,12 @@ fn finite_scalar_types_are_lossless() {
     ];
 
     for value in values {
-        let expectation =
-            ExpectationValue::new(value)
-                .expect("finite value must be accepted");
+        let expectation = ExpectationValue::new(value).expect("finite value must be accepted");
 
         let objective =
-            super::super::types::ObjectiveValue::new(value)
-                .expect("finite value must be accepted");
+            super::super::types::ObjectiveValue::new(value).expect("finite value must be accepted");
 
-        let energy =
-            Energy::new(value)
-                .expect("finite value must be accepted");
+        let energy = Energy::new(value).expect("finite value must be accepted");
 
         assert_eq!(expectation.get(), value);
         assert_eq!(objective.get(), value);
@@ -598,23 +511,15 @@ fn finite_scalar_types_are_lossless() {
 /// Equal typed values must compare equal.
 #[test]
 fn typed_values_preserve_equality() {
-    let probability_a =
-        Probability::new(0.5)
-            .expect("valid probability");
+    let probability_a = Probability::new(0.5).expect("valid probability");
 
-    let probability_b =
-        Probability::new(0.5)
-            .expect("valid probability");
+    let probability_b = Probability::new(0.5).expect("valid probability");
 
     assert_eq!(probability_a, probability_b);
 
-    let energy_a =
-        Energy::new(-1.25)
-            .expect("valid energy");
+    let energy_a = Energy::new(-1.25).expect("valid energy");
 
-    let energy_b =
-        Energy::new(-1.25)
-            .expect("valid energy");
+    let energy_b = Energy::new(-1.25).expect("valid energy");
 
     assert_eq!(energy_a, energy_b);
 }
@@ -622,17 +527,11 @@ fn typed_values_preserve_equality() {
 /// Probability ordering must follow the underlying mathematical ordering.
 #[test]
 fn probability_ordering_is_mathematical() {
-    let low =
-        Probability::new(0.25)
-            .expect("valid probability");
+    let low = Probability::new(0.25).expect("valid probability");
 
-    let middle =
-        Probability::new(0.5)
-            .expect("valid probability");
+    let middle = Probability::new(0.5).expect("valid probability");
 
-    let high =
-        Probability::new(0.75)
-            .expect("valid probability");
+    let high = Probability::new(0.75).expect("valid probability");
 
     assert!(low < middle);
     assert!(middle < high);
@@ -642,17 +541,11 @@ fn probability_ordering_is_mathematical() {
 /// Energy ordering must follow the underlying mathematical ordering.
 #[test]
 fn energy_ordering_is_mathematical() {
-    let low =
-        Energy::new(-2.0)
-            .expect("valid energy");
+    let low = Energy::new(-2.0).expect("valid energy");
 
-    let middle =
-        Energy::new(0.0)
-            .expect("valid energy");
+    let middle = Energy::new(0.0).expect("valid energy");
 
-    let high =
-        Energy::new(2.0)
-            .expect("valid energy");
+    let high = Energy::new(2.0).expect("valid energy");
 
     assert!(low < middle);
     assert!(middle < high);
@@ -664,23 +557,17 @@ fn energy_ordering_is_mathematical() {
 /// In particular, invalid probabilities must fail rather than being converted
 /// into 0 or 1.
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn validation_does_not_silently_clamp_invalid_values() {
     assert!(Probability::new(-0.1).is_err());
     assert!(Probability::new(1.1).is_err());
 
-    assert_eq!(
-        Probability::new(0.0)
-            .expect("0.0 is valid")
-            .get(),
-        0.0
-    );
+    assert_eq!(Probability::new(0.0).expect("0.0 is valid").get(), 0.0);
 
-    assert_eq!(
-        Probability::new(1.0)
-            .expect("1.0 is valid")
-            .get(),
-        1.0
-    );
+    assert_eq!(Probability::new(1.0).expect("1.0 is valid").get(), 1.0);
 }
 
 /// Repeated construction of the same deterministic values must always produce
@@ -688,25 +575,17 @@ fn validation_does_not_silently_clamp_invalid_values() {
 #[test]
 fn repeated_construction_is_deterministic() {
     for value in [1_u64, 2, 17, 1024, DEFAULT_MAX_QUBITS] {
-        let first =
-            QubitCount::new(value)
-                .expect("valid qubit count");
+        let first = QubitCount::new(value).expect("valid qubit count");
 
-        let second =
-            QubitCount::new(value)
-                .expect("valid qubit count");
+        let second = QubitCount::new(value).expect("valid qubit count");
 
         assert_eq!(first, second);
     }
 
     for value in [1_u64, 2, 100, DEFAULT_MAX_SHOTS] {
-        let first =
-            ShotCount::new(value)
-                .expect("valid shot count");
+        let first = ShotCount::new(value).expect("valid shot count");
 
-        let second =
-            ShotCount::new(value)
-                .expect("valid shot count");
+        let second = ShotCount::new(value).expect("valid shot count");
 
         assert_eq!(first, second);
     }
@@ -716,13 +595,9 @@ fn repeated_construction_is_deterministic() {
 /// contain only the numeric value.
 #[test]
 fn scalar_count_display_is_stable() {
-    let qubits =
-        QubitCount::new(7)
-            .expect("valid qubit count");
+    let qubits = QubitCount::new(7).expect("valid qubit count");
 
-    let shots =
-        ShotCount::new(1024)
-            .expect("valid shot count");
+    let shots = ShotCount::new(1024).expect("valid shot count");
 
     assert_eq!(qubits.to_string(), "7");
     assert_eq!(shots.to_string(), "1024");
@@ -743,17 +618,10 @@ fn every_algorithm_has_constructible_metadata() {
     ];
 
     for algorithm in algorithms {
-        let metadata =
-            AlgorithmMetadata::new(
-                algorithm,
-                AlgorithmVersion::initial(),
-            );
+        let metadata = AlgorithmMetadata::new(algorithm, AlgorithmVersion::initial());
 
         assert_eq!(metadata.algorithm_id(), algorithm);
-        assert_eq!(
-            metadata.version(),
-            AlgorithmVersion::initial()
-        );
+        assert_eq!(metadata.version(), AlgorithmVersion::initial());
     }
 }
 
@@ -769,20 +637,11 @@ fn foundational_contracts_are_free_of_initialization_order_dependencies() {
         assert!(ShotCount::new(1).is_ok());
         assert!(Probability::new(0.5).is_ok());
         assert!(ExpectationValue::new(0.0).is_ok());
-        assert!(
-            super::super::types::ObjectiveValue::new(0.0).is_ok()
-        );
+        assert!(super::super::types::ObjectiveValue::new(0.0).is_ok());
         assert!(Energy::new(0.0).is_ok());
 
-        let metadata =
-            AlgorithmMetadata::new(
-                AlgorithmId::Vqe,
-                AlgorithmVersion::initial(),
-            );
+        let metadata = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial());
 
-        assert_eq!(
-            metadata.algorithm_id(),
-            AlgorithmId::Vqe
-        );
+        assert_eq!(metadata.algorithm_id(), AlgorithmId::Vqe);
     }
 }

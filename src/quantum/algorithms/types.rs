@@ -285,6 +285,10 @@ impl AlgorithmMetadata {
     }
 
     /// Associates an implementation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn with_implementation<S: Into<String>>(mut self, implementation: S) -> Result<Self> {
         let implementation = implementation.into();
 
@@ -318,6 +322,10 @@ pub struct QubitCount(NonZeroU64);
 
 impl QubitCount {
     /// Creates a validated positive qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: qubit count is invalid.
     pub fn new(value: u64) -> Result<Self> {
         let non_zero = NonZeroU64::new(value).ok_or_else(|| AlgorithmError::InvalidQubitCount {
             count: 0,
@@ -325,12 +333,12 @@ impl QubitCount {
         })?;
 
         if value > DEFAULT_MAX_QUBITS {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Qubits,
-                requested: u128::from(value),
-                limit: u128::from(DEFAULT_MAX_QUBITS),
-                message: format!("qubit count exceeds global maximum {}", DEFAULT_MAX_QUBITS),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Qubits,
+                u128::from(value),
+                u128::from(DEFAULT_MAX_QUBITS),
+                format!("qubit count exceeds global maximum {DEFAULT_MAX_QUBITS}"),
+            ));
         }
 
         Ok(Self(non_zero))
@@ -355,20 +363,25 @@ pub struct ShotCount(NonZeroU64);
 
 impl ShotCount {
     /// Creates a validated positive shot count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(value: u64) -> Result<Self> {
-        let non_zero =
-            NonZeroU64::new(value).ok_or_else(|| AlgorithmError::InvalidConfiguration {
-                field: "shots".to_string(),
-                message: "shot count must be greater than zero".to_string(),
-            })?;
+        let non_zero = NonZeroU64::new(value).ok_or_else(|| {
+            AlgorithmError::invalid_configuration(
+                "shots".to_string(),
+                "shot count must be greater than zero".to_string(),
+            )
+        })?;
 
         if value > DEFAULT_MAX_SHOTS {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Shots,
-                requested: u128::from(value),
-                limit: u128::from(DEFAULT_MAX_SHOTS),
-                message: format!("shot count exceeds global maximum {}", DEFAULT_MAX_SHOTS),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Shots,
+                u128::from(value),
+                u128::from(DEFAULT_MAX_SHOTS),
+                format!("shot count exceeds global maximum {DEFAULT_MAX_SHOTS}"),
+            ));
         }
 
         Ok(Self(non_zero))
@@ -435,22 +448,20 @@ pub struct Probability(f64);
 
 impl Probability {
     /// Creates a validated probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(value: f64) -> Result<Self> {
         if !value.is_finite() {
-            return Err(AlgorithmError::NonFiniteValue {
-                context: "probability".to_string(),
-                index: None,
-                value,
-                message: "probability must be finite".to_string(),
-            });
+            return Err(AlgorithmError::non_finite_value("probability", value));
         }
 
         if !(0.0..=1.0).contains(&value) {
-            return Err(AlgorithmError::InvalidParameter {
-                index: None,
-                value: Some(value),
-                message: format!("probability must be within [0, 1], got {value}"),
-            });
+            return Err(AlgorithmError::invalid_parameter(
+                "probability",
+                format!("probability must be within [0, 1], got {value}"),
+            ));
         }
 
         Ok(Self(value))
@@ -475,6 +486,10 @@ pub struct ExpectationValue(f64);
 
 impl ExpectationValue {
     /// Creates a finite expectation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_finite_scalar` fails.
     pub fn new(value: f64) -> Result<Self> {
         validate_finite_scalar(value, "expectation_value")?;
 
@@ -500,6 +515,10 @@ pub struct ObjectiveValue(f64);
 
 impl ObjectiveValue {
     /// Creates a finite objective value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_finite_scalar` fails.
     pub fn new(value: f64) -> Result<Self> {
         validate_finite_scalar(value, "objective")?;
 
@@ -525,6 +544,10 @@ pub struct Energy(f64);
 
 impl Energy {
     /// Creates a finite energy estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_finite_scalar` fails.
     pub fn new(value: f64) -> Result<Self> {
         validate_finite_scalar(value, "energy")?;
 
@@ -563,25 +586,27 @@ pub struct ParameterVector {
 
 impl ParameterVector {
     /// Creates a validated parameter vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_parameter` fails.
     pub fn new(values: Vec<f64>) -> Result<Self> {
-        let length =
-            u64::try_from(values.len()).map_err(|_| AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: values.len() as u128,
-                limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: "parameter vector length cannot be represented".to_string(),
-            })?;
+        let length = u64::try_from(values.len()).map_err(|_| {
+            AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                values.len(),
+                u128::from(DEFAULT_MAX_PARAMETERS),
+                "parameter vector length cannot be represented".to_string(),
+            )
+        })?;
 
         if length > DEFAULT_MAX_PARAMETERS {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: u128::from(length),
-                limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: format!(
-                    "parameter vector exceeds maximum {}",
-                    DEFAULT_MAX_PARAMETERS
-                ),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                u128::from(length),
+                u128::from(DEFAULT_MAX_PARAMETERS),
+                format!("parameter vector exceeds maximum {DEFAULT_MAX_PARAMETERS}"),
+            ));
         }
 
         for (index, value) in values.iter().copied().enumerate() {
@@ -592,28 +617,37 @@ impl ParameterVector {
     }
 
     /// Creates a zero-valued parameter vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn zeros(count: usize) -> Result<Self> {
-        let count_u64 =
-            u64::try_from(count).map_err(|_| AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: count as u128,
-                limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: "parameter count cannot be represented".to_string(),
-            })?;
+        let count_u64 = u64::try_from(count).map_err(|_| {
+            AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                count,
+                u128::from(DEFAULT_MAX_PARAMETERS),
+                "parameter count cannot be represented".to_string(),
+            )
+        })?;
 
         if count_u64 > DEFAULT_MAX_PARAMETERS {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: u128::from(count_u64),
-                limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: format!("parameter count exceeds maximum {}", DEFAULT_MAX_PARAMETERS),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                u128::from(count_u64),
+                u128::from(DEFAULT_MAX_PARAMETERS),
+                format!("parameter count exceeds maximum {DEFAULT_MAX_PARAMETERS}"),
+            ));
         }
 
         Self::new(vec![0.0; count])
     }
 
     /// Creates a vector filled with one validated value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_parameter` fails.
     pub fn filled(count: usize, value: f64) -> Result<Self> {
         validate_parameter(0, value)?;
         Self::new(vec![value; count])
@@ -621,22 +655,27 @@ impl ParameterVector {
 
     /// Returns the number of parameters.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether the vector is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
     /// Requires at least one parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn require_non_empty(&self) -> Result<()> {
         if self.values.is_empty() {
-            return Err(AlgorithmError::InvalidInput {
-                message: "parameter vector cannot be empty".to_string(),
-            });
+            return Err(AlgorithmError::invalid_input(
+                "types",
+                "parameter vector cannot be empty".to_string(),
+            ));
         }
 
         Ok(())
@@ -661,17 +700,19 @@ impl ParameterVector {
     }
 
     /// Sets one parameter after validating the new value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_parameter` fails.
     pub fn set(&mut self, index: usize, value: f64) -> Result<()> {
         validate_parameter(index, value)?;
 
-        let slot = self
-            .values
-            .get_mut(index)
-            .ok_or_else(|| AlgorithmError::InvalidParameter {
-                index: Some(index),
-                value: Some(value),
-                message: "parameter index is out of bounds".to_string(),
-            })?;
+        let slot = self.values.get_mut(index).ok_or_else(|| {
+            AlgorithmError::invalid_parameter(
+                format!("parameter[{index}]"),
+                format!("parameter index is out of bounds (value {value})"),
+            )
+        })?;
 
         *slot = value;
 
@@ -679,11 +720,19 @@ impl ParameterVector {
     }
 
     /// Sets one typed parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the new value is rejected.
     pub fn set_indexed(&mut self, index: ParameterIndex, value: f64) -> Result<()> {
         self.set(index.get(), value)
     }
 
     /// Returns an owned copy with one parameter replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `set` fails.
     pub fn with_value(&self, index: usize, value: f64) -> Result<Self> {
         let mut result = self.clone();
         result.set(index, value)?;
@@ -691,14 +740,18 @@ impl ParameterVector {
     }
 
     /// Validates the complete vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_parameter` fails.
     pub fn validate(&self) -> Result<()> {
         if self.values.len() as u64 > DEFAULT_MAX_PARAMETERS {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: self.values.len() as u128,
-                limit: u128::from(DEFAULT_MAX_PARAMETERS),
-                message: "parameter vector exceeds configured maximum".to_string(),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                self.values.len(),
+                u128::from(DEFAULT_MAX_PARAMETERS),
+                "parameter vector exceeds configured maximum".to_string(),
+            ));
         }
 
         for (index, value) in self.values.iter().copied().enumerate() {
@@ -709,7 +762,10 @@ impl ParameterVector {
     }
 
     /// Returns an iterator over parameter values.
-    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> std::slice::Iter<'_, f64> {
         self.values.iter()
     }
@@ -802,6 +858,10 @@ impl AlgorithmLimits {
     }
 
     /// Validates all configured limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_limit` fails.
     pub fn validate(&self) -> Result<()> {
         validate_limit(
             AlgorithmResource::Qubits,
@@ -811,11 +871,7 @@ impl AlgorithmLimits {
 
         validate_limit(AlgorithmResource::Gates, self.max_gates, DEFAULT_MAX_GATES)?;
 
-        validate_limit(
-            AlgorithmResource::CircuitDepth,
-            self.max_depth,
-            DEFAULT_MAX_DEPTH,
-        )?;
+        validate_limit(AlgorithmResource::Depth, self.max_depth, DEFAULT_MAX_DEPTH)?;
 
         validate_limit(
             AlgorithmResource::Iterations,
@@ -864,7 +920,7 @@ impl AlgorithmLimits {
         match resource {
             AlgorithmResource::Qubits => Some(self.max_qubits),
             AlgorithmResource::Gates => Some(self.max_gates),
-            AlgorithmResource::CircuitDepth => Some(self.max_depth),
+            AlgorithmResource::Depth => Some(self.max_depth),
             AlgorithmResource::Shots => Some(self.max_shots),
             AlgorithmResource::Iterations => Some(self.max_iterations),
             AlgorithmResource::ObjectiveEvaluations => Some(self.max_objective_evaluations),
@@ -879,23 +935,27 @@ impl AlgorithmLimits {
     }
 
     /// Checks a resource request against this limit set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the check fails.
     pub fn check(&self, resource: AlgorithmResource, requested: u64) -> Result<()> {
         let Some(limit) = self.limit_for(resource) else {
             return Ok(());
         };
 
         if requested > limit {
-            return Err(AlgorithmError::ResourceLimitExceeded {
+            return Err(AlgorithmError::resource_limit_exceeded(
                 resource,
-                requested: u128::from(requested),
-                limit: u128::from(limit),
-                message: format!(
+                u128::from(requested),
+                u128::from(limit),
+                format!(
                     "{} requested {}, limit {}",
                     resource.as_str(),
                     requested,
                     limit
                 ),
-            });
+            ));
         }
 
         Ok(())
@@ -979,6 +1039,22 @@ impl ExecutionConfig {
     }
 
     /// Sets a measurement-shot count.
+    /// Returns the configured shot count, or zero when the execution is
+    /// analytic and takes no samples.
+    #[must_use]
+    pub fn requested_shots(&self) -> u64 {
+        self.shots.map_or(0, ShotCount::get)
+    }
+
+    /// Returns the raw execution seed, if one is configured.
+    #[must_use]
+    pub fn seed_value(&self) -> Option<u64> {
+        self.seed.map(Seed::get)
+    }
+
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `check` fails.
     pub fn with_shots(mut self, shots: ShotCount) -> Result<Self> {
         self.limits.check(AlgorithmResource::Shots, shots.get())?;
 
@@ -988,6 +1064,10 @@ impl ExecutionConfig {
     }
 
     /// Replaces the resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `check` fails.
     pub fn with_limits(mut self, limits: AlgorithmLimits) -> Result<Self> {
         limits.validate()?;
 
@@ -1004,12 +1084,16 @@ impl ExecutionConfig {
     ///
     /// A zero timeout is rejected because it would make the configuration
     /// unusable for normal execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the value is rejected.
     pub fn with_timeout(mut self, timeout: Duration) -> Result<Self> {
         if timeout.is_zero() {
-            return Err(AlgorithmError::InvalidConfiguration {
-                field: "timeout".to_string(),
-                message: "timeout must be greater than zero".to_string(),
-            });
+            return Err(AlgorithmError::invalid_configuration(
+                "timeout".to_string(),
+                "timeout must be greater than zero".to_string(),
+            ));
         }
 
         self.timeout = Some(timeout);
@@ -1018,6 +1102,10 @@ impl ExecutionConfig {
     }
 
     /// Validates the complete execution configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `check` fails.
     pub fn validate(&self) -> Result<()> {
         self.limits.validate()?;
 
@@ -1050,6 +1138,10 @@ impl MeasurementCounts {
     }
 
     /// Creates validated counts from a map.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `insert` fails.
     pub fn from_map(counts: BTreeMap<String, u64>) -> Result<Self> {
         let mut result = Self::new();
 
@@ -1061,15 +1153,20 @@ impl MeasurementCounts {
     }
 
     /// Inserts or replaces one measurement-state count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_measurement_state` fails.
     pub fn insert<S: Into<String>>(&mut self, state: S, count: u64) -> Result<()> {
         let state = state.into();
 
         validate_measurement_state(&state)?;
 
         if count == 0 {
-            return Err(AlgorithmError::InvalidInput {
-                message: format!("measurement state '{state}' has zero count"),
-            });
+            return Err(AlgorithmError::invalid_input(
+                "types",
+                format!("measurement state '{state}' has zero count"),
+            ));
         }
 
         self.counts.insert(state, count);
@@ -1099,34 +1196,46 @@ impl MeasurementCounts {
     ///
     /// Overflow is reported as an algorithm error rather than silently
     /// saturating or wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn total_shots(&self) -> Result<u64> {
         self.counts.values().try_fold(0u64, |total, count| {
-            total
-                .checked_add(*count)
-                .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
-                    resource: AlgorithmResource::Shots,
-                    requested: u128::from(u64::MAX) + 1,
-                    limit: u128::from(u64::MAX),
-                    message: "measurement shot count overflow".to_string(),
-                })
+            total.checked_add(*count).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::Shots,
+                    u128::from(u64::MAX) + 1,
+                    u128::from(u64::MAX),
+                    "measurement shot count overflow".to_string(),
+                )
+            })
         })
     }
 
     /// Returns deterministic state/count iteration.
-    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
     pub fn iter(&self) -> std::collections::btree_map::Iter<'_, String, u64> {
         self.counts.iter()
     }
 
     /// Validates all measurement states and counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_measurement_state` or `total_shots` fails.
     pub fn validate(&self) -> Result<()> {
         for (state, count) in &self.counts {
             validate_measurement_state(state)?;
 
             if *count == 0 {
-                return Err(AlgorithmError::InvalidInput {
-                    message: format!("measurement state '{state}' has zero count"),
-                });
+                return Err(AlgorithmError::invalid_input(
+                    "types",
+                    format!("measurement state '{state}' has zero count"),
+                ));
             }
         }
 
@@ -1177,6 +1286,10 @@ pub struct ExecutionMetadata {
 
 impl ExecutionMetadata {
     /// Creates backend-neutral metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn new<S: Into<String>>(backend_id: S, deterministic: bool) -> Result<Self> {
         let backend_id = backend_id.into();
 
@@ -1192,6 +1305,10 @@ impl ExecutionMetadata {
     }
 
     /// Associates a backend version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn with_backend_version<S: Into<String>>(mut self, version: S) -> Result<Self> {
         let version = version.into();
 
@@ -1217,6 +1334,10 @@ impl ExecutionMetadata {
     }
 
     /// Validates metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_text` fails.
     pub fn validate(&self) -> Result<()> {
         validate_text(&self.backend_id, MAX_BACKEND_ID_BYTES, "backend_id")?;
 
@@ -1260,6 +1381,10 @@ impl ExecutionDigests {
     }
 
     /// Adds an input digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_digest` fails.
     pub fn with_input_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
@@ -1271,6 +1396,10 @@ impl ExecutionDigests {
     }
 
     /// Adds a circuit digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_digest` fails.
     pub fn with_circuit_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
@@ -1282,6 +1411,10 @@ impl ExecutionDigests {
     }
 
     /// Adds a result digest.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_digest` fails.
     pub fn with_result_digest<S: Into<String>>(mut self, digest: S) -> Result<Self> {
         let digest = digest.into();
 
@@ -1293,6 +1426,10 @@ impl ExecutionDigests {
     }
 
     /// Validates all supplied digests.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_digest` fails.
     pub fn validate(&self) -> Result<()> {
         if let Some(digest) = &self.input_digest {
             validate_digest(digest, "input_digest")?;
@@ -1316,12 +1453,7 @@ impl ExecutionDigests {
 
 fn validate_finite_scalar(value: f64, context: &'static str) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue {
-            context: context.to_string(),
-            index: None,
-            value,
-            message: format!("{context} must be finite"),
-        });
+        return Err(AlgorithmError::non_finite_value(context, value));
     }
 
     Ok(())
@@ -1329,23 +1461,19 @@ fn validate_finite_scalar(value: f64, context: &'static str) -> Result<()> {
 
 fn validate_parameter(index: usize, value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue {
-            context: "parameter".to_string(),
-            index: Some(index),
+        return Err(AlgorithmError::non_finite_value(
+            format!("parameter[{index}]"),
             value,
-            message: format!("parameter[{index}] must be finite"),
-        });
+        ));
     }
 
     if value.abs() > DEFAULT_MAX_PARAMETER_MAGNITUDE {
-        return Err(AlgorithmError::InvalidParameter {
-            index: Some(index),
-            value: Some(value),
-            message: format!(
-                "parameter[{index}] exceeds maximum absolute magnitude {}",
-                DEFAULT_MAX_PARAMETER_MAGNITUDE
+        return Err(AlgorithmError::invalid_parameter(
+            format!("parameter[{index}]"),
+            format!(
+                "value {value} exceeds the maximum absolute magnitude {DEFAULT_MAX_PARAMETER_MAGNITUDE}"
             ),
-        });
+        ));
     }
 
     Ok(())
@@ -1353,17 +1481,17 @@ fn validate_parameter(index: usize, value: f64) -> Result<()> {
 
 fn validate_limit(resource: AlgorithmResource, value: u64, global_maximum: u64) -> Result<()> {
     if value == 0 {
-        return Err(AlgorithmError::InvalidConfiguration {
-            field: resource.as_str().to_string(),
-            message: "resource limit must be greater than zero".to_string(),
-        });
+        return Err(AlgorithmError::invalid_configuration(
+            resource.as_str().to_string(),
+            "resource limit must be greater than zero".to_string(),
+        ));
     }
 
     if value > global_maximum {
-        return Err(AlgorithmError::InvalidConfiguration {
-            field: resource.as_str().to_string(),
-            message: format!("limit {} exceeds global maximum {}", value, global_maximum),
-        });
+        return Err(AlgorithmError::invalid_configuration(
+            resource.as_str().to_string(),
+            format!("limit {value} exceeds global maximum {global_maximum}"),
+        ));
     }
 
     Ok(())
@@ -1371,18 +1499,17 @@ fn validate_limit(resource: AlgorithmResource, value: u64, global_maximum: u64) 
 
 fn validate_text(value: &str, maximum_bytes: usize, field: &'static str) -> Result<()> {
     if value.is_empty() {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!("{field} cannot be empty"),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "types",
+            format!("{field} cannot be empty"),
+        ));
     }
 
     if value.len() > maximum_bytes {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!(
-                "{field} exceeds maximum UTF-8 length of {} bytes",
-                maximum_bytes
-            ),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "types",
+            format!("{field} exceeds maximum UTF-8 length of {maximum_bytes} bytes"),
+        ));
     }
 
     Ok(())
@@ -1390,24 +1517,26 @@ fn validate_text(value: &str, maximum_bytes: usize, field: &'static str) -> Resu
 
 fn validate_measurement_state(state: &str) -> Result<()> {
     if state.is_empty() {
-        return Err(AlgorithmError::InvalidInput {
-            message: "measurement state cannot be empty".to_string(),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "types",
+            "measurement state cannot be empty".to_string(),
+        ));
     }
 
     if state.len() > MAX_MEASUREMENT_KEY_BYTES {
-        return Err(AlgorithmError::InvalidInput {
-            message: format!(
-                "measurement state exceeds maximum length of {} bytes",
-                MAX_MEASUREMENT_KEY_BYTES
+        return Err(AlgorithmError::invalid_input(
+            "types",
+            format!(
+                "measurement state exceeds maximum length of {MAX_MEASUREMENT_KEY_BYTES} bytes"
             ),
-        });
+        ));
     }
 
     if !state.bytes().all(|byte| byte == b'0' || byte == b'1') {
-        return Err(AlgorithmError::InvalidInput {
-            message: "measurement state must contain only '0' and '1'".to_string(),
-        });
+        return Err(AlgorithmError::invalid_input(
+            "types",
+            "measurement state must contain only '0' and '1'".to_string(),
+        ));
     }
 
     Ok(())
@@ -1518,6 +1647,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn resource_limits_reject_zero() {
         let mut limits = AlgorithmLimits::default();
 
@@ -1527,6 +1660,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn resource_limits_reject_global_overflow() {
         let mut limits = AlgorithmLimits::default();
 

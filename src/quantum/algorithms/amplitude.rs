@@ -40,8 +40,8 @@
 
 use std::fmt;
 
-use super::error::{AlgorithmError, Result};
-use super::types::{AlgorithmId, AlgorithmVersion, ExecutionConfig};
+use super::error::{AlgorithmError, AlgorithmResource, Result};
+use super::types::{AlgorithmId, AlgorithmVersion, ExecutionConfig, ShotCount};
 
 /// Stable identifier for the amplitude-amplification algorithm.
 pub const AMPLITUDE_AMPLIFICATION_ID: AlgorithmId = AlgorithmId::AmplitudeAmplification;
@@ -88,6 +88,10 @@ pub trait AmplitudeOracle {
     /// ```text
     /// state[0] == least-significant qubit
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn is_good(&self, state: &[bool]) -> Result<bool>;
 
     /// Stable identifier for reproducibility and execution records.
@@ -121,6 +125,10 @@ pub struct AmplitudeCircuit {
 
 impl AmplitudeCircuit {
     /// Creates a validated amplitude-amplification circuit description.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(
         qubit_count: usize,
         amplification_iterations: usize,
@@ -128,20 +136,25 @@ impl AmplitudeCircuit {
         oracle_id: impl Into<String>,
     ) -> Result<Self> {
         if qubit_count == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
-        if state_preparation_id.into().is_empty() {
-            return Err(AlgorithmError::InvalidInput(
+        let state_preparation_id = state_preparation_id.into();
+        let oracle_id = oracle_id.into();
+
+        if state_preparation_id.is_empty() {
+            return Err(AlgorithmError::invalid_input(
+                "amplitude",
                 "state preparation identifier must not be empty".to_owned(),
             ));
         }
 
-        if oracle_id.into().is_empty() {
-            return Err(AlgorithmError::InvalidInput(
+        if oracle_id.is_empty() {
+            return Err(AlgorithmError::invalid_input(
+                "amplitude",
                 "oracle identifier must not be empty".to_owned(),
             ));
         }
@@ -149,34 +162,38 @@ impl AmplitudeCircuit {
         Ok(Self {
             qubit_count,
             amplification_iterations,
-            state_preparation_id: state_preparation_id.into(),
-            oracle_id: oracle_id.into(),
+            state_preparation_id,
+            oracle_id,
         })
     }
 
     /// Number of logical qubits.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Number of amplification iterations.
-    pub fn amplification_iterations(&self) -> usize {
+    #[must_use]
+    pub const fn amplification_iterations(&self) -> usize {
         self.amplification_iterations
     }
 
     /// State-preparation identifier.
+    #[must_use]
     pub fn state_preparation_id(&self) -> &str {
         &self.state_preparation_id
     }
 
     /// Oracle identifier.
+    #[must_use]
     pub fn oracle_id(&self) -> &str {
         &self.oracle_id
     }
 }
 
 /// Execution request produced by the amplitude algorithms.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AmplitudeExecutionRequest {
     /// Circuit description.
     pub circuit: AmplitudeCircuit,
@@ -196,12 +213,16 @@ pub struct AmplitudeExecutionRequest {
 
 impl AmplitudeExecutionRequest {
     /// Validates the complete request before it reaches a backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.circuit.qubit_count() == 0 {
-            return Err(AlgorithmError::InvalidQubitCount {
-                expected: 1,
-                actual: 0,
-            });
+            return Err(AlgorithmError::invalid_qubit_count(
+                0,
+                "at least one qubit is required",
+            ));
         }
 
         self.execution.validate()?;
@@ -211,7 +232,7 @@ impl AmplitudeExecutionRequest {
 }
 
 /// Measurement result returned by an amplitude executor.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AmplitudeExecutionResult {
     /// Number of shots performed.
     pub shots: u64,
@@ -228,15 +249,21 @@ pub struct AmplitudeExecutionResult {
 
 impl AmplitudeExecutionResult {
     /// Creates a validated execution result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the arguments are invalid.
     pub fn new(shots: u64, good_count: u64) -> Result<Self> {
         if shots == 0 {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "amplitude",
                 "execution must contain at least one shot".to_owned(),
             ));
         }
 
         if good_count > shots {
-            return Err(AlgorithmError::InvalidInput(
+            return Err(AlgorithmError::invalid_input(
+                "amplitude",
                 "good measurement count cannot exceed shot count".to_owned(),
             ));
         }
@@ -250,6 +277,11 @@ impl AmplitudeExecutionResult {
     }
 
     /// Observed success probability.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability(&self) -> f64 {
         self.good_count as f64 / self.shots as f64
     }
@@ -262,6 +294,10 @@ impl AmplitudeExecutionResult {
 /// is being used.
 pub trait AmplitudeExecutor {
     /// Executes an amplitude circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn execute(&mut self, request: &AmplitudeExecutionRequest) -> Result<AmplitudeExecutionResult>;
 }
 
@@ -290,21 +326,28 @@ impl Default for AmplitudeResourceLimits {
 
 impl AmplitudeResourceLimits {
     /// Validates the limits themselves.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<()> {
         if self.max_qubits == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "max_qubits must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_iterations == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "max_iterations must be greater than zero".to_owned(),
             ));
         }
 
         if self.max_shots == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "max_shots must be greater than zero".to_owned(),
             ));
         }
@@ -314,10 +357,12 @@ impl AmplitudeResourceLimits {
 
     fn validate_qubits(&self, qubits: usize) -> Result<()> {
         if qubits > self.max_qubits {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "amplitude algorithm requires {} qubits but limit is {}",
-                qubits, self.max_qubits
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Qubits,
+                qubits,
+                self.max_qubits,
+                "amplitude algorithm requires qubits beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -325,10 +370,12 @@ impl AmplitudeResourceLimits {
 
     fn validate_iterations(&self, iterations: usize) -> Result<()> {
         if iterations > self.max_iterations {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "amplitude algorithm requires {} iterations but limit is {}",
-                iterations, self.max_iterations
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Iterations,
+                iterations,
+                self.max_iterations,
+                "amplitude algorithm requires iterations beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -336,10 +383,12 @@ impl AmplitudeResourceLimits {
 
     fn validate_shots(&self, shots: u64) -> Result<()> {
         if shots > self.max_shots {
-            return Err(AlgorithmError::ResourceLimitExceeded(format!(
-                "amplitude algorithm requires {} shots but limit is {}",
-                shots, self.max_shots
-            )));
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Shots,
+                shots,
+                self.max_shots,
+                "amplitude algorithm requires shots beyond the configured limit",
+            ));
         }
 
         Ok(())
@@ -347,7 +396,7 @@ impl AmplitudeResourceLimits {
 }
 
 /// Configuration for amplitude amplification.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct AmplitudeAmplificationConfig {
     /// Optional explicit number of Grover iterations.
     ///
@@ -367,20 +416,13 @@ pub struct AmplitudeAmplificationConfig {
     pub limits: AmplitudeResourceLimits,
 }
 
-impl Default for AmplitudeAmplificationConfig {
-    fn default() -> Self {
-        Self {
-            iterations: None,
-            initial_probability: None,
-            execution: ExecutionConfig::default(),
-            limits: AmplitudeResourceLimits::default(),
-        }
-    }
-}
-
 impl AmplitudeAmplificationConfig {
     /// Validates configuration without requiring an oracle or state
     /// preparation object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `validate_iterations`, `validate_probability` or `validate_shots` fails.
     pub fn validate(&self) -> Result<()> {
         self.limits.validate()?;
         self.execution.validate()?;
@@ -390,12 +432,14 @@ impl AmplitudeAmplificationConfig {
         } else if let Some(probability) = self.initial_probability {
             validate_probability(probability)?;
         } else {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "initial_probability is required when iterations are not specified".to_owned(),
             ));
         }
 
-        self.limits.validate_shots(self.execution.shots)?;
+        self.limits
+            .validate_shots(self.execution.requested_shots())?;
 
         Ok(())
     }
@@ -428,7 +472,8 @@ pub struct AmplitudeAmplificationResult {
 
 impl AmplitudeAmplificationResult {
     /// Returns the measured success probability.
-    pub fn probability(&self) -> f64 {
+    #[must_use]
+    pub const fn probability(&self) -> f64 {
         self.measured_probability
     }
 }
@@ -441,6 +486,10 @@ pub struct AmplitudeAmplification {
 
 impl AmplitudeAmplification {
     /// Creates a validated amplitude-amplification algorithm.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn new(config: AmplitudeAmplificationConfig) -> Result<Self> {
         config.validate()?;
 
@@ -448,7 +497,8 @@ impl AmplitudeAmplification {
     }
 
     /// Returns the algorithm configuration.
-    pub fn config(&self) -> &AmplitudeAmplificationConfig {
+    #[must_use]
+    pub const fn config(&self) -> &AmplitudeAmplificationConfig {
         &self.config
     }
 
@@ -460,9 +510,22 @@ impl AmplitudeAmplification {
     /// `floor(pi / (4 * asin(sqrt(a))))`
     ///
     /// The result is capped by the configured resource limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_probability` or `validate_iterations` fails.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn recommended_iterations(&self) -> Result<usize> {
         let probability = self.config.initial_probability.ok_or_else(|| {
-            AlgorithmError::InvalidConfiguration(
+            AlgorithmError::invalid_configuration(
+                "amplitude",
                 "initial_probability is required to calculate automatic iterations".to_owned(),
             )
         })?;
@@ -470,7 +533,8 @@ impl AmplitudeAmplification {
         validate_probability(probability)?;
 
         if probability == 0.0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "automatic amplitude amplification cannot determine an optimal iteration count \
                  when initial probability is zero"
                     .to_owned(),
@@ -485,7 +549,8 @@ impl AmplitudeAmplification {
         let raw = std::f64::consts::PI / (4.0 * theta);
 
         if !raw.is_finite() {
-            return Err(AlgorithmError::NumericalInstability(
+            return Err(AlgorithmError::numerical_instability(
+                "amplitude",
                 "automatic iteration calculation produced a non-finite value".to_owned(),
             ));
         }
@@ -498,6 +563,10 @@ impl AmplitudeAmplification {
     }
 
     /// Executes amplitude amplification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_problem`, `recommended_iterations`, `validate_iterations` or `validate` fails.
     pub fn run<S, O, E>(
         &self,
         state_preparation: &S,
@@ -530,18 +599,23 @@ impl AmplitudeAmplification {
             execution: self.config.execution.clone(),
             algorithm: AMPLITUDE_AMPLIFICATION_ID,
             algorithm_version: AMPLITUDE_ALGORITHM_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
         };
 
         request.validate()?;
 
         let execution = executor.execute(&request)?;
 
-        if execution.shots != self.config.execution.shots {
-            return Err(AlgorithmError::ExecutionFailed(format!(
-                "executor returned {} shots but {} were requested",
-                execution.shots, self.config.execution.shots
-            )));
+        if execution.shots != self.config.execution.requested_shots() {
+            return Err(AlgorithmError::execution_failed(
+                None,
+                "amplitude",
+                format!(
+                    "executor returned {} shots but {} were requested",
+                    execution.shots,
+                    self.config.execution.requested_shots()
+                ),
+            ));
         }
 
         let probability = execution.probability();
@@ -555,7 +629,7 @@ impl AmplitudeAmplification {
             measured_probability: probability,
             algorithm: AMPLITUDE_AMPLIFICATION_ID,
             algorithm_version: AMPLITUDE_ALGORITHM_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
         })
     }
 }
@@ -593,9 +667,13 @@ pub struct AmplitudeEstimationConfig {
 }
 
 impl Default for AmplitudeEstimationConfig {
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn default() -> Self {
         let mut execution = ExecutionConfig::default();
-        execution.shots = 10_000;
+        execution.shots = ShotCount::new(10_000).ok();
 
         Self {
             iterations: DEFAULT_ITERATIONS,
@@ -610,11 +688,16 @@ impl Default for AmplitudeEstimationConfig {
 
 impl AmplitudeEstimationConfig {
     /// Validates estimation configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `validate_iterations`, `validate_shots` or `validate_confidence` fails.
     pub fn validate(&self) -> Result<()> {
         self.limits.validate()?;
 
         if self.iterations == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "iterations must be greater than zero".to_owned(),
             ));
         }
@@ -622,7 +705,8 @@ impl AmplitudeEstimationConfig {
         self.limits.validate_iterations(self.iterations)?;
 
         if self.shots == 0 {
-            return Err(AlgorithmError::InvalidConfiguration(
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "shots must be greater than zero".to_owned(),
             ));
         }
@@ -637,8 +721,9 @@ impl AmplitudeEstimationConfig {
 
         self.execution.validate()?;
 
-        if self.execution.shots != self.shots {
-            return Err(AlgorithmError::InvalidConfiguration(
+        if self.execution.requested_shots() != self.shots {
+            return Err(AlgorithmError::invalid_configuration(
+                "amplitude",
                 "execution.shots must equal amplitude-estimation shots".to_owned(),
             ));
         }
@@ -686,13 +771,18 @@ pub struct AmplitudeEstimationResult {
 
 impl AmplitudeEstimationResult {
     /// Returns whether the configured precision criterion was achieved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_precision` fails.
     pub fn meets_precision(&self, precision: f64) -> Result<bool> {
         validate_precision(precision)?;
         Ok(self.confidence_interval_width <= 2.0 * precision)
     }
 
     /// Returns the estimated probability.
-    pub fn estimate(&self) -> f64 {
+    #[must_use]
+    pub const fn estimate(&self) -> f64 {
         self.estimate
     }
 }
@@ -709,6 +799,10 @@ pub struct AmplitudeEstimation {
 
 impl AmplitudeEstimation {
     /// Creates a validated amplitude estimator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn new(config: AmplitudeEstimationConfig) -> Result<Self> {
         config.validate()?;
 
@@ -716,11 +810,16 @@ impl AmplitudeEstimation {
     }
 
     /// Returns the estimator configuration.
-    pub fn config(&self) -> &AmplitudeEstimationConfig {
+    #[must_use]
+    pub const fn config(&self) -> &AmplitudeEstimationConfig {
         &self.config
     }
 
     /// Executes the estimator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_problem`, `validate`, `execute` or `validate_probability` fails.
     pub fn run<S, O, E>(
         &self,
         state_preparation: &S,
@@ -746,7 +845,7 @@ impl AmplitudeEstimation {
             execution: self.config.execution.clone(),
             algorithm: AMPLITUDE_ESTIMATION_ID,
             algorithm_version: AMPLITUDE_ALGORITHM_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
         };
 
         request.validate()?;
@@ -754,10 +853,14 @@ impl AmplitudeEstimation {
         let execution = executor.execute(&request)?;
 
         if execution.shots != self.config.shots {
-            return Err(AlgorithmError::ExecutionFailed(format!(
-                "executor returned {} shots but {} were requested",
-                execution.shots, self.config.shots
-            )));
+            return Err(AlgorithmError::execution_failed(
+                None,
+                "amplitude",
+                format!(
+                    "executor returned {} shots but {} were requested",
+                    execution.shots, self.config.shots
+                ),
+            ));
         }
 
         let estimate = execution.probability();
@@ -773,7 +876,8 @@ impl AmplitudeEstimation {
         let width = upper_bound - lower_bound;
 
         if !width.is_finite() {
-            return Err(AlgorithmError::NumericalInstability(
+            return Err(AlgorithmError::numerical_instability(
+                "amplitude",
                 "confidence interval produced a non-finite width".to_owned(),
             ));
         }
@@ -789,7 +893,7 @@ impl AmplitudeEstimation {
             iterations: self.config.iterations,
             algorithm: AMPLITUDE_ESTIMATION_ID,
             algorithm_version: AMPLITUDE_ALGORITHM_VERSION,
-            seed: self.config.execution.seed,
+            seed: self.config.execution.seed_value(),
         })
     }
 }
@@ -808,36 +912,41 @@ where
     let oracle_qubits = oracle.qubit_count();
 
     if state_qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if oracle_qubits == 0 {
-        return Err(AlgorithmError::InvalidQubitCount {
-            expected: 1,
-            actual: 0,
-        });
+        return Err(AlgorithmError::invalid_qubit_count(
+            0,
+            "at least one qubit is required",
+        ));
     }
 
     if state_qubits != oracle_qubits {
-        return Err(AlgorithmError::DimensionMismatch {
-            expected: state_qubits,
-            actual: oracle_qubits,
-        });
+        return Err(AlgorithmError::dimension_mismatch(
+            "expected",
+            state_qubits,
+            "actual",
+            oracle_qubits,
+            "dimension mismatch",
+        ));
     }
 
     limits.validate_qubits(state_qubits)?;
 
     if state_preparation.identifier().is_empty() {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "amplitude",
             "state preparation identifier must not be empty".to_owned(),
         ));
     }
 
     if oracle.identifier().is_empty() {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "amplitude",
             "oracle identifier must not be empty".to_owned(),
         ));
     }
@@ -848,16 +957,14 @@ where
 /// Validates a probability.
 fn validate_probability(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "probability must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("probability", value));
     }
 
     if !(MIN_PROBABILITY..=MAX_PROBABILITY).contains(&value) {
-        return Err(AlgorithmError::InvalidParameter(format!(
-            "probability must be in [0, 1], received {}",
-            value
-        )));
+        return Err(AlgorithmError::invalid_parameter(
+            "amplitude",
+            format!("probability must be in [0, 1], received {value}"),
+        ));
     }
 
     Ok(())
@@ -866,13 +973,12 @@ fn validate_probability(value: f64) -> Result<()> {
 /// Validates a confidence value.
 fn validate_confidence(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "confidence must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("confidence", value));
     }
 
     if value <= 0.0 || value >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "amplitude",
             "confidence must be strictly between 0 and 1".to_owned(),
         ));
     }
@@ -883,13 +989,12 @@ fn validate_confidence(value: f64) -> Result<()> {
 /// Validates a requested precision.
 fn validate_precision(value: f64) -> Result<()> {
     if !value.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "precision must be finite".to_owned(),
-        ));
+        return Err(AlgorithmError::non_finite_value("precision", value));
     }
 
     if value <= 0.0 || value >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "amplitude",
             "precision must be greater than zero and less than one".to_owned(),
         ));
     }
@@ -901,15 +1006,21 @@ fn validate_precision(value: f64) -> Result<()> {
 ///
 /// The implementation uses a deterministic inverse-normal approximation so
 /// that this module has no dependency on a statistics crate.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn wilson_interval(good_count: u64, shots: u64, confidence: f64) -> Result<(f64, f64)> {
     if shots == 0 {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "amplitude",
             "cannot calculate an interval with zero shots".to_owned(),
         ));
     }
 
     if good_count > shots {
-        return Err(AlgorithmError::InvalidInput(
+        return Err(AlgorithmError::invalid_input(
+            "amplitude",
             "good_count cannot exceed shots".to_owned(),
         ));
     }
@@ -928,18 +1039,30 @@ fn wilson_interval(good_count: u64, shots: u64, confidence: f64) -> Result<(f64,
     let variance = (p * (1.0 - p) / n) + (z2 / (4.0 * n * n));
 
     if variance < 0.0 || !variance.is_finite() {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "amplitude",
             "Wilson interval variance became invalid".to_owned(),
         ));
     }
 
     let margin = z * variance.sqrt() / denominator;
 
-    let lower = (center - margin).clamp(0.0, 1.0);
-    let upper = (center + margin).clamp(0.0, 1.0);
+    // With no successes (or no failures) the Wilson bound is exactly 0
+    // (or 1); pin it so rounding never reports a tiny non-zero bound.
+    let lower = if good_count == 0 {
+        0.0
+    } else {
+        (center - margin).clamp(0.0, 1.0)
+    };
+    let upper = if good_count == shots {
+        1.0
+    } else {
+        (center + margin).clamp(0.0, 1.0)
+    };
 
     if !lower.is_finite() || !upper.is_finite() || lower > upper {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "amplitude",
             "Wilson interval produced invalid bounds".to_owned(),
         ));
     }
@@ -950,15 +1073,21 @@ fn wilson_interval(good_count: u64, shots: u64, confidence: f64) -> Result<(f64,
 /// Deterministic inverse standard-normal CDF.
 ///
 /// Uses the Acklam rational approximation.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn inverse_standard_normal(p: f64) -> Result<f64> {
     if !p.is_finite() {
-        return Err(AlgorithmError::NonFiniteValue(
-            "normal-distribution probability must be finite".to_owned(),
+        return Err(AlgorithmError::non_finite_value(
+            "normal-distribution probability",
+            p,
         ));
     }
 
     if p <= 0.0 || p >= 1.0 {
-        return Err(AlgorithmError::InvalidParameter(
+        return Err(AlgorithmError::invalid_parameter(
+            "amplitude",
             "normal-distribution probability must be strictly between 0 and 1".to_owned(),
         ));
     }
@@ -1004,23 +1133,53 @@ fn inverse_standard_normal(p: f64) -> Result<f64> {
     if p < LOW {
         let q = (-2.0 * p.ln()).sqrt();
 
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     } else if p <= HIGH {
         let q = p - 0.5;
         let r = q * q;
 
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
+        result = A[0]
+            .mul_add(r, A[1])
+            .mul_add(r, A[2])
+            .mul_add(r, A[3])
+            .mul_add(r, A[4])
+            .mul_add(r, A[5])
+            * q
+            / B[0]
+                .mul_add(r, B[1])
+                .mul_add(r, B[2])
+                .mul_add(r, B[3])
+                .mul_add(r, B[4])
+                .mul_add(r, 1.0);
     } else {
         let q = (-2.0 * (1.0 - p).ln()).sqrt();
 
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = -C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     }
 
     if !result.is_finite() {
-        return Err(AlgorithmError::NumericalInstability(
+        return Err(AlgorithmError::numerical_instability(
+            "amplitude",
             "inverse normal approximation produced a non-finite value".to_owned(),
         ));
     }
@@ -1054,6 +1213,10 @@ impl fmt::Display for AmplitudeEstimationResult {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1108,8 +1271,10 @@ mod tests {
         ) -> Result<AmplitudeExecutionResult> {
             self.calls += 1;
 
-            if request.execution.shots != self.shots {
-                return Err(AlgorithmError::ExecutionFailed(
+            if request.execution.requested_shots() != self.shots {
+                return Err(AlgorithmError::execution_failed(
+                    None,
+                    "amplitude",
                     "test executor received unexpected shot count".to_owned(),
                 ));
             }
@@ -1118,10 +1283,14 @@ mod tests {
         }
     }
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn execution_config(shots: u64) -> ExecutionConfig {
         let mut config = ExecutionConfig::default();
-        config.shots = shots;
-        config.seed = Some(42);
+        config.shots = Some(ShotCount::new(shots).expect("test shots are positive"));
+        config.seed = Some(super::super::types::Seed::new(42));
         config.deterministic = true;
         config
     }
@@ -1173,6 +1342,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn recommended_iterations_are_deterministic() {
         let mut config = AmplitudeAmplificationConfig::default();
         config.initial_probability = Some(0.25);
@@ -1187,6 +1360,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn recommended_iterations_for_quarter_probability() {
         let mut config = AmplitudeAmplificationConfig::default();
         config.initial_probability = Some(0.25);
@@ -1197,6 +1374,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn automatic_iterations_reject_zero_probability() {
         let mut config = AmplitudeAmplificationConfig::default();
         config.initial_probability = Some(0.0);
@@ -1225,6 +1406,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn amplification_runs_through_executor_boundary() {
         let mut config = AmplitudeAmplificationConfig::default();
         config.iterations = Some(2);
@@ -1259,6 +1444,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn estimation_runs_through_executor_boundary() {
         let mut config = AmplitudeEstimationConfig::default();
         config.shots = 1_000;
@@ -1358,6 +1547,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn estimation_requires_matching_shots() {
         let mut config = AmplitudeEstimationConfig::default();
         config.shots = 1_000;

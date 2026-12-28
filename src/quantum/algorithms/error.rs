@@ -312,6 +312,12 @@ impl AlgorithmResource {
     }
 }
 
+impl From<AlgorithmResource> for String {
+    fn from(resource: AlgorithmResource) -> Self {
+        resource.as_str().to_owned()
+    }
+}
+
 impl fmt::Display for AlgorithmResource {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -482,10 +488,13 @@ pub enum AlgorithmError {
         resource: String,
 
         /// Requested amount.
-        requested: u64,
+        ///
+        /// Stored as `u128` so that products such as shots times circuit
+        /// executions never overflow before the limit is reported.
+        requested: u128,
 
         /// Configured maximum.
-        limit: u64,
+        limit: u128,
 
         /// Explanation.
         message: String,
@@ -730,14 +739,16 @@ impl AlgorithmError {
     #[must_use]
     pub fn resource_limit_exceeded(
         resource: impl Into<String>,
-        requested: u64,
-        limit: u64,
+        requested: impl TryInto<u128>,
+        limit: impl TryInto<u128>,
         message: impl Into<String>,
     ) -> Self {
+        // Every integer that fits in 128 bits converts exactly; anything that
+        // does not is reported as the largest representable amount.
         Self::ResourceLimitExceeded {
             resource: resource.into(),
-            requested,
-            limit,
+            requested: requested.try_into().unwrap_or(u128::MAX),
+            limit: limit.try_into().unwrap_or(u128::MAX),
             message: message.into(),
         }
     }
@@ -1242,7 +1253,7 @@ mod tests {
     #[test]
     fn resource_error_is_structured() {
         let error = AlgorithmError::resource_limit_exceeded(
-            "qubits",
+            AlgorithmResource::Qubits,
             128,
             64,
             "requested circuit exceeds configured limit",

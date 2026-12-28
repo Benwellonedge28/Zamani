@@ -145,7 +145,6 @@ use super::objective::{Objective, ObjectiveDirection, ObjectiveEvaluation, Objec
 use super::optimizer::{OptimizationConfig, OptimizationResult, Optimizer};
 use super::types::{
     AlgorithmId, AlgorithmMetadata, AlgorithmVersion, Energy, ParameterVector, QubitCount,
-    ShotCount,
 };
 
 // =============================================================================
@@ -172,6 +171,10 @@ pub const VQE_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 /// observable representation.
 pub trait VqeHamiltonian {
     /// Returns the number of logical qubits on which the Hamiltonian acts.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `observable_id` fails.
     fn qubit_count(&self) -> Result<QubitCount>;
 
     /// Returns a stable backend-neutral identifier for this Hamiltonian.
@@ -179,6 +182,10 @@ pub trait VqeHamiltonian {
     /// The identifier is context/provenance data. It must not contain
     /// credentials, backend-specific connection information, or mutable
     /// execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `observable_id` fails.
     fn observable_id(&self) -> Result<String>;
 
     /// Validates the Hamiltonian.
@@ -186,6 +193,10 @@ pub trait VqeHamiltonian {
     /// Implementations must reject malformed mathematical representations,
     /// non-finite coefficients, invalid qubit references, and inconsistent
     /// dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `observable_id` fails.
     fn validate(&self) -> Result<()> {
         let _ = self.qubit_count()?;
         let _ = self.observable_id()?;
@@ -205,15 +216,31 @@ pub trait VqeHamiltonian {
 /// It must not perform backend execution.
 pub trait VqeAnsatz {
     /// Returns the number of logical qubits required by the ansatz.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `parameter_count` fails.
     fn qubit_count(&self) -> Result<QubitCount>;
 
     /// Returns the number of classical parameters accepted by the ansatz.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `parameter_count` fails.
     fn parameter_count(&self) -> Result<u64>;
 
     /// Builds a logical Quantum IR circuit for the supplied parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `parameter_count` fails.
     fn build(&self, parameters: &ParameterVector) -> Result<QuantumCircuit>;
 
     /// Validates the ansatz independently of any concrete parameter vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `parameter_count` fails.
     fn validate(&self) -> Result<()> {
         let _ = self.qubit_count()?;
         let _ = self.parameter_count()?;
@@ -256,6 +283,14 @@ where
     A: VqeAnsatz,
 {
     /// Creates and validates a VQE problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `qubit_count` or `parameter_count` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn new(hamiltonian: H, ansatz: A, initial_parameters: ParameterVector) -> Result<Self> {
         hamiltonian.validate()?;
         ansatz.validate()?;
@@ -264,37 +299,41 @@ where
         let ansatz_qubits = ansatz.qubit_count()?;
 
         if hamiltonian_qubits != ansatz_qubits {
-            return Err(AlgorithmError::DimensionMismatch {
-                expected: hamiltonian_qubits.get() as usize,
-                actual: ansatz_qubits.get() as usize,
-                context: "VQE Hamiltonian and ansatz qubit counts".to_string(),
-            });
+            return Err(AlgorithmError::dimension_mismatch(
+                "expected",
+                hamiltonian_qubits.get() as usize,
+                "actual",
+                ansatz_qubits.get() as usize,
+                "VQE Hamiltonian and ansatz qubit counts".to_string(),
+            ));
         }
 
         let parameter_count = ansatz.parameter_count()?;
 
         if parameter_count == 0 {
-            return Err(AlgorithmError::InvalidConfiguration {
-                field: "parameter_count".to_string(),
-                message: "VQE ansatz must expose at least one parameter".to_string(),
-            });
+            return Err(AlgorithmError::invalid_configuration(
+                "parameter_count".to_string(),
+                "VQE ansatz must expose at least one parameter".to_string(),
+            ));
         }
 
         let parameter_count_usize = usize::try_from(parameter_count).map_err(|_| {
-            AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters,
-                requested: parameter_count as u128,
-                limit: usize::MAX as u128,
-                message: "VQE parameter count cannot be represented by usize".to_string(),
-            }
+            AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                parameter_count,
+                usize::MAX,
+                "VQE parameter count cannot be represented by usize".to_string(),
+            )
         })?;
 
         if initial_parameters.len() != parameter_count_usize {
-            return Err(AlgorithmError::DimensionMismatch {
-                expected: parameter_count_usize,
-                actual: initial_parameters.len(),
-                context: "VQE initial parameter vector".to_string(),
-            });
+            return Err(AlgorithmError::dimension_mismatch(
+                "expected",
+                parameter_count_usize,
+                "actual",
+                initial_parameters.len(),
+                "VQE initial parameter vector".to_string(),
+            ));
         }
 
         Ok(Self {
@@ -305,26 +344,34 @@ where
     }
 
     /// Returns the Hamiltonian.
-    pub fn hamiltonian(&self) -> &H {
+    pub const fn hamiltonian(&self) -> &H {
         &self.hamiltonian
     }
 
     /// Returns the ansatz.
-    pub fn ansatz(&self) -> &A {
+    pub const fn ansatz(&self) -> &A {
         &self.ansatz
     }
 
     /// Returns the initial parameters.
-    pub fn initial_parameters(&self) -> &ParameterVector {
+    pub const fn initial_parameters(&self) -> &ParameterVector {
         &self.initial_parameters
     }
 
     /// Returns the logical qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn qubit_count(&self) -> Result<QubitCount> {
         self.hamiltonian.qubit_count()
     }
 
     /// Returns the parameter count.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn parameter_count(&self) -> Result<u64> {
         self.ansatz.parameter_count()
     }
@@ -335,7 +382,7 @@ where
 // =============================================================================
 
 /// Execution and orchestration policy for one VQE invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct VqeConfig {
     /// Quantum execution configuration.
     pub execution: ExecutionConfig,
@@ -350,18 +397,12 @@ pub struct VqeConfig {
     pub require_convergence: bool,
 }
 
-impl Default for VqeConfig {
-    fn default() -> Self {
-        Self {
-            execution: ExecutionConfig::default(),
-            optimization: OptimizationConfig::default(),
-            require_convergence: false,
-        }
-    }
-}
-
 impl VqeConfig {
     /// Validates the complete VQE configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: determinism contract was violated; or when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         self.execution.validate()?;
         self.optimization.validate()?;
@@ -401,7 +442,11 @@ pub struct VqeStatistics {
 }
 
 impl VqeStatistics {
-    fn from_optimization(
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn from_optimization(
         optimization: &OptimizationResult,
         objective_evaluations: u64,
         circuit_executions: u64,
@@ -449,37 +494,49 @@ pub struct VqeResult {
 impl VqeResult {
     /// Returns whether the optimization converged.
     #[must_use]
-    pub fn converged(&self) -> bool {
+    pub const fn converged(&self) -> bool {
         self.optimization.converged()
     }
 
     /// Validates the complete VQE result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.metadata.algorithm != AlgorithmId::Vqe {
-            return Err(AlgorithmError::InternalInvariantViolation {
-                message: "VQE result metadata must identify the VQE algorithm".to_string(),
-            });
+            return Err(AlgorithmError::internal_invariant(
+                "vqe",
+                "VQE result metadata must identify the VQE algorithm".to_string(),
+            ));
         }
 
         if self.metadata.version != VQE_VERSION {
-            return Err(AlgorithmError::InternalInvariantViolation {
-                message: "VQE result metadata contains an unexpected VQE version".to_string(),
-            });
+            return Err(AlgorithmError::internal_invariant(
+                "vqe",
+                "VQE result metadata contains an unexpected VQE version".to_string(),
+            ));
         }
 
-        self.energy.get();
-        self.best_energy.get();
+        if !self.energy.get().is_finite() || !self.best_energy.get().is_finite() {
+            return Err(AlgorithmError::internal_invariant(
+                "vqe",
+                "VQE result energies must be finite",
+            ));
+        }
 
         if self.parameters.is_empty() || self.best_parameters.is_empty() {
-            return Err(AlgorithmError::InternalInvariantViolation {
-                message: "VQE result parameter vectors cannot be empty".to_string(),
-            });
+            return Err(AlgorithmError::internal_invariant(
+                "vqe",
+                "VQE result parameter vectors cannot be empty".to_string(),
+            ));
         }
 
         if self.parameters.len() != self.best_parameters.len() {
-            return Err(AlgorithmError::InternalInvariantViolation {
-                message: "VQE final and best parameter dimensions differ".to_string(),
-            });
+            return Err(AlgorithmError::internal_invariant(
+                "vqe",
+                "VQE final and best parameter dimensions differ".to_string(),
+            ));
         }
 
         self.optimization.validate()?;
@@ -513,7 +570,7 @@ where
     A: VqeAnsatz,
     E: QuantumExecutor,
 {
-    fn new(
+    const fn new(
         hamiltonian: &'a H,
         ansatz: &'a A,
         executor: &'a mut E,
@@ -530,7 +587,7 @@ where
         }
     }
 
-    fn statistics(&self) -> VqeStatistics {
+    const fn statistics(&self) -> VqeStatistics {
         VqeStatistics {
             objective_evaluations: self.evaluations,
             circuit_executions: self.circuit_executions,
@@ -544,21 +601,23 @@ where
         self.circuit_executions = self
             .circuit_executions
             .checked_add(result.circuit_executions())
-            .ok_or_else(|| AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::CircuitExecutions,
-                requested: u128::MAX,
-                limit: u128::MAX,
-                message: "VQE circuit-execution counter overflowed".to_string(),
+            .ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::CircuitExecutions,
+                    u128::MAX,
+                    u128::MAX,
+                    "VQE circuit-execution counter overflowed".to_string(),
+                )
             })?;
 
         if let Some(shots) = result.shots_executed() {
             self.shots = self.shots.checked_add(shots.get()).ok_or_else(|| {
-                AlgorithmError::ResourceLimitExceeded {
-                    resource: AlgorithmResource::Shots,
-                    requested: u128::MAX,
-                    limit: u128::MAX,
-                    message: "VQE shot counter overflowed".to_string(),
-                }
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::Shots,
+                    u128::MAX,
+                    u128::MAX,
+                    "VQE shot counter overflowed".to_string(),
+                )
             })?;
         }
 
@@ -566,7 +625,7 @@ where
     }
 }
 
-impl<'a, H, A, E> Objective for VqeEnergyObjective<'a, H, A, E>
+impl<H, A, E> Objective for VqeEnergyObjective<'_, H, A, E>
 where
     H: VqeHamiltonian,
     A: VqeAnsatz,
@@ -574,12 +633,12 @@ where
 {
     fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
         self.evaluations = self.evaluations.checked_add(1).ok_or_else(|| {
-            AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::ObjectiveEvaluations,
-                requested: u128::MAX,
-                limit: u128::MAX,
-                message: "VQE objective-evaluation counter overflowed".to_string(),
-            }
+            AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::ObjectiveEvaluations,
+                u128::MAX,
+                u128::MAX,
+                "VQE objective-evaluation counter overflowed".to_string(),
+            )
         })?;
 
         let circuit = self.ansatz.build(parameters)?;
@@ -609,7 +668,7 @@ where
             super::types::ObjectiveValue::new(energy.get())?,
             self.evaluations,
             result.circuit_executions(),
-            result.shots_executed().map(|v| v.get()),
+            result.shots_executed().map(super::types::ShotCount::get),
             result.metadata().deterministic,
         )
     }
@@ -656,6 +715,10 @@ impl Vqe {
     ///
     /// The optimizer is supplied by the caller so VQE does not hard-code a
     /// classical optimization strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `optimize` or `from_optimization` fails.
     pub fn solve<H, A, E, O>(
         &self,
         problem: &VqeProblem<H, A>,
@@ -690,12 +753,13 @@ impl Vqe {
         optimization.validate()?;
 
         if config.require_convergence && !optimization.converged() {
-            return Err(AlgorithmError::OptimizationFailed {
-                message: format!(
+            return Err(AlgorithmError::optimization_failed(
+                "vqe",
+                format!(
                     "VQE optimizer terminated with status {}",
                     optimization.status
                 ),
-            });
+            ));
         }
 
         let energy = Energy::new(optimization.objective.get())?;
@@ -706,7 +770,7 @@ impl Vqe {
 
         let statistics = VqeStatistics::from_optimization(
             &optimization,
-            objective_statistics.evaluations,
+            objective_statistics.objective_evaluations,
             objective_statistics.circuit_executions,
             objective_statistics.shots,
         )?;
@@ -735,7 +799,7 @@ impl Vqe {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{CircuitMetadata, QuantumCircuit, QuantumIrLimits};
+    use crate::quantum::ir::QuantumCircuit;
 
     struct TestHamiltonian {
         qubits: QubitCount,
@@ -763,10 +827,8 @@ mod tests {
         }
 
         fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
-            QuantumCircuit::new(1, 0, CircuitMetadata::default(), QuantumIrLimits::default())
-                .map_err(|error| AlgorithmError::InvalidCircuit {
-                    message: error.to_string(),
-                })
+            QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 1, 0)
+                .map_err(|error| AlgorithmError::invalid_circuit(None, error.to_string()))
         }
     }
 
@@ -784,9 +846,10 @@ mod tests {
             }
 
             fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
-                Err(AlgorithmError::InvalidInput {
-                    message: "test ansatz should not be built".to_string(),
-                })
+                Err(AlgorithmError::invalid_input(
+                    "vqe",
+                    "test ansatz should not be built".to_string(),
+                ))
             }
         }
 

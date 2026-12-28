@@ -110,7 +110,7 @@ use super::execution::{
     execute, ExecutionConfig, ExecutionRequest, ExecutionResult, QuantumExecutor,
 };
 use super::types::{
-    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, ParameterVector, Probability, QubitCount,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, Probability, QubitCount,
     DEFAULT_MAX_ITERATIONS,
 };
 
@@ -129,19 +129,14 @@ pub const GROVER_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 ///
 /// The optimal iteration count depends on the search-space size and the
 /// number of marked solutions. Callers may also supply an explicit count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GroverIterationPolicy {
     /// Calculate the standard near-optimal iteration count.
+    #[default]
     Optimal,
 
     /// Execute exactly the supplied number of Grover iterations.
     Explicit(u64),
-}
-
-impl Default for GroverIterationPolicy {
-    fn default() -> Self {
-        Self::Optimal
-    }
 }
 
 impl GroverIterationPolicy {
@@ -174,14 +169,26 @@ impl GroverIterationPolicy {
 /// Grover orchestration itself never manipulates gates.
 pub trait GroverCircuitBuilder {
     /// Returns the number of logical qubits used by the search circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn qubit_count(&self) -> Result<QubitCount>;
 
     /// Returns a stable identifier for the circuit construction.
     ///
     /// This must be an identifier, not a backend handle or credential.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn builder_id(&self) -> Result<String>;
 
     /// Validates the builder independently of a concrete backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn validate(&self) -> Result<()> {
         let _ = self.qubit_count()?;
         let _ = self.builder_id()?;
@@ -192,6 +199,10 @@ pub trait GroverCircuitBuilder {
     ///
     /// `iterations` is guaranteed by the caller to be within the configured
     /// algorithm-level resource limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the built value is invalid.
     fn build(&self, iterations: u64) -> Result<QuantumCircuit>;
 }
 
@@ -233,6 +244,14 @@ where
     B: GroverCircuitBuilder,
 {
     /// Creates and validates a Grover problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `qubit_count` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn new(search_space_size: u64, solution_count: u64, builder: B) -> Result<Self> {
         if search_space_size == 0 {
             return Err(AlgorithmError::invalid_input(
@@ -268,8 +287,7 @@ where
             return Err(AlgorithmError::invalid_configuration(
                 "search_space_size",
                 format!(
-                    "search space {} exceeds the {}-qubit logical state space",
-                    search_space_size, representable_states
+                    "search space {search_space_size} exceeds the {representable_states}-qubit logical state space"
                 ),
             ));
         }
@@ -301,7 +319,7 @@ where
     }
 
     /// Returns the circuit builder.
-    pub fn builder(&self) -> &B {
+    pub const fn builder(&self) -> &B {
         &self.builder
     }
 
@@ -314,6 +332,22 @@ where
     ///
     /// At least one iteration is returned for a non-trivial search where the
     /// mathematical estimate would otherwise round to zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: numerical processing became unstable.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn optimal_iterations(&self) -> Result<u64> {
         let n = self.search_space_size as f64;
         let m = self.solution_count as f64;
@@ -347,7 +381,7 @@ where
 // =============================================================================
 
 /// Complete Grover execution configuration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroverConfig {
     /// Quantum execution policy.
     pub execution: ExecutionConfig,
@@ -378,6 +412,10 @@ impl Default for GroverConfig {
 
 impl GroverConfig {
     /// Validates the complete execution configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: determinism contract was violated; or when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         self.execution.validate()?;
 
@@ -485,11 +523,19 @@ pub struct GroverResult {
 impl GroverResult {
     /// Returns whether a measured solution is available.
     #[must_use]
-    pub fn has_solution(&self) -> bool {
+    pub const fn has_solution(&self) -> bool {
         self.best_bitstring.is_some()
     }
 
     /// Validates the complete result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: internal software invariant was violated; A numerical value was non-finite.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn validate(&self) -> Result<()> {
         if self.metadata.algorithm != AlgorithmId::Grover {
             return Err(AlgorithmError::InternalInvariantViolation {
@@ -625,6 +671,10 @@ impl Grover {
     }
 
     /// Executes Grover search and optionally measures the final state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: internal software invariant was violated; or when `validate`, `resolve_iterations`, `qubit_count` or `build` fails.
     pub fn search<B, E>(
         &self,
         problem: &GroverProblem<B>,
@@ -684,8 +734,7 @@ impl Grover {
                     circuit_executions: execution.circuit_executions(),
                     shots: execution
                         .shots_executed()
-                        .map(|shots| shots.get())
-                        .unwrap_or(0),
+                        .map_or(0, super::types::ShotCount::get),
                 },
             };
 
@@ -696,6 +745,10 @@ impl Grover {
     }
 
     /// Converts an execution result into a validated Grover result.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn build_result<B>(
         problem: &GroverProblem<B>,
         iterations: u64,
@@ -719,8 +772,7 @@ impl Grover {
                 circuit_executions: execution.circuit_executions(),
                 shots: execution
                     .shots_executed()
-                    .map(|shots| shots.get())
-                    .unwrap_or(0),
+                    .map_or(0, super::types::ShotCount::get),
             },
         };
 
@@ -767,7 +819,7 @@ impl Grover {
 ///
 /// For 64 or more qubits, `u64::MAX` is used as the conservative representable
 /// bound because the algorithm-level search-space type itself is `u64`.
-fn representable_state_count(qubits: u64) -> u64 {
+const fn representable_state_count(qubits: u64) -> u64 {
     if qubits >= 64 {
         u64::MAX
     } else {

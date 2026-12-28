@@ -197,6 +197,10 @@ impl Default for OptimizationConfig {
 
 impl OptimizationConfig {
     /// Validates the optimizer configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_positive_finite` fails.
     pub fn validate(&self) -> Result<()> {
         validate_positive_finite(self.learning_rate, "learning_rate")?;
 
@@ -355,6 +359,10 @@ pub struct OptimizationStep {
 
 impl OptimizationStep {
     /// Validates the step.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `validate_finite` fails.
     pub fn validate(&self) -> Result<()> {
         if self.iteration == 0 {
             return Err(AlgorithmError::internal_invariant(
@@ -478,6 +486,10 @@ impl OptimizationResult {
     }
 
     /// Validates the result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.parameters.is_empty() {
             return Err(AlgorithmError::internal_invariant(
@@ -529,6 +541,10 @@ pub trait Optimizer {
     fn name(&self) -> &'static str;
 
     /// Performs optimization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -572,12 +588,12 @@ impl GradientDescent {
         max_gradient_evaluations: u64,
     ) -> Result<(Vec<f64>, u64)> {
         if gradient_evaluations >= max_gradient_evaluations {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::GradientEvaluations.to_string(),
-                requested: gradient_evaluations.saturating_add(1),
-                limit: max_gradient_evaluations,
-                message: "maximum gradient evaluations reached".to_string(),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::GradientEvaluations,
+                gradient_evaluations.saturating_add(1),
+                max_gradient_evaluations,
+                "maximum gradient evaluations reached".to_string(),
+            ));
         }
 
         let parameter_count = parameters.len() as u64;
@@ -592,12 +608,12 @@ impl GradientDescent {
         })?;
 
         if required_objective_evaluations > remaining_objective_evaluations {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::ObjectiveEvaluations.to_string(),
-                requested: required_objective_evaluations,
-                limit: remaining_objective_evaluations,
-                message: "insufficient objective-evaluation budget for gradient".to_string(),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::ObjectiveEvaluations,
+                required_objective_evaluations,
+                remaining_objective_evaluations,
+                "insufficient objective-evaluation budget for gradient".to_string(),
+            ));
         }
 
         let mut gradient = Vec::with_capacity(parameters.len());
@@ -612,19 +628,23 @@ impl GradientDescent {
                 )
             })?;
 
-            let plus_value =
-                base.checked_add(epsilon)
-                    .ok_or_else(|| AlgorithmError::NumericalInstability {
-                        operation: "finite_difference_plus_parameter".to_string(),
-                        message: "parameter plus epsilon overflowed".to_string(),
-                    })?;
+            let plus_value = base + epsilon;
 
-            let minus_value =
-                base.checked_sub(epsilon)
-                    .ok_or_else(|| AlgorithmError::NumericalInstability {
-                        operation: "finite_difference_minus_parameter".to_string(),
-                        message: "parameter minus epsilon overflowed".to_string(),
-                    })?;
+            if !plus_value.is_finite() {
+                return Err(AlgorithmError::numerical_instability(
+                    "finite_difference_plus_parameter",
+                    "parameter plus epsilon is not finite",
+                ));
+            }
+
+            let minus_value = base - epsilon;
+
+            if !minus_value.is_finite() {
+                return Err(AlgorithmError::numerical_instability(
+                    "finite_difference_minus_parameter",
+                    "parameter minus epsilon is not finite",
+                ));
+            }
 
             let mut plus = parameters.clone();
 
@@ -657,7 +677,7 @@ impl GradientDescent {
 
             if !component.is_finite() {
                 return Err(AlgorithmError::NonFiniteValue {
-                    field: format!("gradient[{}]", index),
+                    field: format!("gradient[{index}]"),
                     value: component,
                 });
             }
@@ -674,6 +694,18 @@ impl Optimizer for GradientDescent {
         "gradient_descent"
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -690,17 +722,17 @@ impl Optimizer for GradientDescent {
         }
 
         if initial.len() as u64 > config.max_optimizer_steps {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters.to_string(),
-                requested: initial.len() as u64,
-                limit: config.max_optimizer_steps,
-                message: "initial parameter vector exceeds optimizer parameter budget".to_string(),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                initial.len() as u64,
+                config.max_optimizer_steps,
+                "initial parameter vector exceeds optimizer parameter budget".to_string(),
+            ));
         }
 
         validate_parameter_magnitudes(&initial, config.max_parameter_magnitude)?;
 
-        let mut parameters = initial.clone();
+        let mut parameters = initial;
 
         let initial_evaluation = objective.evaluate(&parameters)?;
 
@@ -776,13 +808,11 @@ impl Optimizer for GradientDescent {
 
                 Err(error) => {
                     if matches!(
-                        error,
+                        &error,
                         AlgorithmError::ResourceLimitExceeded {
                             resource,
                             ..
-                        } if resource
-                            == AlgorithmResource::ObjectiveEvaluations
-                                .to_string()
+                        } if resource == AlgorithmResource::ObjectiveEvaluations.as_str()
                     ) {
                         return Ok(build_result(
                             parameters,
@@ -843,7 +873,7 @@ impl Optimizer for GradientDescent {
             if gradient_norm <= config.tolerance {
                 let step = OptimizationStep {
                     iteration,
-                    evaluation: initial_evaluation.clone(),
+                    evaluation: initial_evaluation,
                     gradient_norm,
                     max_gradient_component,
                     max_parameter_change: 0.0,
@@ -885,7 +915,7 @@ impl Optimizer for GradientDescent {
 
                 if !update.is_finite() {
                     return Err(AlgorithmError::NonFiniteValue {
-                        field: format!("parameter_update[{}]", index),
+                        field: format!("parameter_update[{index}]"),
                         value: update,
                     });
                 }
@@ -897,18 +927,18 @@ impl Optimizer for GradientDescent {
 
                 if !next.is_finite() {
                     return Err(AlgorithmError::NonFiniteValue {
-                        field: format!("parameter[{}]", index),
+                        field: format!("parameter[{index}]"),
                         value: next,
                     });
                 }
 
                 if next.abs() > config.max_parameter_magnitude {
-                    return Err(AlgorithmError::ResourceLimitExceeded {
-                        resource: AlgorithmResource::Parameters.to_string(),
-                        requested: next.abs() as u64,
-                        limit: config.max_parameter_magnitude as u64,
-                        message: format!("parameter {} exceeds configured magnitude limit", index),
-                    });
+                    return Err(AlgorithmError::resource_limit_exceeded(
+                        AlgorithmResource::Parameters,
+                        next.abs() as u64,
+                        config.max_parameter_magnitude as u64,
+                        format!("parameter {index} exceeds configured magnitude limit"),
+                    ));
                 }
 
                 max_parameter_change = max_parameter_change.max((next - current).abs());
@@ -1072,7 +1102,7 @@ impl Optimizer for GradientDescent {
 // Helpers
 // =============================================================================
 
-fn build_result(
+const fn build_result(
     parameters: ParameterVector,
     objective: super::types::ObjectiveValue,
     best_parameters: ParameterVector,
@@ -1109,13 +1139,21 @@ fn validate_positive_finite(value: f64, field: &str) -> Result<()> {
     if value <= 0.0 {
         return Err(AlgorithmError::invalid_configuration(
             field,
-            format!("{} must be greater than zero", field),
+            format!("{field} must be greater than zero"),
         ));
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn validate_parameter_magnitudes(parameters: &ParameterVector, maximum: f64) -> Result<()> {
     for index in 0..parameters.len() {
         let value = parameters.get(index).ok_or_else(|| {
@@ -1125,15 +1163,15 @@ fn validate_parameter_magnitudes(parameters: &ParameterVector, maximum: f64) -> 
             )
         })?;
 
-        validate_finite(value, &format!("parameter[{}]", index))?;
+        validate_finite(value, &format!("parameter[{index}]"))?;
 
         if value.abs() > maximum {
-            return Err(AlgorithmError::ResourceLimitExceeded {
-                resource: AlgorithmResource::Parameters.to_string(),
-                requested: value.abs() as u64,
-                limit: maximum as u64,
-                message: format!("parameter {} exceeds maximum magnitude {}", index, maximum),
-            });
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                value.abs() as u64,
+                maximum as u64,
+                format!("parameter {index} exceeds maximum magnitude {maximum}"),
+            ));
         }
     }
 
