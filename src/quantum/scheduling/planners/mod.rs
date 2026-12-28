@@ -487,7 +487,6 @@ pub mod planner;
 ///
 /// This module contains list-based scheduling implementations that operate on
 /// the supplied dependency, timing, and resource models.
-#[cfg(feature = "full")]
 pub mod list;
 
 /// Critical-path-oriented scheduling planners.
@@ -495,21 +494,18 @@ pub mod list;
 /// This module contains critical-path scheduling implementations. It does not
 /// own the canonical critical-path analysis type; it consumes the appropriate
 /// scheduling analysis contracts.
-#[cfg(feature = "full")]
 pub mod critical_path;
 
 /// Resource-constrained scheduling planners.
 ///
 /// This module contains scheduling implementations that explicitly account for
 /// finite and time-dependent resource availability.
-#[cfg(feature = "full")]
 pub mod resource_constrained;
 
 /// Event-driven scheduling planners.
 ///
 /// This module contains planners that advance scheduling through relevant
 /// scheduling events rather than requiring a fixed machine-size timeline.
-#[cfg(feature = "full")]
 pub mod event;
 
 // =============================================================================

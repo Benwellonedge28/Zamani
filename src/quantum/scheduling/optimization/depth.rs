@@ -410,7 +410,7 @@ pub struct DepthAnalysis {
 impl DepthAnalysis {
     /// Creates a depth analysis from validated values.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         depth: ScheduleDepth,
         operation_count: u128,
         root_operation_count: u128,
@@ -460,7 +460,7 @@ impl DepthAnalysis {
 
     /// Returns all per-operation depths in deterministic operation-ID order.
     #[must_use]
-    pub fn operation_depths(&self) -> &BTreeMap<OperationId, ScheduleDepth> {
+    pub const fn operation_depths(&self) -> &BTreeMap<OperationId, ScheduleDepth> {
         &self.operation_depths
     }
 
@@ -568,6 +568,10 @@ impl DepthObjective {
     /// Evaluates a complete scheduling result and returns its objective score.
     ///
     /// Lower scores are better.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthError`] when `analyze` fails.
     pub fn evaluate(&self, result: &SchedulingResult) -> Result<DepthScore, DepthError> {
         Ok(DepthScore::new(self.analyze(result)?.depth()))
     }
@@ -579,6 +583,10 @@ impl DepthObjective {
     /// - `Ordering::Less` when `left` is better;
     /// - `Ordering::Equal` when both have the same depth;
     /// - `Ordering::Greater` when `right` is better.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthError`] when `evaluate` fails.
     pub fn compare(
         &self,
         left: &SchedulingResult,
@@ -591,6 +599,10 @@ impl DepthObjective {
     }
 
     /// Returns whether `candidate` has strictly lower depth than `reference`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepthError`] when `evaluate` fails.
     pub fn is_better(
         &self,
         candidate: &SchedulingResult,
@@ -623,6 +635,10 @@ impl DepthObjective {
 /// time and `O(V + E)` storage.
 ///
 /// The operation records are not cloned.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn analyze_operations(operations: &[ScheduledOperation]) -> Result<DepthAnalysis, DepthError> {
     if operations.is_empty() {
         return Ok(DepthAnalysis::new(
@@ -815,7 +831,7 @@ fn analyze_operations(operations: &[ScheduledOperation]) -> Result<DepthAnalysis
                         message: format!("successor `{successor}` has no depth entry"),
                     })?;
 
-            *successor_depth = successor_depth.max(candidate_depth);
+            *successor_depth = (*successor_depth).max(candidate_depth);
 
             let successor_indegree =
                 indegree
@@ -884,6 +900,10 @@ fn analyze_operations(operations: &[ScheduledOperation]) -> Result<DepthAnalysis
 /// Calculates schedule dependency depth.
 ///
 /// This is the convenience API for callers that only need the depth value.
+///
+/// # Errors
+///
+/// Returns a [`DepthError`] when the input violates this function's preconditions.
 pub fn calculate_depth(result: &SchedulingResult) -> Result<ScheduleDepth, DepthError> {
     DepthObjective::new()
         .evaluate(result)
@@ -894,6 +914,10 @@ pub fn calculate_depth(result: &SchedulingResult) -> Result<ScheduleDepth, Depth
 ///
 /// This is useful to diagnostics, benchmarking, and multi-objective
 /// optimization consumers that need more than the scalar objective.
+///
+/// # Errors
+///
+/// Returns a [`DepthError`] when the analysis input is invalid.
 pub fn analyze_depth(result: &SchedulingResult) -> Result<DepthAnalysis, DepthError> {
     DepthObjective::new().analyze(result)
 }
@@ -906,11 +930,12 @@ pub fn analyze_depth(result: &SchedulingResult) -> Result<DepthAnalysis, DepthEr
 mod tests {
     use super::*;
 
+    use crate::quantum::ir::core::identity::IrVersion;
     use crate::quantum::ir::core::identity::OperationId;
     use crate::quantum::scheduling::result::{
         ResultProvenance, ScheduledOperation, SchedulingResultBuilder, VerificationSummary,
     };
-    use crate::quantum::scheduling::types::{EpochId, IrVersion, ScheduleId, SchedulerSessionId};
+    use crate::quantum::scheduling::types::{EpochId, ScheduleId, SchedulerSessionId};
 
     fn operation(id: u64) -> ScheduledOperation {
         ScheduledOperation::new(
@@ -931,7 +956,7 @@ mod tests {
 
     fn provenance() -> ResultProvenance {
         ResultProvenance::new(
-            IrVersion::new(1),
+            IrVersion::new(1, 0, 0),
             SchedulerSessionId::new(1),
             EpochId::new(1),
             ScheduleId::new(1),
@@ -1032,8 +1057,11 @@ mod tests {
             operation(1),
             operation_with_predecessor(2, 1),
             operation_with_predecessor(3, 1),
-            operation_with_predecessor(4, 2),
-            operation_with_predecessor(4, 3),
+            {
+                let mut join = operation_with_predecessor(4, 2);
+                join.add_predecessor(OperationId::new(3));
+                join
+            },
         ]);
 
         let analysis = analyze_depth(&value).expect("diamond graph must analyze");
@@ -1045,17 +1073,18 @@ mod tests {
 
     #[test]
     fn missing_predecessor_is_rejected() {
-        let value = result(vec![operation_with_predecessor(2, 99)]);
+        // A schedule cannot even be assembled with a dangling predecessor,
+        // so depth analysis never sees one.
+        let mut builder = SchedulingResultBuilder::new().with_provenance(provenance());
+        builder
+            .add_operation(operation_with_predecessor(2, 99))
+            .expect("the operation itself is valid");
+        builder.set_verification(VerificationSummary::default());
+        builder
+            .mark_analysis_only()
+            .expect("analysis-only transition must succeed");
 
-        let error = analyze_depth(&value).expect_err("missing predecessor must fail");
-
-        assert_eq!(
-            error,
-            DepthError::MissingPredecessor {
-                operation: OperationId::new(2),
-                predecessor: OperationId::new(99),
-            }
-        );
+        assert!(builder.build().is_err());
     }
 
     #[test]

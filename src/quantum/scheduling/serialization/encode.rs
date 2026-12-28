@@ -510,7 +510,7 @@ pub struct EncodedArtifact {
 impl EncodedArtifact {
     /// Returns the total number of bytes in the serialized artifact.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -518,7 +518,7 @@ impl EncodedArtifact {
     ///
     /// A valid framed artifact is never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -587,6 +587,10 @@ where
 ///
 /// The returned digest is exactly the digest embedded in a framed artifact
 /// produced by [`encode`].
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode_canonical_json` fails.
 pub fn canonical_payload_digest<T>(value: &T) -> Result<[u8; DIGEST_LENGTH], EncodeError>
 where
     T: Serialize,
@@ -637,6 +641,10 @@ where
 /// This function intentionally does not know the concrete scheduling schema.
 /// That prevents future schema additions from requiring modifications to the
 /// encoder.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
 pub fn encode<T>(value: &T) -> Result<EncodedArtifact, EncodeError>
 where
     T: Serialize,
@@ -645,6 +653,10 @@ where
 }
 
 /// Encodes a scheduling schema value with explicit serialization options.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; the generated framing/header is internally inconsistent; or when `encode_canonical_json` or `write_header` fails.
 pub fn encode_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -706,6 +718,10 @@ where
 /// canonical codec may be added behind the same schema boundary. This function
 /// intentionally does not pretend that ordinary Serde serialization is
 /// streaming.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; the generated framing/header is internally inconsistent; or when `encode_canonical_json`, `write_header` or `write_all` fails.
 pub fn encode_to_writer<T, W>(value: &T, writer: &mut W) -> Result<EncodeStatistics, EncodeError>
 where
     T: Serialize,
@@ -742,6 +758,10 @@ where
 /// Writes canonical JSON without the binary scheduling frame.
 ///
 /// This is useful when the caller already owns an outer transport envelope.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; or when `encode_canonical_json` or `write_all` fails.
 pub fn encode_canonical_json_to_writer<T, W>(
     value: &T,
     writer: &mut W,
@@ -929,6 +949,10 @@ pub fn bytes_to_lower_hex(bytes: &[u8]) -> String {
 /// Encodes a schema value and returns only the complete artifact bytes.
 ///
 /// This is a convenience wrapper around [`encode`].
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode` fails.
 pub fn encode_bytes<T>(value: &T) -> Result<Vec<u8>, EncodeError>
 where
     T: Serialize,
@@ -1018,6 +1042,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn header_has_expected_length() {
         let value = json!({
             "schedule": "test"
@@ -1067,6 +1095,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn payload_only_encoding_has_no_header() {
         let value = json!({
             "schedule": "test"

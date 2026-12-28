@@ -842,7 +842,6 @@ pub mod dependency;
 ///
 /// This module consumes the scheduler resource model and never assumes a
 /// fixed hardware resource count.
-#[cfg(feature = "full")]
 pub mod resource;
 
 /// Verifies temporal constraints.
@@ -856,12 +855,10 @@ pub mod timing;
 ///
 /// This module must use canonical quantum IR types rather than defining
 /// replacement quantum semantics.
-#[cfg(feature = "full")]
 pub mod semantic;
 
 /// Coordinates the individual verification layers and produces the aggregate
 /// verification result.
-#[cfg(feature = "full")]
 pub mod verifier;
 
 // -----------------------------------------------------------------------------
@@ -875,19 +872,20 @@ pub mod verifier;
 // implementation should expose a compatibility alias in its own file rather
 // than forcing this composition root to duplicate or redefine the type.
 
-#[cfg(feature = "full")]
-pub use dependency::DependencyViolation;
+pub use dependency::{DependencyCycle, DependencyGraphStats};
 
-#[cfg(feature = "full")]
-pub use semantic::{SemanticVerification, SemanticVerificationError, SemanticViolation};
+pub use semantic::{
+    verify_semantics, SemanticIssue, SemanticIssueKind, SemanticVerificationConfig,
+    SemanticVerificationReport, SemanticVerifier,
+};
 
 pub use structural::{StructuralVerificationError, StructuralViolation};
 
 pub use timing::TimingVerificationError;
 
-#[cfg(feature = "full")]
 pub use verifier::{
-    VerificationError, VerificationProfile, VerificationReport, VerificationStatus, Verifier,
+    ScheduleVerificationError, ScheduleVerifier, VerificationConfig, VerificationDomain,
+    VerificationFinding, VerificationReport, VerificationSeverity, VerificationStatus,
 };
 
 // -----------------------------------------------------------------------------

@@ -224,12 +224,18 @@
 //! ============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "constraint violations carry the operation, resources, qubits and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
+
+use crate::quantum::scheduling::types::{Duration, TimePoint};
 
 use super::constraint::{
     Constraint, ConstraintContext, ConstraintKind, ConstraintSeverity, ConstraintViolation,
@@ -260,10 +266,11 @@ pub type QubitUsage = QubitRef;
 /// Additional modes allow future scheduling systems to model operations whose
 /// semantics explicitly permit shared observation or other non-exclusive use.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QubitAccessMode {
     /// The operation requires exclusive ownership of the qubit for its
     /// scheduled interval.
+    #[default]
     Exclusive,
 
     /// The operation only observes the qubit and does not claim exclusive
@@ -271,12 +278,6 @@ pub enum QubitAccessMode {
     ///
     /// Whether this is legal is determined by the surrounding constraint set.
     SharedObservation,
-}
-
-impl Default for QubitAccessMode {
-    fn default() -> Self {
-        Self::Exclusive
-    }
 }
 
 impl QubitAccessMode {
@@ -413,6 +414,10 @@ impl<'a> QubitCandidate<'a> {
     ///
     /// In particular, the same logical or physical identity may not occur
     /// twice in one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitCandidateError`] in these cases: the same logical qubit appears more than once; the same physical qubit appears more than once.
     pub fn validate(self) -> Result<(), QubitCandidateError> {
         let mut logical = BTreeSet::new();
         let mut physical = BTreeSet::new();
@@ -539,6 +544,68 @@ pub struct QubitConstraint {
 
     /// Whether duplicate qubit operands are rejected.
     reject_duplicate_operands: bool,
+
+    /// Qubit occupancy already committed by the scheduler, with the time
+    /// each one holds its qubit.
+    occupancies: Vec<TimedQubitOccupancy>,
+}
+
+/// A committed qubit occupancy and the half-open time it holds the qubit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TimedQubitOccupancy {
+    occupancy: QubitOccupancy,
+    start: TimePoint,
+    duration: Duration,
+}
+
+impl TimedQubitOccupancy {
+    /// Creates a timed occupancy starting at `start` and lasting `duration`.
+    #[must_use]
+    pub const fn new(occupancy: QubitOccupancy, start: TimePoint, duration: Duration) -> Self {
+        Self {
+            occupancy,
+            start,
+            duration,
+        }
+    }
+
+    /// Returns the occupancy.
+    #[must_use]
+    pub const fn occupancy(&self) -> QubitOccupancy {
+        self.occupancy
+    }
+
+    /// Returns when the occupancy starts.
+    #[must_use]
+    pub const fn start(&self) -> TimePoint {
+        self.start
+    }
+
+    /// Returns how long the occupancy lasts.
+    #[must_use]
+    pub const fn duration(&self) -> Duration {
+        self.duration
+    }
+
+    /// Returns whether the occupancy overlaps the window starting at
+    /// `start` and lasting `duration`. A zero-length window overlaps an
+    /// occupancy that covers its instant.
+    #[must_use]
+    pub fn overlaps(&self, start: TimePoint, duration: Duration) -> bool {
+        let saturated = TimePoint::new(u128::MAX);
+        let own_end = self.start.checked_add(self.duration).unwrap_or(saturated);
+        let other_end = start.checked_add(duration).unwrap_or(saturated);
+
+        if duration == Duration::ZERO {
+            return self.start <= start && start < own_end;
+        }
+
+        if self.duration == Duration::ZERO {
+            return start <= self.start && self.start < other_end;
+        }
+
+        self.start < other_end && start < own_end
+    }
 }
 
 impl QubitConstraint {
@@ -549,6 +616,7 @@ impl QubitConstraint {
     /// - identity-domain separation enabled;
     /// - duplicate operands rejected;
     /// - blocking error severity.
+    #[must_use]
     pub fn new(id: super::constraint::ConstraintId) -> Self {
         Self {
             id,
@@ -556,12 +624,35 @@ impl QubitConstraint {
             severity: ConstraintSeverity::Error,
             require_identity_domain_separation: true,
             reject_duplicate_operands: true,
+            occupancies: Vec::new(),
         }
+    }
+
+    /// Records a qubit occupancy that candidates must not conflict with.
+    #[must_use]
+    pub fn with_occupancy(mut self, occupancy: TimedQubitOccupancy) -> Self {
+        self.occupancies.push(occupancy);
+        self
+    }
+
+    /// Records a qubit occupancy that candidates must not conflict with.
+    pub fn add_occupancy(&mut self, occupancy: TimedQubitOccupancy) {
+        self.occupancies.push(occupancy);
+    }
+
+    /// Returns the recorded occupancies.
+    #[must_use]
+    pub fn occupancies(&self) -> &[TimedQubitOccupancy] {
+        &self.occupancies
     }
 
     /// Sets the diagnostic name.
     ///
     /// Empty names are rejected because diagnostics must remain identifiable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitConstraintConfigError`] in these cases: the supplied diagnostic name contains no non-whitespace characters.
     pub fn with_name(
         mut self,
         name: impl Into<String>,
@@ -628,6 +719,10 @@ impl QubitConstraint {
     /// Validates a candidate without consulting the scheduler context.
     ///
     /// This is useful for early structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QubitConstraintViolation`] when `validate` fails.
     pub fn validate_candidate(
         &self,
         candidate: QubitCandidate<'_>,
@@ -800,48 +895,54 @@ impl Constraint for QubitConstraint {
         self.severity
     }
 
-    fn check(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
-        //
-        // The generic constraint contract owns the candidate/state boundary.
-        //
-        // QubitConstraint deliberately performs no scheduler-state mutation.
-        //
-        // The following contract is expected from ConstraintContext:
-        //
-        //     context.qubit_requirements()
-        //     context.qubit_occupancies()
-        //
-        // These accessors keep this module independent from:
-        //
-        //     planners/*
-        //     resources/*
-        //     ir/*
-        //
-        // and therefore prevent architectural coupling.
-        //
-        let requirements = context.qubit_requirements();
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
+        let candidate = context.candidate();
+        let operation = candidate.operation();
+
+        let requirements: Vec<QubitRequirement> = candidate
+            .logical_qubits()
+            .iter()
+            .copied()
+            .map(logical_qubit)
+            .chain(
+                candidate
+                    .physical_qubits()
+                    .iter()
+                    .copied()
+                    .map(physical_qubit),
+            )
+            .collect();
 
         if self.reject_duplicate_operands {
-            let candidate = QubitCandidate::new(requirements);
-
-            if let Err(error) = candidate.validate() {
-                return Err(self.to_constraint_violation(error));
-            }
+            QubitCandidate::new(&requirements)
+                .validate()
+                .map_err(|error| {
+                    self.to_constraint_violation(QubitConstraintViolation::from(error))
+                        .with_operation(operation)
+                })?;
         }
 
-        let occupancies = context.qubit_occupancies();
+        for requirement in &requirements {
+            let conflict = self.occupancies.iter().find(|timed| {
+                timed.overlaps(candidate.start(), candidate.duration())
+                    && Self::conflicts(*requirement, timed.occupancy())
+            });
 
-        for requirement in requirements {
-            for occupancy in occupancies {
-                if Self::conflicts(*requirement, *occupancy) {
-                    return Err(
-                        self.to_constraint_violation(QubitConstraintViolation::Occupied {
-                            qubit: requirement.qubit(),
-                            existing_access: occupancy.access(),
-                            requested_access: requirement.access(),
-                        }),
-                    );
-                }
+            if let Some(timed) = conflict {
+                let violation = self
+                    .to_constraint_violation(QubitConstraintViolation::Occupied {
+                        qubit: requirement.qubit(),
+                        existing_access: timed.occupancy().access(),
+                        requested_access: requirement.access(),
+                    })
+                    .with_operation(operation);
+
+                let violation = match requirement.qubit() {
+                    QubitRef::Logical(qubit) => violation.with_logical_qubit(qubit),
+                    QubitRef::Physical(qubit) => violation.with_physical_qubit(qubit),
+                };
+
+                return Err(violation);
             }
         }
 
@@ -850,13 +951,16 @@ impl Constraint for QubitConstraint {
 }
 
 impl QubitConstraint {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn to_constraint_violation(&self, violation: QubitConstraintViolation) -> ConstraintViolation {
         ConstraintViolation::new(
             self.id,
             self.kind(),
             self.severity,
-            self.name.clone(),
-            violation.to_string(),
+            format!("{}: {violation}", self.name),
         )
     }
 }
@@ -910,6 +1014,85 @@ pub fn physical_qubits(requirements: &[QubitRequirement]) -> BTreeSet<PhysicalQu
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::ir::core::identity::OperationId;
+    use crate::quantum::scheduling::constraints::constraint::{
+        ConstraintId, ConstraintPhase, ConstraintState, SchedulingCandidate,
+    };
+
+    fn evaluate_at(
+        constraint: &QubitConstraint,
+        logical: &[QubitId],
+        physical: &[PhysicalQubitId],
+        start: u128,
+        duration: u128,
+    ) -> Result<(), ConstraintViolation> {
+        let candidate = SchedulingCandidate::new(
+            OperationId::new(1),
+            logical,
+            physical,
+            &[],
+            TimePoint::new(start),
+            Duration::new(duration),
+        );
+        let state = ConstraintState::new(&[], &[], &[]);
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+
+        constraint.evaluate(&context)
+    }
+
+    fn busy(qubit: QubitRef, start: u128, duration: u128) -> TimedQubitOccupancy {
+        TimedQubitOccupancy::new(
+            QubitOccupancy::new(qubit, QubitAccessMode::Exclusive),
+            TimePoint::new(start),
+            Duration::new(duration),
+        )
+    }
+
+    #[test]
+    fn evaluate_accepts_free_qubits() {
+        let constraint = QubitConstraint::new(ConstraintId::new(1)).with_occupancy(busy(
+            QubitRef::Logical(QubitId::new(0)),
+            0,
+            10,
+        ));
+
+        assert!(evaluate_at(&constraint, &[QubitId::new(1)], &[], 0, 10).is_ok());
+        assert!(evaluate_at(&constraint, &[QubitId::new(0)], &[], 10, 5).is_ok());
+    }
+
+    #[test]
+    fn evaluate_rejects_overlapping_exclusive_use() {
+        let constraint = QubitConstraint::new(ConstraintId::new(1)).with_occupancy(busy(
+            QubitRef::Physical(PhysicalQubitId::new(3)),
+            5,
+            10,
+        ));
+
+        let violation = evaluate_at(&constraint, &[], &[PhysicalQubitId::new(3)], 12, 4)
+            .expect_err("qubit 3 is busy from 5 to 15");
+
+        assert_eq!(violation.physical_qubit(), Some(PhysicalQubitId::new(3)));
+        assert_eq!(violation.operation(), Some(OperationId::new(1)));
+    }
+
+    #[test]
+    fn evaluate_rejects_zero_length_use_inside_an_occupancy() {
+        let constraint = QubitConstraint::new(ConstraintId::new(1)).with_occupancy(busy(
+            QubitRef::Logical(QubitId::new(2)),
+            5,
+            10,
+        ));
+
+        assert!(evaluate_at(&constraint, &[QubitId::new(2)], &[], 7, 0).is_err());
+        assert!(evaluate_at(&constraint, &[QubitId::new(2)], &[], 15, 0).is_ok());
+    }
+
+    #[test]
+    fn evaluate_rejects_duplicate_operands() {
+        let constraint = QubitConstraint::new(ConstraintId::new(1));
+
+        assert!(evaluate_at(&constraint, &[QubitId::new(4), QubitId::new(4)], &[], 0, 1).is_err());
+    }
 
     #[test]
     fn logical_requirement_uses_canonical_identity() {

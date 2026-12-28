@@ -207,7 +207,7 @@
 //!
 //! ASAP and ALAP remain independent policies.
 //!
-//! HybridPolicy does not duplicate their scheduling calculations.
+//! `HybridPolicy` does not duplicate their scheduling calculations.
 //!
 //! A planner may provide:
 //!
@@ -218,7 +218,7 @@
 //!
 //! as normalized candidate preferences.
 //!
-//! HybridPolicy then combines them with other signals.
+//! `HybridPolicy` then combines them with other signals.
 //!
 //! This avoids coupling hybrid scheduling to the concrete representation of
 //! `AsapDecision` or `AlapDecision`.
@@ -236,7 +236,7 @@
 //!
 //! These are signals, not resource reservations.
 //!
-//! HybridPolicy never modifies a resource calendar.
+//! `HybridPolicy` never modifies a resource calendar.
 //!
 //! # Integration with critical-path scheduling
 //!
@@ -249,7 +249,7 @@
 //! downstream_weight
 //! ```
 //!
-//! HybridPolicy can use these signals without knowing how the critical path
+//! `HybridPolicy` can use these signals without knowing how the critical path
 //! was calculated.
 //!
 //! # Integration with fidelity/noise
@@ -279,7 +279,7 @@
 //! Hardware information must arrive through the scheduling target/resource
 //! adapter.
 //!
-//! HybridPolicy never queries a QPU.
+//! `HybridPolicy` never queries a QPU.
 //!
 //! It must not contain:
 //!
@@ -301,7 +301,7 @@
 //!
 //! > WHEN should it execute?
 //!
-//! HybridPolicy consumes already-derived scheduling information. It does not
+//! `HybridPolicy` consumes already-derived scheduling information. It does not
 //! perform logical-to-physical routing.
 //!
 //! # Integration with QEC
@@ -315,7 +315,7 @@
 //! - feedback;
 //! - round boundaries.
 //!
-//! HybridPolicy does not implement a QEC decoder or surface-code algorithm.
+//! `HybridPolicy` does not implement a QEC decoder or surface-code algorithm.
 //!
 //! # Integration with dynamic scheduling
 //!
@@ -382,7 +382,7 @@
 //! slack
 //! ```
 //!
-//! HybridPolicy must not pretend these quantities share a physical unit.
+//! `HybridPolicy` must not pretend these quantities share a physical unit.
 //!
 //! Instead, upstream analyses normalize them into dimensionless scheduling
 //! preference signals.
@@ -769,7 +769,7 @@ pub struct HybridSignals {
 impl HybridSignals {
     /// Creates an all-zero signal vector.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
@@ -1412,7 +1412,7 @@ pub struct HybridEvaluation {
 
 impl HybridEvaluation {
     /// Creates an evaluation.
-    fn new(
+    const fn new(
         operation: OperationId,
         legal: bool,
         score: HybridScore,
@@ -1549,7 +1549,11 @@ impl HybridPolicy {
     /// Creates a hybrid policy from the production policy descriptor.
     ///
     /// The descriptor must identify a hybrid-compatible policy kind.
-    pub fn from_policy(policy: &SchedulingPolicy) -> Result<Self, HybridError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] in these cases: the policy configuration is incompatible with the hybrid evaluator.
+    pub const fn from_policy(policy: &SchedulingPolicy) -> Result<Self, HybridError> {
         if !Self::is_hybrid_kind(policy.kind()) {
             return Err(HybridError::InvalidPolicy {
                 reason: "the supplied SchedulingPolicyKind is not a hybrid policy kind",
@@ -1677,7 +1681,11 @@ impl HybridPolicy {
     }
 
     /// Validates the policy-local configuration.
-    pub fn validate(&self) -> Result<(), HybridError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), HybridError> {
         // The hybrid policy permits an all-zero weight vector. Such a policy
         // remains valid because deterministic tie-breaking still defines a
         // total preference order.
@@ -1692,6 +1700,10 @@ impl HybridPolicy {
     /// This method does not determine legality and does not reserve resources.
     ///
     /// A caller must still perform full planner/verification checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] when `validate` or `add_contribution` fails.
     pub fn evaluate(&self, candidate: &HybridCandidate) -> Result<HybridEvaluation, HybridError> {
         self.validate()?;
 
@@ -1811,7 +1823,10 @@ impl HybridPolicy {
     /// preference.
     ///
     /// Legality always dominates optimization score.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] when `evaluate` fails.
     pub fn compare(
         &self,
         left: &HybridCandidate,
@@ -1824,6 +1839,10 @@ impl HybridPolicy {
     }
 
     /// Returns whether the left candidate is preferred.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] when `compare` fails.
     pub fn prefers(
         &self,
         left: &HybridCandidate,
@@ -1839,6 +1858,10 @@ impl HybridPolicy {
     /// This function does not require storing the complete candidate set,
     /// making it suitable for planners whose ready set is large or generated
     /// incrementally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] in these cases: no candidate supplied to a selection operation; candidates were supplied but all were illegal; or when `evaluate` fails.
     pub fn select<'a, I>(&self, candidates: I) -> Result<&'a HybridCandidate, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
@@ -1897,6 +1920,10 @@ impl HybridPolicy {
     /// Unlike `select`, this method necessarily materializes one evaluation per
     /// supplied candidate and should therefore be used only where that memory
     /// trade-off is intentional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] when `evaluate` fails.
     pub fn evaluate_all<'a, I>(&self, candidates: I) -> Result<Vec<HybridEvaluation>, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
@@ -1915,6 +1942,10 @@ impl HybridPolicy {
     ///
     /// Duplicate detection is optional at the planner level, but this method
     /// provides a safe boundary for callers that need it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridError`] in these cases: two candidates had the same identity; no candidate supplied to a selection operation; candidates were supplied but all were illegal; or when `evaluate` fails.
     pub fn select_unique<'a, I>(&self, candidates: I) -> Result<&'a HybridCandidate, HybridError>
     where
         I: IntoIterator<Item = &'a HybridCandidate>,
@@ -1966,6 +1997,10 @@ impl HybridPolicy {
     // Internal scoring
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn add_contribution(
         &self,
         total: &mut u128,
@@ -2101,6 +2136,10 @@ impl HybridPolicy {
         right.operation().cmp(&left.operation())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_source_order(&self, left: &HybridCandidate, right: &HybridCandidate) -> Ordering {
         match (left.source_order(), right.source_order()) {
             (Some(left_order), Some(right_order)) => right_order.value().cmp(&left_order.value()),
@@ -2120,6 +2159,10 @@ impl HybridPolicy {
 
 /// Static capabilities of [`HybridPolicy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct HybridCapabilities {
     /// Can combine ASAP-derived information.
     pub asap: bool,
@@ -2212,16 +2255,17 @@ impl HybridPolicy {
     ///
     /// This deliberately returns stable policy vocabulary rather than
     /// importing planner internals.
+    #[must_use]
     pub fn requirements(&self) -> Vec<super::policy::PolicyRequirement> {
         use super::policy::PolicyRequirement;
 
-        let mut requirements = Vec::new();
-
-        requirements.push(PolicyRequirement::Dependencies);
-        requirements.push(PolicyRequirement::ForwardTiming);
-        requirements.push(PolicyRequirement::Resources);
-        requirements.push(PolicyRequirement::Priorities);
-        requirements.push(PolicyRequirement::CriticalPath);
+        let requirements = vec![
+            PolicyRequirement::Dependencies,
+            PolicyRequirement::ForwardTiming,
+            PolicyRequirement::Resources,
+            PolicyRequirement::Priorities,
+            PolicyRequirement::CriticalPath,
+        ];
 
         if self.determinism.is_required() {
             // Determinism is represented by the policy itself; no additional

@@ -831,7 +831,6 @@ pub mod makespan;
 ///
 /// This module measures dependency depth independently of physical timing and
 /// hardware topology.
-#[cfg(feature = "full")]
 pub mod depth;
 
 /// Resource idle-time measurement and retiming-candidate generation.

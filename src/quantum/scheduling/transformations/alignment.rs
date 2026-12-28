@@ -915,7 +915,7 @@ pub struct AlignedOperation {
 
 impl AlignedOperation {
     /// Creates a transformation result.
-    fn new(
+    const fn new(
         operation: ScheduledOperation,
         original_start: TimePoint,
         original_end: TimePoint,
@@ -931,7 +931,7 @@ impl AlignedOperation {
 
     /// Returns the transformed scheduled operation.
     #[must_use]
-    pub fn operation(&self) -> &ScheduledOperation {
+    pub const fn operation(&self) -> &ScheduledOperation {
         &self.operation
     }
 
@@ -961,19 +961,19 @@ impl AlignedOperation {
 
     /// Returns the transformed start.
     #[must_use]
-    pub fn start(&self) -> TimePoint {
+    pub const fn start(&self) -> TimePoint {
         self.operation.start()
     }
 
     /// Returns the transformed end.
     #[must_use]
-    pub fn end(&self) -> TimePoint {
+    pub const fn end(&self) -> TimePoint {
         self.operation.end()
     }
 
     /// Returns the transformed duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.operation.duration()
     }
 
@@ -1087,7 +1087,10 @@ pub struct AlignmentTransformReport {
 
 impl AlignmentTransformReport {
     /// Creates a collection result.
-    fn new(operations: Vec<ScheduledOperation>, statistics: AlignmentTransformStatistics) -> Self {
+    const fn new(
+        operations: Vec<ScheduledOperation>,
+        statistics: AlignmentTransformStatistics,
+    ) -> Self {
         Self {
             operations,
             statistics,
@@ -1115,13 +1118,13 @@ impl AlignmentTransformReport {
 
     /// Returns the number of transformed operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether no operations were transformed.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -1232,11 +1235,15 @@ impl AlignmentTransformer {
     /// unused machine resources.
     ///
     /// Whole-schedule dependency/resource validation remains downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentTransformError`] in these cases: A checked temporal calculation overflowed; or when `transform` fails.
     pub fn transform_operations<I>(
         &self,
         operations: I,
         rule: &AlignmentRule,
-    ) -> AlignmentTransformReport
+    ) -> AlignmentTransformResult<AlignmentTransformReport>
     where
         I: IntoIterator<Item = ScheduledOperation>,
     {
@@ -1254,7 +1261,7 @@ impl AlignmentTransformer {
                 statistics.forward_shift_attoseconds = statistics
                     .forward_shift_attoseconds
                     .checked_add(aligned.forward_shift_attoseconds())
-                    .ok_or(AlignmentTransformError::ArithmeticOverflow {
+                    .ok_or_else(|| AlignmentTransformError::ArithmeticOverflow {
                         operation: operation.operation_id(),
                         operation_kind: "aggregate forward shift",
                     })?;
@@ -1262,7 +1269,7 @@ impl AlignmentTransformer {
                 statistics.backward_shift_attoseconds = statistics
                     .backward_shift_attoseconds
                     .checked_add(aligned.backward_shift_attoseconds())
-                    .ok_or(AlignmentTransformError::ArithmeticOverflow {
+                    .ok_or_else(|| AlignmentTransformError::ArithmeticOverflow {
                         operation: operation.operation_id(),
                         operation_kind: "aggregate backward shift",
                     })?;
@@ -1281,7 +1288,7 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn transform_interval(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
     ) -> AlignmentTransformResult<TimeInterval> {
@@ -1301,19 +1308,13 @@ impl AlignmentTransformer {
             }
 
             AlignmentKind::Start => {
-                let start = self.align_boundary(
-                    operation.operation_id(),
-                    operation.start(),
-                    rule,
-                    "start",
-                )?;
+                let start = Self::align_boundary(operation.start(), rule)?;
 
                 self.interval_from_start(operation.operation_id(), start, operation.duration())
             }
 
             AlignmentKind::End => {
-                let end =
-                    self.align_boundary(operation.operation_id(), operation.end(), rule, "end")?;
+                let end = Self::align_boundary(operation.end(), rule)?;
 
                 self.interval_from_end(operation.operation_id(), end, operation.duration())
             }
@@ -1326,8 +1327,12 @@ impl AlignmentTransformer {
     // Duration validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_duration(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
     ) -> AlignmentTransformResult<()> {
@@ -1349,28 +1354,24 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn align_boundary(
-        &self,
-        operation: crate::quantum::ir::core::identity::OperationId,
         point: TimePoint,
         rule: &AlignmentRule,
-        operation_kind: &'static str,
     ) -> AlignmentTransformResult<TimePoint> {
         let aligned_attoseconds = rule.align_attoseconds(point.attoseconds())?;
 
-        TimePoint::from_attoseconds(aligned_attoseconds).ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation,
-                operation_kind,
-            },
-        )
+        Ok(TimePoint::from_attoseconds(aligned_attoseconds))
     }
 
     // =========================================================================
     // Start-based interval construction
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn interval_from_start(
-        &self,
+        self,
         operation: crate::quantum::ir::core::identity::OperationId,
         start: TimePoint,
         duration: Duration,
@@ -1383,12 +1384,7 @@ impl AlignmentTransformer {
                 operation_kind: "start + duration",
             })?;
 
-        let end = TimePoint::from_attoseconds(end_attoseconds).ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation,
-                operation_kind: "construct end time",
-            },
-        )?;
+        let end = TimePoint::from_attoseconds(end_attoseconds);
 
         TimeInterval::new(start, end).map_err(|_| AlignmentTransformError::InvalidInterval {
             operation,
@@ -1401,8 +1397,12 @@ impl AlignmentTransformer {
     // End-based interval construction
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn interval_from_end(
-        &self,
+        self,
         operation: crate::quantum::ir::core::identity::OperationId,
         end: TimePoint,
         duration: Duration,
@@ -1415,12 +1415,7 @@ impl AlignmentTransformer {
                 operation_kind: "end - duration",
             })?;
 
-        let start = TimePoint::from_attoseconds(start_attoseconds).ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation,
-                operation_kind: "construct start time",
-            },
-        )?;
+        let start = TimePoint::from_attoseconds(start_attoseconds);
 
         TimeInterval::new(start, end).map_err(|_| AlignmentTransformError::InvalidInterval {
             operation,
@@ -1434,7 +1429,7 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn transform_start_and_end(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
         mode: AlignmentMode,
@@ -1467,12 +1462,7 @@ impl AlignmentTransformer {
 
         let aligned_start = rule.align_attoseconds(operation.start().attoseconds())?;
 
-        let start = TimePoint::from_attoseconds(aligned_start).ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation: operation.operation_id(),
-                operation_kind: "construct aligned start",
-            },
-        )?;
+        let start = TimePoint::from_attoseconds(aligned_start);
 
         let interval =
             self.interval_from_start(operation.operation_id(), start, operation.duration())?;
@@ -1518,6 +1508,10 @@ impl AlignmentTransformer {
 ///
 /// This is the simplest integration point for planners and transformation
 /// pipelines that operate one operation at a time.
+///
+/// # Errors
+///
+/// Returns an [`AlignmentTransformError`] when the input violates this function's preconditions.
 pub fn align_operation(
     operation: &ScheduledOperation,
     rule: &AlignmentRule,
@@ -1528,7 +1522,14 @@ pub fn align_operation(
 /// Applies an alignment rule to a collection of scheduled operations.
 ///
 /// The input order is preserved.
-pub fn align_operations<I>(operations: I, rule: &AlignmentRule) -> AlignmentTransformReport
+///
+/// # Errors
+///
+/// Returns an [`AlignmentTransformError`] when the input violates this function's preconditions.
+pub fn align_operations<I>(
+    operations: I,
+    rule: &AlignmentRule,
+) -> AlignmentTransformResult<AlignmentTransformReport>
 where
     I: IntoIterator<Item = ScheduledOperation>,
 {

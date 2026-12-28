@@ -742,7 +742,7 @@ pub struct RuntimeEvent {
 impl RuntimeEvent {
     /// Creates a runtime event.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: RuntimeEventId,
         epoch: RuntimeEpochId,
         kind: RuntimeEventKind,
@@ -781,7 +781,7 @@ impl RuntimeEvent {
 
     /// Returns the event kind.
     #[must_use]
-    pub fn kind(&self) -> &RuntimeEventKind {
+    pub const fn kind(&self) -> &RuntimeEventKind {
         &self.kind
     }
 
@@ -817,19 +817,19 @@ impl RuntimeEvent {
 
     /// Returns the logical qubits associated with the event.
     #[must_use]
-    pub fn logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.logical_qubits
     }
 
     /// Returns the physical qubits associated with the event.
     #[must_use]
-    pub fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
+    pub const fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
         &self.physical_qubits
     }
 
     /// Returns event dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<RuntimeDependency> {
+    pub const fn dependencies(&self) -> &BTreeSet<RuntimeDependency> {
         &self.dependencies
     }
 
@@ -842,6 +842,10 @@ impl RuntimeEvent {
     /// Sets an expiration time.
     ///
     /// Returns an error if the expiration precedes availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event window is invalid.
     pub fn set_expiration(&mut self, expires_at: TimePoint) -> Result<(), RuntimeError> {
         if expires_at < self.available_at {
             return Err(RuntimeError::InvalidEventWindow { event: self.id });
@@ -852,6 +856,10 @@ impl RuntimeEvent {
     }
 
     /// Adds a runtime dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event was modified after entering an immutable state.
     pub fn add_dependency(&mut self, dependency: RuntimeDependency) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
@@ -865,6 +873,10 @@ impl RuntimeEvent {
     }
 
     /// Associates a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event was modified after entering an immutable state.
     pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
@@ -878,6 +890,10 @@ impl RuntimeEvent {
     }
 
     /// Associates a physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event was modified after entering an immutable state.
     pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
@@ -891,6 +907,10 @@ impl RuntimeEvent {
     }
 
     /// Sets a diagnostic label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event was modified after entering an immutable state; empty diagnostic label.
     pub fn set_label(&mut self, label: impl Into<String>) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Pending {
             return Err(RuntimeError::ImmutableEventState {
@@ -910,7 +930,11 @@ impl RuntimeEvent {
     }
 
     /// Marks the event ready.
-    pub fn mark_ready(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
+    pub const fn mark_ready(&mut self) -> Result<(), RuntimeError> {
         match self.state {
             RuntimeEventState::Pending => {
                 self.state = RuntimeEventState::Ready;
@@ -928,6 +952,10 @@ impl RuntimeEvent {
     }
 
     /// Marks the event delivered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
     pub fn mark_delivered(&mut self) -> Result<(), RuntimeError> {
         if self.state != RuntimeEventState::Ready {
             return Err(RuntimeError::InvalidStateTransition {
@@ -942,7 +970,11 @@ impl RuntimeEvent {
     }
 
     /// Acknowledges the event.
-    pub fn acknowledge(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
+    pub const fn acknowledge(&mut self) -> Result<(), RuntimeError> {
         match self.state {
             RuntimeEventState::Delivered | RuntimeEventState::Ready => {
                 self.state = RuntimeEventState::Acknowledged;
@@ -958,7 +990,11 @@ impl RuntimeEvent {
     }
 
     /// Cancels the event.
-    pub fn cancel(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
+    pub const fn cancel(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidStateTransition {
                 event: self.id,
@@ -972,7 +1008,11 @@ impl RuntimeEvent {
     }
 
     /// Invalidates the event.
-    pub fn invalidate(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
+    pub const fn invalidate(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidStateTransition {
                 event: self.id,
@@ -986,7 +1026,11 @@ impl RuntimeEvent {
     }
 
     /// Marks the event failed.
-    pub fn fail(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event state transition is invalid.
+    pub const fn fail(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidStateTransition {
                 event: self.id,
@@ -1012,6 +1056,10 @@ impl RuntimeEvent {
     }
 
     /// Validates all temporal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event identity is zero; runtime epoch identity is zero; event window is invalid.
     pub fn validate(&self) -> Result<(), RuntimeError> {
         if self.id.is_zero() {
             return Err(RuntimeError::ZeroEventId);
@@ -1076,7 +1124,11 @@ pub struct RuntimeOperation {
 impl RuntimeOperation {
     /// Creates a runtime operation record.
     #[must_use]
-    pub fn new(operation: OperationId, epoch: RuntimeEpochId, earliest_start: TimePoint) -> Self {
+    pub const fn new(
+        operation: OperationId,
+        epoch: RuntimeEpochId,
+        earliest_start: TimePoint,
+    ) -> Self {
         Self {
             operation,
             state: RuntimeOperationState::Planned,
@@ -1130,35 +1182,39 @@ impl RuntimeOperation {
 
     /// Returns operation dependencies.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<RuntimeDependency> {
+    pub const fn dependencies(&self) -> &BTreeSet<RuntimeDependency> {
         &self.dependencies
     }
 
     /// Returns satisfied dependencies.
     #[must_use]
-    pub fn satisfied_dependencies(&self) -> &BTreeSet<RuntimeDependency> {
+    pub const fn satisfied_dependencies(&self) -> &BTreeSet<RuntimeDependency> {
         &self.satisfied_dependencies
     }
 
     /// Returns emitted runtime events.
     #[must_use]
-    pub fn events(&self) -> &BTreeSet<RuntimeEventId> {
+    pub const fn events(&self) -> &BTreeSet<RuntimeEventId> {
         &self.events
     }
 
     /// Returns logical qubits.
     #[must_use]
-    pub fn logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.logical_qubits
     }
 
     /// Returns physical qubits.
     #[must_use]
-    pub fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
+    pub const fn physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
         &self.physical_qubits
     }
 
     /// Sets the latest legal start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation window is invalid.
     pub fn set_latest_start(&mut self, latest: TimePoint) -> Result<(), RuntimeError> {
         if latest < self.earliest_start {
             return Err(RuntimeError::InvalidOperationWindow {
@@ -1171,6 +1227,10 @@ impl RuntimeOperation {
     }
 
     /// Adds a dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation was already advanced beyond mutable planning.
     pub fn add_dependency(&mut self, dependency: RuntimeDependency) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
@@ -1186,6 +1246,10 @@ impl RuntimeOperation {
     }
 
     /// Associates a logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation was already advanced beyond mutable planning.
     pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
@@ -1200,6 +1264,10 @@ impl RuntimeOperation {
     }
 
     /// Associates a physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation was already advanced beyond mutable planning.
     pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Planned
             && self.state != RuntimeOperationState::WaitingForDependencies
@@ -1214,6 +1282,10 @@ impl RuntimeOperation {
     }
 
     /// Records an event emitted for this operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event identity is zero.
     pub fn add_event(&mut self, event: RuntimeEventId) -> Result<(), RuntimeError> {
         if event.is_zero() {
             return Err(RuntimeError::ZeroEventId);
@@ -1226,6 +1298,10 @@ impl RuntimeOperation {
     /// Satisfies a dependency.
     ///
     /// Returns whether all dependencies are now satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation dependency does not exist.
     pub fn satisfy_dependency(
         &mut self,
         dependency: RuntimeDependency,
@@ -1260,6 +1336,10 @@ impl RuntimeOperation {
     }
 
     /// Releases the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation is not eligible.
     pub fn release(&mut self) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Eligible {
             return Err(RuntimeError::OperationNotEligible {
@@ -1273,6 +1353,10 @@ impl RuntimeOperation {
     }
 
     /// Reports execution start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
     pub fn start(&mut self) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Released {
             return Err(RuntimeError::InvalidOperationTransition {
@@ -1287,6 +1371,10 @@ impl RuntimeOperation {
     }
 
     /// Reports successful completion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
     pub fn complete(&mut self, completed_at: TimePoint) -> Result<(), RuntimeError> {
         if self.state != RuntimeOperationState::Executing {
             return Err(RuntimeError::InvalidOperationTransition {
@@ -1302,7 +1390,11 @@ impl RuntimeOperation {
     }
 
     /// Cancels the operation.
-    pub fn cancel(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
+    pub const fn cancel(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidOperationTransition {
                 operation: self.operation,
@@ -1316,7 +1408,11 @@ impl RuntimeOperation {
     }
 
     /// Marks the operation failed.
-    pub fn fail(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
+    pub const fn fail(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidOperationTransition {
                 operation: self.operation,
@@ -1330,7 +1426,11 @@ impl RuntimeOperation {
     }
 
     /// Invalidates the operation.
-    pub fn invalidate(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
+    pub const fn invalidate(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidOperationTransition {
                 operation: self.operation,
@@ -1344,7 +1444,11 @@ impl RuntimeOperation {
     }
 
     /// Expires the operation.
-    pub fn expire(&mut self) -> Result<(), RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation state transition is invalid.
+    pub const fn expire(&mut self) -> Result<(), RuntimeError> {
         if self.state.is_terminal() {
             return Err(RuntimeError::InvalidOperationTransition {
                 operation: self.operation,
@@ -1364,6 +1468,10 @@ impl RuntimeOperation {
     }
 
     /// Validates operation invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime epoch identity is zero; runtime dependency accounting is inconsistent; operation window is invalid.
     pub fn validate(&self) -> Result<(), RuntimeError> {
         if self.epoch.is_zero() {
             return Err(RuntimeError::ZeroEpochId);
@@ -1422,13 +1530,13 @@ impl RuntimeSnapshot {
 
     /// Returns operation states.
     #[must_use]
-    pub fn operations(&self) -> &BTreeMap<OperationId, RuntimeOperationState> {
+    pub const fn operations(&self) -> &BTreeMap<OperationId, RuntimeOperationState> {
         &self.operations
     }
 
     /// Returns event states.
     #[must_use]
-    pub fn events(&self) -> &BTreeMap<RuntimeEventId, RuntimeEventState> {
+    pub const fn events(&self) -> &BTreeMap<RuntimeEventId, RuntimeEventState> {
         &self.events
     }
 
@@ -1504,7 +1612,7 @@ impl RuntimeState {
     /// The epoch starts at one so zero remains reserved as an invalid/unset
     /// identity.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             epoch: RuntimeEpochId::new(1),
             now: TimePoint::ZERO,
@@ -1583,6 +1691,10 @@ impl RuntimeState {
     /// Registers a runtime operation.
     ///
     /// The operation identity comes from canonical IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: operation already exists; or when `validate` or `refresh_operation_readiness` fails.
     pub fn register_operation(&mut self, operation: RuntimeOperation) -> Result<(), RuntimeError> {
         operation.validate()?;
 
@@ -1592,7 +1704,7 @@ impl RuntimeState {
             return Err(RuntimeError::DuplicateOperation { operation: id });
         }
 
-        for dependency in operation.dependencies.iter() {
+        for dependency in &operation.dependencies {
             self.dependency_index
                 .entry(dependency.clone())
                 .or_default()
@@ -1607,6 +1719,10 @@ impl RuntimeState {
     }
 
     /// Registers an externally created runtime event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: event already exists; runtime epoch does not match the current state; or when `validate` or `refresh_event_readiness` fails.
     pub fn register_event(&mut self, event: RuntimeEvent) -> Result<(), RuntimeError> {
         event.validate()?;
 
@@ -1640,6 +1756,10 @@ impl RuntimeState {
     /// Allocates a fresh runtime event identity.
     ///
     /// Identity allocation is local to this state instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime event identity space is exhausted; or when `checked_next` fails.
     pub fn allocate_event_id(&mut self) -> Result<RuntimeEventId, RuntimeError> {
         let id = self.next_event_id;
 
@@ -1653,6 +1773,10 @@ impl RuntimeState {
     }
 
     /// Creates and registers an event using the local event allocator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: invalid temporal ordering; or when `allocate_event_id` or `register_event` fails.
     pub fn emit_event(
         &mut self,
         kind: RuntimeEventKind,
@@ -1673,6 +1797,10 @@ impl RuntimeState {
     }
 
     /// Adds an operation dependency after registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown operation; or when `get_mut`, `add_dependency` or `refresh_operation_readiness` fails.
     pub fn add_operation_dependency(
         &mut self,
         operation: OperationId,
@@ -1690,13 +1818,18 @@ impl RuntimeState {
             .or_default()
             .insert(operation);
 
-        self.refresh_operation_readiness(operation)
+        self.refresh_operation_readiness(operation)?;
+        Ok(())
     }
 
     /// Records that an event has satisfied a dependency.
     ///
     /// Every operation indexed by that dependency is updated without recursive
     /// graph traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown event; event cannot currently be consumed; or when `satisfy_dependency` fails.
     pub fn apply_event(
         &mut self,
         event_id: RuntimeEventId,
@@ -1755,6 +1888,10 @@ impl RuntimeState {
     }
 
     /// Marks a runtime event ready if all of its own dependencies are satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown event; or when `get_mut` or `mark_ready` fails.
     pub fn refresh_event_readiness(
         &mut self,
         event_id: RuntimeEventId,
@@ -1798,6 +1935,14 @@ impl RuntimeState {
     }
 
     /// Explicitly satisfies one event dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown event; event dependency does not exist; or when `get_mut` or `mark_ready` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn satisfy_event_dependency(
         &mut self,
         event_id: RuntimeEventId,
@@ -1831,6 +1976,10 @@ impl RuntimeState {
     }
 
     /// Refreshes one operation's readiness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown operation; or when `get_mut` fails.
     pub fn refresh_operation_readiness(
         &mut self,
         operation: OperationId,
@@ -1856,6 +2005,10 @@ impl RuntimeState {
     /// Releases an operation to the executor.
     ///
     /// This does not execute the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: global runtime cancellation is active; global runtime invalidation is active; unknown operation; operation deadline was missed; or when `get_mut`, `expire` or `release` fails.
     pub fn release_operation(&mut self, operation: OperationId) -> Result<(), RuntimeError> {
         if self.cancelled {
             return Err(RuntimeError::RuntimeCancelled);
@@ -1886,6 +2039,10 @@ impl RuntimeState {
     }
 
     /// Reports execution start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown operation; or when `get_mut` fails.
     pub fn start_operation(&mut self, operation: OperationId) -> Result<(), RuntimeError> {
         let record = self
             .operations
@@ -1896,6 +2053,10 @@ impl RuntimeState {
     }
 
     /// Reports operation completion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime time would move backwards; unknown operation; or when `get_mut`, `complete`, `emit_event` or `add_event` fails.
     pub fn complete_operation(
         &mut self,
         operation: OperationId,
@@ -1931,6 +2092,10 @@ impl RuntimeState {
     }
 
     /// Reports operation failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown operation; or when `get_mut`, `fail`, `emit_event` or `add_event` fails.
     pub fn fail_operation(
         &mut self,
         operation: OperationId,
@@ -1959,6 +2124,10 @@ impl RuntimeState {
     ///
     /// Delivery means that the event is made available to the consuming
     /// scheduler component. It does not mean that a hardware action occurred.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown event; or when `get_mut` or `mark_delivered` fails.
     pub fn deliver_event(&mut self, event_id: RuntimeEventId) -> Result<(), RuntimeError> {
         let event = self
             .events
@@ -1972,6 +2141,10 @@ impl RuntimeState {
     }
 
     /// Acknowledges an event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: unknown event; or when `get_mut` or `acknowledge` fails.
     pub fn acknowledge_event(&mut self, event_id: RuntimeEventId) -> Result<(), RuntimeError> {
         let event = self
             .events
@@ -1991,6 +2164,10 @@ impl RuntimeState {
     /// Time is monotonic.
     ///
     /// No wall-clock source is consulted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime time would move backwards; unknown operation; or when `refresh_event_readiness` or `expire` fails.
     pub fn advance_to(&mut self, time: TimePoint) -> Result<(), RuntimeError> {
         if time < self.now {
             return Err(RuntimeError::TimeWentBackward {
@@ -2030,6 +2207,10 @@ impl RuntimeState {
     }
 
     /// Advances the runtime time by a checked duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime time arithmetic overflowed; or when `advance_to` fails.
     pub fn advance_by(&mut self, duration: Duration) -> Result<TimePoint, RuntimeError> {
         let target = self
             .now
@@ -2041,13 +2222,11 @@ impl RuntimeState {
     }
 
     /// Returns ready operations in deterministic order.
-    #[must_use]
     pub fn ready_operations(&self) -> impl Iterator<Item = OperationId> + '_ {
         self.ready_operations.iter().copied()
     }
 
     /// Returns ready events in deterministic order.
-    #[must_use]
     pub fn ready_events(&self) -> impl Iterator<Item = RuntimeEventId> + '_ {
         self.ready_events.iter().copied()
     }
@@ -2116,6 +2295,10 @@ impl RuntimeState {
     ///
     /// Existing state remains available for diagnostics/recovery, but new
     /// events must belong to the new epoch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime epoch identity space is exhausted; or when `checked_next` or `emit_event` fails.
     pub fn advance_epoch(&mut self) -> Result<RuntimeEpochId, RuntimeError> {
         let next = self
             .next_epoch
@@ -2190,6 +2373,10 @@ impl RuntimeState {
     /// Validates the entire runtime state.
     ///
     /// Validation is iterative and does not recurse through dependency graphs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: runtime epoch identity is zero; runtime epoch does not match the current state; unknown operation; ready operation set is inconsistent with operation state; unknown event; or when `validate` fails.
     pub fn validate(&self) -> Result<(), RuntimeError> {
         if self.epoch.is_zero() {
             return Err(RuntimeError::ZeroEpochId);
@@ -2220,7 +2407,7 @@ impl RuntimeState {
             }
         }
 
-        for operation in self.ready_operations.iter() {
+        for operation in &self.ready_operations {
             let record = self
                 .operations
                 .get(operation)
@@ -2235,7 +2422,7 @@ impl RuntimeState {
             }
         }
 
-        for event in self.ready_events.iter() {
+        for event in &self.ready_events {
             let record = self
                 .events
                 .get(event)
@@ -2266,6 +2453,10 @@ pub struct RuntimeController {
 impl RuntimeController {
     /// Creates a new runtime controller.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new() -> Self {
         Self {
             state: RuntimeState::new(),
@@ -2274,7 +2465,7 @@ impl RuntimeController {
 
     /// Returns immutable runtime state.
     #[must_use]
-    pub fn state(&self) -> &RuntimeState {
+    pub const fn state(&self) -> &RuntimeState {
         &self.state
     }
 
@@ -2282,7 +2473,7 @@ impl RuntimeController {
     ///
     /// This is provided so integration adapters can apply externally observed
     /// runtime facts without introducing another abstraction layer.
-    pub fn state_mut(&mut self) -> &mut RuntimeState {
+    pub const fn state_mut(&mut self) -> &mut RuntimeState {
         &mut self.state
     }
 
@@ -2298,6 +2489,10 @@ impl RuntimeController {
     ///
     /// The controller applies the event to waiting operations and then marks
     /// the event delivered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `apply_event` or `deliver_event` fails.
     pub fn process_event(
         &mut self,
         event: RuntimeEventId,
@@ -2309,6 +2504,10 @@ impl RuntimeController {
     }
 
     /// Processes all currently ready events in deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `process_event` fails.
     pub fn process_ready_events(&mut self) -> Result<Vec<OperationId>, RuntimeError> {
         let events: Vec<RuntimeEventId> = self.state.ready_events().collect();
 
@@ -2326,12 +2525,20 @@ impl RuntimeController {
     }
 
     /// Advances runtime time and processes events that became available.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `advance_to` fails.
     pub fn advance_to(&mut self, time: TimePoint) -> Result<Vec<OperationId>, RuntimeError> {
         self.state.advance_to(time)?;
         self.process_ready_events()
     }
 
     /// Advances runtime time by a checked duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `advance_by` fails.
     pub fn advance_by(&mut self, duration: Duration) -> Result<Vec<OperationId>, RuntimeError> {
         self.state.advance_by(duration)?;
         self.process_ready_events()
@@ -2348,6 +2555,10 @@ impl RuntimeController {
     }
 
     /// Begins a new runtime epoch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
     pub fn advance_epoch(&mut self) -> Result<RuntimeEpochId, RuntimeError> {
         self.state.advance_epoch()
     }
@@ -2534,6 +2745,10 @@ pub enum RuntimeError {
 }
 
 impl fmt::Display for RuntimeError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroEventId => {
@@ -2557,11 +2772,7 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::DuplicateOperation { operation } => {
-                write!(
-                    formatter,
-                    "runtime operation already exists: {:?}",
-                    operation
-                )
+                write!(formatter, "runtime operation already exists: {operation:?}")
             }
 
             Self::UnknownEvent { event } => {
@@ -2569,7 +2780,7 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::UnknownOperation { operation } => {
-                write!(formatter, "unknown runtime operation: {:?}", operation)
+                write!(formatter, "unknown runtime operation: {operation:?}")
             }
 
             Self::UnknownEventDependency { event } => {
@@ -2579,8 +2790,7 @@ impl fmt::Display for RuntimeError {
             Self::UnknownOperationDependency { operation } => {
                 write!(
                     formatter,
-                    "unknown dependency for runtime operation: {:?}",
-                    operation
+                    "unknown dependency for runtime operation: {operation:?}"
                 )
             }
 
@@ -2603,25 +2813,22 @@ impl fmt::Display for RuntimeError {
             } => {
                 write!(
                     formatter,
-                    "invalid runtime operation transition for {:?}: \
-                     {from:?} -> {to:?}",
-                    operation
+                    "invalid runtime operation transition for {operation:?}: \
+                     {from:?} -> {to:?}"
                 )
             }
 
             Self::OperationNotEligible { operation, state } => {
                 write!(
                     formatter,
-                    "runtime operation {:?} is not eligible: {state:?}",
-                    operation
+                    "runtime operation {operation:?} is not eligible: {state:?}"
                 )
             }
 
             Self::OperationAlreadyAdvanced { operation } => {
                 write!(
                     formatter,
-                    "runtime operation {:?} has already advanced",
-                    operation
+                    "runtime operation {operation:?} has already advanced"
                 )
             }
 
@@ -2637,7 +2844,7 @@ impl fmt::Display for RuntimeError {
             }
 
             Self::InvalidOperationWindow { operation } => {
-                write!(formatter, "invalid runtime time window for {:?}", operation)
+                write!(formatter, "invalid runtime time window for {operation:?}")
             }
 
             Self::TimeWentBackward { current, requested } => {
@@ -2662,24 +2869,21 @@ impl fmt::Display for RuntimeError {
             Self::OperationExpired { operation } => {
                 write!(
                     formatter,
-                    "runtime operation {:?} missed its latest start",
-                    operation
+                    "runtime operation {operation:?} missed its latest start"
                 )
             }
 
             Self::DependencyAccountingMismatch { operation } => {
                 write!(
                     formatter,
-                    "runtime dependency accounting mismatch for {:?}",
-                    operation
+                    "runtime dependency accounting mismatch for {operation:?}"
                 )
             }
 
             Self::ReadySetMismatch { operation } => {
                 write!(
                     formatter,
-                    "runtime ready-operation set mismatch for {:?}",
-                    operation
+                    "runtime ready-operation set mismatch for {operation:?}"
                 )
             }
 

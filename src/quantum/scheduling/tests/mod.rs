@@ -844,11 +844,11 @@
 // `mod.rs` is a composition root. It does not re-export test implementation
 // details into the production scheduling API.
 
-#[cfg(feature = "full")]
+#[cfg(all(test, feature = "full"))]
 mod integration;
-#[cfg(feature = "full")]
+#[cfg(all(test, feature = "full"))]
 mod property;
-#[cfg(feature = "full")]
+#[cfg(all(test, feature = "full"))]
 mod regression;
 mod unit;
 

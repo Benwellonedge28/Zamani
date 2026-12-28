@@ -327,7 +327,6 @@
 
 pub mod decode;
 pub mod encode;
-#[cfg(feature = "full")]
 pub mod schema;
 
 // ============================================================================
@@ -341,7 +340,10 @@ pub mod schema;
 //
 // ============================================================================
 
-pub use decode::{decode, DecodeError, DecodeLimits};
+pub use decode::{decode, decode_with_options, DecodeError, DecodeOptions, DecodedArtifact};
+
+/// Decoding policy for size and canonical-form checks.
+pub type DecodeLimits = DecodeOptions;
 
 pub use encode::{
     canonical_payload_digest, encode, encode_canonical_json, encode_to_writer, EncodeError,
@@ -464,8 +466,12 @@ impl SerializedSchedule {
     ///
     /// This is the safe default for persisted, transported, cached, or
     /// user-supplied scheduling artifacts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode` fails.
     pub fn from_bytes(bytes: Vec<u8>) -> SerializationResult<Self> {
-        decode(&bytes)?;
+        decode::<serde_json::Value>(&bytes).map_err(SerializationErrorKind::Decode)?;
 
         Ok(Self { bytes })
     }
@@ -474,11 +480,16 @@ impl SerializedSchedule {
     ///
     /// This API is intended for environments where allocation and input-size
     /// policies are deliberately controlled by the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode_with_options` fails.
     pub fn from_bytes_with_limits(
         bytes: Vec<u8>,
         limits: DecodeLimits,
     ) -> SerializationResult<Self> {
-        decode_with_limits(&bytes, limits)?;
+        decode_with_options::<serde_json::Value>(&bytes, limits)
+            .map_err(SerializationErrorKind::Decode)?;
 
         Ok(Self { bytes })
     }
@@ -491,7 +502,7 @@ impl SerializedSchedule {
 
     /// Returns the number of serialized bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -500,7 +511,7 @@ impl SerializedSchedule {
     /// A valid canonical scheduling artifact is expected to be non-empty.
     /// This method exists as a conventional container API.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -556,14 +567,24 @@ impl AsRef<[u8]> for SerializedSchedule {
 ///      ▼
 /// Vec<u8>
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: serde::Serialize,
 {
-    encode(value).map_err(SerializationErrorKind::Encode)
+    encode(value)
+        .map(|artifact| artifact.bytes)
+        .map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes a scheduling schema value with explicit encoder options.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -586,6 +607,10 @@ where
 /// - schema inspection.
 ///
 /// It is not a replacement for the complete framed scheduling artifact.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_canonical_json<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: serde::Serialize,
@@ -600,6 +625,10 @@ where
 ///
 /// This makes the digest stable across transport/storage mechanisms that use
 /// the same canonical payload.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
 pub fn canonical_digest<T>(value: &T) -> SerializationResult<[u8; 32]>
 where
     T: serde::Serialize,
@@ -622,6 +651,10 @@ where
 ///
 /// The implementation must never assume that the complete artifact can be
 /// held in memory merely because this facade exists.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_to_writer<T, W>(
     value: &T,
     writer: &mut W,
@@ -660,22 +693,34 @@ where
 ///   ▼
 /// scheduling semantic validation
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
 pub fn deserialize<T>(document: &[u8]) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
-    decode(document).map_err(SerializationErrorKind::Decode)
+    decode(document)
+        .map(|artifact| artifact.value)
+        .map_err(SerializationErrorKind::Decode)
 }
 
 /// Decodes a scheduling artifact with an explicit resource/input policy.
 ///
 /// This is the preferred API for services and distributed workers that must
 /// enforce deployment-specific resource budgets.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
 pub fn deserialize_with_limits<T>(document: &[u8], limits: DecodeLimits) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
-    decode_with_limits(document, limits).map_err(SerializationErrorKind::Decode)
+    decode_with_options(document, limits)
+        .map(|artifact| artifact.value)
+        .map_err(SerializationErrorKind::Decode)
 }
 
 // ============================================================================
@@ -684,6 +729,10 @@ where
 
 /// Serializes a schema value and validates the resulting artifact before
 /// returning the owned wrapper.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize` fails.
 pub fn serialize_artifact<T>(value: &T) -> SerializationResult<SerializedSchedule>
 where
     T: serde::Serialize,
@@ -695,6 +744,10 @@ where
 
 /// Serializes a schema value with explicit encoder options and validates the
 /// resulting artifact before returning the owned wrapper.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn serialize_artifact_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -713,6 +766,10 @@ where
 /// The encoding operation itself remains governed by `EncodeOptions`; the
 /// decode limits are used to establish the resource policy under which the
 /// resulting artifact is accepted as a canonical serialized schedule.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn serialize_artifact_with_policies<T>(
     value: &T,
     encode_options: EncodeOptions,

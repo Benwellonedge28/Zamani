@@ -585,8 +585,7 @@ impl fmt::Display for DecodeError {
 
             Self::InvalidMagic { actual } => write!(
                 formatter,
-                "invalid Zamani scheduling frame magic: received {:?}",
-                actual
+                "invalid Zamani scheduling frame magic: received {actual:?}"
             ),
 
             Self::UnsupportedFormatMajor { expected, actual } => write!(
@@ -717,6 +716,10 @@ pub fn inspect_frame(bytes: &[u8]) -> Result<FrameMetadata, DecodeError> {
 /// 8. deserializes the JSON into `T`.
 ///
 /// No scheduling operation is executed.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode<T>(bytes: &[u8]) -> Result<DecodedArtifact<T>, DecodeError>
 where
     T: DeserializeOwned,
@@ -725,6 +728,10 @@ where
 }
 
 /// Decodes a complete framed scheduling artifact using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: the payload length cannot be represented by the host address space; the frame declares more payload bytes than were supplied; additional bytes followed a complete frame; or when `inspect_frame`, `validate_format_version`, `validate_payload_limit` or `verify_digest` fails.
 pub fn decode_with_options<T>(
     bytes: &[u8],
     options: DecodeOptions,
@@ -734,6 +741,7 @@ where
 {
     let frame = inspect_frame(bytes)?;
 
+    validate_format_version(&frame, options)?;
     validate_payload_limit(frame.payload_length, options.max_payload_bytes)?;
 
     let payload_length =
@@ -786,6 +794,10 @@ where
 /// containing a trusted digest.
 ///
 /// Use [`decode`] for normal persisted/transported scheduling artifacts.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_canonical_json<T>(payload: &[u8]) -> Result<T, DecodeError>
 where
     T: DeserializeOwned,
@@ -800,6 +812,10 @@ where
 ///
 /// It should not normally be used for reproducibility-sensitive scheduling
 /// artifacts.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_json<T>(payload: &[u8]) -> Result<T, DecodeError>
 where
     T: DeserializeOwned,
@@ -821,6 +837,10 @@ where
 ///
 /// For network protocols where waiting for EOF is inappropriate, callers
 /// should use `reject_trailing_bytes = false` and rely on the framing length.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_from_reader<R, T>(reader: &mut R) -> Result<DecodedArtifact<T>, DecodeError>
 where
     R: Read,
@@ -831,6 +851,10 @@ where
 
 /// Decodes one complete framed scheduling artifact from a reader using explicit
 /// options.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: the payload length cannot be represented by the host address space; the frame declares more payload bytes than were supplied; input could not be read; additional bytes followed a complete frame; or when `read_exact_header`, `parse_header`, `validate_format_version` or `validate_payload_limit` fails.
 pub fn decode_from_reader_with_options<R, T>(
     reader: &mut R,
     options: DecodeOptions,
@@ -845,6 +869,7 @@ where
 
     let frame = parse_header(&header)?;
 
+    validate_format_version(&frame, options)?;
     validate_payload_limit(frame.payload_length, options.max_payload_bytes)?;
 
     let payload_length =
@@ -981,7 +1006,7 @@ fn parse_header(header: &[u8]) -> Result<FrameMetadata, DecodeError> {
 // =============================================================================
 
 /// Validates a parsed frame against the decoder's supported format version.
-fn validate_format_version(
+const fn validate_format_version(
     frame: &FrameMetadata,
     options: DecodeOptions,
 ) -> Result<(), DecodeError> {
@@ -1006,7 +1031,10 @@ fn validate_format_version(
 // Payload limit validation
 // =============================================================================
 
-fn validate_payload_limit(payload_length: u64, maximum: Option<u64>) -> Result<(), DecodeError> {
+const fn validate_payload_limit(
+    payload_length: u64,
+    maximum: Option<u64>,
+) -> Result<(), DecodeError> {
     if let Some(maximum) = maximum {
         if payload_length > maximum {
             return Err(DecodeError::PayloadLimitExceeded {
@@ -1107,7 +1135,6 @@ where
                  * Retrying here is correct and prevents transient EINTR-like
                  * conditions from becoming false corruption reports.
                  */
-                continue;
             }
 
             Err(error) => return Err(DecodeError::Io(error)),
@@ -1490,10 +1517,7 @@ mod tests {
         let payload = br#"{"name":"test","operations":[0,1,2,3]}"#;
         let frame = frame_for(payload);
 
-        let chunks = frame
-            .chunks(3)
-            .map(|chunk| chunk.to_vec())
-            .collect::<Vec<_>>();
+        let chunks = frame.chunks(3).map(<[u8]>::to_vec).collect::<Vec<_>>();
 
         let mut reader = FragmentedReader { chunks, current: 0 };
 

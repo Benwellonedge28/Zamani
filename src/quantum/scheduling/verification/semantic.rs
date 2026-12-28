@@ -466,6 +466,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -589,10 +593,10 @@ impl fmt::Display for SemanticParameter {
         match self {
             Self::Integer(value) => write!(formatter, "{value}"),
             Self::Unsigned(value) => write!(formatter, "{value}"),
-            Self::Real(value) => formatter.write_str(value),
-            Self::Symbol(value) => formatter.write_str(value),
-            Self::Expression(value) => formatter.write_str(value),
-            Self::Opaque(value) => formatter.write_str(value),
+            Self::Real(value)
+            | Self::Symbol(value)
+            | Self::Expression(value)
+            | Self::Opaque(value) => formatter.write_str(value),
         }
     }
 }
@@ -638,9 +642,10 @@ impl fmt::Display for ClassicalValue {
 ///
 /// The verifier treats the condition as opaque canonical semantic data.
 /// Evaluation semantics belong to the canonical IR/runtime layer.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SemanticCondition {
     /// Operation is unconditional.
+    #[default]
     Unconditional,
 
     /// Canonical condition expression.
@@ -648,12 +653,6 @@ pub enum SemanticCondition {
 
     /// Canonical opaque condition fingerprint.
     Opaque(String),
-}
-
-impl Default for SemanticCondition {
-    fn default() -> Self {
-        Self::Unconditional
-    }
 }
 
 // =============================================================================
@@ -861,7 +860,7 @@ impl SemanticFingerprint {
     pub fn has_duplicate_qubits(&self) -> bool {
         let mut seen = BTreeSet::new();
 
-        self.qubits.iter().any(|qubit| !seen.insert(qubit.clone()))
+        self.qubits.iter().any(|qubit| !seen.insert(*qubit))
     }
 }
 
@@ -1091,7 +1090,7 @@ pub struct SemanticVerificationReport {
 impl SemanticVerificationReport {
     /// Creates an empty successful report.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             valid: true,
             source_operations: 0,
@@ -1111,18 +1110,17 @@ impl SemanticVerificationReport {
 
     /// Returns whether at least one semantic issue exists.
     #[must_use]
-    pub fn has_issues(&self) -> bool {
+    pub const fn has_issues(&self) -> bool {
         !self.issues.is_empty()
     }
 
     /// Returns the number of semantic issues.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
     /// Returns all issues of one category.
-    #[must_use]
     pub fn issues_of_kind(&self, kind: SemanticIssueKind) -> impl Iterator<Item = &SemanticIssue> {
         self.issues.iter().filter(move |issue| issue.kind == kind)
     }
@@ -1130,6 +1128,14 @@ impl SemanticVerificationReport {
     /// Converts a failed report into a scheduler error.
     ///
     /// The first issue is used as the concise canonical error context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingError`] in these cases: A completed or candidate schedule failed verification.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn into_result(self) -> Result<Self, crate::quantum::scheduling::errors::SchedulingError> {
         if self.valid {
             return Ok(self);
@@ -1144,12 +1150,13 @@ impl SemanticVerificationReport {
 
         Err(
             crate::quantum::scheduling::errors::SchedulingError::VerificationFailed {
-                operation: first.and_then(|issue| {
-                    issue
-                        .scheduled_operation
-                        .clone()
-                        .or_else(|| issue.source_operation.clone())
-                }),
+                operation: first
+                    .and_then(|issue| issue.scheduled_operation.or(issue.source_operation)),
+                resource: None,
+                invariant: first.map_or_else(
+                    || String::from("semantic"),
+                    |issue| format!("semantic.{}", issue.kind.as_str()),
+                ),
                 reason,
             },
         )
@@ -1243,7 +1250,7 @@ impl SemanticVerifier {
     }
 
     fn collect_source<S>(
-        &self,
+        self,
         source: &[S],
         report: &mut SemanticVerificationReport,
     ) -> BTreeMap<OperationId, IndexedSemanticFingerprint>
@@ -1254,7 +1261,7 @@ impl SemanticVerifier {
     }
 
     fn collect_scheduled<T>(
-        &self,
+        self,
         scheduled: &[T],
         report: &mut SemanticVerificationReport,
     ) -> BTreeMap<OperationId, IndexedSemanticFingerprint>
@@ -1265,7 +1272,7 @@ impl SemanticVerifier {
     }
 
     fn collect<T>(
-        &self,
+        self,
         operations: &[T],
         report: &mut SemanticVerificationReport,
         source: bool,
@@ -1288,14 +1295,14 @@ impl SemanticVerifier {
                         SemanticIssueKind::InvalidScheduled
                     },
                     if source {
-                        Some(fingerprint.operation.clone())
+                        Some(fingerprint.operation)
                     } else {
                         None
                     },
                     if source {
                         None
                     } else {
-                        Some(fingerprint.operation.clone())
+                        Some(fingerprint.operation)
                     },
                     if source { Some(position) } else { None },
                     if source { None } else { Some(position) },
@@ -1315,14 +1322,14 @@ impl SemanticVerifier {
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::DuplicateOperation,
                     if source {
-                        Some(fingerprint.operation.clone())
+                        Some(fingerprint.operation)
                     } else {
                         None
                     },
                     if source {
                         None
                     } else {
-                        Some(fingerprint.operation.clone())
+                        Some(fingerprint.operation)
                     },
                     if source { Some(position) } else { None },
                     if source { None } else { Some(position) },
@@ -1342,7 +1349,7 @@ impl SemanticVerifier {
             }
 
             index.insert(
-                fingerprint.operation.clone(),
+                fingerprint.operation,
                 IndexedSemanticFingerprint {
                     position,
                     fingerprint,
@@ -1360,7 +1367,7 @@ impl SemanticVerifier {
     }
 
     fn compare_identity_sets(
-        &self,
+        self,
         source: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         scheduled: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         report: &mut SemanticVerificationReport,
@@ -1375,7 +1382,7 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::MissingOperation,
-                    Some(operation.clone()),
+                    Some(*operation),
                     None,
                     Some(source_entry.position),
                     None,
@@ -1398,7 +1405,7 @@ impl SemanticVerifier {
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::ExtraOperation,
                     None,
-                    Some(operation.clone()),
+                    Some(*operation),
                     None,
                     Some(scheduled_entry.position),
                     format!(
@@ -1414,8 +1421,12 @@ impl SemanticVerifier {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn compare_operations(
-        &self,
+        self,
         source: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         scheduled: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         report: &mut SemanticVerificationReport,
@@ -1438,8 +1449,8 @@ impl SemanticVerifier {
                 report.valid = false;
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::IdentityMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!(
@@ -1459,8 +1470,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::OperationKindMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!(
@@ -1480,8 +1491,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::QubitOperandsMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!("logical qubit operands changed for operation `{operation}`"),
@@ -1498,8 +1509,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::ClassicalInputsMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!("classical inputs changed for operation `{operation}`"),
@@ -1516,8 +1527,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::ClassicalOutputsMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!("classical outputs changed for operation `{operation}`"),
@@ -1534,8 +1545,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::ParametersMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!("parameters changed for operation `{operation}`"),
@@ -1552,8 +1563,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::ConditionMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!(
@@ -1575,8 +1586,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::SemanticDependenciesMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!(
@@ -1598,8 +1609,8 @@ impl SemanticVerifier {
 
                 report.issues.push(SemanticIssue::new(
                     SemanticIssueKind::SemanticAttributesMismatch,
-                    Some(source_fingerprint.operation.clone()),
-                    Some(scheduled_fingerprint.operation.clone()),
+                    Some(source_fingerprint.operation),
+                    Some(scheduled_fingerprint.operation),
                     Some(source_entry.position),
                     Some(scheduled_entry.position),
                     format!(
@@ -1619,8 +1630,12 @@ impl SemanticVerifier {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_sequence_order(
-        &self,
+        self,
         source: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         scheduled: &BTreeMap<OperationId, IndexedSemanticFingerprint>,
         report: &mut SemanticVerificationReport,
@@ -1717,7 +1732,7 @@ mod tests {
     impl TestOperation {
         fn new(operation: &str, kind: &str, qubits: Vec<QubitId>) -> Self {
             Self {
-                fingerprint: SemanticFingerprint::new(OperationId::from(operation), kind, qubits),
+                fingerprint: SemanticFingerprint::new(test_operation_id(operation), kind, qubits),
             }
         }
 
@@ -1730,6 +1745,11 @@ mod tests {
             self.fingerprint.condition = condition;
             self
         }
+
+        fn with_attributes(mut self, attributes: Vec<SemanticAttribute>) -> Self {
+            self.fingerprint.attributes = attributes;
+            self
+        }
     }
 
     impl SemanticOperationView for TestOperation {
@@ -1738,8 +1758,15 @@ mod tests {
         }
     }
 
-    fn qubit(value: u64) -> QubitId {
+    fn qubit(value: usize) -> QubitId {
         QubitId::new(value)
+    }
+
+    /// Maps a readable test name to a stable operation identity.
+    fn test_operation_id(name: &str) -> OperationId {
+        OperationId::new(name.bytes().fold(17_u64, |hash, byte| {
+            hash.wrapping_mul(31).wrapping_add(u64::from(byte))
+        }))
     }
 
     #[test]
@@ -1979,15 +2006,15 @@ mod tests {
         let mut source_op = TestOperation::new("op2", "x", vec![qubit(0)]);
 
         source_op.fingerprint.dependencies = vec![
-            SemanticDependency::new(OperationId::from("op0"), "measurement"),
-            SemanticDependency::new(OperationId::from("op1"), "classical"),
+            SemanticDependency::new(test_operation_id("op0"), "measurement"),
+            SemanticDependency::new(test_operation_id("op1"), "classical"),
         ];
 
         let mut scheduled_op = TestOperation::new("op2", "x", vec![qubit(0)]);
 
         scheduled_op.fingerprint.dependencies = vec![
-            SemanticDependency::new(OperationId::from("op1"), "classical"),
-            SemanticDependency::new(OperationId::from("op0"), "measurement"),
+            SemanticDependency::new(test_operation_id("op1"), "classical"),
+            SemanticDependency::new(test_operation_id("op0"), "measurement"),
         ];
 
         let report = verify_semantics(&[source_op], &[scheduled_op]);
@@ -1997,9 +2024,9 @@ mod tests {
 
     #[test]
     fn semantic_key_ignores_operation_identity() {
-        let first = SemanticFingerprint::new(OperationId::from("op0"), "x", vec![qubit(0)]);
+        let first = SemanticFingerprint::new(test_operation_id("op0"), "x", vec![qubit(0)]);
 
-        let second = SemanticFingerprint::new(OperationId::from("op1"), "x", vec![qubit(0)]);
+        let second = SemanticFingerprint::new(test_operation_id("op1"), "x", vec![qubit(0)]);
 
         assert_eq!(first.semantic_key(), second.semantic_key());
         assert!(first.semantically_equal(&second));

@@ -534,7 +534,7 @@ pub struct VerificationDomainReport {
 impl VerificationDomainReport {
     /// Creates a successful empty domain report.
     #[must_use]
-    pub fn success(domain: VerificationDomain) -> Self {
+    pub const fn success(domain: VerificationDomain) -> Self {
         Self {
             domain,
             valid: true,
@@ -633,6 +633,10 @@ impl fmt::Display for VerificationStatus {
 
 /// Configuration for unified schedule verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct VerificationConfig {
     /// Whether verification should stop after the first fatal finding.
     pub fail_fast: bool,
@@ -723,7 +727,7 @@ pub struct VerificationReport {
 impl VerificationReport {
     /// Creates an empty incomplete report.
     #[must_use]
-    pub fn incomplete() -> Self {
+    pub const fn incomplete() -> Self {
         Self {
             status: VerificationStatus::Incomplete,
             domains: Vec::new(),
@@ -906,6 +910,10 @@ pub trait ScheduleDomainVerifier<S> {
     fn domain(&self) -> VerificationDomain;
 
     /// Verifies the supplied schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when verification fails.
     fn verify(&self, schedule: &S) -> Result<VerificationDomainReport, ScheduleVerificationError>;
 }
 
@@ -1011,6 +1019,10 @@ impl<S> ScheduleVerifier<S> {
     /// Registers one verification domain.
     ///
     /// Duplicate domains are rejected immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] in these cases: A duplicate verifier domain was registered.
     pub fn register(
         &mut self,
         verifier: Box<dyn ScheduleDomainVerifier<S>>,
@@ -1033,6 +1045,10 @@ impl<S> ScheduleVerifier<S> {
     }
 
     /// Registers a closure-backed verification domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when registration conflicts with an existing entry.
     pub fn register_fn<F>(
         &mut self,
         domain: VerificationDomain,
@@ -1040,6 +1056,7 @@ impl<S> ScheduleVerifier<S> {
     ) -> Result<(), ScheduleVerificationError>
     where
         F: Fn(&S) -> Result<VerificationDomainReport, ScheduleVerificationError> + 'static,
+        S: 'static,
     {
         self.register(Box::new(FnDomainVerifier::new(domain, function)))
     }
@@ -1053,6 +1070,10 @@ impl<S> ScheduleVerifier<S> {
     ///
     /// Otherwise all registered domains are executed, allowing callers to
     /// receive a complete diagnostic report.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when `validate_required_domains`, `verify` or `validate_domain_report` fails.
     pub fn verify(&self, schedule: &S) -> Result<VerificationReport, ScheduleVerificationError> {
         self.validate_required_domains()?;
 
@@ -1087,6 +1108,10 @@ impl<S> ScheduleVerifier<S> {
     ///
     /// This is the preferred entry point immediately before hardware/runtime
     /// submission.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] in these cases: A domain returned an invalid report; or when `verify` fails.
     pub fn verify_for_execution(
         &self,
         schedule: &S,
@@ -1133,6 +1158,10 @@ impl<S> ScheduleVerifier<S> {
             .any(|registered| registered.domain() == domain)
     }
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn validate_required_domains(&self) -> Result<(), ScheduleVerificationError> {
         if !self.config.require_all_standard_domains {
             return Ok(());
@@ -1245,7 +1274,7 @@ impl<S> ScheduleVerifier<S> {
                 .count(),
         );
 
-        aggregate.findings.extend(domain.findings);
+        aggregate.findings.extend(domain.findings.iter().cloned());
 
         aggregate.domains.push(domain);
     }

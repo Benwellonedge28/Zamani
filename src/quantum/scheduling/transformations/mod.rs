@@ -933,14 +933,12 @@ pub mod delays;
 ///
 /// Alignment constraints come from the supplied scheduling context/target.
 /// This module must never embed a fixed hardware timing grid.
-#[cfg(feature = "full")]
 pub mod alignment;
 
 /// Legal schedule padding transformations.
 ///
 /// Padding may be required to satisfy target, synchronization, or temporal
 /// representation constraints. It must preserve quantum program semantics.
-#[cfg(feature = "full")]
 pub mod padding;
 
 /// Optional dynamical-decoupling transformations.

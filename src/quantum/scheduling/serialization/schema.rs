@@ -354,6 +354,7 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Constructs a schema version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -365,6 +366,7 @@ impl SchemaVersion {
     /// Returns whether two versions have the same compatibility domain.
     ///
     /// A major-version mismatch is potentially breaking.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -374,6 +376,7 @@ impl SchemaVersion {
     ///
     /// This deliberately performs only the conservative major-version check.
     /// Decoder policy must perform any additional minor/feature checks.
+    #[must_use]
     pub const fn potentially_compatible_with(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -416,6 +419,7 @@ pub enum SchemaCompatibility {
 
 impl SchemaCompatibility {
     /// Classifies two schema versions.
+    #[must_use]
     pub const fn classify(supported: SchemaVersion, encountered: SchemaVersion) -> Self {
         if supported.major != encountered.major {
             return Self::IncompatibleMajor;
@@ -441,6 +445,7 @@ impl SchemaCompatibility {
 
     /// Returns whether this classification is structurally compatible without
     /// requiring a major-version migration.
+    #[must_use]
     pub const fn same_major(self) -> bool {
         !matches!(self, Self::IncompatibleMajor)
     }
@@ -460,11 +465,13 @@ pub struct SerializedId(pub u64);
 
 impl SerializedId {
     /// Constructs an ID representation.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the stable numeric representation.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -528,6 +535,7 @@ pub struct SerializedTime {
 
 impl SerializedTime {
     /// Constructs a serialized time value.
+    #[must_use]
     pub const fn new(value: i128, unit: TimeUnit) -> Self {
         Self { value, unit }
     }
@@ -578,6 +586,7 @@ pub struct SerializedTimeInterval {
 
 impl SerializedTimeInterval {
     /// Constructs an interval.
+    #[must_use]
     pub const fn new(start: SerializedTime, end: SerializedTime) -> Self {
         Self { start, end }
     }
@@ -1268,7 +1277,7 @@ pub struct SerializedKeyValue {
 /// `None` means that this particular limit was not imposed by the caller.
 ///
 /// The schema never supplies an implicit maximum.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub struct SchemaDecodeLimits {
     /// Maximum number of operations the caller is willing to materialize.
     pub max_operations: Option<u64>,
@@ -1293,21 +1302,6 @@ pub struct SchemaDecodeLimits {
 
     /// Maximum serialized string length in bytes.
     pub max_string_bytes: Option<u64>,
-}
-
-impl Default for SchemaDecodeLimits {
-    fn default() -> Self {
-        Self {
-            max_operations: None,
-            max_dependencies: None,
-            max_reservations: None,
-            max_resources: None,
-            max_logical_qubits: None,
-            max_physical_qubits: None,
-            max_metadata_entries: None,
-            max_string_bytes: None,
-        }
-    }
 }
 
 // =============================================================================
@@ -1368,8 +1362,7 @@ impl fmt::Display for SchemaValidationError {
                 encountered,
             } => write!(
                 formatter,
-                "unsupported scheduling schema major version: supported {}, encountered {}",
-                supported, encountered
+                "unsupported scheduling schema major version: supported {supported}, encountered {encountered}"
             ),
 
             Self::InvalidVersion => {
@@ -1426,8 +1419,7 @@ impl fmt::Display for SchemaValidationError {
             Self::DecodeLimitExceeded { field, limit } => {
                 write!(
                     formatter,
-                    "schema decode limit exceeded for `{field}`: {}",
-                    limit
+                    "schema decode limit exceeded for `{field}`: {limit}"
                 )
             }
         }
@@ -1445,6 +1437,10 @@ impl SerializedTimeInterval {
     ///
     /// This method intentionally does not perform unit conversion. Unit
     /// normalization belongs to the timing subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: invalid time interval; end precedes start.
     pub fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.start.unit != self.end.unit {
             return Err(SchemaValidationError::InvalidInterval { field: "interval" });
@@ -1460,7 +1456,11 @@ impl SerializedTimeInterval {
 
 impl SerializedObjectiveWeight {
     /// Validates an objective weight.
-    pub fn validate(&self) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: zero denominator.
+    pub const fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.denominator == 0 {
             return Err(SchemaValidationError::ZeroDenominator {
                 field: "objective.weight.denominator",
@@ -1473,7 +1473,11 @@ impl SerializedObjectiveWeight {
 
 impl SerializedTimingResolution {
     /// Validates the rational timing resolution representation.
-    pub fn validate(&self) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: zero denominator; invalid time interval.
+    pub const fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.denominator == 0 {
             return Err(SchemaValidationError::ZeroDenominator {
                 field: "timing.resolution.denominator",
@@ -1496,6 +1500,10 @@ impl SchedulingDocument {
     ///
     /// This is deliberately structural validation only. Full schedule
     /// verification belongs to `scheduling::verification`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: unsupported major schema version; required string was empty; invalid time interval; end precedes start; or when `validate` fails.
     pub fn validate_schema(&self) -> Result<(), SchemaValidationError> {
         if self.schema.major != SCHEDULING_SCHEMA_MAJOR {
             return Err(SchemaValidationError::UnsupportedMajorVersion {
@@ -1510,7 +1518,7 @@ impl SchedulingDocument {
             });
         }
 
-        if let Some(resolution) = self.schedule.timing.resolution {
+        if let Some(resolution) = &self.schedule.timing.resolution {
             resolution.validate()?;
         }
 
@@ -1570,21 +1578,49 @@ impl SchedulingDocument {
 
 impl SchemaDecodeLimits {
     /// Checks an operation count against the caller's explicit limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_operations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("operations", count, self.max_operations)
     }
 
     /// Checks a dependency count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_dependencies(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("dependencies", count, self.max_dependencies)
     }
 
     /// Checks a reservation count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn check_reservations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("reservations", count, self.max_reservations)
     }
 
-    fn check_count(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_count(
         &self,
         field: &'static str,
         count: usize,

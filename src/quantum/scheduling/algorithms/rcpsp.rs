@@ -612,7 +612,7 @@ impl RcpspScheduler {
 
     /// Returns algorithm capabilities.
     #[must_use]
-    pub const fn capabilities(&self) -> RcpspCapabilities {
+    pub fn capabilities(&self) -> RcpspCapabilities {
         RcpspCapabilities::default()
     }
 

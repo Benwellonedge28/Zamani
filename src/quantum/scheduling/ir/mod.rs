@@ -457,10 +457,8 @@
 
 pub mod operation;
 
-#[cfg(feature = "full")]
 pub mod critical_path;
 pub mod dependency;
-#[cfg(feature = "full")]
 pub mod graph;
 
 // =============================================================================
@@ -485,11 +483,9 @@ pub use dependency::{DependencyCycle, DependencyGraphStats};
 pub use super::types::{DependencyKind, DependencyRef};
 
 // Operation identity is the canonical IR identity.
-#[cfg(feature = "full")]
 pub use crate::quantum::ir::core::identity::OperationId;
 
 // Graph model.
-#[cfg(feature = "full")]
 pub use graph::{DependencyGraph, DependencyGraphError, DependencyGraphResult};
 
 // Critical-path model.
@@ -500,7 +496,6 @@ pub use graph::{DependencyGraph, DependencyGraphError, DependencyGraphResult};
 //
 // `OperationCriticalPathInfo` is part of the current implementation's public
 // analysis vocabulary.
-#[cfg(feature = "full")]
 pub use critical_path::{CriticalPathAnalyzer, CriticalPathEntry, CriticalPathResult};
 
 // =============================================================================

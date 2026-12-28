@@ -238,22 +238,17 @@ use super::trace::{
 ///
 /// The levels affect presentation only. They never change the underlying trace
 /// event or scheduler behaviour.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExplanationLevel {
     /// Compact one-line explanation.
     Compact,
 
     /// Normal operator-facing explanation.
+    #[default]
     Normal,
 
     /// Detailed diagnostic explanation.
     Detailed,
-}
-
-impl Default for ExplanationLevel {
-    fn default() -> Self {
-        Self::Normal
-    }
 }
 
 impl fmt::Display for ExplanationLevel {
@@ -274,6 +269,10 @@ impl fmt::Display for ExplanationLevel {
 
 /// Immutable configuration for explanation generation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExplanationConfig {
     level: ExplanationLevel,
     include_sequence: bool,
@@ -757,17 +756,18 @@ impl ExplanationStatistics {
             TraceCategory::Resource => Self::checked_increment(&mut self.resource)?,
             TraceCategory::Timing => Self::checked_increment(&mut self.timing)?,
             TraceCategory::Constraint => Self::checked_increment(&mut self.constraint)?,
-            TraceCategory::Routing => {}
             TraceCategory::Qec => Self::checked_increment(&mut self.qec)?,
             TraceCategory::Dynamic => Self::checked_increment(&mut self.dynamic)?,
             TraceCategory::Distributed => Self::checked_increment(&mut self.distributed)?,
             TraceCategory::Verification => Self::checked_increment(&mut self.verification)?,
             TraceCategory::Transformation => Self::checked_increment(&mut self.transformation)?,
             TraceCategory::Optimization => Self::checked_increment(&mut self.optimization)?,
-            TraceCategory::Capacity => {}
-            TraceCategory::Serialization => {}
-            TraceCategory::Profile => {}
-            TraceCategory::Custom => {}
+            // These categories have no counter of their own.
+            TraceCategory::Routing
+            | TraceCategory::Capacity
+            | TraceCategory::Serialization
+            | TraceCategory::Profile
+            | TraceCategory::Custom => {}
         }
 
         Ok(())
@@ -838,13 +838,13 @@ impl ExplanationReport {
 
     /// Returns the number of explanations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.explanations.len()
     }
 
     /// Returns whether the report contains no explanations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.explanations.is_empty()
     }
 
@@ -893,11 +893,19 @@ pub fn explain_event_with_config(
 /// requested materialization.
 ///
 /// For extremely large traces, use [`explain_stream`] instead.
+///
+/// # Errors
+///
+/// Returns an [`ExplanationError`] when the input violates this function's preconditions.
 pub fn explain_snapshot(snapshot: &TraceSnapshot) -> Result<ExplanationReport, ExplanationError> {
     explain_snapshot_with_config(snapshot, ExplanationConfig::default())
 }
 
 /// Explains every retained event using an explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`ExplanationError`] when `record` or `record_explanation` fails.
 pub fn explain_snapshot_with_config(
     snapshot: &TraceSnapshot,
     config: ExplanationConfig,
@@ -929,6 +937,10 @@ pub fn explain_snapshot_with_config(
 /// This is the preferred API for very large scheduling traces.
 ///
 /// Returning `Err` from the callback stops processing immediately.
+///
+/// # Errors
+///
+/// Returns an [`ExplanationError`] when `record`, `record_explanation` or `output` fails.
 pub fn explain_stream<I, F>(
     events: I,
     config: ExplanationConfig,
@@ -942,7 +954,7 @@ where
     let mut statistics = ExplanationStatistics::default();
 
     for item in events {
-        let event = item.borrow();
+        let event: &EmittedTraceEvent = std::borrow::Borrow::borrow(&item);
 
         statistics.record(event)?;
 
@@ -1005,7 +1017,7 @@ fn append_header(output: &mut String, emitted: &EmittedTraceEvent, config: Expla
 
     if config.includes_phase() {
         if let Some(phase) = event.phase() {
-            let _ = write!(output, "[phase={}] ", phase);
+            let _ = write!(output, "[phase={phase}] ");
         }
     }
 
@@ -1056,10 +1068,7 @@ fn append_primary_reason(output: &mut String, event: &TraceEvent) {
             output.push_str("The event describes scheduler lifecycle activity. ");
         }
 
-        TraceCategory::Transformation
-        | TraceCategory::Serialization
-        | TraceCategory::Profile
-        | TraceCategory::Custom => {}
+        TraceCategory::Serialization | TraceCategory::Profile | TraceCategory::Custom => {}
     }
 }
 
@@ -1252,39 +1261,39 @@ fn append_qec_reason(output: &mut String, event: &TraceEvent) {
     }
 }
 
-fn append_dynamic_reason(output: &mut String, event: &TraceEvent) {
+fn append_dynamic_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str(
         "The event represents scheduling affected by dynamic or classical \
          execution state. ",
     );
 }
 
-fn append_distributed_reason(output: &mut String, event: &TraceEvent) {
+fn append_distributed_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str(
         "The event represents distributed execution, communication, or \
          synchronization constraints. ",
     );
 }
 
-fn append_transformation_reason(output: &mut String, event: &TraceEvent) {
+fn append_transformation_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str(
         "The event records a transformation applied to the scheduled \
          representation. ",
     );
 }
 
-fn append_optimization_reason(output: &mut String, event: &TraceEvent) {
+fn append_optimization_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str(
         "The event records evaluation or application of a scheduling \
          optimization objective. ",
     );
 }
 
-fn append_planner_reason(output: &mut String, event: &TraceEvent) {
+fn append_planner_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str("The planner generated or evaluated a scheduling decision. ");
 }
 
-fn append_algorithm_reason(output: &mut String, event: &TraceEvent) {
+fn append_algorithm_reason(output: &mut String, _event: &TraceEvent) {
     output.push_str(
         "A scheduling algorithm or algorithmic strategy generated or \
          evaluated this event. ",
@@ -1318,6 +1327,10 @@ fn append_timing(output: &mut String, event: &TraceEvent) {
     }
 }
 
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
 fn append_references(output: &mut String, event: &TraceEvent) {
     let references = event.references();
     let mut wrote = false;
@@ -1479,7 +1492,7 @@ fn append_consequence(output: &mut String, event: &TraceEvent) {
     }
 }
 
-fn decision_sentence(decision: TraceDecision) -> &'static str {
+const fn decision_sentence(decision: TraceDecision) -> &'static str {
     match decision {
         TraceDecision::Ready => "readiness was recorded",
         TraceDecision::Selected => "selection was recorded",
@@ -1498,7 +1511,7 @@ fn decision_sentence(decision: TraceDecision) -> &'static str {
     }
 }
 
-fn subject_for(event: &TraceEvent) -> ExplanationSubject {
+const fn subject_for(event: &TraceEvent) -> ExplanationSubject {
     let references = event.references();
 
     if references.operation().is_some() {
@@ -1546,7 +1559,7 @@ fn subject_for(event: &TraceEvent) -> ExplanationSubject {
 
 /// Returns a concise explanation of a scheduler phase.
 #[must_use]
-pub fn explain_phase(phase: TracePhase) -> &'static str {
+pub const fn explain_phase(phase: TracePhase) -> &'static str {
     match phase {
         TracePhase::Initialization => {
             "The scheduler is establishing the diagnostic and planning \
@@ -1600,7 +1613,7 @@ pub fn explain_phase(phase: TracePhase) -> &'static str {
 /// Returns true when the event represents a potentially blocking/deferred
 /// scheduling decision.
 #[must_use]
-pub fn is_blocking_event(event: &TraceEvent) -> bool {
+pub const fn is_blocking_event(event: &TraceEvent) -> bool {
     matches!(
         event.decision(),
         TraceDecision::Deferred
@@ -1612,7 +1625,7 @@ pub fn is_blocking_event(event: &TraceEvent) -> bool {
 
 /// Returns true when the event represents a successful scheduling outcome.
 #[must_use]
-pub fn is_success_event(event: &TraceEvent) -> bool {
+pub const fn is_success_event(event: &TraceEvent) -> bool {
     matches!(
         event.decision(),
         TraceDecision::Scheduled
@@ -1626,6 +1639,10 @@ pub fn is_success_event(event: &TraceEvent) -> bool {
 
 /// Returns true when the event should normally attract operator attention.
 #[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn requires_attention(event: &TraceEvent) -> bool {
     matches!(event.level(), TraceLevel::Warn | TraceLevel::Error) || is_blocking_event(event)
 }
@@ -1644,6 +1661,7 @@ mod tests {
     fn event() -> EmittedTraceEvent {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1695,6 +1713,7 @@ mod tests {
     fn event_with_no_specific_cause_does_not_invent_one() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1732,6 +1751,7 @@ mod tests {
     fn blocking_classification_is_correct() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1751,6 +1771,7 @@ mod tests {
     fn successful_classification_is_correct() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1774,6 +1795,7 @@ mod tests {
     fn snapshot_explanation_is_owned() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1798,6 +1820,7 @@ mod tests {
     fn streaming_does_not_require_explanation_retention() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1840,6 +1863,7 @@ mod tests {
     fn canonical_qubit_references_are_explained() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 
@@ -1870,6 +1894,7 @@ mod tests {
     fn attention_detection_includes_warnings() {
         let mut session = super::super::trace::TraceSession::new(
             super::super::trace::TraceConfig::default()
+                .with_level(TraceLevel::Trace)
                 .with_retention(super::super::trace::TraceRetention::Unlimited),
         );
 

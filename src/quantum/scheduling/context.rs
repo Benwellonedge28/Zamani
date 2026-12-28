@@ -162,6 +162,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+use crate::quantum::scheduling::types::Duration;
 
 // =============================================================================
 // Public context error
@@ -1406,6 +1407,11 @@ pub struct SchedulingContext {
     /// boundary so this file does not redefine the canonical IR operation
     /// identity type.
     resource_requirements: BTreeMap<u64, BTreeSet<Arc<str>>>,
+
+    /// Operation durations keyed by stable operation identity.
+    ///
+    /// Planners that place operations in time read their durations here.
+    operation_durations: BTreeMap<u64, Duration>,
 }
 
 impl SchedulingContext {
@@ -1428,6 +1434,7 @@ impl SchedulingContext {
             mapping: BTreeMap::new(),
             dependencies: BTreeMap::new(),
             resource_requirements: BTreeMap::new(),
+            operation_durations: BTreeMap::new(),
         }
     }
 
@@ -1576,6 +1583,51 @@ impl SchedulingContext {
         self
     }
 
+    /// Adds an operation with its duration.
+    ///
+    /// Adding the same operation again replaces its duration.
+    #[must_use]
+    pub fn with_operation(mut self, operation: u64, duration: Duration) -> Self {
+        self.operation_durations.insert(operation, duration);
+        self
+    }
+
+    /// Returns the operation durations.
+    #[must_use]
+    pub const fn operation_durations(&self) -> &BTreeMap<u64, Duration> {
+        &self.operation_durations
+    }
+
+    /// Returns the duration of one operation, when the context knows it.
+    #[must_use]
+    pub fn operation_duration(&self, operation: u64) -> Option<Duration> {
+        self.operation_durations.get(&operation).copied()
+    }
+
+    /// Returns the direct predecessors of one operation.
+    pub fn predecessors(&self, operation: u64) -> impl Iterator<Item = u64> + '_ {
+        self.dependencies
+            .get(&operation)
+            .into_iter()
+            .flat_map(|predecessors| predecessors.iter().copied())
+    }
+
+    /// Returns every operation the context mentions: operations with
+    /// durations, both ends of every dependency and every operation with a
+    /// resource requirement.
+    #[must_use]
+    pub fn operation_ids(&self) -> BTreeSet<u64> {
+        let mut operations: BTreeSet<u64> = self.operation_durations.keys().copied().collect();
+
+        for (operation, predecessors) in &self.dependencies {
+            operations.insert(*operation);
+            operations.extend(predecessors.iter().copied());
+        }
+
+        operations.extend(self.resource_requirements.keys().copied());
+        operations
+    }
+
     /// Adds an abstract resource requirement to an operation.
     #[must_use]
     pub fn with_resource_requirement(
@@ -1645,6 +1697,34 @@ impl SchedulingContext {
                     key: operation.to_string(),
                     message: "an operation cannot depend on itself".to_owned(),
                 });
+            }
+        }
+
+        // Once any duration is given, every operation the context mentions
+        // must have one, so planners never guess a duration.
+        if !self.operation_durations.is_empty() {
+            if let Some(missing) = self
+                .operation_ids()
+                .into_iter()
+                .find(|operation| !self.operation_durations.contains_key(operation))
+            {
+                return Err(SchedulingContextError::InvalidMetadata {
+                    key: missing.to_string(),
+                    message: "the operation has no duration".to_owned(),
+                });
+            }
+        }
+
+        for resources in self.resource_requirements.values() {
+            for resource in resources {
+                if !self.target.resources().is_empty()
+                    && !self.target.resources().contains_key(resource)
+                {
+                    return Err(SchedulingContextError::InvalidMetadata {
+                        key: resource.to_string(),
+                        message: "the resource is not offered by the target".to_owned(),
+                    });
+                }
             }
         }
 
@@ -1769,6 +1849,12 @@ impl SchedulingContextBuilder {
     }
 
     /// Adds a resource requirement.
+    #[must_use]
+    pub fn operation(mut self, operation: u64, duration: Duration) -> Self {
+        self.context = self.context.with_operation(operation, duration);
+        self
+    }
+
     #[must_use]
     pub fn resource_requirement(mut self, operation: u64, resource: impl Into<Arc<str>>) -> Self {
         self.context = self.context.with_resource_requirement(operation, resource);

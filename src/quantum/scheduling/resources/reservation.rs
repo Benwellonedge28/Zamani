@@ -342,6 +342,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::cmp::Ordering;
@@ -353,7 +357,8 @@ use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 use super::super::errors::{SchedulingError, SchedulingResult};
 
 use super::super::types::{
-    OperationRef, ReservationId, ReservationRef, ResourceRef, TimeInterval, TimePoint,
+    OperationRef, ReservationId, ReservationRef, ResourceAmount, ResourceRef, TimeInterval,
+    TimePoint,
 };
 
 // =============================================================================
@@ -407,9 +412,10 @@ use super::super::types::{
 ///
 /// That decision belongs to the resource model and pool/calendar.
 #[non_exhaustive]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ReservationMode {
     /// Exclusive ownership of the resource during the interval.
+    #[default]
     Exclusive,
 
     /// Shared use of the resource during the interval.
@@ -437,12 +443,6 @@ pub enum ReservationMode {
         /// Occupied quantity.
         units: u128,
     },
-}
-
-impl Default for ReservationMode {
-    fn default() -> Self {
-        Self::Exclusive
-    }
 }
 
 impl ReservationMode {
@@ -617,6 +617,10 @@ impl Reservation {
     /// Creates a reservation from raw start/end points.
     ///
     /// The interval is validated before the reservation is created.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input is invalid.
     pub fn from_bounds(
         id: ReservationId,
         operation: OperationRef,
@@ -635,6 +639,10 @@ impl Reservation {
     }
 
     /// Creates an exclusive reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn exclusive(
         id: ReservationId,
         operation: OperationRef,
@@ -655,6 +663,10 @@ impl Reservation {
     }
 
     /// Creates a shared reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn shared(
         id: ReservationId,
         operation: OperationRef,
@@ -675,6 +687,10 @@ impl Reservation {
     }
 
     /// Creates a capacity-based reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn capacity(
         id: ReservationId,
         operation: OperationRef,
@@ -695,6 +711,10 @@ impl Reservation {
     }
 
     /// Creates a consumable reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn consumable(
         id: ReservationId,
         operation: OperationRef,
@@ -715,6 +735,10 @@ impl Reservation {
     }
 
     /// Creates a reusable resource reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     pub fn reusable(
         id: ReservationId,
         operation: OperationRef,
@@ -806,7 +830,7 @@ impl Reservation {
     ///
     /// The interval follows `[start, end)` semantics.
     #[must_use]
-    pub fn contains(self, time: TimePoint) -> bool {
+    pub const fn contains(self, time: TimePoint) -> bool {
         self.interval.contains(time)
     }
 
@@ -818,7 +842,7 @@ impl Reservation {
     /// Use `conflicts_temporally_with` when checking actual resource
     /// contention.
     #[must_use]
-    pub fn overlaps(self, other: Self) -> bool {
+    pub const fn overlaps(self, other: Self) -> bool {
         self.interval.overlaps(other.interval)
     }
 
@@ -914,6 +938,10 @@ impl Reservation {
     ///
     /// A zero quantity is allowed intentionally. It may represent an
     /// analysis-only event or a zero-capacity semantic marker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when validation finds a violated invariant.
     pub fn validate(self) -> SchedulingResult<()> {
         match self.mode {
             ReservationMode::Exclusive | ReservationMode::Shared => Ok(()),
@@ -947,7 +975,13 @@ impl Reservation {
     /// structures, diagnostics, and serialization metadata.
     #[must_use]
     pub const fn reference(self) -> ReservationRef {
-        ReservationRef::new(self.id, self.operation, self.resource, self.interval)
+        ReservationRef::new(
+            self.id,
+            self.operation,
+            self.resource,
+            self.interval,
+            ResourceAmount::new(self.quantity),
+        )
     }
 
     // =========================================================================
@@ -964,7 +998,9 @@ impl Reservation {
     /// 4. operation;
     /// 5. reservation identity.
     #[must_use]
-    pub fn ordering_key(self) -> (TimePoint, TimePoint, ResourceId, OperationId, ReservationId) {
+    pub const fn ordering_key(
+        self,
+    ) -> (TimePoint, TimePoint, ResourceId, OperationId, ReservationId) {
         (
             self.start(),
             self.end(),
@@ -976,7 +1012,9 @@ impl Reservation {
 
     /// Returns a compact deterministic tuple for conflict diagnostics.
     #[must_use]
-    pub fn conflict_key(self) -> (ResourceId, TimePoint, TimePoint, OperationId, ReservationId) {
+    pub const fn conflict_key(
+        self,
+    ) -> (ResourceId, TimePoint, TimePoint, OperationId, ReservationId) {
         (
             self.resource_id(),
             self.start(),

@@ -387,7 +387,6 @@
 ///
 /// This module owns QEC operation/round/dependency request contracts and
 /// canonical qubit references used by the scheduling layer.
-#[cfg(feature = "full")]
 pub mod interface;
 
 /// Scheduling-side syndrome extraction model.
@@ -395,14 +394,12 @@ pub mod interface;
 /// This module owns syndrome-check, syndrome-round, measurement, ancilla, and
 /// classical-feedback structures used to express syndrome scheduling
 /// requirements.
-#[cfg(feature = "full")]
 pub mod syndrome;
 
 /// This module defines the scheduler-independent representation of quantum.
 pub mod rounds;
 
 /// This module defines the scheduling-side representation of stabilizer.
-#[cfg(feature = "full")]
 pub mod stabilizer;
 
 // ============================================================================

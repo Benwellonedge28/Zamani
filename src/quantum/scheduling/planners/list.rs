@@ -752,10 +752,7 @@ impl ListTimingBounds {
     /// Validates the internal temporal ordering.
     #[must_use]
     pub fn is_valid(self) -> bool {
-        match (self.earliest_start, self.latest_start) {
-            (Some(earliest), Some(latest)) if earliest > latest => false,
-            _ => true,
-        }
+        !matches!((self.earliest_start, self.latest_start), (Some(earliest), Some(latest)) if earliest > latest)
     }
 }
 
@@ -811,6 +808,10 @@ impl ListOperation {
     }
 
     /// Returns the operation completion time if it starts at `start`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] in these cases: arithmetic exceeded the scheduler's representable time domain.
     pub fn finish(self, start: TimePoint) -> ListSchedulingResult<TimePoint> {
         start
             .checked_add(self.duration)
@@ -835,9 +836,17 @@ pub trait ListDependencyModel {
     fn operations(&self) -> &[ListOperation];
 
     /// Returns the direct predecessors of `operation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when the input violates this function's preconditions.
     fn predecessors(&self, operation: OperationId) -> ListSchedulingResult<Vec<OperationId>>;
 
     /// Returns the direct successors of `operation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when the input violates this function's preconditions.
     fn successors(&self, operation: OperationId) -> ListSchedulingResult<Vec<OperationId>>;
 }
 
@@ -873,6 +882,10 @@ impl ListResourceRequirement {
 /// The scheduler never assumes how resources are represented internally.
 pub trait ListResourceModel {
     /// Returns the resource requirements for an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when the input violates this function's preconditions.
     fn requirements(
         &self,
         operation: OperationId,
@@ -884,6 +897,10 @@ pub trait ListResourceModel {
     /// Implementations may use calendars, interval trees, capacity profiles,
     /// target-specific availability, communication windows, or another
     /// internal representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when the input violates this function's preconditions.
     fn earliest_start(
         &self,
         operation: OperationId,
@@ -897,6 +914,10 @@ pub trait ListResourceModel {
     ///
     /// The token is retained by the scheduler so the resource model can keep
     /// the reservation alive for the resulting schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when capacity is exhausted.
     fn reserve(
         &mut self,
         operation: OperationId,
@@ -995,6 +1016,10 @@ impl PartialOrd for ListPriority {
 /// implementation, or user-defined policy can implement this trait.
 pub trait ListPriorityModel {
     /// Returns the priority for a ready operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] when the input violates this function's preconditions.
     fn priority(&self, operation: &ListOperation) -> ListSchedulingResult<ListPriority>;
 }
 
@@ -1039,7 +1064,7 @@ pub struct ListScheduledOperation {
 impl ListScheduledOperation {
     /// Returns the scheduled duration.
     #[must_use]
-    pub fn duration(self) -> Option<Duration> {
+    pub const fn duration(self) -> Option<Duration> {
         self.start.checked_duration_until(self.finish)
     }
 }
@@ -1068,7 +1093,7 @@ pub struct ListSchedule {
 }
 
 impl ListSchedule {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             operations: Vec::new(),
             by_operation: BTreeMap::new(),
@@ -1118,13 +1143,13 @@ impl ListSchedule {
 
     /// Returns the number of scheduled operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the schedule is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -1157,11 +1182,11 @@ impl ListSchedulerLimits {
         }
     }
 
-    fn decision_allowed(self, decisions: u64) -> bool {
+    pub(crate) const fn decision_allowed(self, decisions: u64) -> bool {
         self.max_decisions == 0 || decisions < self.max_decisions
     }
 
-    fn resource_attempt_allowed(self, attempts: u64) -> bool {
+    pub(crate) const fn resource_attempt_allowed(self, attempts: u64) -> bool {
         self.max_resource_attempts == 0 || attempts < self.max_resource_attempts
     }
 }
@@ -1334,6 +1359,14 @@ where
     ///
     /// The algorithm never scans all operations to discover readiness after
     /// each placement. Only successors of the completed operation are touched.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ListSchedulingError`] in these cases: the input contains no operations; an explicit scheduler work limit was reached; A model returned inconsistent predecessor information; the dependency graph contains a cycle; A dependency references an operation not present in the problem; or when `validate_operations`, `build_predecessor_counts`, `seed_ready_queue` or `find` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<D, R>(
         &self,
         dependencies: &D,
@@ -1378,22 +1411,19 @@ where
                 });
             }
 
-            let candidate = match ready.pop() {
-                Some(candidate) => candidate,
-                None => {
-                    // If operations remain but no operation is ready, the
-                    // graph has a cycle or the dependency model has become
-                    // inconsistent.
-                    let operation = operations
-                        .iter()
-                        .map(|operation| operation.id)
-                        .find(|operation| !scheduled.contains(operation))
-                        .ok_or(ListSchedulingError::InvalidDependencyModel {
-                            operation: OperationId::from(0),
-                        })?;
+            let Some(candidate) = ready.pop() else {
+                // If operations remain but no operation is ready, the
+                // graph has a cycle or the dependency model has become
+                // inconsistent.
+                let operation = operations
+                    .iter()
+                    .map(|operation| operation.id)
+                    .find(|operation| !scheduled.contains(operation))
+                    .ok_or_else(|| ListSchedulingError::InvalidDependencyModel {
+                        operation: OperationId::from(0),
+                    })?;
 
-                    return Err(ListSchedulingError::CycleDetected { operation });
-                }
+                return Err(ListSchedulingError::CycleDetected { operation });
             };
 
             let operation = operation_map.get(&candidate.operation).copied().ok_or(
@@ -1517,7 +1547,7 @@ where
                         },
                     )?;
 
-                    let priority = self.priority.priority(successor_operation)?;
+                    let priority = self.priority.priority(&successor_operation)?;
 
                     ready.push(ReadyCandidate {
                         operation: successor,
@@ -1532,7 +1562,7 @@ where
                 .iter()
                 .map(|operation| operation.id)
                 .find(|operation| !scheduled.contains(operation))
-                .ok_or(ListSchedulingError::InvalidDependencyModel {
+                .ok_or_else(|| ListSchedulingError::InvalidDependencyModel {
                     operation: OperationId::from(0),
                 })?;
 
@@ -1542,6 +1572,10 @@ where
         Ok(schedule)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operations(
         &self,
         operations: &[ListOperation],
@@ -1565,6 +1599,10 @@ where
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_predecessor_counts<D>(
         &self,
         dependencies: &D,
@@ -1663,6 +1701,10 @@ fn max_time(left: TimePoint, right: TimePoint) -> TimePoint {
     }
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn max_optional_time(current: TimePoint, candidate: Option<TimePoint>) -> TimePoint {
     match candidate {
         Some(candidate) => max_time(current, candidate),
@@ -1737,6 +1779,10 @@ mod tests {
     }
 
     #[derive(Debug, Default)]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     struct TestResources {
         next_available: BTreeMap<ResourceId, TimePoint>,
     }
@@ -1844,7 +1890,7 @@ mod tests {
 
     #[test]
     fn deadline_is_enforced() {
-        let mut dependencies = TestDependencies::new(vec![ListOperation::new(
+        let dependencies = TestDependencies::new(vec![ListOperation::new(
             OperationId::from(1),
             Duration::new(10),
         )
@@ -1856,7 +1902,7 @@ mod tests {
 
         let mut resources = TestResources::default();
 
-        let result = ListScheduler::new().schedule(&mut dependencies, &mut resources);
+        let result = ListScheduler::new().schedule(&dependencies, &mut resources);
 
         assert!(matches!(
             result,

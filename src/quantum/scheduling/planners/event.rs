@@ -450,9 +450,8 @@ use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::scheduling::planners::list::{
     ListDependencyModel, ListOperation, ListPriority, ListPriorityModel, ListReservationToken,
     ListResourceModel, ListScheduledOperation, ListSchedulerLimits, ListSchedulingError,
-    ListSchedulingResult,
 };
-use crate::quantum::scheduling::types::{Duration, TimePoint};
+use crate::quantum::scheduling::types::TimePoint;
 
 // ============================================================================
 // Public errors
@@ -554,10 +553,8 @@ impl From<ListSchedulingError> for EventSchedulingError {
                 Self::UnknownOperation { operation }
             }
             ListSchedulingError::CycleDetected { operation } => Self::CycleDetected { operation },
-            ListSchedulingError::MissingDuration { operation } => {
-                Self::InvalidTimingWindow { operation }
-            }
-            ListSchedulingError::InvalidTimingWindow { operation } => {
+            ListSchedulingError::MissingDuration { operation }
+            | ListSchedulingError::InvalidTimingWindow { operation } => {
                 Self::InvalidTimingWindow { operation }
             }
             ListSchedulingError::TimeOverflow { operation } => Self::TimeOverflow { operation },
@@ -691,6 +688,10 @@ pub struct CompletionEvent {
 
 impl CompletionEvent {
     /// Creates a validated completion event.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventSchedulingError`] in these cases: A completion event was internally inconsistent; resource reservation did not produce a matching token.
     pub fn new(
         operation: OperationId,
         start: TimePoint,
@@ -787,7 +788,7 @@ pub struct EventSchedule {
 }
 
 impl EventSchedule {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             operations: Vec::new(),
             by_operation: BTreeMap::new(),
@@ -860,13 +861,13 @@ impl EventSchedule {
 
     /// Returns the number of scheduled operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the schedule contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -1002,6 +1003,14 @@ where
     /// 11. continue until every operation is scheduled and completed.
     ///
     /// Resource feasibility is entirely delegated to `ListResourceModel`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventSchedulingError`] in these cases: the input contains no operations and empty schedules are disabled; the dependency provider returned inconsistent information; an explicit invocation limit was reached; A dependency references an operation outside the scheduling universe; an operation has invalid timing bounds; or when `validate_operations`, `build_predecessor_counts`, `release_completed_events` or `find_best_candidate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<D, R>(
         &self,
         dependencies: &D,
@@ -1181,8 +1190,7 @@ where
                     return Err(EventSchedulingError::InvalidEvent {
                         operation: events
                             .peek()
-                            .map(|event| event.operation)
-                            .unwrap_or_else(|| OperationId::from(0)),
+                            .map_or_else(|| OperationId::from(0), |event| event.operation),
                     });
                 }
 
@@ -1194,7 +1202,7 @@ where
                         .iter()
                         .map(|operation| operation.id)
                         .find(|operation| !scheduled.contains(operation))
-                        .ok_or(EventSchedulingError::InvalidDependencyModel {
+                        .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
                             operation: OperationId::from(0),
                         })?;
 
@@ -1229,7 +1237,7 @@ where
                 .iter()
                 .map(|operation| operation.id)
                 .find(|operation| !completed.contains(operation))
-                .ok_or(EventSchedulingError::InvalidDependencyModel {
+                .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
                     operation: OperationId::from(0),
                 })?;
 
@@ -1243,7 +1251,7 @@ where
                 .iter()
                 .map(|operation| operation.id)
                 .find(|operation| !scheduled.contains(operation))
-                .ok_or(EventSchedulingError::InvalidDependencyModel {
+                .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
                     operation: OperationId::from(0),
                 })?;
 
@@ -1259,6 +1267,10 @@ where
     // Validation
     // ========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operations(
         &self,
         operations: &[ListOperation],
@@ -1282,6 +1294,10 @@ where
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_predecessor_counts<D>(
         &self,
         dependencies: &D,
@@ -1377,9 +1393,8 @@ where
                 .earliest_start(operation.id, earliest, operation.duration)
                 .map_err(EventSchedulingError::from)?;
 
-            let resource_start = match resource_start {
-                Some(value) => value,
-                None => continue,
+            let Some(resource_start) = resource_start else {
+                continue;
             };
 
             let start = max_time(earliest, resource_start);
@@ -1415,6 +1430,10 @@ where
     // Dependency readiness
     // ========================================================================
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn dependency_ready_time(
         &self,
         operation: OperationId,
@@ -1443,6 +1462,10 @@ where
         Ok(ready)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn dependency_ready_time_from_model<D>(
         &self,
         dependencies: &D,
@@ -1472,6 +1495,14 @@ where
     // Event release
     // ========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn release_completed_events<D>(
         &self,
         current_time: TimePoint,
@@ -1491,9 +1522,11 @@ where
                 break;
             }
 
-            let event = events.pop().ok_or(EventSchedulingError::InvalidEvent {
-                operation: OperationId::from(0),
-            })?;
+            let event = events
+                .pop()
+                .ok_or_else(|| EventSchedulingError::InvalidEvent {
+                    operation: OperationId::from(0),
+                })?;
 
             if !completed.insert(event.operation) {
                 return Err(EventSchedulingError::InvalidEvent {
@@ -1555,6 +1588,8 @@ fn max_time(left: TimePoint, right: TimePoint) -> TimePoint {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::list::ListSchedulingResult;
+    use crate::quantum::scheduling::types::Duration;
 
     use std::collections::BTreeMap;
 
@@ -1655,7 +1690,7 @@ mod tests {
     fn empty_problem_is_valid_by_default() {
         let dependencies = TestDependencies::new(Vec::new());
 
-        let mut resources = TestResources::default();
+        let mut resources = TestResources;
 
         let scheduler = EventScheduler::new();
 
@@ -1672,7 +1707,7 @@ mod tests {
     fn independent_operations_can_start_together() {
         let dependencies = TestDependencies::new(vec![operation(1, 10), operation(2, 20)]);
 
-        let mut resources = TestResources::default();
+        let mut resources = TestResources;
 
         let scheduler = EventScheduler::new();
 
@@ -1705,7 +1740,7 @@ mod tests {
 
         dependencies.edge(OperationId::from(1), OperationId::from(2));
 
-        let mut resources = TestResources::default();
+        let mut resources = TestResources;
 
         let scheduler = EventScheduler::new();
 
@@ -1738,7 +1773,7 @@ mod tests {
 
         dependencies.edge(OperationId::from(1), OperationId::from(1));
 
-        let mut resources = TestResources::default();
+        let mut resources = TestResources;
 
         let scheduler = EventScheduler::new();
 

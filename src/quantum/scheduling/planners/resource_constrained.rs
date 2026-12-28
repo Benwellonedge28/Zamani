@@ -534,7 +534,7 @@ pub struct ResourceConstrainedOperation {
 impl ResourceConstrainedOperation {
     /// Creates an operation.
     #[must_use]
-    pub fn new(id: OperationId, duration: Duration) -> Self {
+    pub const fn new(id: OperationId, duration: Duration) -> Self {
         Self {
             id,
             duration,
@@ -561,14 +561,14 @@ impl ResourceConstrainedOperation {
 
     /// Sets temporal bounds.
     #[must_use]
-    pub fn with_timing(mut self, timing: TimingBounds) -> Self {
+    pub const fn with_timing(mut self, timing: TimingBounds) -> Self {
         self.timing = timing;
         self
     }
 
     /// Sets scheduler priority.
     #[must_use]
-    pub fn with_priority(mut self, priority: i64) -> Self {
+    pub const fn with_priority(mut self, priority: i64) -> Self {
         self.priority = priority;
         self
     }
@@ -778,12 +778,13 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn cmp_key(self) -> CandidateKey {
+    const fn cmp_key(self) -> CandidateKey {
         CandidateKey {
             slack: self.slack,
             priority: self.priority,
             downstream: self.downstream,
             operation: self.operation,
+            earliest_start: self.earliest_start,
         }
     }
 }
@@ -794,6 +795,7 @@ struct CandidateKey {
     priority: i64,
     downstream: Duration,
     operation: OperationId,
+    earliest_start: TimePoint,
 }
 
 impl Ord for CandidateKey {
@@ -828,8 +830,13 @@ impl Ord for CandidateKey {
         }
 
         // BinaryHeap is a max heap, therefore reverse the operation ordering
-        // so the smallest canonical operation ID wins.
-        other.operation.cmp(&self.operation)
+        // so the smallest canonical operation ID wins. The earliest start
+        // only separates two entries for the same operation, preferring the
+        // earlier one, so the order stays consistent with equality.
+        other
+            .operation
+            .cmp(&self.operation)
+            .then_with(|| other.earliest_start.cmp(&self.earliest_start))
     }
 }
 
@@ -877,6 +884,19 @@ impl ResourceConstrainedPlanner {
     /// 9. repeat until complete.
     ///
     /// No time-slot matrix is created.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] in these cases: the model returned inconsistent data; A dependency graph contains a cycle; an operation is unknown to the scheduling problem; A deadline cannot be satisfied; or when `validate_operations`, `validate_dependencies`, `calculate_downstream_lengths` or `initial_earliest_start` fails.
+    ///
+    /// # Panics
+    ///
+    /// Never in practice: a candidate is taken from the ready set only after
+    /// checking that the set is not empty.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<R>(
         &self,
         problem: &ResourceConstrainedProblem<'_, R>,
@@ -941,7 +961,7 @@ impl ResourceConstrainedPlanner {
                     .iter()
                     .find(|operation| !scheduled.contains_key(&operation.id))
                     .map(|operation| operation.id)
-                    .ok_or(ResourceConstrainedSchedulingError::InvalidModel {
+                    .ok_or_else(|| ResourceConstrainedSchedulingError::InvalidModel {
                         operation: OperationId::from(0),
                     })?;
 
@@ -1064,10 +1084,14 @@ impl ResourceConstrainedPlanner {
         })
     }
 
-    fn validate_operations<'a>(
-        &self,
-        operations: &'a [ResourceConstrainedOperation],
-    ) -> ResourceConstrainedResult<BTreeMap<OperationId, &'a ResourceConstrainedOperation>> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_operations(
+        self,
+        operations: &[ResourceConstrainedOperation],
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, &ResourceConstrainedOperation>> {
         let mut map = BTreeMap::new();
 
         for operation in operations {
@@ -1087,8 +1111,12 @@ impl ResourceConstrainedPlanner {
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dependencies(
-        &self,
+        self,
         operations: &[ResourceConstrainedOperation],
         operation_map: &BTreeMap<OperationId, &ResourceConstrainedOperation>,
     ) -> ResourceConstrainedResult<()> {
@@ -1114,8 +1142,12 @@ impl ResourceConstrainedPlanner {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_successors(
-        &self,
+        self,
         operations: &[ResourceConstrainedOperation],
     ) -> BTreeMap<OperationId, Vec<OperationId>> {
         let mut successors = BTreeMap::<OperationId, Vec<OperationId>>::new();
@@ -1139,8 +1171,12 @@ impl ResourceConstrainedPlanner {
         successors
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_downstream_lengths(
-        &self,
+        self,
         operations: &[ResourceConstrainedOperation],
         successors: &BTreeMap<OperationId, Vec<OperationId>>,
     ) -> ResourceConstrainedResult<BTreeMap<OperationId, Duration>> {
@@ -1190,8 +1226,7 @@ impl ResourceConstrainedPlanner {
             let operation = operations
                 .iter()
                 .find(|operation| !topological.contains(&operation.id))
-                .map(|operation| operation.id)
-                .unwrap_or_else(|| operations[0].id);
+                .map_or_else(|| operations[0].id, |operation| operation.id);
 
             return Err(ResourceConstrainedSchedulingError::CycleDetected { operation });
         }
@@ -1243,8 +1278,12 @@ impl ResourceConstrainedPlanner {
         Ok(downstream)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn initial_earliest_start(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         release_time: TimePoint,
     ) -> ResourceConstrainedResult<TimePoint> {
@@ -1267,8 +1306,12 @@ impl ResourceConstrainedPlanner {
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn predecessor_finish_time(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         scheduled: &BTreeMap<OperationId, ScheduledOperation>,
         release_time: TimePoint,
@@ -1305,8 +1348,12 @@ impl ResourceConstrainedPlanner {
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_slack(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         earliest: TimePoint,
         global_deadline: Option<TimePoint>,
@@ -1329,7 +1376,7 @@ impl ResourceConstrainedPlanner {
     }
 
     fn find_feasible_start<R>(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         earliest: TimePoint,
         resources: &R,
@@ -1401,8 +1448,12 @@ impl ResourceConstrainedPlanner {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_resource_requirements<R>(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         resources: &R,
     ) -> ResourceConstrainedResult<()>
@@ -1446,7 +1497,7 @@ impl ResourceConstrainedPlanner {
     }
 
     fn build_reservations<R>(
-        &self,
+        self,
         operation: &ResourceConstrainedOperation,
         start: TimePoint,
         finish: TimePoint,
@@ -1489,8 +1540,12 @@ impl ResourceConstrainedPlanner {
         Ok(result)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn next_resource_boundary(
-        &self,
+        self,
         resource: ResourceId,
         candidate: TimePoint,
         reservations: &[Reservation],
@@ -1520,7 +1575,7 @@ impl ResourceConstrainedPlanner {
             }
         }
 
-        next.ok_or(ResourceConstrainedSchedulingError::Unschedulable {
+        next.ok_or_else(|| ResourceConstrainedSchedulingError::Unschedulable {
             operation: OperationId::from(0),
         })
     }
@@ -1570,6 +1625,10 @@ impl ResourceConstrainedPlanner {
     /// Schedules a repository-provided adapter input.
     ///
     /// This is the intended integration boundary for `SchedulingContext`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] when the input violates this function's preconditions.
     pub fn plan<I>(&self, input: &I) -> ResourceConstrainedResult<ResourceConstrainedSchedule>
     where
         I: ResourceConstrainedInput,
@@ -1611,6 +1670,10 @@ mod tests {
             self.capacities.get(&resource).copied()
         }
 
+        #[allow(
+            clippy::option_if_let_else,
+            reason = "the branches read more clearly as an if let"
+        )]
         fn available(
             &self,
             resource: ResourceId,
@@ -1619,9 +1682,8 @@ mod tests {
             amount: u64,
             reservations: &[Reservation],
         ) -> bool {
-            let capacity = match self.capacity(resource) {
-                Some(value) => value,
-                None => return false,
+            let Some(capacity) = self.capacity(resource) else {
+                return false;
             };
 
             let mut used = 0u64;

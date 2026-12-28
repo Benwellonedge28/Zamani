@@ -816,12 +816,10 @@ pub mod trace;
 /// This module converts scheduler state/diagnostic information into explanations
 /// suitable for compiler tooling, debugging, inspection, and user-facing
 /// diagnostics.
-#[cfg(feature = "full")]
 pub mod explain;
 
 /// Scheduler performance and planning-cost profiling.
 ///
 /// This module observes scheduler work and exposes profiling information
 /// without becoming part of scheduler correctness.
-#[cfg(feature = "full")]
 pub mod profile;

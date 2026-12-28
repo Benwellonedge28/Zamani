@@ -407,9 +407,7 @@ use std::fmt;
 
 use crate::quantum::ir::core::identity::OperationId;
 
-use super::policy::{
-    Determinism, PolicyError, PolicyScore, SchedulingObjective, SchedulingPolicy, TieBreakRule,
-};
+use super::policy::{Determinism, PolicyError, PolicyScore, SchedulingPolicy, TieBreakRule};
 
 // =============================================================================
 // Priority errors
@@ -461,10 +459,10 @@ impl std::error::Error for PriorityError {}
 
 impl From<PolicyError> for PriorityError {
     fn from(error: PolicyError) -> Self {
-        match error {
-            PolicyError::ScoreOverflow => Self::ScoreOverflow,
-            _ => Self::ScoreOverflow,
-        }
+        // Every policy failure surfaces to priority scoring as an overflow
+        // of the score it was computing.
+        let _ = error;
+        Self::ScoreOverflow
     }
 }
 
@@ -597,7 +595,7 @@ pub struct PriorityDecision {
 }
 
 impl PriorityDecision {
-    fn new(operation: OperationId, score: i128, eligible: bool) -> Self {
+    const fn new(operation: OperationId, score: i128, eligible: bool) -> Self {
         Self {
             operation,
             score,
@@ -723,6 +721,10 @@ impl PriorityPolicy {
     /// `SchedulingPolicy` weights.
     ///
     /// This method does not perform eligibility checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PriorityError`] when the input violates this function's preconditions.
     pub fn weighted_score(
         &self,
         policy: &SchedulingPolicy,
@@ -739,6 +741,10 @@ impl PriorityPolicy {
     /// An ineligible candidate is rejected rather than silently assigned a
     /// lower score. This is important because priority must never become a
     /// mechanism for bypassing scheduling constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PriorityError`] in these cases: A candidate was marked as not eligible for priority ordering; or when `weighted_score` fails.
     pub fn evaluate(
         &self,
         policy: &SchedulingPolicy,
@@ -768,6 +774,7 @@ impl PriorityPolicy {
     /// total-order fallback.
     ///
     /// This method intentionally does not inspect resources or timing.
+    #[must_use]
     pub fn compare(&self, left: &PriorityDecision, right: &PriorityDecision) -> Ordering {
         match (left.eligible(), right.eligible()) {
             (true, false) => Ordering::Less,
@@ -838,6 +845,10 @@ impl PriorityPolicy {
     ///
     /// The caller is responsible for ensuring that all candidates belong to
     /// the same scheduling epoch/context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PriorityError`] when `evaluate` fails.
     pub fn evaluate_and_select<I>(
         &self,
         policy: &SchedulingPolicy,
@@ -878,12 +889,16 @@ impl PriorityPolicy {
     /// information.
     ///
     /// Priority scoring requires the common policy's priority requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PriorityError`] when validation finds a violated invariant.
     pub fn validate_policy(&self, policy: &SchedulingPolicy) -> Result<(), PriorityError> {
         policy.validate().map_err(PriorityError::from)
     }
 
     /// Returns the tie-break ordering for operation identities.
-    fn compare_tie_break(&self, left: OperationId, right: OperationId) -> Ordering {
+    fn compare_tie_break(self, left: OperationId, right: OperationId) -> Ordering {
         match self.tie_break {
             TieBreakRule::OperationId
             | TieBreakRule::Priority
@@ -910,6 +925,10 @@ impl Default for PriorityPolicy {
 ///
 /// These describe the policy, not a target.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PriorityCapabilities {
     /// Explicit operation priority can participate in scoring.
     pub explicit_priority: bool,
@@ -1191,7 +1210,7 @@ mod tests {
             .evaluate(&configuration, &candidate)
             .expect("valid candidate");
 
-        assert_eq!(decision.score(), 1 * 2 + 2 * 3 + 3 * 4 + 4 * 5);
+        assert_eq!(decision.score(), 2 + 2 * 3 + 3 * 4 + 4 * 5);
     }
 
     #[test]

@@ -953,7 +953,6 @@ pub mod feedback;
 ///
 /// This module owns runtime events, dynamic readiness, and execution-time
 /// scheduling state without executing the runtime or contacting hardware.
-#[cfg(feature = "full")]
 pub mod runtime;
 
 // ============================================================================

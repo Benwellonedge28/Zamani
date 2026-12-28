@@ -469,7 +469,7 @@ pub struct ResourceVerificationIssue {
 impl ResourceVerificationIssue {
     /// Creates a new issue.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         severity: ResourceVerificationSeverity,
         kind: ResourceVerificationIssueKind,
         message: String,
@@ -594,7 +594,7 @@ pub struct ResourceVerificationReport {
 impl ResourceVerificationReport {
     /// Creates an empty successful report.
     #[must_use]
-    pub fn success(statistics: ResourceVerificationStatistics) -> Self {
+    pub const fn success(statistics: ResourceVerificationStatistics) -> Self {
         Self {
             valid: true,
             issues: Vec::new(),
@@ -765,6 +765,10 @@ impl ResourceVerifier {
     /// where `M` is the number of resources and `R` is the number of
     /// reservations.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn verify(
         &self,
         resources: &[Resource],
@@ -850,35 +854,32 @@ impl ResourceVerifier {
             let resource_id = reservation.resource_id();
             referenced_resources.insert(resource_id);
 
-            let resource = match resource_map.get(&resource_id) {
-                Some(resource) => *resource,
-                None => {
-                    let mut issue = ResourceVerificationIssue::new(
-                        ResourceVerificationSeverity::Error,
-                        ResourceVerificationIssueKind::UnknownResource,
-                        format!(
-                            "reservation `{}` references undeclared resource `{}`",
-                            reservation.id(),
-                            resource_id
-                        ),
-                    );
+            let Some(&resource) = resource_map.get(&resource_id) else {
+                let mut issue = ResourceVerificationIssue::new(
+                    ResourceVerificationSeverity::Error,
+                    ResourceVerificationIssueKind::UnknownResource,
+                    format!(
+                        "reservation `{}` references undeclared resource `{}`",
+                        reservation.id(),
+                        resource_id
+                    ),
+                );
 
-                    issue.reservation_index = Some(reservation_index);
-                    issue.reservation_id = Some(reservation.id());
-                    issue.operation_id = Some(reservation.operation_id());
-                    issue.resource_id = Some(resource_id);
-                    issue.start = Some(reservation.start());
-                    issue.end = Some(reservation.end());
-                    issue.requested_quantity = Some(reservation.quantity());
+                issue.reservation_index = Some(reservation_index);
+                issue.reservation_id = Some(reservation.id());
+                issue.operation_id = Some(reservation.operation_id());
+                issue.resource_id = Some(resource_id);
+                issue.start = Some(reservation.start());
+                issue.end = Some(reservation.end());
+                issue.requested_quantity = Some(reservation.quantity());
 
-                    issues.push(issue);
+                issues.push(issue);
 
-                    if !self.config.collect_all_issues {
-                        break;
-                    }
-
-                    continue;
+                if !self.config.collect_all_issues {
+                    break;
                 }
+
+                continue;
             };
 
             if !resource.can_satisfy(self.requirement_for(reservation)) {
@@ -993,27 +994,28 @@ impl ResourceVerifier {
     // Resource inventory
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_resource_map<'a>(
-        &self,
+        self,
         resources: &'a [Resource],
         statistics: &mut ResourceVerificationStatistics,
     ) -> HashMap<ResourceId, &'a Resource> {
         let mut map = HashMap::with_capacity(resources.len());
 
         for resource in resources {
-            match map.insert(resource.id(), resource) {
-                Some(previous) => {
-                    // Duplicate resource identities are not represented as an
-                    // issue here because the resource inventory itself is not
-                    // a reservation. The last insertion would otherwise make
-                    // verification order-dependent.
-                    //
-                    // Keep the first declaration authoritative. The aggregate
-                    // resource verifier can separately report duplicate
-                    // inventory identities if desired.
-                    let _ = map.insert(previous.id(), previous);
-                }
-                None => {}
+            if let Some(previous) = map.insert(resource.id(), resource) {
+                // Duplicate resource identities are not represented as an
+                // issue here because the resource inventory itself is not
+                // a reservation. The last insertion would otherwise make
+                // verification order-dependent.
+                //
+                // Keep the first declaration authoritative. The aggregate
+                // resource verifier can separately report duplicate
+                // inventory identities if desired.
+                let _ = map.insert(previous.id(), previous);
             }
 
             if resource.capacity().is_finite() {
@@ -1032,8 +1034,12 @@ impl ResourceVerifier {
     // Reservation statistics
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn record_duration_statistics(
-        &self,
+        self,
         reservation: &Reservation,
         statistics: &mut ResourceVerificationStatistics,
     ) {
@@ -1052,8 +1058,12 @@ impl ResourceVerifier {
 
     /// Converts reservation semantics to the existing resource requirement
     /// vocabulary without creating a second resource model.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn requirement_for(
-        &self,
+        self,
         reservation: &Reservation,
     ) -> super::super::resources::resource::ResourceRequirement {
         use super::super::resources::resource::ResourceRequirement;
@@ -1064,11 +1074,9 @@ impl ResourceVerifier {
                 reservation.quantity().into(),
             ),
 
-            ReservationMode::Shared => {
-                ResourceRequirement::shared(reservation.resource(), reservation.quantity().into())
-            }
-
-            ReservationMode::Capacity { .. } | ReservationMode::Reusable { .. } => {
+            ReservationMode::Shared
+            | ReservationMode::Capacity { .. }
+            | ReservationMode::Reusable { .. } => {
                 ResourceRequirement::shared(reservation.resource(), reservation.quantity().into())
             }
 
@@ -1083,53 +1091,37 @@ impl ResourceVerifier {
     // Sharing compatibility
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_sharing_compatibility(
-        &self,
+        self,
         reservation: &Reservation,
         resource: &Resource,
     ) -> Option<ResourceVerificationIssue> {
-        let compatible = match (resource.sharing(), reservation.mode()) {
-            // Exclusive resource + exclusive reservation is valid.
-            (ResourceSharing::Exclusive, ReservationMode::Exclusive) => true,
-
-            // An exclusive resource cannot safely accept a reservation that
-            // explicitly declares sharing semantics.
-            (ResourceSharing::Exclusive, ReservationMode::Shared) => false,
-
-            // Capacity/reusable reservations can be checked by capacity.
-            (ResourceSharing::Exclusive, ReservationMode::Capacity { .. }) => true,
-
-            (ResourceSharing::Exclusive, ReservationMode::Reusable { .. }) => true,
-
-            (ResourceSharing::Exclusive, ReservationMode::Consumable { .. }) => true,
-
-            // Shared resources support explicit shared and capacity use.
-            (ResourceSharing::Shared, ReservationMode::Exclusive) => true,
-            (ResourceSharing::Shared, ReservationMode::Shared) => true,
-            (ResourceSharing::Shared, ReservationMode::Capacity { .. }) => true,
-            (ResourceSharing::Shared, ReservationMode::Reusable { .. }) => true,
-            (ResourceSharing::Shared, ReservationMode::Consumable { .. }) => true,
-
-            // A reusable resource is explicitly designed to be occupied and
-            // reused after release.
-            (ResourceSharing::Reusable, ReservationMode::Exclusive) => true,
-            (ResourceSharing::Reusable, ReservationMode::Reusable { .. }) => true,
-            (ResourceSharing::Reusable, ReservationMode::Shared) => false,
-            (ResourceSharing::Reusable, ReservationMode::Capacity { .. }) => false,
-            (ResourceSharing::Reusable, ReservationMode::Consumable { .. }) => false,
-
-            // Consumable resources should not be interpreted as reusable
-            // shared pools by this verifier.
-            (ResourceSharing::Consumable, ReservationMode::Consumable { .. }) => true,
-            (ResourceSharing::Consumable, ReservationMode::Exclusive) => true,
-            (ResourceSharing::Consumable, ReservationMode::Shared) => false,
-            (ResourceSharing::Consumable, ReservationMode::Capacity { .. }) => false,
-            (ResourceSharing::Consumable, ReservationMode::Reusable { .. }) => false,
-
-            // Hierarchical semantics require higher-level resource
-            // interpretation. Do not reject by default.
-            (ResourceSharing::Hierarchical, _) => true,
-        };
+        // Exclusive resources accept every mode except explicit sharing.
+        // Shared and hierarchical resources accept every mode (hierarchical
+        // semantics need a higher-level interpretation, so they are not
+        // rejected here). Reusable resources accept exclusive and reusable
+        // use. Consumable resources accept consumable and exclusive use and
+        // are never treated as reusable shared pools.
+        let compatible = !matches!(
+            (resource.sharing(), reservation.mode()),
+            (ResourceSharing::Exclusive, ReservationMode::Shared)
+                | (
+                    ResourceSharing::Reusable,
+                    ReservationMode::Shared
+                        | ReservationMode::Capacity { .. }
+                        | ReservationMode::Consumable { .. }
+                )
+                | (
+                    ResourceSharing::Consumable,
+                    ReservationMode::Shared
+                        | ReservationMode::Capacity { .. }
+                        | ReservationMode::Reusable { .. }
+                )
+        );
 
         if compatible {
             return None;
@@ -1164,7 +1156,7 @@ impl ResourceVerifier {
     // =========================================================================
 
     fn verify_resource_groups(
-        &self,
+        self,
         resources: &[Resource],
         reservations: &[Reservation],
         reservations_by_resource: &HashMap<ResourceId, Vec<usize>>,
@@ -1173,9 +1165,8 @@ impl ResourceVerifier {
         // Iterate over the authoritative resource inventory rather than the
         // HashMap so diagnostics are deterministic.
         for resource in resources {
-            let reservation_indices = match reservations_by_resource.get(&resource.id()) {
-                Some(indices) => indices,
-                None => continue,
+            let Some(reservation_indices) = reservations_by_resource.get(&resource.id()) else {
+                continue;
             };
 
             self.verify_one_resource(resource, reservations, reservation_indices, issues);
@@ -1187,7 +1178,7 @@ impl ResourceVerifier {
     }
 
     fn verify_one_resource(
-        &self,
+        self,
         resource: &Resource,
         reservations: &[Reservation],
         reservation_indices: &[usize],
@@ -1235,7 +1226,7 @@ impl ResourceVerifier {
     // =========================================================================
 
     fn verify_exclusive_like_resource(
-        &self,
+        self,
         resource: &Resource,
         reservations: &[Reservation],
         events: &[SweepEvent],
@@ -1302,7 +1293,7 @@ impl ResourceVerifier {
     // =========================================================================
 
     fn verify_capacity_resource(
-        &self,
+        self,
         resource: &Resource,
         reservations: &[Reservation],
         events: &[SweepEvent],
@@ -1351,40 +1342,39 @@ impl ResourceVerifier {
                     let reservation = &reservations[reservation_index];
                     let quantity = reservation.quantity();
 
-                    let next_usage = match usage.checked_add(quantity) {
-                        Some(value) => value,
-                        None => {
-                            let mut issue = ResourceVerificationIssue::new(
-                                ResourceVerificationSeverity::Error,
-                                ResourceVerificationIssueKind::CapacityArithmeticOverflow,
-                                format!(
-                                    "capacity usage for resource `{}` \
-                                     overflowed while processing reservation `{}`",
-                                    resource.id(),
-                                    reservation.id()
-                                ),
-                            );
+                    let next_usage = if let Some(value) = usage.checked_add(quantity) {
+                        value
+                    } else {
+                        let mut issue = ResourceVerificationIssue::new(
+                            ResourceVerificationSeverity::Error,
+                            ResourceVerificationIssueKind::CapacityArithmeticOverflow,
+                            format!(
+                                "capacity usage for resource `{}` \
+                                 overflowed while processing reservation `{}`",
+                                resource.id(),
+                                reservation.id()
+                            ),
+                        );
 
-                            issue.reservation_index = Some(reservation_index);
-                            issue.reservation_id = Some(reservation.id());
-                            issue.operation_id = Some(reservation.operation_id());
-                            issue.resource_id = Some(resource.id());
-                            issue.start = Some(reservation.start());
-                            issue.end = Some(reservation.end());
-                            issue.requested_quantity = Some(quantity);
-                            issue.resource_capacity = Some(resource.capacity());
+                        issue.reservation_index = Some(reservation_index);
+                        issue.reservation_id = Some(reservation.id());
+                        issue.operation_id = Some(reservation.operation_id());
+                        issue.resource_id = Some(resource.id());
+                        issue.start = Some(reservation.start());
+                        issue.end = Some(reservation.end());
+                        issue.requested_quantity = Some(quantity);
+                        issue.resource_capacity = Some(resource.capacity());
 
-                            issues.push(issue);
+                        issues.push(issue);
 
-                            if !self.config.collect_all_issues {
-                                return;
-                            }
-
-                            // Saturate only for continued diagnostic
-                            // collection. This state must never be treated as
-                            // valid.
-                            u128::MAX
+                        if !self.config.collect_all_issues {
+                            return;
                         }
+
+                        // Saturate only for continued diagnostic
+                        // collection. This state must never be treated as
+                        // valid.
+                        u128::MAX
                     };
 
                     usage = next_usage;

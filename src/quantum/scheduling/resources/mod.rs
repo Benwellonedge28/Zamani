@@ -1439,7 +1439,6 @@
 pub mod availability;
 pub mod calendar;
 pub mod pool;
-#[cfg(feature = "full")]
 pub mod reservation;
 pub mod resource;
 

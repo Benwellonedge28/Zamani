@@ -266,7 +266,8 @@ use std::time::{Duration as HostDuration, Instant};
 
 use crate::quantum::ir::qubit::QubitId;
 
-use crate::quantum::scheduling::types::{Duration, OperationId, ResourceId, TimePoint};
+use crate::quantum::ir::core::identity::{OperationId, ResourceId};
+use crate::quantum::scheduling::types::{Duration, TimePoint};
 
 // =============================================================================
 // Result type
@@ -581,127 +582,227 @@ impl ProfileCounters {
     }
 
     /// Records an operation observed by the scheduler.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_seen(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_seen, "operations_seen")
     }
 
     /// Records a successfully scheduled operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_scheduled(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_scheduled, "operations_scheduled")
     }
 
     /// Records an operation that had to be delayed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_delayed(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_delayed, "operations_delayed")
     }
 
     /// Records an operation that completed planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_completed(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_completed, "operations_completed")
     }
 
     /// Records an operation rejected by scheduling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_rejected(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_rejected, "operations_rejected")
     }
 
     /// Records an operation scheduled more than once due to rescheduling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_rescheduled(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.operations_rescheduled, "operations_rescheduled")
     }
 
     /// Adds dependency edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the item cannot be added, for example because it is already present.
     pub fn add_dependency_edges(&mut self, count: u128) -> ProfileResult<()> {
         Self::add(&mut self.dependency_edges, count, "dependency_edges")
     }
 
     /// Records a dependency-induced wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_dependency_wait(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.dependency_waits, "dependency_waits")
     }
 
     /// Records a dependency violation detected during analysis/verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_dependency_violation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.dependency_violations, "dependency_violations")
     }
 
     /// Records a resource observed by the scheduler.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_seen(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.resources_seen, "resources_seen")
     }
 
     /// Records a resource reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_reservation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.resource_reservations, "resource_reservations")
     }
 
     /// Records a resource release.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_release(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.resource_releases, "resource_releases")
     }
 
     /// Records a wait caused by resource availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_wait(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.resource_waits, "resource_waits")
     }
 
     /// Records a resource conflict.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_conflict(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.resource_conflicts, "resource_conflicts")
     }
 
     /// Records a resource capacity conflict.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_capacity_conflict(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.capacity_conflicts, "capacity_conflicts")
     }
 
     /// Records a constraint evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_constraint_evaluated(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.constraints_evaluated, "constraints_evaluated")
     }
 
     /// Records a satisfied constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_constraint_satisfied(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.constraints_satisfied, "constraints_satisfied")
     }
 
     /// Records a rejected constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_constraint_rejected(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.constraints_rejected, "constraints_rejected")
     }
 
     /// Records a conflicting constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_constraint_conflict(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.constraint_conflicts, "constraint_conflicts")
     }
 
     /// Records a scheduling decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_scheduling_decision(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.scheduling_decisions, "scheduling_decisions")
     }
 
     /// Records a scheduler iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_scheduling_iteration(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.scheduling_iterations, "scheduling_iterations")
     }
 
     /// Records a scheduler backtrack.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_backtrack(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.backtracks, "backtracks")
     }
 
     /// Records insertion into the ready queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_ready_queue_insertion(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.ready_queue_insertions, "ready_queue_insertions")
     }
 
     /// Records removal from the ready queue.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_ready_queue_removal(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.ready_queue_removals, "ready_queue_removals")
     }
 
     /// Records an observed ready-queue size.
-    pub fn observe_ready_queue_size(&mut self, size: u128) -> ProfileResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the input violates this function's preconditions.
+    pub const fn observe_ready_queue_size(&mut self, size: u128) -> ProfileResult<()> {
         if size > self.peak_ready_queue {
             self.peak_ready_queue = size;
         }
@@ -710,61 +811,109 @@ impl ProfileCounters {
     }
 
     /// Records a timing alignment adjustment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_alignment_adjustment(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.alignment_adjustments, "alignment_adjustments")
     }
 
     /// Records an inserted delay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_inserted_delay(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.inserted_delays, "inserted_delays")
     }
 
     /// Records inserted padding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_inserted_padding(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.inserted_padding, "inserted_padding")
     }
 
     /// Records a schedule transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_transformation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.transformations, "transformations")
     }
 
     /// Records a verification check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the check fails.
     pub fn record_verification_check(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.verification_checks, "verification_checks")
     }
 
     /// Records a verification failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_verification_failure(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.verification_failures, "verification_failures")
     }
 
     /// Records an optimization iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_optimization_iteration(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.optimization_iterations, "optimization_iterations")
     }
 
     /// Records an objective evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_objective_evaluation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.objective_evaluations, "objective_evaluations")
     }
 
     /// Records a runtime/dynamic scheduling event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_dynamic_event(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.dynamic_events, "dynamic_events")
     }
 
     /// Records a conditional operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_conditional_operation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.conditional_operations, "conditional_operations")
     }
 
     /// Records a classical-feedback wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_feedback_wait(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.feedback_waits, "feedback_waits")
     }
 
     /// Records a communication operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_communication_operation(&mut self) -> ProfileResult<()> {
         Self::increment(
             &mut self.communication_operations,
@@ -773,31 +922,55 @@ impl ProfileCounters {
     }
 
     /// Records communication-induced waiting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_communication_wait(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.communication_waits, "communication_waits")
     }
 
     /// Records a communication resource conflict.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_communication_conflict(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.communication_conflicts, "communication_conflicts")
     }
 
     /// Records a QEC round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_qec_round(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.qec_rounds, "qec_rounds")
     }
 
     /// Records a syndrome-related operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_syndrome_operation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.syndrome_operations, "syndrome_operations")
     }
 
     /// Records a planning failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_planning_failure(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.planning_failures, "planning_failures")
     }
 
     /// Records cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_cancellation(&mut self) -> ProfileResult<()> {
         Self::increment(&mut self.cancellations, "cancellations")
     }
@@ -1029,7 +1202,7 @@ impl PhaseMeasurements {
 
     /// Returns all phase measurements in deterministic order.
     #[must_use]
-    pub fn entries(&self) -> [(ProfilePhase, PhaseMeasurement); 17] {
+    pub const fn entries(&self) -> [(ProfilePhase, PhaseMeasurement); 17] {
         [
             (ProfilePhase::Preparation, self.preparation),
             (ProfilePhase::DependencyAnalysis, self.dependency_analysis),
@@ -1060,9 +1233,10 @@ impl PhaseMeasurements {
 // =============================================================================
 
 /// Controls whether profiling retains canonical qubit identities.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QubitTracking {
     /// Do not retain qubit identities.
+    #[default]
     Disabled,
 
     /// Retain distinct logical/physical identity values supplied by callers.
@@ -1070,12 +1244,6 @@ pub enum QubitTracking {
     /// This is useful when profiling a specific workload, but consumes memory
     /// proportional to the number of unique qubits observed.
     Unique,
-}
-
-impl Default for QubitTracking {
-    fn default() -> Self {
-        Self::Disabled
-    }
 }
 
 // =============================================================================
@@ -1173,7 +1341,7 @@ pub struct Profile {
 impl Profile {
     /// Creates a profile using the supplied configuration.
     #[must_use]
-    pub fn new(config: ProfileConfig) -> Self {
+    pub const fn new(config: ProfileConfig) -> Self {
         let unique_qubits = match config.qubit_tracking() {
             QubitTracking::Disabled => None,
             QubitTracking::Unique => Some(BTreeSet::new()),
@@ -1205,6 +1373,10 @@ impl Profile {
     }
 
     /// Stops the overall host-side profile timer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] in these cases: A profiling counter would overflow its representable range.
     pub fn stop(&mut self) -> ProfileResult<()> {
         if !self.config.measures_host_time() {
             return Ok(());
@@ -1250,6 +1422,10 @@ impl Profile {
     }
 
     /// Explicitly records a completed phase measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_phase(
         &mut self,
         phase: ProfilePhase,
@@ -1259,8 +1435,12 @@ impl Profile {
     }
 
     /// Records an operation observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] in these cases: A supplied operation identifier was invalid for the requested operation.
     pub fn record_operation(&mut self, operation: OperationId) -> ProfileResult<()> {
-        if operation.is_zero() {
+        if operation.value() == 0 {
             return Err(ProfileError::InvalidOperation {
                 operation,
                 message: "zero operation identity is not valid for an observed operation",
@@ -1280,8 +1460,12 @@ impl Profile {
     }
 
     /// Records a resource observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] in these cases: A supplied resource identifier was invalid for the requested operation.
     pub fn record_resource(&mut self, resource: ResourceId) -> ProfileResult<()> {
-        if resource.is_zero() {
+        if resource.value() == 0 {
             return Err(ProfileError::InvalidResource {
                 resource,
                 message: "zero resource identity is not valid for an observed resource",
@@ -1292,87 +1476,159 @@ impl Profile {
     }
 
     /// Records a scheduled operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_scheduled(&mut self) -> ProfileResult<()> {
         self.counters.record_operation_scheduled()
     }
 
     /// Records a delayed operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_delayed(&mut self) -> ProfileResult<()> {
         self.counters.record_operation_delayed()
     }
 
     /// Records an operation completion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_operation_completed(&mut self) -> ProfileResult<()> {
         self.counters.record_operation_completed()
     }
 
     /// Records a scheduling decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_scheduling_decision(&mut self) -> ProfileResult<()> {
         self.counters.record_scheduling_decision()
     }
 
     /// Records a scheduling iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_scheduling_iteration(&mut self) -> ProfileResult<()> {
         self.counters.record_scheduling_iteration()
     }
 
     /// Records a resource conflict.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_conflict(&mut self) -> ProfileResult<()> {
         self.counters.record_resource_conflict()
     }
 
     /// Records a dependency wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_dependency_wait(&mut self) -> ProfileResult<()> {
         self.counters.record_dependency_wait()
     }
 
     /// Records a resource wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_resource_wait(&mut self) -> ProfileResult<()> {
         self.counters.record_resource_wait()
     }
 
     /// Records a timing alignment adjustment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_alignment_adjustment(&mut self) -> ProfileResult<()> {
         self.counters.record_alignment_adjustment()
     }
 
     /// Records an inserted delay.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_inserted_delay(&mut self) -> ProfileResult<()> {
         self.counters.record_inserted_delay()
     }
 
     /// Records a verification check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the check fails.
     pub fn record_verification_check(&mut self) -> ProfileResult<()> {
         self.counters.record_verification_check()
     }
 
     /// Records a verification failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_verification_failure(&mut self) -> ProfileResult<()> {
         self.counters.record_verification_failure()
     }
 
     /// Records a dynamic scheduling event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_dynamic_event(&mut self) -> ProfileResult<()> {
         self.counters.record_dynamic_event()
     }
 
     /// Records a communication wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_communication_wait(&mut self) -> ProfileResult<()> {
         self.counters.record_communication_wait()
     }
 
     /// Records a QEC round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the record is rejected.
     pub fn record_qec_round(&mut self) -> ProfileResult<()> {
         self.counters.record_qec_round()
     }
 
     /// Observes the current ready queue size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn observe_ready_queue_size(&mut self, size: u128) -> ProfileResult<()> {
         self.counters.observe_ready_queue_size(size)
     }
 
     /// Observes the current number of concurrently active operations.
-    pub fn observe_parallel_operations(&mut self, count: u128) -> ProfileResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the input violates this function's preconditions.
+    pub const fn observe_parallel_operations(&mut self, count: u128) -> ProfileResult<()> {
         if count > self.peak_parallel_operations {
             self.peak_parallel_operations = count;
         }
@@ -1381,7 +1637,11 @@ impl Profile {
     }
 
     /// Observes the number of currently active resources.
-    pub fn observe_active_resources(&mut self, count: u128) -> ProfileResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when the input violates this function's preconditions.
+    pub const fn observe_active_resources(&mut self, count: u128) -> ProfileResult<()> {
         if count > self.peak_active_resources {
             self.peak_active_resources = count;
         }
@@ -1392,22 +1652,22 @@ impl Profile {
     /// Sets the resulting schedule makespan.
     ///
     /// The value is scheduler time, not host elapsed time.
-    pub fn set_schedule_makespan(&mut self, makespan: TimePoint) {
+    pub const fn set_schedule_makespan(&mut self, makespan: TimePoint) {
         self.schedule_makespan = Some(makespan);
     }
 
     /// Sets total scheduled execution duration.
-    pub fn set_scheduled_duration(&mut self, duration: Duration) {
+    pub const fn set_scheduled_duration(&mut self, duration: Duration) {
         self.scheduled_duration = Some(duration);
     }
 
     /// Sets total scheduler-observed idle duration.
-    pub fn set_idle_duration(&mut self, duration: Duration) {
+    pub const fn set_idle_duration(&mut self, duration: Duration) {
         self.idle_duration = Some(duration);
     }
 
     /// Returns the mutable aggregate counters.
-    pub fn counters_mut(&mut self) -> &mut ProfileCounters {
+    pub const fn counters_mut(&mut self) -> &mut ProfileCounters {
         &mut self.counters
     }
 
@@ -1495,7 +1755,11 @@ impl Profile {
     /// - makespan: maximum;
     /// - scheduled duration: sum;
     /// - idle duration: sum.
-    pub fn merge(&mut self, other: &Profile) -> ProfileResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when `merge_counters`, `merge_phases` or `merge_duration_sum` fails.
+    pub fn merge(&mut self, other: &Self) -> ProfileResult<()> {
         merge_counters(&mut self.counters, &other.counters)?;
 
         merge_phases(&mut self.phases, &other.phases)?;
@@ -1537,6 +1801,10 @@ impl Profile {
     }
 
     /// Finalizes the profile into an immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when `stop` fails.
     pub fn snapshot(&mut self) -> ProfileResult<ProfileSnapshot> {
         self.stop()?;
 
@@ -1583,6 +1851,10 @@ impl ProfilePhaseGuard {
     }
 
     /// Finishes this phase and returns its elapsed host time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] in these cases: A phase was already closed.
     pub fn finish(&mut self) -> ProfileResult<HostDuration> {
         if self.completed {
             return Err(ProfileError::PhaseAlreadyClosed);
@@ -1592,14 +1864,17 @@ impl ProfilePhaseGuard {
 
         let elapsed = self
             .started_at
-            .map(|start| start.elapsed())
-            .unwrap_or_else(HostDuration::default);
+            .map_or_else(HostDuration::default, |start| start.elapsed());
 
         Ok(elapsed)
     }
 
     /// Finishes the guard and records the measurement into the supplied
     /// profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProfileError`] when `finish` fails.
     pub fn finish_into(&mut self, profile: &mut Profile) -> ProfileResult<()> {
         let elapsed = self.finish()?;
         profile.record_phase(self.phase, elapsed)
@@ -1811,6 +2086,10 @@ fn checked_add(left: u128, right: u128, field: &'static str) -> ProfileResult<u1
         .ok_or(ProfileError::MergeOverflow { field })
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn merge_counters(target: &mut ProfileCounters, source: &ProfileCounters) -> ProfileResult<()> {
     target.operations_seen = checked_add(
         target.operations_seen,
@@ -2118,6 +2397,10 @@ fn merge_duration_sum(
 ///
 /// In that extraordinary case, the value is represented by the largest
 /// representable `Duration` rather than wrapping.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn nanos_to_duration(nanos: u128) -> HostDuration {
     let seconds = nanos / 1_000_000_000;
     let remainder = nanos % 1_000_000_000;
@@ -2230,7 +2513,7 @@ mod tests {
 
         let mut guard = profile.phase(ProfilePhase::Planning);
 
-        let _ = guard
+        guard
             .finish_into(&mut profile)
             .expect("phase measurement should succeed");
 

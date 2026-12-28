@@ -2160,7 +2160,6 @@ pub fn schedule(
 pub mod communication;
 
 /// `src/quantum/scheduling/distributed/link.rs`.
-#[cfg(feature = "full")]
 pub mod link;
 
 /// `src/quantum/scheduling/distributed/network.rs`.

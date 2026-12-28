@@ -373,6 +373,10 @@ impl DependencyGraph {
     /// Dependencies are intentionally added separately so callers can construct
     /// the operation set first and receive deterministic validation errors for
     /// missing endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `add_operation` fails.
     pub fn from_operations<I>(operations: I) -> DependencyGraphResult<Self>
     where
         I: IntoIterator<Item = OperationRef>,
@@ -391,6 +395,10 @@ impl DependencyGraph {
     /// A duplicate operation is rejected rather than silently ignored. This is
     /// important because duplicate operation identity usually indicates an IR
     /// construction or adapter bug.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an operation was registered more than once.
     pub fn add_operation(&mut self, operation: OperationRef) -> DependencyGraphResult<()> {
         if !self.nodes.insert(operation) {
             return Err(DependencyGraphError::DuplicateOperation { operation });
@@ -406,6 +414,10 @@ impl DependencyGraph {
     ///
     /// If any operation is duplicated, the graph is restored to its original
     /// state before returning the error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an operation was registered more than once.
     pub fn add_operations<I>(&mut self, operations: I) -> DependencyGraphResult<()>
     where
         I: IntoIterator<Item = OperationRef>,
@@ -441,6 +453,10 @@ impl DependencyGraph {
     /// permitted as long as their `DependencyId`s differ.
     ///
     /// The graph is unchanged when the operation fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A self-dependency was supplied; A dependency was already present; A dependency refers to an operation that is not registered.
     pub fn add_dependency(&mut self, dependency: DependencyRef) -> DependencyGraphResult<()> {
         let dependency_id = dependency.id();
         let from = dependency.from();
@@ -482,6 +498,10 @@ impl DependencyGraph {
     /// Adds multiple dependency edges atomically.
     ///
     /// The graph is unchanged if any edge fails validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A self-dependency was supplied; A dependency was already present; A dependency refers to an operation that is not registered.
     pub fn add_dependencies<I>(&mut self, dependencies: I) -> DependencyGraphResult<()>
     where
         I: IntoIterator<Item = DependencyRef>,
@@ -560,6 +580,10 @@ impl DependencyGraph {
     ///
     /// The operation itself and all its adjacency indexes are removed as one
     /// logical mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A requested operation does not exist.
     pub fn remove_operation(&mut self, operation: OperationRef) -> DependencyGraphResult<usize> {
         if !self.nodes.contains(&operation) {
             return Err(DependencyGraphError::OperationNotFound { operation });
@@ -662,7 +686,10 @@ impl DependencyGraph {
     /// Returns the number of incoming dependencies of an operation.
     ///
     /// This is the operation's indegree.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn indegree(&self, operation: OperationRef) -> DependencyGraphResult<usize> {
         self.ensure_operation(operation)?;
 
@@ -672,7 +699,10 @@ impl DependencyGraph {
     /// Returns the number of outgoing dependencies of an operation.
     ///
     /// This is the operation's outdegree.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn outdegree(&self, operation: OperationRef) -> DependencyGraphResult<usize> {
         self.ensure_operation(operation)?;
 
@@ -686,6 +716,10 @@ impl DependencyGraph {
     /// Returns incoming dependency IDs for an operation.
     ///
     /// The returned vector is deterministic and ordered by dependency ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn incoming_dependencies(
         &self,
         operation: OperationRef,
@@ -703,6 +737,10 @@ impl DependencyGraph {
     /// Returns outgoing dependency IDs for an operation.
     ///
     /// The returned vector is deterministic and ordered by dependency ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn outgoing_dependencies(
         &self,
         operation: OperationRef,
@@ -721,6 +759,10 @@ impl DependencyGraph {
     ///
     /// Multiple dependency edges between the same pair are collapsed into one
     /// predecessor operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn predecessors(
         &self,
         operation: OperationRef,
@@ -748,6 +790,10 @@ impl DependencyGraph {
     ///
     /// Multiple dependency edges between the same pair are collapsed into one
     /// successor operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn successors(&self, operation: OperationRef) -> DependencyGraphResult<Vec<OperationRef>> {
         self.ensure_operation(operation)?;
 
@@ -769,6 +815,10 @@ impl DependencyGraph {
     }
 
     /// Returns dependency references incoming to an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn incoming_edges(
         &self,
         operation: OperationRef,
@@ -795,6 +845,10 @@ impl DependencyGraph {
     }
 
     /// Returns dependency references outgoing from an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn outgoing_edges(
         &self,
         operation: OperationRef,
@@ -829,6 +883,7 @@ impl DependencyGraph {
     /// These are the initial ready candidates for dependency-only scheduling.
     ///
     /// Resource and timing constraints may still prevent them from starting.
+    #[must_use]
     pub fn roots(&self) -> Vec<OperationRef> {
         self.nodes
             .iter()
@@ -840,6 +895,7 @@ impl DependencyGraph {
     /// Returns operations with no outgoing dependencies.
     ///
     /// These are terminal nodes in the dependency graph.
+    #[must_use]
     pub fn leaves(&self) -> Vec<OperationRef> {
         self.nodes
             .iter()
@@ -859,6 +915,10 @@ impl DependencyGraph {
     }
 
     /// Validates that the graph is acyclic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when validation finds a violated invariant.
     pub fn validate_acyclic(&self) -> DependencyGraphResult<()> {
         self.kahn_order().map(|_| ())
     }
@@ -890,6 +950,10 @@ impl DependencyGraph {
     ///
     /// This ordering is deterministic but is NOT itself a scheduling policy.
     /// Planners may use their own priority rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when the input violates this function's preconditions.
     pub fn topological_order(&self) -> DependencyGraphResult<Vec<OperationRef>> {
         self.kahn_order()
     }
@@ -910,6 +974,10 @@ impl DependencyGraph {
     /// - partitioning.
     ///
     /// It is NOT a resource-aware schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; the graph contains a directed cycle; or when `get_mut` fails.
     pub fn topological_levels(&self) -> DependencyGraphResult<Vec<Vec<OperationRef>>> {
         let mut indegree = self.build_indegree();
 
@@ -986,6 +1054,14 @@ impl DependencyGraph {
     ///
     /// This is intentionally public because production verification and
     /// regression tests can use it after graph transformations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; A self-dependency was supplied; A dependency refers to an operation that is not registered.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> DependencyGraphResult<()> {
         // Every operation must have both adjacency indexes.
         for operation in &self.nodes {
@@ -1290,8 +1366,8 @@ impl DependencyGraph {
             let predecessor = incoming
                 .iter()
                 .filter_map(|dependency_id| self.edges.get(dependency_id))
-                .map(DependencyRef::from)
-                .map(|dependency| dependency.from())
+                .copied()
+                .map(super::super::types::DependencyRef::from)
                 .filter(|operation| residual.contains(operation))
                 .min()?;
 

@@ -342,6 +342,10 @@ impl LinkCapacity {
     /// Adds two capacities without overflowing.
     ///
     /// If either operand is unbounded, the result is unbounded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: checked arithmetic overflow occurred.
     pub const fn checked_add(self, other: Self) -> Result<Self, LinkError> {
         match (self, other) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
@@ -365,7 +369,7 @@ impl Default for LinkCapacity {
 // =============================================================================
 
 /// Scheduler-visible availability state of a distributed link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LinkAvailability {
     /// The link is available for scheduling.
     Available,
@@ -377,13 +381,8 @@ pub enum LinkAvailability {
     Degraded,
 
     /// Availability has not been established.
+    #[default]
     Unknown,
-}
-
-impl Default for LinkAvailability {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl LinkAvailability {
@@ -413,22 +412,17 @@ impl LinkAvailability {
 // =============================================================================
 
 /// Concurrency semantics of a distributed link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LinkConcurrency {
     /// Only one transfer/use may occupy the link at a time.
     Exclusive,
 
     /// Multiple operations may use the link up to its declared capacity.
+    #[default]
     CapacityLimited,
 
     /// The target declares no finite scheduler-visible concurrency ceiling.
     Unbounded,
-}
-
-impl Default for LinkConcurrency {
-    fn default() -> Self {
-        Self::CapacityLimited
-    }
 }
 
 // =============================================================================
@@ -521,6 +515,10 @@ impl ScheduledLink {
     ///
     /// A link cannot connect a node to itself because local operations should
     /// not be represented as distributed communication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: A link connects a node to itself.
     pub fn new(
         id: LinkId,
         source: NodeId,
@@ -554,10 +552,18 @@ impl ScheduledLink {
     ///
     /// Scheduler-specific information is intentionally left unresolved until
     /// supplied by the target/hardware adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] when the input is invalid.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn from_ir(
         link: &crate::quantum::ir::model::distributed::QuantumLink,
     ) -> Result<Self, LinkError> {
-        Self::new(
+        Ok(Self::new(
             link.id(),
             link.source().node(),
             link.destination().node(),
@@ -567,7 +573,7 @@ impl ScheduledLink {
         .with_capacity(match link.capacity().as_finite() {
             Some(value) => LinkCapacity::Finite(value),
             None => LinkCapacity::Unbounded,
-        })
+        }))
     }
 
     /// Sets the scheduler-visible capacity.
@@ -693,7 +699,7 @@ impl ScheduledLink {
     ///
     /// The map is ordered by canonical resource identity.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<ResourceId, u64> {
+    pub const fn resources(&self) -> &BTreeMap<ResourceId, u64> {
         &self.resources
     }
 
@@ -774,6 +780,10 @@ impl ScheduledLink {
     /// This validates only this descriptor. It does not validate that either
     /// node exists in a network, that the physical link exists, or that a
     /// target actually supports the advertised capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: A link connects a node to itself; A resource requirement has zero quantity; concurrency and capacity declarations disagree.
     pub fn validate(&self) -> Result<(), LinkError> {
         if self.source == self.destination {
             return Err(LinkError::SelfLink { node: self.source });
@@ -816,7 +826,10 @@ impl ScheduledLink {
     ///
     /// If neither is supplied, `None` is returned because the scheduler does
     /// not have enough information to infer a timing value.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: checked arithmetic overflow occurred.
     pub fn total_time(&self) -> Result<Option<Duration>, LinkError> {
         match (self.duration, self.latency) {
             (None, None) => Ok(None),
@@ -904,7 +917,7 @@ impl LinkSet {
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<LinkId, ScheduledLink> {
+    pub const fn as_map(&self) -> &BTreeMap<LinkId, ScheduledLink> {
         &self.links
     }
 
@@ -936,6 +949,10 @@ impl LinkSet {
     }
 
     /// Validates every link.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), LinkError> {
         for link in self.links.values() {
             link.validate()?;
@@ -1039,7 +1056,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(LinkError::SelfLink { node }) if node == node(7)
+            Err(LinkError::SelfLink { node: rejected }) if rejected == node(7)
         ));
     }
 
@@ -1233,8 +1250,8 @@ mod tests {
         assert!(matches!(
             scheduled.validate(),
             Err(LinkError::ZeroResourceRequirement {
-                resource
-            }) if resource == resource(5)
+                resource: rejected
+            }) if rejected == resource(5)
         ));
     }
 

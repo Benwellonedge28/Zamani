@@ -1,7 +1,7 @@
 //! Zamani Quantum Scheduling — Critical Path Analysis
 //!
 //! Path:
-//!     src/quantum/scheduling/ir/critical_path.rs
+//!     `src/quantum/scheduling/ir/critical_path.rs`
 //!
 //! # Purpose
 //!
@@ -346,6 +346,10 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -511,7 +515,7 @@ impl CriticalPathResult {
     /// This can contain more operations than the selected representative path
     /// because a DAG may have multiple critical paths.
     #[must_use]
-    pub fn critical_operations(&self) -> &BTreeSet<OperationRef> {
+    pub const fn critical_operations(&self) -> &BTreeSet<OperationRef> {
         &self.critical_operations
     }
 
@@ -529,7 +533,7 @@ impl CriticalPathResult {
 
     /// Returns the complete per-operation analysis map.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<OperationRef, CriticalPathEntry> {
+    pub const fn entries(&self) -> &BTreeMap<OperationRef, CriticalPathEntry> {
         &self.entries
     }
 
@@ -673,6 +677,18 @@ impl CriticalPathAnalyzer {
     ///
     /// The analysis itself is O(V + E) over graph traversal operations and O(V)
     /// additional memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_duration_map`, `topological_order`, `predecessors` or `successors` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn analyze(
         &self,
         graph: &DependencyGraph,
@@ -797,11 +813,8 @@ impl CriticalPathAnalyzer {
                 }
             })?;
 
-            let candidate_duration = finish.checked_duration_until(TimePoint::ZERO);
-
-            // `checked_duration_until` computes end - self, so using ZERO as
-            // the first operand would be incorrect. The direct coordinate is
-            // therefore used here through the abstract time representation.
+            // The analysis clock starts at zero, so a finish coordinate is
+            // also the length of the path that ends there.
             let candidate_duration = Duration::new(finish.value());
 
             let replace = match selected_sink {
@@ -1021,6 +1034,10 @@ impl CriticalPathAnalyzer {
     /// ```text
     /// CriticalPathAnalyzer::new().analyze(graph, durations)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the analysis input is invalid.
     pub fn analyze_graph(
         graph: &DependencyGraph,
         durations: &BTreeMap<OperationRef, Duration>,
@@ -1034,8 +1051,16 @@ impl CriticalPathAnalyzer {
     /// Exact matching is deliberate. Extra entries are rejected instead of
     /// silently ignored because they normally indicate a compiler adapter bug,
     /// stale scheduling state, or operation identity mismatch.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     fn validate_duration_map(
-        &self,
+        self,
         graph: &DependencyGraph,
         durations: &BTreeMap<OperationRef, Duration>,
     ) -> SchedulingResult<()> {
@@ -1222,12 +1247,12 @@ mod tests {
 
     fn dependency(from: u64, to: u64, id: u64) -> super::super::super::types::DependencyRef {
         super::super::super::types::DependencyRef::new(
+            super::super::super::types::DependencyId::new(id),
             operation(from),
             operation(to),
             super::super::super::types::DependencyKind::Explicit,
         )
         .expect("test dependency must be valid")
-        .with_id(super::super::super::types::DependencyId::new(id))
     }
 
     fn chain_graph() -> DependencyGraph {

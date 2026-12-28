@@ -849,45 +849,9 @@ pub enum ResourceOwnership {
 // Resource identifier reference
 // =============================================================================
 
-/// Lightweight resource identity wrapper used by resource requirements.
-///
-/// The underlying identity remains the canonical IR `ResourceId`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct ResourceRef {
-    id: ResourceId,
-}
-
-impl ResourceRef {
-    /// Creates a resource reference from the canonical IR resource identity.
-    #[must_use]
-    pub const fn new(id: ResourceId) -> Self {
-        Self { id }
-    }
-
-    /// Returns the canonical resource identity.
-    #[must_use]
-    pub const fn id(self) -> ResourceId {
-        self.id
-    }
-}
-
-impl From<ResourceId> for ResourceRef {
-    fn from(id: ResourceId) -> Self {
-        Self::new(id)
-    }
-}
-
-impl From<ResourceRef> for ResourceId {
-    fn from(resource: ResourceRef) -> Self {
-        resource.id()
-    }
-}
-
-impl fmt::Display for ResourceRef {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.id.fmt(formatter)
-    }
-}
+/// Resource references are shared with the scheduler-wide types so that
+/// requirements and reservations name resources with one type.
+pub use crate::quantum::scheduling::types::ResourceRef;
 
 // =============================================================================
 // Resource requirement mode

@@ -523,7 +523,6 @@ pub mod constraint;
 /// `crate::quantum::ir::qubit::PhysicalQubitId`
 ///
 /// It must never define scheduler-local qubit identity types.
-#[cfg(feature = "full")]
 pub mod qubit;
 
 /// Control, drive, readout, shared-electronics and other channel constraints.
@@ -561,10 +560,10 @@ pub mod custom;
 //
 // The generic constraint contract is the primary stable API.
 
-#[cfg(feature = "full")]
 pub use constraint::{
-    Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
-    ConstraintResult, ConstraintSeverity, ConstraintViolation,
+    Constraint, ConstraintContext, ConstraintEvaluationReport, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintSet, ConstraintSeverity, ConstraintState, ConstraintViolation,
+    SchedulingCandidate,
 };
 
 // -----------------------------------------------------------------------------
@@ -575,7 +574,6 @@ pub use constraint::{
 // glob imports. This keeps API ownership explicit and prevents accidental
 // collisions as the scheduler grows.
 
-#[cfg(feature = "full")]
 pub use qubit::QubitConstraint;
 
 pub use channel::ChannelConstraint;
@@ -609,19 +607,18 @@ pub use custom::CustomConstraint;
 /// use crate::quantum::scheduling::constraints::prelude::{
 ///     Constraint,
 ///     ConstraintContext,
-///     ConstraintEvaluation,
+///     ConstraintEvaluationReport,
 ///     ConstraintId,
 ///     ConstraintKind,
-///     ConstraintResult,
+///     ConstraintPhase,
 ///     ConstraintSeverity,
 ///     ConstraintViolation,
 /// };
 /// ```
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
-        Constraint, ConstraintContext, ConstraintEvaluation, ConstraintId, ConstraintKind,
-        ConstraintResult, ConstraintSeverity, ConstraintViolation,
+        Constraint, ConstraintContext, ConstraintEvaluationReport, ConstraintId, ConstraintKind,
+        ConstraintPhase, ConstraintSeverity, ConstraintViolation,
     };
 }
 
