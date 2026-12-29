@@ -616,12 +616,12 @@ mod tests {
         );
 
         assert_eq!(
-            mapping.logical_of(PhysicalQubitId::new(0)),
+            mapping.logical_at(PhysicalQubitId::new(0)),
             Some(crate::quantum::routing::types::LogicalQubitId::new(1))
         );
 
         assert_eq!(
-            mapping.logical_of(PhysicalQubitId::new(1)),
+            mapping.logical_at(PhysicalQubitId::new(1)),
             Some(crate::quantum::routing::types::LogicalQubitId::new(0))
         );
     }
@@ -723,7 +723,9 @@ mod tests {
         let operation = crate::quantum::routing::types::RoutingOperation::from(swap);
 
         match operation {
-            crate::quantum::routing::types::RoutingOperation::Swap { a, b } => {
+            crate::quantum::routing::types::RoutingOperation::Move(
+                crate::quantum::routing::types::RoutingMove::Swap { a, b },
+            ) => {
                 assert_eq!(a, PhysicalQubitId::new(2));
                 assert_eq!(b, PhysicalQubitId::new(5));
             }

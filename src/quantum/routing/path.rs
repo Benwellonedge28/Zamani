@@ -1468,6 +1468,7 @@ fn is_disconnected_error(error: &RoutingError) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::RoutingErrorKind;
     use crate::quantum::routing::topology::{PhysicalQubitProperties, TopologyMetadata};
     use crate::quantum::routing::types::{EdgeDirection, PhysicalEdge};
     use std::collections::BTreeMap;
@@ -1485,11 +1486,11 @@ mod tests {
         let mut edges = Vec::new();
 
         for index in 0..count.saturating_sub(1) {
-            edges.push(PhysicalEdge {
-                a: PhysicalQubitId::new(index),
-                b: PhysicalQubitId::new(index + 1),
-                direction: EdgeDirection::Undirected,
-            });
+            edges.push(PhysicalEdge::new(
+                PhysicalQubitId::new(index),
+                PhysicalQubitId::new(index + 1),
+                EdgeDirection::Undirected,
+            ));
         }
 
         PhysicalTopology::new(TopologyMetadata::named("test-line"), qubits, edges)
@@ -1560,26 +1561,26 @@ mod tests {
         }
 
         let edges = vec![
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(1),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(2),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(1),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(2),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(1),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(2),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(1),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(2),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
         ];
 
         let topology = PhysicalTopology::new(TopologyMetadata::named("diamond"), qubits, edges)
@@ -1671,7 +1672,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::unknown_physical_qubit(usize::from(99)))
+            Err(ref routing_error) if *routing_error == RoutingError::unknown_physical_qubit(99)
         ));
     }
 
@@ -1687,7 +1688,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::disconnected(usize::from(0), usize::from(1)))
+            Err(ref routing_error) if *routing_error == RoutingError::disconnected(0, 1)
         ));
     }
 
@@ -1710,7 +1711,7 @@ mod tests {
 
         assert!(matches!(
             invalid,
-            Err(RoutingError::unknown_physical_qubit(usize::from(99)))
+            Err(ref routing_error) if *routing_error == RoutingError::unknown_physical_qubit(99)
         ));
     }
 
@@ -1726,26 +1727,26 @@ mod tests {
         }
 
         let edges = vec![
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(1),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(2),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(1),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(2),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(1),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(2),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(1),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(2),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
         ];
 
         let topology = PhysicalTopology::new(TopologyMetadata::named("diamond"), qubits, edges)
@@ -1793,7 +1794,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::disconnected(usize::from(0), usize::from(4)))
+            Err(ref routing_error) if *routing_error == RoutingError::disconnected(0, 4)
         ));
     }
 
@@ -1809,26 +1810,26 @@ mod tests {
         }
 
         let edges = vec![
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(1),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(1),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(2),
-                direction: EdgeDirection::Undirected,
-            },
-            PhysicalEdge {
-                a: PhysicalQubitId::new(2),
-                b: PhysicalQubitId::new(3),
-                direction: EdgeDirection::Undirected,
-            },
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(1),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(1),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(0),
+                PhysicalQubitId::new(2),
+                EdgeDirection::Undirected,
+            ),
+            PhysicalEdge::new(
+                PhysicalQubitId::new(2),
+                PhysicalQubitId::new(3),
+                EdgeDirection::Undirected,
+            ),
         ];
 
         let topology =
@@ -1901,7 +1902,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_configuration("path", _.to_string()))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
         ));
     }
 
@@ -1911,7 +1915,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_configuration("path", _.to_string()))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
         ));
     }
 

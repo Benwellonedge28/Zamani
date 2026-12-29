@@ -634,9 +634,12 @@ fn transaction_does_not_replace_operation_error_with_rollback_error() {
         mapping.transaction(|mapping| mapping.assign(logical(0), physical(99)).map(|_| ()));
 
     match result {
-        Err(MappingError::LogicalAlreadyMapped { logical, physical }) => {
-            assert_eq!(logical, logical(0));
-            assert_eq!(physical, physical(0));
+        Err(MappingError::LogicalAlreadyMapped {
+            logical: mapped_logical,
+            physical: mapped_physical,
+        }) => {
+            assert_eq!(mapped_logical, logical(0));
+            assert_eq!(mapped_physical, physical(0));
         }
 
         other => {

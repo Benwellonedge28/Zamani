@@ -154,6 +154,7 @@ use crate::quantum::routing::algorithms::shortest_path::{
     ShortestPathRouter, SHORTEST_PATH_ALGORITHM_NAME, SHORTEST_PATH_ALGORITHM_VERSION,
 };
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::RoutingErrorKind;
 use crate::quantum::routing::path::{PathFinder, PathSearchConfig};
 use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::PhysicalQubitId;
@@ -502,7 +503,13 @@ fn zero_max_visited_vertices_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero visited-vertex limit must be rejected, got {result:?}"
     );
 }
@@ -514,7 +521,13 @@ fn zero_max_path_edges_is_rejected() {
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero path-edge limit must be rejected, got {result:?}"
     );
 }

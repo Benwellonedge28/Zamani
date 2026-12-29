@@ -168,6 +168,7 @@ use crate::quantum::routing::config::{
     RoutingAlgorithm, RoutingConfig, RoutingObjective, VerificationLevel,
 };
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{OperationError, ResourceError, RoutingErrorKind};
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::result::RoutingResult;
 use crate::quantum::routing::topology::{Topology, TopologyBuilder};
@@ -210,7 +211,7 @@ fn basic_config() -> RoutingConfig {
         algorithm: RoutingAlgorithm::Basic,
         objective: RoutingObjective::SwapCount,
         verify_output: true,
-        verification_level: VerificationLevel::Standard,
+        verification: VerificationLevel::Standard,
         ..RoutingConfig::default()
     }
 }
@@ -476,7 +477,7 @@ fn final_mapping_remains_bijective() {
 
     result
         .final_mapping()
-        .validate(&topology)
+        .validate_against(&topology)
         .expect("final mapping must remain valid");
 }
 
@@ -605,7 +606,7 @@ fn result_records_initial_mapping() {
         .route_with_mapping(&operations, &topology, &mapping, &basic_config())
         .expect("routing must succeed");
 
-    assert_eq!(result.initial_mapping(), &mapping);
+    assert_eq!(&result.initial_mapping(), &mapping);
 }
 
 #[test]
@@ -679,15 +680,15 @@ fn final_two_qubit_gates_are_physically_executable() {
         match operation {
             RoutingOperation::Move(RoutingMove::Swap { a, b }) => {
                 let logical_a = current_mapping
-                    .logical_of(*a)
+                    .logical_at(*a)
                     .expect("SWAP endpoint must be mapped");
 
                 let logical_b = current_mapping
-                    .logical_of(*b)
+                    .logical_at(*b)
                     .expect("SWAP endpoint must be mapped");
 
                 current_mapping
-                    .swap(*a, *b)
+                    .swap_physical(*a, *b)
                     .expect("legal SWAP must update mapping");
 
                 assert_ne!(
@@ -709,6 +710,8 @@ fn final_two_qubit_gates_are_physically_executable() {
             }
 
             RoutingOperation::Barrier { .. } => {}
+
+            other => panic!("basic router emitted an unexpected movement: {other:?}"),
         }
     }
 }
@@ -752,7 +755,7 @@ fn basic_router_reports_basic_algorithm_metadata() {
         .route_with_mapping(&operations, &topology, &mapping, &basic_config())
         .expect("routing must succeed");
 
-    assert_eq!(result.algorithm(), RoutingAlgorithm::Basic);
+    assert_eq!(result.algorithm(), &RoutingAlgorithm::Basic);
 
     assert_eq!(result.metrics().inserted_bridges, 0);
 
@@ -773,16 +776,27 @@ fn maximum_swap_limit_is_enforced() {
     let config = RoutingConfig {
         algorithm: RoutingAlgorithm::Basic,
         objective: RoutingObjective::SwapCount,
-        max_swaps: Some(0),
+        limits: crate::quantum::routing::config::RoutingLimits {
+            max_swaps: Some(0),
+            ..crate::quantum::routing::config::RoutingLimits::default()
+        },
         verify_output: true,
-        verification_level: VerificationLevel::Standard,
+        verification: VerificationLevel::Standard,
         ..RoutingConfig::default()
     };
 
     let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
-        matches!(result, Err(RoutingError::RoutingTimeout { .. })),
+        // A SWAP budget being exhausted is a resource-limit failure, not a
+        // timeout: the limit is a count, and no clock is involved.
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Resource(ResourceError::SwapLimitExceeded { limit: 0 }),
+                ..
+            })
+        ),
         "zero-SWAP limit must reject a route requiring movement"
     );
 }
@@ -797,16 +811,25 @@ fn iteration_limit_is_enforced() {
     let config = RoutingConfig {
         algorithm: RoutingAlgorithm::Basic,
         objective: RoutingObjective::SwapCount,
-        max_iterations: 0,
+        limits: crate::quantum::routing::config::RoutingLimits {
+            max_iterations: 0,
+            ..crate::quantum::routing::config::RoutingLimits::default()
+        },
         verify_output: true,
-        verification_level: VerificationLevel::Standard,
+        verification: VerificationLevel::Standard,
         ..RoutingConfig::default()
     };
 
     let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
-        matches!(result, Err(RoutingError::IterationLimit { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Resource(ResourceError::IterationLimitExceeded { .. }),
+                ..
+            })
+        ),
         "zero iteration limit must reject required movement"
     );
 }
@@ -855,7 +878,13 @@ fn unmapped_logical_qubit_is_rejected() {
         BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &basic_config());
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidLogicalQubit(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(_),
+                ..
+            })
+        ),
         "unmapped q2 must be rejected explicitly"
     );
 }
@@ -875,7 +904,13 @@ fn duplicate_two_qubit_operand_is_rejected() {
         BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &basic_config());
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidQuantumOperation { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(_),
+                ..
+            })
+        ),
         "CX(q0,q0) must be rejected"
     );
 }
@@ -891,7 +926,13 @@ fn unsupported_multi_qubit_operation_is_rejected_by_basic_router() {
         BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &basic_config());
 
     assert!(
-        matches!(result, Err(RoutingError::UnsupportedArity { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }),
+                ..
+            })
+        ),
         "basic routing must not silently synthesize unsupported 3-qubit operations"
     );
 }
@@ -980,7 +1021,7 @@ fn successful_route_with_verification_enabled_returns_verified_result() {
         algorithm: RoutingAlgorithm::Basic,
         objective: RoutingObjective::SwapCount,
         verify_output: true,
-        verification_level: VerificationLevel::Standard,
+        verification: VerificationLevel::Standard,
         ..RoutingConfig::default()
     };
 
@@ -989,15 +1030,11 @@ fn successful_route_with_verification_enabled_returns_verified_result() {
         .expect("verified route must succeed");
 
     assert!(
-        result.verification().is_some(),
+        result.verification().level.enabled(),
         "verification must be represented in the result"
     );
 
-    assert!(result
-        .verification()
-        .expect("verification summary must exist")
-        .status
-        .passed());
+    assert!(result.verification().status.passed());
 }
 
 // =============================================================================
@@ -1023,9 +1060,9 @@ fn empty_workload_produces_empty_successful_result() {
 
     assert_eq!(result.metrics().inserted_swaps, 0);
 
-    assert_eq!(result.initial_mapping(), &mapping);
+    assert_eq!(&result.initial_mapping(), &mapping);
 
-    assert_eq!(result.final_mapping(), &mapping);
+    assert_eq!(&result.final_mapping(), &mapping);
 }
 
 // =============================================================================
@@ -1052,7 +1089,7 @@ fn repeated_interaction_uses_evolved_mapping() {
 
     result
         .final_mapping()
-        .validate(&topology)
+        .validate_against(&topology)
         .expect("final mapping must remain valid");
 
     let q0_location = final_location(&result, lq(0));

@@ -165,6 +165,9 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{
+    MappingError, OperationError, RoutingErrorKind, TopologyError,
+};
 use crate::quantum::routing::path::PathFinder;
 use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::PhysicalQubitId;
@@ -555,7 +558,13 @@ fn validate_gate_rejects_unsupported_reverse_operation() {
     let result = topology.validate_gate("cx", q(1), q(0));
 
     assert!(
-        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
+        ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
 }
@@ -575,7 +584,13 @@ fn validate_gate_rejects_explicitly_unsupported_reverse_operation() {
     let result = topology.validate_gate("cx", q(1), q(0));
 
     assert!(
-        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
+        ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
 }
@@ -593,7 +608,13 @@ fn validate_gate_rejects_non_adjacent_directional_operation() {
     let result = topology.validate_gate("cx", q(0), q(2));
 
     assert!(
-        matches!(result, Err(RoutingError::UnsupportedDirectedGate { .. })),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
+        ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
 }
@@ -617,7 +638,13 @@ fn validate_gate_rejects_unknown_source_qubit() {
     let result = topology.validate_gate("cx", q(99), q(1));
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidPhysicalQubit(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
+        ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
 }
@@ -629,7 +656,13 @@ fn validate_gate_rejects_unknown_target_qubit() {
     let result = topology.validate_gate("cx", q(0), q(99));
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidPhysicalQubit(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
+        ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
 }
@@ -641,7 +674,13 @@ fn validate_gate_rejects_empty_gate_name() {
     let result = topology.validate_gate("   ", q(0), q(1));
 
     assert!(
-        matches!(result, Err(RoutingError::UnsupportedGate(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedGate { .. }),
+                ..
+            })
+        ),
         "expected UnsupportedGate, got {result:?}"
     );
 }
@@ -742,7 +781,13 @@ fn changing_unknown_directed_edge_availability_is_rejected() {
     let result = topology.set_edge_available(q(0), q(99), false);
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidTopology(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
+        ),
         "expected InvalidTopology, got {result:?}"
     );
 }
@@ -886,7 +931,13 @@ fn directed_edge_rejects_self_loop() {
     let result = builder_with_qubits(1).directed_edge(q(0), q(0));
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidTopology(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
+        ),
         "expected InvalidTopology, got {result:?}"
     );
 }
@@ -896,7 +947,13 @@ fn directed_edge_rejects_unknown_source() {
     let result = builder_with_qubits(1).directed_edge(q(99), q(0));
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidPhysicalQubit(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
+        ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
 }
@@ -906,7 +963,13 @@ fn directed_edge_rejects_unknown_target() {
     let result = builder_with_qubits(1).directed_edge(q(0), q(99));
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidPhysicalQubit(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
+        ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
 }
@@ -921,7 +984,13 @@ fn duplicate_directed_edge_is_rejected() {
         .build();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidTopology(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
+        ),
         "expected InvalidTopology, got {result:?}"
     );
 }

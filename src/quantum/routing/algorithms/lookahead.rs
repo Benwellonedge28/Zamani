@@ -1428,9 +1428,9 @@ mod tests {
     #[test]
     fn dependency_graph_preserves_wire_order() {
         let operations = vec![
-            QuantumOperation::new("h", vec![logical(0)]),
-            QuantumOperation::new("cx", vec![logical(0), logical(1)]),
-            QuantumOperation::new("x", vec![logical(1)]),
+            QuantumOperation::new("h".into(), vec![logical(0)]),
+            QuantumOperation::new("cx".into(), vec![logical(0), logical(1)]),
+            QuantumOperation::new("x".into(), vec![logical(1)]),
         ];
 
         let graph = DependencyGraph::build(&operations).expect("dependency graph");
@@ -1443,8 +1443,8 @@ mod tests {
     #[test]
     fn dependency_graph_allows_independent_wires() {
         let operations = vec![
-            QuantumOperation::new("h", vec![logical(0)]),
-            QuantumOperation::new("x", vec![logical(1)]),
+            QuantumOperation::new("h".into(), vec![logical(0)]),
+            QuantumOperation::new("x".into(), vec![logical(1)]),
         ];
 
         let graph = DependencyGraph::build(&operations).expect("dependency graph");
@@ -1505,10 +1505,10 @@ mod tests {
     #[test]
     fn future_layers_are_bounded() {
         let operations = vec![
-            QuantumOperation::new("cx", vec![logical(0), logical(1)]),
-            QuantumOperation::new("cx", vec![logical(1), logical(2)]),
-            QuantumOperation::new("cx", vec![logical(2), logical(3)]),
-            QuantumOperation::new("cx", vec![logical(3), logical(4)]),
+            QuantumOperation::new("cx".into(), vec![logical(0), logical(1)]),
+            QuantumOperation::new("cx".into(), vec![logical(1), logical(2)]),
+            QuantumOperation::new("cx".into(), vec![logical(2), logical(3)]),
+            QuantumOperation::new("cx".into(), vec![logical(3), logical(4)]),
         ];
 
         let graph = DependencyGraph::build(&operations).expect("dependency graph");

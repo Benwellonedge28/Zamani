@@ -318,6 +318,12 @@ impl VerificationSummary {
         }
     }
 
+    /// Returns whether verification ran and passed.
+    #[must_use]
+    pub const fn is_success(&self) -> bool {
+        self.status.passed()
+    }
+
     /// Creates a summary indicating that verification was not requested.
     #[must_use]
     pub fn not_requested() -> Self {
@@ -1193,6 +1199,58 @@ impl RoutingResult {
     }
 
     // =========================================================================
+    // Read accessors
+    // =========================================================================
+
+    /// Returns the routed operation stream.
+    #[must_use]
+    pub fn operations(&self) -> &[RoutingOperation] {
+        &self.operations
+    }
+
+    /// Returns the routing metrics.
+    #[must_use]
+    pub const fn metrics(&self) -> &RoutingMetrics {
+        &self.metrics
+    }
+
+    /// Returns the objective-oriented quality summary.
+    #[must_use]
+    pub const fn quality(&self) -> &RouteQuality {
+        &self.quality
+    }
+
+    /// Returns the verification summary.
+    #[must_use]
+    pub const fn verification(&self) -> &VerificationSummary {
+        &self.verification
+    }
+
+    /// Returns the verification status.
+    #[must_use]
+    pub const fn verification_status(&self) -> VerificationStatus {
+        self.verification.status
+    }
+
+    /// Returns the reproducibility metadata.
+    #[must_use]
+    pub const fn reproducibility(&self) -> &ReproducibilityMetadata {
+        &self.reproducibility
+    }
+
+    /// Returns the algorithm that produced the result.
+    #[must_use]
+    pub const fn algorithm(&self) -> &RoutingAlgorithm {
+        &self.algorithm
+    }
+
+    /// Returns the layout summary (initial and final mappings).
+    #[must_use]
+    pub const fn layout(&self) -> &LayoutSummary {
+        &self.layout
+    }
+
+    // =========================================================================
     // Event management
     // =========================================================================
 
@@ -1525,24 +1583,21 @@ impl RoutingResult {
 
     /// Reconstructs a standalone `QubitMapping` from the final snapshot.
     ///
-    /// This method intentionally uses the public mapping constructor rather
-    /// than accessing mapping internals.
-    pub fn final_mapping(
-        &self,
-    ) -> Result<QubitMapping, crate::quantum::routing::mapping::MappingError> {
-        QubitMapping::from_assignments(self.layout.final_mapping.logical_to_physical().into_iter())
+    /// The snapshot was taken from a valid mapping, so the reconstruction
+    /// cannot fail.
+    #[must_use]
+    pub fn final_mapping(&self) -> QubitMapping {
+        let mut mapping = QubitMapping::new();
+        mapping.restore(self.layout.final_mapping.clone());
+        mapping
     }
 
     /// Reconstructs a standalone `QubitMapping` from the initial snapshot.
-    pub fn initial_mapping(
-        &self,
-    ) -> Result<QubitMapping, crate::quantum::routing::mapping::MappingError> {
-        QubitMapping::from_assignments(
-            self.layout
-                .initial_mapping
-                .logical_to_physical()
-                .into_iter(),
-        )
+    #[must_use]
+    pub fn initial_mapping(&self) -> QubitMapping {
+        let mut mapping = QubitMapping::new();
+        mapping.restore(self.layout.initial_mapping.clone());
+        mapping
     }
 
     // =========================================================================

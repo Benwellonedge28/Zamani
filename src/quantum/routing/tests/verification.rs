@@ -1601,12 +1601,14 @@ fn zero_operation_limit_rejects_nonempty_operation_stream() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let operations = [x(0, 0)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
         &[],
-        &[x(0, 0)],
+        &operations,
         VerificationLevel::Basic,
     )
     .with_max_operations(0);
@@ -1655,12 +1657,14 @@ fn zero_arity_limit_rejects_nonempty_stream() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let operations = [x(0, 0)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
         &[],
-        &[x(0, 0)],
+        &operations,
         VerificationLevel::Basic,
     )
     .with_max_arity(0);
@@ -2205,12 +2209,15 @@ fn verify_strict_forces_strict_level() {
     let initial_snapshot = mapping.snapshot();
     let final_snapshot = mapping.snapshot();
 
+    let original = basic_original_cx();
+    let operations = [cx(0, 1, 0, 1)];
+
     let input = RoutingVerificationInput::new(
         &topology,
         &initial_snapshot,
         &final_snapshot,
-        &basic_original_cx(),
-        &[cx(0, 1, 0, 1)],
+        &original,
+        &operations,
         VerificationLevel::Basic,
     );
 

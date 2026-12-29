@@ -488,6 +488,66 @@ impl QuantumOperation {
         self.logical_operands.len() == 2
     }
 
+    /// Returns whether the operation acts on more than two qubits.
+    #[must_use]
+    pub fn is_multi_qubit(&self) -> bool {
+        self.logical_operands.len() > 2
+    }
+
+    /// Creates a single-qubit operation.
+    #[must_use]
+    pub fn single_qubit(gate: impl Into<GateIdentity>, qubit: LogicalQubitId) -> Self {
+        Self::new(gate.into(), vec![qubit])
+    }
+
+    /// Creates a two-qubit operation with operands in semantic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when both operands are the same logical qubit.
+    pub fn two_qubit(
+        gate: impl Into<GateIdentity>,
+        first: LogicalQubitId,
+        second: LogicalQubitId,
+    ) -> Result<Self, crate::quantum::routing::errors::RoutingError> {
+        Self::multi_qubit(gate, vec![first, second])
+    }
+
+    /// Creates an operation over any number of operands.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there are no operands or an operand repeats:
+    /// one logical qubit cannot be two operands of the same operation.
+    pub fn multi_qubit(
+        gate: impl Into<GateIdentity>,
+        operands: Vec<LogicalQubitId>,
+    ) -> Result<Self, crate::quantum::routing::errors::RoutingError> {
+        let gate = gate.into();
+
+        if operands.is_empty() {
+            return Err(
+                crate::quantum::routing::errors::RoutingError::invalid_operation(
+                    gate.name(),
+                    "an operation needs at least one operand",
+                ),
+            );
+        }
+
+        for (index, operand) in operands.iter().enumerate() {
+            if operands[..index].contains(operand) {
+                return Err(
+                    crate::quantum::routing::errors::RoutingError::invalid_operation(
+                        gate.name(),
+                        format!("logical qubit {operand} is used as two operands"),
+                    ),
+                );
+            }
+        }
+
+        Ok(Self::new(gate, operands))
+    }
+
     /// Returns the operation as a routing interaction.
     #[must_use]
     pub fn interaction(&self) -> QubitInteraction {

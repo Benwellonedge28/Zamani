@@ -592,7 +592,7 @@ impl BridgeMove {
     /// Endpoint order matters because the gate may be directional.
     #[inline]
     #[must_use]
-    pub fn equivalent(self, other: Self) -> bool {
+    pub fn equivalent(&self, other: &Self) -> bool {
         self == other
     }
 
@@ -605,12 +605,12 @@ impl BridgeMove {
     /// gates. Callers must use it only when the gate semantics permit endpoint
     /// reversal.
     #[must_use]
-    pub fn reversed(self) -> Self {
+    pub fn reversed(&self) -> Self {
         Self {
             control: self.target,
             bridge: self.bridge,
             target: self.control,
-            gate: self.gate,
+            gate: self.gate.clone(),
         }
     }
 
@@ -1092,13 +1092,9 @@ mod tests {
 
     #[test]
     fn rejects_missing_second_edge() {
-        let topology = Topology::builder()
-            .add_qubit(PhysicalQubitId::new(0))
-            .add_qubit(PhysicalQubitId::new(1))
-            .add_qubit(PhysicalQubitId::new(2))
-            .add_undirected_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
-            .build()
-            .expect("partial topology must be structurally valid");
+        let topology =
+            Topology::from_edges(3, [(PhysicalQubitId::new(0), PhysicalQubitId::new(1))])
+                .expect("partial topology must be structurally valid");
 
         let bridge = cx_bridge();
 
@@ -1129,10 +1125,10 @@ mod tests {
 
         assert_eq!(
             bridge.edges(),
-            [
+            (
                 (PhysicalQubitId::new(0), PhysicalQubitId::new(1),),
                 (PhysicalQubitId::new(1), PhysicalQubitId::new(2),),
-            ]
+            )
         );
     }
 
@@ -1236,7 +1232,7 @@ mod tests {
 
         let reverse = forward.reversed();
 
-        assert!(!forward.equivalent(reverse));
+        assert!(!forward.equivalent(&reverse));
     }
 
     #[test]

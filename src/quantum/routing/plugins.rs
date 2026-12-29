@@ -1577,6 +1577,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::RoutingErrorKind;
 
     use crate::quantum::routing::config::RoutingConfig;
     use crate::quantum::routing::types::RoutingAlgorithmCapabilities;
@@ -1844,7 +1845,10 @@ mod tests {
 
         assert!(matches!(
             routing_error,
-            RoutingError::from(AlgorithmError::Unsupported { .. })
+            RoutingError {
+                kind: RoutingErrorKind::Algorithm(AlgorithmError::Unsupported { .. }),
+                ..
+            }
         ));
     }
 }

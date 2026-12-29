@@ -589,6 +589,38 @@ impl PhysicalTopology {
         builder.build()
     }
 
+    /// Creates a linear topology; same as [`PhysicalTopology::line`].
+    pub fn linear(count: usize) -> Result<Self, RoutingError> {
+        Self::line(count)
+    }
+
+    /// Creates a topology with physical qubits `0..qubit_count` and the given
+    /// undirected couplings.
+    pub fn from_edges<I>(qubit_count: usize, edges: I) -> Result<Self, RoutingError>
+    where
+        I: IntoIterator,
+        I::Item: std::borrow::Borrow<(PhysicalQubitId, PhysicalQubitId)>,
+    {
+        use std::borrow::Borrow;
+
+        if qubit_count == 0 {
+            return Err(RoutingError::empty_topology());
+        }
+
+        let mut builder = TopologyBuilder::named("Custom");
+
+        for index in 0..qubit_count {
+            builder = builder.add_qubit(PhysicalQubitId::new(index))?;
+        }
+
+        for edge in edges {
+            let (a, b) = *edge.borrow();
+            builder = builder.undirected_edge(a, b)?;
+        }
+
+        builder.build()
+    }
+
     /// Creates a ring topology.
     ///
     /// A one-qubit ring has no self-loop and therefore contains no edges.
@@ -606,14 +638,17 @@ impl PhysicalTopology {
             )?;
         }
 
-        if count > 1 {
+        if count == 2 {
+            // Two qubits form a single coupling, not a doubled edge.
+            builder = builder.undirected_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))?;
+        } else if count > 2 {
+            // Every qubit couples to its successor, including the closing
+            // edge from the last qubit back to the first.
             for index in 0..count {
                 let next = (index + 1) % count;
 
-                if index < next {
-                    builder = builder
-                        .undirected_edge(PhysicalQubitId::new(index), PhysicalQubitId::new(next))?;
-                }
+                builder = builder
+                    .undirected_edge(PhysicalQubitId::new(index), PhysicalQubitId::new(next))?;
             }
         }
 
@@ -1342,6 +1377,12 @@ impl TopologyBuilder {
         builder
     }
 
+    /// Replaces all topology metadata.
+    pub fn metadata(mut self, metadata: TopologyMetadata) -> Self {
+        self.metadata = metadata;
+        self
+    }
+
     /// Sets the provider name.
     pub fn provider(mut self, provider: impl Into<String>) -> Self {
         self.metadata.provider = Some(provider.into());
@@ -1559,6 +1600,11 @@ impl PhysicalTopology {
     ///
     /// This is deliberately a small example graph, not a claim to represent
     /// a complete vendor device.
+    pub fn heavy_hex() -> Result<Self, RoutingError> {
+        Self::heavy_hex_example()
+    }
+
+    /// Small heavy-hex style example topology.
     pub fn heavy_hex_example() -> Result<Self, RoutingError> {
         let mut builder = TopologyBuilder::named("Heavy-Hex Example");
 
@@ -1685,6 +1731,7 @@ impl fmt::Display for PhysicalTopology {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::{RoutingErrorKind, TopologyError};
 
     fn p(index: usize) -> PhysicalQubitId {
         PhysicalQubitId::new(index)
@@ -1707,7 +1754,9 @@ mod tests {
     fn empty_topology_is_rejected() {
         let result = PhysicalTopology::isolated(0);
 
-        assert!(matches!(result, Err(RoutingError::empty_topology())));
+        assert!(
+            matches!(result, Err(ref routing_error) if *routing_error == RoutingError::empty_topology())
+        );
     }
 
     #[test]
@@ -1721,7 +1770,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_topology(_.to_string()))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ));
     }
 
@@ -1734,7 +1786,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_topology(_.to_string()))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ));
     }
 
@@ -1753,7 +1808,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_topology(_.to_string()))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ));
     }
 
@@ -1907,10 +1965,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::invalid_calibration(
-                "calibration",
-                _.to_string()
-            ))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::InvalidCalibration { .. }),
+                ..
+            })
         ));
     }
 

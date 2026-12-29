@@ -165,8 +165,8 @@ use crate::quantum::routing::result::{
 };
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RouteDisposition, RoutingMove,
-    RoutingOperation, RoutingSeed, RoutingWorkload,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, QubitInteraction,
+    RouteDisposition, RoutingMove, RoutingOperation, RoutingSeed, RoutingWorkload,
 };
 
 // =============================================================================
@@ -396,6 +396,23 @@ impl SabreRouter {
     }
 
     /// Routes using a temporary heuristic override.
+    pub fn route_with_mapping(
+        &self,
+        operations: &[QuantumOperation],
+        topology: &Topology,
+        initial_mapping: &QubitMapping,
+        config: &RoutingConfig,
+    ) -> Result<RoutingResult, RoutingError> {
+        self.route(
+            &RoutingWorkload::from_operations(operations),
+            topology,
+            initial_mapping,
+            config,
+        )
+    }
+
+    /// Routes with an explicitly selected heuristic, leaving `self`
+    /// unchanged.
     pub fn route_with_heuristic(
         &self,
         workload: &RoutingWorkload,

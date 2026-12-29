@@ -820,9 +820,12 @@ fn canonical_edge(a: PhysicalQubitId, b: PhysicalQubitId) -> (PhysicalQubitId, P
     }
 }
 
-/// Returns the configured iteration limit, with an overflow-safe fallback.
+/// Returns the configured per-operation iteration budget.
+///
+/// A budget of zero is honored literally: only operations that are already
+/// executable can be routed.
 fn effective_iteration_limit(config: &RoutingConfig) -> usize {
-    config.limits.max_iterations.max(1)
+    config.limits.max_iterations
 }
 
 /// Overflow-safe increment used for metrics and counters.
@@ -839,6 +842,8 @@ fn checked_increment(value: usize, counter: &'static str) -> Result<usize, Routi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::RoutingErrorKind;
+    use crate::quantum::routing::types::LogicalQubitId;
 
     // -------------------------------------------------------------------------
     // Test helper
@@ -884,8 +889,15 @@ mod tests {
             QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
                 .expect("operation must be valid");
 
-        let input = RoutingInput::new(&[operation], &topology, &mapping, &default_config())
-            .expect("input must be valid");
+        let config = default_config();
+
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
         let result = BasicRouter::new()
             .route(&input)
@@ -917,8 +929,15 @@ mod tests {
             QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
                 .expect("operation must be valid");
 
-        let input = RoutingInput::new(&[operation], &topology, &mapping, &default_config())
-            .expect("input must be valid");
+        let config = default_config();
+
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
         let result = BasicRouter::new()
             .route(&input)
@@ -929,9 +948,11 @@ mod tests {
         assert!(result.operations.len() >= 2);
 
         assert!(result
+            .layout
             .final_mapping
-            .validate_with(|physical| topology.contains(physical))
-            .is_ok());
+            .logical_to_physical()
+            .iter()
+            .all(|(_, physical)| topology.contains(*physical)));
     }
 
     // -------------------------------------------------------------------------
@@ -957,8 +978,13 @@ mod tests {
 
         let config = default_config();
 
-        let input = RoutingInput::new(&[operation], &topology, &mapping, &config)
-            .expect("input must be valid");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
         let first = BasicRouter::new()
             .route(&input)
@@ -970,7 +996,7 @@ mod tests {
 
         assert_eq!(first.operations, second.operations);
 
-        assert_eq!(first.final_mapping, second.final_mapping);
+        assert_eq!(first.layout.final_mapping, second.layout.final_mapping);
 
         assert_eq!(first.metrics.inserted_swaps, second.metrics.inserted_swaps);
     }
@@ -1000,10 +1026,15 @@ mod tests {
 
         let mut config = default_config();
 
-        config.max_iterations = 0;
+        config.limits.max_iterations = 0;
 
-        let input = RoutingInput::new(&[operation], &topology, &mapping, &config)
-            .expect("input construction must succeed");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input construction must succeed");
 
         let result = BasicRouter::new().route(&input);
 
@@ -1064,8 +1095,13 @@ mod tests {
 
         let config = default_config();
 
-        let input = RoutingInput::new(&[operation], &topology, &mapping, &config)
-            .expect("input should be structurally valid");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input should be structurally valid");
 
         let error = BasicRouter::new()
             .route(&input)
@@ -1073,7 +1109,10 @@ mod tests {
 
         assert!(matches!(
             error,
-            RoutingError::UnsupportedArity { .. } | RoutingError::InvalidQuantumOperation { .. }
+            RoutingError {
+                kind: RoutingErrorKind::Operation(_),
+                ..
+            }
         ));
     }
 

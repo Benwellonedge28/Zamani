@@ -1730,9 +1730,10 @@ fn mapping_errors_are_displayable_for_diagnostics() {
 fn transaction_error_is_displayable() {
     let operation_error = MappingTransactionError::Operation("failed");
 
-    let invariant_error = MappingTransactionError::Invariant(MappingError::InvariantViolation {
-        message: "invalid".to_string(),
-    });
+    let invariant_error =
+        MappingTransactionError::<&str>::Invariant(MappingError::InvariantViolation {
+            message: "invalid".to_string(),
+        });
 
     assert!(!operation_error.to_string().is_empty());
     assert!(!invariant_error.to_string().is_empty());

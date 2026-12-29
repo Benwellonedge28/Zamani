@@ -1331,6 +1331,7 @@ fn map_error(error: MappingError) -> RoutingError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::{OperationError, RoutingErrorKind};
 
     use std::collections::BTreeMap;
 
@@ -1454,7 +1455,10 @@ mod tests {
 
         assert!(matches!(
             error,
-            RoutingError::RoutingFailed { .. } | RoutingError::Disconnected { .. }
+            RoutingError {
+                kind: RoutingErrorKind::Path(_) | RoutingErrorKind::Topology(_),
+                ..
+            }
         ));
 
         assert_eq!(mapping.snapshot(), original);
@@ -1476,7 +1480,13 @@ mod tests {
             .route_workload(&topology, &mapping, &workload, &config())
             .expect_err("duplicate operand must fail");
 
-        assert!(matches!(error, RoutingError::invalid_input(_.to_string())));
+        assert!(matches!(
+            error,
+            RoutingError {
+                kind: RoutingErrorKind::InvalidInput { .. },
+                ..
+            }
+        ));
     }
 
     #[test]
@@ -1505,7 +1515,13 @@ mod tests {
 
         assert!(matches!(
             error,
-            RoutingError::unsupported_arity("operation", 3)
+            RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
+                ..
+            }
         ));
     }
 

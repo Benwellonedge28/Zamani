@@ -750,7 +750,7 @@ pub use types::RoutingOperation;
 // Compile-time architectural checks
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod namespace_tests {
     use super::*;
 
@@ -780,7 +780,7 @@ mod namespace_tests {
             let _ = &mapping::QubitMapping::validate;
             let _ = &config::RoutingConfig::validate;
             let _ = &path::PathFinder::new;
-            let _ = &router::Router::new;
+            let _ = &router::QuantumRouter::new;
             let _ = &verification::RoutingVerifier::new;
         }
 
@@ -801,50 +801,50 @@ mod namespace_tests {
 // The test files themselves are intentionally kept independent from this
 // namespace implementation. They consume the public routing contracts.
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/basic.rs"]
 mod routing_test_basic;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/directed.rs"]
 mod routing_test_directed;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/end_to_end.rs"]
 mod routing_test_end_to_end;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/lookahead.rs"]
 mod routing_test_lookahead;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/mapping.rs"]
 mod routing_test_mapping;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/multi_qubit.rs"]
 mod routing_test_multi_qubit;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/noise_aware.rs"]
 mod routing_test_noise_aware;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/sabre.rs"]
 mod routing_test_sabre;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/shortest_path.rs"]
 mod routing_test_shortest_path;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/topology.rs"]
 mod routing_test_topology;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/transactional.rs"]
 mod routing_test_transactional;
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 #[path = "tests/verification.rs"]
 mod routing_test_verification;

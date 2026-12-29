@@ -555,7 +555,7 @@ fn shared_noise_model_can_be_injected() {
         Duration::from_micros(100),
     ));
 
-    let router = NoiseAwareRouter::new().with_shared_noise_model(Arc::clone(&model));
+    let router = NoiseAwareRouter::new().with_shared_noise_model(model.clone());
 
     assert_eq!(router.noise_model_name(), "calibrated-test");
 }
@@ -811,12 +811,14 @@ fn route_duration_is_accumulated() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
         RoutingOperation::Gate {
             gate: GateIdentity::Cx,
-            operands: vec![lq(0), lq(1)],
+            operands: vec![pq(0), pq(1)],
+            logical_operands: vec![lq(0), lq(1)],
         },
     ];
 
@@ -846,7 +848,8 @@ fn duration_weight_contributes_to_objective() {
 
     let operations = vec![RoutingOperation::Gate {
         gate: GateIdentity::H,
-        operands: vec![lq(0)],
+        operands: vec![pq(0)],
+        logical_operands: vec![lq(0)],
     }];
 
     let score = router
@@ -875,7 +878,8 @@ fn calibrated_operations_are_counted() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
@@ -896,7 +900,8 @@ fn unknown_calibration_is_counted() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
@@ -1093,7 +1098,8 @@ fn weighted_score_combines_error_duration_and_swap_count() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
@@ -1192,7 +1198,9 @@ fn non_adjacent_noise_aware_route_succeeds() {
 
     let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 2)];
 
-    let input = RoutingInput::new(&operations, &topology, &mapping, &test_config())
+    let config = test_config();
+
+    let input = RoutingInput::new(&operations, &topology, &mapping, &config)
         .expect("routing input must be valid");
 
     let result = NoiseAwareRouter::new()
@@ -1369,7 +1377,7 @@ fn initial_mapping_in_result_matches_caller_mapping() {
         )
         .expect("routing must succeed");
 
-    assert_eq!(result.initial_mapping(), &mapping);
+    assert_eq!(&result.initial_mapping(), &mapping);
 }
 
 #[test]
@@ -1392,7 +1400,7 @@ fn final_mapping_remains_valid() {
 
     result
         .final_mapping()
-        .validate(&topology)
+        .validate_against(&topology)
         .expect("noise-aware routing must preserve mapping validity");
 }
 
@@ -1608,11 +1616,13 @@ fn multiple_operations_are_scored_independently() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(1)],
+            operands: vec![pq(1)],
+            logical_operands: vec![lq(1)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
     ];
@@ -1641,7 +1651,8 @@ fn swap_count_is_accounted_separately_from_operation_count() {
     let operations = vec![
         RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(0)],
+            operands: vec![pq(0)],
+            logical_operands: vec![lq(0)],
         },
         RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) }),
         RoutingOperation::Move(RoutingMove::Swap { a: pq(1), b: pq(2) }),
@@ -1669,7 +1680,8 @@ fn calibrated_model_can_assign_different_quality_to_gate_and_swap() {
 
     let gate = RoutingOperation::Gate {
         gate: GateIdentity::H,
-        operands: vec![lq(0)],
+        operands: vec![pq(0)],
+        logical_operands: vec![lq(0)],
     };
 
     let swap = RoutingOperation::Move(RoutingMove::Swap { a: pq(0), b: pq(1) });
@@ -1707,7 +1719,8 @@ fn bounded_large_route_remains_numerically_valid() {
     for index in 0..1_000 {
         operations.push(RoutingOperation::Gate {
             gate: GateIdentity::H,
-            operands: vec![lq(index % 16)],
+            operands: vec![pq(index % 16)],
+            logical_operands: vec![lq(index % 16)],
         });
 
         if index % 2 == 0 {
@@ -1795,7 +1808,8 @@ fn invalid_model_does_not_produce_a_partial_successful_score() {
 
     let operations = vec![RoutingOperation::Gate {
         gate: GateIdentity::H,
-        operands: vec![lq(0)],
+        operands: vec![pq(0)],
+        logical_operands: vec![lq(0)],
     }];
 
     let result = router.score_route(&operations);

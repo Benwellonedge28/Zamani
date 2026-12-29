@@ -500,6 +500,31 @@ impl QubitMapping {
         Ok(mapping)
     }
 
+    /// Creates a mapping from logical/physical pairs and checks that every
+    /// physical qubit exists in `topology`.
+    pub fn from_pairs<I>(
+        pairs: I,
+        topology: &crate::quantum::routing::topology::PhysicalTopology,
+    ) -> Result<Self, MappingError>
+    where
+        I: IntoIterator<Item = (LogicalQubitId, PhysicalQubitId)>,
+    {
+        let mapping = Self::from_assignments(pairs)?;
+
+        mapping.validate_against(topology)?;
+
+        Ok(mapping)
+    }
+
+    /// Validates the mapping and checks that every physical qubit it uses
+    /// exists in `topology`.
+    pub fn validate_against(
+        &self,
+        topology: &crate::quantum::routing::topology::PhysicalTopology,
+    ) -> Result<(), MappingError> {
+        self.validate_with(|physical| topology.contains(physical))
+    }
+
     /// Creates a mapping from an iterator with a caller-supplied operation
     /// bound.
     ///

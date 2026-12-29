@@ -1013,8 +1013,7 @@ mod tests {
             b: PhysicalQubitId::new(1),
         });
 
-        let estimate = ConservativeNoiseModel
-            .new()
+        let estimate = ConservativeNoiseModel::new()
             .estimate(&operation)
             .expect("fallback model must be valid");
 

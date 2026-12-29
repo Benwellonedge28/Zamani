@@ -51,7 +51,7 @@
 //!
 //! The current `BasicRouter` deliberately supports the deterministic 1-/2-qubit
 //! routing baseline. Its input validator therefore rejects arity greater than
-//! two with `RoutingError::UnsupportedArity`. This test file freezes that
+//! two with `RoutingError { kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }), .. }`. This test file freezes that
 //! behavior while separately testing the configuration-level
 //! `MultiQubitPolicy` contract so future native multi-qubit-capable algorithms
 //! can be introduced without weakening the safety boundary.
@@ -182,6 +182,7 @@ use crate::quantum::routing::config::{
     MultiQubitPolicy, RoutingAlgorithm, RoutingConfig, RoutingObjective, VerificationLevel,
 };
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{OperationError, RoutingErrorKind};
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
@@ -481,9 +482,11 @@ fn ccx_is_rejected_by_two_qubit_basic_router() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -503,9 +506,11 @@ fn cswap_is_rejected_by_two_qubit_basic_router() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -530,9 +535,11 @@ fn custom_three_qubit_gate_is_rejected_by_two_qubit_basic_router() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -556,9 +563,11 @@ fn four_qubit_operation_is_rejected() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 4,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 4,
+                    ..
+                }),
                 ..
             })
         ),
@@ -578,9 +587,11 @@ fn five_qubit_operation_is_rejected() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 5,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 5,
+                    ..
+                }),
                 ..
             })
         ),
@@ -600,9 +611,11 @@ fn arbitrary_high_arity_operation_is_rejected_without_special_gate_names() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 8,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 8,
+                    ..
+                }),
                 ..
             })
         ),
@@ -634,9 +647,11 @@ fn adjacent_ccx_is_still_rejected_by_two_qubit_router() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -656,9 +671,11 @@ fn multi_qubit_rejection_is_independent_of_topology_distance() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -686,9 +703,11 @@ fn decompose_policy_does_not_make_basic_router_a_synthesis_engine() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -712,9 +731,11 @@ fn auto_policy_does_not_allow_silent_three_qubit_synthesis() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -736,9 +757,11 @@ fn reject_policy_does_not_change_the_structured_failure_contract() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -790,7 +813,13 @@ fn rejected_multi_qubit_operation_does_not_insert_swaps() {
 
     // There is deliberately no result to inspect for inserted routing moves.
     // This assertion makes the intended transaction boundary explicit.
-    assert!(matches!(result, Err(RoutingError::UnsupportedArity { .. })));
+    assert!(matches!(
+        result,
+        Err(RoutingError {
+            kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }),
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -814,9 +843,11 @@ fn rejected_multi_qubit_operation_does_not_create_partial_result() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -844,9 +875,11 @@ fn unsupported_multi_qubit_operation_is_not_hidden_by_preceding_supported_operat
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -870,9 +903,11 @@ fn unsupported_multi_qubit_operation_is_not_hidden_by_following_supported_operat
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -903,9 +938,11 @@ fn three_qubit_operation_with_duplicate_operand_remains_unsupported_arity() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -995,9 +1032,11 @@ fn arity_two_is_the_highest_supported_arity_of_basic_router() {
     assert!(
         matches!(
             unsupported_result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1018,19 +1057,20 @@ fn multi_qubit_rejection_cannot_be_bypassed_by_large_operation_limit() {
 
     let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::NativeOnly);
 
-    assert!(
-        config.max_operations >= operations.len(),
-        "test must not accidentally fail because of the operation-count limit"
-    );
+    // RoutingConfig has no operation-count limit, so this test cannot fail
+    // because of one.
+    assert!(!operations.is_empty());
 
     let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 8,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 8,
+                    ..
+                }),
                 ..
             })
         ),

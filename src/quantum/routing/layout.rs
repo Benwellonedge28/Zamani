@@ -1977,21 +1977,7 @@ mod tests {
     use super::*;
 
     fn line_topology(count: usize) -> PhysicalTopology {
-        let mut builder = PhysicalTopology::builder();
-
-        for index in 0..count {
-            builder
-                .add_qubit(PhysicalQubitId::new(index))
-                .expect("test qubit");
-        }
-
-        for index in 0..count.saturating_sub(1) {
-            builder
-                .add_undirected_edge(PhysicalQubitId::new(index), PhysicalQubitId::new(index + 1))
-                .expect("test edge");
-        }
-
-        builder.build().expect("valid test topology")
+        PhysicalTopology::line(count).expect("valid test topology")
     }
 
     fn input(count: usize, interactions: Vec<QubitInteraction>) -> LayoutInput {

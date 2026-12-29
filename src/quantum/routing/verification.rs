@@ -429,7 +429,7 @@ impl VerificationReport {
 /// - easy parallel use for benchmark trials.
 ///
 /// The topology and routing state are supplied per verification call.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RoutingVerifier;
 
 impl RoutingVerifier {
@@ -2059,15 +2059,11 @@ mod tests {
     fn rejects_illegal_direction() {
         let mut builder = PhysicalTopology::builder();
 
-        builder = builder.qubit(PhysicalQubitId::new(0)).expect("qubit");
-        builder = builder.qubit(PhysicalQubitId::new(1)).expect("qubit");
+        builder = builder.add_qubit(PhysicalQubitId::new(0)).expect("qubit");
+        builder = builder.add_qubit(PhysicalQubitId::new(1)).expect("qubit");
 
         builder = builder
-            .edge(PhysicalEdge::new(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1),
-                EdgeDirection::Forward,
-            ))
+            .directed_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
             .expect("edge");
 
         let topology = builder.build().expect("directed topology");
