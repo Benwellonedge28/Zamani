@@ -1242,7 +1242,7 @@ impl LayoutEngine {
             LayoutStrategy::Custom(name) => {
                 let strategy = self
                     .custom_strategies
-                    .get(name)
+                    .get(&name)
                     .ok_or_else(|| LayoutError::CustomStrategyUnavailable { name: name.clone() })?;
 
                 strategy.compute(input, topology, config)
@@ -1478,7 +1478,8 @@ impl InteractionGraph {
     }
 
     fn build_unchecked(input: &LayoutInput) -> Self {
-        let mut adjacency = BTreeMap::new();
+        let mut adjacency: BTreeMap<LogicalQubitId, BTreeMap<LogicalQubitId, u64>> =
+            BTreeMap::new();
 
         for logical in input.logical_qubits() {
             adjacency.insert(logical.id, BTreeMap::new());
@@ -1964,7 +1965,7 @@ fn layout_error_to_routing_error(error: LayoutError) -> RoutingError {
      * We convert at the integration boundary instead of making layout depend
      * on router/transpiler implementation details.
      */
-    RoutingError::InvalidConfiguration(format!("layout: {error}"))
+    RoutingError::invalid_configuration("layout", format!("layout: {error}"))
 }
 
 // =============================================================================

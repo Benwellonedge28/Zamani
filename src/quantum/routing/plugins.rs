@@ -1087,7 +1087,7 @@ impl RoutingPluginRegistry {
             return Err(PluginError::ConfigurationUnsupported {
                 plugin: descriptor.metadata().name().to_string(),
                 algorithm: algorithm.name().to_string(),
-                configuration: config.algorithm().to_string(),
+                configuration: config.algorithm.to_string(),
             });
         }
 
@@ -1198,9 +1198,9 @@ fn ensure_configuration_compatible(
 ) -> Result<(), PluginError> {
     let capabilities = metadata.capabilities();
 
-    let algorithm = config.algorithm();
+    let algorithm = &config.algorithm;
 
-    if config.deterministic() && !capabilities.supports_deterministic_trials {
+    if config.deterministic && !capabilities.supports_deterministic_trials {
         return Err(PluginError::ConfigurationUnsupported {
             plugin: metadata.name().to_string(),
             algorithm: algorithm.to_string(),
@@ -1210,7 +1210,7 @@ fn ensure_configuration_compatible(
         });
     }
 
-    if config.lookahead_depth() > 0 && !capabilities.supports_lookahead {
+    if config.limits.lookahead_depth > 0 && !capabilities.supports_lookahead {
         return Err(PluginError::ConfigurationUnsupported {
             plugin: metadata.name().to_string(),
             algorithm: algorithm.to_string(),
@@ -1315,7 +1315,7 @@ fn validate_metadata_string(
 /// algorithm.
 ///
 /// When a plugin is selected by the main routing engine, callers may translate
-/// these errors into the canonical `RoutingError::Algorithm(...)` boundary.
+/// these errors into the canonical `RoutingError::from(...)` boundary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PluginError {
     /// Plugin identifier is invalid.
@@ -1502,39 +1502,31 @@ impl From<PluginError> for RoutingError {
                 plugin,
                 configuration,
                 ..
-            } => RoutingError::Algorithm(
-                AlgorithmError::Incompatible {
+            } => RoutingError::from(AlgorithmError::Incompatible {
                     algorithm: plugin,
                     reason: configuration,
-                },
-            ),
+                }),
 
             PluginError::NotRegistered { name } => {
-                RoutingError::Algorithm(
-                    AlgorithmError::Unsupported {
+                RoutingError::from(AlgorithmError::Unsupported {
                         algorithm: name,
-                    },
-                )
+                    })
             }
 
             PluginError::UnsupportedApiVersion {
                 requested,
                 supported,
-            } => RoutingError::Algorithm(
-                AlgorithmError::Incompatible {
+            } => RoutingError::from(AlgorithmError::Incompatible {
                     algorithm: "plugin_api".to_string(),
                     reason: format!(
                         "plugin API version {requested} is unsupported; supported version is {supported}"
                     ),
-                },
-            ),
+                }),
 
-            _ => RoutingError::Algorithm(
-                AlgorithmError::SearchFailed {
+            _ => RoutingError::from(AlgorithmError::SearchFailed {
                     algorithm: "plugin_registry".to_string(),
                     detail,
-                },
-            ),
+                }),
         }
     }
 }
@@ -1604,7 +1596,7 @@ mod tests {
             _input: &crate::quantum::routing::types::RoutingInput,
             _config: &RoutingConfig,
         ) -> Result<crate::quantum::routing::result::RoutingResult, RoutingError> {
-            Err(RoutingError::Algorithm(AlgorithmError::NoValidResult {
+            Err(RoutingError::from(AlgorithmError::NoValidResult {
                 algorithm: "test".to_string(),
             }))
         }
@@ -1852,7 +1844,7 @@ mod tests {
 
         assert!(matches!(
             routing_error,
-            RoutingError::Algorithm(AlgorithmError::Unsupported { .. })
+            RoutingError::from(AlgorithmError::Unsupported { .. })
         ));
     }
 }

@@ -156,6 +156,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::{LayoutStrategy, RoutingConfig, RoutingObjective};
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::{MappingError, QubitMapping};
@@ -164,8 +165,8 @@ use crate::quantum::routing::result::{
 };
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RouteDisposition,
-    RoutingAlgorithm, RoutingMove, RoutingOperation, RoutingSeed, RoutingWorkload,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RouteDisposition, RoutingMove,
+    RoutingOperation, RoutingSeed, RoutingWorkload,
 };
 
 // =============================================================================
@@ -1273,7 +1274,7 @@ fn build_extended_set(
 
         if front
             .iter()
-            .any(|front_index| interactions_conflict(&interactions[front_index], candidate))
+            .any(|front_index| interactions_conflict(&interactions[*front_index], candidate))
         {
             extended.push(index);
         }

@@ -391,7 +391,6 @@ pub mod swap;
 ///
 /// Bridge operations are capability-dependent. The implementation must never
 /// assume that a bridge is universally supported by quantum hardware.
-#[cfg(feature = "full")]
 pub mod bridge;
 
 /// Logical-state permutation produced by one or more movement operations.
@@ -401,7 +400,6 @@ pub mod bridge;
 pub mod permutation;
 
 /// Production-grade movement execution layer for the quantum routing subsystem.
-#[cfg(feature = "full")]
 pub mod router;
 
 // =============================================================================
@@ -433,8 +431,10 @@ pub use bridge::BridgeMove;
 /// ```text
 /// crate::quantum::routing::moves::QubitPermutation
 /// ```
-#[cfg(feature = "full")]
-pub use permutation::QubitPermutation;
+pub use permutation::PhysicalPermutation as QubitPermutation;
+
+/// Canonical name of the physical permutation type.
+pub use permutation::PhysicalPermutation;
 
 // =============================================================================
 // Movement namespace

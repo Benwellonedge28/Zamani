@@ -231,6 +231,7 @@
 
 use std::time::{Duration, Instant};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::{LayoutStrategy, RoutingConfig};
 use crate::quantum::routing::errors::{RoutingError, RoutingResult};
 use crate::quantum::routing::mapping::{MappingError, QubitMapping, QubitMappingSnapshot};
@@ -242,8 +243,7 @@ use crate::quantum::routing::result::{
 use crate::quantum::routing::topology::PhysicalTopology;
 use crate::quantum::routing::types::{
     GateIdentity, LogicalQubitId, PhysicalQubitId, QubitInteraction, RouteDisposition,
-    RoutingAlgorithm, RoutingEvent, RoutingMove, RoutingOperation, RoutingPhase, RoutingSeed,
-    RoutingWorkload,
+    RoutingEvent, RoutingMove, RoutingOperation, RoutingPhase, RoutingSeed, RoutingWorkload,
 };
 
 // =============================================================================
@@ -281,7 +281,7 @@ const SWAP_GATE_NAME: &str = "swap";
 /// This makes one instance safe to reuse sequentially and naturally suitable
 /// for parallel independent routing trials when the caller owns separate
 /// instances or uses immutable references.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct ShortestPathRouter {
     path_finder: PathFinder,
 }
@@ -391,9 +391,7 @@ impl ShortestPathRouter {
 
         for interaction in workload.interactions() {
             routing_iterations = routing_iterations.checked_add(1).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(
-                    "routing iteration counter overflow".to_string(),
-                )
+                RoutingError::internal_invariant("routing iteration counter overflow".to_string())
             })?;
 
             self.check_iteration_limit(routing_iterations, config, started)?;
@@ -541,7 +539,7 @@ impl ShortestPathRouter {
         self.validate_interaction(topology, mapping, interaction, config)?;
 
         match interaction.arity() {
-            0 => Err(RoutingError::InvalidInstruction(
+            0 => Err(RoutingError::invalid_input(
                 "routing interaction contains zero operands".to_string(),
             )),
 
@@ -573,9 +571,10 @@ impl ShortestPathRouter {
                 started,
             ),
 
-            _ => Err(RoutingError::UnsupportedArity {
-                arity: interaction.arity(),
-            }),
+            _ => Err(RoutingError::unsupported_arity(
+                "operation",
+                interaction.arity(),
+            )),
         }
     }
 
@@ -584,20 +583,24 @@ impl ShortestPathRouter {
     // =========================================================================
 
     fn validate_configuration(&self, config: &RoutingConfig) -> RoutingResult<()> {
-        config
-            .validate()
-            .map_err(|error| RoutingError::InvalidConfiguration(error.to_string()))?;
+        config.validate().map_err(|error| {
+            RoutingError::invalid_configuration("shortest_path", error.to_string())
+        })?;
 
         if config.algorithm != RoutingAlgorithm::ShortestPath {
-            return Err(RoutingError::InvalidConfiguration(format!(
-                "ShortestPathRouter received algorithm `{}`; \
+            return Err(RoutingError::invalid_configuration(
+                "shortest_path",
+                format!(
+                    "ShortestPathRouter received algorithm `{}`; \
                      expected `shortest_path`",
-                config.algorithm.name()
-            )));
+                    config.algorithm.name()
+                ),
+            ));
         }
 
         if !config.allow_swap {
-            return Err(RoutingError::InvalidConfiguration(
+            return Err(RoutingError::invalid_configuration(
+                "shortest_path",
                 "shortest-path routing requires allow_swap=true \
                  when a non-adjacent interaction must be routed"
                     .to_string(),
@@ -617,32 +620,29 @@ impl ShortestPathRouter {
         topology.validate()?;
 
         if topology.qubit_count() == 0 {
-            return Err(RoutingError::EmptyTopology);
+            return Err(RoutingError::empty_topology());
         }
 
         if workload.logical_qubit_count() > topology.qubit_count() {
-            return Err(RoutingError::InsufficientQubits {
-                required: workload.logical_qubit_count(),
-                available: topology.qubit_count(),
-            });
+            return Err(RoutingError::insufficient_physical_qubits(
+                workload.logical_qubit_count(),
+                topology.qubit_count(),
+            ));
         }
 
         if workload.logical_qubit_count() > config.limits.max_iterations {
             // This is not normally the limiting factor, but prevents a
             // pathological workload from bypassing configured search limits.
-            return Err(RoutingError::ResourceLimitExceeded(format!(
-                "logical workload contains {} qubits, \
-                     exceeding configured routing limit {}",
-                workload.logical_qubit_count(),
-                config.limits.max_iterations
-            )));
+            return Err(RoutingError::iteration_limit_exceeded(
+                config.limits.max_iterations,
+            ));
         }
 
         mapping.validate().map_err(map_error)?;
 
         for logical in workload.logical_qubits() {
             if !mapping.contains_logical(*logical) {
-                return Err(RoutingError::InvalidLogicalQubit(format!(
+                return Err(RoutingError::unknown_logical_qubit(format!(
                     "logical qubit {logical} is not present \
                              in the supplied routing mapping"
                 )));
@@ -660,7 +660,7 @@ impl ShortestPathRouter {
         config: &RoutingConfig,
     ) -> RoutingResult<()> {
         if interaction.arity() == 0 {
-            return Err(RoutingError::InvalidInstruction(
+            return Err(RoutingError::invalid_input(
                 "empty routing interaction".to_string(),
             ));
         }
@@ -669,14 +669,14 @@ impl ShortestPathRouter {
 
         for logical in interaction.operands() {
             if !seen.insert(*logical) {
-                return Err(RoutingError::InvalidInstruction(format!(
+                return Err(RoutingError::invalid_input(format!(
                     "interaction contains duplicate logical \
                          operand {logical}"
                 )));
             }
 
             if !mapping.contains_logical(*logical) {
-                return Err(RoutingError::InvalidLogicalQubit(format!(
+                return Err(RoutingError::unknown_logical_qubit(format!(
                     "logical operand {logical} is not mapped"
                 )));
             }
@@ -688,33 +688,28 @@ impl ShortestPathRouter {
                 | crate::quantum::routing::config::MultiQubitPolicy::NativeOnly
                 | crate::quantum::routing::config::MultiQubitPolicy::Decompose
                 | crate::quantum::routing::config::MultiQubitPolicy::Auto => {
-                    return Err(RoutingError::UnsupportedArity {
-                        arity: interaction.arity(),
-                    });
+                    return Err(RoutingError::unsupported_arity(
+                        "operation",
+                        interaction.arity(),
+                    ));
                 }
             }
         }
 
         for logical in interaction.operands() {
             let physical = mapping.physical_of(*logical).ok_or_else(|| {
-                RoutingError::InvalidLogicalQubit(format!(
+                RoutingError::unknown_logical_qubit(format!(
                     "logical operand {logical} has no \
                              physical location"
                 ))
             })?;
 
             if !topology.contains(physical) {
-                return Err(RoutingError::InvalidPhysicalQubit(format!(
-                    "logical operand {logical} maps to \
-                             unregistered physical qubit {physical}"
-                )));
+                return Err(RoutingError::unknown_physical_qubit(physical.index()));
             }
 
             if !topology.is_available(physical) {
-                return Err(RoutingError::InvalidPhysicalQubit(format!(
-                    "logical operand {logical} maps to \
-                             unavailable physical qubit {physical}"
-                )));
+                return Err(RoutingError::qubit_unavailable(physical.index()));
             }
         }
 
@@ -737,16 +732,14 @@ impl ShortestPathRouter {
         let logical = interaction.operands()[0];
 
         let physical = mapping.physical_of(logical).ok_or_else(|| {
-            RoutingError::InvalidLogicalQubit(format!(
+            RoutingError::unknown_logical_qubit(format!(
                 "logical qubit {logical} has no physical \
                          location"
             ))
         })?;
 
         if !topology.contains(physical) {
-            return Err(RoutingError::InvalidPhysicalQubit(format!(
-                "physical qubit {physical} does not exist"
-            )));
+            return Err(RoutingError::unknown_physical_qubit(physical.index()));
         }
 
         operations.push(RoutingOperation::Gate {
@@ -791,11 +784,11 @@ impl ShortestPathRouter {
         let gate = interaction.gate();
 
         let initial_a = mapping.physical_of(logical_a).ok_or_else(|| {
-            RoutingError::InvalidLogicalQubit(format!("logical qubit {logical_a} is unmapped"))
+            RoutingError::unknown_logical_qubit(format!("logical qubit {logical_a} is unmapped"))
         })?;
 
         let initial_b = mapping.physical_of(logical_b).ok_or_else(|| {
-            RoutingError::InvalidLogicalQubit(format!("logical qubit {logical_b} is unmapped"))
+            RoutingError::unknown_logical_qubit(format!("logical qubit {logical_b} is unmapped"))
         })?;
 
         // Fast path: already executable.
@@ -833,10 +826,10 @@ impl ShortestPathRouter {
         let candidate = match selected {
             Some(candidate) => candidate,
             None => {
-                return Err(RoutingError::RoutingFailed {
-                    from: initial_a,
-                    to: initial_b,
-                });
+                return Err(RoutingError::no_routing_path(
+                    usize::from(initial_a),
+                    usize::from(initial_b),
+                ));
             }
         };
 
@@ -854,16 +847,14 @@ impl ShortestPathRouter {
             )?;
 
             *routing_iterations = routing_iterations.checked_add(1).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(
-                    "routing iteration counter overflow".to_string(),
-                )
+                RoutingError::internal_invariant("routing iteration counter overflow".to_string())
             })?;
 
             self.check_swap_limit(*inserted_swaps, config)?;
         }
 
         let final_a = mapping.physical_of(logical_a).ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(
+            RoutingError::internal_invariant(
                 "logical operand disappeared from mapping after \
                      shortest-path routing"
                     .to_string(),
@@ -871,7 +862,7 @@ impl ShortestPathRouter {
         })?;
 
         let final_b = mapping.physical_of(logical_b).ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(
+            RoutingError::internal_invariant(
                 "second logical operand disappeared from mapping \
                      after shortest-path routing"
                     .to_string(),
@@ -879,7 +870,7 @@ impl ShortestPathRouter {
         })?;
 
         if !topology.supports_gate(gate.name(), final_a, final_b) {
-            return Err(RoutingError::InternalInvariantViolation(format!(
+            return Err(RoutingError::internal_invariant(format!(
                 "shortest-path candidate completed but gate `{}` \
                      remains physically unsupported at {final_a} -> {final_b}",
                 gate.name()
@@ -914,7 +905,7 @@ impl ShortestPathRouter {
         physical_two_qubit_operations: &mut usize,
     ) -> RoutingResult<()> {
         if physical_a == physical_b {
-            return Err(RoutingError::InternalInvariantViolation(format!(
+            return Err(RoutingError::internal_invariant(format!(
                 "two-qubit gate `{}` resolved to identical \
                          physical operands {physical_a}",
                 gate.name()
@@ -929,7 +920,7 @@ impl ShortestPathRouter {
 
         *routed_two_qubit_operations =
             routed_two_qubit_operations.checked_add(1).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(
+                RoutingError::internal_invariant(
                     "routed two-qubit operation counter overflow".to_string(),
                 )
             })?;
@@ -938,7 +929,7 @@ impl ShortestPathRouter {
             physical_two_qubit_operations
                 .checked_add(1)
                 .ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation(
+                    RoutingError::internal_invariant(
                         "physical two-qubit operation counter overflow".to_string(),
                     )
                 })?;
@@ -966,11 +957,11 @@ impl ShortestPathRouter {
         move_a_toward_b: bool,
     ) -> RoutingResult<Option<PathCandidate>> {
         let physical_a = mapping.physical_of(logical_a).ok_or_else(|| {
-            RoutingError::InvalidLogicalQubit(format!("logical qubit {logical_a} is unmapped"))
+            RoutingError::unknown_logical_qubit(format!("logical qubit {logical_a} is unmapped"))
         })?;
 
         let physical_b = mapping.physical_of(logical_b).ok_or_else(|| {
-            RoutingError::InvalidLogicalQubit(format!("logical qubit {logical_b} is unmapped"))
+            RoutingError::unknown_logical_qubit(format!("logical qubit {logical_b} is unmapped"))
         })?;
 
         let path = if move_a_toward_b {
@@ -1011,7 +1002,7 @@ impl ShortestPathRouter {
 
                 let movement = self.validate_swap_candidate(topology, left, right, config)?;
 
-                self.apply_simulated_swap(&mut simulated_mapping, movement)?;
+                self.apply_simulated_swap(&mut simulated_mapping, movement.clone())?;
 
                 moves.push(movement);
             }
@@ -1036,14 +1027,14 @@ impl ShortestPathRouter {
 
                 let movement = self.validate_swap_candidate(topology, left, right, config)?;
 
-                self.apply_simulated_swap(&mut simulated_mapping, movement)?;
+                self.apply_simulated_swap(&mut simulated_mapping, movement.clone())?;
 
                 moves.push(movement);
             }
         }
 
         let final_a = simulated_mapping.physical_of(logical_a).ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(
+            RoutingError::internal_invariant(
                 "logical operand disappeared during candidate \
                      simulation"
                     .to_string(),
@@ -1051,7 +1042,7 @@ impl ShortestPathRouter {
         })?;
 
         let final_b = simulated_mapping.physical_of(logical_b).ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(
+            RoutingError::internal_invariant(
                 "second logical operand disappeared during \
                      candidate simulation"
                     .to_string(),
@@ -1087,7 +1078,7 @@ impl ShortestPathRouter {
         match (forward, reverse) {
             (None, None) => {
                 *candidate_rejections = candidate_rejections.checked_add(2).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation(
+                    RoutingError::internal_invariant(
                         "candidate rejection counter overflow".to_string(),
                     )
                 })?;
@@ -1135,35 +1126,38 @@ impl ShortestPathRouter {
         config: &RoutingConfig,
     ) -> RoutingResult<RoutingMove> {
         if a == b {
-            return Err(RoutingError::InvalidMove(
+            return Err(RoutingError::invalid_movement(
+                "move",
                 "shortest-path routing attempted a self-SWAP".to_string(),
             ));
         }
 
         if !topology.contains(a) {
-            return Err(RoutingError::InvalidPhysicalQubit(format!(
-                "SWAP endpoint {a} is not registered"
-            )));
+            return Err(RoutingError::unknown_physical_qubit(a.index()));
         }
 
         if !topology.contains(b) {
-            return Err(RoutingError::InvalidPhysicalQubit(format!(
-                "SWAP endpoint {b} is not registered"
-            )));
+            return Err(RoutingError::unknown_physical_qubit(b.index()));
         }
 
         if !topology.is_available(a) || !topology.is_available(b) {
-            return Err(RoutingError::InvalidPhysicalQubit(format!(
-                "SWAP requires available physical qubits \
-                         {a} and {b}"
-            )));
+            return Err(RoutingError::qubit_unavailable(
+                if topology.is_available(a) {
+                    b.index()
+                } else {
+                    a.index()
+                },
+            ));
         }
 
         if !topology.has_connection(a, b) {
-            return Err(RoutingError::InvalidMove(format!(
-                "SWAP endpoints {a} and {b} are not physically \
+            return Err(RoutingError::invalid_movement(
+                "move",
+                format!(
+                    "SWAP endpoints {a} and {b} are not physically \
                          connected"
-            )));
+                ),
+            ));
         }
 
         // Explicit SWAP capability, when present, is authoritative.
@@ -1173,13 +1167,13 @@ impl ShortestPathRouter {
         // left for hardware lowering to validate/decompose.
         if topology.has_explicit_gate_support(SWAP_GATE_NAME, a, b) {
             if !topology.supports_gate(SWAP_GATE_NAME, a, b) {
-                return Err(RoutingError::UnsupportedMove(format!(
+                return Err(RoutingError::unsupported_movement(format!(
                     "SWAP is explicitly unsupported between \
                              {a} and {b}"
                 )));
             }
         } else if !topology.is_bidirectionally_adjacent(a, b) {
-            return Err(RoutingError::UnsupportedMove(format!(
+            return Err(RoutingError::unsupported_movement(format!(
                 "semantic SWAP requires bidirectional physical \
                          connectivity between {a} and {b} when no explicit \
                          SWAP capability is registered"
@@ -1187,7 +1181,7 @@ impl ShortestPathRouter {
         }
 
         if !config.allow_swap {
-            return Err(RoutingError::UnsupportedMove(
+            return Err(RoutingError::unsupported_movement(
                 "SWAP insertion is disabled by routing configuration".to_string(),
             ));
         }
@@ -1201,7 +1195,7 @@ impl ShortestPathRouter {
         movement: RoutingMove,
     ) -> RoutingResult<()> {
         let RoutingMove::Swap { a, b } = movement else {
-            return Err(RoutingError::InternalInvariantViolation(
+            return Err(RoutingError::internal_invariant(
                 "shortest-path candidate contains non-SWAP movement".to_string(),
             ));
         };
@@ -1224,7 +1218,7 @@ impl ShortestPathRouter {
         inserted_swaps: &mut usize,
     ) -> RoutingResult<()> {
         let RoutingMove::Swap { a, b } = movement else {
-            return Err(RoutingError::InternalInvariantViolation(
+            return Err(RoutingError::internal_invariant(
                 "shortest-path route attempted to commit a non-SWAP move".to_string(),
             ));
         };
@@ -1242,13 +1236,13 @@ impl ShortestPathRouter {
         let after = mapping.snapshot();
 
         if before == after {
-            return Err(RoutingError::InternalInvariantViolation(format!(
+            return Err(RoutingError::internal_invariant(format!(
                 "SWAP between {a} and {b} did not change mapping"
             )));
         }
 
         *inserted_swaps = inserted_swaps.checked_add(1).ok_or_else(|| {
-            RoutingError::InternalInvariantViolation("inserted SWAP counter overflow".to_string())
+            RoutingError::internal_invariant("inserted SWAP counter overflow".to_string())
         })?;
 
         operations.push(RoutingOperation::Move(RoutingMove::Swap { a, b }));
@@ -1271,12 +1265,14 @@ impl ShortestPathRouter {
         started: Instant,
     ) -> RoutingResult<()> {
         if iterations >= config.limits.max_iterations {
-            return Err(RoutingError::IterationLimit);
+            return Err(RoutingError::iteration_limit_exceeded(
+                config.limits.max_iterations,
+            ));
         }
 
         if let Some(timeout) = config.limits.timeout {
             if started.elapsed() >= timeout {
-                return Err(RoutingError::RoutingTimeout);
+                return Err(RoutingError::routing_timeout());
             }
         }
 
@@ -1286,18 +1282,14 @@ impl ShortestPathRouter {
     fn check_swap_limit(&self, inserted_swaps: usize, config: &RoutingConfig) -> RoutingResult<()> {
         if let Some(max_swaps) = config.limits.max_swaps {
             if inserted_swaps > max_swaps {
-                return Err(RoutingError::ResourceLimitExceeded(format!(
-                    "shortest-path routing inserted {inserted_swaps} \
-                         SWAPs, exceeding configured maximum {max_swaps}"
-                )));
+                return Err(RoutingError::swap_limit_exceeded(max_swaps));
             }
         }
 
         if inserted_swaps > MAX_INTERACTION_ROUTE_STEPS {
-            return Err(RoutingError::ResourceLimitExceeded(format!(
-                "shortest-path routing exceeded internal safety \
-                     limit of {MAX_INTERACTION_ROUTE_STEPS} movement steps"
-            )));
+            return Err(RoutingError::swap_limit_exceeded(
+                MAX_INTERACTION_ROUTE_STEPS,
+            ));
         }
 
         Ok(())
@@ -1329,7 +1321,7 @@ struct PathCandidate {
 // =============================================================================
 
 fn map_error(error: MappingError) -> RoutingError {
-    RoutingError::MappingError(error.to_string())
+    RoutingError::from(error)
 }
 
 // =============================================================================
@@ -1484,7 +1476,7 @@ mod tests {
             .route_workload(&topology, &mapping, &workload, &config())
             .expect_err("duplicate operand must fail");
 
-        assert!(matches!(error, RoutingError::InvalidInstruction(_)));
+        assert!(matches!(error, RoutingError::invalid_input(_.to_string())));
     }
 
     #[test]
@@ -1511,7 +1503,10 @@ mod tests {
             .route_workload(&topology, &mapping, &workload, &config())
             .expect_err("3-qubit operation must be rejected");
 
-        assert!(matches!(error, RoutingError::UnsupportedArity { arity: 3 }));
+        assert!(matches!(
+            error,
+            RoutingError::unsupported_arity("operation", 3)
+        ));
     }
 
     #[test]

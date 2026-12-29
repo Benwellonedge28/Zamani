@@ -962,7 +962,7 @@ impl RoutingVerifier {
             } => {
                 report.permutations_checked += 1;
 
-                self.verify_permutation(input, mapping, operation_index, report)?;
+                self.verify_permutation(input, permutation, operation_index, report)?;
 
                 let target = QubitMapping::from_assignments(permutation.clone())
                     .map_err(|error| Self::mapping_error(error, "invalid permutation mapping"))?;

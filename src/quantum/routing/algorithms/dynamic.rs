@@ -295,6 +295,7 @@ use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::{
     AlgorithmError, ResourceError, RoutingError, RoutingErrorKind,
@@ -306,7 +307,7 @@ use crate::quantum::routing::result::{
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
     GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, RouteDisposition,
-    RoutingAlgorithm, RoutingEvent, RoutingMove, RoutingOperation, RoutingPhase, RoutingWorkload,
+    RoutingEvent, RoutingMove, RoutingOperation, RoutingPhase, RoutingWorkload,
 };
 
 use super::RoutingAlgorithm as RoutingAlgorithmTrait;
@@ -329,7 +330,7 @@ use super::RoutingAlgorithm as RoutingAlgorithmTrait;
 /// It is intentionally supplied by the producer rather than calculated here.
 /// This permits hardware providers to define a stable canonical representation
 /// without coupling routing to a serialization or hashing library.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DynamicTargetSnapshot {
     /// Monotonically increasing provider/router epoch.
     pub epoch: u64,
@@ -445,7 +446,7 @@ impl DynamicTargetSnapshot {
 // =============================================================================
 
 /// A change in the target between two routing epochs.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct DynamicTargetUpdate {
     /// Previous target fingerprint.
     pub previous_fingerprint: u64,
@@ -609,7 +610,7 @@ impl DynamicRouteState {
     /// Creates a dynamic state from an initial mapping and target.
     pub fn new(mapping: QubitMapping, target: DynamicTargetSnapshot) -> Result<Self, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         ensure_mapping_resources_available(&mapping, &target)?;
 
@@ -909,7 +910,9 @@ impl DynamicRouter {
         state.committed_epochs =
             checked_add(state.committed_epochs, 1, "dynamic committed epoch count")?;
 
-        state.mapping.validate(&state.target.topology)?;
+        state
+            .mapping
+            .validate_with(|physical| state.target.topology.contains(physical))?;
 
         ensure_mapping_resources_available(&state.mapping, &state.target)?;
 
@@ -936,7 +939,7 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<bool, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         operation_supported_on_target(operation, mapping, target)
     }
@@ -950,7 +953,7 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<bool, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         for operation in operations {
             if !operation_supported_on_target(operation, mapping, target)? {
@@ -969,7 +972,7 @@ impl DynamicRouter {
         target: &DynamicTargetSnapshot,
     ) -> Result<DynamicCompatibilityReport, RoutingError> {
         target.validate()?;
-        mapping.validate(&target.topology)?;
+        mapping.validate_with(|physical| target.topology.contains(physical))?;
 
         let mut blocked = Vec::new();
 
@@ -1637,7 +1640,10 @@ fn validate_dynamic_config(config: &RoutingConfig) -> Result<(), RoutingError> {
 
 /// Determines whether the complete mapping remains valid on a target.
 fn mapping_valid_for_target(mapping: &QubitMapping, target: &DynamicTargetSnapshot) -> bool {
-    if mapping.validate(&target.topology).is_err() {
+    if mapping
+        .validate_with(|physical| target.topology.contains(physical))
+        .is_err()
+    {
         return false;
     }
 
@@ -1655,7 +1661,7 @@ fn ensure_mapping_resources_available(
     mapping: &QubitMapping,
     target: &DynamicTargetSnapshot,
 ) -> Result<(), RoutingError> {
-    mapping.validate(&target.topology)?;
+    mapping.validate_with(|physical| target.topology.contains(physical))?;
 
     for (_, physical) in mapping.logical_to_physical() {
         if !target.is_qubit_available(physical) {
@@ -1712,7 +1718,7 @@ fn repair_mapping_for_target(
 
     let mut free = target
         .topology
-        .physical_qubits()
+        .qubits()
         .filter(|physical| target.is_qubit_available(*physical) && !occupied.contains(physical))
         .collect::<Vec<_>>();
 
@@ -1741,10 +1747,11 @@ fn repair_mapping_for_target(
 
     pairs.sort_by(|left, right| left.0.cmp(&right.0));
 
-    let rebuilt = QubitMapping::from_pairs(pairs, &target.topology)?;
+    let rebuilt = QubitMapping::from_assignments(pairs)?;
+    rebuilt.validate_with(|physical| target.topology.contains(physical))?;
 
     if config.validate_mapping_after_move {
-        rebuilt.validate(&target.topology)?;
+        rebuilt.validate_with(|physical| target.topology.contains(physical))?;
     }
 
     *mapping = rebuilt;
@@ -1897,8 +1904,8 @@ fn validate_movement_against_target(
             }
         }
 
-        RoutingMove::Permutation { physical, .. } => {
-            for qubit in physical {
+        RoutingMove::Permutation { mapping } => {
+            for (_, qubit) in mapping {
                 if !target.is_qubit_available(*qubit) {
                     return Err(RoutingError::qubit_unavailable(qubit.index()));
                 }
@@ -1918,9 +1925,13 @@ fn mapping_from_snapshot(
     snapshot: &QubitMappingSnapshot,
     topology: &Topology,
 ) -> Result<QubitMapping, RoutingError> {
-    let pairs = snapshot.logical_to_physical().collect::<Vec<_>>();
+    let pairs = snapshot.logical_to_physical();
 
-    QubitMapping::from_pairs(pairs, topology)
+    let mapping = QubitMapping::from_assignments(pairs)?;
+
+    mapping.validate_with(|physical| topology.contains(physical))?;
+
+    Ok(mapping)
 }
 
 // =============================================================================
@@ -1936,10 +1947,10 @@ fn mapping_from_snapshot(
 fn topology_fingerprint(topology: &Topology) -> u64 {
     let mut hash = 0xcbf29ce484222325u64;
 
-    for physical in topology.physical_qubits() {
+    for physical in topology.qubits() {
         hash = fnv1a_step(hash, physical.index() as u64);
 
-        let mut neighbours = topology.neighbors(physical).collect::<Vec<_>>();
+        let mut neighbours = topology.neighbors(physical);
 
         neighbours.sort_unstable();
 

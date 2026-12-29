@@ -315,14 +315,16 @@ impl PathSearchConfig {
     /// Validates search configuration.
     pub fn validate(&self) -> RoutingResult<()> {
         if self.max_visited_vertices == 0 {
-            return Err(RoutingError::InvalidConfiguration(
+            return Err(RoutingError::invalid_configuration(
+                "path",
                 "path search max_visited_vertices must be greater than zero".to_string(),
             ));
         }
 
         if let Some(max_edges) = self.max_path_edges {
             if max_edges == 0 {
-                return Err(RoutingError::InvalidConfiguration(
+                return Err(RoutingError::invalid_configuration(
+                    "path",
                     "path search max_path_edges must be greater than zero".to_string(),
                 ));
             }
@@ -370,7 +372,7 @@ impl PathResult {
     /// an invalid path result without validation.
     fn new(vertices: Vec<PhysicalQubitId>, distance: u64) -> RoutingResult<Self> {
         if vertices.is_empty() {
-            return Err(RoutingError::InternalInvariantViolation(
+            return Err(RoutingError::internal_invariant(
                 "path result cannot contain zero vertices".to_string(),
             ));
         }
@@ -694,7 +696,7 @@ impl PathFinder {
             self.check_visited_limit(distances.len())?;
 
             let current_distance = *distances.get(&current).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(format!(
+                RoutingError::internal_invariant(format!(
                     "distance missing for visited vertex {current}"
                 ))
             })?;
@@ -713,7 +715,7 @@ impl PathFinder {
                 }
 
                 let next_distance = current_distance.checked_add(1).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation(
+                    RoutingError::internal_invariant(
                         "unweighted path distance overflow".to_string(),
                     )
                 })?;
@@ -776,7 +778,7 @@ impl PathFinder {
             let known_distance = match distances.get(&state.vertex) {
                 Some(value) => *value,
                 None => {
-                    return Err(RoutingError::InternalInvariantViolation(format!(
+                    return Err(RoutingError::internal_invariant(format!(
                         "Dijkstra queue vertex {} has no \
                                  recorded distance",
                         state.vertex
@@ -816,7 +818,7 @@ impl PathFinder {
                 let edge_weight = weight.weight(topology, state.vertex, neighbour)?;
 
                 let next_distance = state.distance.checked_add(edge_weight).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation(format!(
+                    RoutingError::internal_invariant(format!(
                         "weighted path cost overflow while \
                                  traversing {} -> {}",
                         state.vertex, neighbour
@@ -878,7 +880,7 @@ impl PathFinder {
             let known_distance = match distances.get(&state.vertex) {
                 Some(value) => *value,
                 None => {
-                    return Err(RoutingError::InternalInvariantViolation(format!(
+                    return Err(RoutingError::internal_invariant(format!(
                         "Dijkstra queue vertex {} has no \
                                  recorded distance",
                         state.vertex
@@ -908,9 +910,7 @@ impl PathFinder {
                 let edge_weight = weight.weight(topology, state.vertex, neighbour)?;
 
                 let next_distance = state.distance.checked_add(edge_weight).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation(
-                        "weighted path cost overflow".to_string(),
-                    )
+                    RoutingError::internal_invariant("weighted path cost overflow".to_string())
                 })?;
 
                 let replace = match distances.get(&neighbour) {
@@ -970,9 +970,7 @@ impl PathFinder {
             self.check_visited_limit(distances.len())?;
 
             let current_distance = *distances.get(&current).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(format!(
-                    "distance missing for vertex {current}"
-                ))
+                RoutingError::internal_invariant(format!("distance missing for vertex {current}"))
             })?;
 
             let mut neighbours = self.neighbours(topology, current)?;
@@ -985,7 +983,7 @@ impl PathFinder {
                 }
 
                 let next_distance = current_distance.checked_add(1).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation("path distance overflow".to_string())
+                    RoutingError::internal_invariant("path distance overflow".to_string())
                 })?;
 
                 match distances.get(&neighbour) {
@@ -1044,7 +1042,7 @@ impl PathFinder {
         path: &[PhysicalQubitId],
     ) -> RoutingResult<u64> {
         if path.is_empty() {
-            return Err(RoutingError::InvalidArgument(
+            return Err(RoutingError::invalid_input(
                 "path cannot be empty".to_string(),
             ));
         }
@@ -1052,12 +1050,15 @@ impl PathFinder {
         if path.len() > 1 {
             if let Some(max_edges) = self.config.max_path_edges {
                 if path.len() - 1 > max_edges {
-                    return Err(RoutingError::InvalidConfiguration(format!(
-                        "path contains {} edges but configured \
+                    return Err(RoutingError::invalid_configuration(
+                        "path",
+                        format!(
+                            "path contains {} edges but configured \
                              maximum is {}",
-                        path.len() - 1,
-                        max_edges
-                    )));
+                            path.len() - 1,
+                            max_edges
+                        ),
+                    ));
                 }
             }
         }
@@ -1066,11 +1067,11 @@ impl PathFinder {
 
         for (index, vertex) in path.iter().copied().enumerate() {
             if !topology.contains(vertex) {
-                return Err(RoutingError::InvalidPhysicalQubit(vertex.index()));
+                return Err(RoutingError::unknown_physical_qubit(vertex.index()));
             }
 
             if !self.config.allow_unavailable && !self.is_available(topology, vertex)? {
-                return Err(RoutingError::QubitUnavailable(vertex.index()));
+                return Err(RoutingError::qubit_unavailable(vertex.index()));
             }
 
             if index == 0 {
@@ -1080,16 +1081,14 @@ impl PathFinder {
             let previous = path[index - 1];
 
             if !topology.is_adjacent(previous, vertex) {
-                return Err(RoutingError::InvalidPath(format!(
+                return Err(RoutingError::invalid_path(format!(
                     "physical qubits {} and {} are not adjacent",
                     previous, vertex
                 )));
             }
 
             cost = cost.checked_add(UNIT_EDGE_WEIGHT).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(
-                    "path validation cost overflow".to_string(),
-                )
+                RoutingError::internal_invariant("path validation cost overflow".to_string())
             })?;
         }
 
@@ -1109,17 +1108,17 @@ impl PathFinder {
         W: PathWeight + ?Sized,
     {
         if path.is_empty() {
-            return Err(RoutingError::InvalidArgument(
+            return Err(RoutingError::invalid_input(
                 "path cannot be empty".to_string(),
             ));
         }
 
         if let Some(max_edges) = self.config.max_path_edges {
             if path.len().saturating_sub(1) > max_edges {
-                return Err(RoutingError::InvalidConfiguration(format!(
-                    "path exceeds configured maximum of {} edges",
-                    max_edges
-                )));
+                return Err(RoutingError::invalid_configuration(
+                    "path",
+                    format!("path exceeds configured maximum of {} edges", max_edges),
+                ));
             }
         }
 
@@ -1127,11 +1126,11 @@ impl PathFinder {
 
         for (index, vertex) in path.iter().copied().enumerate() {
             if !topology.contains(vertex) {
-                return Err(RoutingError::InvalidPhysicalQubit(vertex.index()));
+                return Err(RoutingError::unknown_physical_qubit(vertex.index()));
             }
 
             if !self.config.allow_unavailable && !self.is_available(topology, vertex)? {
-                return Err(RoutingError::QubitUnavailable(vertex.index()));
+                return Err(RoutingError::qubit_unavailable(vertex.index()));
             }
 
             if index == 0 {
@@ -1141,7 +1140,7 @@ impl PathFinder {
             let previous = path[index - 1];
 
             if !topology.is_adjacent(previous, vertex) {
-                return Err(RoutingError::InvalidPath(format!(
+                return Err(RoutingError::invalid_path(format!(
                     "physical qubits {} and {} are not adjacent",
                     previous, vertex
                 )));
@@ -1150,7 +1149,7 @@ impl PathFinder {
             let edge_weight = weight.weight(topology, previous, vertex)?;
 
             total = total.checked_add(edge_weight).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation("weighted path cost overflow".to_string())
+                RoutingError::internal_invariant("weighted path cost overflow".to_string())
             })?;
         }
 
@@ -1189,20 +1188,20 @@ impl PathFinder {
         self.config.validate()?;
 
         if !topology.contains(source) {
-            return Err(RoutingError::InvalidPhysicalQubit(source.index()));
+            return Err(RoutingError::unknown_physical_qubit(source.index()));
         }
 
         if !topology.contains(target) {
-            return Err(RoutingError::InvalidPhysicalQubit(target.index()));
+            return Err(RoutingError::unknown_physical_qubit(target.index()));
         }
 
         if !self.config.allow_unavailable {
             if !self.is_available(topology, source)? {
-                return Err(RoutingError::QubitUnavailable(source.index()));
+                return Err(RoutingError::qubit_unavailable(source.index()));
             }
 
             if !self.is_available(topology, target)? {
-                return Err(RoutingError::QubitUnavailable(target.index()));
+                return Err(RoutingError::qubit_unavailable(target.index()));
             }
         }
 
@@ -1211,7 +1210,7 @@ impl PathFinder {
 
     fn check_visited_limit(&self, visited: usize) -> RoutingResult<()> {
         if visited > self.config.max_visited_vertices {
-            return Err(RoutingError::RoutingTimeout);
+            return Err(RoutingError::routing_timeout());
         }
 
         Ok(())
@@ -1222,10 +1221,11 @@ impl PathFinder {
         topology: &PhysicalTopology,
         vertex: PhysicalQubitId,
     ) -> RoutingResult<Vec<PhysicalQubitId>> {
-        topology
-            .neighbors(vertex)
-            .map(|items| items.to_vec())
-            .ok_or_else(|| RoutingError::InvalidPhysicalQubit(vertex.index()))
+        if !topology.contains(vertex) {
+            return Err(RoutingError::unknown_physical_qubit(vertex.index()));
+        }
+
+        Ok(topology.neighbors(vertex))
     }
 
     fn order_neighbours(&self, neighbours: &mut [PhysicalQubitId]) {
@@ -1242,7 +1242,7 @@ impl PathFinder {
         topology
             .qubit_properties(vertex)
             .map(|properties| properties.available)
-            .ok_or_else(|| RoutingError::InvalidPhysicalQubit(vertex.index()))
+            .ok_or_else(|| RoutingError::unknown_physical_qubit(vertex.index()))
     }
 
     fn can_extend_path(
@@ -1290,14 +1290,14 @@ impl PathFinder {
 
         while current != source {
             let previous = predecessors.get(&current).copied().ok_or_else(|| {
-                RoutingError::InternalInvariantViolation(format!(
+                RoutingError::internal_invariant(format!(
                     "missing predecessor while computing \
                                  path depth for {target}"
                 ))
             })?;
 
             count = count.checked_add(1).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation("path edge-count overflow".to_string())
+                RoutingError::internal_invariant("path edge-count overflow".to_string())
             })?;
 
             current = previous;
@@ -1359,7 +1359,7 @@ fn reconstruct_path(
 
     while current != source {
         let previous = predecessors.get(&current).copied().ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(format!(
+            RoutingError::internal_invariant(format!(
                 "cannot reconstruct path from {} to {}: \
                              missing predecessor for {}",
                 source, target, current
@@ -1403,7 +1403,7 @@ fn enumerate_shortest_paths(
     }
 
     let mut parents = predecessors.get(&current).cloned().ok_or_else(|| {
-        RoutingError::InternalInvariantViolation(format!(
+        RoutingError::internal_invariant(format!(
             "shortest-path enumeration has no predecessor \
                      set for {current}"
         ))
@@ -1413,7 +1413,7 @@ fn enumerate_shortest_paths(
 
     for parent in parents {
         if current_path.contains(&parent) {
-            return Err(RoutingError::InternalInvariantViolation(format!(
+            return Err(RoutingError::internal_invariant(format!(
                 "cycle detected while enumerating shortest \
                          path through {parent}"
             )));
@@ -1448,14 +1448,17 @@ fn compare_paths(left: &[PhysicalQubitId], right: &[PhysicalQubitId]) -> Orderin
 // =============================================================================
 
 fn disconnected_error(source: PhysicalQubitId, target: PhysicalQubitId) -> RoutingError {
-    RoutingError::Disconnected {
-        from: source.index(),
-        to: target.index(),
-    }
+    RoutingError::disconnected(source.index(), target.index())
 }
 
 fn is_disconnected_error(error: &RoutingError) -> bool {
-    matches!(error, RoutingError::Disconnected { .. })
+    use crate::quantum::routing::errors::{PathError, RoutingErrorKind, TopologyError};
+
+    matches!(
+        error.kind,
+        RoutingErrorKind::Topology(TopologyError::Disconnected { .. })
+            | RoutingErrorKind::Path(PathError::NoPath { .. })
+    )
 }
 
 // =============================================================================
@@ -1668,7 +1671,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::InvalidPhysicalQubit(99))
+            Err(RoutingError::unknown_physical_qubit(usize::from(99)))
         ));
     }
 
@@ -1684,7 +1687,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::Disconnected { from: 0, to: 1 })
+            Err(RoutingError::disconnected(usize::from(0), usize::from(1)))
         ));
     }
 
@@ -1707,7 +1710,7 @@ mod tests {
 
         assert!(matches!(
             invalid,
-            Err(RoutingError::InvalidPhysicalQubit(99))
+            Err(RoutingError::unknown_physical_qubit(usize::from(99)))
         ));
     }
 
@@ -1790,7 +1793,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoutingError::Disconnected { from: 0, to: 4 })
+            Err(RoutingError::disconnected(usize::from(0), usize::from(4)))
         ));
     }
 
@@ -1896,14 +1899,20 @@ mod tests {
     fn rejects_zero_max_visited_vertices() {
         let result = PathFinder::with_config(PathSearchConfig::new().with_max_visited_vertices(0));
 
-        assert!(matches!(result, Err(RoutingError::InvalidConfiguration(_))));
+        assert!(matches!(
+            result,
+            Err(RoutingError::invalid_configuration("path", _.to_string()))
+        ));
     }
 
     #[test]
     fn rejects_zero_max_path_edges() {
         let result = PathFinder::with_config(PathSearchConfig::new().with_max_path_edges(Some(0)));
 
-        assert!(matches!(result, Err(RoutingError::InvalidConfiguration(_))));
+        assert!(matches!(
+            result,
+            Err(RoutingError::invalid_configuration("path", _.to_string()))
+        ));
     }
 
     #[test]

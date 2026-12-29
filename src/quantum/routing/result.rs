@@ -763,10 +763,9 @@ impl ReproducibilityMetadata {
     /// Creates metadata for a potentially stochastic route.
     #[must_use]
     pub const fn nondeterministic() -> Self {
-        Self {
-            deterministic: false,
-            ..Self::deterministic()
-        }
+        let mut metadata = Self::deterministic();
+        metadata.deterministic = false;
+        metadata
     }
 
     /// Sets the routing ID.

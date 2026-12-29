@@ -1702,6 +1702,13 @@ impl RoutingError {
         self
     }
 
+    /// Records the index of the operation that caused the error.
+    #[must_use]
+    pub fn with_operation_index(mut self, index: usize) -> Self {
+        self.context.operation_index = Some(index);
+        self
+    }
+
     // -------------------------------------------------------------------------
     // Topology constructors
     // -------------------------------------------------------------------------
@@ -1753,6 +1760,16 @@ impl RoutingError {
             from,
             to,
         }))
+    }
+
+    /// Creates an error for malformed hardware calibration data.
+    pub fn invalid_calibration(resource: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Topology(
+            TopologyError::InvalidCalibration {
+                resource: resource.into(),
+                reason: reason.into(),
+            },
+        ))
     }
 
     pub fn gate_not_supported(gate: impl Into<String>, from: usize, to: usize) -> Self {
@@ -1956,6 +1973,15 @@ impl RoutingError {
         ))
     }
 
+    /// Creates an error for an operation whose meaning is invalid for routing.
+    pub fn invalid_operation(gate: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Operation(
+            OperationError::SemanticViolation {
+                detail: format!("`{}`: {}", gate.into(), detail.into()),
+            },
+        ))
+    }
+
     pub fn invalid_operand(operand: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Operation(
             OperationError::InvalidOperand {
@@ -1979,6 +2005,14 @@ impl RoutingError {
     pub fn unsupported_movement(movement: impl Into<String>) -> Self {
         Self::new(RoutingErrorKind::Movement(MovementError::Unsupported {
             movement: movement.into(),
+        }))
+    }
+
+    /// Creates an error for a movement that is structurally invalid.
+    pub fn invalid_movement(movement: impl Into<String>, reason: impl Into<String>) -> Self {
+        Self::new(RoutingErrorKind::Movement(MovementError::Invalid {
+            movement: movement.into(),
+            reason: reason.into(),
         }))
     }
 

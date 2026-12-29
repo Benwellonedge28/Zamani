@@ -493,19 +493,6 @@ impl RoutingMetrics {
     /// Saturation is deliberately NOT used. Overflow means the candidate
     /// exceeds the representable metric domain and must be rejected.
     pub fn checked_add(self, rhs: Self) -> RoutingResult<Self> {
-        let result = Self {
-            swap_count: self.swap_count.checked_add(rhs.swap_count),
-            movement_count: self.movement_count.checked_add(rhs.movement_count),
-            gate_count: self.gate_count.checked_add(rhs.gate_count),
-            depth: self.depth.checked_add(rhs.depth),
-            duration_ns: self.duration_ns.checked_add(rhs.duration_ns),
-            error_ppb: self.error_ppb.checked_add(rhs.error_ppb),
-            fidelity_ppb: self.fidelity_ppb.checked_add(rhs.fidelity_ppb),
-            interaction_distance: self
-                .interaction_distance
-                .checked_add(rhs.interaction_distance),
-        };
-
         let (
             Some(swap_count),
             Some(movement_count),
@@ -516,14 +503,15 @@ impl RoutingMetrics {
             Some(fidelity_ppb),
             Some(interaction_distance),
         ) = (
-            result.swap_count,
-            result.movement_count,
-            result.gate_count,
-            result.depth,
-            result.duration_ns,
-            result.error_ppb,
-            result.fidelity_ppb,
-            result.interaction_distance,
+            self.swap_count.checked_add(rhs.swap_count),
+            self.movement_count.checked_add(rhs.movement_count),
+            self.gate_count.checked_add(rhs.gate_count),
+            self.depth.checked_add(rhs.depth),
+            self.duration_ns.checked_add(rhs.duration_ns),
+            self.error_ppb.checked_add(rhs.error_ppb),
+            self.fidelity_ppb.checked_add(rhs.fidelity_ppb),
+            self.interaction_distance
+                .checked_add(rhs.interaction_distance),
         )
         else {
             return Err(CostModelError::EvaluationFailed {
@@ -1089,7 +1077,7 @@ pub trait CostModel: Send + Sync {
 
 /// Generic production cost model for the routing objectives declared in
 /// `types.rs`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct ObjectiveCostModel {
     objective: RoutingObjective,
     weights: CostWeights,
@@ -1117,13 +1105,13 @@ impl ObjectiveCostModel {
 
     /// Returns the objective.
     #[must_use]
-    pub const fn selected_objective(self) -> RoutingObjective {
-        self.objective
+    pub fn selected_objective(&self) -> RoutingObjective {
+        self.objective.clone()
     }
 
     /// Returns configured weights.
     #[must_use]
-    pub const fn weights(self) -> CostWeights {
+    pub const fn weights(&self) -> CostWeights {
         self.weights
     }
 }
@@ -1161,7 +1149,7 @@ impl CostModel for ObjectiveCostModel {
     }
 
     fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
-        Ok(left.compare_for(right, self.objective))
+        Ok(left.compare_for(right, self.objective.clone()))
     }
 
     fn objective(&self) -> RoutingObjective {
@@ -1354,11 +1342,12 @@ impl SabreCostModel {
             candidate.decay_factor
         };
 
-        base.checked_mul(u128::from(decay_factor))
-            .ok_or_else(|| CostModelError::EvaluationFailed {
+        Ok(base.checked_mul(u128::from(decay_factor)).ok_or_else(|| {
+            CostModelError::EvaluationFailed {
                 detail: "SABRE decay score overflowed".to_string(),
-            })
-            .map(|value| value / u128::from(self.config.weight_scale))
+            }
+        })?)
+        .map(|value| value / u128::from(self.config.weight_scale))
     }
 }
 
@@ -1601,7 +1590,7 @@ where
     }
 
     fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
-        Ok(left.compare_for(right, self.objective))
+        Ok(left.compare_for(right, self.objective.clone()))
     }
 
     fn objective(&self) -> RoutingObjective {
@@ -1711,7 +1700,7 @@ impl CostModel for CompositeCostModel {
     }
 
     fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
-        let first = Self::compare_single(left, right, self.objective);
+        let first = Self::compare_single(left, right, self.objective.clone());
 
         if first != Ordering::Equal {
             return Ok(first);

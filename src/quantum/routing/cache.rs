@@ -455,10 +455,13 @@ impl PathCacheConfig {
     /// Validates the configuration.
     pub fn validate(&self) -> RoutingResult<()> {
         if self.capacity > MAX_CACHE_CAPACITY {
-            return Err(RoutingError::InvalidConfiguration(format!(
-                "routing path cache capacity {} exceeds maximum {}",
-                self.capacity, MAX_CACHE_CAPACITY
-            )));
+            return Err(RoutingError::invalid_configuration(
+                "cache",
+                format!(
+                    "routing path cache capacity {} exceeds maximum {}",
+                    self.capacity, MAX_CACHE_CAPACITY
+                ),
+            ));
         }
 
         Ok(())
@@ -988,10 +991,13 @@ impl<'topology> PathCache<'topology> {
     /// entries are evicted deterministically until the invariant is restored.
     pub fn set_capacity(&mut self, capacity: usize) -> RoutingResult<()> {
         if capacity > MAX_CACHE_CAPACITY {
-            return Err(RoutingError::InvalidConfiguration(format!(
-                "routing path cache capacity {} exceeds maximum {}",
-                capacity, MAX_CACHE_CAPACITY
-            )));
+            return Err(RoutingError::invalid_configuration(
+                "cache",
+                format!(
+                    "routing path cache capacity {} exceeds maximum {}",
+                    capacity, MAX_CACHE_CAPACITY
+                ),
+            ));
         }
 
         self.config.capacity = capacity;
@@ -1008,10 +1014,19 @@ impl<'topology> PathCache<'topology> {
     // =========================================================================
 
     fn lookup_path(&mut self, key: CacheKey) -> Option<PathResult> {
+        if !self.entries.contains_key(&key) {
+            return None;
+        }
+
+        let sequence = if self.config.update_recency_on_hit {
+            Some(self.next_sequence())
+        } else {
+            None
+        };
+
         let entry = self.entries.get_mut(&key)?;
 
-        if self.config.update_recency_on_hit {
-            let sequence = self.next_sequence();
+        if let Some(sequence) = sequence {
             entry.last_access = sequence;
         }
 
@@ -1022,10 +1037,19 @@ impl<'topology> PathCache<'topology> {
     }
 
     fn lookup_distance(&mut self, key: CacheKey) -> Option<u64> {
+        if !self.entries.contains_key(&key) {
+            return None;
+        }
+
+        let sequence = if self.config.update_recency_on_hit {
+            Some(self.next_sequence())
+        } else {
+            None
+        };
+
         let entry = self.entries.get_mut(&key)?;
 
-        if self.config.update_recency_on_hit {
-            let sequence = self.next_sequence();
+        if let Some(sequence) = sequence {
             entry.last_access = sequence;
         }
 
@@ -1073,7 +1097,7 @@ impl<'topology> PathCache<'topology> {
 
     fn evict_one(&mut self) -> RoutingResult<()> {
         if self.entries.is_empty() {
-            return Err(RoutingError::InternalInvariantViolation(
+            return Err(RoutingError::internal_invariant(
                 "cache eviction requested on an empty cache".to_string(),
             ));
         }
@@ -1098,7 +1122,7 @@ impl<'topology> PathCache<'topology> {
         }
 
         let key = oldest_key.ok_or_else(|| {
-            RoutingError::InternalInvariantViolation(
+            RoutingError::internal_invariant(
                 "cache contained entries but no eviction key \
                  could be selected"
                     .to_string(),
@@ -1146,7 +1170,9 @@ impl<'topology> PathCache<'topology> {
 
         for (sequence, (key, _)) in entries.into_iter().enumerate() {
             if let Some(entry) = self.entries.get_mut(&key) {
-                entry.last_access = sequence.saturating_add(1);
+                entry.last_access = u64::try_from(sequence)
+                    .unwrap_or(u64::MAX)
+                    .saturating_add(1);
             }
         }
     }

@@ -1651,7 +1651,7 @@ pub const fn canonical_edge(
     a: PhysicalQubitId,
     b: PhysicalQubitId,
 ) -> (PhysicalQubitId, PhysicalQubitId) {
-    if a <= b {
+    if a.index() <= b.index() {
         (a, b)
     } else {
         (b, a)

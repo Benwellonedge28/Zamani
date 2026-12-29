@@ -249,6 +249,58 @@ impl fmt::Display for MappingError {
 
 impl std::error::Error for MappingError {}
 
+impl From<MappingError> for crate::quantum::routing::errors::RoutingError {
+    fn from(error: MappingError) -> Self {
+        use crate::quantum::routing::errors::{
+            MappingError as CanonicalMappingError, ResourceError, RoutingError, RoutingErrorKind,
+        };
+
+        let kind = match error {
+            MappingError::LogicalAlreadyMapped { logical, .. } => {
+                CanonicalMappingError::LogicalAlreadyMapped {
+                    logical: logical.to_string(),
+                }
+            }
+            MappingError::PhysicalAlreadyMapped { physical, .. } => {
+                CanonicalMappingError::PhysicalAlreadyAssigned {
+                    physical: physical.index(),
+                }
+            }
+            MappingError::LogicalNotMapped { logical } => {
+                CanonicalMappingError::UnknownLogicalQubit {
+                    logical: logical.to_string(),
+                }
+            }
+            MappingError::PhysicalNotMapped { physical } => {
+                CanonicalMappingError::UnknownPhysicalQubit {
+                    physical: physical.index(),
+                }
+            }
+            MappingError::PhysicalCollision {
+                physical,
+                requested,
+                ..
+            } => CanonicalMappingError::Collision {
+                logical: requested.to_string(),
+                physical: physical.index(),
+            },
+            MappingError::InvariantViolation { message } => {
+                CanonicalMappingError::Inconsistent { detail: message }
+            }
+            MappingError::InvalidPermutation { message } => {
+                CanonicalMappingError::InvalidPermutation { detail: message }
+            }
+            MappingError::OperationLimitExceeded { maximum, .. } => {
+                return RoutingError::new(RoutingErrorKind::Resource(
+                    ResourceError::OperationLimitExceeded { limit: maximum },
+                ));
+            }
+        };
+
+        RoutingError::new(RoutingErrorKind::Mapping(kind))
+    }
+}
+
 // =============================================================================
 // Mapping snapshot
 // =============================================================================

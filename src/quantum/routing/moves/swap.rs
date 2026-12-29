@@ -144,9 +144,10 @@ impl SwapMove {
     /// Returns [`RoutingError`] when the two endpoints are identical.
     pub fn new(a: PhysicalQubitId, b: PhysicalQubitId) -> Result<Self, RoutingError> {
         if a == b {
-            return Err(RoutingError::InvalidMove {
-                message: "SWAP endpoints must be distinct".to_string(),
-            });
+            return Err(RoutingError::invalid_movement(
+                "swap",
+                "SWAP endpoints must be distinct".to_string(),
+            ));
         }
 
         Ok(Self { a, b })
@@ -208,27 +209,26 @@ impl SwapMove {
     /// A routing SWAP requires a direct physical connectivity edge.
     pub fn validate(&self, topology: &Topology) -> Result<(), RoutingError> {
         if self.a == self.b {
-            return Err(RoutingError::InvalidMove {
-                message: "SWAP endpoints must be distinct".to_string(),
-            });
+            return Err(RoutingError::invalid_movement(
+                "swap",
+                "SWAP endpoints must be distinct".to_string(),
+            ));
         }
 
         if !topology.contains(self.a) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.a });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(self.a)));
         }
 
         if !topology.contains(self.b) {
-            return Err(RoutingError::InvalidPhysicalQubit { qubit: self.b });
+            return Err(RoutingError::unknown_physical_qubit(usize::from(self.b)));
         }
 
         if !topology.is_adjacent(self.a, self.b) {
-            return Err(RoutingError::UnsupportedMove {
-                message: format!(
-                    "SWAP between {} and {} is not supported by the target \
+            return Err(RoutingError::unsupported_movement(format!(
+                "SWAP between {} and {} is not supported by the target \
                      physical topology",
-                    self.a, self.b
-                ),
-            });
+                self.a, self.b
+            )));
         }
 
         Ok(())
@@ -254,16 +254,18 @@ impl SwapMove {
         // This requirement prevents a router from accidentally treating an
         // unallocated physical location as though it contained a valid logical
         // quantum state.
-        if mapping.logical_of(self.a).is_none() {
-            return Err(RoutingError::InvalidMove {
-                message: format!("cannot apply SWAP to unoccupied physical qubit {}", self.a),
-            });
+        if mapping.logical_at(self.a).is_none() {
+            return Err(RoutingError::invalid_movement(
+                "swap",
+                format!("cannot apply SWAP to unoccupied physical qubit {}", self.a),
+            ));
         }
 
-        if mapping.logical_of(self.b).is_none() {
-            return Err(RoutingError::InvalidMove {
-                message: format!("cannot apply SWAP to unoccupied physical qubit {}", self.b),
-            });
+        if mapping.logical_at(self.b).is_none() {
+            return Err(RoutingError::invalid_movement(
+                "swap",
+                format!("cannot apply SWAP to unoccupied physical qubit {}", self.b),
+            ));
         }
 
         Ok(())
@@ -358,10 +360,10 @@ impl std::fmt::Display for SwapMove {
 
 impl From<SwapMove> for crate::quantum::routing::types::RoutingOperation {
     fn from(value: SwapMove) -> Self {
-        Self::Swap {
+        Self::Move(crate::quantum::routing::types::RoutingMove::Swap {
             a: value.a,
             b: value.b,
-        }
+        })
     }
 }
 
@@ -445,11 +447,11 @@ pub fn candidate_if_adjacent(
     }
 
     if !topology.contains(a) {
-        return Err(RoutingError::InvalidPhysicalQubit { qubit: a });
+        return Err(RoutingError::unknown_physical_qubit(usize::from(a)));
     }
 
     if !topology.contains(b) {
-        return Err(RoutingError::InvalidPhysicalQubit { qubit: b });
+        return Err(RoutingError::unknown_physical_qubit(usize::from(b)));
     }
 
     if !topology.is_adjacent(a, b) {

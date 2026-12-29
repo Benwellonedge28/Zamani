@@ -300,7 +300,7 @@ impl PermutationEntry {
     /// Returns whether this entry is an identity mapping.
     #[must_use]
     pub const fn is_identity(self) -> bool {
-        self.source == self.destination
+        self.source.index() == self.destination.index()
     }
 
     /// Returns the inverse entry.

@@ -255,7 +255,9 @@ use crate::quantum::routing::config::{
 };
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::result::{RoutingInput, RoutingResult};
-use crate::quantum::routing::types::{PhysicalQubitId, RoutingMove, RoutingOperation};
+use crate::quantum::routing::types::{
+    PhysicalQubitId, RoutingMove, RoutingOperation, RoutingWorkload,
+};
 
 /// Stable implementation identifier.
 pub const NOISE_AWARE_ALGORITHM_VERSION: &str = "zamani.noise_aware.v1";
@@ -550,11 +552,10 @@ impl NoiseAwareRouter {
     /// Sets the number of candidate routes.
     pub fn with_candidate_routes(mut self, candidate_routes: usize) -> Result<Self, RoutingError> {
         if candidate_routes == 0 || candidate_routes > MAX_CANDIDATE_ROUTES {
-            return Err(RoutingError::InvalidConfiguration {
-                message: format!(
-                    "noise-aware candidate_routes must be in 1..={MAX_CANDIDATE_ROUTES}"
-                ),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "noise_aware",
+                format!("noise-aware candidate_routes must be in 1..={MAX_CANDIDATE_ROUTES}"),
+            ));
         }
 
         self.candidate_routes = candidate_routes;
@@ -630,12 +631,13 @@ impl NoiseAwareRouter {
         if input.config.algorithm != RoutingAlgorithmSelection::NoiseAware
             && input.config.algorithm != RoutingAlgorithmSelection::Auto
         {
-            return Err(RoutingError::InvalidConfiguration {
-                message: format!(
+            return Err(RoutingError::invalid_configuration(
+                "noise_aware",
+                format!(
                     "NoiseAwareRouter cannot execute configuration algorithm `{}`",
                     input.config.algorithm
                 ),
-            });
+            ));
         }
 
         let candidate_count = self.effective_candidate_count(input.config);
@@ -662,7 +664,12 @@ impl NoiseAwareRouter {
 
             let sabre = SabreRouter::new();
 
-            let candidate = sabre.route(&candidate_input)?;
+            let candidate = sabre.route(
+                &RoutingWorkload::from_operations(candidate_input.operations),
+                candidate_input.topology,
+                candidate_input.initial_mapping,
+                candidate_input.config,
+            )?;
 
             let score = self.score_route(&candidate.operations)?;
 
@@ -682,8 +689,8 @@ impl NoiseAwareRouter {
         }
 
         let mut selected = best
-            .ok_or_else(|| RoutingError::InternalInvariantViolation {
-                message: "noise-aware routing produced no candidate route",
+            .ok_or_else(|| {
+                RoutingError::internal_invariant("noise-aware routing produced no candidate route")
             })?
             .route;
 
@@ -740,22 +747,16 @@ impl NoiseAwareRouter {
             let operation_duration = estimate.duration.as_nanos();
 
             duration_ns = duration_ns.checked_add(operation_duration).ok_or_else(|| {
-                RoutingError::InternalInvariantViolation {
-                    message: "noise-aware duration accumulation overflowed",
-                }
+                RoutingError::internal_invariant("noise-aware duration accumulation overflowed")
             })?;
 
             if estimate.calibrated {
                 calibrated_operations = calibrated_operations.checked_add(1).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message: "calibrated-operation counter overflowed",
-                    }
+                    RoutingError::internal_invariant("calibrated-operation counter overflowed")
                 })?;
             } else {
                 unknown_operations = unknown_operations.checked_add(1).ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message: "unknown-operation counter overflowed",
-                    }
+                    RoutingError::internal_invariant("unknown-operation counter overflowed")
                 })?;
             }
 
@@ -796,9 +797,9 @@ impl NoiseAwareRouter {
             + self.swap_weight * swap_count as f64;
 
         if !weighted_score.is_finite() || weighted_score > MAX_ROUTE_SCORE {
-            return Err(RoutingError::InternalInvariantViolation {
-                message: "noise-aware route score became non-finite",
-            });
+            return Err(RoutingError::internal_invariant(
+                "noise-aware route score became non-finite",
+            ));
         }
 
         Ok(RouteNoiseScore {
@@ -820,9 +821,9 @@ impl NoiseAwareRouter {
         compiler_duration: Duration,
     ) -> Result<(), RoutingError> {
         if !score.is_valid() {
-            return Err(RoutingError::InternalInvariantViolation {
-                message: "noise-aware score failed validation",
-            });
+            return Err(RoutingError::internal_invariant(
+                "noise-aware score failed validation",
+            ));
         }
 
         result.metrics.estimated_error = Some(score.error_probability);
@@ -848,9 +849,10 @@ impl NoiseAwareRouter {
 
     fn validate_configuration(&self, config: &RoutingConfig) -> Result<(), RoutingError> {
         if self.candidate_routes == 0 || self.candidate_routes > MAX_CANDIDATE_ROUTES {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "noise-aware candidate route count is invalid".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "noise_aware",
+                "noise-aware candidate route count is invalid".to_string(),
+            ));
         }
 
         validate_weight(self.error_weight, "error_weight")?;
@@ -860,15 +862,17 @@ impl NoiseAwareRouter {
         validate_weight(self.swap_weight, "swap_weight")?;
 
         if config.limits.sabre_trials == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "SABRE trial count cannot be zero".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "noise_aware",
+                "SABRE trial count cannot be zero".to_string(),
+            ));
         }
 
         if config.limits.max_iterations == 0 {
-            return Err(RoutingError::InvalidConfiguration {
-                message: "routing iteration limit cannot be zero".to_string(),
-            });
+            return Err(RoutingError::invalid_configuration(
+                "noise_aware",
+                "routing iteration limit cannot be zero".to_string(),
+            ));
         }
 
         Ok(())
@@ -965,9 +969,10 @@ fn derive_seed(base: u64, trial: u64) -> u64 {
 /// Validates a probability.
 fn validate_probability(value: f64, name: &'static str) -> Result<(), RoutingError> {
     if !value.is_finite() || value < 0.0 || value > 1.0 {
-        return Err(RoutingError::InvalidConfiguration {
-            message: format!("{name} must be finite and in [0, 1], got {value}"),
-        });
+        return Err(RoutingError::invalid_configuration(
+            "noise_aware",
+            format!("{name} must be finite and in [0, 1], got {value}"),
+        ));
     }
 
     Ok(())
@@ -976,11 +981,10 @@ fn validate_probability(value: f64, name: &'static str) -> Result<(), RoutingErr
 /// Validates a non-negative finite weight.
 fn validate_weight(value: f64, name: &'static str) -> Result<(), RoutingError> {
     if !value.is_finite() || value < 0.0 || value > MAX_WEIGHT {
-        return Err(RoutingError::InvalidConfiguration {
-            message: format!(
-                "{name} must be finite, non-negative and <= {MAX_WEIGHT}, got {value}"
-            ),
-        });
+        return Err(RoutingError::invalid_configuration(
+            "noise_aware",
+            format!("{name} must be finite, non-negative and <= {MAX_WEIGHT}, got {value}"),
+        ));
     }
 
     Ok(())
@@ -990,9 +994,9 @@ fn validate_weight(value: f64, name: &'static str) -> Result<(), RoutingError> {
 /// overflowing value.
 fn duration_from_nanos(nanos: u128) -> Result<Duration, RoutingError> {
     if nanos > u64::MAX as u128 {
-        return Err(RoutingError::InternalInvariantViolation {
-            message: "route duration exceeds Duration representable range",
-        });
+        return Err(RoutingError::internal_invariant(
+            "route duration exceeds Duration representable range",
+        ));
     }
 
     Ok(Duration::from_nanos(nanos as u64))

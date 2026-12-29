@@ -844,15 +844,38 @@ impl PhysicalEdge {
     /// rejected by topology validation.
     #[must_use]
     pub const fn is_self_loop(self) -> bool {
-        self.a == self.b
+        self.a.0 == self.b.0
+    }
+
+    /// Returns whether `qubit` is one of the edge endpoints.
+    #[must_use]
+    pub const fn contains(self, qubit: PhysicalQubitId) -> bool {
+        qubit.0 == self.a.0 || qubit.0 == self.b.0
+    }
+
+    /// Returns whether this edge permits an interaction from `source` to
+    /// `target`, honoring the edge direction.
+    ///
+    /// Undirected edges allow either endpoint order. A `Forward` edge allows
+    /// only `a -> b`; a `Reverse` edge allows only `b -> a`.
+    #[must_use]
+    pub const fn allows(self, source: PhysicalQubitId, target: PhysicalQubitId) -> bool {
+        let forward = source.0 == self.a.0 && target.0 == self.b.0;
+        let backward = source.0 == self.b.0 && target.0 == self.a.0;
+
+        match self.direction {
+            EdgeDirection::Undirected => forward || backward,
+            EdgeDirection::Forward => forward,
+            EdgeDirection::Reverse => backward,
+        }
     }
 
     /// Returns the opposite endpoint when `qubit` belongs to this edge.
     #[must_use]
     pub const fn other(self, qubit: PhysicalQubitId) -> Option<PhysicalQubitId> {
-        if qubit == self.a {
+        if qubit.0 == self.a.0 {
             Some(self.b)
-        } else if qubit == self.b {
+        } else if qubit.0 == self.b.0 {
             Some(self.a)
         } else {
             None
@@ -1769,6 +1792,29 @@ impl RoutingWorkload {
             logical_qubits,
             interactions,
         }
+    }
+
+    /// Builds a workload from program-ordered logical operations.
+    ///
+    /// The logical qubits are every operand that appears in `operations`, in
+    /// ascending order and without duplicates; the interactions keep the
+    /// program order of `operations`.
+    #[must_use]
+    pub fn from_operations(operations: &[QuantumOperation]) -> Self {
+        let mut logical_qubits: Vec<LogicalQubitId> = operations
+            .iter()
+            .flat_map(|operation| operation.logical_operands().iter().copied())
+            .collect();
+
+        logical_qubits.sort_unstable();
+        logical_qubits.dedup();
+
+        let interactions = operations
+            .iter()
+            .map(QuantumOperation::interaction)
+            .collect();
+
+        Self::new(logical_qubits, interactions)
     }
 
     /// Returns the logical qubits.
