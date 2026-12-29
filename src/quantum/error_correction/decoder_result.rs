@@ -393,7 +393,7 @@ impl DecodeMetadata {
 ///
 /// `logical_equivalence.rs`, `verification.rs`, and future decoder
 /// implementations may attach deterministic proof information here.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum DecodeWitness {
     /// No witness was generated.
     None,

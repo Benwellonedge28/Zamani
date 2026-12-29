@@ -394,23 +394,29 @@ fn validate_operator(operator: &PauliString, limits: &QecLimits) -> QecResult<()
     }
 
     if operator.num_qubits() > limits.max_qubits {
-        return Err(QecError::ResourceLimitExceeded {
-            resource: "qubits",
-            requested: operator.num_qubits(),
-            maximum: limits.max_qubits,
-        });
+        return Err(QecError::resource_limit(
+            super::errors::ResourceKind::Qubits,
+            operator.num_qubits() as u128,
+            0,
+            limits.max_qubits as u128,
+            "Pauli operator exceeds the configured qubit limit",
+        ));
     }
 
     Ok(())
 }
 
 fn check_operation_budget(operations: usize, limits: &QecLimits) -> QecResult<()> {
-    if operations > limits.max_operations {
-        return Err(QecError::ResourceLimitExceeded {
-            resource: "verification operations",
-            requested: operations,
-            maximum: limits.max_operations,
-        });
+    let requested = u64::try_from(operations).unwrap_or(u64::MAX);
+
+    if requested > limits.max_verification_operations {
+        return Err(QecError::resource_limit(
+            super::errors::ResourceKind::Operations,
+            requested as u128,
+            0,
+            limits.max_verification_operations as u128,
+            "verification exceeds the configured operation budget",
+        ));
     }
 
     Ok(())
@@ -430,9 +436,10 @@ pub fn verify_stabilizer_group(
     let operations = group
         .len()
         .checked_mul(group.len())
-        .ok_or(QecError::NumericalFailure {
-            operation: "stabilizer verification operation count",
-        })?;
+        .ok_or(QecError::numerical_failure(
+            super::errors::NumericalOperation::Multiplication,
+            "stabilizer verification operation count overflowed",
+        ))?;
 
     check_operation_budget(operations, limits)?;
     validate_group(group, limits)?;
@@ -636,9 +643,10 @@ fn next_verification_generator_id(group: &StabilizerGroup) -> QecResult<usize> {
         .max()
         .unwrap_or(0)
         .checked_add(1)
-        .ok_or(QecError::NumericalFailure {
-            operation: "verification generator ID + 1",
-        })
+        .ok_or(QecError::numerical_failure(
+            super::errors::NumericalOperation::Addition,
+            "verification generator ID + 1 overflowed",
+        ))
 }
 
 // ============================================================================

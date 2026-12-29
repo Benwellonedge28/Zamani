@@ -1334,7 +1334,7 @@ impl Scheduler {
 
                         job.state = JobState::Failed;
 
-                        job.completed_at = Some(Instant::now);
+                        job.completed_at = Some(Instant::now());
                     }
 
                     release_job_resources(&self.accounting, &mut inner, job_id)?;

@@ -262,8 +262,9 @@ impl From<SimulationError> for QecError {
             SimulationError::InvalidStatistics(message) => QecError::invalid_input(message),
 
             SimulationError::ShotLimitExceeded { requested, limit } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 u128::from(requested),
+                0,
                 u128::from(limit),
                 "simulation shot request exceeds safety boundary",
             ),
@@ -274,6 +275,7 @@ impl From<SimulationError> for QecError {
             } => QecError::resource_limit(
                 ResourceKind::MemoryBytes,
                 u128::from(requested_bytes),
+                0,
                 u128::from(maximum_bytes),
                 "simulation retention exceeds memory budget",
             ),
@@ -889,6 +891,7 @@ impl<'a> SimulationEngine<'a> {
                 ResourceKind::Parallelism,
                 1,
                 0,
+                0,
                 "simulation requires one execution slot",
             ));
         }
@@ -908,6 +911,7 @@ impl<'a> SimulationEngine<'a> {
             return Err(QecError::resource_limit(
                 ResourceKind::QpuShots,
                 u128::from(options.shots),
+                0,
                 u128::from(config.limits.max_qpu_shots),
                 "simulation QPU-shot request exceeds QEC limits",
             ));
@@ -921,7 +925,7 @@ impl<'a> SimulationEngine<'a> {
 
             let requested_bytes = retained.checked_mul(bytes_per_outcome).ok_or_else(|| {
                 QecError::numerical_failure(
-                    super::errors::NumericalOperation::MemorySize,
+                    super::errors::NumericalOperation::MemorySizeCalculation,
                     "simulation retention-size calculation overflow",
                 )
             })?;

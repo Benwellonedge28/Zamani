@@ -275,7 +275,7 @@ impl SurfaceCodeResourceEstimate {
 // ============================================================================
 
 /// Errors produced by the surface-code topology/model layer.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SurfaceCodeError {
     InvalidDistance {
         distance: usize,
@@ -397,6 +397,14 @@ pub enum SurfaceCodeError {
         expected: usize,
         actual: usize,
     },
+}
+
+impl From<super::arithmetic::ArithmeticError> for SurfaceCodeError {
+    fn from(_error: super::arithmetic::ArithmeticError) -> Self {
+        Self::ArithmeticOverflow {
+            resource: "surface-code index arithmetic",
+        }
+    }
 }
 
 impl From<StabilizerError> for SurfaceCodeError {
@@ -1575,7 +1583,7 @@ impl SurfaceCode {
     pub fn required_stabilizers(distance: usize) -> Result<usize, SurfaceCodeError> {
         let qubits = Self::required_qubits(distance)?;
 
-        checked_sub_usize(qubits, 1)
+        Ok(checked_sub_usize(qubits, 1)?)
     }
 }
 

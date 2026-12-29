@@ -198,12 +198,12 @@ impl From<DeterministicError> for QecError {
     fn from(error: DeterministicError) -> Self {
         match error {
             DeterministicError::ArithmeticOverflow { operation } => QecError::NumericalFailure {
-                operation: super::errors::NumericalOperation::Arithmetic,
+                operation: super::errors::NumericalOperation::Addition,
                 message: format!("deterministic arithmetic overflow: {operation}"),
             },
 
             DeterministicError::InvalidFloatingPoint { operation } => QecError::NumericalFailure {
-                operation: super::errors::NumericalOperation::FloatingPoint,
+                operation: super::errors::NumericalOperation::FloatingPointConversion,
                 message: format!("invalid floating-point value: {operation}"),
             },
 

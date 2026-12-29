@@ -718,6 +718,12 @@ impl GraphEdge {
         self.second
     }
 
+    /// Returns both canonical endpoints as `(first, second)`.
+    #[must_use]
+    pub const fn endpoints(&self) -> (GraphEndpoint, GraphEndpoint) {
+        (self.first, self.second)
+    }
+
     /// Returns edge weight.
     #[must_use]
     pub const fn weight(&self) -> EdgeWeight {

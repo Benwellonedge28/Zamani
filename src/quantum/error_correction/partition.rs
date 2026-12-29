@@ -432,7 +432,7 @@ impl PartitionItem {
 
         limits
             .validate_stabilizer(self.stabilizers.len())
-            .map_err(map_limit_error)?;
+            .map_err(limit_to_partition_error)?;
 
         let mut unique = BTreeSet::new();
 
@@ -468,7 +468,7 @@ impl PartitionEvent {
 }
 
 /// A single computational partition.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QecPartition {
     pub id: PartitionId,
 
@@ -496,11 +496,11 @@ impl QecPartition {
     pub fn validate(&self, limits: &QecLimits) -> Result<(), PartitionError> {
         limits
             .validate_partition(1, self.items.len())
-            .map_err(map_limit_error)?;
+            .map_err(limit_to_partition_error)?;
 
         limits
             .validate_syndrome(self.events.len(), 1)
-            .map_err(map_limit_error)?;
+            .map_err(limit_to_partition_error)?;
 
         let mut qubits = BTreeSet::new();
 
@@ -892,7 +892,7 @@ impl PartitionPlan {
                 self.partitions.len(),
                 maximum_partition_size(&self.partitions),
             )
-            .map_err(map_limit_error)?;
+            .map_err(limit_to_partition_error)?;
 
         let mut ids = BTreeSet::new();
 
@@ -1386,18 +1386,22 @@ impl Partitioner {
                 }
 
                 for coordinate in coords_a {
+                    let boundary = boundary_for_coordinate(&partitions[i], coordinate, b_id);
+
                     add_boundary(
                         &mut partitions[i],
-                        boundary_for_coordinate(&partitions[i], coordinate, b_id),
+                        boundary,
                         self.limits.max_graph_nodes,
                         resources,
                     )?;
                 }
 
                 for coordinate in coords_b {
+                    let boundary = boundary_for_coordinate(&partitions[j], coordinate, a_id);
+
                     add_boundary(
                         &mut partitions[j],
-                        boundary_for_coordinate(&partitions[j], coordinate, a_id),
+                        boundary,
                         self.limits.max_graph_nodes,
                         resources,
                     )?;
@@ -1691,7 +1695,7 @@ impl<O> PartitionExecution<O> {
             let result = executor.execute(partition, cancellation)?;
 
             if results.insert(partition.id, result).is_some() {
-                return Err(QecError::internal_invariant(
+                return Err(QecError::invariant(
                     "partition execution produced duplicate partition ID",
                     "partition IDs must be unique",
                 ));
@@ -2463,6 +2467,34 @@ impl std::error::Error for PartitionError {}
 /// ============================================================================
 /// Error mapping
 /// ============================================================================
+
+fn limit_to_partition_error(error: LimitError) -> PartitionError {
+    match error {
+        LimitError::Exceeded {
+            resource,
+            requested,
+            maximum,
+        } => PartitionError::LimitExceeded {
+            resource,
+            requested,
+            maximum,
+        },
+
+        LimitError::ArithmeticOverflow { .. } => PartitionError::ArithmeticOverflow,
+
+        LimitError::InvalidLimit { .. }
+        | LimitError::InconsistentLimits { .. }
+        | LimitError::UnsupportedSchema { .. } => {
+            PartitionError::from_qec_error(map_limit_error(error))
+        }
+    }
+}
+
+impl From<PartitionError> for QecError {
+    fn from(error: PartitionError) -> Self {
+        error.into_qec_error()
+    }
+}
 
 fn map_limit_error(error: LimitError) -> QecError {
     match error {

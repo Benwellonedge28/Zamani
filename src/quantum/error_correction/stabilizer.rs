@@ -238,7 +238,7 @@ impl fmt::Display for Pauli {
 /// Multi-qubit Pauli operator in binary-symplectic form.
 ///
 /// Global phase is discarded.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PauliString {
     num_qubits: usize,
     x: Vec<bool>,
@@ -1485,6 +1485,7 @@ impl From<StabilizerError> for QecError {
                 QecError::resource_limit(
                     ResourceKind::Stabilizers,
                     requested as u128,
+                    0,
                     maximum as u128,
                     error.to_string(),
                 )
@@ -1493,6 +1494,7 @@ impl From<StabilizerError> for QecError {
             StabilizerError::QubitLimitExceeded { requested, maximum } => QecError::resource_limit(
                 ResourceKind::Qubits,
                 requested as u128,
+                0,
                 maximum as u128,
                 error.to_string(),
             ),
@@ -1501,6 +1503,7 @@ impl From<StabilizerError> for QecError {
                 QecError::resource_limit(
                     ResourceKind::SyndromeEvents,
                     requested as u128,
+                    0,
                     maximum as u128,
                     error.to_string(),
                 )
@@ -1511,6 +1514,7 @@ impl From<StabilizerError> for QecError {
             } => QecError::resource_limit(
                 ResourceKind::StabilizerWeight,
                 requested as u128,
+                0,
                 maximum as u128,
                 error.to_string(),
             ),
@@ -1523,7 +1527,7 @@ impl From<StabilizerError> for QecError {
             ),
 
             StabilizerError::AllocationTooLarge { bytes } => {
-                QecError::memory_limit(bytes as u64, u64::MAX, error.to_string())
+                QecError::memory_limit(bytes as u64, 0, usize::MAX as u64, error.to_string())
             }
 
             StabilizerError::InvalidRank { .. } => {

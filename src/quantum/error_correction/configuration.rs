@@ -315,7 +315,7 @@ impl QecConfig {
     /// Returns whether physical QPU execution is required.
     #[must_use]
     pub const fn requires_qpu(&self) -> bool {
-        self.backend.kind == BackendKind::Qpu
+        matches!(self.backend.kind, BackendKind::Qpu)
     }
 
     /// Returns whether deterministic execution is required.
@@ -901,7 +901,7 @@ impl QecConfig {
 
     fn validate_qpu_relationships(&self) -> ConfigurationResult<()> {
         if !self.qpu.enabled {
-            if self.backend.kind == BackendKind::Qpu {
+            if matches!(self.backend.kind, BackendKind::Qpu) {
                 return Err(ConfigurationError::BackendRequiresQpu);
             }
 
@@ -1424,7 +1424,7 @@ impl BackendConfig {
 
     #[must_use]
     pub const fn requires_qpu(&self) -> bool {
-        self.kind == BackendKind::Qpu
+        matches!(self.kind, BackendKind::Qpu)
     }
 
     #[must_use]
@@ -1434,7 +1434,7 @@ impl BackendConfig {
 
     #[must_use]
     pub const fn requires_distributed(&self) -> bool {
-        self.kind == BackendKind::Distributed
+        matches!(self.kind, BackendKind::Distributed)
     }
 
     #[must_use]

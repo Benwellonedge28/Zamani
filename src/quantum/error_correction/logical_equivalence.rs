@@ -785,29 +785,29 @@ impl LogicalEquivalence {
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.x)? {
+        if !self.commutes_with_stabilizers(basis.x())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::X,
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.y)? {
+        if !self.commutes_with_stabilizers(basis.y())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::Y,
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.z)? {
+        if !self.commutes_with_stabilizers(basis.z())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::Z,
             });
         }
 
-        if !basis.x().anticommutes_with(basis.z)? {
+        if !basis.x().anticommutes_with(basis.z())? {
             return Err(LogicalEquivalenceError::LogicalBasisDoesNotAnticommute);
         }
 
-        let derived_y = basis.x().multiply(basis.z)?;
+        let derived_y = basis.x().multiply(basis.z())?;
 
         if derived_y != *basis.y() {
             return Err(LogicalEquivalenceError::InvalidLogicalBasisRelation);

@@ -570,7 +570,7 @@ impl MemoryManager {
     }
 
     /// Returns the memory policy.
-    pub const fn budget(&self) -> MemoryBudget {
+    pub fn budget(&self) -> MemoryBudget {
         self.state.budget
     }
 
@@ -834,7 +834,7 @@ pub struct MemoryScope {
 
 impl MemoryScope {
     /// Returns the scope quota.
-    pub const fn quota(&self) -> u64 {
+    pub fn quota(&self) -> u64 {
         self.state.quota
     }
 

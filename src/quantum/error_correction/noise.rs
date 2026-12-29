@@ -370,8 +370,9 @@ impl From<NoiseError> for QecError {
             ),
 
             NoiseError::CorrelatedFaultTooLarge { requested, maximum } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 requested as u128,
+                0,
                 maximum as u128,
                 "correlated noise fault exceeds configured safety boundary",
             ),
@@ -381,8 +382,9 @@ impl From<NoiseError> for QecError {
             }
 
             NoiseError::FaultLimitExceeded { requested, maximum } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 requested as u128,
+                0,
                 maximum as u128,
                 "noise fault batch exceeds permitted size",
             ),
@@ -397,12 +399,9 @@ impl From<NoiseError> for QecError {
                 resource,
                 requested,
                 maximum,
-            } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
-                requested,
-                maximum,
-                resource,
-            ),
+            } => {
+                QecError::resource_limit(ResourceKind::Allocations, requested, 0, maximum, resource)
+            }
         }
     }
 }
@@ -611,6 +610,18 @@ pub enum NoiseOperation {
     Measurement,
     Reset,
     Idle,
+}
+
+impl fmt::Display for NoiseOperation {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Qubit => "qubit",
+            Self::Gate => "gate",
+            Self::Measurement => "measurement",
+            Self::Reset => "reset",
+            Self::Idle => "idle",
+        })
+    }
 }
 
 impl NoiseOperation {
@@ -867,10 +878,11 @@ impl FaultBatch {
 
     /// Creates a batch with explicit resource policy.
     pub fn with_limits(seed: u64, capacity: usize, limits: &QecLimits) -> QecResult<Self> {
-        limits.validate_syndrome(capacity).map_err(|error| {
+        limits.validate_syndrome(capacity, 1).map_err(|error| {
             QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 capacity as u128,
+                0,
                 limits.max_syndrome_events as u128,
                 error.to_string(),
             )
@@ -892,10 +904,11 @@ impl FaultBatch {
             )
         })?;
 
-        limits.validate_syndrome(next).map_err(|error| {
+        limits.validate_syndrome(next, 1).map_err(|error| {
             QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 next as u128,
+                0,
                 limits.max_syndrome_events as u128,
                 error.to_string(),
             )
@@ -985,7 +998,7 @@ impl FaultBatch {
         let mut counts = BTreeMap::new();
 
         for fault in &self.faults {
-            let entry = counts.entry(fault.kind()).or_insert(0);
+            let entry = counts.entry(fault.kind()).or_insert(0_usize);
 
             *entry = entry.saturating_add(1);
         }
@@ -1150,11 +1163,12 @@ impl NoiseConfig {
     /// Validates the complete model configuration.
     pub fn validate(&self, limits: &QecLimits) -> QecResult<()> {
         limits
-            .validate_stabilizer_weight(self.correlation_weight)
+            .validate_stabilizer(self.correlation_weight)
             .map_err(|error| {
                 QecError::resource_limit(
-                    ResourceKind::AllocationCount,
+                    ResourceKind::Allocations,
                     self.correlation_weight as u128,
+                    0,
                     limits.max_stabilizer_weight as u128,
                     error.to_string(),
                 )

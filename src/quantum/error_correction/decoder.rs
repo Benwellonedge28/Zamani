@@ -169,6 +169,12 @@ use super::stabilizer::{PauliString, Syndrome};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodeInput {
     syndrome: Syndrome,
+
+    /// Physical qubit count of the code the syndrome belongs to, when known.
+    ///
+    /// A syndrome is indexed by stabilizer generator, so it cannot by itself
+    /// say how wide a correction must be.
+    num_qubits: Option<usize>,
 }
 
 impl DecodeInput {
@@ -178,7 +184,28 @@ impl DecodeInput {
     /// performed by [`DecodeContext::preflight`].
     #[must_use]
     pub fn new(syndrome: Syndrome) -> Self {
-        Self { syndrome }
+        Self {
+            syndrome,
+            num_qubits: None,
+        }
+    }
+
+    /// Creates a decoder input for a code with a known physical qubit count.
+    ///
+    /// Decoders and result validation use the count to check correction
+    /// width.
+    #[must_use]
+    pub fn with_num_qubits(syndrome: Syndrome, num_qubits: usize) -> Self {
+        Self {
+            syndrome,
+            num_qubits: Some(num_qubits),
+        }
+    }
+
+    /// Returns the physical qubit count of the code, when known.
+    #[must_use]
+    pub const fn num_qubits(&self) -> Option<usize> {
+        self.num_qubits
     }
 
     /// Returns the syndrome.
@@ -504,7 +531,7 @@ pub fn validate_decoder_result(
 ) -> QecResult<()> {
     if result.decoder() != metadata.id() {
         return Err(QecError::DecoderFailure {
-            decoder: metadata.name().to_owned(),
+            decoder: metadata.kind(),
             message: format!(
                 "decoder result identity mismatch: expected {}, received {}",
                 metadata.id(),
@@ -515,14 +542,16 @@ pub fn validate_decoder_result(
 
     if result.syndrome() != input.syndrome() {
         return Err(QecError::DecoderFailure {
-            decoder: metadata.name().to_owned(),
+            decoder: metadata.kind(),
             message: "decoder result does not correspond to the supplied syndrome".to_owned(),
         });
     }
 
-    if result.correction().num_qubits() != correction_qubit_count(input) {
+    if correction_qubit_count(input)
+        .is_some_and(|expected| result.correction().num_qubits() != expected)
+    {
         return Err(QecError::DecoderFailure {
-            decoder: metadata.name().to_owned(),
+            decoder: metadata.kind(),
             message: "decoder correction qubit count is incompatible with input".to_owned(),
         });
     }
@@ -534,7 +563,7 @@ pub fn validate_decoder_result(
         | DecodeTermination::ResourceLimited
         | DecodeTermination::Failed => {
             return Err(QecError::DecoderFailure {
-                decoder: metadata.name().to_owned(),
+                decoder: metadata.kind(),
                 message: format!(
                     "decoder returned non-success termination {:?} through \
                      the successful result channel",
@@ -557,8 +586,8 @@ pub fn validate_decoder_result(
 /// This helper provides the conservative contract used by this module:
 /// a correction must represent at least the syndrome's referenced physical
 /// support. A zero-event syndrome is validated separately.
-fn correction_qubit_count(input: &DecodeInput) -> usize {
-    input.syndrome().num_qubits()
+fn correction_qubit_count(input: &DecodeInput) -> Option<usize> {
+    input.num_qubits()
 }
 
 /* ========================================================================== */
@@ -604,7 +633,7 @@ impl DecoderRegistry {
 
         if self.decoders.iter().any(|entry| entry.id() == id) {
             return Err(QecError::DecoderFailure {
-                decoder: decoder.name().to_owned(),
+                decoder: decoder.kind(),
                 message: format!("duplicate decoder identity {}", id),
             });
         }
@@ -651,7 +680,7 @@ impl DecoderRegistry {
         context: &DecodeContext<'_>,
     ) -> QecResult<DecodeResult> {
         let decoder = self.get(id).ok_or_else(|| QecError::DecoderFailure {
-            decoder: id.to_string(),
+            decoder: DecoderKind::Custom,
             message: "decoder is not registered".to_owned(),
         })?;
 
@@ -688,9 +717,24 @@ pub fn identity_correction(num_qubits: usize) -> Correction {
 ///
 /// The decoder ID must still be supplied so the result remains attributable
 /// to the correct decoder implementation.
+///
+/// A syndrome does not carry the code's physical qubit count, so the identity
+/// correction here has width zero. Use [`trivial_result_with_width`] when the
+/// width is known.
 #[must_use]
 pub fn trivial_result(decoder: DecoderId, syndrome: Syndrome) -> DecodeResult {
-    let correction = identity_correction(syndrome.num_qubits());
+    trivial_result_with_width(decoder, syndrome, 0)
+}
+
+/// Creates a trivial decoder result whose identity correction spans
+/// `num_qubits` physical qubits.
+#[must_use]
+pub fn trivial_result_with_width(
+    decoder: DecoderId,
+    syndrome: Syndrome,
+    num_qubits: usize,
+) -> DecodeResult {
+    let correction = identity_correction(num_qubits);
 
     DecodeResult::with_execution(
         decoder,
@@ -714,7 +758,11 @@ pub fn is_trivial_input(input: &DecodeInput) -> bool {
 /// matching work.
 pub fn decode_trivial_or_continue(decoder: DecoderId, input: &DecodeInput) -> Option<DecodeResult> {
     if input.is_trivial() {
-        Some(trivial_result(decoder, input.syndrome().clone()))
+        Some(trivial_result_with_width(
+            decoder,
+            input.syndrome().clone(),
+            input.num_qubits().unwrap_or(0),
+        ))
     } else {
         None
     }
@@ -743,7 +791,7 @@ pub fn check_cancellation(context: &DecodeContext<'_>) -> QecResult<()> {
 /// This helper exists to make resource accounting explicit in concrete
 /// decoders without exposing implementation details of `ResourceManager`.
 #[must_use]
-pub const fn resource_manager(context: &DecodeContext<'_>) -> &ResourceManager {
+pub const fn resource_manager<'c>(context: &'c DecodeContext<'_>) -> &'c ResourceManager {
     context.resources()
 }
 
@@ -752,13 +800,13 @@ pub const fn resource_manager(context: &DecodeContext<'_>) -> &ResourceManager {
 /// Concrete algorithms must use this context rather than constructing
 /// independent random seeds or ordering policies.
 #[must_use]
-pub const fn deterministic_context(context: &DecodeContext<'_>) -> &DeterministicContext {
+pub const fn deterministic_context<'c>(context: &'c DecodeContext<'_>) -> &'c DeterministicContext {
     context.deterministic()
 }
 
 /// Returns the canonical QEC configuration.
 #[must_use]
-pub const fn qec_config(context: &DecodeContext<'_>) -> &QecConfig {
+pub const fn qec_config<'c>(context: &'c DecodeContext<'_>) -> &'c QecConfig {
     context.config()
 }
 
@@ -774,7 +822,7 @@ pub const fn qec_config(context: &DecodeContext<'_>) -> &QecConfig {
 /// canonical QEC representation.
 pub fn decoder_failure(decoder: &DecoderMetadata, message: impl Into<String>) -> QecError {
     QecError::DecoderFailure {
-        decoder: decoder.name().to_owned(),
+        decoder: decoder.kind(),
         message: message.into(),
     }
 }
@@ -806,14 +854,21 @@ pub fn assert_result_contract(
 
 /// Verifies that a decoder's correction has the same physical width as the
 /// decoder input.
+///
+/// An input without a known qubit count has nothing to compare against and
+/// is accepted.
 pub fn validate_correction_width(input: &DecodeInput, correction: &Correction) -> QecResult<()> {
-    if correction.num_qubits() != input.syndrome().num_qubits() {
+    let Some(expected) = input.num_qubits() else {
+        return Ok(());
+    };
+
+    if correction.num_qubits() != expected {
         return Err(QecError::DecoderFailure {
-            decoder: "unknown".to_owned(),
+            decoder: DecoderKind::Custom,
             message: format!(
-                "correction width mismatch: syndrome has {} qubits, \
+                "correction width mismatch: code has {} qubits, \
                  correction has {}",
-                input.syndrome().num_qubits(),
+                expected,
                 correction.num_qubits()
             ),
         });

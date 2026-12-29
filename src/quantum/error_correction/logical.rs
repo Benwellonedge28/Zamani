@@ -177,6 +177,8 @@ impl LogicalPauli {
     /// Returns whether two logical Paulis commute.
     #[must_use]
     pub const fn commutes_with(self, other: Self) -> bool {
+        use LogicalPauli::{X, Y, Z};
+
         !matches!(
             (self, other),
             (X, Y) | (Y, X) | (X, Z) | (Z, X) | (Y, Z) | (Z, Y)
@@ -1058,7 +1060,7 @@ impl LogicalCode {
             }
 
             LogicalClassification::PhysicalError => {
-                return Err(LogicalError::UncorrectablePhysicalError);
+                return Err(LogicalError::DoesNotCommuteWithStabilizers);
             }
 
             LogicalClassification::Logical => {}

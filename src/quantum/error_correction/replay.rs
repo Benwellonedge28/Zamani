@@ -767,7 +767,7 @@ impl ReplayRecord {
 
         if options.strict_code && self.code_fingerprint != self.code_fingerprint {
             return Err(QecError::InternalInvariantViolation {
-                invariant: "replay code identity comparison",
+                invariant: "replay code identity comparison".to_owned(),
                 message: "replay code identity comparison was not supplied with \
                      a current code identity"
                     .to_owned(),

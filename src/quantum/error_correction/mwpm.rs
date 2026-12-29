@@ -1011,13 +1011,15 @@ fn preflight_graph(graph: &DecodingGraph, limits: EffectiveLimits) -> Result<(),
         .checked_mul(48)
         .ok_or(MwpmError::MemoryEstimateOverflow)?;
 
+    let state_bytes = u64::try_from(state_bytes).map_err(|_| MwpmError::MemoryEstimateOverflow)?;
+
     let estimated_memory = metric_bytes
         .checked_add(state_bytes)
         .ok_or(MwpmError::MemoryEstimateOverflow)?;
 
     if estimated_memory > limits.max_memory_bytes {
         return Err(MwpmError::MemoryLimit {
-            requested: estimated_memory,
+            requested: usize::try_from(estimated_memory).unwrap_or(usize::MAX),
             limit: limits.max_memory_bytes,
         });
     }
@@ -1108,6 +1110,9 @@ struct ShortestPathMetric {
     boundary_paths: BTreeMap<(NodeId, BoundaryId), Vec<GraphEdge>>,
     relaxations: u64,
 }
+
+/// Sentinel for "no path" in the metric closure and matching DP.
+const INF: u64 = u64::MAX;
 
 impl ShortestPathMetric {
     fn build(
@@ -1894,7 +1899,7 @@ fn canonical_node_pair(first: NodeId, second: NodeId) -> (NodeId, NodeId) {
 /* ========================================================================== */
 
 /// Errors produced by exact MWPM.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MwpmError {
     /// Decoding graph validation failed.
     Graph(super::decoding_graph::DecodingGraphError),
@@ -1989,9 +1994,7 @@ impl MwpmError {
         match self {
             Self::Graph(error) => QecError::invalid_graph(error.to_string()),
 
-            Self::Limit(error) => {
-                QecError::resource_limit(ResourceKind::Custom, 0, 0, error.to_string())
-            }
+            Self::Limit(error) => QecError::from(error),
 
             Self::Cancellation(error) => error,
 
@@ -2002,6 +2005,7 @@ impl MwpmError {
             } => QecError::resource_limit(
                 kind,
                 requested as u128,
+                0,
                 limit as u128,
                 format!(
                     "MWPM resource limit exceeded: \
@@ -2011,6 +2015,7 @@ impl MwpmError {
 
             Self::MemoryLimit { requested, limit } => QecError::memory_limit(
                 u64::try_from(requested).unwrap_or(u64::MAX),
+                0,
                 limit,
                 format!(
                     "MWPM exact-solver memory \
@@ -2022,6 +2027,7 @@ impl MwpmError {
             Self::WorkLimitExceeded { requested, limit } => QecError::resource_limit(
                 ResourceKind::DecoderIterations,
                 u128::from(requested),
+                0,
                 u128::from(limit),
                 format!(
                     "MWPM exact-solver work \
@@ -2031,8 +2037,9 @@ impl MwpmError {
             ),
 
             Self::TimeLimitExceeded { limit_ns } => QecError::resource_limit(
-                ResourceKind::DecoderTimeNs,
+                ResourceKind::Time,
                 u128::from(limit_ns).saturating_add(1),
+                0,
                 u128::from(limit_ns),
                 format!(
                     "MWPM exceeded decoder time \
@@ -2147,6 +2154,7 @@ impl MwpmError {
             Self::CorrectionPathTooLong { requested, limit } => QecError::resource_limit(
                 ResourceKind::GraphEdges,
                 requested as u128,
+                0,
                 limit as u128,
                 format!(
                     "MWPM correction path contains \

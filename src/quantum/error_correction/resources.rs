@@ -300,7 +300,9 @@ impl ResourceLimits {
             limits.max_decoder_time_ns = duration_to_u64_nanos(duration)?;
         }
 
-        limits.validate().map_err(ResourceError::from)
+        limits.validate().map_err(ResourceError::from)?;
+
+        Ok(limits)
     }
 
     pub fn from_qec_limits(limits: &QecLimits) -> Self {
@@ -1887,13 +1889,24 @@ impl<'a> ResourceScope<'a> {
         self.check()?;
         self.manager.preflight(request)?;
 
-        macro_rules! quota_u64 {
-            ($field:ident, $kind:expr) => {
-                if let Some(limit) = self.quota.$field {
-                    if request.$field > limit {
+        /*
+         * Quota fields are named `max_<dimension>`; the matching request
+         * field may use a different name and integer width. Both are
+         * compared as u64.
+         */
+        macro_rules! quota {
+            ($quota_field:ident, $request_field:ident, $kind:expr) => {
+                if let Some(limit) = self.quota.$quota_field {
+                    let requested = u64::try_from(request.$request_field)
+                        .map_err(|_| ResourceError::ArithmeticOverflow { resource: $kind })?;
+
+                    let limit = u64::try_from(limit)
+                        .map_err(|_| ResourceError::ArithmeticOverflow { resource: $kind })?;
+
+                    if requested > limit {
                         return Err(ResourceError::QuotaExceeded {
                             resource: $kind,
-                            requested: request.$field,
+                            requested,
                             current: 0,
                             limit,
                         });
@@ -1902,51 +1915,66 @@ impl<'a> ResourceScope<'a> {
             };
         }
 
-        macro_rules! quota_usize {
-            ($field:ident, $kind:expr) => {
-                if let Some(limit) = self.quota.$field {
-                    let requested = usize_to_u64(request.$field, $kind)?;
-
-                    let limit_u64 = usize_to_u64(limit, $kind)?;
-
-                    if requested > limit_u64 {
-                        return Err(ResourceError::QuotaExceeded {
-                            resource: $kind,
-                            requested,
-                            current: 0,
-                            limit: limit_u64,
-                        });
-                    }
-                }
-            };
-        }
-
-        quota_u64!(max_memory_bytes, ResourceKind::MemoryBytes);
-        quota_u64!(max_syndrome_events, ResourceKind::SyndromeEvents);
-        quota_u64!(max_graph_nodes, ResourceKind::GraphNodes);
-        quota_u64!(max_graph_edges, ResourceKind::GraphEdges);
-        quota_u64!(max_decoder_iterations, ResourceKind::DecoderIterations);
-        quota_u64!(max_checkpoint_size_bytes, ResourceKind::CheckpointSizeBytes);
-        quota_u64!(max_qpu_shots, ResourceKind::QpuShots);
-        quota_u64!(max_qpu_circuits, ResourceKind::QpuCircuits);
-        quota_u64!(
+        quota!(max_memory_bytes, memory_bytes, ResourceKind::MemoryBytes);
+        quota!(
+            max_syndrome_events,
+            syndrome_events,
+            ResourceKind::SyndromeEvents
+        );
+        quota!(max_graph_nodes, graph_nodes, ResourceKind::GraphNodes);
+        quota!(max_graph_edges, graph_edges, ResourceKind::GraphEdges);
+        quota!(
+            max_decoder_iterations,
+            decoder_iterations,
+            ResourceKind::DecoderIterations
+        );
+        quota!(
+            max_checkpoint_size_bytes,
+            checkpoint_size_bytes,
+            ResourceKind::CheckpointSizeBytes
+        );
+        quota!(max_qpu_shots, qpu_shots, ResourceKind::QpuShots);
+        quota!(max_qpu_circuits, qpu_circuits, ResourceKind::QpuCircuits);
+        quota!(
             max_verification_operations,
+            verification_operations,
             ResourceKind::VerificationOperations
         );
 
-        quota_usize!(max_parallelism, ResourceKind::ParallelWorkers);
-        quota_usize!(max_code_distance, ResourceKind::CodeDistance);
-        quota_usize!(max_qubits, ResourceKind::Qubits);
-        quota_usize!(max_stabilizers, ResourceKind::Stabilizers);
-        quota_usize!(max_rounds, ResourceKind::MeasurementRounds);
-        quota_usize!(max_partitions, ResourceKind::Partitions);
-        quota_usize!(max_stream_buffer_events, ResourceKind::StreamBufferEvents);
-        quota_usize!(max_stabilizer_weight, ResourceKind::StabilizerWeight);
-        quota_usize!(
+        quota!(
+            max_parallelism,
+            parallel_workers,
+            ResourceKind::ParallelWorkers
+        );
+        quota!(max_code_distance, code_distance, ResourceKind::CodeDistance);
+        quota!(max_qubits, qubits, ResourceKind::Qubits);
+        quota!(max_stabilizers, stabilizers, ResourceKind::Stabilizers);
+        quota!(
+            max_rounds,
+            measurement_rounds,
+            ResourceKind::MeasurementRounds
+        );
+        quota!(max_partitions, partitions, ResourceKind::Partitions);
+        quota!(
+            max_stream_buffer_events,
+            stream_buffer_events,
+            ResourceKind::StreamBufferEvents
+        );
+        quota!(
+            max_stabilizer_weight,
+            stabilizer_weight,
+            ResourceKind::StabilizerWeight
+        );
+        quota!(
             max_logical_operator_weight,
+            logical_operator_weight,
             ResourceKind::LogicalOperatorWeight
         );
-        quota_usize!(max_qubits_per_partition, ResourceKind::QubitsPerPartition);
+        quota!(
+            max_qubits_per_partition,
+            qubits_per_partition,
+            ResourceKind::QubitsPerPartition
+        );
 
         Ok(())
     }
@@ -2132,7 +2160,7 @@ pub fn shared(limits: QecLimits) -> Result<Arc<ResourceManager>, ResourceError> 
 /// Compatibility shared constructor.
 #[allow(deprecated)]
 pub fn shared_legacy(limits: ResourceLimits) -> Result<Arc<ResourceManager>, ResourceError> {
-    ResourceManager::from_resource_limits(limits)
+    ResourceManager::from_resource_limits(limits).map(Arc::new)
 }
 
 /* ========================================================================== */

@@ -217,6 +217,36 @@ impl LimitKind {
     }
 }
 
+impl LimitKind {
+    /// Canonical error-boundary resource kind for this policy dimension.
+    pub const fn resource_kind(self) -> crate::quantum::error_correction::errors::ResourceKind {
+        use crate::quantum::error_correction::errors::ResourceKind;
+
+        match self {
+            Self::CodeDistance => ResourceKind::CodeDistance,
+            Self::Qubits => ResourceKind::Qubits,
+            Self::Stabilizers => ResourceKind::Stabilizers,
+            Self::SyndromeEvents => ResourceKind::SyndromeEvents,
+            Self::MeasurementRounds => ResourceKind::MeasurementRounds,
+            Self::GraphNodes => ResourceKind::GraphNodes,
+            Self::GraphEdges => ResourceKind::GraphEdges,
+            Self::MemoryBytes => ResourceKind::MemoryBytes,
+            Self::DecoderTimeNs => ResourceKind::Time,
+            Self::Parallelism => ResourceKind::Parallelism,
+            Self::CheckpointSizeBytes => ResourceKind::CheckpointSize,
+            Self::Partitions => ResourceKind::Partitions,
+            Self::StreamBufferEvents => ResourceKind::StreamBuffer,
+            Self::DecoderIterations => ResourceKind::DecoderIterations,
+            Self::StabilizerWeight => ResourceKind::StabilizerWeight,
+            Self::LogicalOperatorWeight => ResourceKind::LogicalWeight,
+            Self::QubitsPerPartition => ResourceKind::Qubits,
+            Self::QpuShots => ResourceKind::QpuShots,
+            Self::QpuCircuits => ResourceKind::QpuCircuits,
+            Self::VerificationOperations => ResourceKind::Operations,
+        }
+    }
+}
+
 impl fmt::Display for LimitKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
@@ -305,6 +335,32 @@ impl fmt::Display for LimitError {
 }
 
 impl std::error::Error for LimitError {}
+
+impl From<LimitError> for crate::quantum::error_correction::errors::QecError {
+    fn from(error: LimitError) -> Self {
+        use crate::quantum::error_correction::errors::{NumericalOperation, QecError};
+
+        match error {
+            LimitError::Exceeded {
+                resource,
+                requested,
+                maximum,
+            } => QecError::resource_limit(
+                resource.resource_kind(),
+                requested,
+                0,
+                maximum,
+                error.to_string(),
+            ),
+            LimitError::ArithmeticOverflow { .. } => {
+                QecError::numerical_failure(NumericalOperation::Addition, error.to_string())
+            }
+            LimitError::InvalidLimit { .. }
+            | LimitError::InconsistentLimits { .. }
+            | LimitError::UnsupportedSchema { .. } => QecError::invalid_input(error.to_string()),
+        }
+    }
+}
 
 /* ========================================================================== */
 /* Canonical policy                                                           */

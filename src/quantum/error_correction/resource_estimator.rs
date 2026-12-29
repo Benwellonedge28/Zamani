@@ -319,7 +319,11 @@ impl From<EstimateError> for QecError {
                 resource,
                 operation,
             } => QecError::NumericalFailure {
-                operation: super::errors::NumericalOperation::Overflow,
+                operation: match operation {
+                    "multiplication" => super::errors::NumericalOperation::Multiplication,
+                    "division" => super::errors::NumericalOperation::Division,
+                    _ => super::errors::NumericalOperation::Addition,
+                },
                 message: format!(
                     "resource estimation overflow for {resource} \
                      during {operation}"
@@ -327,7 +331,7 @@ impl From<EstimateError> for QecError {
             },
 
             EstimateError::RepresentationOverflow { field } => QecError::NumericalFailure {
-                operation: super::errors::NumericalOperation::Overflow,
+                operation: super::errors::NumericalOperation::IntegerConversion,
                 message: format!(
                     "resource-estimate representation overflow \
                          for {field}"
@@ -404,28 +408,7 @@ impl From<LimitError> for EstimateError {
 }
 
 fn resource_kind_from_limit(resource: LimitKind) -> ResourceKind {
-    match resource {
-        LimitKind::CodeDistance => ResourceKind::CodeDistance,
-        LimitKind::Qubits => ResourceKind::Qubits,
-        LimitKind::Stabilizers => ResourceKind::Stabilizers,
-        LimitKind::SyndromeEvents => ResourceKind::SyndromeEvents,
-        LimitKind::MeasurementRounds => ResourceKind::MeasurementRounds,
-        LimitKind::GraphNodes => ResourceKind::GraphNodes,
-        LimitKind::GraphEdges => ResourceKind::GraphEdges,
-        LimitKind::MemoryBytes => ResourceKind::MemoryBytes,
-        LimitKind::DecoderTimeNs => ResourceKind::DecoderTimeNs,
-        LimitKind::Parallelism => ResourceKind::Parallelism,
-        LimitKind::CheckpointSizeBytes => ResourceKind::CheckpointSizeBytes,
-        LimitKind::Partitions => ResourceKind::Partitions,
-        LimitKind::StreamBufferEvents => ResourceKind::StreamBufferEvents,
-        LimitKind::DecoderIterations => ResourceKind::DecoderIterations,
-        LimitKind::StabilizerWeight => ResourceKind::StabilizerWeight,
-        LimitKind::LogicalOperatorWeight => ResourceKind::LogicalOperatorWeight,
-        LimitKind::QubitsPerPartition => ResourceKind::QubitsPerPartition,
-        LimitKind::QpuShots => ResourceKind::QpuShots,
-        LimitKind::QpuCircuits => ResourceKind::QpuCircuits,
-        LimitKind::VerificationOperations => ResourceKind::VerificationOperations,
-    }
+    resource.resource_kind()
 }
 
 /* ========================================================================== */
@@ -1107,7 +1090,10 @@ impl ResourceEstimator {
         WorkloadDimensions::new(distance, qubits, stabilizers)?
             .with_rounds(rounds)
             .with_syndrome_events(syndrome_events)
-            .with_decoder_iterations(self.estimate_decoder_iterations(syndrome_events)?)
+            .with_decoder_iterations(checked_usize(
+                "decoder_iterations",
+                self.estimate_decoder_iterations(syndrome_events)?,
+            )?)
             .pipe(|workload| self.estimate(workload))
     }
 

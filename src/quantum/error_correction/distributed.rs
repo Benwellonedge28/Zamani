@@ -83,10 +83,11 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::cancellation::{CancellationReason, CancellationToken};
-use super::errors::{QecError, QecResult};
+use super::errors::{DecoderKind, NumericalOperation, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 use super::partition::{
-    BoundaryReconciliation, PartitionBoundary, PartitionId, PartitionPlan, QecPartition,
+    BoundaryElement, BoundaryReconciliation, PartitionBoundary, PartitionId, PartitionPlan,
+    QecPartition,
 };
 use super::resources::{ResourceManager, ResourceSnapshot};
 
@@ -145,12 +146,12 @@ impl Attempt {
     pub const FIRST: Self = Self(0);
 
     pub fn next(self) -> QecResult<Self> {
-        self.0
-            .checked_add(1)
-            .map(Self)
-            .ok_or_else(|| QecError::NumericalFailure {
-                operation: "distributed task attempt increment".into(),
-            })
+        self.0.checked_add(1).map(Self).ok_or_else(|| {
+            QecError::numerical_failure(
+                NumericalOperation::Addition,
+                "distributed task attempt increment overflowed",
+            )
+        })
     }
 }
 
@@ -199,9 +200,11 @@ impl DistributedCapabilitySet {
         if self.contains(capability) {
             Ok(())
         } else {
-            Err(QecError::CapabilityDenied {
-                capability: format!("{capability:?}"),
-            })
+            Err(QecError::capability_denied(
+                format!("{capability:?}"),
+                "distributed execution",
+                "distributed capability check failed",
+            ))
         }
     }
 
@@ -286,13 +289,13 @@ impl WorkerAuthenticator for StaticWorkerAuthenticator {
         worker_id: WorkerId,
         _credential: &WorkerCredential,
     ) -> QecResult<AuthenticatedWorker> {
-        let capabilities =
-            self.workers
-                .get(&worker_id)
-                .cloned()
-                .ok_or_else(|| QecError::CapabilityDenied {
-                    capability: format!("unregistered worker {worker_id:?}"),
-                })?;
+        let capabilities = self.workers.get(&worker_id).cloned().ok_or_else(|| {
+            QecError::capability_denied(
+                format!("unregistered worker {worker_id:?}"),
+                "distributed execution",
+                "distributed capability check failed",
+            )
+        })?;
 
         Ok(AuthenticatedWorker {
             worker_id,
@@ -931,7 +934,7 @@ impl DistributedCoordinator {
     pub fn admit_partition_plan(&self, plan: &PartitionPlan) -> QecResult<()> {
         self.cancellation.check()?;
 
-        let partition_count = plan.partitions().len();
+        let partition_count = plan.partitions.len();
 
         if partition_count == 0 {
             return Err(QecError::InvalidInput {
@@ -939,7 +942,15 @@ impl DistributedCoordinator {
             });
         }
 
-        self.limits.validate_partition(partition_count)?;
+        let largest_partition = plan
+            .partitions
+            .iter()
+            .map(|partition| partition.items.len())
+            .max()
+            .unwrap_or(0);
+
+        self.limits
+            .validate_partition(partition_count, largest_partition)?;
 
         let active_workers = self
             .lock_workers()?
@@ -983,9 +994,11 @@ impl DistributedCoordinator {
         ] {
             if !identity.capabilities.contains(capability) {
                 self.record_capability_denial();
-                return Err(QecError::CapabilityDenied {
-                    capability: format!("{capability:?}"),
-                });
+                return Err(QecError::capability_denied(
+                    format!("{capability:?}"),
+                    "distributed execution",
+                    "distributed capability check failed",
+                ));
             }
         }
 
@@ -996,7 +1009,7 @@ impl DistributedCoordinator {
             required_capabilities.require(capability)?;
         }
 
-        let task = TaskKey::new(job_id, partition.id());
+        let task = TaskKey::new(job_id, partition.id);
 
         self.admit_task()?;
 
@@ -1064,7 +1077,7 @@ impl DistributedCoordinator {
 
         if work.attempt.0.saturating_add(1) >= self.config.max_attempts {
             return Err(QecError::DecoderFailure {
-                decoder: "distributed".into(),
+                decoder: DecoderKind::Distributed,
                 message: format!(
                     "task {:?} exhausted maximum attempts ({})",
                     work.task, self.config.max_attempts
@@ -1150,8 +1163,12 @@ impl DistributedCoordinator {
             workers
                 .get(&result.result.worker_id)
                 .cloned()
-                .ok_or_else(|| QecError::CapabilityDenied {
-                    capability: format!("unknown worker {:?}", result.result.worker_id),
+                .ok_or_else(|| {
+                    QecError::capability_denied(
+                        format!("unknown worker {:?}", result.result.worker_id),
+                        "distributed execution",
+                        "distributed capability check failed",
+                    )
                 })?
         };
 
@@ -1177,9 +1194,11 @@ impl DistributedCoordinator {
         })?;
 
         if result.result.worker_id != runtime.worker_id {
-            return Err(QecError::CapabilityDenied {
-                capability: "task ownership".into(),
-            });
+            return Err(QecError::capability_denied(
+                "task ownership",
+                "distributed execution",
+                "distributed capability check failed",
+            ));
         }
 
         if result.result.attempt < runtime.attempt {
@@ -1267,24 +1286,18 @@ impl DistributedCoordinator {
 
         let mut results = BTreeMap::new();
 
-        for partition in plan.partitions() {
-            let task = TaskKey::new(DistributedJobId::generate(), partition.id());
-
+        for partition in &plan.partitions {
             let accepted = self
                 .lock_results()?
                 .values()
-                .find(|result| result.result.task.partition_id == partition.id())
+                .find(|result| result.result.task.partition_id == partition.id)
                 .cloned()
                 .ok_or_else(|| QecError::DecoderFailure {
-                    decoder: "distributed".into(),
-                    message: format!(
-                        "partition {:?} has no accepted worker result",
-                        partition.id()
-                    ),
+                    decoder: DecoderKind::Distributed,
+                    message: format!("partition {:?} has no accepted worker result", partition.id),
                 })?;
 
-            results.insert(partition.id(), accepted.result);
-            let _ = task;
+            results.insert(partition.id, accepted.result);
         }
 
         let reconciliation = self.reconcile_boundaries(plan, &results)?;
@@ -1292,7 +1305,7 @@ impl DistributedCoordinator {
         Ok(DistributedReconciliationResult {
             partitions_completed: results.len(),
             reconciliation,
-            resource_usage: self.resources.snapshot()?,
+            resource_usage: self.resources.snapshot(),
         })
     }
 
@@ -1301,40 +1314,30 @@ impl DistributedCoordinator {
         plan: &PartitionPlan,
         results: &BTreeMap<PartitionId, PartitionWorkResult>,
     ) -> QecResult<Vec<BoundaryReconciliation>> {
-        let mut reconciliations = Vec::new();
+        let mut reconciliations = Vec::with_capacity(plan.boundary_contracts.len());
 
-        let mut ordered: Vec<&QecPartition> = plan.partitions().iter().collect();
-        ordered.sort_by_key(|partition| partition.id());
-
-        for window in ordered.windows(2) {
+        for contract in &plan.boundary_contracts {
             self.cancellation.check()?;
 
-            let left = window[0];
-            let right = window[1];
-
-            let left_result = results
-                .get(&left.id())
-                .ok_or_else(|| QecError::DecoderFailure {
-                    decoder: "distributed".into(),
-                    message: format!("missing result for left partition {:?}", left.id()),
-                })?;
-
-            let right_result =
+            let result_a =
                 results
-                    .get(&right.id())
+                    .get(&contract.partition_a)
                     .ok_or_else(|| QecError::DecoderFailure {
-                        decoder: "distributed".into(),
-                        message: format!("missing result for right partition {:?}", right.id()),
+                        decoder: DecoderKind::Distributed,
+                        message: format!("missing result for partition {:?}", contract.partition_a),
                     })?;
 
-            let reconciliation = reconcile_partition_boundary(
-                left.boundary(),
-                right.boundary(),
-                left_result,
-                right_result,
-            )?;
+            let result_b =
+                results
+                    .get(&contract.partition_b)
+                    .ok_or_else(|| QecError::DecoderFailure {
+                        decoder: DecoderKind::Distributed,
+                        message: format!("missing result for partition {:?}", contract.partition_b),
+                    })?;
 
-            reconciliations.push(reconciliation);
+            reconciliations.push(reconcile_partition_boundary(
+                plan, contract, result_a, result_b,
+            )?);
         }
 
         Ok(reconciliations)
@@ -1384,9 +1387,11 @@ impl DistributedCoordinator {
 
         runtime.state = TaskState::Cancelled;
 
+        let worker_id = runtime.worker_id;
+
         drop(tasks);
 
-        self.decrement_worker_active(runtime.worker_id)?;
+        self.decrement_worker_active(worker_id)?;
 
         Ok(())
     }
@@ -1452,16 +1457,20 @@ impl DistributedCoordinator {
 
         let workers = self.lock_workers()?;
 
-        let record = workers
-            .get(&worker_id)
-            .ok_or_else(|| QecError::CapabilityDenied {
-                capability: format!("worker {worker_id:?} is not registered"),
-            })?;
+        let record = workers.get(&worker_id).ok_or_else(|| {
+            QecError::capability_denied(
+                format!("worker {worker_id:?} is not registered"),
+                "distributed execution",
+                "distributed capability check failed",
+            )
+        })?;
 
         if record.state == WorkerState::Removed {
-            return Err(QecError::CapabilityDenied {
-                capability: format!("worker {worker_id:?} is removed"),
-            });
+            return Err(QecError::capability_denied(
+                format!("worker {worker_id:?} is removed"),
+                "distributed execution",
+                "distributed capability check failed",
+            ));
         }
 
         Ok(identity)
@@ -1477,11 +1486,13 @@ impl DistributedCoordinator {
             .count();
 
         if active_tasks >= self.config.max_in_flight_tasks {
-            return Err(QecError::ResourceLimitExceeded {
-                resource: "distributed in-flight tasks".into(),
-                requested: active_tasks.saturating_add(1) as u64,
-                limit: self.config.max_in_flight_tasks as u64,
-            });
+            return Err(QecError::resource_limit(
+                ResourceKind::Workers,
+                active_tasks.saturating_add(1) as u128,
+                active_tasks as u128,
+                self.config.max_in_flight_tasks as u128,
+                "distributed in-flight task limit reached",
+            ));
         }
 
         let worker_count = self
@@ -1633,40 +1644,51 @@ pub struct DistributedReconciliationResult {
 /// It deliberately refuses to silently invent a correction when boundary
 /// metadata is incompatible.
 fn reconcile_partition_boundary(
-    left_boundary: &PartitionBoundary,
-    right_boundary: &PartitionBoundary,
-    left_result: &PartitionWorkResult,
-    right_result: &PartitionWorkResult,
+    plan: &PartitionPlan,
+    contract: &PartitionBoundary,
+    result_a: &PartitionWorkResult,
+    result_b: &PartitionWorkResult,
 ) -> QecResult<BoundaryReconciliation> {
-    if left_boundary.right != right_boundary.left {
+    contract.validate().map_err(QecError::from)?;
+
+    if result_a.task.partition_id != contract.partition_a
+        || result_b.task.partition_id != contract.partition_b
+    {
         return Err(QecError::InvalidInput {
             message: format!(
-                "partition boundaries do not connect: left={:?}, right={:?}",
-                left_boundary.right, right_boundary.left
+                "worker results for partitions {:?}/{:?} do not match boundary contract {:?}/{:?}",
+                result_a.task.partition_id,
+                result_b.task.partition_id,
+                contract.partition_a,
+                contract.partition_b
             ),
         });
     }
 
-    let parity = left_result
-        .correction
-        .logical_parity
-        .wrapping_add(right_result.correction.logical_parity)
-        & 1;
+    let facing = |owner: PartitionId, neighbour: PartitionId| -> Vec<BoundaryElement> {
+        plan.boundaries
+            .get(&owner)
+            .map(|elements| {
+                elements
+                    .iter()
+                    .filter(|element| element.neighboring_partitions.contains(&neighbour))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
 
-    Ok(BoundaryReconciliation {
-        left_partition: left_boundary.partition,
-        right_partition: right_boundary.partition,
-        boundary: left_boundary.right,
-        correction_fingerprint: combine_fingerprints(
-            &left_result.correction.fingerprint,
-            &right_result.correction.fingerprint,
-        ),
-        logical_parity: parity,
-    })
-}
+    let reconciliation = BoundaryReconciliation {
+        partition_a: contract.partition_a,
+        partition_b: contract.partition_b,
+        boundaries_a: facing(contract.partition_a, contract.partition_b),
+        boundaries_b: facing(contract.partition_b, contract.partition_a),
+        contract: contract.clone(),
+    };
 
-fn combine_fingerprints(left: &str, right: &str) -> String {
-    format!("{left}:{right}")
+    reconciliation.validate().map_err(QecError::from)?;
+
+    Ok(reconciliation)
 }
 
 // -----------------------------------------------------------------------------

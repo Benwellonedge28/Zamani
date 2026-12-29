@@ -1107,7 +1107,7 @@ impl Checkpoint {
         if self.execution.execution_target != expected.execution.execution_target {
             return Err(CheckpointError::TargetMismatch {
                 checkpoint: self.execution.execution_target.clone(),
-                expected: expected.execution_target.clone(),
+                expected: expected.execution.execution_target.clone(),
             });
         }
 

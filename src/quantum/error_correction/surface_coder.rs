@@ -74,13 +74,109 @@
 
 use core::fmt;
 
-use super::cancellation::CancellationToken;
-use super::decoder::{
-    validate_syndrome, Correction, DecodeResult, Decoder, DecoderError, DecoderId, Syndrome,
-};
+use super::cancellation::{CancellationReason, CancellationToken};
+use super::decoder::{DecodeContext, DecodeInput, Decoder, DecoderMetadata};
+use super::decoder_result::{Correction, DecodeResult, DecoderId};
+use super::errors::{DecoderKind, QecError, QecResult};
 use super::limits::{LimitError, QecLimits};
-use super::stabilizer::{Pauli, PauliString, QubitIndex, StabilizerGroup};
+use super::stabilizer::{
+    Pauli, PauliString, QubitIndex, StabilizerError, StabilizerGroup, Syndrome,
+};
 use super::surface_code::{StabilizerKind, SurfaceCode, SurfaceCodeError};
+
+/// Algorithm version recorded in the decoder metadata.
+pub const SURFACE_CODE_DECODER_VERSION: &str = "1.0.0";
+
+/// Decoder-contract failures reported by the reference decoder.
+///
+/// This is the boundary between the reference search and the generic
+/// [`Decoder`] contract; it converts into [`QecError`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecoderError {
+    /// Stabilizer mathematics failed.
+    Stabilizer(StabilizerError),
+
+    /// The surface-code topology could not be used.
+    InvalidTopology { message: String },
+
+    /// The syndrome does not match the code's stabilizer generators.
+    SyndromeLengthMismatch { expected: usize, actual: usize },
+
+    /// The decoder could not produce a valid result.
+    InvalidResult { reason: &'static str },
+
+    /// Decoding was cancelled.
+    Cancelled,
+}
+
+impl fmt::Display for DecoderError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Stabilizer(error) => write!(formatter, "stabilizer error: {error}"),
+            Self::InvalidTopology { message } => {
+                write!(formatter, "invalid surface-code topology: {message}")
+            }
+            Self::SyndromeLengthMismatch { expected, actual } => write!(
+                formatter,
+                "syndrome has {actual} bits but the code has {expected} stabilizers"
+            ),
+            Self::InvalidResult { reason } => formatter.write_str(reason),
+            Self::Cancelled => formatter.write_str("decoding cancelled"),
+        }
+    }
+}
+
+impl std::error::Error for DecoderError {}
+
+impl From<DecoderError> for QecError {
+    fn from(error: DecoderError) -> Self {
+        match error {
+            DecoderError::Cancelled => QecError::cancelled("surface-code decoding cancelled"),
+            DecoderError::SyndromeLengthMismatch { .. } => {
+                QecError::invalid_syndrome(error.to_string())
+            }
+            DecoderError::InvalidTopology { .. } => QecError::invalid_topology(error.to_string()),
+            DecoderError::Stabilizer(stabilizer) => QecError::from(stabilizer),
+            DecoderError::InvalidResult { .. } => {
+                QecError::decoder_failure(DecoderKind::SurfaceCode, error.to_string())
+            }
+        }
+    }
+}
+
+/// Validates that a syndrome has one bit per stabilizer generator.
+fn validate_syndrome(
+    syndrome: &Syndrome,
+    stabilizers: &StabilizerGroup,
+) -> Result<(), DecoderError> {
+    if syndrome.len() != stabilizers.len() {
+        return Err(DecoderError::SyndromeLengthMismatch {
+            expected: stabilizers.len(),
+            actual: syndrome.len(),
+        });
+    }
+
+    Ok(())
+}
+
+/// Returns whether `correction` reproduces `syndrome` on `stabilizers`.
+fn correction_reproduces_syndrome(
+    correction: &Correction,
+    syndrome: &Syndrome,
+    stabilizers: &StabilizerGroup,
+) -> Result<bool, DecoderError> {
+    let produced = stabilizers
+        .syndrome(correction.operator())
+        .map_err(DecoderError::Stabilizer)?;
+
+    Ok(produced == *syndrome)
+}
+
+fn cancellation_reason(cancellation: &CancellationToken) -> CancellationReason {
+    cancellation
+        .reason()
+        .unwrap_or(CancellationReason::Requested)
+}
 
 /// Stable decoder identity for the reference surface-code decoder.
 pub const SURFACE_CODE_DECODER_ID: DecoderId = DecoderId::new(1);
@@ -204,6 +300,7 @@ pub struct SurfaceCodeDecoder {
     code: SurfaceCode,
     limits: QecLimits,
     config: SurfaceDecoderConfig,
+    metadata: DecoderMetadata,
 }
 
 impl SurfaceCodeDecoder {
@@ -264,6 +361,12 @@ impl SurfaceCodeDecoder {
             code,
             limits,
             config,
+            metadata: DecoderMetadata::new(
+                SURFACE_CODE_DECODER_ID,
+                SURFACE_CODE_DECODER_NAME,
+                DecoderKind::SurfaceCode,
+                SURFACE_CODE_DECODER_VERSION,
+            ),
         })
     }
 
@@ -312,9 +415,7 @@ impl SurfaceCodeDecoder {
 
         let mut events = Vec::new();
 
-        for stabilizer_id in syndrome.triggered() {
-            let index = stabilizer_id.index();
-
+        for index in syndrome.triggered() {
             let stabilizer = self
                 .code
                 .stabilizers()
@@ -374,9 +475,9 @@ impl SurfaceCodeDecoder {
         syndrome: &Syndrome,
         cancellation: &CancellationToken,
     ) -> Result<DecodeResult, SurfaceCodeDecoderError> {
-        cancellation
-            .check()
-            .map_err(SurfaceCodeDecoderError::Cancellation)?;
+        cancellation.check().map_err(|_| {
+            SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+        })?;
 
         self.validate_syndrome(syndrome)?;
 
@@ -401,9 +502,9 @@ impl SurfaceCodeDecoder {
         let mut usage = SurfaceDecodeUsage::new();
 
         for weight in 1..=self.config.max_search_weight {
-            cancellation
-                .check()
-                .map_err(SurfaceCodeDecoderError::Cancellation)?;
+            cancellation.check().map_err(|_| {
+                SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+            })?;
 
             usage.maximum_weight_reached = weight;
 
@@ -424,15 +525,20 @@ impl SurfaceCodeDecoder {
                  * This prevents a mathematically valid correction from
                  * becoming an invalid decoder result.
                  */
-                super::decoder::validate_result(&result)
-                    .map_err(SurfaceCodeDecoderError::Decoder)?;
+                if result.correction().num_qubits() != self.num_qubits() {
+                    return Err(SurfaceCodeDecoderError::Decoder(
+                        DecoderError::InvalidResult {
+                            reason: "correction width differs from the code's qubit count",
+                        },
+                    ));
+                }
 
                 return Ok(result);
             }
         }
 
         Err(SurfaceCodeDecoderError::SearchExhausted {
-            syndrome_weight: syndrome.weight(),
+            syndrome_weight: syndrome.triggered_count(),
             max_weight: self.config.max_search_weight,
             operations: usage.iterations,
         })
@@ -445,9 +551,8 @@ impl SurfaceCodeDecoder {
         syndrome: &Syndrome,
         stabilizers: &StabilizerGroup,
     ) -> Result<(), SurfaceCodeDecoderError> {
-        let valid =
-            super::decoder::validate_correction_for_syndrome(correction, syndrome, stabilizers)
-                .map_err(SurfaceCodeDecoderError::Decoder)?;
+        let valid = correction_reproduces_syndrome(correction, syndrome, stabilizers)
+            .map_err(SurfaceCodeDecoderError::Decoder)?;
 
         if !valid {
             return Err(SurfaceCodeDecoderError::CorrectionVerificationFailed);
@@ -505,9 +610,9 @@ impl SurfaceCodeDecoder {
         usage: &mut SurfaceDecodeUsage,
         num_qubits: usize,
     ) -> Result<Option<PauliString>, SurfaceCodeDecoderError> {
-        cancellation
-            .check()
-            .map_err(SurfaceCodeDecoderError::Cancellation)?;
+        cancellation.check().map_err(|_| {
+            SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+        })?;
 
         if support.len() == weight {
             return self.search_paulis(
@@ -535,9 +640,9 @@ impl SurfaceCodeDecoder {
             .ok_or(SurfaceCodeDecoderError::ArithmeticOverflow)?;
 
         for qubit in start..=maximum_start {
-            cancellation
-                .check()
-                .map_err(SurfaceCodeDecoderError::Cancellation)?;
+            cancellation.check().map_err(|_| {
+                SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+            })?;
 
             support.push(qubit);
 
@@ -575,9 +680,9 @@ impl SurfaceCodeDecoder {
         usage: &mut SurfaceDecodeUsage,
         num_qubits: usize,
     ) -> Result<Option<PauliString>, SurfaceCodeDecoderError> {
-        cancellation
-            .check()
-            .map_err(SurfaceCodeDecoderError::Cancellation)?;
+        cancellation.check().map_err(|_| {
+            SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+        })?;
 
         if position == support.len() {
             /*
@@ -605,7 +710,7 @@ impl SurfaceCodeDecoder {
             }
 
             let produced = stabilizers
-                .syndrome(operator.operator())
+                .syndrome(&operator)
                 .map_err(|error| SurfaceCodeDecoderError::Stabilizer(error))?;
 
             if produced == *syndrome {
@@ -623,9 +728,9 @@ impl SurfaceCodeDecoder {
         const PAULIS: [Pauli; 3] = [Pauli::X, Pauli::Y, Pauli::Z];
 
         for pauli in PAULIS {
-            cancellation
-                .check()
-                .map_err(SurfaceCodeDecoderError::Cancellation)?;
+            cancellation.check().map_err(|_| {
+                SurfaceCodeDecoderError::Cancellation(cancellation_reason(cancellation))
+            })?;
 
             paulis.push(pauli);
 
@@ -654,17 +759,44 @@ impl SurfaceCodeDecoder {
 /* ========================================================================== */
 
 impl Decoder for SurfaceCodeDecoder {
-    fn id(&self) -> DecoderId {
-        SURFACE_CODE_DECODER_ID
+    fn metadata(&self) -> &DecoderMetadata {
+        &self.metadata
     }
 
-    fn name(&self) -> &'static str {
-        SURFACE_CODE_DECODER_NAME
-    }
+    fn decode(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult> {
+        if let Some(num_qubits) = input.num_qubits() {
+            if num_qubits != self.num_qubits() {
+                return Err(QecError::invalid_input(format!(
+                    "decoder input describes {num_qubits} qubits but the surface code has {}",
+                    self.num_qubits()
+                )));
+            }
+        }
 
-    fn decode(&self, syndrome: &Syndrome) -> Result<DecodeResult, DecoderError> {
-        self.decode_surface(syndrome)
-            .map_err(SurfaceCodeDecoderError::into_decoder_error)
+        self.decode_surface_with_cancellation(input.syndrome(), context.cancellation())
+            .map_err(QecError::from)
+    }
+}
+
+impl From<SurfaceCodeDecoderError> for QecError {
+    fn from(error: SurfaceCodeDecoderError) -> Self {
+        match error {
+            SurfaceCodeDecoderError::SurfaceCode(error) => QecError::from(error),
+            SurfaceCodeDecoderError::InvalidLimits(error) => QecError::from(error),
+            SurfaceCodeDecoderError::Cancellation(reason) => {
+                QecError::cancelled(format!("surface-code decoding cancelled: {reason}"))
+            }
+            SurfaceCodeDecoderError::ResourceLimitExceeded {
+                requested, maximum, ..
+            } => QecError::resource_limit(
+                super::errors::ResourceKind::DecoderIterations,
+                requested as u128,
+                0,
+                maximum as u128,
+                error.to_string(),
+            ),
+            other => QecError::from(other.into_decoder_error()),
+        }
     }
 }
 
@@ -708,7 +840,7 @@ pub enum SurfaceCodeDecoderError {
     UnknownStabilizer { stabilizer: usize },
 
     /// The decoder was cancelled.
-    Cancellation(super::cancellation::CancellationError),
+    Cancellation(CancellationReason),
 
     /// Arithmetic overflow occurred while constructing the search.
     ArithmeticOverflow,
@@ -739,15 +871,13 @@ impl SurfaceCodeDecoderError {
     #[must_use]
     pub fn into_decoder_error(self) -> DecoderError {
         match self {
-            Self::SurfaceCode(error) => {
-                DecoderError::Stabilizer(super::stabilizer::StabilizerError::InvalidGenerator {
-                    message: error.to_string(),
-                })
-            }
+            Self::SurfaceCode(error) => DecoderError::InvalidTopology {
+                message: error.to_string(),
+            },
 
             Self::Decoder(error) => error,
 
-            Self::InvalidLimits(error) => DecoderError::InvalidResult {
+            Self::InvalidLimits(_) => DecoderError::InvalidResult {
                 reason: "invalid QEC resource limits",
             },
 

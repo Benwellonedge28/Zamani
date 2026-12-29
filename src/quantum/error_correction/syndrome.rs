@@ -571,7 +571,7 @@ impl Syndrome {
         self.measurements
             .values()
             .filter(|measurement| measurement.value())
-            .map(SyndromeMeasurement::stabilizer)
+            .map(|measurement| measurement.stabilizer())
             .collect()
     }
 
@@ -587,7 +587,7 @@ impl Syndrome {
     /// domain. Measurement values may differ; the domain may not.
     pub fn validate_compatible_with(&self, previous: &Self) -> QecResult<()> {
         if self.measurements.len() != previous.measurements.len()
-            || self.measurements.keys() != previous.measurements.keys()
+            || !self.measurements.keys().eq(previous.measurements.keys())
         {
             return Err(SyndromeError::StabilizerSetMismatch.into());
         }
@@ -687,7 +687,7 @@ impl Syndrome {
     #[must_use]
     pub fn differs_from(&self, previous: &Self) -> bool {
         if self.measurements.len() != previous.measurements.len()
-            || self.measurements.keys() != previous.measurements.keys()
+            || !self.measurements.keys().eq(previous.measurements.keys())
         {
             return true;
         }

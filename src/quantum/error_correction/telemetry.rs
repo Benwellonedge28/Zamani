@@ -110,9 +110,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use super::backend::BackendKind;
 use super::configuration::QecConfig;
 use super::errors::{QecError, QecResult};
-use super::metrics::{BackendKind, DecoderId, MetricsSnapshot};
+use super::metrics::{DecoderId, MetricsSnapshot};
 use super::resources::ResourceSnapshot;
 
 /* ========================================================================== */
@@ -404,7 +405,7 @@ pub struct TelemetryMetrics {
 impl From<&MetricsSnapshot> for TelemetryMetrics {
     fn from(snapshot: &MetricsSnapshot) -> Self {
         Self {
-            decoder: snapshot.decoder,
+            decoder: snapshot.decoder.clone(),
             backend: snapshot.backend,
 
             decode_operations: snapshot.decode_operations,

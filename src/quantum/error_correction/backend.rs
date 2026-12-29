@@ -1215,7 +1215,7 @@ pub trait QecBackend: Send + Sync {
     ) -> QecResult<BackendPreflight> {
         workload.validate().map_err(BackendError::into_qec_error)?;
 
-        limits.validate().map_err(BackendError::into_qec_error)?;
+        limits.validate().map_err(QecError::from)?;
 
         self.resource_limits()
             .validate()

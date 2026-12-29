@@ -273,7 +273,7 @@ impl fmt::Display for ResourceKind {
 /// Decoder responsible for a decoding failure.
 ///
 /// This is descriptive classification, not decoder authorization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DecoderKind {
     SurfaceCode,
     Mwpm,
