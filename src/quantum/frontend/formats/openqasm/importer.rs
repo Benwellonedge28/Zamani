@@ -1,6 +1,6 @@
-//! Zamani Quantum Frontend — OpenQASM importer.
+//! Zamani Quantum Frontend — `OpenQASM` importer.
 //!
-//! Production import boundary for OpenQASM 3.x.
+//! Production import boundary for `OpenQASM` 3.x.
 //!
 //! # Pipeline
 //!
@@ -39,7 +39,7 @@
 //!
 //! This module never:
 //!
-//! - executes OpenQASM;
+//! - executes `OpenQASM`;
 //! - executes `extern` declarations;
 //! - executes calibration code;
 //! - accesses the filesystem;
@@ -52,13 +52,13 @@
 //! - performs optimization;
 //! - silently discards unsupported semantics.
 //!
-//! OpenQASM `include` is accepted only when it refers to the explicitly
+//! `OpenQASM` `include` is accepted only when it refers to the explicitly
 //! supported standard-library include. Arbitrary include resolution belongs
 //! to a higher-level resolver and is deliberately outside this importer.
 //!
 //! # Lowering policy
 //!
-//! The current canonical Quantum IR directly supports a subset of OpenQASM.
+//! The current canonical Quantum IR directly supports a subset of `OpenQASM`.
 //! This importer therefore lowers only constructs for which the canonical IR
 //! has an unambiguous representation.
 //!
@@ -68,7 +68,7 @@
 //! # Source locations
 //!
 //! Source locations are owned by the generic frontend `SourceMap` and the
-//! OpenQASM AST. This file never creates a second source-location model.
+//! `OpenQASM` AST. This file never creates a second source-location model.
 //!
 //! # Rust compatibility
 //!
@@ -82,18 +82,17 @@ use std::collections::{BTreeMap, HashMap};
 use std::convert::TryFrom;
 
 use crate::quantum::frontend::core::diagnostics::{
-    Diagnostic, DiagnosticBag, DiagnosticCode, DiagnosticSeverity,
+    DiagnosticBag, DiagnosticBuilder, DiagnosticCode, DiagnosticSeverity,
 };
 use crate::quantum::frontend::core::errors::{
-    FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendLimitViolation, FrontendResult,
+    FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendResult,
 };
-use crate::quantum::frontend::core::limits::FrontendLimits;
+use crate::quantum::frontend::core::limits::{FrontendLimitKind, FrontendLimits};
 use crate::quantum::frontend::format::{FormatId, FormatVersion};
 use crate::quantum::frontend::importer::{FormatImporter, ImportInput, ImportOutput, ImportResult};
 
 use crate::quantum::ir::{
-    Gate, GateKind, Measurement, Parameter, ParameterExpression, QuantumCircuit, QuantumIrLimits,
-    QubitId,
+    Gate, GateKind, Parameter, ParameterExpression, QuantumCircuit, QuantumIrLimits, QubitId,
 };
 
 use super::ast::{
@@ -101,11 +100,17 @@ use super::ast::{
     GateOperand, IndexExpression, MeasureExpression, Program, QuantumDeclaration, QuantumType,
     ScalarType, Statement,
 };
-use super::parser::{OpenQasmParser, ParserConfig, ParserLimits};
+use super::lexer::{LexerConfig, LexerLimits};
+use super::parser::{
+    OpenQasmParser, ParseErrorKind, ParserConfig, ParserLimits, SAFE_MAX_RECURSION_DEPTH,
+};
 use super::stdgates::{lookup as lookup_standard_gate, STANDARD_LIBRARY_INCLUDE};
-use super::validation::{validate_program_with_config, ValidationConfig, ValidationError};
+use super::validation::{
+    builtin_constant, validate_program_with_config, ValidationConfig, ValidationError,
+    ValidationErrorCode,
+};
 
-/// Production OpenQASM importer.
+/// Production `OpenQASM` importer.
 ///
 /// The importer contains no mutable execution state and can safely be shared
 /// between threads.
@@ -122,7 +127,7 @@ impl Default for OpenQasmImporter {
 }
 
 impl OpenQasmImporter {
-    /// Creates the production OpenQASM 3.1 importer.
+    /// Creates the production `OpenQASM` 3.1 importer.
     #[must_use]
     pub const fn production() -> Self {
         Self {
@@ -131,7 +136,7 @@ impl OpenQasmImporter {
         }
     }
 
-    /// Creates an importer with an explicit OpenQASM version and validation
+    /// Creates an importer with an explicit `OpenQASM` version and validation
     /// policy.
     #[must_use]
     pub const fn new(version: FormatVersion, validation: ValidationConfig) -> Self {
@@ -141,7 +146,7 @@ impl OpenQasmImporter {
         }
     }
 
-    /// Returns the configured OpenQASM version.
+    /// Returns the configured `OpenQASM` version.
     #[must_use]
     pub const fn configured_version(&self) -> FormatVersion {
         self.version
@@ -153,15 +158,23 @@ impl OpenQasmImporter {
         self.validation
     }
 
-    /// Parses and validates an already UTF-8-decoded OpenQASM source.
+    /// Parses and validates an already UTF-8-decoded `OpenQASM` source.
     ///
     /// This helper deliberately accepts an `ImportInput` rather than
     /// manufacturing a `SourceMap`. The generic import contract requires the
     /// source map to contain the exact source represented by `source_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn import_utf8(&self, input: ImportInput) -> ImportResult {
         self.import(input)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn parse(
         &self,
         source: &str,
@@ -175,9 +188,30 @@ impl OpenQasmImporter {
             limits: parser_limits,
         };
 
-        OpenQasmParser::parse(source, parser_config).map_err(|error| {
+        let lexer_config = lexer_config_from_frontend(limits)?;
+
+        OpenQasmParser::parse_with_lexer(source, parser_config, lexer_config).map_err(|error| {
+            if error.kind().is_limit() {
+                // Every exhausted limit shares the frontend's stable code; the
+                // OpenQASM-specific code stays available as context.
+                return FrontendError::with_code(
+                    FrontendErrorKind::LimitExceeded,
+                    FrontendErrorCode::LIMIT_EXCEEDED,
+                    error.to_string(),
+                )
+                .context("format", "OpenQASM")
+                .context("stage", "parser")
+                .context("format_code", error.code());
+            }
+
+            let kind = if error.kind() == ParseErrorKind::UnsupportedVersion {
+                FrontendErrorKind::Unsupported
+            } else {
+                FrontendErrorKind::Syntax
+            };
+
             FrontendError::with_code(
-                FrontendErrorKind::Syntax,
+                kind,
                 FrontendErrorCode::new(error.code()),
                 error.to_string(),
             )
@@ -187,7 +221,9 @@ impl OpenQasmImporter {
     }
 
     fn check_version(&self, program: &Program) -> FrontendResult<()> {
-        let version = program.version().ok_or_else(|| {
+        // Read the declared numbers, not the recognised version: a declared
+        // but unknown version (2.0, 3.2) is unsupported, not missing.
+        let version = program.version_declaration().ok_or_else(|| {
             FrontendError::with_code(
                 FrontendErrorKind::Semantic,
                 FrontendErrorCode::new("QASM-V002"),
@@ -265,16 +301,24 @@ impl OpenQasmImporter {
             )
         })?;
 
-        Err(FrontendError::with_code(
-            FrontendErrorKind::Semantic,
-            FrontendErrorCode::new(first.code().as_str()),
-            first.message(),
-        )
-        .context("format", "OpenQASM")
-        .context("stage", "semantic-validation")
-        .context("diagnostic_count", result.errors().len().to_string()))
+        let kind = validation_error_kind(first.code());
+
+        let code = if kind == FrontendErrorKind::LimitExceeded {
+            FrontendErrorCode::LIMIT_EXCEEDED
+        } else {
+            FrontendErrorCode::new(first.code().as_str())
+        };
+
+        Err(FrontendError::with_code(kind, code, first.message())
+            .context("format", "OpenQASM")
+            .context("stage", "semantic-validation")
+            .context("diagnostic_count", result.errors().len().to_string()))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn lower(&self, program: &Program, limits: &FrontendLimits) -> FrontendResult<QuantumCircuit> {
         OpenQasmLowerer::new(program, limits)?.lower()
     }
@@ -385,6 +429,10 @@ impl RegisterRange {
 }
 
 impl<'a> OpenQasmLowerer<'a> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn new(program: &'a Program, frontend_limits: &'a FrontendLimits) -> FrontendResult<Self> {
         Ok(Self {
             program,
@@ -408,29 +456,19 @@ impl<'a> OpenQasmLowerer<'a> {
 
         let ir_limits = QuantumIrLimits::production();
 
-        if self.next_qubit > ir_limits.max_qubits() {
-            return Err(FrontendError::limit_exceeded(FrontendLimitViolation::new(
-                "max_qubits",
-                self.next_qubit,
-                ir_limits.max_qubits(),
-            ))
-            .context("format", "OpenQASM"));
-        }
+        ir_limits
+            .check_qubits(self.next_qubit)
+            .map_err(|error| FrontendError::from(error).context("format", "OpenQASM"))?;
 
-        if self.next_classical_bit > ir_limits.max_classical_bits() {
-            return Err(FrontendError::limit_exceeded(FrontendLimitViolation::new(
-                "max_classical_bits",
-                self.next_classical_bit,
-                ir_limits.max_classical_bits(),
-            ))
-            .context("format", "OpenQASM"));
-        }
+        ir_limits
+            .check_classical_bits(self.next_classical_bit)
+            .map_err(|error| FrontendError::from(error).context("format", "OpenQASM"))?;
 
-        QuantumCircuit::from_operations_with_limits(
+        build_circuit(
             self.next_qubit,
             self.next_classical_bit,
             self.operations,
-            ir_limits,
+            &ir_limits,
         )
         .map_err(|error| {
             FrontendError::lowering(format!(
@@ -457,17 +495,15 @@ impl<'a> OpenQasmLowerer<'a> {
                     self.collect_constant(declaration)?;
                 }
 
-                Statement::Include(include) => {
-                    if include.path() != STANDARD_LIBRARY_INCLUDE {
-                        return Err(FrontendError::unsupported(format!(
-                            "OpenQASM include `{}` \
+                Statement::Include(include) if include.path() != STANDARD_LIBRARY_INCLUDE => {
+                    return Err(FrontendError::unsupported(format!(
+                        "OpenQASM include `{}` \
                                      requires an explicit \
                                      include resolver",
-                            include.path(),
-                        ))
-                        .context("format", "OpenQASM")
-                        .context("stage", "lowering"));
-                    }
+                        include.path(),
+                    ))
+                    .context("format", "OpenQASM")
+                    .context("stage", "lowering"));
                 }
 
                 /*
@@ -545,10 +581,9 @@ impl<'a> OpenQasmLowerer<'a> {
 
             _ => {
                 return Err(FrontendError::unsupported(format!(
-                    "classical type `{}` has no \
-                             canonical Quantum IR \
-                             declaration representation",
-                    format!("{:?}", declaration.ty()),
+                    "classical type `{:?}` has no canonical Quantum IR \
+                     declaration representation",
+                    declaration.ty(),
                 ))
                 .context("format", "OpenQASM")
                 .context("stage", "lowering"));
@@ -570,13 +605,11 @@ impl<'a> OpenQasmLowerer<'a> {
     fn lower_statements(&mut self) -> FrontendResult<()> {
         for statement in self.program.statements() {
             match statement {
-                Statement::Include(_) => {}
-
-                Statement::ConstDeclaration(_) => {}
-
-                Statement::QuantumDeclaration(_) => {}
-
-                Statement::ClassicalDeclaration(_) => {}
+                // Declarations were registered in the first pass.
+                Statement::Include(_)
+                | Statement::ConstDeclaration(_)
+                | Statement::QuantumDeclaration(_)
+                | Statement::ClassicalDeclaration(_) => {}
 
                 Statement::GateCall(call) => {
                     self.lower_gate_call(call)?;
@@ -689,6 +722,26 @@ impl<'a> OpenQasmLowerer<'a> {
         self.expression_to_parameter(expression)
     }
 
+    /// Resolves a bare name used as a gate parameter: a declared constant,
+    /// a language constant (`pi`, `tau`, `euler`), or a symbolic parameter.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    fn named_parameter(&self, name: &str) -> FrontendResult<Parameter> {
+        let value = self
+            .constants
+            .get(name)
+            .copied()
+            .or_else(|| builtin_constant(name));
+
+        match value {
+            Some(value) => Parameter::constant(value),
+            None => Parameter::symbol(name),
+        }
+        .map_err(|error| FrontendError::lowering(error.to_string()))
+    }
+
     fn expression_to_parameter(&self, expression: &Expression) -> FrontendResult<Parameter> {
         match expression {
             Expression::BoolLiteral { .. } => Err(FrontendError::unsupported(
@@ -718,22 +771,10 @@ impl<'a> OpenQasmLowerer<'a> {
                     .map_err(|error| FrontendError::lowering(error.to_string()))
             }
 
-            Expression::Identifier(identifier) => {
-                if let Some(value) = self.constants.get(identifier.as_str()) {
-                    return Parameter::constant(*value)
-                        .map_err(|error| FrontendError::lowering(error.to_string()));
-                }
+            Expression::Identifier(identifier) => self.named_parameter(identifier.as_str()),
 
-                match identifier.as_str() {
-                    "pi" => Parameter::constant(std::f64::consts::PI)
-                        .map_err(|error| FrontendError::lowering(error.to_string())),
-
-                    "tau" => Parameter::constant(std::f64::consts::TAU)
-                        .map_err(|error| FrontendError::lowering(error.to_string())),
-
-                    _ => Parameter::symbol(identifier.as_str())
-                        .map_err(|error| FrontendError::lowering(error.to_string())),
-                }
+            Expression::Designator(designator) if designator.index().is_none() => {
+                self.named_parameter(designator.name().as_str())
             }
 
             Expression::Unary {
@@ -747,8 +788,10 @@ impl<'a> OpenQasmLowerer<'a> {
                     }
 
                     crate::quantum::frontend::formats::openqasm::ast::UnaryOperator::Minus => {
-                        Parameter::expression(ParameterExpression::Negate(Box::new(value)))
-                            .map_err(|error| FrontendError::lowering(error.to_string()))
+                        Parameter::expression(ParameterExpression::Negate(Box::new(
+                            value.into_expression(),
+                        )))
+                        .map_err(|error| FrontendError::lowering(error.to_string()))
                     }
 
                     _ => Err(FrontendError::unsupported(
@@ -770,19 +813,25 @@ impl<'a> OpenQasmLowerer<'a> {
                 let rhs = self.expression_to_parameter(right)?;
 
                 let expression = match operator {
-                    BinaryOperator::Add => ParameterExpression::Add(Box::new(lhs), Box::new(rhs)),
+                    BinaryOperator::Add => ParameterExpression::Add(
+                        Box::new(lhs.into_expression()),
+                        Box::new(rhs.into_expression()),
+                    ),
 
-                    BinaryOperator::Subtract => {
-                        ParameterExpression::Subtract(Box::new(lhs), Box::new(rhs))
-                    }
+                    BinaryOperator::Subtract => ParameterExpression::Subtract(
+                        Box::new(lhs.into_expression()),
+                        Box::new(rhs.into_expression()),
+                    ),
 
-                    BinaryOperator::Multiply => {
-                        ParameterExpression::Multiply(Box::new(lhs), Box::new(rhs))
-                    }
+                    BinaryOperator::Multiply => ParameterExpression::Multiply(
+                        Box::new(lhs.into_expression()),
+                        Box::new(rhs.into_expression()),
+                    ),
 
-                    BinaryOperator::Divide => {
-                        ParameterExpression::Divide(Box::new(lhs), Box::new(rhs))
-                    }
+                    BinaryOperator::Divide => ParameterExpression::Divide(
+                        Box::new(lhs.into_expression()),
+                        Box::new(rhs.into_expression()),
+                    ),
 
                     _ => {
                         return Err(FrontendError::unsupported(
@@ -803,11 +852,10 @@ impl<'a> OpenQasmLowerer<'a> {
             }
 
             Expression::FunctionCall { name, .. } => Err(FrontendError::unsupported(format!(
-                "OpenQASM parameter function `{}` \
+                "OpenQASM parameter function `{name}` \
                              is not currently representable by \
                              the canonical Quantum IR parameter \
                              expression",
-                name,
             ))),
 
             _ => Err(FrontendError::unsupported(
@@ -890,9 +938,8 @@ impl<'a> OpenQasmLowerer<'a> {
             ))),
 
             GateOperand::Alias(alias) => Err(FrontendError::unsupported(format!(
-                "OpenQASM alias `{}` is not currently \
+                "OpenQASM alias `{alias}` is not currently \
                              representable by the canonical Quantum IR",
-                alias,
             ))),
 
             GateOperand::Designator(designator) => self.expand_quantum_designator(designator),
@@ -907,7 +954,7 @@ impl<'a> OpenQasmLowerer<'a> {
                 FrontendError::with_code(
                     FrontendErrorKind::Lowering,
                     FrontendErrorCode::new("QASM-Q001"),
-                    format!("quantum register `{}` is not declared", designator.name(),),
+                    format!("quantum register `{}` is not declared", designator.name()),
                 )
             })?;
 
@@ -924,17 +971,11 @@ impl<'a> OpenQasmLowerer<'a> {
                 Ok(result)
             }
 
-            Some(IndexExpression::Index(expression)) => {
-                let index = self.eval_index_expression(expression)?;
-
-                Ok(vec![QubitId::new(register.index(index)?)])
-            }
-
-            Some(_) => Err(FrontendError::unsupported(
-                "OpenQASM slices, ranges, index sets, \
-                         and register concatenation are not currently \
-                         representable at the canonical logical-qubit boundary",
-            )),
+            Some(index) => Ok(self
+                .register_positions(*register, index)?
+                .into_iter()
+                .map(QubitId::new)
+                .collect()),
         }
     }
 
@@ -957,16 +998,7 @@ impl<'a> OpenQasmLowerer<'a> {
         }
 
         for (qubit, classical_bit) in source_qubits.into_iter().zip(destination_bits) {
-            let measurement = Measurement::new(qubit, classical_bit);
-
-            let gate = Gate::new(
-                GateKind::Measure,
-                vec![qubit],
-                Vec::new(),
-                Some(classical_bit),
-                Some(measurement),
-            )
-            .map_err(|error| {
+            let gate = Gate::measure_to(qubit, classical_bit).map_err(|error| {
                 FrontendError::lowering(format!(
                     "failed to construct canonical \
                              measurement: {error}"
@@ -987,7 +1019,7 @@ impl<'a> OpenQasmLowerer<'a> {
                 FrontendError::with_code(
                     FrontendErrorKind::Lowering,
                     FrontendErrorCode::new("QASM-M003"),
-                    format!("classical register `{}` is not declared", designator.name(),),
+                    format!("classical register `{}` is not declared", designator.name()),
                 )
             })?;
 
@@ -998,17 +1030,7 @@ impl<'a> OpenQasmLowerer<'a> {
                 Ok((register.base..end).collect())
             }
 
-            Some(IndexExpression::Index(expression)) => {
-                let index = self.eval_index_expression(expression)?;
-
-                Ok(vec![register.index(index)?])
-            }
-
-            Some(_) => Err(FrontendError::unsupported(
-                "OpenQASM classical slices, ranges, \
-                         index sets, and concatenation are not currently \
-                         representable by the canonical measurement boundary",
-            )),
+            Some(index) => self.register_positions(*register, index),
         }
     }
 
@@ -1060,18 +1082,29 @@ impl<'a> OpenQasmLowerer<'a> {
             .checked_add(1)
             .ok_or_else(|| FrontendError::internal("OpenQASM operation count overflowed"))?;
 
-        let maximum = usize_from_u64(
-            self.frontend_limits.max_gate_operations(),
-            "max_gate_operations",
-        )?;
-
-        if next > maximum {
-            return Err(FrontendError::limit_exceeded(FrontendLimitViolation::new(
+        // Both the gate-operation limit and the overall operation limit apply.
+        for (kind, field, value) in [
+            (
+                FrontendLimitKind::GateOperations,
                 "max_gate_operations",
-                next,
-                maximum,
-            ))
-            .context("format", "OpenQASM"));
+                self.frontend_limits.max_gate_operations(),
+            ),
+            (
+                FrontendLimitKind::Operations,
+                "max_operations",
+                self.frontend_limits.max_operations(),
+            ),
+        ] {
+            let maximum = usize_from_u64(value, field)?;
+
+            if next > maximum {
+                return Err(FrontendError::limit(
+                    kind,
+                    u64::try_from(next).unwrap_or(u64::MAX),
+                    u64::try_from(maximum).unwrap_or(u64::MAX),
+                )
+                .context("format", "OpenQASM"));
+            }
         }
 
         self.operations.push(gate);
@@ -1086,17 +1119,29 @@ impl<'a> OpenQasmLowerer<'a> {
         )?;
 
         if size > maximum {
-            return Err(FrontendError::limit_exceeded(FrontendLimitViolation::new(
-                "max_register_size",
-                size,
-                maximum,
-            ))
+            return Err(FrontendError::limit(
+                FrontendLimitKind::RegisterSize,
+                u64::try_from(size).unwrap_or(u64::MAX),
+                u64::try_from(maximum).unwrap_or(u64::MAX),
+            )
             .context("format", "OpenQASM"));
         }
 
         Ok(())
     }
 
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn eval_size_expression(&self, expression: &Expression) -> FrontendResult<usize> {
         let value = self.eval_numeric_expression(expression)?;
 
@@ -1121,8 +1166,158 @@ impl<'a> OpenQasmLowerer<'a> {
         Ok(value as usize)
     }
 
-    fn eval_index_expression(&self, expression: &Expression) -> FrontendResult<usize> {
-        self.eval_size_expression(expression)
+    /// Evaluates a compile-time integer index, which may be negative.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    fn eval_signed_index(&self, expression: &Expression) -> FrontendResult<i64> {
+        let value = self.eval_numeric_expression(expression)?;
+
+        if !value.is_finite() || value.fract() != 0.0 || value.abs() > (1_u64 << 53) as f64 {
+            return Err(FrontendError::with_code(
+                FrontendErrorKind::Lowering,
+                FrontendErrorCode::new("QASM-T004"),
+                "OpenQASM index must be a compile-time integer",
+            ));
+        }
+
+        Ok(value as i64)
+    }
+
+    /// Resolves an index, slice, range or index set against `register` and
+    /// returns absolute positions in order.
+    ///
+    /// Negative indices count from the end (`q[-1]` is the last element),
+    /// and range bounds are inclusive (`q[0:2]` is three elements), as in
+    /// `OpenQASM` 3. Every position is checked against the register length, so
+    /// the result is never longer than the register for ranges.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
+    fn register_positions(
+        &self,
+        register: RegisterRange,
+        index: &IndexExpression,
+    ) -> FrontendResult<Vec<usize>> {
+        let length = i64::try_from(register.len)
+            .map_err(|_| FrontendError::internal("OpenQASM register length overflowed"))?;
+
+        let out_of_range = |value: i64| {
+            FrontendError::with_code(
+                FrontendErrorKind::Lowering,
+                FrontendErrorCode::new("QASM-T004"),
+                format!(
+                    "index {value} is outside a register of length {}",
+                    register.len
+                ),
+            )
+        };
+
+        let offset = |value: i64| -> FrontendResult<usize> {
+            let normalized = if value < 0 { length + value } else { value };
+
+            if (0..length).contains(&normalized) {
+                usize::try_from(normalized).map_err(|_| out_of_range(value))
+            } else {
+                Err(out_of_range(value))
+            }
+        };
+
+        let bound = |expression: Option<&Expression>, default: i64| -> FrontendResult<i64> {
+            expression.map_or(Ok(default), |expression| {
+                let value = self.eval_signed_index(expression)?;
+
+                offset(value)
+                    .and_then(|position| i64::try_from(position).map_err(|_| out_of_range(value)))
+            })
+        };
+
+        let offsets = match index {
+            IndexExpression::Index(expression) => {
+                vec![offset(self.eval_signed_index(expression)?)?]
+            }
+
+            IndexExpression::Set(values) => values
+                .iter()
+                .map(|expression| offset(self.eval_signed_index(expression)?))
+                .collect::<FrontendResult<Vec<_>>>()?,
+
+            IndexExpression::Slice { start, stop } => {
+                let start = bound(start.as_ref(), 0)?;
+                let stop = bound(stop.as_ref(), length - 1)?;
+
+                (start..=stop)
+                    .map(|value| usize::try_from(value).map_err(|_| out_of_range(value)))
+                    .collect::<FrontendResult<Vec<_>>>()?
+            }
+
+            IndexExpression::Range { start, step, stop } => {
+                let step = match step {
+                    Some(expression) => self.eval_signed_index(expression)?,
+                    None => 1,
+                };
+
+                if step == 0 {
+                    return Err(FrontendError::with_code(
+                        FrontendErrorKind::Lowering,
+                        FrontendErrorCode::new("QASM-T005"),
+                        "OpenQASM range step must not be zero",
+                    ));
+                }
+
+                let (default_start, default_stop) = if step > 0 {
+                    (0, length - 1)
+                } else {
+                    (length - 1, 0)
+                };
+
+                let start = bound(start.as_ref(), default_start)?;
+                let stop = bound(stop.as_ref(), default_stop)?;
+
+                let mut values = Vec::new();
+                let mut current = start;
+
+                while (step > 0 && current <= stop) || (step < 0 && current >= stop) {
+                    values.push(usize::try_from(current).map_err(|_| out_of_range(current))?);
+                    current += step;
+                }
+
+                values
+            }
+
+            IndexExpression::Concatenation(_) => {
+                return Err(FrontendError::unsupported(
+                    "OpenQASM register concatenation is not representable \
+                     at the canonical register boundary",
+                ));
+            }
+        };
+
+        offsets
+            .into_iter()
+            .map(|position| register.index(position))
+            .collect()
+    }
+
+    /// Evaluates a bare name as a compile-time number.
+    fn named_constant(&self, name: &str) -> FrontendResult<f64> {
+        self.constants
+            .get(name)
+            .copied()
+            .or_else(|| builtin_constant(name))
+            .ok_or_else(|| {
+                FrontendError::with_code(
+                    FrontendErrorKind::Lowering,
+                    FrontendErrorCode::new("QASM-E001"),
+                    format!("OpenQASM identifier `{name}` is not a compile-time numeric constant"),
+                )
+            })
     }
 
     fn eval_numeric_expression(&self, expression: &Expression) -> FrontendResult<f64> {
@@ -1144,26 +1339,10 @@ impl<'a> OpenQasmLowerer<'a> {
                 checked_finite(number)
             }
 
-            Expression::Identifier(identifier) => {
-                if let Some(value) = self.constants.get(identifier.as_str()) {
-                    return Ok(*value);
-                }
+            Expression::Identifier(identifier) => self.named_constant(identifier.as_str()),
 
-                match identifier.as_str() {
-                    "pi" => Ok(std::f64::consts::PI),
-
-                    "tau" => Ok(std::f64::consts::TAU),
-
-                    _ => Err(FrontendError::with_code(
-                        FrontendErrorKind::Lowering,
-                        FrontendErrorCode::new("QASM-E001"),
-                        format!(
-                            "OpenQASM identifier `{}` \
-                                 is not a compile-time numeric constant",
-                            identifier,
-                        ),
-                    )),
-                }
+            Expression::Designator(designator) if designator.index().is_none() => {
+                self.named_constant(designator.name().as_str())
             }
 
             Expression::Unary {
@@ -1258,12 +1437,16 @@ fn parser_limits_from_frontend(limits: &FrontendLimits) -> FrontendResult<Parser
 
         max_ast_nodes: usize_from_u64(limits.max_ast_nodes(), "max_ast_nodes")?,
 
-        max_nesting_depth: usize_from_u64(limits.max_nesting_depth(), "max_nesting_depth")?,
+        // The frontend limit is a ceiling; the recursive-descent parser keeps
+        // its own stack-safety bound, so the stricter of the two applies.
+        max_nesting_depth: usize_from_u64(limits.max_nesting_depth(), "max_nesting_depth")?
+            .min(SAFE_MAX_RECURSION_DEPTH),
 
         max_expression_depth: usize_from_u64(
             limits.max_expression_depth(),
             "max_expression_depth",
-        )?,
+        )?
+        .min(SAFE_MAX_RECURSION_DEPTH),
 
         max_gate_parameters: usize_from_u64(limits.max_parameters(), "max_parameters")?,
 
@@ -1272,7 +1455,111 @@ fn parser_limits_from_frontend(limits: &FrontendLimits) -> FrontendResult<Parser
         max_arguments: usize_from_u64(limits.max_parameters(), "max_parameters")?,
 
         max_switch_cases: usize_from_u64(limits.max_operands(), "max_operands")?,
+
+        max_decoded_string_bytes: usize_from_u64(limits.max_string_length(), "max_string_length")?,
     })
+}
+
+/// Classifies a validation failure for the generic frontend error model:
+/// versions and constructs this frontend does not implement are
+/// `Unsupported`, exhausted limits are `LimitExceeded`, and everything else
+/// is a `Semantic` error in the program.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
+fn validation_error_kind(code: ValidationErrorCode) -> FrontendErrorKind {
+    match code {
+        ValidationErrorCode::UnsupportedVersion
+        | ValidationErrorCode::UnsupportedGate
+        | ValidationErrorCode::UnsupportedStatement => FrontendErrorKind::Unsupported,
+
+        ValidationErrorCode::ExpressionDepthExceeded
+        | ValidationErrorCode::ExpressionNodeLimitExceeded
+        | ValidationErrorCode::SymbolLimitExceeded
+        | ValidationErrorCode::ParameterLimitExceeded
+        | ValidationErrorCode::OperandLimitExceeded
+        | ValidationErrorCode::RegisterLimitExceeded
+        | ValidationErrorCode::StatementLimitExceeded => FrontendErrorKind::LimitExceeded,
+
+        _ => FrontendErrorKind::Semantic,
+    }
+}
+
+/// Lexer limits taken from the frontend limits, each capped at the lexer's
+/// own default so a generous frontend policy never loosens lexical safety.
+fn lexer_config_from_frontend(limits: &FrontendLimits) -> FrontendResult<LexerConfig> {
+    let defaults = LexerLimits::default();
+
+    let cap = |value: u64, field: &'static str, default: usize| -> FrontendResult<usize> {
+        Ok(usize_from_u64(value, field)?.min(default))
+    };
+
+    let lexer_limits = LexerLimits {
+        max_source_bytes: cap(
+            limits.max_source_bytes(),
+            "max_source_bytes",
+            defaults.max_source_bytes,
+        )?,
+        max_tokens: cap(limits.max_tokens(), "max_tokens", defaults.max_tokens)?,
+        max_string_bytes: cap(
+            limits.max_string_length(),
+            "max_string_length",
+            defaults.max_string_bytes,
+        )?,
+        max_bitstring_bytes: cap(
+            limits.max_string_length(),
+            "max_string_length",
+            defaults.max_bitstring_bytes,
+        )?,
+        max_comment_bytes: cap(
+            limits.max_comment_length(),
+            "max_comment_length",
+            defaults.max_comment_bytes,
+        )?,
+        max_identifier_scalars: cap(
+            limits.max_identifier_length(),
+            "max_identifier_length",
+            defaults.max_identifier_scalars,
+        )?,
+        max_numeric_digits: cap(
+            limits.max_numeric_literal_length(),
+            "max_numeric_literal_length",
+            defaults.max_numeric_digits,
+        )?,
+        max_directive_bytes: cap(
+            limits.max_annotation_length(),
+            "max_annotation_length",
+            defaults.max_directive_bytes,
+        )?,
+        ..defaults
+    };
+
+    Ok(LexerConfig {
+        limits: lexer_limits,
+        ..LexerConfig::default()
+    })
+}
+
+/// Builds the canonical circuit from the lowered gates.
+fn build_circuit(
+    qubits: usize,
+    classical_bits: usize,
+    gates: Vec<Gate>,
+    limits: &QuantumIrLimits,
+) -> Result<QuantumCircuit, crate::quantum::ir::CircuitError> {
+    let mut circuit = QuantumCircuit::try_new_with_limits(
+        crate::quantum::ir::CircuitId::new(0),
+        qubits,
+        classical_bits,
+        *limits,
+    )?;
+
+    for gate in gates {
+        circuit.append_gate(gate)?;
+    }
+
+    Ok(circuit)
 }
 
 fn usize_from_u64(value: u64, field: &'static str) -> FrontendResult<usize> {
@@ -1301,6 +1588,10 @@ fn checked_finite(value: f64) -> FrontendResult<f64> {
     }
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn parse_integer_literal(
     literal: &crate::quantum::frontend::formats::openqasm::ast::IntegerLiteral,
 ) -> FrontendResult<f64> {
@@ -1308,7 +1599,7 @@ fn parse_integer_literal(
 
     let value = match literal.radix() {
         crate::quantum::frontend::formats::openqasm::ast::IntegerRadix::Decimal => {
-            u128::from_str_radix(raw, 10)
+            raw.parse::<u128>()
         }
 
         crate::quantum::frontend::formats::openqasm::ast::IntegerRadix::Binary => {
@@ -1354,36 +1645,49 @@ fn parse_integer_literal(
 // Diagnostics
 // =============================================================================
 
+/// Maps a textual validation code such as `QASM-Q003` to a stable non-zero
+/// number: the category letter's position times 1000, plus the code's digits.
+fn numeric_diagnostic_code(code: &str) -> u32 {
+    let suffix = code.rsplit('-').next().unwrap_or(code);
+    let mut characters = suffix.chars();
+
+    let category = characters
+        .next()
+        .filter(char::is_ascii_uppercase)
+        .map_or(0, |letter| u32::from(letter) - u32::from('A') + 1);
+
+    let number = characters.as_str().parse::<u32>().unwrap_or(0).min(999);
+
+    (category * 1000 + number).max(1)
+}
+
 fn push_validation_diagnostic(
     diagnostics: &mut DiagnosticBag,
     error: &ValidationError,
 ) -> FrontendResult<()> {
-    let code = DiagnosticCode::new(error.code().as_str().to_owned()).ok_or_else(|| {
-        FrontendError::internal(
-            "OpenQASM validation produced \
+    let code =
+        DiagnosticCode::new(numeric_diagnostic_code(error.code().as_str())).ok_or_else(|| {
+            FrontendError::internal(
+                "OpenQASM validation produced \
                  an invalid diagnostic code",
-        )
-    })?;
+            )
+        })?;
 
-    let diagnostic = Diagnostic::new(DiagnosticSeverity::Error, code, error.message());
-
-    let diagnostic = diagnostic
-        .primary_label(error.span(), "OpenQASM semantic error")
-        .map_err(|error| {
-            FrontendError::internal(format!(
-                "failed to construct OpenQASM \
-                         diagnostic: {error}"
-            ))
-        })?
+    let diagnostic = DiagnosticBuilder::new(DiagnosticSeverity::Error, code, error.message())
+        .primary(error.span(), "OpenQASM semantic error")
+        .note(format!(
+            "OpenQASM validation code {}",
+            error.code().as_str()
+        ))
         .build();
 
-    diagnostics.push(diagnostic).map_err(|error| {
-        FrontendError::with_code(
+    if !diagnostics.push(diagnostic) {
+        return Err(FrontendError::with_code(
             FrontendErrorKind::Diagnostic,
             FrontendErrorCode::new("QASM-D001"),
-            format!("unable to retain OpenQASM diagnostic: {error}"),
-        )
-    })?;
+            "unable to retain OpenQASM diagnostic: the diagnostic limit was reached",
+        ));
+    }
 
     Ok(())
 }
@@ -1392,6 +1696,10 @@ fn push_validation_diagnostic(
 // Statement names
 // =============================================================================
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn statement_name(statement: &Statement) -> &'static str {
     match statement {
         Statement::Include(_) => "include",

@@ -1,6 +1,6 @@
-//! Zamani Quantum Frontend — OpenQASM lexer.
+//! Zamani Quantum Frontend — `OpenQASM` lexer.
 //!
-//! Production lexical boundary for OpenQASM 3.
+//! Production lexical boundary for `OpenQASM` 3.
 //!
 //! Architectural boundary:
 //!
@@ -39,13 +39,13 @@
 //! - is intended to be panic-free for untrusted source;
 //! - is compatible with Rust 1.97.1 / Rust 2021.
 //!
-//! OpenQASM lexical authority:
+//! `OpenQASM` lexical authority:
 //!
 //! <https://openqasm.com/versions/3.1/grammar/index.html>
 //!
 //! Important:
 //!
-//! OpenQASM's reference grammar uses lexical modes for:
+//! `OpenQASM`'s reference grammar uses lexical modes for:
 //!
 //! - the version specifier after `OPENQASM`;
 //! - include / defcalgrammar strings;
@@ -148,10 +148,10 @@ impl Span {
 // Token kinds
 // =============================================================================
 
-/// OpenQASM lexical token categories.
+/// `OpenQASM` lexical token categories.
 ///
 /// The names used here intentionally preserve the existing Zamani parser
-/// vocabulary while covering the OpenQASM 3 lexical contract.
+/// vocabulary while covering the `OpenQASM` 3 lexical contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TokenKind {
     // -------------------------------------------------------------------------
@@ -169,7 +169,7 @@ pub enum TokenKind {
     /// A string accepted by an include/defcalgrammar lexical mode.
     StringLiteral,
 
-    /// A `"0101"` OpenQASM bitstring literal.
+    /// A `"0101"` `OpenQASM` bitstring literal.
     BitstringLiteral,
 
     /// Version specifier.
@@ -355,7 +355,7 @@ pub enum TokenKind {
 impl TokenKind {
     /// Classifies an ordinary identifier spelling as a keyword.
     ///
-    /// OpenQASM is case-sensitive.
+    /// `OpenQASM` is case-sensitive.
     #[must_use]
     pub fn keyword(lexeme: &str) -> Option<Self> {
         Some(match lexeme {
@@ -486,6 +486,10 @@ impl TokenKind {
 /// These limits protect the frontend from pathological source without
 /// constraining downstream Quantum IR resources.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct LexerLimits {
     /// Maximum source size.
     pub max_source_bytes: usize,
@@ -526,13 +530,13 @@ impl Default for LexerLimits {
         Self {
             max_source_bytes: 16 * 1024 * 1024,
             max_tokens: 4_000_000,
-            max_lexeme_bytes: 1 * 1024 * 1024,
-            max_string_bytes: 1 * 1024 * 1024,
-            max_bitstring_bytes: 1 * 1024 * 1024,
-            max_comment_bytes: 1 * 1024 * 1024,
+            max_lexeme_bytes: 1024 * 1024,
+            max_string_bytes: 1024 * 1024,
+            max_bitstring_bytes: 1024 * 1024,
+            max_comment_bytes: 1024 * 1024,
             max_identifier_scalars: 16 * 1024,
             max_numeric_digits: 1_000_000,
-            max_directive_bytes: 1 * 1024 * 1024,
+            max_directive_bytes: 1024 * 1024,
             max_calibration_bytes: 4 * 1024 * 1024,
             max_calibration_nesting: 4096,
         }
@@ -540,7 +544,7 @@ impl Default for LexerLimits {
 }
 
 /// Lexer configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LexerConfig {
     /// Lexer resource limits.
     pub limits: LexerLimits,
@@ -552,16 +556,6 @@ pub struct LexerConfig {
 
     /// Preserve blank directive lines as `RemainingLineContent`.
     pub preserve_empty_directives: bool,
-}
-
-impl Default for LexerConfig {
-    fn default() -> Self {
-        Self {
-            limits: LexerLimits::default(),
-            emit_comments: false,
-            preserve_empty_directives: false,
-        }
-    }
 }
 
 // =============================================================================
@@ -736,7 +730,7 @@ enum LexerMode {
 // Lexer
 // =============================================================================
 
-/// Production OpenQASM lexer.
+/// Production `OpenQASM` lexer.
 pub struct OpenQasmLexer<'src> {
     source: &'src str,
     config: LexerConfig,
@@ -751,15 +745,27 @@ pub struct OpenQasmLexer<'src> {
 
     /// Whether EOF has already been emitted.
     finished: bool,
+
+    /// Kind of the most recent token, used to tell a gate-modifier `@`
+    /// (`ctrl @ x`, `pow(2)@x`) from the start of an annotation (`@name`).
+    previous_kind: Option<TokenKind>,
 }
 
 impl<'src> OpenQasmLexer<'src> {
     /// Creates a lexer using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LexError`] when the arguments are invalid.
     pub fn new(source: &'src str) -> LexerResult<Self> {
         Self::with_config(source, LexerConfig::default())
     }
 
     /// Creates a lexer with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LexError`] when the value is rejected.
     pub fn with_config(source: &'src str, config: LexerConfig) -> LexerResult<Self> {
         if source.len() > config.limits.max_source_bytes {
             return Err(LexError::new(
@@ -781,6 +787,7 @@ impl<'src> OpenQasmLexer<'src> {
             mode: LexerMode::Default,
             calibration_depth: 0,
             finished: false,
+            previous_kind: None,
         })
     }
 
@@ -803,6 +810,10 @@ impl<'src> OpenQasmLexer<'src> {
     }
 
     /// Tokenizes the entire source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LexError`] when `next_token` fails.
     pub fn tokenize(mut self) -> LexerResult<Vec<Token<'src>>> {
         let mut tokens = Vec::new();
 
@@ -821,49 +832,41 @@ impl<'src> OpenQasmLexer<'src> {
     }
 
     /// Produces one token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LexError`] when `skip_whitespace_and_comments`, `ensure_token_capacity`, `lex_hardware_qubit` or `lex_identifier` fails.
     pub fn next_token(&mut self) -> LexerResult<Token<'src>> {
         if self.finished {
             return self.eof_token();
         }
 
-        loop {
-            match self.mode {
-                LexerMode::Version => {
-                    return self.lex_version_token();
+        match self.mode {
+            LexerMode::Version => self.lex_version_token(),
+
+            LexerMode::ArbitraryString => self.lex_arbitrary_string(),
+
+            LexerMode::RemainingLine => self.lex_remaining_line(),
+
+            LexerMode::CalibrationBlock => self.lex_calibration_block(),
+
+            LexerMode::CalibrationPrelude => {
+                self.skip_whitespace_and_comments()?;
+
+                if self.current_char() == Some('{') {
+                    let start = self.offset;
+                    self.advance_char();
+
+                    self.mode = LexerMode::CalibrationBlock;
+                    self.calibration_depth = 1;
+
+                    return self.make_token(start, TokenKind::LBrace);
                 }
 
-                LexerMode::ArbitraryString => {
-                    return self.lex_arbitrary_string();
-                }
-
-                LexerMode::RemainingLine => {
-                    return self.lex_remaining_line();
-                }
-
-                LexerMode::CalibrationBlock => {
-                    return self.lex_calibration_block();
-                }
-
-                LexerMode::CalibrationPrelude => {
-                    self.skip_whitespace_and_comments()?;
-
-                    if self.current_char() == Some('{') {
-                        let start = self.offset;
-                        self.advance_char();
-
-                        self.mode = LexerMode::CalibrationBlock;
-                        self.calibration_depth = 1;
-
-                        return self.make_token(start, TokenKind::LBrace);
-                    }
-
-                    return self.next_default_token();
-                }
-
-                LexerMode::Default => {
-                    return self.next_default_token();
-                }
+                self.next_default_token()
             }
+
+            LexerMode::Default => self.next_default_token(),
         }
     }
 
@@ -900,7 +903,9 @@ impl<'src> OpenQasmLexer<'src> {
 
             '.' => self.lex_dot_or_float(start)?,
 
-            '"' => self.lex_bitstring(start)?,
+            '"' if self.quoted_text_is_bitstring() => self.lex_bitstring(start)?,
+
+            '"' | '\'' => self.lex_string_literal(start)?,
 
             '(' => {
                 self.advance_char();
@@ -969,6 +974,11 @@ impl<'src> OpenQasmLexer<'src> {
             '=' => self.lex_equal(start)?,
             '<' => self.lex_less(start)?,
             '>' => self.lex_greater(start)?,
+            '@' if self.at_is_modifier_separator() => {
+                self.advance_char();
+                TokenKind::At
+            }
+
             '@' => self.lex_annotation(start)?,
             '#' => self.lex_hash(start)?,
 
@@ -1100,6 +1110,13 @@ impl<'src> OpenQasmLexer<'src> {
             )
         })?;
 
+        // No version digits at all: leave version mode and lex normally, so
+        // the parser reports the missing version with its own diagnostic.
+        if raw.is_empty() {
+            self.mode = LexerMode::Default;
+            return self.next_token();
+        }
+
         if !is_valid_version(raw) {
             return Err(LexError::new(
                 LexErrorKind::InvalidVersion,
@@ -1134,6 +1151,12 @@ impl<'src> OpenQasmLexer<'src> {
         let quote = match self.current_char() {
             Some('"') => '"',
             Some('\'') => '\'',
+            // Nothing follows the keyword: lex normally and let the parser
+            // report the missing path.
+            None => {
+                self.mode = LexerMode::Default;
+                return self.next_token();
+            }
             _ => {
                 return Err(LexError::new(
                     LexErrorKind::InvalidString,
@@ -1165,20 +1188,18 @@ impl<'src> OpenQasmLexer<'src> {
             }
 
             if ch == quote {
-                let content_len = self.offset.saturating_sub(content_start);
-
-                if content_len == 0 {
-                    return Err(LexError::new(
-                        LexErrorKind::InvalidString,
-                        Span::new(start, self.offset),
-                        "include/defcalgrammar string must not be empty",
-                    ));
-                }
+                // An empty string is lexically valid; semantic validation
+                // reports an empty include path with its own diagnostic.
 
                 self.advance_char();
                 self.mode = LexerMode::Default;
 
                 return self.make_token(start, TokenKind::StringLiteral);
+            }
+
+            // A backslash escapes the next character, including the quote.
+            if ch == '\\' {
+                self.advance_char();
             }
 
             self.advance_char();
@@ -1196,6 +1217,40 @@ impl<'src> OpenQasmLexer<'src> {
     // =========================================================================
     // Annotation / pragma line mode
     // =========================================================================
+
+    /// Whether the next token begins a statement.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    fn at_statement_start(&self) -> bool {
+        matches!(
+            self.previous_kind,
+            None | Some(
+                TokenKind::Semicolon
+                    | TokenKind::LBrace
+                    | TokenKind::RBrace
+                    | TokenKind::RemainingLineContent
+            )
+        )
+    }
+
+    /// An `@` separates gate modifiers when it follows a modifier keyword or
+    /// a modifier's closing `)`, or when no identifier follows it. Otherwise
+    /// it opens an annotation.
+    fn at_is_modifier_separator(&self) -> bool {
+        let follows_modifier = matches!(
+            self.previous_kind,
+            Some(TokenKind::KwCtrl | TokenKind::KwNegctrl | TokenKind::KwInv | TokenKind::RParen)
+        );
+
+        let next = self
+            .source
+            .get(self.offset + 1..)
+            .and_then(|rest| rest.chars().next());
+
+        follows_modifier || !next.is_some_and(is_identifier_start)
+    }
 
     fn lex_annotation(&mut self, start: usize) -> LexerResult<TokenKind> {
         self.advance_char(); // @
@@ -1223,6 +1278,10 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::Annotation)
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_hash(&mut self, start: usize) -> LexerResult<TokenKind> {
         if self.source[start..].starts_with("#dim") {
             let after = start + 4;
@@ -1242,7 +1301,7 @@ impl<'src> OpenQasmLexer<'src> {
 
             let boundary = self.source.get(after..).and_then(|s| s.chars().next());
 
-            if boundary.is_none_or(|c| c.is_whitespace()) {
+            if boundary.is_none_or(char::is_whitespace) {
                 self.offset = after;
                 self.mode = LexerMode::RemainingLine;
                 return Ok(TokenKind::Pragma);
@@ -1339,6 +1398,12 @@ impl<'src> OpenQasmLexer<'src> {
             )
         })?;
 
+        // `pragma` at the start of a statement runs to the end of the line.
+        if lexeme == "pragma" && self.at_statement_start() {
+            self.mode = LexerMode::RemainingLine;
+            return Ok(TokenKind::Pragma);
+        }
+
         let kind = TokenKind::keyword(lexeme).unwrap_or(TokenKind::Identifier);
 
         if kind == TokenKind::KwOpenQasm {
@@ -1403,19 +1468,19 @@ impl<'src> OpenQasmLexer<'src> {
     fn lex_number(&mut self, start: usize) -> LexerResult<TokenKind> {
         if self.current_char() == Some('0') {
             match self.peek_char() {
-                Some('b') | Some('B') => {
+                Some('b' | 'B') => {
                     self.advance_char();
                     self.advance_char();
                     return self.lex_based_integer(start, 2);
                 }
 
-                Some('o') | Some('O') => {
+                Some('o' | 'O') => {
                     self.advance_char();
                     self.advance_char();
                     return self.lex_based_integer(start, 8);
                 }
 
-                Some('x') | Some('X') => {
+                Some('x' | 'X') => {
                     self.advance_char();
                     self.advance_char();
                     return self.lex_based_integer(start, 16);
@@ -1488,6 +1553,10 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::IntegerLiteral)
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn lex_decimal_or_float(&mut self, start: usize) -> LexerResult<TokenKind> {
         let mut saw_digit = false;
         let mut previous_was_digit = false;
@@ -1519,7 +1588,15 @@ impl<'src> OpenQasmLexer<'src> {
             break;
         }
 
-        if !saw_digit || previous_was_underscore {
+        if previous_was_underscore {
+            return Err(LexError::new(
+                LexErrorKind::InvalidNumericSeparator,
+                Span::new(start, self.offset),
+                "numeric literal cannot end with `_`",
+            ));
+        }
+
+        if !saw_digit {
             return Err(LexError::new(
                 LexErrorKind::InvalidNumber,
                 Span::new(start, self.offset),
@@ -1662,6 +1739,12 @@ impl<'src> OpenQasmLexer<'src> {
         } else if self.source[suffix_start..].starts_with("ns") {
             self.offset += 2;
             "ns"
+        } else if self.source[suffix_start..].starts_with("ps") {
+            self.offset += 2;
+            "ps"
+        } else if self.source[suffix_start..].starts_with("fs") {
+            self.offset += 2;
+            "fs"
         } else if self.source[suffix_start..].starts_with("us") {
             self.offset += 2;
             "us"
@@ -1712,6 +1795,72 @@ impl<'src> OpenQasmLexer<'src> {
     // Bitstring
     // =========================================================================
 
+    /// Whether the quoted text at the cursor is meant as a bitstring: closed
+    /// and made only of digits and `_`. The bitstring lexer then rejects any
+    /// digit other than `0` and `1`. Anything else is a string literal.
+    fn quoted_text_is_bitstring(&self) -> bool {
+        let Some(rest) = self.source.get(self.offset + 1..) else {
+            return false;
+        };
+
+        let Some(end) = rest.find(['"', '\n']) else {
+            return false;
+        };
+
+        let content = &rest[..end];
+
+        rest[end..].starts_with('"')
+            && content.chars().any(|ch| ch.is_ascii_digit())
+            && content.chars().all(|ch| ch.is_ascii_digit() || ch == '_')
+    }
+
+    /// Lexes a quoted string literal outside `include`/`defcalgrammar`, with
+    /// backslash escapes.
+    fn lex_string_literal(&mut self, start: usize) -> LexerResult<TokenKind> {
+        let quote = self.current_char().unwrap_or('"');
+
+        self.advance_char();
+
+        let content_start = self.offset;
+
+        loop {
+            let Some(ch) = self.current_char() else {
+                return Err(LexError::new(
+                    LexErrorKind::UnterminatedString,
+                    Span::new(start, self.offset),
+                    "unterminated string literal",
+                ));
+            };
+
+            if ch == '\r' || ch == '\n' {
+                return Err(LexError::new(
+                    LexErrorKind::UnterminatedString,
+                    Span::new(start, self.offset),
+                    "string literal ends at a line break",
+                ));
+            }
+
+            if ch == quote {
+                self.advance_char();
+                return Ok(TokenKind::StringLiteral);
+            }
+
+            if ch == '\\' {
+                self.advance_char();
+            }
+
+            self.advance_char();
+
+            if self.offset.saturating_sub(content_start) > self.config.limits.max_string_bytes {
+                return Err(LexError::new(
+                    LexErrorKind::StringTooLarge,
+                    Span::new(start, self.offset),
+                    "string exceeds configured maximum size",
+                ));
+            }
+        }
+    }
+
     fn lex_bitstring(&mut self, start: usize) -> LexerResult<TokenKind> {
         self.advance_char(); // "
 
@@ -1757,7 +1906,7 @@ impl<'src> OpenQasmLexer<'src> {
                     ));
                 }
 
-                return self.make_token(start, TokenKind::BitstringLiteral);
+                return Ok(TokenKind::BitstringLiteral);
             }
 
             match ch {
@@ -1856,6 +2005,10 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(TokenKind::FloatLiteral)
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_plus(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1874,6 +2027,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_minus(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1897,6 +2054,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_star(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1921,6 +2082,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_slash(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1932,6 +2097,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_percent(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1943,6 +2112,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_ampersand(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1961,6 +2134,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_pipe(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1979,6 +2156,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_caret(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -1990,6 +2171,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_tilde(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -2001,6 +2186,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_bang(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -2012,6 +2201,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_equal(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -2023,6 +2216,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_less(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -2047,6 +2244,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn lex_greater(&mut self, _start: usize) -> LexerResult<TokenKind> {
         self.advance_char();
 
@@ -2143,17 +2344,16 @@ impl<'src> OpenQasmLexer<'src> {
 
                 '}' => {
                     if depth == 0 {
-                        break;
+                        // The brace that closes the block is not part of the
+                        // body; default lexing returns it as `RBrace`.
+                        self.mode = LexerMode::Default;
+                        self.calibration_depth = 0;
+
+                        return self.make_token(start, TokenKind::CalibrationBlock);
                     }
 
                     depth -= 1;
                     self.advance_char();
-
-                    if depth == 0 {
-                        self.mode = LexerMode::Default;
-
-                        return self.make_token(start, TokenKind::CalibrationBlock);
-                    }
                 }
 
                 _ => {
@@ -2183,6 +2383,8 @@ impl<'src> OpenQasmLexer<'src> {
 
     fn make_token(&mut self, start: usize, kind: TokenKind) -> LexerResult<Token<'src>> {
         let end = self.offset;
+
+        self.previous_kind = Some(kind);
 
         self.check_lexeme_size(start, end)?;
 
@@ -2216,6 +2418,14 @@ impl<'src> OpenQasmLexer<'src> {
         Ok(Token::new(kind, Span::new(start, end), lexeme))
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn eof_token(&self) -> LexerResult<Token<'src>> {
         Ok(Token::new(
             TokenKind::Eof,
@@ -2284,6 +2494,10 @@ impl<'src> OpenQasmLexer<'src> {
         }
     }
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn skip_horizontal_and_newline_whitespace(&mut self) -> LexerResult<()> {
         while let Some(ch) = self.current_char() {
             if ch.is_whitespace() {
@@ -2313,7 +2527,7 @@ impl<'src> OpenQasmLexer<'src> {
 // Lexical helpers
 // =============================================================================
 
-/// OpenQASM identifier start.
+/// `OpenQASM` identifier start.
 ///
 /// The specification permits `_`, ASCII letters, and Unicode letters in the
 /// Unicode categories used by its `ValidUnicode` fragment.
@@ -2321,7 +2535,7 @@ fn is_identifier_start(ch: char) -> bool {
     ch == '_' || ch.is_alphabetic() || is_unicode_number_letter(ch)
 }
 
-/// OpenQASM identifier continuation.
+/// `OpenQASM` identifier continuation.
 fn is_identifier_continue(ch: char) -> bool {
     is_identifier_start(ch) || ch.is_ascii_digit()
 }
@@ -2329,6 +2543,10 @@ fn is_identifier_continue(ch: char) -> bool {
 /// Approximation of Unicode `Nl` identifier characters using stable standard
 /// library ranges. The major relevant ranges are included without pulling in
 /// an additional Unicode-category dependency.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn is_unicode_number_letter(ch: char) -> bool {
     matches!(
         ch,
@@ -2340,10 +2558,18 @@ fn is_unicode_number_letter(ch: char) -> bool {
     )
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn is_duration_start(ch: char) -> bool {
-    matches!(ch, 'd' | 'n' | 'u' | 'm' | 's' | 'µ')
+    matches!(ch, 'd' | 'f' | 'p' | 'n' | 'u' | 'm' | 's' | 'µ')
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn is_valid_version(value: &str) -> bool {
     let mut parts = value.split('.');
 

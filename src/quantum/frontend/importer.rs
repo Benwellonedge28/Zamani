@@ -118,7 +118,7 @@
 use std::fmt;
 
 use super::core::diagnostics::DiagnosticBag;
-use super::core::errors::{FrontendError, FrontendResult};
+use super::core::errors::{FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendResult};
 use super::core::limits::FrontendLimits;
 use super::core::source::{SourceId, SourceMap};
 use super::format::{FormatId, FormatVersion};
@@ -150,6 +150,10 @@ pub struct ImportConfig {
 impl ImportConfig {
     /// Creates a production import configuration.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(limits: FrontendLimits) -> Self {
         Self {
             limits,
@@ -191,7 +195,7 @@ impl Default for ImportConfig {
 /// The generic frontend boundary deliberately accepts bytes. Individual
 /// formats decide their own encoding rules.
 ///
-/// OpenQASM, for example, may require UTF-8 and can report a format-specific
+/// `OpenQASM`, for example, may require UTF-8 and can report a format-specific
 /// decoding diagnostic without forcing all future formats to use UTF-8.
 #[derive(Clone, Debug)]
 pub struct ImportInput {
@@ -214,13 +218,17 @@ impl ImportInput {
     /// The source size is checked before the input is accepted.
     ///
     /// The supplied `SourceMap` must contain `source_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when the arguments are invalid.
     pub fn new(
         source_id: SourceId,
         source: Vec<u8>,
         source_map: SourceMap,
         config: ImportConfig,
     ) -> FrontendResult<Self> {
-        if source.len() > config.limits().max_source_bytes() {
+        if u64::try_from(source.len()).unwrap_or(u64::MAX) > config.limits().max_source_bytes() {
             return Err(frontend_limit_error(
                 "source_bytes",
                 source.len(),
@@ -322,6 +330,10 @@ impl ImportOutput {
     ///
     /// `try_new` should be preferred by all production importer
     /// implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_canonical_circuit` fails.
     pub fn try_new(
         circuit: QuantumCircuit,
         format: FormatId,
@@ -348,6 +360,14 @@ impl ImportOutput {
     ///
     /// External users cannot construct an unchecked successful import.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[allow(
+        dead_code,
+        reason = "fast path for importers that validated the circuit themselves; the OpenQASM importer uses try_new"
+    )]
     pub(crate) fn from_validated(
         circuit: QuantumCircuit,
         format: FormatId,
@@ -444,6 +464,10 @@ pub trait FormatImporter: Send + Sync {
     /// - execute external processes;
     /// - access hardware;
     /// - silently discard unsupported semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn import(&self, input: ImportInput) -> ImportResult;
 }
 
@@ -486,6 +510,10 @@ impl ImporterRegistry {
     /// Creates a registry containing one importer.
     ///
     /// Duplicate registration is checked immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when `register` fails.
     pub fn with_importer<I>(mut self, importer: I) -> FrontendResult<Self>
     where
         I: FormatImporter + 'static,
@@ -497,6 +525,10 @@ impl ImporterRegistry {
     /// Registers an importer.
     ///
     /// Duplicate `(FormatId, FormatVersion)` registrations are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when registration conflicts with an existing entry.
     pub fn register<I>(&mut self, importer: I) -> FrontendResult<()>
     where
         I: FormatImporter + 'static,
@@ -541,6 +573,10 @@ impl ImporterRegistry {
     }
 
     /// Imports using an exact format/version pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn import(
         &self,
         format: &FormatId,
@@ -608,6 +644,10 @@ impl ImportSelection {
 ///
 /// This is the preferred high-level entry point for callers that already
 /// know the external format.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn import(
     registry: &ImporterRegistry,
     selection: &ImportSelection,
@@ -623,10 +663,19 @@ pub fn import(
 ///
 /// The concrete `FrontendError` implementation owns the final stable error
 /// code/category.
-fn frontend_limit_error(resource: &str, actual: usize, maximum: usize) -> FrontendError {
-    FrontendError::limit_exceeded(format!(
-        "frontend resource limit exceeded: {resource} is {actual} bytes/elements; maximum is {maximum}"
-    ))
+fn frontend_limit_error(
+    resource: &str,
+    actual: impl fmt::Display,
+    maximum: impl fmt::Display,
+) -> FrontendError {
+    FrontendError::new(
+        FrontendErrorKind::LimitExceeded,
+        FrontendErrorCode::LIMIT_EXCEEDED,
+        format!(
+            "frontend resource limit exceeded: {resource} is {actual} bytes/elements; \
+             maximum is {maximum}"
+        ),
+    )
 }
 
 /// Validates canonical Quantum IR before it crosses the successful import

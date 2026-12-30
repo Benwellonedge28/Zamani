@@ -410,6 +410,18 @@ impl FrontendError {
         }
     }
 
+    /// Creates a limit error raised while lowering, before a specific
+    /// [`FrontendLimitViolation`] can be named.
+    #[must_use]
+    pub fn lowering_limit(message: impl Into<String>) -> Self {
+        Self::new(
+            FrontendErrorKind::LimitExceeded,
+            FrontendErrorCode::LIMIT_EXCEEDED,
+            message,
+        )
+        .context("phase", "lowering")
+    }
+
     /// Creates a resource-limit error directly from its identity and values.
     #[must_use]
     pub fn limit(kind: FrontendLimitKind, actual: u64, maximum: u64) -> Self {
@@ -524,6 +536,26 @@ impl Error for FrontendError {}
 /// This conversion does not perform I/O. It only classifies an already
 /// observed standard-library error. Format-specific include resolvers may add
 /// bounded context after conversion.
+/// A frontend limit violation is a limit-exceeded error.
+impl From<FrontendLimitViolation> for FrontendError {
+    fn from(violation: FrontendLimitViolation) -> Self {
+        Self::limit_exceeded(violation)
+    }
+}
+
+/// A canonical Quantum IR limit reached while lowering is a limit-exceeded
+/// error at the frontend boundary.
+impl From<crate::quantum::ir::LimitsError> for FrontendError {
+    fn from(error: crate::quantum::ir::LimitsError) -> Self {
+        Self::new(
+            FrontendErrorKind::LimitExceeded,
+            FrontendErrorCode::LIMIT_EXCEEDED,
+            format!("Quantum IR limit: {error}"),
+        )
+        .context("limit_domain", "quantum_ir")
+    }
+}
+
 impl From<std::io::Error> for FrontendError {
     fn from(error: std::io::Error) -> Self {
         Self::import(error.to_string()).context("source", "io")

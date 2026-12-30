@@ -744,4 +744,4 @@ mod tests {
 }
 
 // Re-exported where other modules expect to find them.
-pub use crate::quantum::ir::core::parameter::ParameterExpression;
+pub use crate::quantum::ir::core::parameter::{ParameterExpression, ParameterFunction};

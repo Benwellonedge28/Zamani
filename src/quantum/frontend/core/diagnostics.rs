@@ -899,7 +899,7 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
     output
 }
 
-#[cfg(all(test, feature = "full"))]
+#[cfg(test)]
 mod tests {
     use super::super::source::{SourceId, SourceOffset, SourceSpan};
     use super::*;
@@ -908,11 +908,11 @@ mod tests {
         DiagnosticCode::new(number).expect("non-zero diagnostic code")
     }
 
-    fn span(start: u64, end: u64) -> SourceSpan {
+    fn span(start: u32, end: u32) -> SourceSpan {
         SourceSpan::new(
-            SourceId::new(1),
-            SourceOffset::new(start),
-            SourceOffset::new(end),
+            SourceId::from_raw(1),
+            SourceOffset::from_raw(start),
+            SourceOffset::from_raw(end),
         )
         .expect("valid span")
     }
@@ -1233,8 +1233,7 @@ mod tests {
 
         assert_eq!(mutable_count, 2);
 
-        let owned: Vec<_> = bag.clone().into_iter().collect();
-        assert_eq!(owned.len(), 2);
+        assert_eq!(bag.clone().into_iter().count(), 2);
     }
 
     #[test]

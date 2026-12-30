@@ -544,19 +544,15 @@ pub mod core {
 // =============================================================================
 
 /// Format identity, version, compatibility, and capability contracts.
-#[cfg(feature = "full")]
 pub mod format;
 
 /// Format-independent import contract and importer registry.
-#[cfg(feature = "full")]
 pub mod importer;
 
 /// Format-independent export contract and exporter registry.
-#[cfg(feature = "full")]
 pub mod exporter;
 
 /// Controlled lowering contract from external representations to Quantum IR.
-#[cfg(feature = "full")]
 pub mod lowering;
 
 // =============================================================================
@@ -580,30 +576,27 @@ pub mod formats {
 //
 // Preserve the existing public exporter names. In particular, do not introduce
 // an alternate `ExportConfig`/`FormatExporter` API merely for naming symmetry.
-#[cfg(feature = "full")]
 pub use exporter::{
     validate_export_request, validate_exported_artifact, ExportOptions, ExportVersionPolicy,
     ExportedArtifact, QuantumExporter, DEFAULT_MAX_OUTPUT_BYTES,
 };
 
 // Format contract.
-#[cfg(feature = "full")]
 pub use format::{
     FormatCapabilities, FormatCapability, FormatError, FormatId, FormatResult, FormatVersion,
     FrontendFormat,
 };
 
 // Import contract.
-#[cfg(feature = "full")]
 pub use importer::{
     BoxedImporter, FormatImporter, ImportConfig, ImportInput, ImportOutput, ImportResult,
     ImportSelection, ImporterRegistry,
 };
 
 // Lowering contract.
-#[cfg(feature = "full")]
 pub use lowering::{
-    LoweringConfig, LoweringContext, LoweringOperation, LoweringResult, LoweringSource,
+    LoweredGateResult, LoweringConfig, LoweringContext, LoweringOperation, LoweringResult,
+    LoweringSource,
 };
 
 // =============================================================================
@@ -628,7 +621,6 @@ pub use core::source::{LineColumn, SourceFile, SourceId, SourceMap, SourcePositi
 // This also guarantees that a consumer does not need to know that the
 // implementation lives under `formats/openqasm`.
 
-#[cfg(feature = "full")]
 pub use formats::openqasm::{
     OpenQasmExporter, OpenQasmImporter, ValidationConfig, OPENQASM_3_0, OPENQASM_3_1,
     OPENQASM_FORMAT_ID, OPENQASM_MEDIA_TYPE, STANDARD_LIBRARY_INCLUDE,
@@ -643,7 +635,6 @@ pub use formats::openqasm::{
 /// The prelude intentionally contains contracts and stable format facades,
 /// rather than lexer/parser/AST implementation types.
 pub mod prelude {
-    #[cfg(feature = "full")]
     pub use super::{
         // Export.
         validate_export_request,
@@ -654,7 +645,6 @@ pub mod prelude {
         Diagnostic,
         DiagnosticBag,
         DiagnosticLabel,
-        DiagnosticNote,
         DiagnosticSeverity,
 
         ExportOptions,
@@ -720,11 +710,20 @@ pub mod prelude {
 // Public API smoke tests
 // =============================================================================
 
-#[cfg(all(test, feature = "full"))]
+/// The frontend's full test suite, one file per responsibility.
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod suite;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn generic_frontend_contracts_are_reachable() {
         let format =
             FormatId::new("openqasm").expect("openqasm must be a valid frontend format identifier");

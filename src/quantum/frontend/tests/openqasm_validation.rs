@@ -77,15 +77,10 @@ use std::collections::BTreeSet;
 use crate::quantum::frontend::core::limits::FrontendLimits;
 use crate::quantum::frontend::core::source::SourceId;
 use crate::quantum::frontend::formats::openqasm::parser::{
-    OpenQasmParser,
-    ParserConfig,
-    ParserLimits,
+    OpenQasmParser, ParserConfig, ParserLimits,
 };
 use crate::quantum::frontend::formats::openqasm::validation::{
-    validate_program,
-    validate_program_with_config,
-    ValidationConfig,
-    ValidationErrorCode,
+    validate_program, validate_program_with_config, ValidationConfig, ValidationErrorCode,
     ValidationResult,
 };
 
@@ -93,50 +88,37 @@ use crate::quantum::frontend::formats::openqasm::validation::{
 // Test infrastructure
 // ============================================================================
 
-const TEST_SOURCE_ID: u64 = 0x5141_534D_5445_5354;
+const TEST_SOURCE_ID: u32 = 0x5141_534D;
 
 /// Parse source using the same parser contract used by the production
-/// OpenQASM importer.
+/// `OpenQASM` importer.
 fn parse(source: &str) -> crate::quantum::frontend::formats::openqasm::ast::Program {
     let config = ParserConfig {
         source_id: SourceId::from_raw(TEST_SOURCE_ID),
         limits: ParserLimits::default(),
     };
 
-    OpenQasmParser::parse(source, config)
-        .unwrap_or_else(|error| {
-            panic!(
-                "test source must be syntactically valid OpenQASM:\n\
-                 source:\n{}\n\
-                 parser error: {}",
-                source,
-                error
-            )
-        })
+    OpenQasmParser::parse(source, config).unwrap_or_else(|error| {
+        panic!(
+            "test source must be syntactically valid OpenQASM:\n\
+                 source:\n{source}\n\
+                 parser error: {error}"
+        )
+    })
 }
 
 /// Parse source and return the validation result under production policy.
 fn validate(source: &str) -> ValidationResult {
     let program = parse(source);
 
-    validate_program(
-        &program,
-        &FrontendLimits::production(),
-    )
+    validate_program(&program, &FrontendLimits::production())
 }
 
 /// Parse source and validate with an explicit validation configuration.
-fn validate_with_config(
-    source: &str,
-    config: ValidationConfig,
-) -> ValidationResult {
+fn validate_with_config(source: &str, config: ValidationConfig) -> ValidationResult {
     let program = parse(source);
 
-    validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    )
+    validate_program_with_config(&program, &FrontendLimits::production(), config)
 }
 
 /// Assert that a program validates successfully.
@@ -154,24 +136,16 @@ fn assert_valid(source: &str) {
 }
 
 /// Assert that a program is rejected with a particular semantic error code.
-fn assert_has_code(
-    source: &str,
-    expected: ValidationErrorCode,
-) {
+fn assert_has_code(source: &str, expected: ValidationErrorCode) {
     let result = validate(source);
 
     assert!(
         result.is_invalid(),
-        "expected validation failure `{}` but program was accepted:\n{}",
-        expected,
-        source
+        "expected validation failure `{expected}` but program was accepted:\n{source}"
     );
 
     assert!(
-        result
-            .errors()
-            .iter()
-            .any(|error| error.code() == expected),
+        result.errors().iter().any(|error| error.code() == expected),
         "expected validation error `{}`.\n\
          source:\n{}\n\
          actual errors:\n{:#?}",
@@ -182,16 +156,12 @@ fn assert_has_code(
 }
 
 /// Assert that a program is rejected and contains all requested error codes.
-fn assert_has_all_codes(
-    source: &str,
-    expected: &[ValidationErrorCode],
-) {
+fn assert_has_all_codes(source: &str, expected: &[ValidationErrorCode]) {
     let result = validate(source);
 
     assert!(
         result.is_invalid(),
-        "expected validation failure but program was accepted:\n{}",
-        source
+        "expected validation failure but program was accepted:\n{source}"
     );
 
     for code in expected {
@@ -214,8 +184,7 @@ fn assert_validity_changes_with_policy(
     restrictive: ValidationConfig,
     expected_restrictive_error: ValidationErrorCode,
 ) {
-    let permissive_result =
-        validate_with_config(source, permissive);
+    let permissive_result = validate_with_config(source, permissive);
 
     assert!(
         permissive_result.is_valid(),
@@ -226,8 +195,7 @@ fn assert_validity_changes_with_policy(
         permissive_result.errors()
     );
 
-    let restrictive_result =
-        validate_with_config(source, restrictive);
+    let restrictive_result = validate_with_config(source, restrictive);
 
     assert!(
         restrictive_result.is_invalid(),
@@ -244,9 +212,7 @@ fn assert_validity_changes_with_policy(
         restrictive_result
             .errors()
             .iter()
-            .any(|error| {
-                error.code() == expected_restrictive_error
-            }),
+            .any(|error| { error.code() == expected_restrictive_error }),
         "expected restrictive policy error `{}`.\n\
          source:\n{}\n\
          actual errors:\n{:#?}",
@@ -258,16 +224,14 @@ fn assert_validity_changes_with_policy(
 
 /// Return the set of error codes emitted by a validation result.
 ///
-/// BTreeSet gives the test a deterministic representation and prevents tests
+/// `BTreeSet` gives the test a deterministic representation and prevents tests
 /// from accidentally depending on diagnostic ordering unless ordering itself
 /// is explicitly being tested.
-fn error_codes(
-    result: &ValidationResult,
-) -> BTreeSet<ValidationErrorCode> {
+fn error_codes(result: &ValidationResult) -> BTreeSet<ValidationErrorCode> {
     result
         .errors()
         .iter()
-        .map(|error| error.code())
+        .map(super::super::formats::openqasm::validation::ValidationError::code)
         .collect()
 }
 
@@ -333,30 +297,30 @@ fn strict_policy_disables_external_or_implementation_defined_features() {
 #[test]
 fn minimal_versioned_program_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
-"#,
+",
     );
 }
 
 #[test]
 fn empty_versioned_program_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.0;
-"#,
+",
     );
 }
 
 #[test]
 fn basic_qubit_and_bit_declarations_are_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit[2] q;
 bit[2] c;
-"#,
+",
     );
 }
 
@@ -389,38 +353,38 @@ cx q[0], q[1];
 #[test]
 fn basic_measurement_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit[2] q;
 bit[2] c;
 
 c = measure q;
-"#,
+",
     );
 }
 
 #[test]
 fn basic_reset_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 reset q;
-"#,
+",
     );
 }
 
 #[test]
 fn basic_barrier_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit[2] q;
 barrier q;
-"#,
+",
     );
 }
 
@@ -430,21 +394,18 @@ barrier q;
 
 #[test]
 fn missing_version_is_rejected_by_production_policy() {
-    let source = r#"
+    let source = r"
 qubit q;
-"#;
+";
 
-    assert_has_code(
-        source,
-        ValidationErrorCode::MissingVersion,
-    );
+    assert_has_code(source, ValidationErrorCode::MissingVersion);
 }
 
 #[test]
 fn missing_version_can_be_enabled_explicitly() {
-    let source = r#"
+    let source = r"
 qubit q;
-"#;
+";
 
     let mut config = ValidationConfig::production();
     config.allow_missing_version = true;
@@ -460,30 +421,26 @@ qubit q;
 #[test]
 fn version_3_0_is_accepted_by_production_3_1_policy() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.0;
 
 qubit q;
-"#,
+",
     );
 }
 
 #[test]
 fn unsupported_version_policy_rejects_program_when_ast_version_is_outside_policy() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit q;
-"#;
+";
 
     let mut config = ValidationConfig::production();
     config.max_minor_version = 0;
 
-    assert_has_code_with_config(
-        source,
-        config,
-        ValidationErrorCode::UnsupportedVersion,
-    );
+    assert_has_code_with_config(source, config, ValidationErrorCode::UnsupportedVersion);
 }
 
 fn assert_has_code_with_config(
@@ -495,16 +452,11 @@ fn assert_has_code_with_config(
 
     assert!(
         result.is_invalid(),
-        "expected validation failure `{}` but source was accepted:\n{}",
-        expected,
-        source
+        "expected validation failure `{expected}` but source was accepted:\n{source}"
     );
 
     assert!(
-        result
-            .errors()
-            .iter()
-            .any(|error| error.code() == expected),
+        result.errors().iter().any(|error| error.code() == expected),
         "expected `{}`.\nsource:\n{}\nerrors:\n{:#?}",
         expected,
         source,
@@ -519,12 +471,12 @@ fn assert_has_code_with_config(
 #[test]
 fn duplicate_global_declaration_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 qubit q;
-"#,
+",
         ValidationErrorCode::DuplicateDeclaration,
     );
 }
@@ -532,12 +484,12 @@ qubit q;
 #[test]
 fn duplicate_classical_declaration_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 bit c;
 bit c;
-"#,
+",
         ValidationErrorCode::DuplicateDeclaration,
     );
 }
@@ -545,12 +497,12 @@ bit c;
 #[test]
 fn unknown_identifier_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 h missing;
-"#,
+",
         ValidationErrorCode::UndefinedIdentifier,
     );
 }
@@ -572,14 +524,14 @@ h c;
 #[test]
 fn quantum_object_cannot_be_used_as_classical_designator() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 bit c;
 
 c = q;
-"#,
+",
         ValidationErrorCode::OperandTypeMismatch,
     );
 }
@@ -636,8 +588,10 @@ OPENQASM 3.1;
 include "stdgates.inc";
 
 qubit[2] q;
-h q[-1];
+h q[-3];
 "#,
+        // OpenQASM 3 counts negative indices from the end, so `q[-1]` is the
+        // last qubit; `q[-3]` is outside a two-qubit register.
         ValidationErrorCode::IndexOutOfBounds,
     );
 }
@@ -673,14 +627,13 @@ h q[i];
     let mut config = ValidationConfig::production();
     config.allow_runtime_quantum_index = true;
 
-    let result =
-        validate_with_config(source, config);
+    let result = validate_with_config(source, config);
 
     assert!(
-        !result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::RuntimeQuantumIndexDisabled
-        }),
+        !result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::RuntimeQuantumIndexDisabled }),
         "runtime quantum index policy was not enabled:\n{:#?}",
         result.errors()
     );
@@ -688,7 +641,7 @@ h q[i];
 
 #[test]
 fn zero_step_range_is_rejected() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit[4] q;
@@ -696,20 +649,16 @@ qubit[4] q;
 for int i in [0:0:4] {
     reset q[i];
 }
-"#;
+";
 
     let result = parse(source);
-    let validation =
-        validate_program(
-            &result,
-            &FrontendLimits::production(),
-        );
+    let validation = validate_program(&result, &FrontendLimits::production());
 
     assert!(
-        validation.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::InvalidSlice
-        }),
+        validation
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::InvalidSlice }),
         "expected invalid range step diagnostic.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -725,12 +674,12 @@ for int i in [0:0:4] {
 #[test]
 fn unknown_gate_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 totally_unknown_gate q;
-"#,
+",
         ValidationErrorCode::UndefinedGate,
     );
 }
@@ -836,15 +785,14 @@ cx q, q;
 
     assert!(
         result.is_invalid(),
-        "expected invalid duplicate quantum operands:\n{}",
-        source
+        "expected invalid duplicate quantum operands:\n{source}"
     );
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::DuplicateQuantumOperand
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::DuplicateQuantumOperand }),
         "expected duplicate-operand error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -894,7 +842,7 @@ my_rx(1.0) q;
 #[test]
 fn duplicate_gate_definition_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate q {
@@ -904,7 +852,7 @@ gate my_gate q {
 gate my_gate q {
     z q;
 }
-"#,
+",
         ValidationErrorCode::DuplicateGateDefinition,
     );
 }
@@ -912,13 +860,13 @@ gate my_gate q {
 #[test]
 fn duplicate_gate_parameter_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate(theta, theta) q {
     x q;
 }
-"#,
+",
         ValidationErrorCode::DuplicateGateParameter,
     );
 }
@@ -926,13 +874,13 @@ gate my_gate(theta, theta) q {
 #[test]
 fn duplicate_gate_formal_operand_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate q, q {
     x q;
 }
-"#,
+",
         ValidationErrorCode::DuplicateFormalOperand,
     );
 }
@@ -940,13 +888,13 @@ gate my_gate q, q {
 #[test]
 fn undefined_gate_parameter_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate(theta) q {
     rx(phi) q;
 }
-"#,
+",
         ValidationErrorCode::UndefinedGateParameter,
     );
 }
@@ -954,13 +902,13 @@ gate my_gate(theta) q {
 #[test]
 fn undefined_formal_gate_operand_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate q {
     x missing;
 }
-"#,
+",
         ValidationErrorCode::UndefinedFormalOperand,
     );
 }
@@ -968,13 +916,13 @@ gate my_gate q {
 #[test]
 fn indexed_gate_formal_operand_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate my_gate q {
     x q[0];
 }
-"#,
+",
         ValidationErrorCode::IndexedGateFormalOperand,
     );
 }
@@ -982,13 +930,13 @@ gate my_gate q {
 #[test]
 fn recursive_gate_definition_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 gate recursive_gate q {
     recursive_gate q;
 }
-"#,
+",
         ValidationErrorCode::RecursiveGateDefinition,
     );
 }
@@ -1030,66 +978,66 @@ ctrl @ x q[0], q[1];
 #[test]
 fn integer_classical_declaration_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 int[32] value;
-"#,
+",
     );
 }
 
 #[test]
 fn unsigned_integer_classical_declaration_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 uint[32] value;
-"#,
+",
     );
 }
 
 #[test]
 fn float_classical_declaration_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 float[64] value;
-"#,
+",
     );
 }
 
 #[test]
 fn angle_declaration_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 angle[32] theta;
-"#,
+",
     );
 }
 
 #[test]
 fn boolean_declaration_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 bool flag;
-"#,
+",
     );
 }
 
 #[test]
 fn classical_initializer_type_mismatch_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 bit c = 1;
-"#,
+",
         ValidationErrorCode::AssignmentTypeMismatch,
     );
 }
@@ -1097,22 +1045,22 @@ bit c = 1;
 #[test]
 fn compatible_integer_initializer_is_valid() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 int[32] value = 42;
-"#,
+",
     );
 }
 
 #[test]
 fn division_by_zero_is_rejected_when_constant() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 int[32] value = 10 / 0;
-"#,
+",
         ValidationErrorCode::DivisionByZero,
     );
 }
@@ -1124,11 +1072,11 @@ int[32] value = 10 / 0;
 #[test]
 fn assignment_to_unknown_identifier_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 unknown = 1;
-"#,
+",
         ValidationErrorCode::UndefinedIdentifier,
     );
 }
@@ -1136,12 +1084,12 @@ unknown = 1;
 #[test]
 fn assignment_to_quantum_object_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 q = 1;
-"#,
+",
         ValidationErrorCode::InvalidAssignmentTarget,
     );
 }
@@ -1153,7 +1101,7 @@ q = 1;
 #[test]
 fn valid_if_statement_is_accepted() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 bit c;
@@ -1162,14 +1110,14 @@ qubit q;
 if (c) {
     reset q;
 }
-"#,
+",
     );
 }
 
 #[test]
 fn invalid_classical_condition_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
@@ -1177,7 +1125,7 @@ qubit q;
 if (q) {
     reset q;
 }
-"#,
+",
         ValidationErrorCode::InvalidCondition,
     );
 }
@@ -1185,11 +1133,11 @@ if (q) {
 #[test]
 fn break_outside_loop_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 break;
-"#,
+",
         ValidationErrorCode::BreakOutsideLoop,
     );
 }
@@ -1197,11 +1145,11 @@ break;
 #[test]
 fn continue_outside_loop_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 continue;
-"#,
+",
         ValidationErrorCode::ContinueOutsideLoop,
     );
 }
@@ -1209,37 +1157,37 @@ continue;
 #[test]
 fn valid_break_inside_loop_is_accepted() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 for int i in [0:4] {
     break;
 }
-"#,
+",
     );
 }
 
 #[test]
 fn valid_continue_inside_loop_is_accepted() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 for int i in [0:4] {
     continue;
 }
-"#,
+",
     );
 }
 
 #[test]
 fn return_outside_subroutine_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 return;
-"#,
+",
         ValidationErrorCode::ReturnOutsideSubroutine,
     );
 }
@@ -1251,28 +1199,28 @@ return;
 #[test]
 fn measurement_register_widths_are_compatible() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit[2] q;
 bit[2] c;
 
 c = measure q;
-"#,
+",
     );
 }
 
 #[test]
 fn measurement_destination_width_mismatch_is_rejected() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit[2] q;
 bit c;
 
 c = measure q;
-"#,
+",
         ValidationErrorCode::InvalidMeasurementDestination,
     );
 }
@@ -1280,14 +1228,14 @@ c = measure q;
 #[test]
 fn measurement_source_must_be_quantum() {
     assert_has_code(
-        r#"
+        r"
 OPENQASM 3.1;
 
 bit c;
 bit result;
 
 result = measure c;
-"#,
+",
         ValidationErrorCode::InvalidMeasurementSource,
     );
 }
@@ -1345,10 +1293,7 @@ if (true) {
 }
 "#;
 
-    assert_has_code(
-        source,
-        ValidationErrorCode::IncludeOutOfScope,
-    );
+    assert_has_code(source, ValidationErrorCode::IncludeOutOfScope);
 }
 
 #[test]
@@ -1359,16 +1304,13 @@ include "";
 "#;
 
     let program = parse(source);
-    let result = validate_program(
-        &program,
-        &FrontendLimits::production(),
-    );
+    let result = validate_program(&program, &FrontendLimits::production());
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::InvalidInclude
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::InvalidInclude }),
         "expected invalid include diagnostic.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1383,24 +1325,20 @@ include "";
 
 #[test]
 fn extern_is_disabled_by_production_policy() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 extern foo();
-"#;
+";
 
     let result = parse(source);
-    let validation =
-        validate_program(
-            &result,
-            &FrontendLimits::production(),
-        );
+    let validation = validate_program(&result, &FrontendLimits::production());
 
     assert!(
-        validation.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::ExternDisabled
-        }),
+        validation
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::ExternDisabled }),
         "expected extern-disabled error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1411,25 +1349,21 @@ extern foo();
 
 #[test]
 fn calibration_is_disabled_by_production_policy() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 cal {
 }
-"#;
+";
 
     let result = parse(source);
-    let validation =
-        validate_program(
-            &result,
-            &FrontendLimits::production(),
-        );
+    let validation = validate_program(&result, &FrontendLimits::production());
 
     assert!(
-        validation.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::CalibrationDisabled
-        }),
+        validation
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::CalibrationDisabled }),
         "expected calibration-disabled error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1440,25 +1374,21 @@ cal {
 
 #[test]
 fn defcal_is_disabled_by_production_policy() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 defcal q {
 }
-"#;
+";
 
     let result = parse(source);
-    let validation =
-        validate_program(
-            &result,
-            &FrontendLimits::production(),
-        );
+    let validation = validate_program(&result, &FrontendLimits::production());
 
     assert!(
-        validation.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::CalibrationDisabled
-        }),
+        validation
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::CalibrationDisabled }),
         "expected calibration-disabled error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1474,32 +1404,28 @@ defcal q {
 #[test]
 fn timing_is_allowed_by_production_policy() {
     assert_valid(
-        r#"
+        r"
 OPENQASM 3.1;
 
 qubit q;
 delay[10ns] q;
-"#,
+",
     );
 }
 
 #[test]
 fn timing_can_be_disabled_explicitly() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit q;
 delay[10ns] q;
-"#;
+";
 
     let mut config = ValidationConfig::production();
     config.allow_timing = false;
 
-    assert_has_code_with_config(
-        source,
-        config,
-        ValidationErrorCode::TimingDisabled,
-    );
+    assert_has_code_with_config(source, config, ValidationErrorCode::TimingDisabled);
 }
 
 // ============================================================================
@@ -1508,23 +1434,20 @@ delay[10ns] q;
 
 #[test]
 fn pragma_is_allowed_by_production_policy() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 #pragma zamani_test
-"#;
+";
 
     let program = parse(source);
-    let result = validate_program(
-        &program,
-        &FrontendLimits::production(),
-    );
+    let result = validate_program(&program, &FrontendLimits::production());
 
     assert!(
-        !result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::PragmaDisabled
-        }),
+        !result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::PragmaDisabled }),
         "pragma unexpectedly disabled by production policy:\n{:#?}",
         result.errors()
     );
@@ -1532,20 +1455,16 @@ OPENQASM 3.1;
 
 #[test]
 fn pragma_can_be_disabled_explicitly() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 #pragma zamani_test
-"#;
+";
 
     let mut config = ValidationConfig::production();
     config.allow_pragmas = false;
 
-    assert_has_code_with_config(
-        source,
-        config,
-        ValidationErrorCode::PragmaDisabled,
-    );
+    assert_has_code_with_config(source, config, ValidationErrorCode::PragmaDisabled);
 }
 
 // ============================================================================
@@ -1562,16 +1481,13 @@ x $0;
 "#;
 
     let program = parse(source);
-    let result = validate_program(
-        &program,
-        &FrontendLimits::production(),
-    );
+    let result = validate_program(&program, &FrontendLimits::production());
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::PhysicalQubitDisabled
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::PhysicalQubitDisabled }),
         "expected physical-qubit policy error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1586,7 +1502,7 @@ x $0;
 
 #[test]
 fn statement_limit_is_enforced_by_validation() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit q;
@@ -1594,24 +1510,20 @@ qubit q;
 reset q;
 reset q;
 reset q;
-"#;
+";
 
     let program = parse(source);
 
     let mut config = ValidationConfig::production();
     config.max_statements = 2;
 
-    let result = validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    );
+    let result = validate_program_with_config(&program, &FrontendLimits::production(), config);
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::StatementLimitExceeded
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::StatementLimitExceeded }),
         "expected statement-limit error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1622,30 +1534,26 @@ reset q;
 
 #[test]
 fn symbol_limit_is_enforced() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 bit a;
 bit b;
 bit c;
-"#;
+";
 
     let program = parse(source);
 
     let mut config = ValidationConfig::production();
     config.max_symbols = 2;
 
-    let result = validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    );
+    let result = validate_program_with_config(&program, &FrontendLimits::production(), config);
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::SymbolLimitExceeded
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::SymbolLimitExceeded }),
         "expected symbol-limit error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1656,30 +1564,26 @@ bit c;
 
 #[test]
 fn parameter_limit_is_enforced() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 gate many(theta0, theta1, theta2, theta3) q {
     rx(theta0) q;
 }
-"#;
+";
 
     let program = parse(source);
 
     let mut config = ValidationConfig::production();
     config.max_parameters = 2;
 
-    let result = validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    );
+    let result = validate_program_with_config(&program, &FrontendLimits::production(), config);
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::ParameterLimitExceeded
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::ParameterLimitExceeded }),
         "expected parameter-limit error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1703,17 +1607,13 @@ cx q[0], q[1];
     let mut config = ValidationConfig::production();
     config.max_operands = 1;
 
-    let result = validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    );
+    let result = validate_program_with_config(&program, &FrontendLimits::production(), config);
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::OperandLimitExceeded
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::OperandLimitExceeded }),
         "expected operand-limit error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1724,28 +1624,24 @@ cx q[0], q[1];
 
 #[test]
 fn expression_node_limit_is_enforced() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 int[32] value = 1 + 2 + 3 + 4;
-"#;
+";
 
     let program = parse(source);
 
     let mut config = ValidationConfig::production();
     config.max_expression_nodes = 2;
 
-    let result = validate_program_with_config(
-        &program,
-        &FrontendLimits::production(),
-        config,
-    );
+    let result = validate_program_with_config(&program, &FrontendLimits::production(), config);
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::ExpressionNodeLimitExceeded
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::ExpressionNodeLimitExceeded }),
         "expected expression-node limit error.\n\
          source:\n{}\n\
          errors:\n{:#?}",
@@ -1759,8 +1655,25 @@ int[32] value = 1 + 2 + 3 + 4;
 // ============================================================================
 
 #[test]
+fn out_of_range_index_and_undefined_gate_are_both_reported() {
+    assert_has_all_codes(
+        r"
+OPENQASM 3.1;
+
+qubit[2] q;
+h q[5];
+undefined_gate q[0];
+",
+        &[
+            ValidationErrorCode::IndexOutOfBounds,
+            ValidationErrorCode::UndefinedGate,
+        ],
+    );
+}
+
+#[test]
 fn validator_reports_multiple_independent_errors_without_panicking() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit[2] q;
@@ -1771,15 +1684,11 @@ h missing;
 cx q, r;
 h c;
 h q[2];
-"#;
+";
 
     let result = validate(source);
 
-    assert!(
-        result.is_invalid(),
-        "expected invalid program:\n{}",
-        source
-    );
+    assert!(result.is_invalid(), "expected invalid program:\n{source}");
 
     let codes = error_codes(&result);
 
@@ -1790,25 +1699,19 @@ h q[2];
     );
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::RegisterBroadcastMismatch
-        ),
+        codes.contains(&ValidationErrorCode::RegisterBroadcastMismatch),
         "missing broadcast diagnostic:\n{:#?}",
         result.errors()
     );
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::OperandTypeMismatch
-        ),
+        codes.contains(&ValidationErrorCode::OperandTypeMismatch),
         "missing operand-type diagnostic:\n{:#?}",
         result.errors()
     );
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::IndexOutOfBounds
-        ),
+        codes.contains(&ValidationErrorCode::IndexOutOfBounds),
         "missing index diagnostic:\n{:#?}",
         result.errors()
     );
@@ -1836,16 +1739,12 @@ h q[2];
     let first = validate(source);
     let second = validate(source);
 
-    assert_eq!(
-        first,
-        second,
-        "validation must be deterministic"
-    );
+    assert_eq!(first, second, "validation must be deterministic");
 }
 
 #[test]
 fn identical_source_produces_identical_error_code_sequence() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit[2] q;
@@ -1853,20 +1752,25 @@ qubit[3] r;
 
 cx q, r;
 h q[2];
-"#;
+";
 
     let first = validate(source);
     let second = validate(source);
 
-    let first_codes: Vec<_> =
-        first.errors().iter().map(|error| error.code()).collect();
+    let first_codes: Vec<_> = first
+        .errors()
+        .iter()
+        .map(super::super::formats::openqasm::validation::ValidationError::code)
+        .collect();
 
-    let second_codes: Vec<_> =
-        second.errors().iter().map(|error| error.code()).collect();
+    let second_codes: Vec<_> = second
+        .errors()
+        .iter()
+        .map(super::super::formats::openqasm::validation::ValidationError::code)
+        .collect();
 
     assert_eq!(
-        first_codes,
-        second_codes,
+        first_codes, second_codes,
         "error ordering must be deterministic"
     );
 }
@@ -1877,14 +1781,14 @@ h q[2];
 
 #[test]
 fn every_validation_error_has_a_stable_code() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit[2] q;
 qubit[3] r;
 cx q, r;
 h q[2];
-"#;
+";
 
     let result = validate(source);
 
@@ -1895,8 +1799,7 @@ h q[2];
 
         assert!(
             code.starts_with("QASM-"),
-            "validation error has unstable/non-QASM code: {}",
-            code
+            "validation error has unstable/non-QASM code: {code}"
         );
 
         assert!(
@@ -1908,21 +1811,19 @@ h q[2];
 
 #[test]
 fn validation_errors_preserve_source_spans() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit[2] q;
 h q[2];
-"#;
+";
 
     let result = validate(source);
 
-    assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::IndexOutOfBounds
-        })
-    );
+    assert!(result
+        .errors()
+        .iter()
+        .any(|error| { error.code() == ValidationErrorCode::IndexOutOfBounds }));
 
     for error in result.errors() {
         let span = error.span();
@@ -1967,9 +1868,10 @@ include "/etc/passwd";
                     | ValidationErrorCode::InvalidInclude
                     | ValidationErrorCode::DuplicateInclude
             )
-        }) || result.errors().iter().any(|error| {
-            error.message().contains("include")
-        }),
+        }) || result
+            .errors()
+            .iter()
+            .any(|error| { error.message().contains("include") }),
         "validator should reject/flag arbitrary include without performing I/O:\n{:#?}",
         result.errors()
     );
@@ -1977,11 +1879,11 @@ include "/etc/passwd";
 
 #[test]
 fn validation_of_extern_does_not_execute_extern() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 extern dangerous();
-"#;
+";
 
     let result = validate(source);
 
@@ -1991,10 +1893,10 @@ extern dangerous();
     );
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::ExternDisabled
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::ExternDisabled }),
         "expected extern-disabled policy error:\n{:#?}",
         result.errors()
     );
@@ -2002,12 +1904,12 @@ extern dangerous();
 
 #[test]
 fn validation_of_calibration_does_not_execute_calibration() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 cal {
 }
-"#;
+";
 
     let result = validate(source);
 
@@ -2017,10 +1919,10 @@ cal {
     );
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::CalibrationDisabled
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::CalibrationDisabled }),
         "expected calibration-disabled policy error:\n{:#?}",
         result.errors()
     );
@@ -2032,11 +1934,11 @@ cal {
 
 #[test]
 fn validator_uses_actual_program_version_not_maximum_supported_version() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.0;
 
 qubit q;
-"#;
+";
 
     let mut config = ValidationConfig::production();
 
@@ -2055,13 +1957,13 @@ qubit q;
 
 #[test]
 fn lowering_is_not_part_of_validation() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 qubit q;
 
 reset q;
-"#;
+";
 
     let result = validate(source);
 
@@ -2075,12 +1977,12 @@ reset q;
 
 #[test]
 fn validation_does_not_silently_discard_unsupported_features() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 cal {
 }
-"#;
+";
 
     let result = validate(source);
 
@@ -2090,10 +1992,10 @@ cal {
     );
 
     assert!(
-        result.errors().iter().any(|error| {
-            error.code()
-                == ValidationErrorCode::CalibrationDisabled
-        }),
+        result
+            .errors()
+            .iter()
+            .any(|error| { error.code() == ValidationErrorCode::CalibrationDisabled }),
         "unsupported feature was silently discarded:\n{:#?}",
         result.errors()
     );
@@ -2118,17 +2020,13 @@ fn production_policy_matrix_is_stable() {
         ("physical_qubits", !config.allow_physical_qubits),
         ("pragmas", config.allow_pragmas),
         ("annotations", config.allow_annotations),
-        (
-            "runtime_quantum_index",
-            !config.allow_runtime_quantum_index,
-        ),
+        ("runtime_quantum_index", !config.allow_runtime_quantum_index),
     ];
 
     for (name, expected_value) in expected {
         assert!(
             expected_value,
-            "production policy changed unexpectedly for `{}`",
-            name
+            "production policy changed unexpectedly for `{name}`"
         );
     }
 }
@@ -2139,28 +2037,22 @@ fn production_policy_matrix_is_stable() {
 
 #[test]
 fn validate_program_defaults_to_production_policy() {
-    let source = r#"
+    let source = r"
 qubit q;
-"#;
+";
 
     let program = parse(source);
 
-    let default_result =
-        validate_program(
-            &program,
-            &FrontendLimits::production(),
-        );
+    let default_result = validate_program(&program, &FrontendLimits::production());
 
-    let explicit_result =
-        validate_program_with_config(
-            &program,
-            &FrontendLimits::production(),
-            ValidationConfig::production(),
-        );
+    let explicit_result = validate_program_with_config(
+        &program,
+        &FrontendLimits::production(),
+        ValidationConfig::production(),
+    );
 
     assert_eq!(
-        default_result,
-        explicit_result,
+        default_result, explicit_result,
         "`validate_program` must remain the stable production-policy convenience API"
     );
 }
@@ -2168,42 +2060,35 @@ qubit q;
 #[test]
 fn validation_result_success_contract_is_stable() {
     let result = validate(
-        r#"
+        r"
 OPENQASM 3.1;
-"#,
+",
     );
 
     assert!(result.is_valid());
     assert!(!result.is_invalid());
     assert!(result.errors().is_empty());
 
-    assert_eq!(
-        result.clone().into_result(),
-        Ok(())
-    );
+    assert_eq!(result.into_result(), Ok(()));
 }
 
 #[test]
 fn validation_result_failure_contract_is_stable() {
     let result = validate(
-        r#"
+        r"
 qubit q;
-"#,
+",
     );
 
     assert!(result.is_invalid());
     assert!(!result.is_valid());
     assert!(!result.errors().is_empty());
 
-    let converted =
-        result.clone().into_result();
+    let converted = result.into_result();
 
     assert!(converted.is_err());
 
-    let errors =
-        converted.expect_err(
-            "invalid ValidationResult must convert to Err",
-        );
+    let errors = converted.expect_err("invalid ValidationResult must convert to Err");
 
     assert!(!errors.is_empty());
 }
@@ -2214,50 +2099,32 @@ qubit q;
 
 #[test]
 fn semantic_error_codes_remain_in_expected_namespaces() {
-    assert_eq!(
-        ValidationErrorCode::MissingVersion.as_str(),
-        "QASM-V002"
-    );
+    assert_eq!(ValidationErrorCode::MissingVersion.as_str(), "QASM-V002");
 
     assert_eq!(
         ValidationErrorCode::DuplicateDeclaration.as_str(),
         "QASM-S001"
     );
 
-    assert_eq!(
-        ValidationErrorCode::IndexOutOfBounds.as_str(),
-        "QASM-T004"
-    );
+    assert_eq!(ValidationErrorCode::IndexOutOfBounds.as_str(), "QASM-T004");
 
     assert_eq!(
         ValidationErrorCode::OperandTypeMismatch.as_str(),
         "QASM-Q002"
     );
 
-    assert_eq!(
-        ValidationErrorCode::UndefinedGate.as_str(),
-        "QASM-G010"
-    );
+    assert_eq!(ValidationErrorCode::UndefinedGate.as_str(), "QASM-G010");
 
-    assert_eq!(
-        ValidationErrorCode::DivisionByZero.as_str(),
-        "QASM-E006"
-    );
+    assert_eq!(ValidationErrorCode::DivisionByZero.as_str(), "QASM-E006");
 
     assert_eq!(
         ValidationErrorCode::InvalidMeasurement.as_str(),
         "QASM-M001"
     );
 
-    assert_eq!(
-        ValidationErrorCode::IncludeDisabled.as_str(),
-        "QASM-I001"
-    );
+    assert_eq!(ValidationErrorCode::IncludeDisabled.as_str(), "QASM-I001");
 
-    assert_eq!(
-        ValidationErrorCode::ExternDisabled.as_str(),
-        "QASM-U001"
-    );
+    assert_eq!(ValidationErrorCode::ExternDisabled.as_str(), "QASM-U001");
 
     assert_eq!(
         ValidationErrorCode::StatementLimitExceeded.as_str(),
@@ -2323,7 +2190,7 @@ c = measure q;
 
 #[test]
 fn nested_control_flow_is_semantically_checked() {
-    let source = r#"
+    let source = r"
 OPENQASM 3.1;
 
 bit flag;
@@ -2334,7 +2201,7 @@ for int i in [0:2] {
         reset q;
     }
 }
-"#;
+";
 
     let result = validate(source);
 
@@ -2394,23 +2261,17 @@ h q[2];
     let codes = error_codes(&invalid_result);
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::RegisterBroadcastMismatch
-        ),
+        codes.contains(&ValidationErrorCode::RegisterBroadcastMismatch),
         "missing broadcast validation"
     );
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::OperandTypeMismatch
-        ),
+        codes.contains(&ValidationErrorCode::OperandTypeMismatch),
         "missing quantum/classical type validation"
     );
 
     assert!(
-        codes.contains(
-            &ValidationErrorCode::IndexOutOfBounds
-        ),
+        codes.contains(&ValidationErrorCode::IndexOutOfBounds),
         "missing index validation"
     );
 }

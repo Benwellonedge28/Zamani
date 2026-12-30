@@ -152,6 +152,18 @@ pub type FormatResult<T> = Result<T, FormatError>;
 #[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct FormatId(String);
 
+impl PartialEq<str> for FormatId {
+    fn eq(&self, other: &str) -> bool {
+        self.0 == other
+    }
+}
+
+impl PartialEq<&str> for FormatId {
+    fn eq(&self, other: &&str) -> bool {
+        self.0 == *other
+    }
+}
+
 impl FormatId {
     /// Creates and validates a format identifier.
     ///
@@ -203,12 +215,18 @@ impl FormatId {
 
     /// Returns the canonical identifier.
     #[inline]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }
 
     /// Consumes the identifier and returns its owned string.
     #[inline]
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -262,6 +280,7 @@ pub struct FormatVersion {
 
 impl FormatVersion {
     /// Creates a complete format version.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -271,24 +290,28 @@ impl FormatVersion {
     }
 
     /// Creates a version with a zero patch component.
+    #[must_use]
     pub const fn major_minor(major: u32, minor: u32) -> Self {
         Self::new(major, minor, 0)
     }
 
     /// Returns the major component.
     #[inline]
+    #[must_use]
     pub const fn major(self) -> u32 {
         self.major
     }
 
     /// Returns the minor component.
     #[inline]
+    #[must_use]
     pub const fn minor(self) -> u32 {
         self.minor
     }
 
     /// Returns the patch component.
     #[inline]
+    #[must_use]
     pub const fn patch(self) -> u32 {
         self.patch
     }
@@ -298,19 +321,22 @@ impl FormatVersion {
     /// This is only a coarse compatibility signal. It does not mean that the
     /// two versions are semantically interchangeable.
     #[inline]
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether this version is older than `other`.
     #[inline]
-    pub const fn is_older_than(self, other: Self) -> bool {
+    #[must_use]
+    pub fn is_older_than(self, other: Self) -> bool {
         self < other
     }
 
     /// Returns whether this version is newer than `other`.
     #[inline]
-    pub const fn is_newer_than(self, other: Self) -> bool {
+    #[must_use]
+    pub fn is_newer_than(self, other: Self) -> bool {
         self > other
     }
 }
@@ -420,6 +446,7 @@ pub enum FormatCapability {
 
 impl FormatCapability {
     /// Returns the stable machine-readable name of the capability.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Import => "import",
@@ -470,6 +497,7 @@ pub struct FormatCapabilities {
 
 impl FormatCapabilities {
     /// Creates an empty capability set.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             capabilities: BTreeSet::new(),
@@ -479,6 +507,14 @@ impl FormatCapabilities {
     /// Creates a capability set from an iterator.
     ///
     /// Duplicate capabilities are harmless and are collapsed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `insert` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> FormatResult<Self>
     where
         I: IntoIterator<Item = FormatCapability>,
@@ -495,6 +531,10 @@ impl FormatCapabilities {
     /// Adds one capability.
     ///
     /// Duplicate insertion is idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] in these cases: the capability set exceeded its defensive maximum.
     pub fn insert(&mut self, capability: FormatCapability) -> FormatResult<()> {
         if !self.capabilities.contains(&capability)
             && self.capabilities.len() >= MAX_FORMAT_CAPABILITIES
@@ -517,18 +557,21 @@ impl FormatCapabilities {
 
     /// Returns whether the capability exists.
     #[inline]
+    #[must_use]
     pub fn supports(&self, capability: FormatCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 
     /// Returns the number of capabilities.
     #[inline]
+    #[must_use]
     pub fn len(&self) -> usize {
         self.capabilities.len()
     }
 
     /// Returns whether the capability set is empty.
     #[inline]
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.capabilities.is_empty()
     }
@@ -539,11 +582,16 @@ impl FormatCapabilities {
     }
 
     /// Returns the capabilities as a deterministic vector.
+    #[must_use]
     pub fn to_vec(&self) -> Vec<FormatCapability> {
         self.iter().collect()
     }
 
     /// Returns a new capability set containing the union of both sets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `insert` fails.
     pub fn union(&self, other: &Self) -> FormatResult<Self> {
         let mut result = self.clone();
 
@@ -555,6 +603,7 @@ impl FormatCapabilities {
     }
 
     /// Returns whether every capability in `required` is available.
+    #[must_use]
     pub fn contains_all(&self, required: &Self) -> bool {
         required
             .capabilities
@@ -564,6 +613,7 @@ impl FormatCapabilities {
 
     /// Returns the capabilities that are present in `required` but absent from
     /// this set.
+    #[must_use]
     pub fn missing_from(&self, required: &Self) -> Vec<FormatCapability> {
         required
             .capabilities
@@ -607,6 +657,11 @@ pub struct FrontendFormat {
 
 impl FrontendFormat {
     /// Creates a format descriptor from already validated components.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[must_use]
     pub fn new(id: FormatId, version: FormatVersion, capabilities: FormatCapabilities) -> Self {
         Self {
             id,
@@ -617,24 +672,36 @@ impl FrontendFormat {
 
     /// Returns the format-family identifier.
     #[inline]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[must_use]
     pub fn id(&self) -> &FormatId {
         &self.id
     }
 
     /// Returns the format version.
     #[inline]
+    #[must_use]
     pub const fn version(&self) -> FormatVersion {
         self.version
     }
 
     /// Returns the advertised capabilities.
     #[inline]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[must_use]
     pub fn capabilities(&self) -> &FormatCapabilities {
         &self.capabilities
     }
 
     /// Returns whether this format supports a capability.
     #[inline]
+    #[must_use]
     pub fn supports(&self, capability: FormatCapability) -> bool {
         self.capabilities.supports(capability)
     }
@@ -643,12 +710,14 @@ impl FrontendFormat {
     ///
     /// Version differences do not affect this result.
     #[inline]
+    #[must_use]
     pub fn same_format(&self, other: &Self) -> bool {
         self.id == other.id
     }
 
     /// Returns whether two descriptors identify the exact same format revision.
     #[inline]
+    #[must_use]
     pub fn same_revision(&self, other: &Self) -> bool {
         self.id == other.id && self.version == other.version
     }
@@ -657,9 +726,10 @@ impl FrontendFormat {
     ///
     /// This is the preferred compatibility API because it verifies the
     /// format identity as well as version and capabilities.
+    #[must_use]
     pub fn compatibility_with_format(
         &self,
-        requested: &FrontendFormat,
+        requested: &Self,
         required_capabilities: &FormatCapabilities,
     ) -> FormatCompatibility {
         if self.id != requested.id {
@@ -677,6 +747,7 @@ impl FrontendFormat {
     ///
     /// For a comparison where format identity must be enforced, use
     /// [`FrontendFormat::compatibility_with_format`].
+    #[must_use]
     pub fn compatibility_with(
         &self,
         requested_version: FormatVersion,
@@ -701,6 +772,7 @@ impl FrontendFormat {
 
     /// Returns the capabilities required by the caller but unavailable in this
     /// descriptor.
+    #[must_use]
     pub fn missing_capabilities(&self, required: &FormatCapabilities) -> Vec<FormatCapability> {
         self.capabilities.missing_from(required)
     }
@@ -740,6 +812,7 @@ impl FormatCompatibility {
     /// Returns `true` only when the requested format and version are exact and
     /// all required capabilities are present.
     #[inline]
+    #[must_use]
     pub const fn is_exact(self) -> bool {
         matches!(self, Self::Exact)
     }
@@ -749,6 +822,7 @@ impl FormatCompatibility {
     ///
     /// Capability deficiencies do not make this return `false`.
     #[inline]
+    #[must_use]
     pub const fn same_major(self) -> bool {
         matches!(
             self,
@@ -761,6 +835,7 @@ impl FormatCompatibility {
 
     /// Returns whether one or more required capabilities are unavailable.
     #[inline]
+    #[must_use]
     pub const fn missing_capabilities(self) -> bool {
         matches!(
             self,
@@ -771,6 +846,7 @@ impl FormatCompatibility {
     /// Returns whether the requested format family differs from the available
     /// format family.
     #[inline]
+    #[must_use]
     pub const fn different_format(self) -> bool {
         matches!(self, Self::DifferentFormat)
     }
@@ -778,6 +854,7 @@ impl FormatCompatibility {
     /// Returns whether the same format family was requested but the major
     /// versions are incompatible.
     #[inline]
+    #[must_use]
     pub const fn incompatible_version(self) -> bool {
         matches!(self, Self::IncompatibleVersion)
     }
@@ -785,6 +862,7 @@ impl FormatCompatibility {
     /// Returns whether this result can be accepted as an exact supported
     /// request without further negotiation.
     #[inline]
+    #[must_use]
     pub const fn is_acceptable(self) -> bool {
         matches!(self, Self::Exact)
     }
@@ -792,6 +870,7 @@ impl FormatCompatibility {
     /// Returns whether this result requires capability negotiation or explicit
     /// unsupported-feature handling.
     #[inline]
+    #[must_use]
     pub const fn requires_negotiation(self) -> bool {
         matches!(
             self,
@@ -804,6 +883,7 @@ impl FormatCompatibility {
     /// Returns whether the request cannot be satisfied by this format
     /// descriptor.
     #[inline]
+    #[must_use]
     pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::DifferentFormat | Self::IncompatibleVersion)
     }
@@ -896,6 +976,10 @@ impl std::error::Error for FormatError {}
 /// This is the preferred constructor for concrete format modules because it
 /// validates the externally supplied format identifier before constructing the
 /// descriptor.
+///
+/// # Errors
+///
+/// Returns a [`FormatError`] when the input violates this function's preconditions.
 pub fn define_format(
     id: impl AsRef<str>,
     version: FormatVersion,
@@ -909,6 +993,10 @@ pub fn define_format(
 }
 
 /// Convenience constructor for deterministic capability sets.
+///
+/// # Errors
+///
+/// Returns a [`FormatError`] when the input violates this function's preconditions.
 pub fn capabilities(values: &[FormatCapability]) -> FormatResult<FormatCapabilities> {
     FormatCapabilities::from_iter(values.iter().copied())
 }

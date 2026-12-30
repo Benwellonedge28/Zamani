@@ -97,13 +97,8 @@
 #![allow(clippy::module_name_repetitions)]
 
 use crate::quantum::frontend::format::{
-    FormatCapabilities,
-    FormatCapability,
-    FormatCompatibility,
-    FormatId,
-    FormatVersion,
-    FrontendFormat,
-    MAX_FORMAT_CAPABILITIES,
+    FormatCapabilities, FormatCapability, FormatCompatibility, FormatId, FormatVersion,
+    FrontendFormat, MAX_FORMAT_CAPABILITIES,
 };
 
 // =============================================================================
@@ -164,29 +159,18 @@ fn test_format(
     version: FormatVersion,
     capabilities: &[FormatCapability],
 ) -> FrontendFormat {
-    let id = FormatId::new(id)
-        .expect("test format identifier must be valid");
+    let id = FormatId::new(id).expect("test format identifier must be valid");
 
-    let capabilities = FormatCapabilities::from_iter(
-        capabilities.iter().copied(),
-    )
-    .expect("test capability set must be valid");
+    let capabilities = FormatCapabilities::from_iter(capabilities.iter().copied())
+        .expect("test capability set must be valid");
 
-    FrontendFormat::new(
-        id,
-        version,
-        capabilities,
-    )
+    FrontendFormat::new(id, version, capabilities)
 }
 
 /// Creates a capability set from a slice.
-fn capability_set(
-    capabilities: &[FormatCapability],
-) -> FormatCapabilities {
-    FormatCapabilities::from_iter(
-        capabilities.iter().copied(),
-    )
-    .expect("test capability set must be valid")
+fn capability_set(capabilities: &[FormatCapability]) -> FormatCapabilities {
+    FormatCapabilities::from_iter(capabilities.iter().copied())
+        .expect("test capability set must be valid")
 }
 
 // =============================================================================
@@ -198,8 +182,7 @@ fn every_declared_capability_has_a_non_empty_machine_name() {
     for capability in all_capabilities() {
         assert!(
             !capability.as_str().is_empty(),
-            "capability {:?} must have a non-empty machine-readable name",
-            capability,
+            "capability {capability:?} must have a non-empty machine-readable name",
         );
     }
 }
@@ -221,31 +204,24 @@ fn capability_names_are_stable_kebab_case() {
         let name = capability.as_str();
 
         assert!(
-            name.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || byte == b'-'
-            }),
-            "capability name {:?} is not stable lowercase kebab-case",
-            name,
+            name.bytes()
+                .all(|byte| { byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' }),
+            "capability name {name:?} is not stable lowercase kebab-case",
         );
 
         assert!(
             !name.starts_with('-'),
-            "capability name {:?} must not start with '-':",
-            name,
+            "capability name {name:?} must not start with '-':",
         );
 
         assert!(
             !name.ends_with('-'),
-            "capability name {:?} must not end with '-':",
-            name,
+            "capability name {name:?} must not end with '-':",
         );
 
         assert!(
             !name.contains("--"),
-            "capability name {:?} must not contain consecutive '-':",
-            name,
+            "capability name {name:?} must not contain consecutive '-':",
         );
     }
 }
@@ -259,8 +235,7 @@ fn capability_names_are_unique() {
 
         assert!(
             !names.contains(&name),
-            "duplicate capability machine name: {:?}",
-            name,
+            "duplicate capability machine name: {name:?}",
         );
 
         names.push(name);
@@ -301,26 +276,19 @@ fn capability_ordering_is_deterministic() {
 
     let second = all_capabilities().to_vec();
 
-    assert_eq!(
-        first,
-        second,
-        "capability inventory must be deterministic",
-    );
+    assert_eq!(first, second, "capability inventory must be deterministic");
 }
 
 #[test]
 fn capability_set_iteration_is_deterministic() {
     let capabilities = capability_set(all_capabilities());
 
-    let first: Vec<FormatCapability> =
-        capabilities.iter().collect();
+    let first: Vec<FormatCapability> = capabilities.iter().collect();
 
-    let second: Vec<FormatCapability> =
-        capabilities.iter().collect();
+    let second: Vec<FormatCapability> = capabilities.iter().collect();
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "capability-set iteration must be deterministic",
     );
 }
@@ -329,8 +297,7 @@ fn capability_set_iteration_is_deterministic() {
 fn capability_set_iteration_follows_capability_order() {
     let capabilities = capability_set(all_capabilities());
 
-    let actual: Vec<FormatCapability> =
-        capabilities.iter().collect();
+    let actual: Vec<FormatCapability> = capabilities.iter().collect();
 
     assert_eq!(
         actual,
@@ -371,16 +338,12 @@ fn inserting_every_capability_produces_complete_set() {
             .expect("capability insertion must succeed");
     }
 
-    assert_eq!(
-        capabilities.len(),
-        all_capabilities().len(),
-    );
+    assert_eq!(capabilities.len(), all_capabilities().len(),);
 
     for capability in all_capabilities() {
         assert!(
             capabilities.supports(*capability),
-            "capability {:?} was not retained",
-            capability,
+            "capability {capability:?} was not retained",
         );
     }
 }
@@ -389,10 +352,7 @@ fn inserting_every_capability_produces_complete_set() {
 fn from_iter_produces_complete_capability_set() {
     let capabilities = capability_set(all_capabilities());
 
-    assert_eq!(
-        capabilities.len(),
-        all_capabilities().len(),
-    );
+    assert_eq!(capabilities.len(), all_capabilities().len(),);
 
     assert!(
         capabilities.contains_all(&capabilities),
@@ -412,14 +372,9 @@ fn duplicate_capability_insertion_is_idempotent() {
         .insert(FormatCapability::Import)
         .expect("duplicate insertion must remain harmless");
 
-    assert_eq!(
-        capabilities.len(),
-        1,
-    );
+    assert_eq!(capabilities.len(), 1,);
 
-    assert!(
-        capabilities.supports(FormatCapability::Import),
-    );
+    assert!(capabilities.supports(FormatCapability::Import),);
 }
 
 #[test]
@@ -433,22 +388,13 @@ fn duplicate_capabilities_in_from_iter_are_collapsed() {
         FormatCapability::Measurements,
     ]);
 
-    assert_eq!(
-        capabilities.len(),
-        3,
-    );
+    assert_eq!(capabilities.len(), 3,);
 
-    assert!(
-        capabilities.supports(FormatCapability::Import),
-    );
+    assert!(capabilities.supports(FormatCapability::Import),);
 
-    assert!(
-        capabilities.supports(FormatCapability::Export),
-    );
+    assert!(capabilities.supports(FormatCapability::Export),);
 
-    assert!(
-        capabilities.supports(FormatCapability::Measurements),
-    );
+    assert!(capabilities.supports(FormatCapability::Measurements),);
 }
 
 // =============================================================================
@@ -463,25 +409,15 @@ fn membership_query_is_exact() {
         FormatCapability::Measurements,
     ]);
 
-    assert!(
-        capabilities.supports(FormatCapability::Import),
-    );
+    assert!(capabilities.supports(FormatCapability::Import),);
 
-    assert!(
-        capabilities.supports(FormatCapability::Export),
-    );
+    assert!(capabilities.supports(FormatCapability::Export),);
 
-    assert!(
-        capabilities.supports(FormatCapability::Measurements),
-    );
+    assert!(capabilities.supports(FormatCapability::Measurements),);
 
-    assert!(
-        !capabilities.supports(FormatCapability::Pulse),
-    );
+    assert!(!capabilities.supports(FormatCapability::Pulse),);
 
-    assert!(
-        !capabilities.supports(FormatCapability::Calibration),
-    );
+    assert!(!capabilities.supports(FormatCapability::Calibration),);
 }
 
 #[test]
@@ -494,14 +430,10 @@ fn every_declared_capability_can_be_inserted_and_queried() {
 
         assert!(
             set.supports(*capability),
-            "inserted capability {:?} must be discoverable",
-            capability,
+            "inserted capability {capability:?} must be discoverable",
         );
 
-        assert_eq!(
-            set.len(),
-            1,
-        );
+        assert_eq!(set.len(), 1,);
     }
 }
 
@@ -511,75 +443,43 @@ fn every_declared_capability_can_be_inserted_and_queried() {
 
 #[test]
 fn removing_existing_capability_returns_true() {
-    let mut capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let mut capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
-    assert!(
-        capabilities.remove(FormatCapability::Import),
-    );
+    assert!(capabilities.remove(FormatCapability::Import),);
 
-    assert!(
-        !capabilities.supports(FormatCapability::Import),
-    );
+    assert!(!capabilities.supports(FormatCapability::Import),);
 
-    assert!(
-        capabilities.supports(FormatCapability::Export),
-    );
+    assert!(capabilities.supports(FormatCapability::Export),);
 
-    assert_eq!(
-        capabilities.len(),
-        1,
-    );
+    assert_eq!(capabilities.len(), 1,);
 }
 
 #[test]
 fn removing_missing_capability_returns_false() {
-    let mut capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let mut capabilities = capability_set(&[FormatCapability::Import]);
 
-    assert!(
-        !capabilities.remove(FormatCapability::Export),
-    );
+    assert!(!capabilities.remove(FormatCapability::Export),);
 
-    assert_eq!(
-        capabilities.len(),
-        1,
-    );
+    assert_eq!(capabilities.len(), 1,);
 
-    assert!(
-        capabilities.supports(FormatCapability::Import),
-    );
+    assert!(capabilities.supports(FormatCapability::Import),);
 }
 
 #[test]
 fn remove_then_reinsert_restores_capability() {
-    let mut capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let mut capabilities = capability_set(&[FormatCapability::Import]);
 
-    assert!(
-        capabilities.remove(FormatCapability::Import),
-    );
+    assert!(capabilities.remove(FormatCapability::Import),);
 
-    assert!(
-        !capabilities.supports(FormatCapability::Import),
-    );
+    assert!(!capabilities.supports(FormatCapability::Import),);
 
     capabilities
         .insert(FormatCapability::Import)
         .expect("re-insertion must succeed");
 
-    assert!(
-        capabilities.supports(FormatCapability::Import),
-    );
+    assert!(capabilities.supports(FormatCapability::Import),);
 
-    assert_eq!(
-        capabilities.len(),
-        1,
-    );
+    assert_eq!(capabilities.len(), 1,);
 }
 
 // =============================================================================
@@ -594,9 +494,7 @@ fn contains_all_accepts_identical_sets() {
         FormatCapability::Measurements,
     ]);
 
-    assert!(
-        capabilities.contains_all(&capabilities),
-    );
+    assert!(capabilities.contains_all(&capabilities),);
 }
 
 #[test]
@@ -607,52 +505,32 @@ fn contains_all_accepts_subset() {
         FormatCapability::Measurements,
     ]);
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Measurements,
-    ]);
+    let required = capability_set(&[FormatCapability::Import, FormatCapability::Measurements]);
 
-    assert!(
-        available.contains_all(&required),
-    );
+    assert!(available.contains_all(&required),);
 }
 
 #[test]
 fn contains_all_rejects_missing_capability() {
-    let available = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let available = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Measurements,
-    ]);
+    let required = capability_set(&[FormatCapability::Import, FormatCapability::Measurements]);
 
-    assert!(
-        !available.contains_all(&required),
-    );
+    assert!(!available.contains_all(&required),);
 }
 
 #[test]
 fn empty_requirements_are_always_satisfied() {
-    let available = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let available = capability_set(&[FormatCapability::Import]);
 
     let required = FormatCapabilities::new();
 
-    assert!(
-        available.contains_all(&required),
-    );
+    assert!(available.contains_all(&required),);
 }
 
 #[test]
 fn missing_capabilities_reports_only_missing_entries() {
-    let available = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let available = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let required = capability_set(&[
         FormatCapability::Import,
@@ -662,10 +540,7 @@ fn missing_capabilities_reports_only_missing_entries() {
 
     assert_eq!(
         available.missing_from(&required),
-        vec![
-            FormatCapability::Measurements,
-            FormatCapability::Pulse,
-        ],
+        vec![FormatCapability::Measurements, FormatCapability::Pulse,],
     );
 }
 
@@ -677,21 +552,14 @@ fn missing_capabilities_is_empty_when_requirements_are_satisfied() {
         FormatCapability::Measurements,
     ]);
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Measurements,
-    ]);
+    let required = capability_set(&[FormatCapability::Import, FormatCapability::Measurements]);
 
-    assert!(
-        available.missing_from(&required).is_empty(),
-    );
+    assert!(available.missing_from(&required).is_empty(),);
 }
 
 #[test]
 fn missing_capabilities_are_deterministic() {
-    let available = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let available = capability_set(&[FormatCapability::Import]);
 
     let required = capability_set(&[
         FormatCapability::Pulse,
@@ -703,10 +571,7 @@ fn missing_capabilities_are_deterministic() {
     let first = available.missing_from(&required);
     let second = available.missing_from(&required);
 
-    assert_eq!(
-        first,
-        second,
-    );
+    assert_eq!(first, second,);
 }
 
 // =============================================================================
@@ -715,79 +580,47 @@ fn missing_capabilities_are_deterministic() {
 
 #[test]
 fn union_contains_capabilities_from_both_sets() {
-    let first = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Measurements,
-    ]);
+    let first = capability_set(&[FormatCapability::Import, FormatCapability::Measurements]);
 
-    let second = capability_set(&[
-        FormatCapability::Export,
-        FormatCapability::Pulse,
-    ]);
+    let second = capability_set(&[FormatCapability::Export, FormatCapability::Pulse]);
 
-    let union = first
-        .union(&second)
-        .expect("union must succeed");
+    let union = first.union(&second).expect("union must succeed");
 
-    assert!(
-        union.supports(FormatCapability::Import),
-    );
+    assert!(union.supports(FormatCapability::Import),);
 
-    assert!(
-        union.supports(FormatCapability::Measurements),
-    );
+    assert!(union.supports(FormatCapability::Measurements),);
 
-    assert!(
-        union.supports(FormatCapability::Export),
-    );
+    assert!(union.supports(FormatCapability::Export),);
 
-    assert!(
-        union.supports(FormatCapability::Pulse),
-    );
+    assert!(union.supports(FormatCapability::Pulse),);
 
-    assert_eq!(
-        union.len(),
-        4,
-    );
+    assert_eq!(union.len(), 4,);
 }
 
 #[test]
 fn union_is_idempotent() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let union = capabilities
         .union(&capabilities)
         .expect("self-union must succeed");
 
-    assert_eq!(
-        union,
-        capabilities,
-    );
+    assert_eq!(union, capabilities,);
 }
 
 #[test]
 fn union_with_empty_set_preserves_original() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let empty = FormatCapabilities::new();
 
     assert_eq!(
-        capabilities
-            .union(&empty)
-            .expect("union must succeed"),
+        capabilities.union(&empty).expect("union must succeed"),
         capabilities,
     );
 
     assert_eq!(
-        empty
-            .union(&capabilities)
-            .expect("union must succeed"),
+        empty.union(&capabilities).expect("union must succeed"),
         capabilities,
     );
 }
@@ -800,9 +633,7 @@ fn union_with_empty_set_preserves_original() {
 fn capability_count_never_exceeds_configured_maximum() {
     let capabilities = capability_set(all_capabilities());
 
-    assert!(
-        capabilities.len() <= MAX_FORMAT_CAPABILITIES,
-    );
+    assert!(capabilities.len() <= MAX_FORMAT_CAPABILITIES,);
 }
 
 #[test]
@@ -812,15 +643,10 @@ fn duplicate_insertion_does_not_consume_capacity() {
     for _ in 0..MAX_FORMAT_CAPABILITIES {
         capabilities
             .insert(FormatCapability::Import)
-            .expect(
-                "duplicate insertion must not consume capability capacity",
-            );
+            .expect("duplicate insertion must not consume capability capacity");
     }
 
-    assert_eq!(
-        capabilities.len(),
-        1,
-    );
+    assert_eq!(capabilities.len(), 1,);
 }
 
 #[test]
@@ -845,32 +671,18 @@ fn frontend_format_preserves_identity_version_and_capabilities() {
         FormatCapability::Measurements,
     ];
 
-    let format = test_format(
-        "ExampleFormat",
-        version,
-        &capabilities,
-    );
+    let format = test_format("ExampleFormat", version, &capabilities);
 
-    assert_eq!(
-        format.id().as_str(),
-        "exampleformat",
-    );
+    assert_eq!(format.id().as_str(), "exampleformat",);
 
-    assert_eq!(
-        format.version(),
-        version,
-    );
+    assert_eq!(format.version(), version,);
 
-    assert_eq!(
-        format.capabilities().len(),
-        capabilities.len(),
-    );
+    assert_eq!(format.capabilities().len(), capabilities.len(),);
 
     for capability in capabilities {
         assert!(
             format.supports(capability),
-            "format must expose capability {:?}",
-            capability,
+            "format must expose capability {capability:?}",
         );
     }
 }
@@ -879,21 +691,11 @@ fn frontend_format_preserves_identity_version_and_capabilities() {
 fn frontend_format_normalizes_format_identity_but_not_version() {
     let version = FormatVersion::new(3, 1, 0);
 
-    let format = test_format(
-        "OPENQASM",
-        version,
-        &[FormatCapability::Import],
-    );
+    let format = test_format("OPENQASM", version, &[FormatCapability::Import]);
 
-    assert_eq!(
-        format.id().as_str(),
-        "openqasm",
-    );
+    assert_eq!(format.id().as_str(), "openqasm",);
 
-    assert_eq!(
-        format.version(),
-        version,
-    );
+    assert_eq!(format.version(), version,);
 }
 
 #[test]
@@ -910,13 +712,9 @@ fn frontend_formats_with_same_id_are_same_format() {
         &[FormatCapability::Export],
     );
 
-    assert!(
-        first.same_format(&second),
-    );
+    assert!(first.same_format(&second),);
 
-    assert!(
-        !first.same_revision(&second),
-    );
+    assert!(!first.same_revision(&second),);
 }
 
 #[test]
@@ -933,13 +731,9 @@ fn frontend_formats_with_different_ids_are_not_same_format() {
         &[FormatCapability::Import],
     );
 
-    assert!(
-        !first.same_format(&second),
-    );
+    assert!(!first.same_format(&second),);
 
-    assert!(
-        !first.same_revision(&second),
-    );
+    assert!(!first.same_revision(&second),);
 }
 
 #[test]
@@ -947,23 +741,14 @@ fn frontend_format_support_query_delegates_to_capability_set() {
     let format = test_format(
         "example",
         FormatVersion::new(1, 0, 0),
-        &[
-            FormatCapability::Import,
-            FormatCapability::Measurements,
-        ],
+        &[FormatCapability::Import, FormatCapability::Measurements],
     );
 
-    assert!(
-        format.supports(FormatCapability::Import),
-    );
+    assert!(format.supports(FormatCapability::Import),);
 
-    assert!(
-        format.supports(FormatCapability::Measurements),
-    );
+    assert!(format.supports(FormatCapability::Measurements),);
 
-    assert!(
-        !format.supports(FormatCapability::Export),
-    );
+    assert!(!format.supports(FormatCapability::Export),);
 }
 
 // =============================================================================
@@ -990,35 +775,19 @@ fn exact_compatibility_requires_same_format_same_version_and_capabilities() {
         capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::Exact,
-    );
+    assert_eq!(result, FormatCompatibility::Exact,);
 
-    assert!(
-        result.is_exact(),
-    );
+    assert!(result.is_exact(),);
 
-    assert!(
-        result.is_acceptable(),
-    );
+    assert!(result.is_acceptable(),);
 
-    assert!(
-        !result.missing_capabilities(),
-    );
+    assert!(!result.missing_capabilities(),);
 
-    assert!(
-        !result.requires_negotiation(),
-    );
+    assert!(!result.requires_negotiation(),);
 
-    assert!(
-        !result.is_incompatible(),
-    );
+    assert!(!result.is_incompatible(),);
 }
 
 // =============================================================================
@@ -1027,15 +796,11 @@ fn exact_compatibility_requires_same_format_same_version_and_capabilities() {
 
 #[test]
 fn exact_version_with_missing_capabilities_is_not_exact() {
-    let available_capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Measurements,
-    ]);
+    let available_capabilities =
+        capability_set(&[FormatCapability::Import, FormatCapability::Measurements]);
 
-    let required_capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let required_capabilities =
+        capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let available = FrontendFormat::new(
         FormatId::new("example").expect("valid ID"),
@@ -1049,42 +814,24 @@ fn exact_version_with_missing_capabilities_is_not_exact() {
         required_capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &required_capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &required_capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::ExactVersionMissingCapabilities,
-    );
+    assert_eq!(result, FormatCompatibility::ExactVersionMissingCapabilities,);
 
-    assert!(
-        !result.is_exact(),
-    );
+    assert!(!result.is_exact(),);
 
-    assert!(
-        !result.is_acceptable(),
-    );
+    assert!(!result.is_acceptable(),);
 
-    assert!(
-        result.missing_capabilities(),
-    );
+    assert!(result.missing_capabilities(),);
 
-    assert!(
-        result.requires_negotiation(),
-    );
+    assert!(result.requires_negotiation(),);
 
-    assert!(
-        !result.is_incompatible(),
-    );
+    assert!(!result.is_incompatible(),);
 }
 
 #[test]
 fn exact_version_missing_capabilities_can_be_identified_precisely() {
-    let available_capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let available_capabilities = capability_set(&[FormatCapability::Import]);
 
     let required_capabilities = capability_set(&[
         FormatCapability::Import,
@@ -1104,22 +851,13 @@ fn exact_version_missing_capabilities_can_be_identified_precisely() {
         required_capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &required_capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &required_capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::ExactVersionMissingCapabilities,
-    );
+    assert_eq!(result, FormatCompatibility::ExactVersionMissingCapabilities,);
 
     assert_eq!(
         available.missing_capabilities(&required_capabilities),
-        vec![
-            FormatCapability::Export,
-            FormatCapability::Measurements,
-        ],
+        vec![FormatCapability::Export, FormatCapability::Measurements,],
     );
 }
 
@@ -1129,10 +867,7 @@ fn exact_version_missing_capabilities_can_be_identified_precisely() {
 
 #[test]
 fn same_major_version_with_required_capabilities_is_distinct_from_exact() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let available = FrontendFormat::new(
         FormatId::new("example").expect("valid ID"),
@@ -1146,47 +881,27 @@ fn same_major_version_with_required_capabilities_is_distinct_from_exact() {
         capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::SameMajorVersion,
-    );
+    assert_eq!(result, FormatCompatibility::SameMajorVersion,);
 
-    assert!(
-        !result.is_exact(),
-    );
+    assert!(!result.is_exact(),);
 
-    assert!(
-        result.same_major(),
-    );
+    assert!(result.same_major(),);
 
-    assert!(
-        !result.missing_capabilities(),
-    );
+    assert!(!result.missing_capabilities(),);
 
-    assert!(
-        result.requires_negotiation(),
-    );
+    assert!(result.requires_negotiation(),);
 
-    assert!(
-        !result.is_incompatible(),
-    );
+    assert!(!result.is_incompatible(),);
 }
 
 #[test]
 fn same_major_version_with_missing_capabilities_is_distinct() {
-    let available_capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let available_capabilities = capability_set(&[FormatCapability::Import]);
 
-    let required_capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let required_capabilities =
+        capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let available = FrontendFormat::new(
         FormatId::new("example").expect("valid ID"),
@@ -1200,35 +915,22 @@ fn same_major_version_with_missing_capabilities_is_distinct() {
         required_capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &required_capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &required_capabilities);
 
     assert_eq!(
         result,
         FormatCompatibility::SameMajorVersionMissingCapabilities,
     );
 
-    assert!(
-        result.same_major(),
-    );
+    assert!(result.same_major(),);
 
-    assert!(
-        result.missing_capabilities(),
-    );
+    assert!(result.missing_capabilities(),);
 
-    assert!(
-        result.requires_negotiation(),
-    );
+    assert!(result.requires_negotiation(),);
 
-    assert!(
-        !result.is_acceptable(),
-    );
+    assert!(!result.is_acceptable(),);
 
-    assert!(
-        !result.is_incompatible(),
-    );
+    assert!(!result.is_incompatible(),);
 }
 
 // =============================================================================
@@ -1237,10 +939,7 @@ fn same_major_version_with_missing_capabilities_is_distinct() {
 
 #[test]
 fn different_format_is_never_treated_as_version_compatibility() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let available = FrontendFormat::new(
         FormatId::new("openqasm").expect("valid ID"),
@@ -1254,46 +953,26 @@ fn different_format_is_never_treated_as_version_compatibility() {
         capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::DifferentFormat,
-    );
+    assert_eq!(result, FormatCompatibility::DifferentFormat,);
 
-    assert!(
-        result.different_format(),
-    );
+    assert!(result.different_format(),);
 
-    assert!(
-        result.is_incompatible(),
-    );
+    assert!(result.is_incompatible(),);
 
-    assert!(
-        !result.same_major(),
-    );
+    assert!(!result.same_major(),);
 
-    assert!(
-        !result.missing_capabilities(),
-    );
+    assert!(!result.missing_capabilities(),);
 
-    assert!(
-        !result.requires_negotiation(),
-    );
+    assert!(!result.requires_negotiation(),);
 
-    assert!(
-        !result.is_acceptable(),
-    );
+    assert!(!result.is_acceptable(),);
 }
 
 #[test]
 fn different_format_wins_even_when_versions_are_identical() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import]);
 
     let openqasm = FrontendFormat::new(
         FormatId::new("openqasm").expect("valid ID"),
@@ -1308,10 +987,7 @@ fn different_format_wins_even_when_versions_are_identical() {
     );
 
     assert_eq!(
-        openqasm.compatibility_with_format(
-            &quil,
-            &capabilities,
-        ),
+        openqasm.compatibility_with_format(&quil, &capabilities,),
         FormatCompatibility::DifferentFormat,
     );
 }
@@ -1322,10 +998,7 @@ fn different_format_wins_even_when_versions_are_identical() {
 
 #[test]
 fn different_major_version_is_incompatible() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let available = FrontendFormat::new(
         FormatId::new("example").expect("valid ID"),
@@ -1339,39 +1012,21 @@ fn different_major_version_is_incompatible() {
         capabilities.clone(),
     );
 
-    let result = available.compatibility_with_format(
-        &requested,
-        &capabilities,
-    );
+    let result = available.compatibility_with_format(&requested, &capabilities);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::IncompatibleVersion,
-    );
+    assert_eq!(result, FormatCompatibility::IncompatibleVersion,);
 
-    assert!(
-        result.incompatible_version(),
-    );
+    assert!(result.incompatible_version(),);
 
-    assert!(
-        result.is_incompatible(),
-    );
+    assert!(result.is_incompatible(),);
 
-    assert!(
-        !result.same_major(),
-    );
+    assert!(!result.same_major(),);
 
-    assert!(
-        !result.missing_capabilities(),
-    );
+    assert!(!result.missing_capabilities(),);
 
-    assert!(
-        !result.requires_negotiation(),
-    );
+    assert!(!result.requires_negotiation(),);
 
-    assert!(
-        !result.is_acceptable(),
-    );
+    assert!(!result.is_acceptable(),);
 }
 
 // =============================================================================
@@ -1394,7 +1049,8 @@ fn compatibility_predicates_form_a_consistent_matrix() {
             FormatCompatibility::Exact => {
                 assert!(compatibility.is_exact());
                 assert!(compatibility.is_acceptable());
-                assert!(!compatibility.same_major());
+                // An exact version match is also a same-major match.
+                assert!(compatibility.same_major());
                 assert!(!compatibility.missing_capabilities());
                 assert!(!compatibility.different_format());
                 assert!(!compatibility.incompatible_version());
@@ -1402,7 +1058,8 @@ fn compatibility_predicates_form_a_consistent_matrix() {
                 assert!(!compatibility.is_incompatible());
             }
 
-            FormatCompatibility::ExactVersionMissingCapabilities => {
+            FormatCompatibility::ExactVersionMissingCapabilities
+            | FormatCompatibility::SameMajorVersionMissingCapabilities => {
                 assert!(!compatibility.is_exact());
                 assert!(!compatibility.is_acceptable());
                 assert!(compatibility.same_major());
@@ -1418,17 +1075,6 @@ fn compatibility_predicates_form_a_consistent_matrix() {
                 assert!(!compatibility.is_acceptable());
                 assert!(compatibility.same_major());
                 assert!(!compatibility.missing_capabilities());
-                assert!(!compatibility.different_format());
-                assert!(!compatibility.incompatible_version());
-                assert!(compatibility.requires_negotiation());
-                assert!(!compatibility.is_incompatible());
-            }
-
-            FormatCompatibility::SameMajorVersionMissingCapabilities => {
-                assert!(!compatibility.is_exact());
-                assert!(!compatibility.is_acceptable());
-                assert!(compatibility.same_major());
-                assert!(compatibility.missing_capabilities());
                 assert!(!compatibility.different_format());
                 assert!(!compatibility.incompatible_version());
                 assert!(compatibility.requires_negotiation());
@@ -1469,21 +1115,13 @@ fn direct_compatibility_requires_capabilities_but_assumes_format_identity() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),
-        &[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ],
+        &[FormatCapability::Import, FormatCapability::Export],
     );
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let required = capability_set(&[FormatCapability::Import]);
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 1, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 1, 0), &required,),
         FormatCompatibility::Exact,
     );
 }
@@ -1493,21 +1131,13 @@ fn direct_compatibility_reports_missing_capabilities() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),
-        &[
-            FormatCapability::Import,
-        ],
+        &[FormatCapability::Import],
     );
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let required = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 1, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 1, 0), &required,),
         FormatCompatibility::ExactVersionMissingCapabilities,
     );
 }
@@ -1517,20 +1147,13 @@ fn direct_compatibility_reports_same_major_version() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),
-        &[
-            FormatCapability::Import,
-        ],
+        &[FormatCapability::Import],
     );
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let required = capability_set(&[FormatCapability::Import]);
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 0, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 0, 0), &required,),
         FormatCompatibility::SameMajorVersion,
     );
 }
@@ -1540,20 +1163,13 @@ fn direct_compatibility_reports_major_version_incompatibility() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),
-        &[
-            FormatCapability::Import,
-        ],
+        &[FormatCapability::Import],
     );
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let required = capability_set(&[FormatCapability::Import]);
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(4, 0, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(4, 0, 0), &required,),
         FormatCompatibility::IncompatibleVersion,
     );
 }
@@ -1580,43 +1196,24 @@ fn capabilities_do_not_change_format_identity() {
         ],
     );
 
-    assert!(
-        first.same_format(&second),
-    );
+    assert!(first.same_format(&second),);
 
-    assert!(
-        first.same_revision(&second),
-    );
+    assert!(first.same_revision(&second),);
 
-    assert_eq!(
-        first.id(),
-        second.id(),
-    );
+    assert_eq!(first.id(), second.id(),);
 
-    assert_eq!(
-        first.version(),
-        second.version(),
-    );
+    assert_eq!(first.version(), second.version(),);
 
-    assert_ne!(
-        first.capabilities(),
-        second.capabilities(),
-    );
+    assert_ne!(first.capabilities(), second.capabilities(),);
 }
 
 #[test]
 fn capability_sets_are_value_types() {
-    let original = capability_set(&[
-        FormatCapability::Import,
-        FormatCapability::Export,
-    ]);
+    let original = capability_set(&[FormatCapability::Import, FormatCapability::Export]);
 
     let cloned = original.clone();
 
-    assert_eq!(
-        original,
-        cloned,
-    );
+    assert_eq!(original, cloned,);
 
     let mut modified = cloned;
 
@@ -1624,10 +1221,7 @@ fn capability_sets_are_value_types() {
         .insert(FormatCapability::Measurements)
         .expect("insertion must succeed");
 
-    assert_ne!(
-        original,
-        modified,
-    );
+    assert_ne!(original, modified,);
 
     assert!(
         !original.supports(FormatCapability::Measurements),
@@ -1648,15 +1242,11 @@ fn every_capability_has_a_unique_stable_serialization_name() {
 
         assert!(
             seen.insert(name),
-            "capability name {:?} appeared more than once",
-            name,
+            "capability name {name:?} appeared more than once",
         );
     }
 
-    assert_eq!(
-        seen.len(),
-        all_capabilities().len(),
-    );
+    assert_eq!(seen.len(), all_capabilities().len(),);
 }
 
 // =============================================================================
@@ -1675,22 +1265,13 @@ fn capability_contract_does_not_require_openqasm() {
         ],
     );
 
-    assert_eq!(
-        format.id().as_str(),
-        "qir",
-    );
+    assert_eq!(format.id().as_str(), "qir",);
 
-    assert!(
-        format.supports(FormatCapability::Import),
-    );
+    assert!(format.supports(FormatCapability::Import),);
 
-    assert!(
-        format.supports(FormatCapability::Export),
-    );
+    assert!(format.supports(FormatCapability::Export),);
 
-    assert!(
-        format.supports(FormatCapability::Measurements),
-    );
+    assert!(format.supports(FormatCapability::Measurements),);
 }
 
 #[test]
@@ -1705,24 +1286,15 @@ fn capability_contract_does_not_assume_backend_support() {
         ],
     );
 
-    assert!(
-        format.supports(FormatCapability::Pulse),
-    );
+    assert!(format.supports(FormatCapability::Pulse),);
 
-    assert!(
-        format.supports(FormatCapability::Calibration),
-    );
+    assert!(format.supports(FormatCapability::Calibration),);
 
-    assert!(
-        format.supports(FormatCapability::PhysicalQubits),
-    );
+    assert!(format.supports(FormatCapability::PhysicalQubits),);
 
     // The capability contract only records format expressiveness. It does not
     // provide or imply a hardware execution path.
-    assert_eq!(
-        format.capabilities().len(),
-        3,
-    );
+    assert_eq!(format.capabilities().len(), 3,);
 }
 
 // =============================================================================
@@ -1734,23 +1306,15 @@ fn compatibility_is_evaluated_from_available_to_requested() {
     let available = test_format(
         "example",
         FormatVersion::new(3, 1, 0),
-        &[
-            FormatCapability::Import,
-            FormatCapability::Export,
-        ],
+        &[FormatCapability::Import, FormatCapability::Export],
     );
 
     let requested_version = FormatVersion::new(3, 0, 0);
 
-    let required = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let required = capability_set(&[FormatCapability::Import]);
 
     assert_eq!(
-        available.compatibility_with(
-            requested_version,
-            &required,
-        ),
+        available.compatibility_with(requested_version, &required,),
         FormatCompatibility::SameMajorVersion,
     );
 
@@ -1761,15 +1325,9 @@ fn compatibility_is_evaluated_from_available_to_requested() {
         test_format(
             "example",
             FormatVersion::new(3, 0, 0),
-            &[
-                FormatCapability::Import,
-                FormatCapability::Export,
-            ],
+            &[FormatCapability::Import, FormatCapability::Export,],
         )
-        .compatibility_with(
-            FormatVersion::new(3, 1, 0),
-            &required,
-        ),
+        .compatibility_with(FormatVersion::new(3, 1, 0), &required,),
         FormatCompatibility::SameMajorVersion,
     );
 }
@@ -1780,38 +1338,24 @@ fn compatibility_is_evaluated_from_available_to_requested() {
 
 #[test]
 fn exact_version_with_no_required_capabilities_is_exact() {
-    let available = test_format(
-        "example",
-        FormatVersion::new(3, 1, 0),
-        &[],
-    );
+    let available = test_format("example", FormatVersion::new(3, 1, 0), &[]);
 
     let required = FormatCapabilities::new();
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 1, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 1, 0), &required,),
         FormatCompatibility::Exact,
     );
 }
 
 #[test]
 fn same_major_version_with_no_required_capabilities_is_same_major() {
-    let available = test_format(
-        "example",
-        FormatVersion::new(3, 1, 0),
-        &[],
-    );
+    let available = test_format("example", FormatVersion::new(3, 1, 0), &[]);
 
     let required = FormatCapabilities::new();
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 0, 0),
-            &required,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 0, 0), &required,),
         FormatCompatibility::SameMajorVersion,
     );
 }
@@ -1822,9 +1366,7 @@ fn same_major_version_with_no_required_capabilities_is_same_major() {
 
 #[test]
 fn patch_version_difference_remains_same_major() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import]);
 
     let available = test_format(
         "example",
@@ -1833,19 +1375,14 @@ fn patch_version_difference_remains_same_major() {
     );
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 1, 1),
-            &capabilities,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 1, 1), &capabilities,),
         FormatCompatibility::SameMajorVersion,
     );
 }
 
 #[test]
 fn minor_version_difference_remains_same_major() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import]);
 
     let available = test_format(
         "example",
@@ -1854,19 +1391,14 @@ fn minor_version_difference_remains_same_major() {
     );
 
     assert_eq!(
-        available.compatibility_with(
-            FormatVersion::new(3, 1, 0),
-            &capabilities,
-        ),
+        available.compatibility_with(FormatVersion::new(3, 1, 0), &capabilities,),
         FormatCompatibility::SameMajorVersion,
     );
 }
 
 #[test]
 fn major_version_difference_is_not_same_major() {
-    let capabilities = capability_set(&[
-        FormatCapability::Import,
-    ]);
+    let capabilities = capability_set(&[FormatCapability::Import]);
 
     let available = test_format(
         "example",
@@ -1874,17 +1406,9 @@ fn major_version_difference_is_not_same_major() {
         &[FormatCapability::Import],
     );
 
-    let result = available.compatibility_with(
-        FormatVersion::new(3, 1, 0),
-        &capabilities,
-    );
+    let result = available.compatibility_with(FormatVersion::new(3, 1, 0), &capabilities);
 
-    assert!(
-        !result.same_major(),
-    );
+    assert!(!result.same_major(),);
 
-    assert_eq!(
-        result,
-        FormatCompatibility::IncompatibleVersion,
-    );
+    assert_eq!(result, FormatCompatibility::IncompatibleVersion,);
 }

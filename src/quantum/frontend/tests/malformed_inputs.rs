@@ -141,14 +141,9 @@ use std::sync::Arc;
 
 use crate::quantum::frontend::core::errors::FrontendErrorKind;
 use crate::quantum::frontend::core::limits::FrontendLimits;
-use crate::quantum::frontend::core::source::{SourceId, SourceMap};
-use crate::quantum::frontend::importer::{
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-};
+use crate::quantum::frontend::core::source::SourceMap;
+use crate::quantum::frontend::importer::{FormatImporter, ImportConfig, ImportInput};
 use crate::quantum::frontend::OpenQasmImporter;
-
 
 // =============================================================================
 // Test policy
@@ -200,7 +195,6 @@ fn adversarial_limits() -> FrontendLimits {
         .expect("adversarial frontend limits must be internally valid")
 }
 
-
 // =============================================================================
 // Source/input helpers
 // =============================================================================
@@ -211,20 +205,16 @@ fn adversarial_limits() -> FrontendLimits {
 /// This helper is intentionally the same boundary used by the normal frontend
 /// integration tests: parser offsets must always refer to the source registered
 /// in `SourceMap`.
-fn input(
-    source: &str,
-) -> ImportInput {
-    input_with_limits(
-        source,
-        adversarial_limits(),
-    )
+fn input(source: &str) -> ImportInput {
+    input_with_limits(source, adversarial_limits())
+        .expect("test input must satisfy the generic ImportInput contract")
 }
 
 /// Builds an `ImportInput` with explicit frontend limits.
 fn input_with_limits(
     source: &str,
     limits: FrontendLimits,
-) -> ImportInput {
+) -> Result<ImportInput, crate::quantum::frontend::core::errors::FrontendError> {
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
@@ -240,23 +230,15 @@ fn input_with_limits(
         source_map,
         ImportConfig::new(limits),
     )
-    .expect("test input must satisfy the generic ImportInput contract")
 }
 
 /// Builds an input while allowing the test to control the displayed source
 /// name.
-fn named_input(
-    name: &str,
-    source: &str,
-    limits: FrontendLimits,
-) -> ImportInput {
+fn named_input(name: &str, source: &str, limits: FrontendLimits) -> ImportInput {
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
-        .add(
-            Arc::<str>::from(name),
-            Arc::<str>::from(source),
-        )
+        .add(Arc::<str>::from(name), Arc::<str>::from(source))
         .expect("test source must fit SourceMap");
 
     ImportInput::new(
@@ -267,7 +249,6 @@ fn named_input(
     )
     .expect("test input must satisfy ImportInput invariants")
 }
-
 
 // =============================================================================
 // Import execution helpers
@@ -288,10 +269,7 @@ fn import_without_panic(
     crate::quantum::frontend::importer::ImportOutput,
     crate::quantum::frontend::core::errors::FrontendError,
 > {
-    import_without_panic_with_limits(
-        source,
-        adversarial_limits(),
-    )
+    import_without_panic_with_limits(source, adversarial_limits())
 }
 
 /// Same as `import_without_panic`, but with explicit limits.
@@ -303,11 +281,12 @@ fn import_without_panic_with_limits(
     crate::quantum::frontend::core::errors::FrontendError,
 > {
     let importer = OpenQasmImporter::production();
-    let import_input = input_with_limits(source, limits);
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(import_input)
-    }));
+    // An oversized source is refused when the input is built, before any
+    // importer runs; that refusal is the bounded failure under test.
+    let import_input = input_with_limits(source, limits)?;
+
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(import_input)));
 
     match result {
         Ok(result) => result,
@@ -316,7 +295,7 @@ fn import_without_panic_with_limits(
             panic!(
                 "OpenQASM frontend panicked while processing malformed input; \
                  panic payload type: {}",
-                panic_payload_type(&payload),
+                panic_payload_type(&*payload),
             );
         }
     }
@@ -325,9 +304,7 @@ fn import_without_panic_with_limits(
 /// Converts the panic payload into a stable type description without exposing
 /// its contents. Malformed source must not make the test output depend on
 /// potentially enormous or sensitive panic strings.
-fn panic_payload_type(
-    payload: &(dyn std::any::Any + Send),
-) -> &'static str {
+fn panic_payload_type(payload: &(dyn std::any::Any + Send)) -> &'static str {
     if payload.is::<&'static str>() {
         "&'static str"
     } else if payload.is::<String>() {
@@ -342,9 +319,7 @@ fn panic_payload_type(
 ///
 /// We intentionally compare only stable semantic categories rather than error
 /// display strings.
-fn assert_deterministic_failure(
-    source: &str,
-) {
+fn assert_deterministic_failure(source: &str) {
     let first = import_without_panic(source);
     let second = import_without_panic(source);
 
@@ -364,9 +339,7 @@ fn assert_deterministic_failure(
         }
 
         (Ok(_), Ok(_)) => {
-            panic!(
-                "input expected to fail was accepted on both deterministic runs"
-            );
+            panic!("input expected to fail was accepted on both deterministic runs");
         }
 
         (Ok(_), Err(error)) => {
@@ -386,7 +359,6 @@ fn assert_deterministic_failure(
         }
     }
 }
-
 
 // =============================================================================
 // Empty and truncated input
@@ -415,15 +387,12 @@ fn whitespace_only_source_is_rejected_without_panicking() {
 #[test]
 fn comment_only_source_is_rejected_without_panicking() {
     let result = import_without_panic(
-        r#"// deliberately incomplete program
+        r"// deliberately incomplete program
 // no version declaration
-"#,
+",
     );
 
-    assert!(
-        result.is_err(),
-        "comment-only source must not be accepted",
-    );
+    assert!(result.is_err(), "comment-only source must not be accepted");
 }
 
 #[test]
@@ -458,9 +427,7 @@ fn incomplete_version_statement_is_rejected() {
 
 #[test]
 fn truncated_declaration_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit");
 
     assert!(
         result.is_err(),
@@ -470,9 +437,7 @@ fn truncated_declaration_is_rejected() {
 
 #[test]
 fn truncated_register_size_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[");
 
     assert!(
         result.is_err(),
@@ -482,9 +447,7 @@ fn truncated_register_size_is_rejected() {
 
 #[test]
 fn truncated_operation_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nh",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nh");
 
     assert!(
         result.is_err(),
@@ -494,16 +457,10 @@ fn truncated_operation_is_rejected() {
 
 #[test]
 fn truncated_measurement_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nbit[1] c;\nmeasure q[0]",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nbit[1] c;\nmeasure q[0]");
 
-    assert!(
-        result.is_err(),
-        "truncated measurement must be rejected",
-    );
+    assert!(result.is_err(), "truncated measurement must be rejected");
 }
-
 
 // =============================================================================
 // Delimiters and lexical corruption
@@ -511,9 +468,7 @@ fn truncated_measurement_is_rejected() {
 
 #[test]
 fn unterminated_string_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\ninclude \"stdgates.inc;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\ninclude \"stdgates.inc;\n");
 
     assert!(
         result.is_err(),
@@ -523,9 +478,7 @@ fn unterminated_string_is_rejected() {
 
 #[test]
 fn unterminated_block_comment_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\n/* unterminated",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\n/* unterminated");
 
     assert!(
         result.is_err(),
@@ -535,21 +488,14 @@ fn unterminated_block_comment_is_rejected() {
 
 #[test]
 fn unterminated_annotation_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\n@",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\n@");
 
-    assert!(
-        result.is_err(),
-        "truncated annotation must not be accepted",
-    );
+    assert!(result.is_err(), "truncated annotation must not be accepted");
 }
 
 #[test]
 fn unmatched_open_parenthesis_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nrx(pi q[0];\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nrx(pi q[0];\n");
 
     assert!(
         result.is_err(),
@@ -559,9 +505,7 @@ fn unmatched_open_parenthesis_is_rejected() {
 
 #[test]
 fn unmatched_close_parenthesis_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nrx(pi) q[0]);\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nrx(pi) q[0]);\n");
 
     assert!(
         result.is_err(),
@@ -571,9 +515,7 @@ fn unmatched_close_parenthesis_is_rejected() {
 
 #[test]
 fn unmatched_open_bracket_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nx q[0;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nx q[0;\n");
 
     assert!(
         result.is_err(),
@@ -583,9 +525,7 @@ fn unmatched_open_bracket_is_rejected() {
 
 #[test]
 fn unmatched_close_bracket_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\nx q[0]];\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\nx q[0]];\n");
 
     assert!(
         result.is_err(),
@@ -595,28 +535,17 @@ fn unmatched_close_bracket_is_rejected() {
 
 #[test]
 fn unmatched_open_brace_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nif (true) {\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nif (true) {\n");
 
-    assert!(
-        result.is_err(),
-        "unterminated block must be rejected",
-    );
+    assert!(result.is_err(), "unterminated block must be rejected");
 }
 
 #[test]
 fn unmatched_close_brace_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\n}\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\n}\n");
 
-    assert!(
-        result.is_err(),
-        "unexpected closing brace must be rejected",
-    );
+    assert!(result.is_err(), "unexpected closing brace must be rejected");
 }
-
 
 // =============================================================================
 // Invalid literals
@@ -624,9 +553,7 @@ fn unmatched_close_brace_is_rejected() {
 
 #[test]
 fn malformed_decimal_literal_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nconst int x = 1.2.3;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nconst int x = 1.2.3;\n");
 
     assert!(
         result.is_err(),
@@ -636,21 +563,14 @@ fn malformed_decimal_literal_is_rejected() {
 
 #[test]
 fn malformed_exponent_literal_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nconst float x = 1e+;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nconst float x = 1e+;\n");
 
-    assert!(
-        result.is_err(),
-        "malformed exponent must be rejected",
-    );
+    assert!(result.is_err(), "malformed exponent must be rejected");
 }
 
 #[test]
 fn malformed_hexadecimal_literal_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nconst int x = 0x;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nconst int x = 0x;\n");
 
     assert!(
         result.is_err(),
@@ -660,9 +580,7 @@ fn malformed_hexadecimal_literal_is_rejected() {
 
 #[test]
 fn malformed_binary_literal_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nconst int x = 0b;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nconst int x = 0b;\n");
 
     assert!(
         result.is_err(),
@@ -672,9 +590,7 @@ fn malformed_binary_literal_is_rejected() {
 
 #[test]
 fn malformed_duration_literal_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q;\ndelay 1 q[0];\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q;\ndelay 1 q[0];\n");
 
     /*
      * This is intentionally not asserted as a particular error kind because
@@ -688,16 +604,13 @@ fn malformed_duration_literal_is_rejected() {
     );
 }
 
-
 // =============================================================================
 // Invalid declarations
 // =============================================================================
 
 #[test]
 fn declaration_without_identifier_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1];\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1];\n");
 
     assert!(
         result.is_err(),
@@ -707,9 +620,7 @@ fn declaration_without_identifier_is_rejected() {
 
 #[test]
 fn zero_sized_qubit_register_is_rejected_or_explicitly_unsupported() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[0] q;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[0] q;\n");
 
     assert!(
         result.is_err(),
@@ -719,14 +630,9 @@ fn zero_sized_qubit_register_is_rejected_or_explicitly_unsupported() {
 
 #[test]
 fn negative_qubit_register_size_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[-1] q;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[-1] q;\n");
 
-    assert!(
-        result.is_err(),
-        "negative register size must be rejected",
-    );
+    assert!(result.is_err(), "negative register size must be rejected");
 }
 
 #[test]
@@ -747,33 +653,26 @@ fn enormous_qubit_register_is_bounded() {
 #[test]
 fn duplicate_qubit_declaration_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 qubit[1] q;
-"#,
+",
     );
 
-    assert!(
-        result.is_err(),
-        "duplicate declarations must be rejected",
-    );
+    assert!(result.is_err(), "duplicate declarations must be rejected");
 }
 
 #[test]
 fn duplicate_classical_declaration_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 bit[1] c;
 bit[1] c;
-"#,
+",
     );
 
-    assert!(
-        result.is_err(),
-        "duplicate declarations must be rejected",
-    );
+    assert!(result.is_err(), "duplicate declarations must be rejected");
 }
-
 
 // =============================================================================
 // Unknown identifiers and malformed operations
@@ -782,10 +681,10 @@ bit[1] c;
 #[test]
 fn unknown_qubit_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 x missing[0];
-"#,
+",
     );
 
     assert!(
@@ -797,11 +696,11 @@ x missing[0];
 #[test]
 fn unknown_classical_register_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 bit[1] c;
 measure q[0] -> missing[0];
-"#,
+",
     );
 
     assert!(
@@ -813,10 +712,10 @@ measure q[0] -> missing[0];
 #[test]
 fn out_of_range_qubit_index_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 x q[1];
-"#,
+",
     );
 
     assert!(
@@ -828,11 +727,11 @@ x q[1];
 #[test]
 fn out_of_range_classical_index_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 bit[1] c;
 measure q[0] -> c[1];
-"#,
+",
     );
 
     assert!(
@@ -844,10 +743,10 @@ measure q[0] -> c[1];
 #[test]
 fn unknown_gate_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 definitely_not_a_gate q[0];
-"#,
+",
     );
 
     assert!(
@@ -859,25 +758,22 @@ definitely_not_a_gate q[0];
 #[test]
 fn malformed_gate_argument_list_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[2] q;
 cx q[0];
-"#,
+",
     );
 
-    assert!(
-        result.is_err(),
-        "wrong gate arity must be rejected",
-    );
+    assert!(result.is_err(), "wrong gate arity must be rejected");
 }
 
 #[test]
 fn malformed_gate_parameter_list_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 rx q[0];
-"#,
+",
     );
 
     assert!(
@@ -889,10 +785,10 @@ rx q[0];
 #[test]
 fn malformed_measurement_target_is_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 measure q[0] -> q[0];
-"#,
+",
     );
 
     assert!(
@@ -901,7 +797,6 @@ measure q[0] -> q[0];
     );
 }
 
-
 // =============================================================================
 // Broadcast/resource-shape attacks
 // =============================================================================
@@ -909,11 +804,11 @@ measure q[0] -> q[0];
 #[test]
 fn incompatible_broadcast_dimensions_are_rejected() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[2] a;
 qubit[3] b;
 cx a, b;
-"#,
+",
     );
 
     assert!(
@@ -960,16 +855,13 @@ fn huge_broadcast_request_is_bounded() {
         .build()
         .expect("broadcast attack limits must be valid");
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[128] a;
 qubit[128] b;
 cx a, b;
-"#;
+";
 
-    let result = import_without_panic_with_limits(
-        source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(source, limits);
 
     /*
      * Depending on the importer representation, equal dimensions may be
@@ -987,7 +879,6 @@ cx a, b;
     }
 }
 
-
 // =============================================================================
 // Deep nesting
 // =============================================================================
@@ -997,31 +888,19 @@ cx a, b;
 /// The generated source is intentionally limited by the test itself; it is
 /// not intended to be a benchmark. Its purpose is to cross the configured
 /// parser nesting boundary deterministically.
-fn deeply_nested_if(
-    depth: usize,
-) -> String {
-    let mut source = String::from(
-        "OPENQASM 3.1;\n",
-    );
+fn deeply_nested_if(depth: usize) -> String {
+    let mut source = String::from("OPENQASM 3.1;\n");
 
-    source.push_str(
-        "bit[1] c;\n",
-    );
+    source.push_str("bit[1] c;\n");
 
     for _ in 0..depth {
-        source.push_str(
-            "if (true) {\n",
-        );
+        source.push_str("if (true) {\n");
     }
 
-    source.push_str(
-        ";\n",
-    );
+    source.push_str(";\n");
 
     for _ in 0..depth {
-        source.push_str(
-            "}\n",
-        );
+        source.push_str("}\n");
     }
 
     source
@@ -1031,10 +910,7 @@ fn deeply_nested_if(
 fn deeply_nested_control_flow_does_not_panic() {
     let source = deeply_nested_if(256);
 
-    let result = import_without_panic_with_limits(
-        &source,
-        adversarial_limits(),
-    );
+    let result = import_without_panic_with_limits(&source, adversarial_limits());
 
     assert!(
         result.is_err(),
@@ -1046,10 +922,7 @@ fn deeply_nested_control_flow_does_not_panic() {
 fn moderately_nested_control_flow_is_still_bounded() {
     let source = deeply_nested_if(64);
 
-    let result = import_without_panic_with_limits(
-        &source,
-        adversarial_limits(),
-    );
+    let result = import_without_panic_with_limits(&source, adversarial_limits());
 
     /*
      * The test intentionally does not require a particular failure mechanism:
@@ -1076,7 +949,6 @@ fn moderately_nested_control_flow_is_still_bounded() {
     }
 }
 
-
 // =============================================================================
 // Expression-depth attacks
 // =============================================================================
@@ -1086,34 +958,24 @@ fn moderately_nested_control_flow_is_still_bounded() {
 /// This intentionally avoids allocating recursively in Rust; the generated
 /// source is a flat `String`, allowing the parser itself to be the component
 /// under test.
-fn deeply_nested_expression(
-    depth: usize,
-) -> String {
-    let mut source = String::from(
-        "OPENQASM 3.1;\n",
-    );
+fn deeply_nested_expression(depth: usize) -> String {
+    let mut source = String::from("OPENQASM 3.1;\n");
 
-    source.push_str(
-        "qubit[1] q;\n",
-    );
+    source.push_str("qubit[1] q;\n");
 
-    source.push_str(
-        "rx(",
-    );
+    source.push_str("rx(");
 
     for _ in 0..depth {
         source.push('(');
     }
 
-    source.push_str("0");
+    source.push('0');
 
     for _ in 0..depth {
         source.push(')');
     }
 
-    source.push_str(
-        ") q[0];\n",
-    );
+    source.push_str(") q[0];\n");
 
     source
 }
@@ -1122,17 +984,13 @@ fn deeply_nested_expression(
 fn deeply_nested_expression_does_not_panic() {
     let source = deeply_nested_expression(512);
 
-    let result = import_without_panic_with_limits(
-        &source,
-        adversarial_limits(),
-    );
+    let result = import_without_panic_with_limits(&source, adversarial_limits());
 
     assert!(
         result.is_err(),
         "expression nesting beyond the configured depth must not be accepted",
     );
 }
-
 
 // =============================================================================
 // Identifier and literal exhaustion
@@ -1143,21 +1001,12 @@ fn oversized_identifier_is_rejected_before_unbounded_symbol_growth() {
     let limits = adversarial_limits();
 
     let identifier = "q".repeat(
-        usize::try_from(
-            limits.max_identifier_length(),
-        )
-        .expect("test limit must fit usize")
-            + 1,
+        usize::try_from(limits.max_identifier_length()).expect("test limit must fit usize") + 1,
     );
 
-    let source = format!(
-        "OPENQASM 3.1;\nqubit[1] {identifier};\n",
-    );
+    let source = format!("OPENQASM 3.1;\nqubit[1] {identifier};\n");
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
     assert!(
         result.is_err(),
@@ -1170,21 +1019,13 @@ fn oversized_numeric_literal_is_rejected_or_not_accepted() {
     let limits = adversarial_limits();
 
     let digits = "9".repeat(
-        usize::try_from(
-            limits.max_numeric_literal_length(),
-        )
-        .expect("test limit must fit usize")
+        usize::try_from(limits.max_numeric_literal_length()).expect("test limit must fit usize")
             + 1,
     );
 
-    let source = format!(
-        "OPENQASM 3.1;\nconst int x = {digits};\n",
-    );
+    let source = format!("OPENQASM 3.1;\nconst int x = {digits};\n");
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
     assert!(
         result.is_err(),
@@ -1197,21 +1038,12 @@ fn oversized_comment_is_bounded() {
     let limits = adversarial_limits();
 
     let comment = "x".repeat(
-        usize::try_from(
-            limits.max_comment_length(),
-        )
-        .expect("test limit must fit usize")
-            + 1,
+        usize::try_from(limits.max_comment_length()).expect("test limit must fit usize") + 1,
     );
 
-    let source = format!(
-        "OPENQASM 3.1;\n// {comment}\nqubit[1] q;\nx q[0];\n",
-    );
+    let source = format!("OPENQASM 3.1;\n// {comment}\nqubit[1] q;\nx q[0];\n");
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
     /*
      * The comment itself must never force unbounded comment storage. The
@@ -1229,28 +1061,15 @@ fn oversized_string_literal_is_bounded() {
     let limits = adversarial_limits();
 
     let content = "x".repeat(
-        usize::try_from(
-            limits.max_string_length(),
-        )
-        .expect("test limit must fit usize")
-            + 1,
+        usize::try_from(limits.max_string_length()).expect("test limit must fit usize") + 1,
     );
 
-    let source = format!(
-        "OPENQASM 3.1;\ninclude \"{content}\";\n",
-    );
+    let source = format!("OPENQASM 3.1;\ninclude \"{content}\";\n");
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
-    assert!(
-        result.is_err(),
-        "oversized string literal must be bounded",
-    );
+    assert!(result.is_err(), "oversized string literal must be bounded");
 }
-
 
 // =============================================================================
 // Token/AST/statement exhaustion
@@ -1260,9 +1079,7 @@ fn oversized_string_literal_is_bounded() {
 fn excessive_statement_count_is_bounded() {
     let limits = adversarial_limits();
 
-    let mut source = String::from(
-        "OPENQASM 3.1;\nqubit[1] q;\n",
-    );
+    let mut source = String::from("OPENQASM 3.1;\nqubit[1] q;\n");
 
     /*
      * Repeated operations are intentionally syntactically valid so that this
@@ -1270,15 +1087,10 @@ fn excessive_statement_count_is_bounded() {
      * syntax error.
      */
     for _ in 0..512 {
-        source.push_str(
-            "x q[0];\n",
-        );
+        source.push_str("x q[0];\n");
     }
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
     assert!(
         result.is_err(),
@@ -1290,52 +1102,34 @@ fn excessive_statement_count_is_bounded() {
 fn excessive_operation_count_is_bounded() {
     let limits = adversarial_limits();
 
-    let mut source = String::from(
-        "OPENQASM 3.1;\nqubit[1] q;\n",
-    );
+    let mut source = String::from("OPENQASM 3.1;\nqubit[1] q;\n");
 
     for _ in 0..512 {
-        source.push_str(
-            "h q[0];\n",
-        );
+        source.push_str("h q[0];\n");
     }
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
-    assert!(
-        result.is_err(),
-        "operation expansion must remain bounded",
-    );
+    assert!(result.is_err(), "operation expansion must remain bounded");
 }
 
 #[test]
 fn excessive_tokens_are_bounded() {
     let limits = adversarial_limits();
 
-    let mut source = String::from(
-        "OPENQASM 3.1;\nqubit[1] q;\n",
-    );
+    let mut source = String::from("OPENQASM 3.1;\nqubit[1] q;\n");
 
     for _ in 0..512 {
-        source.push_str(
-            "x q[0];\n",
-        );
+        source.push_str("x q[0];\n");
     }
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
     assert!(
         result.is_err(),
         "token exhaustion must become a frontend failure",
     );
 }
-
 
 // =============================================================================
 // Include/import boundary attacks
@@ -1392,12 +1186,8 @@ include "../unterminated;
 "#,
     );
 
-    assert!(
-        result.is_err(),
-        "malformed include must be rejected",
-    );
+    assert!(result.is_err(), "malformed include must be rejected");
 }
-
 
 // =============================================================================
 // Unsupported/execution-sensitive constructs
@@ -1406,9 +1196,9 @@ include "../unterminated;
 #[test]
 fn extern_declaration_never_becomes_execution_permission() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 extern foo(int);
-"#,
+",
     );
 
     /*
@@ -1425,10 +1215,10 @@ extern foo(int);
 #[test]
 fn calibration_constructs_do_not_execute_during_import() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 cal {
 }
-"#,
+",
     );
 
     assert!(
@@ -1440,10 +1230,10 @@ cal {
 #[test]
 fn defcal_constructs_do_not_execute_during_import() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 defcal foo $0 {
 }
-"#,
+",
     );
 
     assert!(
@@ -1455,9 +1245,9 @@ defcal foo $0 {
 #[test]
 fn malformed_pragma_does_not_escape_as_execution() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 #pragma execute arbitrary-command
-"#,
+",
     );
 
     assert!(
@@ -1466,16 +1256,13 @@ fn malformed_pragma_does_not_escape_as_execution() {
     );
 }
 
-
 // =============================================================================
 // Version corruption
 // =============================================================================
 
 #[test]
 fn malformed_version_keyword_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASX 3.1;\n",
-    );
+    let result = import_without_panic("OPENQASX 3.1;\n");
 
     assert!(
         result.is_err(),
@@ -1485,37 +1272,24 @@ fn malformed_version_keyword_is_rejected() {
 
 #[test]
 fn unsupported_major_version_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 999.0;\nqubit[1] q;\n",
-    );
+    let result = import_without_panic("OPENQASM 999.0;\nqubit[1] q;\n");
 
-    let error = result.expect_err(
-        "unsupported OpenQASM major version must be rejected",
-    );
+    let error = result.expect_err("unsupported OpenQASM major version must be rejected");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
 
 #[test]
 fn unsupported_future_minor_version_is_rejected() {
-    let result = import_without_panic(
-        "OPENQASM 3.999;\nqubit[1] q;\n",
-    );
+    let result = import_without_panic("OPENQASM 3.999;\nqubit[1] q;\n");
 
     let error = result.expect_err(
         "unsupported future OpenQASM minor version must not be \
          silently accepted",
     );
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
-
 
 // =============================================================================
 // Invalid UTF-8 / byte-boundary safety
@@ -1538,15 +1312,7 @@ fn malformed_utf8_cannot_cross_the_source_map_boundary() {
      * UTF-8 must be rejected at this boundary rather than represented by a
      * dishonest source file.
      */
-    let malformed_bytes = vec![
-        b'O',
-        b'P',
-        b'E',
-        b'N',
-        0xff,
-        0xfe,
-        b';',
-    ];
+    let malformed_bytes = vec![b'O', b'P', b'E', b'N', 0xff, 0xfe, b';'];
 
     let result = ImportInput::new(
         source_id,
@@ -1568,16 +1334,13 @@ fn source_map_identity_mismatch_is_rejected() {
     let source_id = source_map
         .add(
             Arc::<str>::from("truth.qasm"),
-            Arc::<str>::from(
-                "OPENQASM 3.1;\nqubit[1] q;\n",
-            ),
+            Arc::<str>::from("OPENQASM 3.1;\nqubit[1] q;\n"),
         )
         .expect("source must be valid");
 
     let result = ImportInput::new(
         source_id,
-        b"OPENQASM 3.1;\nqubit[999] attacker_controlled;\n"
-            .to_vec(),
+        b"OPENQASM 3.1;\nqubit[999] attacker_controlled;\n".to_vec(),
         source_map,
         ImportConfig::new(adversarial_limits()),
     );
@@ -1588,20 +1351,15 @@ fn source_map_identity_mismatch_is_rejected() {
     );
 }
 
-
 // =============================================================================
 // Error classification
 // =============================================================================
 
 #[test]
 fn malformed_syntax_is_classified_as_parse_failure() {
-    let result = import_without_panic(
-        "OPENQASM 3.1;\nqubit[1] q\n",
-    );
+    let result = import_without_panic("OPENQASM 3.1;\nqubit[1] q\n");
 
-    let error = result.expect_err(
-        "missing declaration terminator must fail",
-    );
+    let error = result.expect_err("missing declaration terminator must fail");
 
     assert!(
         error.kind().is_parse_failure(),
@@ -1612,19 +1370,16 @@ fn malformed_syntax_is_classified_as_parse_failure() {
 #[test]
 fn malformed_semantics_are_classified_as_semantic_failure_when_reached() {
     let result = import_without_panic(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 x missing[0];
-"#,
+",
     );
 
-    let error = result.expect_err(
-        "unknown identifier must fail",
-    );
+    let error = result.expect_err("unknown identifier must fail");
 
     assert!(
-        error.kind().is_semantic_failure()
-            || error.kind().is_parse_failure(),
+        error.kind().is_semantic_failure() || error.kind().is_parse_failure(),
         "malformed program must never become successful IR",
     );
 }
@@ -1667,19 +1422,11 @@ fn resource_exhaustion_is_classified_as_limit_failure_when_limit_is_reached() {
         .build()
         .expect("limit configuration must be valid");
 
-    let source = format!(
-        "OPENQASM 3.1;\nqubit[1] q;\n{}",
-        "x q[0];\n".repeat(32),
-    );
+    let source = format!("OPENQASM 3.1;\nqubit[1] q;\n{}", "x q[0];\n".repeat(32));
 
-    let result = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let result = import_without_panic_with_limits(&source, limits);
 
-    let error = result.expect_err(
-        "the deliberately tiny frontend budget must be exhausted",
-    );
+    let error = result.expect_err("the deliberately tiny frontend budget must be exhausted");
 
     assert_eq!(
         error.kind(),
@@ -1687,7 +1434,6 @@ fn resource_exhaustion_is_classified_as_limit_failure_when_limit_is_reached() {
         "resource exhaustion must cross the structured limit-error boundary",
     );
 }
-
 
 // =============================================================================
 // Deterministic rejection
@@ -1700,25 +1446,21 @@ fn empty_input_rejection_is_deterministic() {
 
 #[test]
 fn malformed_version_rejection_is_deterministic() {
-    assert_deterministic_failure(
-        "OPENQASM 3.999;\nqubit[1] q;\n",
-    );
+    assert_deterministic_failure("OPENQASM 3.999;\nqubit[1] q;\n");
 }
 
 #[test]
 fn malformed_syntax_rejection_is_deterministic() {
-    assert_deterministic_failure(
-        "OPENQASM 3.1;\nqubit[1] q\n",
-    );
+    assert_deterministic_failure("OPENQASM 3.1;\nqubit[1] q\n");
 }
 
 #[test]
 fn malformed_semantics_rejection_is_deterministic() {
     assert_deterministic_failure(
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 x unknown[0];
-"#,
+",
     );
 }
 
@@ -1727,38 +1469,20 @@ fn oversized_identifier_rejection_is_deterministic() {
     let limits = adversarial_limits();
 
     let identifier = "x".repeat(
-        usize::try_from(
-            limits.max_identifier_length(),
-        )
-        .expect("test limit must fit usize")
-            + 1,
+        usize::try_from(limits.max_identifier_length()).expect("test limit must fit usize") + 1,
     );
 
-    let source = format!(
-        "OPENQASM 3.1;\nqubit[1] {identifier};\n",
-    );
+    let source = format!("OPENQASM 3.1;\nqubit[1] {identifier};\n");
 
-    let first = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let first = import_without_panic_with_limits(&source, limits);
 
-    let second = import_without_panic_with_limits(
-        &source,
-        limits,
-    );
+    let second = import_without_panic_with_limits(&source, limits);
 
     match (first, second) {
         (Err(first), Err(second)) => {
-            assert_eq!(
-                first.kind(),
-                second.kind(),
-            );
+            assert_eq!(first.kind(), second.kind(),);
 
-            assert_eq!(
-                first.code(),
-                second.code(),
-            );
+            assert_eq!(first.code(), second.code(),);
 
             assert!(
                 first.kind().is_limit_failure()
@@ -1769,13 +1493,10 @@ fn oversized_identifier_rejection_is_deterministic() {
         }
 
         _ => {
-            panic!(
-                "oversized identifier must deterministically fail"
-            );
+            panic!("oversized identifier must deterministically fail");
         }
     }
 }
-
 
 // =============================================================================
 // Repeated hostile corpus
@@ -1829,17 +1550,14 @@ fn every_malformed_corpus_entry_is_panic_free() {
 
         assert!(
             result.is_ok(),
-            "malformed corpus entry {index} caused frontend panic: {:?}",
-            source,
+            "malformed corpus entry {index} caused frontend panic: {source:?}",
         );
 
-        let result = result
-            .expect("panic result already asserted to be absent");
+        let result = result.expect("panic result already asserted to be absent");
 
         assert!(
             result.is_err(),
-            "malformed corpus entry {index} was unexpectedly accepted: {:?}",
-            source,
+            "malformed corpus entry {index} was unexpectedly accepted: {source:?}",
         );
     }
 }
@@ -1867,14 +1585,12 @@ fn malformed_corpus_is_deterministic() {
 
             _ => {
                 panic!(
-                    "malformed corpus entry {index} did not deterministically reject: {:?}",
-                    source,
+                    "malformed corpus entry {index} did not deterministically reject: {source:?}",
                 );
             }
         }
     }
 }
-
 
 // =============================================================================
 // Public-boundary safety
@@ -1921,41 +1637,28 @@ fn malformed_input_never_returns_successful_invalid_ir() {
     }
 }
 
-
 // =============================================================================
 // Source-name/path safety
 // =============================================================================
 
 #[test]
 fn hostile_source_name_does_not_change_parser_behavior() {
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 x unknown[0];
-"#;
+";
 
-    let safe = named_input(
-        "program.qasm",
-        source,
-        adversarial_limits(),
-    );
+    let safe = named_input("program.qasm", source, adversarial_limits());
 
-    let hostile = named_input(
-        "../../../../../../etc/passwd",
-        source,
-        adversarial_limits(),
-    );
+    let hostile = named_input("../../../../../../etc/passwd", source, adversarial_limits());
 
     let importer = OpenQasmImporter::production();
 
-    let safe_result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(safe)
-    }))
-    .expect("safe source name must not panic");
+    let safe_result = catch_unwind(AssertUnwindSafe(|| importer.import(safe)))
+        .expect("safe source name must not panic");
 
-    let hostile_result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(hostile)
-    }))
-    .expect("hostile source name must not panic");
+    let hostile_result = catch_unwind(AssertUnwindSafe(|| importer.import(hostile)))
+        .expect("hostile source name must not panic");
 
     assert!(
         safe_result.is_err(),
@@ -1968,16 +1671,13 @@ x unknown[0];
     );
 
     assert_eq!(
-        safe_result
-            .expect_err("safe source should fail")
-            .kind(),
+        safe_result.expect_err("safe source should fail").kind(),
         hostile_result
             .expect_err("hostile source should fail")
             .kind(),
         "source display name must not alter semantic classification",
     );
 }
-
 
 // =============================================================================
 // Final production invariant
@@ -2007,8 +1707,7 @@ fn malformed_input_contract_is_closed() {
 
     for source in malformed {
         let result = catch_unwind(AssertUnwindSafe(|| {
-            OpenQasmImporter::production()
-                .import(input(source))
+            OpenQasmImporter::production().import(input(source))
         }));
 
         assert!(
@@ -2016,8 +1715,7 @@ fn malformed_input_contract_is_closed() {
             "frontend must not panic on malformed input: {source:?}",
         );
 
-        let result = result
-            .expect("panic already ruled out");
+        let result = result.expect("panic already ruled out");
 
         assert!(
             result.is_err(),

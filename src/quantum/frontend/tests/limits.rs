@@ -62,10 +62,7 @@
 //! tests.
 
 use crate::quantum::frontend::core::limits::{
-    FrontendBudget,
-    FrontendLimitConfigError,
-    FrontendLimitKind,
-    FrontendLimitViolation,
+    FrontendBudget, FrontendLimitConfigError, FrontendLimitKind, FrontendLimitViolation,
     FrontendLimits,
 };
 
@@ -143,10 +140,7 @@ fn large_profile_is_valid() {
 
 #[test]
 fn default_profile_is_production_profile() {
-    assert_eq!(
-        FrontendLimits::default(),
-        FrontendLimits::production()
-    );
+    assert_eq!(FrontendLimits::default(), FrontendLimits::production());
 }
 
 #[test]
@@ -245,9 +239,7 @@ fn builder_exposes_every_limit_dimension() {
 
 #[test]
 fn zero_configuration_is_rejected() {
-    let result = FrontendLimits::builder()
-        .max_tokens(0)
-        .build();
+    let result = FrontendLimits::builder().max_tokens(0).build();
 
     assert_eq!(
         result,
@@ -259,17 +251,14 @@ fn zero_configuration_is_rejected() {
 
 #[test]
 fn every_required_zero_limit_is_rejected() {
-    let cases: &[(&str, FrontendLimits)] = &[
-        (
-            "max_source_bytes",
-            FrontendLimits::builder()
-                .max_source_bytes(0)
-                .build()
-                .err()
-                .map(|_| FrontendLimits::production())
-                .unwrap_or_else(FrontendLimits::production),
-        ),
-    ];
+    let cases: &[(&str, FrontendLimits)] = &[(
+        "max_source_bytes",
+        FrontendLimits::builder()
+            .max_source_bytes(0)
+            .build()
+            .err()
+            .map_or_else(FrontendLimits::production, |_| FrontendLimits::production()),
+    )];
 
     // The implementation already exposes one uniform configuration error for
     // zero-valued dimensions. The representative check above establishes the
@@ -278,9 +267,7 @@ fn every_required_zero_limit_is_rejected() {
     assert_eq!(cases.len(), 1);
     assert_eq!(cases[0].0, "max_source_bytes");
 
-    let result = FrontendLimits::builder()
-        .max_source_bytes(0)
-        .build();
+    let result = FrontendLimits::builder().max_source_bytes(0).build();
 
     assert_eq!(
         result,
@@ -292,9 +279,7 @@ fn every_required_zero_limit_is_rejected() {
 
 #[test]
 fn zero_token_limit_is_rejected() {
-    let result = FrontendLimits::builder()
-        .max_tokens(0)
-        .build();
+    let result = FrontendLimits::builder().max_tokens(0).build();
 
     assert_eq!(
         result,
@@ -306,9 +291,7 @@ fn zero_token_limit_is_rejected() {
 
 #[test]
 fn zero_output_limit_is_rejected() {
-    let result = FrontendLimits::builder()
-        .max_output_bytes(0)
-        .build();
+    let result = FrontendLimits::builder().max_output_bytes(0).build();
 
     assert_eq!(
         result,
@@ -320,9 +303,7 @@ fn zero_output_limit_is_rejected() {
 
 #[test]
 fn zero_work_limit_is_rejected() {
-    let result = FrontendLimits::builder()
-        .max_total_work(0)
-        .build();
+    let result = FrontendLimits::builder().max_total_work(0).build();
 
     assert_eq!(
         result,
@@ -595,8 +576,7 @@ fn violation_contains_stable_machine_readable_identity() {
 
 #[test]
 fn violation_display_is_diagnostic_safe_and_deterministic() {
-    let violation =
-        FrontendLimitViolation::new(FrontendLimitKind::Tokens, 4, 3);
+    let violation = FrontendLimitViolation::new(FrontendLimitKind::Tokens, 4, 3);
 
     assert_eq!(
         violation.to_string(),
@@ -618,39 +598,21 @@ fn all_limit_kind_names_are_stable() {
             "numeric-literal-length",
         ),
         (FrontendLimitKind::CommentLength, "comment-length"),
-        (
-            FrontendLimitKind::AnnotationLength,
-            "annotation-length",
-        ),
+        (FrontendLimitKind::AnnotationLength, "annotation-length"),
         (FrontendLimitKind::AstNodes, "ast-nodes"),
         (FrontendLimitKind::NestingDepth, "nesting-depth"),
-        (
-            FrontendLimitKind::ExpressionDepth,
-            "expression-depth",
-        ),
-        (
-            FrontendLimitKind::ExpressionNodes,
-            "expression-nodes",
-        ),
+        (FrontendLimitKind::ExpressionDepth, "expression-depth"),
+        (FrontendLimitKind::ExpressionNodes, "expression-nodes"),
         (FrontendLimitKind::Diagnostics, "diagnostics"),
-        (
-            FrontendLimitKind::DiagnosticChildren,
-            "diagnostic-children",
-        ),
+        (FrontendLimitKind::DiagnosticChildren, "diagnostic-children"),
         (
             FrontendLimitKind::DiagnosticSnippetLength,
             "diagnostic-snippet-length",
         ),
         (FrontendLimitKind::IncludeDepth, "include-depth"),
         (FrontendLimitKind::IncludeEdges, "include-edges"),
-        (
-            FrontendLimitKind::GateDefinitions,
-            "gate-definitions",
-        ),
-        (
-            FrontendLimitKind::GateOperations,
-            "gate-operations",
-        ),
+        (FrontendLimitKind::GateDefinitions, "gate-definitions"),
+        (FrontendLimitKind::GateOperations, "gate-operations"),
         (FrontendLimitKind::RegisterSize, "register-size"),
         (FrontendLimitKind::ArrayElements, "array-elements"),
         (FrontendLimitKind::Symbols, "symbols"),
@@ -675,8 +637,7 @@ fn all_limit_kind_names_are_stable() {
         assert_eq!(
             kind.to_string(),
             expected_name,
-            "stable limit name changed for {:?}",
-            kind
+            "stable limit name changed for {kind:?}"
         );
     }
 }
@@ -721,9 +682,7 @@ fn budget_source_accounting_is_atomic() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_source(10)
-        .expect("first source must fit");
+    budget.try_add_source(10).expect("first source must fit");
 
     assert_eq!(budget.source_bytes(), 10);
     assert_eq!(budget.total_source_bytes(), 10);
@@ -754,13 +713,9 @@ fn budget_source_file_count_is_bounded() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_source(1)
-        .expect("first source must fit");
+    budget.try_add_source(1).expect("first source must fit");
 
-    budget
-        .try_add_source(1)
-        .expect("second source must fit");
+    budget.try_add_source(1).expect("second source must fit");
 
     let error = budget
         .try_add_source(1)
@@ -785,9 +740,7 @@ fn budget_aggregate_source_bytes_are_bounded() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_source(6)
-        .expect("first source must fit");
+    budget.try_add_source(6).expect("first source must fit");
 
     let error = budget
         .try_add_source(5)
@@ -811,9 +764,7 @@ fn budget_token_accounting_is_atomic() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_tokens(2)
-        .expect("two tokens must fit");
+    budget.try_add_tokens(2).expect("two tokens must fit");
 
     let error = budget
         .try_add_tokens(2)
@@ -832,9 +783,7 @@ fn budget_ast_accounting_is_atomic() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_ast_nodes(2)
-        .expect("two AST nodes must fit");
+    budget.try_add_ast_nodes(2).expect("two AST nodes must fit");
 
     let error = budget
         .try_add_ast_nodes(2)
@@ -887,19 +836,13 @@ fn budget_diagnostic_accounting_is_bounded() {
         .try_add_diagnostics(1)
         .expect_err("third diagnostic must exceed the limit");
 
-    assert_eq!(
-        diagnostic_error.kind(),
-        FrontendLimitKind::Diagnostics
-    );
+    assert_eq!(diagnostic_error.kind(), FrontendLimitKind::Diagnostics);
 
     let child_error = budget
         .try_add_diagnostic_children(1)
         .expect_err("fourth child must exceed the limit");
 
-    assert_eq!(
-        child_error.kind(),
-        FrontendLimitKind::DiagnosticChildren
-    );
+    assert_eq!(child_error.kind(), FrontendLimitKind::DiagnosticChildren);
 
     assert_eq!(budget.diagnostics(), 2);
     assert_eq!(budget.diagnostic_children(), 3);
@@ -947,10 +890,7 @@ fn budget_gate_definition_accounting_is_bounded() {
         .try_add_gate_definitions(2)
         .expect_err("four gate definitions must exceed the limit");
 
-    assert_eq!(
-        error.kind(),
-        FrontendLimitKind::GateDefinitions
-    );
+    assert_eq!(error.kind(), FrontendLimitKind::GateDefinitions);
     assert_eq!(budget.gate_definitions(), 2);
 }
 
@@ -971,10 +911,7 @@ fn budget_gate_operation_accounting_is_bounded() {
         .try_add_gate_operations(2)
         .expect_err("four gate operations must exceed the limit");
 
-    assert_eq!(
-        error.kind(),
-        FrontendLimitKind::GateOperations
-    );
+    assert_eq!(error.kind(), FrontendLimitKind::GateOperations);
     assert_eq!(budget.gate_operations(), 2);
 }
 
@@ -987,9 +924,7 @@ fn budget_symbol_accounting_is_bounded() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_symbols(2)
-        .expect("two symbols must fit");
+    budget.try_add_symbols(2).expect("two symbols must fit");
 
     let error = budget
         .try_add_symbols(2)
@@ -1050,9 +985,7 @@ fn budget_total_work_accounting_is_bounded() {
 
     let mut budget = FrontendBudget::new(limits);
 
-    budget
-        .try_add_work(2)
-        .expect("two work units must fit");
+    budget.try_add_work(2).expect("two work units must fit");
 
     let error = budget
         .try_add_work(2)
@@ -1082,15 +1015,11 @@ fn failed_counter_charges_are_atomic() {
     let mut budget = FrontendBudget::new(limits);
 
     budget.try_add_tokens(5).expect("tokens must fit");
-    budget
-        .try_add_ast_nodes(5)
-        .expect("AST nodes must fit");
+    budget.try_add_ast_nodes(5).expect("AST nodes must fit");
     budget
         .try_add_expression_nodes(5)
         .expect("expression nodes must fit");
-    budget
-        .try_add_diagnostics(5)
-        .expect("diagnostics must fit");
+    budget.try_add_diagnostics(5).expect("diagnostics must fit");
     budget
         .try_add_diagnostic_children(5)
         .expect("diagnostic children must fit");
@@ -1101,12 +1030,8 @@ fn failed_counter_charges_are_atomic() {
         .try_add_gate_operations(5)
         .expect("gate operations must fit");
     budget.try_add_symbols(5).expect("symbols must fit");
-    budget
-        .try_add_statements(5)
-        .expect("statements must fit");
-    budget
-        .try_add_operations(5)
-        .expect("operations must fit");
+    budget.try_add_statements(5).expect("statements must fit");
+    budget.try_add_operations(5).expect("operations must fit");
     budget.try_add_work(5).expect("work must fit");
 
     assert!(budget.try_add_tokens(1).is_err());
@@ -1235,9 +1160,7 @@ fn budget_is_copyable_without_shared_mutation() {
 
     let mut first = FrontendBudget::new(limits);
 
-    first
-        .try_add_tokens(4)
-        .expect("four tokens must fit");
+    first.try_add_tokens(4).expect("four tokens must fit");
 
     let mut second = first;
 
@@ -1292,9 +1215,7 @@ fn cloned_budget_is_independent() {
 
     let mut original = FrontendBudget::new(limits);
 
-    original
-        .try_add_tokens(3)
-        .expect("three tokens must fit");
+    original.try_add_tokens(3).expect("three tokens must fit");
 
     let mut clone = original;
 
@@ -1391,9 +1312,7 @@ fn boundary_checks_are_consistent_with_public_getters() {
     );
 
     assert_eq!(
-        limits
-            .check_operations(limits.max_operations())
-            .is_ok(),
+        limits.check_operations(limits.max_operations()).is_ok(),
         limits.allows_operations(limits.max_operations())
     );
 
@@ -1403,14 +1322,16 @@ fn boundary_checks_are_consistent_with_public_getters() {
     );
 
     assert_eq!(
-        limits
-            .check_output_bytes(limits.max_output_bytes())
-            .is_ok(),
+        limits.check_output_bytes(limits.max_output_bytes()).is_ok(),
         limits.allows_output_bytes(limits.max_output_bytes())
     );
 }
 
 #[test]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn limit_kinds_are_orderable_and_hashable() {
     let mut kinds = vec![
         FrontendLimitKind::TotalWork,
@@ -1441,8 +1362,7 @@ fn limit_kinds_are_orderable_and_hashable() {
 
 #[test]
 fn violation_is_copyable_and_equality_stable() {
-    let first =
-        FrontendLimitViolation::new(FrontendLimitKind::Tokens, 4, 3);
+    let first = FrontendLimitViolation::new(FrontendLimitKind::Tokens, 4, 3);
 
     let second = first;
 
@@ -1470,8 +1390,7 @@ fn expression_depth_is_never_greater_than_nesting_depth_in_profiles() {
         FrontendLimits::large(),
     ] {
         assert!(
-            limits.max_expression_depth()
-                <= limits.max_nesting_depth(),
+            limits.max_expression_depth() <= limits.max_nesting_depth(),
             "expression-depth must remain bounded by nesting-depth"
         );
     }

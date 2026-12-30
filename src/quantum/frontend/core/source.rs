@@ -403,7 +403,10 @@ impl SourceSpan {
         reason = "the formula is correct as written"
     )]
     pub const fn overlaps(self, other: Self) -> bool {
-        self.source_id.as_raw() == other.source_id.as_raw()
+        // An empty span covers no bytes, so it overlaps nothing.
+        self.start.as_raw() < self.end.as_raw()
+            && other.start.as_raw() < other.end.as_raw()
+            && self.source_id.as_raw() == other.source_id.as_raw()
             && self.start.as_raw() < other.end.as_raw()
             && other.start.as_raw() < self.end.as_raw()
     }
@@ -551,7 +554,7 @@ impl fmt::Display for SourcePosition {
 /// Source text is stored in `Arc<str>` so diagnostics and AST/provenance
 /// consumers can retain it cheaply without repeatedly copying the complete
 /// source. `SourceFile` performs no I/O.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
     id: SourceId,
     name: Arc<str>,

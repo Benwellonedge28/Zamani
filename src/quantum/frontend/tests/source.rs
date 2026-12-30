@@ -54,18 +54,8 @@
 //! Stable Rust only. No external dependencies.
 
 use crate::quantum::frontend::core::source::{
-    ColumnNumber,
-    LineColumn,
-    LineNumber,
-    SourceFile,
-    SourceFileError,
-    SourceId,
-    SourceLookupError,
-    SourceMap,
-    SourceOffset,
-    SourcePosition,
-    SourceSpan,
-    SourceSpanError,
+    ColumnNumber, LineColumn, LineNumber, SourceFile, SourceFileError, SourceId, SourceLookupError,
+    SourceMap, SourceOffset, SourcePosition, SourceSpan, SourceSpanError,
 };
 
 fn make_source(id: u32, name: &str, text: &str) -> SourceFile {
@@ -74,8 +64,7 @@ fn make_source(id: u32, name: &str, text: &str) -> SourceFile {
 }
 
 fn offset(value: usize) -> SourceOffset {
-    SourceOffset::try_from_usize(value)
-        .expect("test offset must fit the frontend coordinate model")
+    SourceOffset::try_from_usize(value).expect("test offset must fit the frontend coordinate model")
 }
 
 fn span(id: u32, start: usize, end: usize) -> SourceSpan {
@@ -99,14 +88,8 @@ fn source_id_is_losslessly_represented() {
 
 #[test]
 fn source_id_display_is_deterministic() {
-    assert_eq!(
-        SourceId::from_raw(0).to_string(),
-        "source#0"
-    );
-    assert_eq!(
-        SourceId::from_raw(42).to_string(),
-        "source#42"
-    );
+    assert_eq!(SourceId::from_raw(0).to_string(), "source#0");
+    assert_eq!(SourceId::from_raw(42).to_string(), "source#42");
     assert_eq!(
         SourceId::from_raw(u32::MAX).to_string(),
         "source#4294967295"
@@ -156,10 +139,7 @@ fn source_offset_checked_addition_is_non_wrapping() {
         Some(SourceOffset::from_raw(15))
     );
 
-    assert_eq!(
-        SourceOffset::from_raw(u32::MAX).checked_add(1),
-        None
-    );
+    assert_eq!(SourceOffset::from_raw(u32::MAX).checked_add(1), None);
 
     assert_eq!(
         SourceOffset::from_raw(u32::MAX - 1).checked_add(1),
@@ -221,23 +201,14 @@ fn line_and_column_numbers_are_one_based() {
 
 #[test]
 fn line_and_column_checked_increment_does_not_wrap() {
-    assert_eq!(
-        LineNumber::from_raw(u32::MAX).checked_next(),
-        None
-    );
+    assert_eq!(LineNumber::from_raw(u32::MAX).checked_next(), None);
 
-    assert_eq!(
-        ColumnNumber::from_raw(u32::MAX).checked_next(),
-        None
-    );
+    assert_eq!(ColumnNumber::from_raw(u32::MAX).checked_next(), None);
 }
 
 #[test]
 fn line_column_is_deterministic_and_displayable() {
-    let location = LineColumn::new(
-        LineNumber::from_raw(17),
-        ColumnNumber::from_raw(9),
-    );
+    let location = LineColumn::new(LineNumber::from_raw(17), ColumnNumber::from_raw(9));
 
     assert_eq!(location.line().as_raw(), 17);
     assert_eq!(location.column().as_raw(), 9);
@@ -266,10 +237,7 @@ fn source_span_is_half_open() {
 
 #[test]
 fn empty_span_is_valid() {
-    let point = SourceSpan::point(
-        SourceId::from_raw(3),
-        SourceOffset::from_raw(11),
-    );
+    let point = SourceSpan::point(SourceId::from_raw(3), SourceOffset::from_raw(11));
 
     assert!(point.is_empty());
     assert_eq!(point.len_bytes(), 0);
@@ -305,12 +273,7 @@ fn source_span_accepts_equal_start_and_end() {
 
 #[test]
 fn source_span_platform_range_conversion_is_lossless() {
-    let value = SourceSpan::from_usize(
-        SourceId::from_raw(7),
-        12,
-        27,
-    )
-    .expect("valid range");
+    let value = SourceSpan::from_usize(SourceId::from_raw(7), 12, 27).expect("valid range");
 
     assert_eq!(value.as_range_usize(), 12..27);
 }
@@ -358,18 +321,12 @@ fn source_span_overlap_is_symmetric() {
     let first = span(1, 2, 8);
     let second = span(1, 6, 12);
 
-    assert_eq!(
-        first.overlaps(second),
-        second.overlaps(first)
-    );
+    assert_eq!(first.overlaps(second), second.overlaps(first));
 }
 
 #[test]
 fn empty_spans_do_not_report_overlap() {
-    let empty = SourceSpan::point(
-        SourceId::from_raw(1),
-        SourceOffset::from_raw(5),
-    );
+    let empty = SourceSpan::point(SourceId::from_raw(1), SourceOffset::from_raw(5));
     let value = span(1, 2, 8);
 
     assert!(!empty.overlaps(value));
@@ -420,10 +377,7 @@ fn source_span_union_handles_nested_spans() {
 fn source_span_display_is_stable() {
     let value = span(7, 12, 31);
 
-    assert_eq!(
-        value.to_string(),
-        "source#7:12..31"
-    );
+    assert_eq!(value.to_string(), "source#7:12..31");
 }
 
 // ============================================================================
@@ -432,11 +386,7 @@ fn source_span_display_is_stable() {
 
 #[test]
 fn source_file_preserves_identity_name_and_text() {
-    let source = make_source(
-        7,
-        "program.qasm",
-        "OPENQASM 3.1;",
-    );
+    let source = make_source(7, "program.qasm", "OPENQASM 3.1;");
 
     assert_eq!(source.id(), SourceId::from_raw(7));
     assert_eq!(source.name(), "program.qasm");
@@ -466,36 +416,23 @@ fn source_line_count_is_zero_only_for_empty_source() {
 
 #[test]
 fn source_line_starts_are_exposed_in_stable_order() {
-    let source = make_source(
-        0,
-        "test",
-        "one\ntwo\nthree",
-    );
+    let source = make_source(0, "test", "one\ntwo\nthree");
 
-    assert_eq!(
-        source.line_starts(),
-        &[0, 4, 8]
-    );
+    assert_eq!(source.line_starts(), &[0, 4, 8]);
 }
 
 #[test]
 fn source_line_start_rejects_zero_line_number() {
     let source = make_source(0, "test", "one");
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(0)),
-        None
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(0)), None);
 }
 
 #[test]
 fn source_line_start_rejects_line_after_end() {
     let source = make_source(0, "test", "one");
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        None
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), None);
 }
 
 // ============================================================================
@@ -504,147 +441,71 @@ fn source_line_start_rejects_line_after_end() {
 
 #[test]
 fn line_index_handles_lf() {
-    let source = make_source(
-        0,
-        "lf",
-        "one\ntwo\nthree",
-    );
+    let source = make_source(0, "lf", "one\ntwo\nthree");
 
     assert_eq!(source.line_count(), 3);
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(1)),
-        Some(offset(0))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(4))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(3)),
-        Some(offset(8))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(1)), Some(offset(0)));
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(4)));
+    assert_eq!(source.line_start(LineNumber::from_raw(3)), Some(offset(8)));
 }
 
 #[test]
 fn line_index_handles_crlf_as_one_terminator() {
-    let source = make_source(
-        0,
-        "crlf",
-        "one\r\ntwo\r\nthree",
-    );
+    let source = make_source(0, "crlf", "one\r\ntwo\r\nthree");
 
     assert_eq!(source.line_count(), 3);
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(1)),
-        Some(offset(0))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(5))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(3)),
-        Some(offset(10))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(1)), Some(offset(0)));
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(5)));
+    assert_eq!(source.line_start(LineNumber::from_raw(3)), Some(offset(10)));
 }
 
 #[test]
 fn line_index_handles_standalone_cr() {
-    let source = make_source(
-        0,
-        "cr",
-        "one\rtwo\rthree",
-    );
+    let source = make_source(0, "cr", "one\rtwo\rthree");
 
     assert_eq!(source.line_count(), 3);
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(1)),
-        Some(offset(0))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(4))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(3)),
-        Some(offset(8))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(1)), Some(offset(0)));
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(4)));
+    assert_eq!(source.line_start(LineNumber::from_raw(3)), Some(offset(8)));
 }
 
 #[test]
 fn mixed_line_terminators_are_supported() {
-    let source = make_source(
-        0,
-        "mixed",
-        "a\nb\r\nc\rd",
-    );
+    let source = make_source(0, "mixed", "a\nb\r\nc\rd");
 
     assert_eq!(source.line_count(), 4);
 
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(1)),
-        Some(offset(0))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(2))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(3)),
-        Some(offset(5))
-    );
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(4)),
-        Some(offset(7))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(1)), Some(offset(0)));
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(2)));
+    assert_eq!(source.line_start(LineNumber::from_raw(3)), Some(offset(5)));
+    assert_eq!(source.line_start(LineNumber::from_raw(4)), Some(offset(7)));
 }
 
 #[test]
 fn trailing_lf_creates_final_empty_line() {
-    let source = make_source(
-        0,
-        "trailing-lf",
-        "one\n",
-    );
+    let source = make_source(0, "trailing-lf", "one\n");
 
     assert_eq!(source.line_count(), 2);
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(4))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(4)));
 }
 
 #[test]
 fn trailing_crlf_creates_final_empty_line() {
-    let source = make_source(
-        0,
-        "trailing-crlf",
-        "one\r\n",
-    );
+    let source = make_source(0, "trailing-crlf", "one\r\n");
 
     assert_eq!(source.line_count(), 2);
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(5))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(5)));
 }
 
 #[test]
 fn trailing_cr_creates_final_empty_line() {
-    let source = make_source(
-        0,
-        "trailing-cr",
-        "one\r",
-    );
+    let source = make_source(0, "trailing-cr", "one\r");
 
     assert_eq!(source.line_count(), 2);
-    assert_eq!(
-        source.line_start(LineNumber::from_raw(2)),
-        Some(offset(4))
-    );
+    assert_eq!(source.line_start(LineNumber::from_raw(2)), Some(offset(4)));
 }
 
 // ============================================================================
@@ -653,15 +514,9 @@ fn trailing_cr_creates_final_empty_line() {
 
 #[test]
 fn first_position_is_line_one_column_one() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
-    let position = source
-        .position_at(offset(0))
-        .expect("offset zero is valid");
+    let position = source.position_at(offset(0)).expect("offset zero is valid");
 
     assert_eq!(position.source_id(), SourceId::from_raw(0));
     assert_eq!(position.offset(), offset(0));
@@ -671,15 +526,9 @@ fn first_position_is_line_one_column_one() {
 
 #[test]
 fn positions_are_one_based_for_ascii() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
-    let position = source
-        .position_at(offset(2))
-        .unwrap();
+    let position = source.position_at(offset(2)).unwrap();
 
     assert_eq!(position.line().as_raw(), 1);
     assert_eq!(position.column().as_raw(), 3);
@@ -687,15 +536,9 @@ fn positions_are_one_based_for_ascii() {
 
 #[test]
 fn position_after_lf_starts_new_line() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
-    let position = source
-        .position_at(offset(4))
-        .unwrap();
+    let position = source.position_at(offset(4)).unwrap();
 
     assert_eq!(position.line().as_raw(), 2);
     assert_eq!(position.column().as_raw(), 1);
@@ -703,15 +546,9 @@ fn position_after_lf_starts_new_line() {
 
 #[test]
 fn position_after_crlf_starts_new_line() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\r\ndef",
-    );
+    let source = make_source(0, "test", "abc\r\ndef");
 
-    let position = source
-        .position_at(offset(5))
-        .unwrap();
+    let position = source.position_at(offset(5)).unwrap();
 
     assert_eq!(position.line().as_raw(), 2);
     assert_eq!(position.column().as_raw(), 1);
@@ -719,15 +556,9 @@ fn position_after_crlf_starts_new_line() {
 
 #[test]
 fn position_after_standalone_cr_starts_new_line() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\rdef",
-    );
+    let source = make_source(0, "test", "abc\rdef");
 
-    let position = source
-        .position_at(offset(4))
-        .unwrap();
+    let position = source.position_at(offset(4)).unwrap();
 
     assert_eq!(position.line().as_raw(), 2);
     assert_eq!(position.column().as_raw(), 1);
@@ -735,11 +566,7 @@ fn position_after_standalone_cr_starts_new_line() {
 
 #[test]
 fn eof_is_a_valid_position() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
     let eof = offset(source.text().len());
 
@@ -754,17 +581,11 @@ fn eof_is_a_valid_position() {
 
 #[test]
 fn eof_after_trailing_newline_is_final_empty_line() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\n",
-    );
+    let source = make_source(0, "test", "abc\n");
 
     let eof = offset(source.text().len());
 
-    let position = source
-        .position_at(eof)
-        .expect("EOF must be valid");
+    let position = source.position_at(eof).expect("EOF must be valid");
 
     assert_eq!(position.line().as_raw(), 2);
     assert_eq!(position.column().as_raw(), 1);
@@ -772,11 +593,7 @@ fn eof_after_trailing_newline_is_final_empty_line() {
 
 #[test]
 fn empty_source_eof_is_line_one_column_one() {
-    let source = make_source(
-        0,
-        "empty",
-        "",
-    );
+    let source = make_source(0, "empty", "");
 
     let position = source
         .position_at(offset(0))
@@ -789,17 +606,9 @@ fn empty_source_eof_is_line_one_column_one() {
 
 #[test]
 fn out_of_bounds_positions_are_rejected() {
-    let source = make_source(
-        0,
-        "test",
-        "abc",
-    );
+    let source = make_source(0, "test", "abc");
 
-    assert!(
-        source
-            .position_at(offset(4))
-            .is_none()
-    );
+    assert!(source.position_at(offset(4)).is_none());
 }
 
 #[test]
@@ -811,30 +620,18 @@ fn position_display_is_stable() {
         ColumnNumber::from_raw(7),
     );
 
-    assert_eq!(
-        position.to_string(),
-        "source#3:4:7"
-    );
+    assert_eq!(position.to_string(), "source#3:4:7");
 }
 
 #[test]
 fn line_column_is_recoverable_from_position() {
-    let source = make_source(
-        9,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(9, "test", "abc\ndef");
 
-    let position = source
-        .position_at(offset(4))
-        .unwrap();
+    let position = source.position_at(offset(4)).unwrap();
 
     assert_eq!(
         position.line_column(),
-        LineColumn::new(
-            LineNumber::from_raw(2),
-            ColumnNumber::from_raw(1),
-        )
+        LineColumn::new(LineNumber::from_raw(2), ColumnNumber::from_raw(1),)
     );
 }
 
@@ -844,16 +641,10 @@ fn line_column_is_recoverable_from_position() {
 
 #[test]
 fn unicode_columns_count_scalars_not_bytes() {
-    let source = make_source(
-        0,
-        "unicode",
-        "aé中x",
-    );
+    let source = make_source(0, "unicode", "aé中x");
 
     // "aé中" occupies five UTF-8 bytes but three Unicode scalar values.
-    let position = source
-        .position_at(offset("aé中".len()))
-        .unwrap();
+    let position = source.position_at(offset("aé中".len())).unwrap();
 
     assert_eq!(position.line().as_raw(), 1);
     assert_eq!(position.column().as_raw(), 4);
@@ -861,19 +652,9 @@ fn unicode_columns_count_scalars_not_bytes() {
 
 #[test]
 fn unicode_scalar_boundaries_are_valid() {
-    let source = make_source(
-        0,
-        "unicode",
-        "aé中x",
-    );
+    let source = make_source(0, "unicode", "aé中x");
 
-    for value in [
-        0,
-        "a".len(),
-        "aé".len(),
-        "aé中".len(),
-        "aé中x".len(),
-    ] {
+    for value in [0, "a".len(), "aé".len(), "aé中".len(), "aé中x".len()] {
         assert!(
             source.position_at(offset(value)).is_some(),
             "expected UTF-8 boundary at byte offset {value}"
@@ -883,27 +664,15 @@ fn unicode_scalar_boundaries_are_valid() {
 
 #[test]
 fn offsets_inside_multibyte_utf8_scalars_are_rejected() {
-    let source = make_source(
-        0,
-        "unicode",
-        "éx",
-    );
+    let source = make_source(0, "unicode", "éx");
 
     // 'é' occupies bytes [0, 2), so byte 1 is not a character boundary.
-    assert!(
-        source
-            .position_at(offset(1))
-            .is_none()
-    );
+    assert!(source.position_at(offset(1)).is_none());
 }
 
 #[test]
 fn unicode_slices_are_exact() {
-    let source = make_source(
-        0,
-        "unicode",
-        "aé中x",
-    );
+    let source = make_source(0, "unicode", "aé中x");
 
     let start = "a".len();
     let end = "aé中".len();
@@ -917,11 +686,7 @@ fn unicode_slices_are_exact() {
 
 #[test]
 fn spans_with_invalid_utf8_boundaries_are_not_sliced() {
-    let source = make_source(
-        0,
-        "unicode",
-        "éx",
-    );
+    let source = make_source(0, "unicode", "éx");
 
     let invalid = SourceSpan::new(
         SourceId::from_raw(0),
@@ -939,58 +704,34 @@ fn spans_with_invalid_utf8_boundaries_are_not_sliced() {
 
 #[test]
 fn source_slice_returns_exact_text() {
-    let source = make_source(
-        0,
-        "program.qasm",
-        "OPENQASM 3.1;",
-    );
+    let source = make_source(0, "program.qasm", "OPENQASM 3.1;");
 
-    let value = source
-        .slice(span(0, 0, "OPENQASM".len()))
-        .unwrap();
+    let value = source.slice(span(0, 0, "OPENQASM".len())).unwrap();
 
     assert_eq!(value, "OPENQASM");
 }
 
 #[test]
 fn source_slice_accepts_empty_span_at_valid_boundary() {
-    let source = make_source(
-        0,
-        "test",
-        "abc",
-    );
+    let source = make_source(0, "test", "abc");
 
-    let point = SourceSpan::point(
-        SourceId::from_raw(0),
-        offset(1),
-    );
+    let point = SourceSpan::point(SourceId::from_raw(0), offset(1));
 
     assert_eq!(source.slice(point), Some(""));
 }
 
 #[test]
 fn source_slice_accepts_eof_point() {
-    let source = make_source(
-        0,
-        "test",
-        "abc",
-    );
+    let source = make_source(0, "test", "abc");
 
-    let point = SourceSpan::point(
-        SourceId::from_raw(0),
-        offset(3),
-    );
+    let point = SourceSpan::point(SourceId::from_raw(0), offset(3));
 
     assert_eq!(source.slice(point), Some(""));
 }
 
 #[test]
 fn source_slice_rejects_foreign_source_span() {
-    let source = make_source(
-        0,
-        "test",
-        "abc",
-    );
+    let source = make_source(0, "test", "abc");
 
     let foreign = span(1, 0, 1);
 
@@ -999,46 +740,25 @@ fn source_slice_rejects_foreign_source_span() {
 
 #[test]
 fn source_entire_span_covers_complete_text() {
-    let source = make_source(
-        17,
-        "program.qasm",
-        "OPENQASM 3.1;\nqubit[2] q;",
-    );
+    let source = make_source(17, "program.qasm", "OPENQASM 3.1;\nqubit[2] q;");
 
     let entire = SourceSpan::entire(&source);
 
-    assert_eq!(
-        entire.source_id(),
-        SourceId::from_raw(17)
-    );
+    assert_eq!(entire.source_id(), SourceId::from_raw(17));
     assert_eq!(entire.start(), offset(0));
-    assert_eq!(
-        entire.end(),
-        offset(source.text().len())
-    );
-    assert_eq!(
-        source.slice(entire),
-        Some(source.text())
-    );
+    assert_eq!(entire.end(), offset(source.text().len()));
+    assert_eq!(source.slice(entire), Some(source.text()));
 }
 
 #[test]
 fn start_and_end_positions_are_source_scoped() {
-    let source = make_source(
-        4,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(4, "test", "abc\ndef");
 
     let value = span(4, 1, 5);
 
-    let start = source
-        .start_position(value)
-        .unwrap();
+    let start = source.start_position(value).unwrap();
 
-    let end = source
-        .end_position(value)
-        .unwrap();
+    let end = source.end_position(value).unwrap();
 
     assert_eq!(start.offset(), offset(1));
     assert_eq!(start.line().as_raw(), 1);
@@ -1051,11 +771,7 @@ fn start_and_end_positions_are_source_scoped() {
 
 #[test]
 fn foreign_span_positions_are_rejected() {
-    let source = make_source(
-        4,
-        "test",
-        "abc",
-    );
+    let source = make_source(4, "test", "abc");
 
     let foreign = span(9, 0, 2);
 
@@ -1069,87 +785,45 @@ fn foreign_span_positions_are_rejected() {
 
 #[test]
 fn line_span_includes_lf_terminator() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
-    let line = source
-        .line_span_at(offset(1))
-        .unwrap();
+    let line = source.line_span_at(offset(1)).unwrap();
 
-    assert_eq!(
-        source.slice(line),
-        Some("abc\n")
-    );
+    assert_eq!(source.slice(line), Some("abc\n"));
 }
 
 #[test]
 fn line_span_includes_complete_crlf_terminator() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\r\ndef",
-    );
+    let source = make_source(0, "test", "abc\r\ndef");
 
-    let line = source
-        .line_span_at(offset(1))
-        .unwrap();
+    let line = source.line_span_at(offset(1)).unwrap();
 
-    assert_eq!(
-        source.slice(line),
-        Some("abc\r\n")
-    );
+    assert_eq!(source.slice(line), Some("abc\r\n"));
 }
 
 #[test]
 fn line_span_includes_standalone_cr_terminator() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\rdef",
-    );
+    let source = make_source(0, "test", "abc\rdef");
 
-    let line = source
-        .line_span_at(offset(1))
-        .unwrap();
+    let line = source.line_span_at(offset(1)).unwrap();
 
-    assert_eq!(
-        source.slice(line),
-        Some("abc\r")
-    );
+    assert_eq!(source.slice(line), Some("abc\r"));
 }
 
 #[test]
 fn final_line_without_terminator_is_returned_exactly() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\ndef",
-    );
+    let source = make_source(0, "test", "abc\ndef");
 
-    let line = source
-        .line_span_at(offset(5))
-        .unwrap();
+    let line = source.line_span_at(offset(5)).unwrap();
 
-    assert_eq!(
-        source.slice(line),
-        Some("def")
-    );
+    assert_eq!(source.slice(line), Some("def"));
 }
 
 #[test]
 fn trailing_newline_line_span_is_empty() {
-    let source = make_source(
-        0,
-        "test",
-        "abc\n",
-    );
+    let source = make_source(0, "test", "abc\n");
 
-    let line = source
-        .line_span_at(offset(4))
-        .unwrap();
+    let line = source.line_span_at(offset(4)).unwrap();
 
     assert!(line.is_empty());
     assert_eq!(source.slice(line), Some(""));
@@ -1157,11 +831,7 @@ fn trailing_newline_line_span_is_empty() {
 
 #[test]
 fn line_text_matches_line_span() {
-    let source = make_source(
-        0,
-        "test",
-        "first\nsecond\nthird",
-    );
+    let source = make_source(0, "test", "first\nsecond\nthird");
 
     for value in [
         offset(0),
@@ -1173,53 +843,28 @@ fn line_text_matches_line_span() {
         let span = source.line_span_at(value).unwrap();
         let text = source.line_text_at(value).unwrap();
 
-        assert_eq!(
-            text,
-            source.slice(span).unwrap()
-        );
+        assert_eq!(text, source.slice(span).unwrap());
     }
 }
 
 #[test]
 fn line_text_at_eof_returns_final_line() {
-    let source = make_source(
-        0,
-        "test",
-        "first\nsecond",
-    );
+    let source = make_source(0, "test", "first\nsecond");
 
     let eof = offset(source.text().len());
 
-    assert_eq!(
-        source.line_text_at(eof),
-        Some("second")
-    );
+    assert_eq!(source.line_text_at(eof), Some("second"));
 }
 
 #[test]
 fn empty_source_has_empty_line_span() {
-    let source = make_source(
-        0,
-        "empty",
-        "",
-    );
+    let source = make_source(0, "empty", "");
 
-    let line = source
-        .line_span_at(offset(0))
-        .unwrap();
+    let line = source.line_span_at(offset(0)).unwrap();
 
-    assert_eq!(
-        line,
-        SourceSpan::point(
-            SourceId::from_raw(0),
-            offset(0),
-        )
-    );
+    assert_eq!(line, SourceSpan::point(SourceId::from_raw(0), offset(0),));
 
-    assert_eq!(
-        source.line_text_at(offset(0)),
-        Some("")
-    );
+    assert_eq!(source.line_text_at(offset(0)), Some(""));
 }
 
 // ============================================================================
@@ -1232,27 +877,18 @@ fn source_map_starts_empty() {
 
     assert!(map.is_empty());
     assert_eq!(map.len(), 0);
-    assert_eq!(
-        map.iter().count(),
-        0
-    );
+    assert_eq!(map.iter().count(), 0);
 }
 
 #[test]
 fn source_map_assigns_monotonic_ids() {
     let mut map = SourceMap::new();
 
-    let first = map
-        .add("first.qasm", "h q[0];")
-        .unwrap();
+    let first = map.add("first.qasm", "h q[0];").unwrap();
 
-    let second = map
-        .add("second.qasm", "x q[0];")
-        .unwrap();
+    let second = map.add("second.qasm", "x q[0];").unwrap();
 
-    let third = map
-        .add("third.qasm", "z q[0];")
-        .unwrap();
+    let third = map.add("third.qasm", "z q[0];").unwrap();
 
     assert_eq!(first.as_raw(), 0);
     assert_eq!(second.as_raw(), 1);
@@ -1263,13 +899,9 @@ fn source_map_assigns_monotonic_ids() {
 fn source_map_assigns_distinct_ids_to_duplicate_sources() {
     let mut map = SourceMap::new();
 
-    let first = map
-        .add("a.qasm", "h q[0];")
-        .unwrap();
+    let first = map.add("a.qasm", "h q[0];").unwrap();
 
-    let second = map
-        .add("a.qasm", "h q[0];")
-        .unwrap();
+    let second = map.add("a.qasm", "h q[0];").unwrap();
 
     assert_ne!(first, second);
     assert_eq!(map.len(), 2);
@@ -1279,36 +911,22 @@ fn source_map_assigns_distinct_ids_to_duplicate_sources() {
 fn source_map_preserves_insertion_order() {
     let mut map = SourceMap::new();
 
-    let first = map
-        .add("first", "a")
-        .unwrap();
+    let first = map.add("first", "a").unwrap();
 
-    let second = map
-        .add("second", "b")
-        .unwrap();
+    let second = map.add("second", "b").unwrap();
 
-    let ids = map
-        .iter()
-        .map(SourceFile::id)
-        .collect::<Vec<_>>();
+    let ids = map.iter().map(SourceFile::id).collect::<Vec<_>>();
 
-    assert_eq!(
-        ids,
-        vec![first, second]
-    );
+    assert_eq!(ids, vec![first, second]);
 }
 
 #[test]
 fn source_map_get_returns_registered_source() {
     let mut map = SourceMap::new();
 
-    let id = map
-        .add("program.qasm", "OPENQASM 3.1;")
-        .unwrap();
+    let id = map.add("program.qasm", "OPENQASM 3.1;").unwrap();
 
-    let source = map
-        .get(id)
-        .expect("registered source must be retrievable");
+    let source = map.get(id).expect("registered source must be retrievable");
 
     assert_eq!(source.id(), id);
     assert_eq!(source.name(), "program.qasm");
@@ -1319,9 +937,7 @@ fn source_map_get_returns_registered_source() {
 fn source_map_get_rejects_unknown_source() {
     let map = SourceMap::new();
 
-    assert!(
-        map.get(SourceId::from_raw(99)).is_none()
-    );
+    assert!(map.get(SourceId::from_raw(99)).is_none());
 }
 
 #[test]
@@ -1329,107 +945,60 @@ fn source_map_require_returns_structured_unknown_source_error() {
     let map = SourceMap::new();
     let id = SourceId::from_raw(99);
 
-    assert_eq!(
-        map.require(id),
-        Err(SourceLookupError::UnknownSource(id))
-    );
+    assert_eq!(map.require(id), Err(SourceLookupError::UnknownSource(id)));
 }
 
 #[test]
 fn source_lookup_error_display_is_stable() {
-    let error = SourceLookupError::UnknownSource(
-        SourceId::from_raw(99)
-    );
+    let error = SourceLookupError::UnknownSource(SourceId::from_raw(99));
 
-    assert_eq!(
-        error.to_string(),
-        "unknown source: source#99"
-    );
+    assert_eq!(error.to_string(), "unknown source: source#99");
 }
 
 #[test]
 fn source_map_slice_delegates_without_cross_source_access() {
     let mut map = SourceMap::new();
 
-    let first = map
-        .add("first", "abcdef")
-        .unwrap();
+    let first = map.add("first", "abcdef").unwrap();
 
-    let second = map
-        .add("second", "uvwxyz")
-        .unwrap();
+    let second = map.add("second", "uvwxyz").unwrap();
 
-    assert_eq!(
-        map.slice(span(first.as_raw(), 1, 4)),
-        Some("bcd")
-    );
+    assert_eq!(map.slice(span(first.as_raw(), 1, 4)), Some("bcd"));
 
-    assert_eq!(
-        map.slice(span(second.as_raw(), 1, 4)),
-        Some("vwx")
-    );
+    assert_eq!(map.slice(span(second.as_raw(), 1, 4)), Some("vwx"));
 
     // A span labelled with an unregistered source cannot resolve.
-    assert!(
-        map.slice(span(99, 0, 1)).is_none()
-    );
+    assert!(map.slice(span(99, 0, 1)).is_none());
 }
 
 #[test]
 fn source_map_position_lookup_is_source_scoped() {
     let mut map = SourceMap::new();
 
-    let first = map
-        .add("first", "abc\ndef")
-        .unwrap();
+    let first = map.add("first", "abc\ndef").unwrap();
 
-    let second = map
-        .add("second", "xyz\nuvw")
-        .unwrap();
+    let second = map.add("second", "xyz\nuvw").unwrap();
 
-    let first_position = map
-        .position_at(first, offset(4))
-        .unwrap();
+    let first_position = map.position_at(first, offset(4)).unwrap();
 
-    let second_position = map
-        .position_at(second, offset(4))
-        .unwrap();
+    let second_position = map.position_at(second, offset(4)).unwrap();
 
-    assert_eq!(
-        first_position.source_id(),
-        first
-    );
-    assert_eq!(
-        second_position.source_id(),
-        second
-    );
+    assert_eq!(first_position.source_id(), first);
+    assert_eq!(second_position.source_id(), second);
 
-    assert_eq!(
-        first_position.line(),
-        LineNumber::from_raw(2)
-    );
-    assert_eq!(
-        second_position.line(),
-        LineNumber::from_raw(2)
-    );
+    assert_eq!(first_position.line(), LineNumber::from_raw(2));
+    assert_eq!(second_position.line(), LineNumber::from_raw(2));
 }
 
 #[test]
 fn source_map_line_span_lookup_is_source_scoped() {
     let mut map = SourceMap::new();
 
-    let id = map
-        .add("test", "abc\ndef")
-        .unwrap();
+    let id = map.add("test", "abc\ndef").unwrap();
 
-    let line = map
-        .line_span_at(id, offset(4))
-        .unwrap();
+    let line = map.line_span_at(id, offset(4)).unwrap();
 
-    assert_eq!(
-        map.slice(line),
-        Some("def")
-    );
+    assert_eq!(map.slice(line), Some("def"));
 }
 
 #[test]
@@ -1472,6 +1041,10 @@ fn source_span_errors_are_stable_and_implement_error() {
         "source offset exceeds the frontend supported range"
     );
 
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn assert_error<T: std::error::Error>() {}
 
     assert_error::<SourceSpanError>();
@@ -1498,32 +1071,16 @@ fn source_file_errors_have_stable_messages() {
 
 #[test]
 fn identical_source_inputs_produce_identical_locations() {
-    let first = make_source(
-        5,
-        "program.qasm",
-        "OPENQASM 3.1;\nqubit[2] q;\n",
-    );
+    let first = make_source(5, "program.qasm", "OPENQASM 3.1;\nqubit[2] q;\n");
 
-    let second = make_source(
-        5,
-        "program.qasm",
-        "OPENQASM 3.1;\nqubit[2] q;\n",
-    );
+    let second = make_source(5, "program.qasm", "OPENQASM 3.1;\nqubit[2] q;\n");
 
     assert_eq!(first.id(), second.id());
     assert_eq!(first.name(), second.name());
     assert_eq!(first.text(), second.text());
-    assert_eq!(
-        first.line_starts(),
-        second.line_starts()
-    );
+    assert_eq!(first.line_starts(), second.line_starts());
 
-    for value in [
-        0,
-        1,
-        10,
-        first.text().len(),
-    ] {
+    for value in [0, 1, 10, first.text().len()] {
         assert_eq!(
             first.position_at(offset(value)),
             second.position_at(offset(value))
@@ -1578,11 +1135,7 @@ fn source_map_lookup_is_deterministic() {
 
 #[test]
 fn every_ascii_boundary_in_a_source_is_resolvable() {
-    let source = make_source(
-        0,
-        "ascii",
-        "OPENQASM 3;\nqubit q;\n",
-    );
+    let source = make_source(0, "ascii", "OPENQASM 3;\nqubit q;\n");
 
     for value in 0..=source.text().len() {
         assert!(
@@ -1595,11 +1148,7 @@ fn every_ascii_boundary_in_a_source_is_resolvable() {
 #[test]
 fn every_utf8_boundary_in_unicode_source_is_resolvable() {
     let text = "αβγ quantum 中心";
-    let source = make_source(
-        0,
-        "unicode",
-        text,
-    );
+    let source = make_source(0, "unicode", text);
 
     for (index, _) in text.char_indices() {
         assert!(
@@ -1609,22 +1158,16 @@ fn every_utf8_boundary_in_unicode_source_is_resolvable() {
     }
 
     assert!(
-        source
-            .position_at(offset(text.len()))
-            .is_some(),
+        source.position_at(offset(text.len())).is_some(),
         "EOF must resolve"
     );
 }
 
 #[test]
 fn positions_never_move_backward_in_the_source() {
-    let source = make_source(
-        0,
-        "test",
-        "one\né中\ntwo\r\nthree",
-    );
+    let source = make_source(0, "test", "one\né中\ntwo\r\nthree");
 
-    let mut previous = None;
+    let mut previous: Option<SourcePosition> = None;
 
     for value in 0..=source.text().len() {
         let current = source.position_at(offset(value));
@@ -1644,11 +1187,7 @@ fn positions_never_move_backward_in_the_source() {
 
 #[test]
 fn line_numbers_never_decrease_with_increasing_offsets() {
-    let source = make_source(
-        0,
-        "test",
-        "one\né\n中\r\ntwo",
-    );
+    let source = make_source(0, "test", "one\né\n中\r\ntwo");
 
     let mut previous_line = LineNumber::FIRST;
 
@@ -1673,18 +1212,9 @@ fn source_span_is_suitable_as_the_shared_frontend_location_type() {
     // This compile-time-style usage deliberately mirrors what lexer/parser/
     // validator/diagnostic/lowering code will do.
     let source_id = SourceId::from_raw(12);
-    let source = make_source(
-        source_id.as_raw(),
-        "program.qasm",
-        "OPENQASM 3.1;",
-    );
+    let source = make_source(source_id.as_raw(), "program.qasm", "OPENQASM 3.1;");
 
-    let token_span = SourceSpan::new(
-        source_id,
-        offset(0),
-        offset(8),
-    )
-    .unwrap();
+    let token_span = SourceSpan::new(source_id, offset(0), offset(8)).unwrap();
 
     let ast_span = SourceSpan::entire(&source);
 
@@ -1692,30 +1222,16 @@ fn source_span_is_suitable_as_the_shared_frontend_location_type() {
         .union(ast_span)
         .expect("all spans belong to the same source");
 
-    assert_eq!(
-        diagnostic_span.source_id(),
-        source_id
-    );
+    assert_eq!(diagnostic_span.source_id(), source_id);
 
-    assert_eq!(
-        source.slice(token_span),
-        Some("OPENQASM")
-    );
+    assert_eq!(source.slice(token_span), Some("OPENQASM"));
 }
 
 #[test]
 fn source_identity_does_not_depend_on_display_name() {
-    let first = make_source(
-        1,
-        "same-name.qasm",
-        "h q[0];",
-    );
+    let first = make_source(1, "same-name.qasm", "h q[0];");
 
-    let second = make_source(
-        2,
-        "same-name.qasm",
-        "h q[0];",
-    );
+    let second = make_source(2, "same-name.qasm", "h q[0];");
 
     assert_ne!(first.id(), second.id());
     assert_eq!(first.name(), second.name());
@@ -1729,32 +1245,18 @@ fn source_identity_does_not_depend_on_display_name() {
 
 #[test]
 fn source_identity_prevents_cross_file_span_merging() {
-    let first = make_source(
-        1,
-        "a.qasm",
-        "h q[0];",
-    );
+    let first = make_source(1, "a.qasm", "h q[0];");
 
-    let second = make_source(
-        2,
-        "b.qasm",
-        "x q[0];",
-    );
+    let second = make_source(2, "b.qasm", "x q[0];");
 
-    assert!(
-        SourceSpan::entire(&first)
-            .union(SourceSpan::entire(&second))
-            .is_none()
-    );
+    assert!(SourceSpan::entire(&first)
+        .union(SourceSpan::entire(&second))
+        .is_none());
 }
 
 #[test]
 fn source_location_model_is_panic_free_for_normal_invalid_queries() {
-    let source = make_source(
-        0,
-        "test",
-        "abcé\nxyz",
-    );
+    let source = make_source(0, "test", "abcé\nxyz");
 
     let invalid_offsets = [
         offset(source.text().len() + 1),
@@ -1767,10 +1269,7 @@ fn source_location_model_is_panic_free_for_normal_invalid_queries() {
         assert!(source.line_text_at(value).is_none());
     }
 
-    let foreign = SourceSpan::point(
-        SourceId::from_raw(99),
-        offset(0),
-    );
+    let foreign = SourceSpan::point(SourceId::from_raw(99), offset(0));
 
     assert!(source.slice(foreign).is_none());
     assert!(source.start_position(foreign).is_none());
@@ -1779,28 +1278,16 @@ fn source_location_model_is_panic_free_for_normal_invalid_queries() {
 
 #[test]
 fn source_file_is_clone_stable() {
-    let original = make_source(
-        8,
-        "program.qasm",
-        "OPENQASM 3.1;\nqubit[2] q;",
-    );
+    let original = make_source(8, "program.qasm", "OPENQASM 3.1;\nqubit[2] q;");
 
     let clone = original.clone();
 
     assert_eq!(original.id(), clone.id());
     assert_eq!(original.name(), clone.name());
     assert_eq!(original.text(), clone.text());
-    assert_eq!(
-        original.line_starts(),
-        clone.line_starts()
-    );
+    assert_eq!(original.line_starts(), clone.line_starts());
 
-    for value in [
-        0,
-        1,
-        5,
-        original.text().len(),
-    ] {
+    for value in [0, 1, 5, original.text().len()] {
         assert_eq!(
             original.position_at(offset(value)),
             clone.position_at(offset(value))

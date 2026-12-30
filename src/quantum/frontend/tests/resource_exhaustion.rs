@@ -184,16 +184,10 @@ use std::sync::Arc;
 
 use crate::quantum::frontend::core::errors::FrontendErrorKind;
 use crate::quantum::frontend::core::limits::{
-    FrontendLimitKind,
-    FrontendLimitViolation,
-    FrontendLimits,
+    FrontendLimitKind, FrontendLimitViolation, FrontendLimits,
 };
 use crate::quantum::frontend::core::source::SourceMap;
-use crate::quantum::frontend::importer::{
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-};
+use crate::quantum::frontend::importer::{FormatImporter, ImportConfig, ImportInput};
 use crate::quantum::frontend::OpenQasmImporter;
 
 // =============================================================================
@@ -243,7 +237,7 @@ fn adversarial_limits() -> FrontendLimits {
         .expect("adversarial frontend limits must be internally valid")
 }
 
-/// Builds a valid minimal OpenQASM prefix.
+/// Builds a valid minimal `OpenQASM` prefix.
 ///
 /// Individual tests extend this prefix only as much as required to trigger a
 /// particular limit.
@@ -256,7 +250,7 @@ fn qasm_prefix() -> &'static str {
 fn make_input(
     source: &str,
     limits: FrontendLimits,
-) -> ImportInput {
+) -> Result<ImportInput, crate::quantum::frontend::core::errors::FrontendError> {
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
@@ -272,10 +266,9 @@ fn make_input(
         source_map,
         ImportConfig::new(limits),
     )
-    .expect("test input must satisfy ImportInput invariants")
 }
 
-/// Runs OpenQASM import and converts an unexpected panic into a test failure.
+/// Runs `OpenQASM` import and converts an unexpected panic into a test failure.
 ///
 /// The frontend production contract requires hostile input to become a
 /// structured result rather than unwinding.
@@ -287,7 +280,10 @@ fn import_without_panic(
     crate::quantum::frontend::core::errors::FrontendError,
 > {
     let importer = OpenQasmImporter::production();
-    let input = make_input(source, limits);
+
+    // An oversized source is refused when the input is built, before any
+    // importer runs; that refusal is the bounded failure under test.
+    let input = make_input(source, limits)?;
 
     let result = catch_unwind(AssertUnwindSafe(|| importer.import(input)));
 
@@ -297,7 +293,7 @@ fn import_without_panic(
             panic!(
                 "frontend panicked during resource-exhaustion test; \
                  panic payload type: {}",
-                panic_payload_type(&payload),
+                panic_payload_type(&*payload),
             );
         }
     }
@@ -305,9 +301,7 @@ fn import_without_panic(
 
 /// Returns the panic payload type without printing potentially unbounded or
 /// sensitive payload contents.
-fn panic_payload_type(
-    payload: &(dyn std::any::Any + Send),
-) -> &'static str {
+fn panic_payload_type(payload: &(dyn std::any::Any + Send)) -> &'static str {
     if payload.is::<&'static str>() {
         "&'static str"
     } else if payload.is::<String>() {
@@ -324,9 +318,8 @@ fn assert_limit_failure(
         crate::quantum::frontend::core::errors::FrontendError,
     >,
 ) {
-    let error = result.expect_err(
-        "resource exhaustion must never be accepted as successful import",
-    );
+    let error =
+        result.expect_err("resource exhaustion must never be accepted as successful import");
 
     assert_eq!(
         error.kind(),
@@ -344,29 +337,16 @@ fn assert_limit_failure(
 /// Executes the same attack twice and verifies stable classification.
 ///
 /// The test intentionally does not compare human-readable error strings.
-fn assert_deterministic_limit_failure(
-    source: &str,
-    limits: FrontendLimits,
-) {
+fn assert_deterministic_limit_failure(source: &str, limits: FrontendLimits) {
     let first = import_without_panic(source, limits);
     let second = import_without_panic(source, limits);
 
-    let first_error = first.expect_err(
-        "first resource-exhaustion run must fail",
-    );
-    let second_error = second.expect_err(
-        "second resource-exhaustion run must fail",
-    );
+    let first_error = first.expect_err("first resource-exhaustion run must fail");
+    let second_error = second.expect_err("second resource-exhaustion run must fail");
 
-    assert_eq!(
-        first_error.kind(),
-        FrontendErrorKind::LimitExceeded,
-    );
+    assert_eq!(first_error.kind(), FrontendErrorKind::LimitExceeded,);
 
-    assert_eq!(
-        second_error.kind(),
-        FrontendErrorKind::LimitExceeded,
-    );
+    assert_eq!(second_error.kind(), FrontendErrorKind::LimitExceeded,);
 
     assert_eq!(
         first_error.code(),
@@ -422,21 +402,15 @@ fn adversarial_limits_are_valid() {
 // =============================================================================
 
 /// Verifies the generic "exactly at limit succeeds / one above fails" contract.
-fn assert_boundary(
-    check: impl Fn(u64) -> Result<(), FrontendLimitViolation>,
-    maximum: u64,
-) {
+fn assert_boundary(check: impl Fn(u64) -> Result<(), FrontendLimitViolation>, maximum: u64) {
     assert!(
         check(maximum).is_ok(),
         "value exactly at the configured maximum must be accepted",
     );
 
-    let above = maximum
-        .checked_add(1)
-        .expect("test maximum must permit +1");
+    let above = maximum.checked_add(1).expect("test maximum must permit +1");
 
-    let violation = check(above)
-        .expect_err("value one above the maximum must be rejected");
+    let violation = check(above).expect_err("value one above the maximum must be rejected");
 
     assert_eq!(
         violation.actual(),
@@ -493,10 +467,7 @@ fn source_file_count_boundary_is_enforced() {
 fn token_count_boundary_is_enforced() {
     let limits = adversarial_limits();
 
-    assert_boundary(
-        |value| limits.check_tokens(value),
-        limits.max_tokens(),
-    );
+    assert_boundary(|value| limits.check_tokens(value), limits.max_tokens());
 }
 
 #[test]
@@ -699,10 +670,7 @@ fn array_element_boundary_is_enforced() {
 fn symbol_boundary_is_enforced() {
     let limits = adversarial_limits();
 
-    assert_boundary(
-        |value| limits.check_symbols(value),
-        limits.max_symbols(),
-    );
+    assert_boundary(|value| limits.check_symbols(value), limits.max_symbols());
 }
 
 #[test]
@@ -719,10 +687,7 @@ fn parameter_boundary_is_enforced() {
 fn operand_boundary_is_enforced() {
     let limits = adversarial_limits();
 
-    assert_boundary(
-        |value| limits.check_operands(value),
-        limits.max_operands(),
-    );
+    assert_boundary(|value| limits.check_operands(value), limits.max_operands());
 }
 
 #[test]
@@ -804,6 +769,10 @@ fn total_work_boundary_is_enforced() {
 // =============================================================================
 
 #[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn every_resource_violation_preserves_limit_identity() {
     let cases = [
         (
@@ -832,8 +801,7 @@ fn every_resource_violation_preserves_limit_identity() {
         ),
         (
             FrontendLimitKind::NumericLiteralLength,
-            FrontendLimits::production()
-                .max_numeric_literal_length(),
+            FrontendLimits::production().max_numeric_literal_length(),
         ),
         (
             FrontendLimitKind::CommentLength,
@@ -865,13 +833,11 @@ fn every_resource_violation_preserves_limit_identity() {
         ),
         (
             FrontendLimitKind::DiagnosticChildren,
-            FrontendLimits::production()
-                .max_diagnostic_children(),
+            FrontendLimits::production().max_diagnostic_children(),
         ),
         (
             FrontendLimitKind::DiagnosticSnippetLength,
-            FrontendLimits::production()
-                .max_diagnostic_snippet_length(),
+            FrontendLimits::production().max_diagnostic_snippet_length(),
         ),
         (
             FrontendLimitKind::IncludeDepth,
@@ -911,8 +877,7 @@ fn every_resource_violation_preserves_limit_identity() {
         ),
         (
             FrontendLimitKind::StatementsPerBlock,
-            FrontendLimits::production()
-                .max_statements_per_block(),
+            FrontendLimits::production().max_statements_per_block(),
         ),
         (
             FrontendLimitKind::Statements,
@@ -920,8 +885,7 @@ fn every_resource_violation_preserves_limit_identity() {
         ),
         (
             FrontendLimitKind::AnnotationsPerItem,
-            FrontendLimits::production()
-                .max_annotations_per_item(),
+            FrontendLimits::production().max_annotations_per_item(),
         ),
         (
             FrontendLimitKind::Operations,
@@ -949,100 +913,40 @@ fn every_resource_violation_preserves_limit_identity() {
             .expect("production maximum must permit +1");
 
         let violation = match kind {
-            FrontendLimitKind::SourceBytes => {
-                limits.check_source_bytes(value)
-            }
-            FrontendLimitKind::TotalSourceBytes => {
-                limits.check_total_source_bytes(value)
-            }
-            FrontendLimitKind::SourceFiles => {
-                limits.check_source_files(value)
-            }
+            FrontendLimitKind::SourceBytes => limits.check_source_bytes(value),
+            FrontendLimitKind::TotalSourceBytes => limits.check_total_source_bytes(value),
+            FrontendLimitKind::SourceFiles => limits.check_source_files(value),
             FrontendLimitKind::Tokens => limits.check_tokens(value),
-            FrontendLimitKind::IdentifierLength => {
-                limits.check_identifier_length(value)
-            }
-            FrontendLimitKind::StringLength => {
-                limits.check_string_length(value)
-            }
-            FrontendLimitKind::NumericLiteralLength => {
-                limits.check_numeric_literal_length(value)
-            }
-            FrontendLimitKind::CommentLength => {
-                limits.check_comment_length(value)
-            }
-            FrontendLimitKind::AnnotationLength => {
-                limits.check_annotation_length(value)
-            }
-            FrontendLimitKind::AstNodes => {
-                limits.check_ast_nodes(value)
-            }
-            FrontendLimitKind::NestingDepth => {
-                limits.check_nesting_depth(value)
-            }
-            FrontendLimitKind::ExpressionDepth => {
-                limits.check_expression_depth(value)
-            }
-            FrontendLimitKind::ExpressionNodes => {
-                limits.check_expression_nodes(value)
-            }
-            FrontendLimitKind::Diagnostics => {
-                limits.check_diagnostics(value)
-            }
-            FrontendLimitKind::DiagnosticChildren => {
-                limits.check_diagnostic_children(value)
-            }
+            FrontendLimitKind::IdentifierLength => limits.check_identifier_length(value),
+            FrontendLimitKind::StringLength => limits.check_string_length(value),
+            FrontendLimitKind::NumericLiteralLength => limits.check_numeric_literal_length(value),
+            FrontendLimitKind::CommentLength => limits.check_comment_length(value),
+            FrontendLimitKind::AnnotationLength => limits.check_annotation_length(value),
+            FrontendLimitKind::AstNodes => limits.check_ast_nodes(value),
+            FrontendLimitKind::NestingDepth => limits.check_nesting_depth(value),
+            FrontendLimitKind::ExpressionDepth => limits.check_expression_depth(value),
+            FrontendLimitKind::ExpressionNodes => limits.check_expression_nodes(value),
+            FrontendLimitKind::Diagnostics => limits.check_diagnostics(value),
+            FrontendLimitKind::DiagnosticChildren => limits.check_diagnostic_children(value),
             FrontendLimitKind::DiagnosticSnippetLength => {
                 limits.check_diagnostic_snippet_length(value)
             }
-            FrontendLimitKind::IncludeDepth => {
-                limits.check_include_depth(value)
-            }
-            FrontendLimitKind::IncludeEdges => {
-                limits.check_include_edges(value)
-            }
-            FrontendLimitKind::GateDefinitions => {
-                limits.check_gate_definitions(value)
-            }
-            FrontendLimitKind::GateOperations => {
-                limits.check_gate_operations(value)
-            }
-            FrontendLimitKind::RegisterSize => {
-                limits.check_register_size(value)
-            }
-            FrontendLimitKind::ArrayElements => {
-                limits.check_array_elements(value)
-            }
-            FrontendLimitKind::Symbols => {
-                limits.check_symbols(value)
-            }
-            FrontendLimitKind::Parameters => {
-                limits.check_parameters(value)
-            }
-            FrontendLimitKind::Operands => {
-                limits.check_operands(value)
-            }
-            FrontendLimitKind::StatementsPerBlock => {
-                limits.check_statements_per_block(value)
-            }
-            FrontendLimitKind::Statements => {
-                limits.check_statements(value)
-            }
-            FrontendLimitKind::AnnotationsPerItem => {
-                limits.check_annotations_per_item(value)
-            }
-            FrontendLimitKind::Operations => {
-                limits.check_operations(value)
-            }
-            FrontendLimitKind::RecursionDepth => {
-                limits.check_recursion_depth(value)
-            }
-            FrontendLimitKind::OutputBytes => {
-                limits.check_output_bytes(value)
-            }
-            FrontendLimitKind::TotalWork => {
-                limits.check_total_work(value)
-            }
+            FrontendLimitKind::IncludeDepth => limits.check_include_depth(value),
+            FrontendLimitKind::IncludeEdges => limits.check_include_edges(value),
+            FrontendLimitKind::GateDefinitions => limits.check_gate_definitions(value),
+            FrontendLimitKind::GateOperations => limits.check_gate_operations(value),
+            FrontendLimitKind::RegisterSize => limits.check_register_size(value),
+            FrontendLimitKind::ArrayElements => limits.check_array_elements(value),
+            FrontendLimitKind::Symbols => limits.check_symbols(value),
+            FrontendLimitKind::Parameters => limits.check_parameters(value),
+            FrontendLimitKind::Operands => limits.check_operands(value),
+            FrontendLimitKind::StatementsPerBlock => limits.check_statements_per_block(value),
+            FrontendLimitKind::Statements => limits.check_statements(value),
+            FrontendLimitKind::AnnotationsPerItem => limits.check_annotations_per_item(value),
+            FrontendLimitKind::Operations => limits.check_operations(value),
+            FrontendLimitKind::RecursionDepth => limits.check_recursion_depth(value),
+            FrontendLimitKind::OutputBytes => limits.check_output_bytes(value),
+            FrontendLimitKind::TotalWork => limits.check_total_work(value),
         }
         .expect_err("one above every limit must produce a violation");
 
@@ -1140,16 +1044,9 @@ fn oversized_source_is_rejected_before_normal_import() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "x".repeat(64),
-    );
+    let source = format!("{}{}", qasm_prefix(), "x".repeat(64));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1163,15 +1060,9 @@ fn excessive_identifier_length_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}qubit[1] verylongidentifier;\n",
-        qasm_prefix(),
-    );
+    let source = format!("{}qubit[1] verylongidentifier;\n", qasm_prefix());
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1185,15 +1076,9 @@ fn excessive_numeric_literal_length_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}const float x = 123456789;\n",
-        qasm_prefix(),
-    );
+    let source = format!("{}const float x = 123456789;\n", qasm_prefix());
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1207,16 +1092,9 @@ fn excessive_comment_length_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}//{}\n",
-        qasm_prefix(),
-        "x".repeat(64),
-    );
+    let source = format!("{}//{}\n", qasm_prefix(), "x".repeat(64));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1230,16 +1108,9 @@ fn excessive_token_count_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "qubit[1] q;\n".repeat(8),
-    );
+    let source = format!("{}{}", qasm_prefix(), "qubit[1] q;\n".repeat(8));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1253,15 +1124,9 @@ fn excessive_register_size_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}qubit[3] q;\n",
-        qasm_prefix(),
-    );
+    let source = format!("{}qubit[3] q;\n", qasm_prefix());
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1275,16 +1140,9 @@ fn excessive_statement_count_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "barrier;\n".repeat(8),
-    );
+    let source = format!("{}{}", qasm_prefix(), "barrier;\n".repeat(8));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1298,16 +1156,9 @@ fn excessive_operation_count_is_rejected() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}qubit[1] q;\n{}",
-        qasm_prefix(),
-        "x q[0];\n".repeat(8),
-    );
+    let source = format!("{}qubit[1] q;\n{}", qasm_prefix(), "x q[0];\n".repeat(8));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1339,10 +1190,7 @@ fn excessive_nesting_depth_is_rejected() {
         source.push_str("}\n");
     }
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     /*
      * A particular implementation may classify the construct as syntax rather
@@ -1350,9 +1198,7 @@ fn excessive_nesting_depth_is_rejected() {
      * first. Therefore this assertion permits only a structured frontend
      * failure and explicitly forbids successful acceptance.
      */
-    let error = result.expect_err(
-        "deeply nested hostile input must not be accepted",
-    );
+    let error = result.expect_err("deeply nested hostile input must not be accepted");
 
     assert!(
         matches!(
@@ -1377,16 +1223,9 @@ fn oversized_source_failure_is_deterministic() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "x".repeat(128),
-    );
+    let source = format!("{}{}", qasm_prefix(), "x".repeat(128));
 
-    assert_deterministic_limit_failure(
-        &source,
-        limits,
-    );
+    assert_deterministic_limit_failure(&source, limits);
 }
 
 #[test]
@@ -1398,16 +1237,9 @@ fn token_exhaustion_failure_is_deterministic() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "x q[0];\n".repeat(32),
-    );
+    let source = format!("{}{}", qasm_prefix(), "x q[0];\n".repeat(32));
 
-    assert_deterministic_limit_failure(
-        &source,
-        limits,
-    );
+    assert_deterministic_limit_failure(&source, limits);
 }
 
 #[test]
@@ -1419,16 +1251,9 @@ fn operation_exhaustion_failure_is_deterministic() {
         .build()
         .expect("test limits must be valid");
 
-    let source = format!(
-        "{}qubit[1] q;\n{}",
-        qasm_prefix(),
-        "x q[0];\n".repeat(16),
-    );
+    let source = format!("{}qubit[1] q;\n{}", qasm_prefix(), "x q[0];\n".repeat(16));
 
-    assert_deterministic_limit_failure(
-        &source,
-        limits,
-    );
+    assert_deterministic_limit_failure(&source, limits);
 }
 
 // =============================================================================
@@ -1444,11 +1269,7 @@ fn resource_exhaustion_never_returns_successful_import() {
                 .max_total_source_bytes(32)
                 .build()
                 .expect("valid limits"),
-            format!(
-                "{}{}",
-                qasm_prefix(),
-                "x".repeat(128),
-            ),
+            format!("{}{}", qasm_prefix(), "x".repeat(128)),
         ),
         (
             FrontendLimits::builder()
@@ -1457,11 +1278,7 @@ fn resource_exhaustion_never_returns_successful_import() {
                 .max_tokens(4)
                 .build()
                 .expect("valid limits"),
-            format!(
-                "{}{}",
-                qasm_prefix(),
-                "barrier;\n".repeat(32),
-            ),
+            format!("{}{}", qasm_prefix(), "barrier;\n".repeat(32)),
         ),
         (
             FrontendLimits::builder()
@@ -1470,18 +1287,12 @@ fn resource_exhaustion_never_returns_successful_import() {
                 .max_register_size(1)
                 .build()
                 .expect("valid limits"),
-            format!(
-                "{}qubit[64] q;\n",
-                qasm_prefix(),
-            ),
+            format!("{}qubit[64] q;\n", qasm_prefix()),
         ),
     ];
 
     for (limits, source) in attacks {
-        let result = import_without_panic(
-            &source,
-            limits,
-        );
+        let result = import_without_panic(&source, limits);
 
         assert_limit_failure(result);
     }
@@ -1497,30 +1308,17 @@ fn cloning_limits_preserves_exact_policy() {
     let clone = original;
 
     assert_eq!(
-        original,
-        clone,
+        original, clone,
         "FrontendLimits must have deterministic value semantics",
     );
 
-    assert_eq!(
-        original.max_source_bytes(),
-        clone.max_source_bytes(),
-    );
+    assert_eq!(original.max_source_bytes(), clone.max_source_bytes(),);
 
-    assert_eq!(
-        original.max_tokens(),
-        clone.max_tokens(),
-    );
+    assert_eq!(original.max_tokens(), clone.max_tokens(),);
 
-    assert_eq!(
-        original.max_operations(),
-        clone.max_operations(),
-    );
+    assert_eq!(original.max_operations(), clone.max_operations(),);
 
-    assert_eq!(
-        original.max_total_work(),
-        clone.max_total_work(),
-    );
+    assert_eq!(original.max_total_work(), clone.max_total_work(),);
 }
 
 // =============================================================================
@@ -1529,18 +1327,13 @@ fn cloning_limits_preserves_exact_policy() {
 
 #[test]
 fn limit_violation_display_is_deterministic() {
-    let violation = FrontendLimitViolation::new(
-        FrontendLimitKind::Tokens,
-        17,
-        16,
-    );
+    let violation = FrontendLimitViolation::new(FrontendLimitKind::Tokens, 17, 16);
 
     let first = violation.to_string();
     let second = violation.to_string();
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "resource-limit formatting must be deterministic",
     );
 
@@ -1562,30 +1355,15 @@ fn limit_violation_display_is_deterministic() {
 
 #[test]
 fn limit_kind_names_are_machine_stable() {
-    assert_eq!(
-        FrontendLimitKind::SourceBytes.to_string(),
-        "source-bytes",
-    );
+    assert_eq!(FrontendLimitKind::SourceBytes.to_string(), "source-bytes",);
 
-    assert_eq!(
-        FrontendLimitKind::Tokens.to_string(),
-        "tokens",
-    );
+    assert_eq!(FrontendLimitKind::Tokens.to_string(), "tokens",);
 
-    assert_eq!(
-        FrontendLimitKind::AstNodes.to_string(),
-        "ast-nodes",
-    );
+    assert_eq!(FrontendLimitKind::AstNodes.to_string(), "ast-nodes",);
 
-    assert_eq!(
-        FrontendLimitKind::Operations.to_string(),
-        "operations",
-    );
+    assert_eq!(FrontendLimitKind::Operations.to_string(), "operations",);
 
-    assert_eq!(
-        FrontendLimitKind::TotalWork.to_string(),
-        "total-work",
-    );
+    assert_eq!(FrontendLimitKind::TotalWork.to_string(), "total-work",);
 }
 
 // =============================================================================
@@ -1594,9 +1372,7 @@ fn limit_kind_names_are_machine_stable() {
 
 #[test]
 fn zero_limit_configuration_is_rejected() {
-    let result = FrontendLimits::builder()
-        .max_source_bytes(0)
-        .build();
+    let result = FrontendLimits::builder().max_source_bytes(0).build();
 
     assert!(
         result.is_err(),
@@ -1649,16 +1425,9 @@ fn malformed_resource_attack_does_not_require_external_io() {
         .build()
         .expect("valid limits");
 
-    let source = format!(
-        "{}{}",
-        qasm_prefix(),
-        "x".repeat(128),
-    );
+    let source = format!("{}{}", qasm_prefix(), "x".repeat(128));
 
-    let result = import_without_panic(
-        &source,
-        limits,
-    );
+    let result = import_without_panic(&source, limits);
 
     assert_limit_failure(result);
 }
@@ -1685,10 +1454,7 @@ fn resource_attack_cannot_become_execution_permission() {
         "include \"this-string-is-deliberately-too-long\";\n",
     );
 
-    let result = import_without_panic(
-        source,
-        limits,
-    );
+    let result = import_without_panic(source, limits);
 
     assert!(
         result.is_err(),
@@ -1740,10 +1506,7 @@ fn production_profile_has_finite_limits_for_every_dimension() {
     ];
 
     for value in values {
-        assert!(
-            value > 0,
-            "production frontend limits must never be zero",
-        );
+        assert!(value > 0, "production frontend limits must never be zero");
     }
 }
 
@@ -1751,14 +1514,14 @@ fn production_profile_has_finite_limits_for_every_dimension() {
 // Regression guard: all resource checks reject u64::MAX
 // =============================================================================
 
+/// One `FrontendLimits` check method.
+type LimitCheck = fn(&FrontendLimits, u64) -> Result<(), FrontendLimitViolation>;
+
 #[test]
 fn every_production_resource_check_rejects_u64_max() {
     let limits = FrontendLimits::production();
 
-    let checks: &[fn(
-        &FrontendLimits,
-        u64,
-    ) -> Result<(), FrontendLimitViolation>] = &[
+    let checks: &[LimitCheck] = &[
         FrontendLimits::check_source_bytes,
         FrontendLimits::check_total_source_bytes,
         FrontendLimits::check_source_files,

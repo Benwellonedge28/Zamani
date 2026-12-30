@@ -1,6 +1,6 @@
-//! Zamani Quantum Frontend — OpenQASM parser.
+//! Zamani Quantum Frontend — `OpenQASM` parser.
 //!
-//! Production syntax parser for OpenQASM 3.x.
+//! Production syntax parser for `OpenQASM` 3.x.
 //!
 //! Architectural boundary:
 //!
@@ -58,13 +58,13 @@
 //! - stable Rust only
 //! - no new dependencies
 //!
-//! OpenQASM authority:
+//! `OpenQASM` authority:
 //!
-//! https://openqasm.com/versions/3.1/grammar/index.html
+//! <https://openqasm.com/versions/3.1/grammar/index.html>
 //!
 //! Important:
 //!
-//! Syntactic acceptance is NOT semantic acceptance. The official OpenQASM
+//! Syntactic acceptance is NOT semantic acceptance. The official `OpenQASM`
 //! grammar explicitly leaves semantic analysis to compiler implementations.
 //! Therefore this parser must preserve syntactically valid constructs for
 //! `validation.rs` rather than rejecting them merely because they cannot yet
@@ -72,23 +72,24 @@
 
 use std::fmt;
 
-use crate::quantum::frontend::core::source::{SourceId, SourceSpan};
+use crate::quantum::frontend::core::source::{SourceId, SourceOffset, SourceSpan};
 
 use super::ast::{
-    AnnotatedStatement, Annotation, ArgumentDefinition, AssignmentOperator, AssignmentStatement,
-    AssignmentValue, AstNode, BarrierStatement, BinaryOperator, BoxStatement,
-    CalibrationGrammarStatement, ClassicalDeclaration, ConstDeclaration, ControlStatement,
-    DefDefinition, DelayStatement, Designator, DurationLiteral, DurationUnit, Expression,
-    ExpressionStatement, ExternArgument, ExternDeclaration, ForIterable, ForStatement, GateCall,
-    GateDefinition, GateModifier, GateOperand, Identifier, IfStatement, IncludeStatement,
-    IndexExpression, IntegerLiteral, IntegerRadix, IoDeclaration, MeasureAssignmentStatement,
-    MeasureExpression, PhysicalQubit, PragmaStatement, Program, QuantumDeclaration, QuantumType,
-    ResetStatement, ReturnSignature, ReturnStatement, ReturnValue, ScalarType, Scope, Statement,
-    StatementOrScope, SwitchCase, SwitchStatement, TypeQualifier, TypeSpecifier, UnaryOperator,
-    VersionDeclaration, WhileStatement,
+    AliasDeclaration, AnnotatedStatement, Annotation, ArgumentDefinition, AssignmentOperator,
+    AssignmentStatement, AssignmentValue, AstNode, BarrierStatement, BinaryOperator, BoxStatement,
+    CalStatement, CalibrationGrammarStatement, ClassicalDeclaration, ConstDeclaration,
+    ControlStatement, DefDefinition, DefcalArgument, DefcalDefinition, DelayStatement, Designator,
+    DurationLiteral, DurationUnit, Expression, ExpressionStatement, ExternArgument,
+    ExternDeclaration, ForIterable, ForStatement, GateCall, GateDefinition, GateModifier,
+    GateOperand, Identifier, IfStatement, IncludeStatement, IndexExpression, IntegerLiteral,
+    IntegerRadix, IoDeclaration, MeasureAssignmentStatement, MeasureExpression,
+    OldStyleDeclaration, OldStyleDeclarationKind, PhysicalQubit, PragmaStatement, Program,
+    QuantumDeclaration, QuantumType, ResetStatement, ReturnSignature, ReturnStatement, ReturnValue,
+    ScalarType, Scope, Statement, StatementOrScope, SwitchCase, SwitchStatement, TypeQualifier,
+    TypeSpecifier, UnaryOperator, VersionDeclaration, WhileStatement,
 };
 
-use super::lexer::{LexError, OpenQasmLexer, Token, TokenKind};
+use super::lexer::{LexError, LexErrorKind, LexerConfig, OpenQasmLexer, Token, TokenKind};
 
 /// Maximum recursion depth that the handwritten recursive parser is allowed
 /// to approach.
@@ -96,13 +97,22 @@ use super::lexer::{LexError, OpenQasmLexer, Token, TokenKind};
 /// This is deliberately lower than an arbitrary attacker-controlled value.
 /// A parser limit is not useful if the Rust call stack overflows before the
 /// parser's logical limit is reached.
-const SAFE_MAX_RECURSION_DEPTH: usize = 256;
+///
+/// Measured: a debug build fits 64 levels of nested blocks or parenthesised
+/// expressions in a 1 MiB stack, and overflows at 96. The ceiling leaves
+/// that margin for the validator and lowering, which recurse over the same
+/// tree.
+pub(crate) const SAFE_MAX_RECURSION_DEPTH: usize = 64;
 
 /// Parser resource limits.
 ///
 /// These limits apply to parser-owned allocations and recursive structures.
 /// The lexer must enforce its own lexical limits before this layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct ParserLimits {
     /// Maximum number of tokens accepted.
     pub max_tokens: usize,
@@ -141,8 +151,8 @@ impl Default for ParserLimits {
             max_tokens: 4_000_000,
             max_statements_per_scope: 1_000_000,
             max_ast_nodes: 4_000_000,
-            max_nesting_depth: 256,
-            max_expression_depth: 256,
+            max_nesting_depth: SAFE_MAX_RECURSION_DEPTH,
+            max_expression_depth: SAFE_MAX_RECURSION_DEPTH,
             max_gate_parameters: 4096,
             max_gate_operands: 4096,
             max_arguments: 4096,
@@ -157,6 +167,10 @@ impl ParserLimits {
     ///
     /// This prevents callers from accidentally configuring a recursion limit
     /// beyond what the handwritten parser can safely enforce.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when validation finds a violated invariant.
     pub fn validate(self) -> Result<Self, ParseError> {
         if self.max_tokens == 0 {
             return Err(ParseError::configuration(
@@ -178,13 +192,13 @@ impl ParserLimits {
 
         if self.max_nesting_depth == 0 || self.max_nesting_depth > SAFE_MAX_RECURSION_DEPTH {
             return Err(ParseError::configuration(
-                "max_nesting_depth must be between 1 and 256",
+                "max_nesting_depth must be between 1 and 64",
             ));
         }
 
         if self.max_expression_depth == 0 || self.max_expression_depth > SAFE_MAX_RECURSION_DEPTH {
             return Err(ParseError::configuration(
-                "max_expression_depth must be between 1 and 256",
+                "max_expression_depth must be between 1 and 64",
             ));
         }
 
@@ -247,6 +261,10 @@ pub enum ParseErrorKind {
     InvalidSourceSpan,
     InvalidTokenStream,
     Lexer,
+    /// The lexer stopped at one of its resource limits.
+    LexerLimitExceeded,
+    /// A well-formed version this frontend does not implement.
+    UnsupportedVersion,
 }
 
 impl ParseErrorKind {
@@ -273,7 +291,24 @@ impl ParseErrorKind {
             Self::InvalidSourceSpan => "QASM-P017",
             Self::InvalidTokenStream => "QASM-P018",
             Self::Lexer => "QASM-P019",
+            Self::LexerLimitExceeded => "QASM-P020",
+            Self::UnsupportedVersion => "QASM-P021",
         }
+    }
+
+    /// Whether this error reports an exhausted resource limit rather than
+    /// malformed source.
+    #[must_use]
+    pub const fn is_limit(self) -> bool {
+        matches!(
+            self,
+            Self::TokenLimitExceeded
+                | Self::AstLimitExceeded
+                | Self::StatementLimitExceeded
+                | Self::NestingLimitExceeded
+                | Self::ExpressionDepthExceeded
+                | Self::LexerLimitExceeded
+        )
     }
 }
 
@@ -343,11 +378,30 @@ impl std::error::Error for ParseError {}
 
 impl From<LexError> for ParseError {
     fn from(error: LexError) -> Self {
-        Self::new(ParseErrorKind::Lexer, None, error.to_string())
+        let kind = match error.kind() {
+            LexErrorKind::InvalidVersion => ParseErrorKind::InvalidVersion,
+
+            LexErrorKind::SourceTooLarge
+            | LexErrorKind::TokenLimitExceeded
+            | LexErrorKind::LexemeTooLarge
+            | LexErrorKind::StringTooLarge
+            | LexErrorKind::BitstringTooLarge
+            | LexErrorKind::CommentTooLarge
+            | LexErrorKind::DirectiveTooLarge
+            | LexErrorKind::CalibrationTooLarge
+            | LexErrorKind::CalibrationNestingTooDeep
+            | LexErrorKind::IdentifierTooLong
+            | LexErrorKind::NumericLiteralTooLong => ParseErrorKind::LexerLimitExceeded,
+
+            _ => ParseErrorKind::Lexer,
+        };
+
+        Self::new(kind, None, error.to_string())
     }
 }
 
-/// Production OpenQASM parser.
+/// Production `OpenQASM` parser.
+#[derive(Debug)]
 pub struct OpenQasmParser<'src> {
     tokens: Vec<Token<'src>>,
     config: ParserConfig,
@@ -365,16 +419,37 @@ pub struct OpenQasmParser<'src> {
 
 impl<'src> OpenQasmParser<'src> {
     /// Lex and parse a source document.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the input cannot be parsed.
     pub fn parse(source: &'src str, config: ParserConfig) -> ParserResult<Program> {
+        Self::parse_with_lexer(source, config, LexerConfig::default())
+    }
+
+    /// Lexes `source` under `lexer` limits, then parses it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when `validate`, `with_config`, `tokenize` or `from_tokens` fails.
+    pub fn parse_with_lexer(
+        source: &'src str,
+        config: ParserConfig,
+        lexer: LexerConfig,
+    ) -> ParserResult<Program> {
         config.limits.validate()?;
 
-        let lexer = OpenQasmLexer::new(source)?;
+        let lexer = OpenQasmLexer::with_config(source, lexer)?;
         let tokens = lexer.tokenize()?;
 
         Self::from_tokens(tokens, config)?.parse_program()
     }
 
     /// Construct a parser from an existing token stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when `validate` fails.
     pub fn from_tokens(tokens: Vec<Token<'src>>, config: ParserConfig) -> ParserResult<Self> {
         config.limits.validate()?;
 
@@ -394,7 +469,7 @@ impl<'src> OpenQasmParser<'src> {
             ));
         }
 
-        if !tokens.last().map(Token::is_eof).unwrap_or(false) {
+        if !tokens.last().is_some_and(|token| token.is_eof()) {
             return Err(ParseError::new(
                 ParseErrorKind::InvalidTokenStream,
                 None,
@@ -413,6 +488,10 @@ impl<'src> OpenQasmParser<'src> {
     }
 
     /// Parse the entire program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when `parse_optional_version`, `parse_statement`, `charge_nodes` or `join_spans` fails.
     pub fn parse_program(mut self) -> ParserResult<Program> {
         let start = self.current_span();
 
@@ -478,6 +557,17 @@ impl<'src> OpenQasmParser<'src> {
             )
         })?;
 
+        // Only OpenQASM 2 and 3 exist; a later major version is a different
+        // language and is refused here. Which 2.x/3.x minor versions are
+        // implemented is a semantic decision for the validator.
+        if !(2..=3).contains(&major) {
+            return Err(self.error_at(
+                ParseErrorKind::UnsupportedVersion,
+                version,
+                "unsupported OpenQASM major version",
+            ));
+        }
+
         let version_end = self.bump()?;
 
         self.expect(TokenKind::Semicolon, "expected `;` after OPENQASM version")?;
@@ -503,7 +593,9 @@ impl<'src> OpenQasmParser<'src> {
 
             TokenKind::KwDefcalGrammar => self.parse_calibration_grammar(),
 
-            TokenKind::KwQubit | TokenKind::KwQreg => self.parse_quantum_declaration(),
+            TokenKind::KwQubit => self.parse_quantum_declaration(),
+
+            TokenKind::KwQreg | TokenKind::KwCreg => self.parse_old_style_declaration(),
 
             TokenKind::KwBit
             | TokenKind::KwBool
@@ -514,6 +606,7 @@ impl<'src> OpenQasmParser<'src> {
             | TokenKind::KwComplex
             | TokenKind::KwDuration
             | TokenKind::KwStretch
+            | TokenKind::KwArray
             | TokenKind::KwConst
             | TokenKind::KwInput
             | TokenKind::KwOutput
@@ -558,14 +651,17 @@ impl<'src> OpenQasmParser<'src> {
 
             TokenKind::KwDefcal => self.parse_defcal(),
 
-            TokenKind::At => self.parse_annotated_statement(),
+            TokenKind::At | TokenKind::Annotation => self.parse_annotated_statement(),
 
-            TokenKind::Hash => self.parse_pragma(),
+            TokenKind::Hash | TokenKind::Pragma => self.parse_pragma(),
 
             TokenKind::Identifier
             | TokenKind::HardwareQubit
             | TokenKind::KwGphase
-            | TokenKind::KwMeasure => self.parse_identifier_leading_statement(),
+            | TokenKind::KwInv
+            | TokenKind::KwPow
+            | TokenKind::KwCtrl
+            | TokenKind::KwNegctrl => self.parse_identifier_leading_statement(),
 
             _ => Err(self.error(
                 ParseErrorKind::InvalidStatement,
@@ -697,6 +793,184 @@ impl<'src> OpenQasmParser<'src> {
         )))
     }
 
+    /// `qreg name[size];` or `creg name[size];`
+    fn parse_old_style_declaration(&mut self) -> ParserResult<Statement> {
+        let start = self.bump()?;
+
+        let kind = if start.kind() == TokenKind::KwQreg {
+            OldStyleDeclarationKind::QReg
+        } else {
+            OldStyleDeclarationKind::CReg
+        };
+
+        let name = self.parse_identifier()?;
+        let size = self.parse_optional_size()?;
+
+        let end = self.expect(
+            TokenKind::Semicolon,
+            "expected `;` after register declaration",
+        )?;
+
+        let span = self.join_spans(start.span(), end.span())?;
+
+        self.charge_nodes(1, Some(span))?;
+
+        Ok(Statement::OldStyleDeclaration(OldStyleDeclaration::new(
+            span, kind, name, size,
+        )))
+    }
+
+    /// `let name = a ++ b ++ ...;`
+    fn parse_alias(&mut self) -> ParserResult<Statement> {
+        let start = self.bump()?;
+
+        let name = self.parse_identifier()?;
+
+        self.expect(TokenKind::Equal, "expected `=` in alias declaration")?;
+
+        let mut operands = vec![self.parse_designator()?];
+
+        while self.consume(TokenKind::Increment)? {
+            if operands.len() >= self.config.limits.max_gate_operands {
+                return Err(self.error(
+                    ParseErrorKind::AstLimitExceeded,
+                    "alias concatenates too many registers",
+                ));
+            }
+
+            operands.push(self.parse_designator()?);
+        }
+
+        let end = self.expect(TokenKind::Semicolon, "expected `;` after alias declaration")?;
+
+        let span = self.join_spans(start.span(), end.span())?;
+
+        self.charge_nodes(1, Some(span))?;
+
+        Ok(Statement::AliasDeclaration(AliasDeclaration::new(
+            span, name, operands,
+        )))
+    }
+
+    /// Reads `{ body }` after `cal` or `defcal`, returning the opaque body.
+    fn parse_calibration_body(&mut self) -> ParserResult<String> {
+        self.expect(TokenKind::LBrace, "expected `{` before calibration body")?;
+
+        let body = self.expect(TokenKind::CalibrationBlock, "expected calibration body")?;
+
+        self.expect(TokenKind::RBrace, "expected `}` after calibration body")?;
+
+        Ok(body.lexeme().to_owned())
+    }
+
+    /// `cal { ... }`
+    fn parse_cal(&mut self) -> ParserResult<Statement> {
+        let start = self.bump()?;
+
+        let body = self.parse_calibration_body()?;
+
+        let span = self.join_spans(start.span(), self.previous_span())?;
+
+        self.charge_nodes(1, Some(span))?;
+
+        Ok(Statement::Cal(CalStatement::new(span, body)))
+    }
+
+    /// `defcal name(arguments) operands -> type { ... }`
+    fn parse_defcal(&mut self) -> ParserResult<Statement> {
+        let start = self.bump()?;
+
+        let name = if self.at(TokenKind::KwMeasure)
+            || self.at(TokenKind::KwReset)
+            || self.at(TokenKind::KwDelay)
+        {
+            self.parse_identifier_from_keyword()?
+        } else {
+            self.parse_identifier()?
+        };
+
+        let mut arguments = Vec::new();
+
+        if self.consume(TokenKind::LParen)? && !self.consume(TokenKind::RParen)? {
+            loop {
+                if arguments.len() >= self.config.limits.max_arguments {
+                    return Err(self.error(
+                        ParseErrorKind::AstLimitExceeded,
+                        "too many defcal arguments",
+                    ));
+                }
+
+                arguments.push(self.parse_defcal_argument()?);
+
+                if !self.consume(TokenKind::Comma)? || self.at(TokenKind::RParen) {
+                    break;
+                }
+            }
+
+            self.expect(TokenKind::RParen, "expected `)` after defcal arguments")?;
+        }
+
+        let operands = self.parse_operand_list()?;
+
+        let return_type = if self.consume(TokenKind::Arrow)? {
+            let type_start = self.current_span();
+            let ty = self.parse_scalar_type()?;
+
+            Some(ReturnSignature::new(type_start, ty))
+        } else {
+            None
+        };
+
+        let body = self.parse_calibration_body()?;
+
+        let span = self.join_spans(start.span(), self.previous_span())?;
+
+        self.charge_nodes(1, Some(span))?;
+
+        Ok(Statement::Defcal(DefcalDefinition::new(
+            span,
+            name,
+            arguments,
+            operands,
+            return_type,
+            body,
+        )))
+    }
+
+    /// A defcal argument: either `type name` or a constant expression.
+    fn parse_defcal_argument(&mut self) -> ParserResult<DefcalArgument> {
+        let start = self.current_span();
+
+        if self.at_scalar_type_start() {
+            let ty = self.parse_type_specifier()?;
+            let name = self.parse_identifier()?;
+
+            return Ok(DefcalArgument::Typed {
+                span: self.join_spans(start, name.span())?,
+                ty,
+                name,
+            });
+        }
+
+        Ok(DefcalArgument::Value(self.parse_expression()?))
+    }
+
+    fn at_scalar_type_start(&self) -> bool {
+        matches!(
+            self.current().kind(),
+            TokenKind::KwBit
+                | TokenKind::KwBool
+                | TokenKind::KwInt
+                | TokenKind::KwUInt
+                | TokenKind::KwFloat
+                | TokenKind::KwAngle
+                | TokenKind::KwComplex
+                | TokenKind::KwDuration
+                | TokenKind::KwStretch
+                | TokenKind::KwArray
+        )
+    }
+
     fn parse_quantum_type(&mut self) -> ParserResult<QuantumType> {
         match self.current().kind() {
             TokenKind::KwQubit => {
@@ -740,7 +1014,7 @@ impl<'src> OpenQasmParser<'src> {
         self.charge_nodes(1, Some(span))?;
 
         match qualifier {
-            Some(TypeQualifier::Input) | Some(TypeQualifier::Output) => {
+            Some(TypeQualifier::Input | TypeQualifier::Output) => {
                 if initializer.is_some() {
                     return Err(self.error(
                         ParseErrorKind::InvalidStatement,
@@ -848,7 +1122,59 @@ impl<'src> OpenQasmParser<'src> {
 
             TokenKind::KwComplex => {
                 self.bump()?;
+
+                // `complex[float[N]]` names the component type; `complex[N]`
+                // is accepted as shorthand for the same width.
+                if self.at(TokenKind::LBracket) && self.peek_kind(1) == Some(TokenKind::KwFloat) {
+                    self.bump()?;
+                    self.bump()?;
+
+                    let width = self.parse_optional_size()?;
+
+                    self.expect(
+                        TokenKind::RBracket,
+                        "expected `]` after complex component type",
+                    )?;
+
+                    return Ok(ScalarType::Complex(width));
+                }
+
                 Ok(ScalarType::Complex(self.parse_optional_size()?))
+            }
+
+            TokenKind::KwArray => {
+                self.bump()?;
+
+                self.expect(TokenKind::LBracket, "expected `[` after array")?;
+
+                let element = self.parse_scalar_type()?;
+
+                let mut dimensions = Vec::new();
+
+                while self.consume(TokenKind::Comma)? {
+                    if dimensions.len() >= self.config.limits.max_arguments {
+                        return Err(self.error(
+                            ParseErrorKind::AstLimitExceeded,
+                            "array type has too many dimensions",
+                        ));
+                    }
+
+                    dimensions.push(self.parse_expression()?);
+                }
+
+                if dimensions.is_empty() {
+                    return Err(self.error(
+                        ParseErrorKind::InvalidType,
+                        "array type requires at least one dimension",
+                    ));
+                }
+
+                self.expect(TokenKind::RBracket, "expected `]` after array dimensions")?;
+
+                Ok(ScalarType::Array {
+                    element: Box::new(element),
+                    dimensions,
+                })
             }
 
             TokenKind::KwDuration => {
@@ -891,11 +1217,18 @@ impl<'src> OpenQasmParser<'src> {
             Vec::new()
         };
 
+        // The qubit list ends at the body's `{`, which the list parser
+        // consumes, so the body opens here.
+        if self.at(TokenKind::LBrace) {
+            return Err(self.error(
+                ParseErrorKind::ExpectedIdentifier,
+                "gate definition requires at least one qubit argument",
+            ));
+        }
+
         let qubits = self.parse_identifier_list(TokenKind::LBrace)?;
 
         self.enter_nesting(start.span())?;
-
-        self.expect(TokenKind::LBrace, "expected `{` before gate body")?;
 
         let body = self.parse_statement_block()?;
 
@@ -1181,7 +1514,11 @@ impl<'src> OpenQasmParser<'src> {
     fn parse_delay(&mut self) -> ParserResult<Statement> {
         let start = self.bump()?;
 
-        let duration = self.parse_designator()?;
+        self.expect(TokenKind::LBracket, "expected `[` after delay")?;
+
+        let duration = self.parse_expression()?;
+
+        self.expect(TokenKind::RBracket, "expected `]` after delay duration")?;
 
         let operands = if self.is_operand_start() {
             self.parse_operand_list()?
@@ -1196,9 +1533,7 @@ impl<'src> OpenQasmParser<'src> {
         self.charge_nodes(1, Some(span))?;
 
         Ok(Statement::Delay(DelayStatement::new(
-            span,
-            Expression::Designator(duration),
-            operands,
+            span, duration, operands,
         )))
     }
 
@@ -1289,30 +1624,52 @@ impl<'src> OpenQasmParser<'src> {
         )))
     }
 
+    /// `[start:stop]`, `[start:step:stop]`, `{a, b, c}` or an expression.
     fn parse_for_iterable(&mut self) -> ParserResult<ForIterable> {
+        if self.consume(TokenKind::LBrace)? {
+            let values = self.parse_expression_list(TokenKind::RBrace)?;
+
+            return Ok(ForIterable::Set(values));
+        }
+
+        let bracketed = self.consume(TokenKind::LBracket)?;
+
         let first = self.parse_expression()?;
 
         if !self.consume(TokenKind::Colon)? {
+            if bracketed {
+                return Err(self.error(
+                    ParseErrorKind::InvalidExpression,
+                    "expected `:` in for-loop range",
+                ));
+            }
+
             return Ok(ForIterable::Expression(first));
         }
 
         let second = self.parse_expression()?;
 
-        if self.consume(TokenKind::Colon)? {
+        let iterable = if self.consume(TokenKind::Colon)? {
             let third = self.parse_expression()?;
 
-            Ok(ForIterable::Range {
+            ForIterable::Range {
                 start: first,
                 step: Some(second),
                 stop: third,
-            })
+            }
         } else {
-            Ok(ForIterable::Range {
+            ForIterable::Range {
                 start: first,
                 step: None,
                 stop: second,
-            })
+            }
+        };
+
+        if bracketed {
+            self.expect(TokenKind::RBracket, "expected `]` after for-loop range")?;
         }
+
+        Ok(iterable)
     }
 
     fn parse_while(&mut self) -> ParserResult<Statement> {
@@ -1500,29 +1857,65 @@ impl<'src> OpenQasmParser<'src> {
         let mut annotations = Vec::new();
 
         /*
-         * The lexer already recognizes the annotation keyword as one lexical
-         * construct. Do not treat arbitrary `@` occurrences as annotations.
+         * The lexer emits `@name` as one Annotation token followed by the rest
+         * of its line as RemainingLineContent. A separate `@` token followed by
+         * an identifier is accepted too.
          */
-        while self.at(TokenKind::At) {
-            let at = self.bump()?;
-            let keyword = self.parse_identifier()?;
+        loop {
+            if self.at(TokenKind::Annotation) {
+                let token = self.bump()?;
+                let span = self.source_span(token.span())?;
 
-            let payload = if self.at(TokenKind::Identifier) || self.at(TokenKind::StringLiteral) {
-                Some(self.bump()?.lexeme().to_owned())
+                let name = token.lexeme().strip_prefix('@').unwrap_or_default();
+
+                let keyword = Identifier::new(span, name.to_owned()).ok_or_else(|| {
+                    self.error_at(
+                        ParseErrorKind::ExpectedIdentifier,
+                        token,
+                        "annotation requires an identifier after `@`",
+                    )
+                })?;
+
+                let payload = if self.at(TokenKind::RemainingLineContent) {
+                    Some(self.bump()?.lexeme().trim().to_owned())
+                } else {
+                    None
+                };
+
+                annotations.push(Annotation::new(span, keyword, payload));
+            } else if self.at(TokenKind::At) {
+                let at = self.bump()?;
+                let keyword = self.parse_identifier()?;
+
+                let payload = if self.at(TokenKind::Identifier) || self.at(TokenKind::StringLiteral)
+                {
+                    Some(self.bump()?.lexeme().to_owned())
+                } else {
+                    None
+                };
+
+                annotations.push(Annotation::new(
+                    self.join_spans(at.span(), keyword.span())?,
+                    keyword,
+                    payload,
+                ));
             } else {
-                None
-            };
-
-            annotations.push(Annotation::new(
-                self.join_spans(at.span(), keyword.span())?,
-                keyword,
-                payload,
-            ));
+                break;
+            }
         }
 
-        let statement = self.parse_statement()?;
+        // Trailing annotations at the end of a scope attach to nothing.
+        let statement = if self.at(TokenKind::Eof) || self.at(TokenKind::RBrace) {
+            None
+        } else {
+            Some(self.parse_statement()?)
+        };
 
-        let span = self.join_spans(start, statement.span())?;
+        let end = statement
+            .as_ref()
+            .map_or_else(|| self.previous_span(), Statement::span);
+
+        let span = self.join_spans(start, end)?;
 
         self.charge_nodes(1, Some(span))?;
 
@@ -1535,6 +1928,40 @@ impl<'src> OpenQasmParser<'src> {
 
     fn parse_pragma(&mut self) -> ParserResult<Statement> {
         let start = self.bump()?;
+
+        // `#pragma` and `pragma` run to the end of the line, which the lexer
+        // delivers as one RemainingLineContent token (absent when empty).
+        if start.kind() == TokenKind::Pragma {
+            let (raw, end) = if self.at(TokenKind::RemainingLineContent) {
+                let content = self.bump()?;
+                (content.lexeme().trim(), content.span())
+            } else {
+                ("", start.span())
+            };
+
+            // grammar/interoperability/openqasm.g4: `pragmaStatement : PRAGMA
+            // pragmaBody? SEMICOLON`. The `#pragma` spelling from the
+            // OpenQASM specification runs to the end of the line instead.
+            let payload = match raw.strip_suffix(';') {
+                Some(body) => body.trim_end(),
+                None if start.lexeme() == "pragma" => {
+                    return Err(self.error_at(
+                        ParseErrorKind::UnexpectedToken,
+                        start,
+                        "expected `;` after pragma",
+                    ));
+                }
+                None => raw,
+            };
+
+            let payload = payload.to_owned();
+
+            let span = self.join_spans(start.span(), end)?;
+
+            self.charge_nodes(1, Some(span))?;
+
+            return Ok(Statement::Pragma(PragmaStatement::new(span, payload)));
+        }
 
         let mut payload = String::new();
 
@@ -1743,11 +2170,11 @@ impl<'src> OpenQasmParser<'src> {
 
             TokenKind::PercentEqual => Some(AssignmentOperator::RemainderAssign),
 
-            TokenKind::BitAndEqual => Some(AssignmentOperator::BitAndAssign),
+            TokenKind::AmpersandEqual => Some(AssignmentOperator::BitAndAssign),
 
-            TokenKind::BitOrEqual => Some(AssignmentOperator::BitOrAssign),
+            TokenKind::PipeEqual => Some(AssignmentOperator::BitOrAssign),
 
-            TokenKind::BitXorEqual => Some(AssignmentOperator::BitXorAssign),
+            TokenKind::CaretEqual => Some(AssignmentOperator::BitXorAssign),
 
             TokenKind::ShiftLeftEqual => Some(AssignmentOperator::ShiftLeftAssign),
 
@@ -1829,21 +2256,74 @@ impl<'src> OpenQasmParser<'src> {
         let name = self.parse_identifier()?;
 
         let index = if self.at(TokenKind::LBracket) {
-            Some(self.parse_designator_expression()?)
+            Some(self.parse_index_expression()?)
         } else {
             None
         };
 
         let span = match &index {
-            Some(index) => self.join_spans(name.span(), self.previous_span())?,
+            Some(_) => self.join_spans(name.span(), self.previous_span())?,
             None => name.span(),
         };
 
-        Ok(Designator::new(
-            span,
-            name,
-            index.map(IndexExpression::Index),
-        ))
+        Ok(Designator::new(span, name, index))
+    }
+
+    /// `[i]`, `[start:stop]`, `[start:step:stop]` (each bound optional in a
+    /// range) or `[{i, j, k}]`.
+    fn parse_index_expression(&mut self) -> ParserResult<IndexExpression> {
+        self.expect(TokenKind::LBracket, "expected `[`")?;
+
+        if self.consume(TokenKind::LBrace)? {
+            let values = self.parse_expression_list(TokenKind::RBrace)?;
+
+            self.expect(TokenKind::RBracket, "expected `]` after index set")?;
+
+            return Ok(IndexExpression::Set(values));
+        }
+
+        let first = if self.at(TokenKind::Colon) {
+            None
+        } else {
+            Some(self.parse_expression()?)
+        };
+
+        if !self.consume(TokenKind::Colon)? {
+            self.expect(TokenKind::RBracket, "expected `]`")?;
+
+            return first
+                .map(IndexExpression::Index)
+                .ok_or_else(|| self.error(ParseErrorKind::InvalidDesignator, "empty index"));
+        }
+
+        let second = self.parse_optional_range_bound()?;
+
+        let index = if self.consume(TokenKind::Colon)? {
+            let third = self.parse_optional_range_bound()?;
+
+            IndexExpression::Range {
+                start: first,
+                step: second,
+                stop: third,
+            }
+        } else {
+            IndexExpression::Slice {
+                start: first,
+                stop: second,
+            }
+        };
+
+        self.expect(TokenKind::RBracket, "expected `]` after index range")?;
+
+        Ok(index)
+    }
+
+    fn parse_optional_range_bound(&mut self) -> ParserResult<Option<Expression>> {
+        if self.at(TokenKind::Colon) || self.at(TokenKind::RBracket) {
+            Ok(None)
+        } else {
+            self.parse_expression().map(Some)
+        }
     }
 
     fn parse_designator_expression(&mut self) -> ParserResult<Expression> {
@@ -1869,11 +2349,7 @@ impl<'src> OpenQasmParser<'src> {
 
         let mut left = self.parse_unary_expression()?;
 
-        loop {
-            let Some((operator, precedence)) = self.binary_operator() else {
-                break;
-            };
-
+        while let Some((operator, precedence)) = self.binary_operator() {
             if precedence < minimum_precedence {
                 break;
             }
@@ -1980,6 +2456,10 @@ impl<'src> OpenQasmParser<'src> {
         self.parse_primary_expression()
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn parse_primary_expression(&mut self) -> ParserResult<Expression> {
         match self.current().kind() {
             TokenKind::IntegerLiteral => {
@@ -2039,7 +2519,7 @@ impl<'src> OpenQasmParser<'src> {
 
             TokenKind::DurationLiteral => self.parse_duration_expression(),
 
-            TokenKind::BooleanLiteral | TokenKind::KwTrue | TokenKind::KwFalse => {
+            TokenKind::KwTrue | TokenKind::KwFalse => {
                 let token = self.bump()?;
 
                 let span = self.source_span(token.span())?;
@@ -2150,7 +2630,9 @@ impl<'src> OpenQasmParser<'src> {
         let designator = match operand {
             GateOperand::Designator(value) => value,
 
-            GateOperand::Physical(_) => {
+            // The parser never produces alias operands; aliases are resolved
+            // by name during validation.
+            GateOperand::Physical(_) | GateOperand::Alias(_) => {
                 return Err(self.error_at(
                     ParseErrorKind::InvalidOperand,
                     start,
@@ -2308,9 +2790,16 @@ impl<'src> OpenQasmParser<'src> {
         self.tokens[self.position.min(self.tokens.len().saturating_sub(1))]
     }
 
+    /// Kind of the token `offset` places after the current one.
+    fn peek_kind(&self, offset: usize) -> Option<TokenKind> {
+        self.tokens
+            .get(self.position.saturating_add(offset))
+            .map(|token| token.kind())
+    }
+
     fn current_span(&self) -> SourceSpan {
         self.source_span(self.current().span())
-            .unwrap_or_else(|_| SourceSpan::point(self.config.source_id, 0))
+            .unwrap_or_else(|_| SourceSpan::point(self.config.source_id, SourceOffset::from_raw(0)))
     }
 
     fn previous_span(&self) -> SourceSpan {
@@ -2339,6 +2828,10 @@ impl<'src> OpenQasmParser<'src> {
     fn expect(&mut self, kind: TokenKind, message: &str) -> ParserResult<Token<'src>> {
         if self.at(kind) {
             return self.bump();
+        }
+
+        if self.at(TokenKind::Eof) {
+            return Err(self.error(ParseErrorKind::UnexpectedEof, message));
         }
 
         Err(self.error(ParseErrorKind::UnexpectedToken, message))
@@ -2370,8 +2863,8 @@ impl<'src> OpenQasmParser<'src> {
         Ok(token)
     }
 
-    fn source_span(&self, span: super::lexer::Span) -> ParserResult<SourceSpan> {
-        SourceSpan::new(self.config.source_id, span.start, span.end).ok_or_else(|| {
+    fn source_span(&self, span: impl ParserSpan) -> ParserResult<SourceSpan> {
+        span.to_source_span(self.config.source_id).ok_or_else(|| {
             ParseError::new(
                 ParseErrorKind::InvalidSourceSpan,
                 None,
@@ -2380,8 +2873,11 @@ impl<'src> OpenQasmParser<'src> {
         })
     }
 
-    fn join_spans(&self, start: SourceSpan, end: SourceSpan) -> ParserResult<SourceSpan> {
-        start.join(end).ok_or_else(|| {
+    fn join_spans(&self, start: impl ParserSpan, end: impl ParserSpan) -> ParserResult<SourceSpan> {
+        let start = self.source_span(start)?;
+        let end = self.source_span(end)?;
+
+        start.union(end).ok_or_else(|| {
             ParseError::new(
                 ParseErrorKind::InvalidSourceSpan,
                 Some(start),
@@ -2424,7 +2920,7 @@ impl<'src> OpenQasmParser<'src> {
         Ok(())
     }
 
-    fn enter_nesting(&mut self, span: super::lexer::Span) -> ParserResult<()> {
+    fn enter_nesting(&mut self, span: impl ParserSpan) -> ParserResult<()> {
         if self.nesting_depth >= self.config.limits.max_nesting_depth {
             return Err(ParseError::new(
                 ParseErrorKind::NestingLimitExceeded,
@@ -2438,6 +2934,10 @@ impl<'src> OpenQasmParser<'src> {
         Ok(())
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn expect_closing_nesting(&mut self) {
         self.nesting_depth = self.nesting_depth.saturating_sub(1);
     }
@@ -2456,6 +2956,10 @@ impl<'src> OpenQasmParser<'src> {
         Ok(())
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn leave_expression(&mut self) {
         self.expression_depth = self.expression_depth.saturating_sub(1);
     }
@@ -2464,6 +2968,24 @@ impl<'src> OpenQasmParser<'src> {
 // =============================================================================
 // Literal helpers
 // =============================================================================
+
+/// A span the parser can place in the source: either a lexer token span or
+/// an already resolved [`SourceSpan`].
+trait ParserSpan: Copy {
+    fn to_source_span(self, source_id: SourceId) -> Option<SourceSpan>;
+}
+
+impl ParserSpan for SourceSpan {
+    fn to_source_span(self, source_id: SourceId) -> Option<SourceSpan> {
+        (self.source_id() == source_id).then_some(self)
+    }
+}
+
+impl ParserSpan for super::lexer::Span {
+    fn to_source_span(self, source_id: SourceId) -> Option<SourceSpan> {
+        SourceSpan::from_usize(source_id, self.start, self.end).ok()
+    }
+}
 
 fn parse_version_literal(value: &str) -> Option<(u16, u16)> {
     let mut parts = value.split('.');
@@ -2507,9 +3029,13 @@ fn split_duration_literal(value: &str) -> Option<(&str, DurationUnit)> {
      * OpenQASM accepts SI units as well as backend cycles (`dt`).
      *
      * The official grammar also permits the microsecond Unicode spelling.
+     * Zamani's grammar (grammar/interoperability/openqasm.g4) adds `ps` and
+     * `fs` for sub-nanosecond pulse timing.
      */
     let suffixes = [
         ("dt", DurationUnit::Cycles),
+        ("fs", DurationUnit::Femtoseconds),
+        ("ps", DurationUnit::Picoseconds),
         ("ns", DurationUnit::Nanoseconds),
         ("us", DurationUnit::Microseconds),
         ("µs", DurationUnit::Microseconds),

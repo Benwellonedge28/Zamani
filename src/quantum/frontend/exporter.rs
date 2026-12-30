@@ -120,9 +120,10 @@ pub const MAX_MEDIA_TYPE_BYTES: usize = 256;
 
 /// Policy controlling how a requested format version is matched against the
 /// concrete exporter's configured revision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ExportVersionPolicy {
     /// The exporter must use exactly the requested revision.
+    #[default]
     Exact,
 
     /// The exporter revision must have the same major version as the request.
@@ -131,12 +132,6 @@ pub enum ExportVersionPolicy {
     /// exporter to switch versions. The emitted revision is always reported by
     /// the returned artifact's [`FrontendFormat`].
     SameMajor,
-}
-
-impl Default for ExportVersionPolicy {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 impl fmt::Display for ExportVersionPolicy {
@@ -151,7 +146,7 @@ impl fmt::Display for ExportVersionPolicy {
 /// Common options shared by all frontend exporters.
 ///
 /// Format-specific options MUST remain in the concrete format implementation.
-/// For example, OpenQASM include resolution belongs to the OpenQASM layer,
+/// For example, `OpenQASM` include resolution belongs to the `OpenQASM` layer,
 /// not this generic contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExportOptions {
@@ -181,24 +176,40 @@ impl ExportOptions {
 
     /// Returns the requested target revision, if one was supplied.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn requested_version(&self) -> Option<FormatVersion> {
         self.requested_version
     }
 
     /// Returns the capabilities required by the caller.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn required_capabilities(&self) -> &FormatCapabilities {
         &self.required_capabilities
     }
 
     /// Returns the version compatibility policy.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn version_policy(&self) -> ExportVersionPolicy {
         self.version_policy
     }
 
     /// Returns the maximum permitted serialized artifact size in bytes.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn max_output_bytes(&self) -> usize {
         self.max_output_bytes
     }
@@ -206,6 +217,10 @@ impl ExportOptions {
     /// Requests an exact or compatible target revision according to
     /// [`ExportVersionPolicy`].
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_requested_version(mut self, version: FormatVersion) -> Self {
         self.requested_version = Some(version);
         self
@@ -213,6 +228,10 @@ impl ExportOptions {
 
     /// Removes an explicit target revision.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn without_requested_version(mut self) -> Self {
         self.requested_version = None;
         self
@@ -246,6 +265,10 @@ impl ExportOptions {
 
     /// Sets the version matching policy.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_version_policy(mut self, policy: ExportVersionPolicy) -> Self {
         self.version_policy = policy;
         self
@@ -253,6 +276,10 @@ impl ExportOptions {
 
     /// Sets the maximum serialized output size.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_max_output_bytes(mut self, max_output_bytes: usize) -> Self {
         self.max_output_bytes = max_output_bytes;
         self
@@ -272,6 +299,10 @@ pub struct ExportedArtifact {
 
 impl ExportedArtifact {
     /// Creates a serialized artifact after validating its generic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when `validate_media_type` fails.
     pub fn new(
         format: FrontendFormat,
         media_type: impl Into<String>,
@@ -289,6 +320,10 @@ impl ExportedArtifact {
     }
 
     /// Creates a textual UTF-8 artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when the input violates this function's preconditions.
     pub fn text(
         format: FrontendFormat,
         media_type: impl Into<String>,
@@ -299,6 +334,10 @@ impl ExportedArtifact {
 
     /// Returns the format descriptor carried by this artifact.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn format(&self) -> &FrontendFormat {
         &self.format
     }
@@ -317,12 +356,20 @@ impl ExportedArtifact {
 
     /// Returns the serialized byte count.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the artifact contains no bytes.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
@@ -334,6 +381,10 @@ impl ExportedArtifact {
     }
 
     /// Returns the artifact as UTF-8 text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when the input violates this function's preconditions.
     pub fn as_text(&self) -> FrontendResult<&str> {
         std::str::from_utf8(&self.bytes).map_err(|error| {
             FrontendError::export(format!("exported artifact is not valid UTF-8: {error}"))
@@ -341,6 +392,10 @@ impl ExportedArtifact {
     }
 
     /// Consumes the artifact and converts it to UTF-8 text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when the input violates this function's preconditions.
     pub fn into_text(self) -> FrontendResult<String> {
         String::from_utf8(self.bytes).map_err(|error| {
             FrontendError::export(format!("exported artifact is not valid UTF-8: {error}"))
@@ -357,6 +412,10 @@ pub trait QuantumExporter {
     ///
     /// Implementations MUST NOT mutate `circuit`, perform I/O, execute source
     /// constructs, or silently drop unsupported semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when `validate_export_request`, `export_impl` or `validate_exported_artifact` fails.
     fn export_impl(
         &self,
         circuit: &QuantumCircuit,
@@ -368,6 +427,10 @@ pub trait QuantumExporter {
     /// This method is deliberately provided as the single generic entry point:
     /// request validation happens before `export_impl`, and returned-artifact
     /// validation happens afterward.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when `validate_export_request`, `export_impl` or `validate_exported_artifact` fails.
     fn export(
         &self,
         circuit: &QuantumCircuit,
@@ -388,6 +451,10 @@ pub trait QuantumExporter {
 /// Canonical Quantum IR validation is intentionally delegated to
 /// `QuantumCircuit::validate()`. The frontend must not maintain a second
 /// semantic model for the IR.
+///
+/// # Errors
+///
+/// Returns a [`FrontendError`] when validation finds a violated invariant.
 pub fn validate_export_request(
     format: &FrontendFormat,
     circuit: &QuantumCircuit,
@@ -463,6 +530,10 @@ pub fn validate_export_request(
 }
 
 /// Validates generic invariants of a concrete export result.
+///
+/// # Errors
+///
+/// Returns a [`FrontendError`] when validation finds a violated invariant.
 pub fn validate_exported_artifact(
     exporter_format: &FrontendFormat,
     artifact: &ExportedArtifact,
@@ -513,8 +584,7 @@ fn validate_media_type(media_type: &str) -> FrontendResult<()> {
 
     if media_type.len() > MAX_MEDIA_TYPE_BYTES {
         return Err(FrontendError::invalid_input(format!(
-            "exported artifact media type exceeds {} bytes",
-            MAX_MEDIA_TYPE_BYTES
+            "exported artifact media type exceeds {MAX_MEDIA_TYPE_BYTES} bytes"
         )));
     }
 
@@ -531,7 +601,7 @@ fn validate_media_type(media_type: &str) -> FrontendResult<()> {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::QuantumCircuit;
+    use crate::quantum::ir::{CircuitId, QuantumCircuit};
 
     fn test_format(
         id: &str,
@@ -601,12 +671,14 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let artifact = ExportedArtifact::new(format, "application/octet-stream", vec![0, 1, 2])
-            .expect("valid artifact should construct");
+        // 0xFF and 0xFE never appear in well-formed UTF-8.
+        let artifact =
+            ExportedArtifact::new(format, "application/octet-stream", vec![0xFF, 0xFE, 0x00])
+                .expect("valid artifact should construct");
 
         assert_eq!(artifact.len(), 3);
 
-        assert_eq!(artifact.bytes(), &[0, 1, 2]);
+        assert_eq!(artifact.bytes(), &[0xFF, 0xFE, 0x00]);
 
         assert!(artifact.as_text().is_err());
     }
@@ -629,7 +701,7 @@ mod tests {
         );
 
         assert_eq!(
-            artifact.clone().into_text().expect("UTF-8 must decode"),
+            artifact.into_text().expect("UTF-8 must decode"),
             "OPENQASM-like text"
         );
     }
@@ -638,7 +710,8 @@ mod tests {
     fn request_rejects_missing_export_capability() {
         let format = test_format("test", FormatVersion::major_minor(1, 0), &[]);
 
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
+        let circuit =
+            QuantumCircuit::new(CircuitId::new(0), 1, 0).expect("test circuit should construct");
 
         let error = validate_export_request(&format, &circuit, &ExportOptions::default())
             .expect_err("format without export must fail");
@@ -654,7 +727,8 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
+        let circuit =
+            QuantumCircuit::new(CircuitId::new(0), 1, 0).expect("test circuit should construct");
 
         let options = ExportOptions::default().with_max_output_bytes(0);
 
@@ -672,7 +746,8 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
+        let circuit =
+            QuantumCircuit::new(CircuitId::new(0), 1, 0).expect("test circuit should construct");
 
         let options =
             ExportOptions::default().with_requested_version(FormatVersion::major_minor(1, 0));
@@ -691,7 +766,8 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
+        let circuit =
+            QuantumCircuit::new(CircuitId::new(0), 1, 0).expect("test circuit should construct");
 
         let options = ExportOptions::default()
             .with_requested_version(FormatVersion::major_minor(1, 0))
@@ -737,7 +813,8 @@ mod tests {
             &[FormatCapability::Export],
         );
 
-        let circuit = QuantumCircuit::new(1, 0).expect("test circuit should construct");
+        let circuit =
+            QuantumCircuit::new(CircuitId::new(0), 1, 0).expect("test circuit should construct");
 
         validate_export_request(&format, &circuit, &ExportOptions::default())
             .expect("valid IR must pass the generic boundary");
