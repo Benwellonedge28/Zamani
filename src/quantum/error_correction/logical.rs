@@ -159,6 +159,10 @@ impl LogicalPauli {
     /// Multiplies logical Paulis modulo global phase.
     #[must_use]
     pub const fn multiply(self, other: Self) -> Self {
+        #[allow(
+            clippy::enum_glob_use,
+            reason = "the bare variant names keep the multiplication table readable"
+        )]
         use LogicalPauli::*;
 
         match (self, other) {
@@ -179,10 +183,7 @@ impl LogicalPauli {
     pub const fn commutes_with(self, other: Self) -> bool {
         use LogicalPauli::{X, Y, Z};
 
-        !matches!(
-            (self, other),
-            (X, Y) | (Y, X) | (X, Z) | (Z, X) | (Y, Z) | (Z, Y)
-        )
+        !matches!((self, other), (X | Z, Y) | (Y | Z, X) | (X | Y, Z))
     }
 }
 
@@ -251,6 +252,10 @@ impl LogicalOutcome {
     /// fallback. Callers must check `is_unknown()` before using this value
     /// semantically.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn logical_pauli(self) -> LogicalPauli {
         match self {
             Self::Identity => LogicalPauli::Identity,
@@ -291,7 +296,7 @@ pub struct LogicalOperator {
 impl LogicalOperator {
     /// Creates a candidate logical operator.
     #[must_use]
-    pub fn new(logical_pauli: LogicalPauli, operator: PauliString) -> Self {
+    pub const fn new(logical_pauli: LogicalPauli, operator: PauliString) -> Self {
         Self {
             logical_pauli,
             operator,
@@ -306,7 +311,7 @@ impl LogicalOperator {
 
     /// Returns the underlying physical Pauli string.
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
@@ -413,6 +418,10 @@ impl LogicalEffect {
 
     /// Returns the corresponding logical Pauli.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn logical_pauli(self) -> LogicalPauli {
         match self {
             Self::Identity | Self::Stabilizer => LogicalPauli::Identity,
@@ -459,6 +468,10 @@ pub struct LogicalBasis {
 
 impl LogicalBasis {
     /// Creates and validates a single-logical-qubit basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A single-logical-qubit basis was requested for a multi-logical code; logical operator was declared with the wrong type; underlying stabilizer algebra error; logical X and Z do not anticommute; or when `logical_qubit_count`, `validate_operator`, `anticommutes_with` or `multiply` fails.
     pub fn new(
         code: &LogicalCode,
         x: LogicalOperator,
@@ -510,19 +523,19 @@ impl LogicalBasis {
 
     /// Returns logical X.
     #[must_use]
-    pub fn x(&self) -> &LogicalOperator {
+    pub const fn x(&self) -> &LogicalOperator {
         &self.x
     }
 
     /// Returns logical Y.
     #[must_use]
-    pub fn y(&self) -> &LogicalOperator {
+    pub const fn y(&self) -> &LogicalOperator {
         &self.y
     }
 
     /// Returns logical Z.
     #[must_use]
-    pub fn z(&self) -> &LogicalOperator {
+    pub const fn z(&self) -> &LogicalOperator {
         &self.z
     }
 }
@@ -541,6 +554,10 @@ pub struct LogicalBasisPair {
 
 impl LogicalBasisPair {
     /// Creates a logical basis pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: logical operator was declared with the wrong type.
     pub fn new(index: usize, x: LogicalOperator, z: LogicalOperator) -> Result<Self, LogicalError> {
         if x.logical_pauli() != LogicalPauli::X {
             return Err(LogicalError::WrongLogicalType {
@@ -567,13 +584,13 @@ impl LogicalBasisPair {
 
     /// Returns logical X.
     #[must_use]
-    pub fn x(&self) -> &LogicalOperator {
+    pub const fn x(&self) -> &LogicalOperator {
         &self.x
     }
 
     /// Returns logical Z.
     #[must_use]
-    pub fn z(&self) -> &LogicalOperator {
+    pub const fn z(&self) -> &LogicalOperator {
         &self.z
     }
 }
@@ -591,11 +608,15 @@ pub struct LogicalBasisSet {
 impl LogicalBasisSet {
     /// Creates an empty basis set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self { pairs: Vec::new() }
     }
 
     /// Creates a basis set from all logical X/Z pairs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: code contains no encoded logical qubits; A logical identifier was duplicated; physical-qubit dimension mismatch; underlying stabilizer algebra error; logical X and Z do not anticommute; or when `logical_qubit_count`, `validate_operator` or `anticommutes_with` fails.
     pub fn from_pairs(
         code: &LogicalCode,
         mut pairs: Vec<LogicalBasisPair>,
@@ -708,13 +729,13 @@ impl LogicalBasisSet {
 
     /// Returns the number of encoded logical qubits represented.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.pairs.len()
     }
 
     /// Returns true when no logical basis exists.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.pairs.is_empty()
     }
 
@@ -751,6 +772,10 @@ pub struct LogicalCode {
 
 impl LogicalCode {
     /// Creates a logical-code context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate` fails.
     pub fn new(stabilizers: StabilizerGroup) -> Result<Self, LogicalError> {
         stabilizers.validate().map_err(LogicalError::Stabilizer)?;
 
@@ -758,6 +783,10 @@ impl LogicalCode {
     }
 
     /// Creates a logical-code context under explicit QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_with_limits` fails.
     pub fn new_with_limits(
         stabilizers: StabilizerGroup,
         limits: &QecLimits,
@@ -771,7 +800,7 @@ impl LogicalCode {
 
     /// Returns the underlying stabilizer group.
     #[must_use]
-    pub fn stabilizers(&self) -> &StabilizerGroup {
+    pub const fn stabilizers(&self) -> &StabilizerGroup {
         &self.stabilizers
     }
 
@@ -783,11 +812,19 @@ impl LogicalCode {
 
     /// Returns the number of stabilizer generators.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn generator_count(&self) -> usize {
         self.stabilizers.len()
     }
 
     /// Returns the stabilizer rank.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error.
     pub fn stabilizer_rank(&self) -> Result<usize, LogicalError> {
         self.stabilizers.rank().map_err(LogicalError::Stabilizer)
     }
@@ -797,6 +834,10 @@ impl LogicalCode {
     /// ```text
     /// k = n - rank(S)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error.
     pub fn logical_qubit_count(&self) -> Result<usize, LogicalError> {
         self.stabilizers
             .logical_qubit_count()
@@ -804,7 +845,11 @@ impl LogicalCode {
     }
 
     /// Validates an operator's physical-qubit dimension.
-    pub fn validate_dimensions(&self, operator: &PauliString) -> Result<(), LogicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: physical-qubit dimension mismatch.
+    pub const fn validate_dimensions(&self, operator: &PauliString) -> Result<(), LogicalError> {
         if operator.num_qubits() != self.num_qubits() {
             return Err(LogicalError::QubitCountMismatch {
                 expected: self.num_qubits(),
@@ -816,6 +861,10 @@ impl LogicalCode {
     }
 
     /// Returns whether an operator commutes with all stabilizers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` fails.
     pub fn commutes_with_stabilizers(&self, operator: &PauliString) -> Result<bool, LogicalError> {
         self.validate_dimensions(operator)?;
 
@@ -825,6 +874,10 @@ impl LogicalCode {
     }
 
     /// Returns whether an operator belongs to the stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` fails.
     pub fn is_stabilizer(&self, operator: &PauliString) -> Result<bool, LogicalError> {
         self.validate_dimensions(operator)?;
 
@@ -834,6 +887,10 @@ impl LogicalCode {
     }
 
     /// Resource-aware stabilizer membership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` fails.
     pub fn is_stabilizer_with_limits(
         &self,
         operator: &PauliString,
@@ -847,6 +904,10 @@ impl LogicalCode {
     }
 
     /// Classifies a physical Pauli relative to the code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate_dimensions`, `is_stabilizer` or `commutes_with_stabilizers` fails.
     pub fn classify(&self, operator: &PauliString) -> Result<LogicalClassification, LogicalError> {
         self.validate_dimensions(operator)?;
 
@@ -866,6 +927,10 @@ impl LogicalCode {
     }
 
     /// Resource-aware classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions`, `validate_with_limits`, `contains_with_limits` or `is_in_normalizer` fails.
     pub fn classify_with_limits(
         &self,
         operator: &PauliString,
@@ -901,6 +966,10 @@ impl LogicalCode {
     }
 
     /// Validates a proposed logical operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: logical operator was declared with the wrong type; candidate is stabilizer-equivalent to identity; operator does not commute with the stabilizer group; or when `validate_dimensions` or `classify` fails.
     pub fn validate_operator(&self, logical: &LogicalOperator) -> Result<(), LogicalError> {
         self.validate_dimensions(logical.operator())?;
 
@@ -927,6 +996,10 @@ impl LogicalCode {
     }
 
     /// Creates and validates a logical operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate_operator` fails.
     pub fn logical_operator(
         &self,
         logical_pauli: LogicalPauli,
@@ -940,6 +1013,10 @@ impl LogicalCode {
     }
 
     /// Classifies a logical operator against a validated single-qubit basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; logical basis is incomplete; or when `validate_dimensions`, `classify` or `anticommutes_with` fails.
     pub fn logical_effect(
         &self,
         operator: &PauliString,
@@ -986,6 +1063,10 @@ impl LogicalCode {
     }
 
     /// Converts a single-qubit logical effect to a logical outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `logical_effect` fails.
     pub fn logical_outcome(
         &self,
         operator: &PauliString,
@@ -999,6 +1080,10 @@ impl LogicalCode {
     /// ```text
     /// residual = physical_error * correction
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` or `multiply` fails.
     pub fn analyze_residual(
         &self,
         physical_error: &PauliString,
@@ -1017,6 +1102,10 @@ impl LogicalCode {
     }
 
     /// Returns the residual logical outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `analyze_residual` fails.
     pub fn residual_outcome(
         &self,
         physical_error: &PauliString,
@@ -1034,6 +1123,14 @@ impl LogicalCode {
     ///
     /// The returned vector contains one logical Pauli per encoded logical
     /// qubit, in ascending logical-qubit order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: logical basis is incomplete; operator does not commute with the stabilizer group; A bounded allocation failed; underlying stabilizer algebra error; or when `validate_dimensions`, `logical_qubit_count`, `classify` or `try_reserve` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn logical_pauli_vector(
         &self,
         operator: &PauliString,
@@ -1102,6 +1199,10 @@ impl LogicalCode {
     /// ```text
     /// P ~ Q  iff  P * Q ∈ S
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` or `multiply` fails.
     pub fn logically_equivalent(
         &self,
         first: &PauliString,
@@ -1116,6 +1217,10 @@ impl LogicalCode {
     }
 
     /// Resource-aware logical equivalence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: underlying stabilizer algebra error; or when `validate_dimensions` or `multiply` fails.
     pub fn logically_equivalent_with_limits(
         &self,
         first: &PauliString,
@@ -1139,6 +1244,10 @@ impl LogicalCode {
 /// candidates.
 ///
 /// This function does NOT enumerate the full Pauli group.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] when `validate_dimensions` or `classify` fails.
 pub fn minimum_logical_weight(
     code: &LogicalCode,
     candidates: &[PauliString],
@@ -1166,6 +1275,10 @@ pub fn minimum_logical_weight(
 
 /// Returns whether two physical Pauli operators implement the same logical
 /// operation.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] when the input violates this function's preconditions.
 pub fn logically_equivalent(
     code: &LogicalCode,
     first: &PauliString,
@@ -1175,6 +1288,10 @@ pub fn logically_equivalent(
 }
 
 /// Resource-aware logical equivalence.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] when the input violates this function's preconditions.
 pub fn logically_equivalent_with_limits(
     code: &LogicalCode,
     first: &PauliString,
@@ -1188,6 +1305,10 @@ pub fn logically_equivalent_with_limits(
 ///
 /// For decoder correctness, prefer `analyze_decoder_result` when the original
 /// physical error is available.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] when the analysis input is invalid.
 pub fn analyze_correction(
     code: &LogicalCode,
     correction: &PauliString,
@@ -1197,6 +1318,10 @@ pub fn analyze_correction(
 }
 
 /// Analyzes the residual produced by a decoder.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] when the analysis input is invalid.
 pub fn analyze_decoder_result(
     code: &LogicalCode,
     physical_error: &PauliString,
@@ -1220,6 +1345,10 @@ pub fn identity_operator(num_qubits: usize) -> PauliString {
 ///
 /// Duplicate assignments are rejected rather than silently overwriting an
 /// earlier assignment.
+///
+/// # Errors
+///
+/// Returns a [`LogicalError`] in these cases: pauli assignment references an invalid qubit; A physical qubit was assigned more than once; underlying stabilizer algebra error; or when `set_pauli` fails.
 pub fn pauli_operator(
     num_qubits: usize,
     assignments: &[(usize, Pauli)],
@@ -1608,6 +1737,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn residual_identity_is_success() {
         let code = simple_code();
 

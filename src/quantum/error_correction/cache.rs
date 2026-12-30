@@ -283,20 +283,24 @@ impl fmt::Display for CacheError {
 impl std::error::Error for CacheError {}
 
 impl From<CacheError> for QecError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: CacheError) -> Self {
         match error {
-            CacheError::InvalidConfiguration(message) => QecError::CacheInvalid {
+            CacheError::InvalidConfiguration(message) => Self::CacheInvalid {
                 message: message.to_owned(),
             },
 
-            CacheError::InvalidContext(message) => QecError::CacheInvalid {
+            CacheError::InvalidContext(message) => Self::CacheInvalid {
                 message: message.to_owned(),
             },
 
             CacheError::EntryTooLarge {
                 size_bytes,
                 max_bytes,
-            } => QecError::MemoryLimitExceeded {
+            } => Self::MemoryLimitExceeded {
                 requested_bytes: size_bytes,
                 current_bytes: 0,
                 limit_bytes: max_bytes,
@@ -307,40 +311,40 @@ impl From<CacheError> for QecError {
                 required_bytes,
                 available_bytes,
                 ..
-            } => QecError::MemoryLimitExceeded {
+            } => Self::MemoryLimitExceeded {
                 requested_bytes: required_bytes,
                 current_bytes: 0,
                 limit_bytes: available_bytes,
                 message: "cache admission blocked by protected entries".to_owned(),
             },
 
-            CacheError::ResourceAccountingOverflow => QecError::CacheInvalid {
+            CacheError::ResourceAccountingOverflow => Self::CacheInvalid {
                 message: "cache resource accounting overflow".to_owned(),
             },
 
-            CacheError::LockPoisoned => QecError::CacheInvalid {
+            CacheError::LockPoisoned => Self::CacheInvalid {
                 message: "cache state lock poisoned".to_owned(),
             },
 
-            CacheError::IntegrityFailure => QecError::CacheInvalid {
+            CacheError::IntegrityFailure => Self::CacheInvalid {
                 message: "cache entry integrity validation failed".to_owned(),
             },
 
-            CacheError::Expired => QecError::CacheInvalid {
+            CacheError::Expired => Self::CacheInvalid {
                 message: "cache entry expired".to_owned(),
             },
 
-            CacheError::NotFound => QecError::CacheInvalid {
+            CacheError::NotFound => Self::CacheInvalid {
                 message: "cache entry not found".to_owned(),
             },
 
-            CacheError::IncompatibleContext => QecError::CacheInvalid {
+            CacheError::IncompatibleContext => Self::CacheInvalid {
                 message: "cache entry has incompatible execution context".to_owned(),
             },
 
-            CacheError::AccountingRejected { message } => QecError::CacheInvalid { message },
+            CacheError::AccountingRejected { message } => Self::CacheInvalid { message },
 
-            CacheError::VersionMismatch { expected, actual } => QecError::VersionMismatch {
+            CacheError::VersionMismatch { expected, actual } => Self::VersionMismatch {
                 component: "cache".to_owned(),
                 expected: expected.to_string(),
                 actual: actual.to_string(),
@@ -407,7 +411,11 @@ impl Default for CacheConfig {
 
 impl CacheConfig {
     /// Validates cache-local configuration.
-    pub fn validate(&self) -> Result<(), CacheError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: cache configuration is invalid.
+    pub const fn validate(&self) -> Result<(), CacheError> {
         if self.max_entries == 0 {
             return Err(CacheError::InvalidConfiguration(
                 "max_entries must be greater than zero",
@@ -478,6 +486,10 @@ impl Default for CacheContext {
 
 impl CacheContext {
     /// Validates the context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: invalid cache execution context; cache schema/version is incompatible.
     pub fn validate(&self) -> Result<(), CacheError> {
         if self.code_hash == 0 {
             return Err(CacheError::InvalidContext("code_hash must be non-zero"));
@@ -528,6 +540,7 @@ impl CacheContext {
     }
 
     /// Returns a deterministic context fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         let mut hash = FNV_OFFSET;
 
@@ -588,7 +601,7 @@ where
     F: Fn(&[u8]) -> u64 + Send + Sync,
 {
     /// Creates a function-backed verifier.
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
@@ -614,9 +627,17 @@ where
 /// [`NoopCacheAccounting`].
 pub trait CacheAccounting: Send + Sync {
     /// Reserve cache memory before insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when capacity is exhausted.
     fn reserve_cache_bytes(&self, bytes: u64) -> Result<(), CacheError>;
 
     /// Release previously reserved cache memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when the input violates this function's preconditions.
     fn release_cache_bytes(&self, bytes: u64) -> Result<(), CacheError>;
 }
 
@@ -656,6 +677,10 @@ pub trait CacheValue: Clone + Send + Sync + 'static {
 // Cache entry
 // ============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct CacheEntry<V> {
     value: V,
     size_bytes: u64,
@@ -724,16 +749,24 @@ impl<K, V> CacheState<K, V> {
         }
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn next_sequence(&mut self) -> u64 {
         let sequence = self.next_sequence;
 
-        self.next_sequence = self.next_sequence.checked_add(1).unwrap_or(u64::MAX);
+        self.next_sequence = self.next_sequence.saturating_add(1);
 
         sequence
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn bump_generation(&mut self) {
-        self.generation = self.generation.checked_add(1).unwrap_or(u64::MAX);
+        self.generation = self.generation.saturating_add(1);
 
         self.stats.generation = self.generation;
     }
@@ -785,6 +818,10 @@ where
     V: CacheValue,
 {
     /// Creates a cache using the canonical QEC resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when the arguments are invalid.
     pub fn new(config: CacheConfig, limits: QecLimits) -> Result<Self, CacheError> {
         Self::with_integrity_and_accounting(
             config,
@@ -795,6 +832,10 @@ where
     }
 
     /// Creates a cache with custom integrity verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when the value is rejected.
     pub fn with_integrity(
         config: CacheConfig,
         limits: QecLimits,
@@ -809,6 +850,10 @@ where
     }
 
     /// Creates a cache with both integrity and runtime accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: cache configuration is invalid; or when `validate` fails.
     pub fn with_integrity_and_accounting(
         config: CacheConfig,
         limits: QecLimits,
@@ -830,36 +875,55 @@ where
     }
 
     /// Returns cache configuration.
-    pub fn config(&self) -> &CacheConfig {
+    #[must_use]
+    pub const fn config(&self) -> &CacheConfig {
         &self.config
     }
 
     /// Returns the canonical QEC resource policy.
-    pub fn limits(&self) -> &QecLimits {
+    #[must_use]
+    pub const fn limits(&self) -> &QecLimits {
         &self.limits
     }
 
     /// Returns the cache artifact schema version.
+    #[must_use]
     pub const fn schema_version() -> Version {
         ArtifactKind::Cache.current_version()
     }
 
     /// Returns statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn stats(&self) -> Result<CacheStats, CacheError> {
         Ok(self.lock_state()?.stats)
     }
 
     /// Returns current accounted cache bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn memory_usage_bytes(&self) -> Result<u64, CacheError> {
         Ok(self.lock_state()?.bytes)
     }
 
     /// Returns number of entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn len(&self) -> Result<usize, CacheError> {
         Ok(self.lock_state()?.entries.len())
     }
 
     /// Returns whether the cache is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn is_empty(&self) -> Result<bool, CacheError> {
         Ok(self.lock_state()?.entries.is_empty())
     }
@@ -871,6 +935,14 @@ where
     /// - existing data is not removed until admission succeeds;
     /// - protected entries are never evicted unless configured;
     /// - runtime accounting is reserved before committing the new entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: entry size exceeds the cache's maximum single-entry size; checked cache accounting overflowed; the cache cannot admit an entry because protected entries prevent sufficient deterministic eviction; or when `validate`, `increment_rejected_entries`, `lock_state` or `evict_until_fit` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn insert(&self, key: K, value: V, context: CacheContext) -> Result<bool, CacheError> {
         context.validate()?;
 
@@ -891,11 +963,7 @@ where
 
         let mut state = self.lock_state()?;
 
-        let old_size = state
-            .entries
-            .get(&key)
-            .map(|entry| entry.size_bytes)
-            .unwrap_or(0);
+        let old_size = state.entries.get(&key).map_or(0, |entry| entry.size_bytes);
 
         let projected_bytes = state
             .bytes
@@ -911,8 +979,8 @@ where
 
         self.evict_until_fit(
             &mut state,
+            &key,
             size_bytes,
-            old_size,
             projected_entries,
             projected_bytes,
         )?;
@@ -921,11 +989,7 @@ where
          * Recalculate after eviction because eviction may have changed the
          * current state.
          */
-        let current_old_size = state
-            .entries
-            .get(&key)
-            .map(|entry| entry.size_bytes)
-            .unwrap_or(0);
+        let current_old_size = state.entries.get(&key).map_or(0, |entry| entry.size_bytes);
 
         let final_bytes = state
             .bytes
@@ -1023,6 +1087,18 @@ where
     }
 
     /// Inserts a pinned entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `insert` or `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn insert_pinned(
         &self,
         key: K,
@@ -1045,6 +1121,18 @@ where
     /// An incompatible entry is a cache miss, not a correctness failure.
     ///
     /// Corrupt entries are removed and reported as `IntegrityFailure`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: entry was not found; entry integrity validation failed; or when `validate`, `lock_state`, `remove_internal` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn get(&self, key: &K, context: &CacheContext) -> Result<Option<V>, CacheError> {
         context.validate()?;
 
@@ -1052,14 +1140,12 @@ where
 
         let mut state = self.lock_state()?;
 
-        let expired = match state.entries.get(key) {
-            Some(entry) => entry_expired(entry, now, self.config.ttl),
+        let expired = if let Some(entry) = state.entries.get(key) {
+            entry_expired(entry, now, self.config.ttl)
+        } else {
+            state.stats.misses = state.stats.misses.saturating_add(1);
 
-            None => {
-                state.stats.misses = state.stats.misses.saturating_add(1);
-
-                return Ok(None);
-            }
+            return Ok(None);
         };
 
         if expired {
@@ -1131,6 +1217,10 @@ where
     /// Cache failure never prevents recomputation except for an explicit
     /// integrity failure. In that case callers should decide whether the
     /// failure represents a security boundary violation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] in these cases: entry size exceeds the cache's maximum single-entry size; the cache cannot admit an entry because protected entries prevent sufficient deterministic eviction; or when `compute` fails.
     pub fn get_or_insert_with<F>(
         &self,
         key: K,
@@ -1163,6 +1253,10 @@ where
     }
 
     /// Pins an existing entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn pin(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
@@ -1177,6 +1271,10 @@ where
     }
 
     /// Unpins an existing entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn unpin(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
@@ -1191,6 +1289,14 @@ where
     }
 
     /// Invalidates one cache entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` or `remove_internal` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn invalidate(&self, key: &K) -> Result<bool, CacheError> {
         let mut state = self.lock_state()?;
 
@@ -1207,6 +1313,14 @@ where
     }
 
     /// Invalidates all entries belonging to a context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `validate`, `lock_state` or `remove_internal` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn invalidate_context(&self, context: &CacheContext) -> Result<usize, CacheError> {
         context.validate()?;
 
@@ -1243,6 +1357,14 @@ where
     }
 
     /// Clears the cache.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` or `release_cache_bytes` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn clear(&self) -> Result<(), CacheError> {
         let mut state = self.lock_state()?;
 
@@ -1262,10 +1384,17 @@ where
     }
 
     /// Removes expired entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` or `remove_internal` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn purge_expired(&self) -> Result<usize, CacheError> {
-        let ttl = match self.config.ttl {
-            Some(ttl) => ttl,
-            None => return Ok(0),
+        let Some(ttl) = self.config.ttl else {
+            return Ok(0);
         };
 
         let now = Instant::now();
@@ -1303,6 +1432,10 @@ where
     }
 
     /// Returns the current generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CacheError`] when `lock_state` fails.
     pub fn generation(&self) -> Result<u64, CacheError> {
         Ok(self.lock_state()?.generation)
     }
@@ -1315,6 +1448,10 @@ where
         self.state.lock().map_err(|_| CacheError::LockPoisoned)
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn increment_rejected_entries(&self) -> Result<(), CacheError> {
         let mut state = self.lock_state()?;
 
@@ -1324,9 +1461,8 @@ where
     }
 
     fn remove_internal(&self, state: &mut CacheState<K, V>, key: &K) -> Result<bool, CacheError> {
-        let entry = match state.entries.remove(key) {
-            Some(entry) => entry,
-            None => return Ok(false),
+        let Some(entry) = state.entries.remove(key) else {
+            return Ok(false);
         };
 
         state.bytes = state
@@ -1342,33 +1478,24 @@ where
     fn evict_until_fit(
         &self,
         state: &mut CacheState<K, V>,
+        incoming_key: &K,
         incoming_size: u64,
-        replacement_size: u64,
         projected_entries: usize,
         projected_bytes: u64,
     ) -> Result<(), CacheError> {
-        let _ = replacement_size;
-
         let mut target_entries = projected_entries;
         let mut target_bytes = projected_bytes;
 
         while target_entries > self.config.max_entries
             || target_bytes > self.limits.max_memory_bytes
         {
-            let key = match self.select_eviction_candidate(state) {
-                Some(key) => key,
-
-                None => {
-                    return Err(CacheError::AdmissionBlocked {
-                        required_bytes: incoming_size,
-                        available_bytes: self.limits.max_memory_bytes.saturating_sub(state.bytes),
-                        required_entries: target_entries,
-                        available_entries: self
-                            .config
-                            .max_entries
-                            .saturating_sub(state.entries.len()),
-                    });
-                }
+            let Some(key) = self.select_eviction_candidate(state) else {
+                return Err(CacheError::AdmissionBlocked {
+                    required_bytes: incoming_size,
+                    available_bytes: self.limits.max_memory_bytes.saturating_sub(state.bytes),
+                    required_entries: target_entries,
+                    available_entries: self.config.max_entries.saturating_sub(state.entries.len()),
+                });
             };
 
             let removed = state.entries.remove(&key).ok_or(CacheError::NotFound)?;
@@ -1380,29 +1507,25 @@ where
 
             self.accounting.release_cache_bytes(removed.size_bytes)?;
 
-            target_entries = if state.entries.contains_key(&key) {
-                state.entries.len()
-            } else {
-                state.entries.len()
-            };
-
             /*
-             * Recompute rather than relying on stale arithmetic. This is
-             * important for correctness when several entries are evicted.
+             * Recompute from the current state rather than relying on stale
+             * arithmetic. When the incoming entry replaces one that is still
+             * cached, it adds no entry and frees the old entry's bytes.
              */
-            target_entries =
-                state
-                    .entries
-                    .len()
-                    .saturating_add(if state.entries.contains_key(&key) {
-                        0
-                    } else {
-                        1
-                    });
+            let replaced_size = state
+                .entries
+                .get(incoming_key)
+                .map(|entry| entry.size_bytes);
+
+            target_entries = state
+                .entries
+                .len()
+                .saturating_add(usize::from(replaced_size.is_none()));
 
             target_bytes = state
                 .bytes
-                .checked_add(incoming_size)
+                .checked_sub(replaced_size.unwrap_or(0))
+                .and_then(|bytes| bytes.checked_add(incoming_size))
                 .ok_or(CacheError::ResourceAccountingOverflow)?;
 
             state.stats.evictions = state.stats.evictions.saturating_add(1);
@@ -1448,8 +1571,8 @@ where
 // Helpers
 // ============================================================================
 
-const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x100000001b3;
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+const FNV_PRIME: u64 = 0x0100_0000_01b3;
 
 fn hash_u64(mut hash: u64, value: u64) -> u64 {
     for byte in value.to_le_bytes() {
@@ -1460,6 +1583,10 @@ fn hash_u64(mut hash: u64, value: u64) -> u64 {
     hash
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn entry_expired<V>(entry: &CacheEntry<V>, now: Instant, ttl: Option<Duration>) -> bool {
     match ttl {
         Some(ttl) => now.duration_since(entry.created_at) >= ttl,
@@ -1483,11 +1610,13 @@ pub struct BytesValue {
 
 impl BytesValue {
     /// Creates a byte-backed cache value.
-    pub fn new(bytes: Vec<u8>) -> Self {
+    #[must_use]
+    pub const fn new(bytes: Vec<u8>) -> Self {
         Self { bytes }
     }
 
     /// Returns the contained bytes.
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -1524,6 +1653,10 @@ mod tests {
         }
     }
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn cache(max_entries: usize, max_memory: u64) -> QecCache<String, BytesValue> {
         let config = CacheConfig {
             max_entries,
@@ -1583,6 +1716,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn fifo_eviction_does_not_over_evict() {
         let mut config = CacheConfig::default();
         config.max_entries = 2;

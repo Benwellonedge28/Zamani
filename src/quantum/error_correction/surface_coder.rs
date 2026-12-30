@@ -131,20 +131,24 @@ impl std::error::Error for DecoderError {}
 impl From<DecoderError> for QecError {
     fn from(error: DecoderError) -> Self {
         match error {
-            DecoderError::Cancelled => QecError::cancelled("surface-code decoding cancelled"),
+            DecoderError::Cancelled => Self::cancelled("surface-code decoding cancelled"),
             DecoderError::SyndromeLengthMismatch { .. } => {
-                QecError::invalid_syndrome(error.to_string())
+                Self::invalid_syndrome(error.to_string())
             }
-            DecoderError::InvalidTopology { .. } => QecError::invalid_topology(error.to_string()),
-            DecoderError::Stabilizer(stabilizer) => QecError::from(stabilizer),
+            DecoderError::InvalidTopology { .. } => Self::invalid_topology(error.to_string()),
+            DecoderError::Stabilizer(stabilizer) => Self::from(stabilizer),
             DecoderError::InvalidResult { .. } => {
-                QecError::decoder_failure(DecoderKind::SurfaceCode, error.to_string())
+                Self::decoder_failure(DecoderKind::SurfaceCode, error.to_string())
             }
         }
     }
 }
 
 /// Validates that a syndrome has one bit per stabilizer generator.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn validate_syndrome(
     syndrome: &Syndrome,
     stabilizers: &StabilizerGroup,
@@ -235,7 +239,11 @@ impl SurfaceDecoderConfig {
     }
 
     /// Validates the algorithm configuration.
-    pub fn validate(&self) -> Result<(), SurfaceCodeDecoderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] in these cases: search weight was zero.
+    pub const fn validate(&self) -> Result<(), SurfaceCodeDecoderError> {
         if self.max_search_weight == 0 {
             return Err(SurfaceCodeDecoderError::InvalidSearchWeight { weight: 0 });
         }
@@ -305,11 +313,19 @@ pub struct SurfaceCodeDecoder {
 
 impl SurfaceCodeDecoder {
     /// Creates a reference decoder with the default QEC policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] when the arguments are invalid.
     pub fn new(code: SurfaceCode) -> Result<Self, SurfaceCodeDecoderError> {
         Self::with_limits_and_config(code, QecLimits::default(), SurfaceDecoderConfig::default())
     }
 
     /// Creates a decoder with an explicit QEC policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] when the arguments are invalid.
     pub fn new_with_limits(
         code: SurfaceCode,
         limits: &QecLimits,
@@ -318,6 +334,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Creates a decoder with explicit policy and algorithm configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] in these cases: QEC resource policy is invalid; surface-code topology is invalid; search weight exceeds the configured global policy; search weight cannot exceed the number of physical qubits; or when `validate` or `validate_with_limits` fails.
     pub fn with_limits_and_config(
         code: SurfaceCode,
         limits: QecLimits,
@@ -372,7 +392,7 @@ impl SurfaceCodeDecoder {
 
     /// Returns the validated surface-code topology.
     #[must_use]
-    pub fn code(&self) -> &SurfaceCode {
+    pub const fn code(&self) -> &SurfaceCode {
         &self.code
     }
 
@@ -390,6 +410,10 @@ impl SurfaceCodeDecoder {
 
     /// Returns the number of data qubits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn num_qubits(&self) -> usize {
         self.code.num_data_qubits()
     }
@@ -407,6 +431,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Converts a validated syndrome into deterministic detection events.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] in these cases: syndrome refers to an unknown stabilizer; or when `validate_syndrome` fails.
     pub fn detection_events(
         &self,
         syndrome: &Syndrome,
@@ -435,6 +463,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Validates a syndrome against the code's stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] in these cases: surface-code topology is invalid; generic decoder-contract failure; or when `stabilizer_group` fails.
     pub fn validate_syndrome(&self, syndrome: &Syndrome) -> Result<(), SurfaceCodeDecoderError> {
         let stabilizers = self
             .code
@@ -445,6 +477,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Performs reference decoding with a fresh cancellation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] when the input cannot be decoded.
     pub fn decode_surface(
         &self,
         syndrome: &Syndrome,
@@ -470,6 +506,10 @@ impl SurfaceCodeDecoder {
     ///
     /// The first correction found is therefore the first correction under
     /// the decoder's deterministic lexicographic ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeDecoderError`] in these cases: the decoder was cancelled; surface-code topology is invalid; generic decoder-contract failure; no correction was found inside the configured search region; or when `validate_syndrome`, `stabilizer_group`, `search_weight` or `verify_correction` fails.
     pub fn decode_surface_with_cancellation(
         &self,
         syndrome: &Syndrome,
@@ -545,6 +585,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Verifies that a correction reproduces the requested syndrome.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_correction(
         &self,
         correction: &Correction,
@@ -598,6 +642,10 @@ impl SurfaceCodeDecoder {
     }
 
     /// Enumerates supports in lexicographic order.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn search_supports(
         &self,
         syndrome: &Syndrome,
@@ -669,6 +717,14 @@ impl SurfaceCodeDecoder {
     }
 
     /// Enumerates X/Y/Z assignments for a fixed support.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn search_paulis(
         &self,
         syndrome: &Syndrome,
@@ -706,12 +762,12 @@ impl SurfaceCodeDecoder {
             for (&qubit, &pauli) in support.iter().zip(paulis.iter()) {
                 operator
                     .set_pauli(QubitIndex::new(qubit), pauli)
-                    .map_err(|error| SurfaceCodeDecoderError::Stabilizer(error))?;
+                    .map_err(SurfaceCodeDecoderError::Stabilizer)?;
             }
 
             let produced = stabilizers
                 .syndrome(&operator)
-                .map_err(|error| SurfaceCodeDecoderError::Stabilizer(error))?;
+                .map_err(SurfaceCodeDecoderError::Stabilizer)?;
 
             if produced == *syndrome {
                 return Ok(Some(operator));
@@ -781,21 +837,21 @@ impl Decoder for SurfaceCodeDecoder {
 impl From<SurfaceCodeDecoderError> for QecError {
     fn from(error: SurfaceCodeDecoderError) -> Self {
         match error {
-            SurfaceCodeDecoderError::SurfaceCode(error) => QecError::from(error),
-            SurfaceCodeDecoderError::InvalidLimits(error) => QecError::from(error),
+            SurfaceCodeDecoderError::SurfaceCode(error) => Self::from(error),
+            SurfaceCodeDecoderError::InvalidLimits(error) => Self::from(error),
             SurfaceCodeDecoderError::Cancellation(reason) => {
-                QecError::cancelled(format!("surface-code decoding cancelled: {reason}"))
+                Self::cancelled(format!("surface-code decoding cancelled: {reason}"))
             }
             SurfaceCodeDecoderError::ResourceLimitExceeded {
                 requested, maximum, ..
-            } => QecError::resource_limit(
+            } => Self::resource_limit(
                 super::errors::ResourceKind::DecoderIterations,
                 requested as u128,
                 0,
                 maximum as u128,
                 error.to_string(),
             ),
-            other => QecError::from(other.into_decoder_error()),
+            other => Self::from(other.into_decoder_error()),
         }
     }
 }

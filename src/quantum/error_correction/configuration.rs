@@ -90,7 +90,7 @@
 
 use core::fmt;
 
-use serde::de::{self, Deserializer, Visitor};
+use serde::de::{self, Deserializer};
 use serde::ser::Serializer;
 use serde::{Deserialize, Serialize};
 
@@ -238,7 +238,7 @@ impl QecConfig {
     pub fn deterministic_test() -> Self {
         let mut config = Self::production();
 
-        config.name = "zamani-qec-deterministic-test".to_owned();
+        "zamani-qec-deterministic-test".clone_into(&mut config.name);
 
         config.determinism.enabled = true;
         config.determinism.seed = Some(0x5A4D_414E_4951_4543);
@@ -271,6 +271,10 @@ impl QecConfig {
     /// - no QPU access;
     /// - no network access;
     /// - no resource reservation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] when `validate_schema`, `validate_identity` or `validate` fails.
     pub fn validate(&self) -> ConfigurationResult<()> {
         self.validate_schema()?;
         self.validate_identity()?;
@@ -300,6 +304,10 @@ impl QecConfig {
     }
 
     /// Returns an error if the configuration is invalid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] when validation finds a violated invariant.
     pub fn validate_or_error(&self) -> ConfigurationResult<()> {
         self.validate()
     }
@@ -361,6 +369,10 @@ impl QecConfig {
     /// Returns a copy of the canonical resource policy after validation.
     ///
     /// This does not reserve resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] when `validate` fails.
     pub fn validated_limits(&self) -> ConfigurationResult<QecLimits> {
         self.limits
             .validate()
@@ -373,7 +385,7 @@ impl QecConfig {
     ///
     /// This does not authorize the caller.
     #[must_use]
-    pub fn requires_capability(&self, capability: CapabilityName) -> bool {
+    pub const fn requires_capability(&self, capability: CapabilityName) -> bool {
         match capability {
             CapabilityName::Decode => self.capabilities.decode,
             CapabilityName::Simulate => self.capabilities.simulate,
@@ -399,7 +411,7 @@ impl QecConfig {
         }
     }
 
-    fn validate_schema(&self) -> ConfigurationResult<()> {
+    const fn validate_schema(&self) -> ConfigurationResult<()> {
         if self.schema_version != CONFIGURATION_SCHEMA_VERSION {
             return Err(ConfigurationError::UnsupportedSchemaVersion {
                 expected: CONFIGURATION_SCHEMA_VERSION,
@@ -452,8 +464,8 @@ impl QecConfig {
         if self.memory.max_bytes > self.limits.max_memory_bytes {
             return Err(ConfigurationError::LimitMismatch {
                 field: "memory.max_bytes",
-                configured: self.memory.max_bytes as u128,
-                maximum: self.limits.max_memory_bytes as u128,
+                configured: u128::from(self.memory.max_bytes),
+                maximum: u128::from(self.limits.max_memory_bytes),
             });
         }
 
@@ -476,8 +488,8 @@ impl QecConfig {
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "checkpointing.max_size_bytes",
-                configured: self.checkpointing.max_size_bytes as u128,
-                maximum: self.limits.max_checkpoint_size_bytes as u128,
+                configured: u128::from(self.checkpointing.max_size_bytes),
+                maximum: u128::from(self.limits.max_checkpoint_size_bytes),
             });
         }
 
@@ -499,7 +511,7 @@ impl QecConfig {
         if self.decoder.max_iterations > self.limits.max_decoder_iterations as u64 {
             return Err(ConfigurationError::LimitMismatch {
                 field: "decoder.max_iterations",
-                configured: self.decoder.max_iterations as u128,
+                configured: u128::from(self.decoder.max_iterations),
                 maximum: self.limits.max_decoder_iterations as u128,
             });
         }
@@ -509,7 +521,7 @@ impl QecConfig {
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "streaming.buffer_capacity_events",
-                configured: self.streaming.buffer_capacity_events as u128,
+                configured: u128::from(self.streaming.buffer_capacity_events),
                 maximum: self.limits.max_stream_buffer_events as u128,
             });
         }
@@ -519,7 +531,7 @@ impl QecConfig {
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "partitioning.partitions",
-                configured: self.partitioning.partitions as u128,
+                configured: u128::from(self.partitioning.partitions),
                 maximum: self.limits.max_partitions as u128,
             });
         }
@@ -529,7 +541,7 @@ impl QecConfig {
         {
             return Err(ConfigurationError::LimitMismatch {
                 field: "partitioning.max_events_per_partition",
-                configured: self.partitioning.max_events_per_partition as u128,
+                configured: u128::from(self.partitioning.max_events_per_partition),
                 maximum: self.limits.max_syndrome_events as u128,
             });
         }
@@ -537,23 +549,23 @@ impl QecConfig {
         if self.qpu.enabled && self.qpu.shots > self.limits.max_qpu_shots {
             return Err(ConfigurationError::LimitMismatch {
                 field: "qpu.shots",
-                configured: self.qpu.shots as u128,
-                maximum: self.limits.max_qpu_shots as u128,
+                configured: u128::from(self.qpu.shots),
+                maximum: u128::from(self.limits.max_qpu_shots),
             });
         }
 
         if self.qpu.enabled && self.qpu.max_circuits > self.limits.max_qpu_circuits {
             return Err(ConfigurationError::LimitMismatch {
                 field: "qpu.max_circuits",
-                configured: self.qpu.max_circuits as u128,
-                maximum: self.limits.max_qpu_circuits as u128,
+                configured: u128::from(self.qpu.max_circuits),
+                maximum: u128::from(self.limits.max_qpu_circuits),
             });
         }
 
         Ok(())
     }
 
-    fn validate_execution_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_execution_relationships(&self) -> ConfigurationResult<()> {
         if self.backend.maximum_in_flight_operations == 0 {
             return Err(ConfigurationError::InvalidValue {
                 field: "backend.maximum_in_flight_operations",
@@ -587,7 +599,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_determinism_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_determinism_relationships(&self) -> ConfigurationResult<()> {
         if !self.determinism.enabled {
             return Ok(());
         }
@@ -682,7 +694,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_partition_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_partition_relationships(&self) -> ConfigurationResult<()> {
         if !self.partitioning.enabled {
             if self.partitioning.partitions != 1 {
                 return Err(ConfigurationError::InvalidValue {
@@ -757,7 +769,7 @@ impl QecConfig {
         if self.distributed.max_in_flight_partitions as usize > self.limits.max_partitions {
             return Err(ConfigurationError::LimitMismatch {
                 field: "distributed.max_in_flight_partitions",
-                configured: self.distributed.max_in_flight_partitions as u128,
+                configured: u128::from(self.distributed.max_in_flight_partitions),
                 maximum: self.limits.max_partitions as u128,
             });
         }
@@ -787,7 +799,7 @@ impl QecConfig {
         if self.scheduler.max_running_jobs as usize > self.limits.max_parallelism {
             return Err(ConfigurationError::LimitMismatch {
                 field: "scheduler.max_running_jobs",
-                configured: self.scheduler.max_running_jobs as u128,
+                configured: u128::from(self.scheduler.max_running_jobs),
                 maximum: self.limits.max_parallelism as u128,
             });
         }
@@ -795,7 +807,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_checkpoint_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_checkpoint_relationships(&self) -> ConfigurationResult<()> {
         if !self.checkpointing.enabled {
             return Ok(());
         }
@@ -827,7 +839,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_cache_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_cache_relationships(&self) -> ConfigurationResult<()> {
         if !self.cache.enabled {
             return Ok(());
         }
@@ -847,7 +859,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_backend_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_backend_relationships(&self) -> ConfigurationResult<()> {
         match self.backend.kind {
             BackendKind::Cpu
             | BackendKind::Simulator
@@ -903,6 +915,10 @@ impl QecConfig {
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn validate_qpu_relationships(&self) -> ConfigurationResult<()> {
         if !self.qpu.enabled {
             if matches!(self.backend.kind, BackendKind::Qpu) {
@@ -1051,7 +1067,7 @@ impl QecConfig {
         Ok(())
     }
 
-    fn validate_telemetry_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_telemetry_relationships(&self) -> ConfigurationResult<()> {
         if self.telemetry.export_remote {
             if !self.security.allow_remote_execution {
                 return Err(ConfigurationError::SecurityPolicyViolation(
@@ -1066,18 +1082,19 @@ impl QecConfig {
             }
         }
 
-        if self.telemetry.include_qpu_statistics && self.qpu.enabled {
-            if !self.capabilities.read_metrics {
-                return Err(ConfigurationError::CapabilityRequired {
-                    capability: "qec.read_metrics",
-                });
-            }
+        if self.telemetry.include_qpu_statistics
+            && self.qpu.enabled
+            && !self.capabilities.read_metrics
+        {
+            return Err(ConfigurationError::CapabilityRequired {
+                capability: "qec.read_metrics",
+            });
         }
 
         Ok(())
     }
 
-    fn validate_security_relationships(&self) -> ConfigurationResult<()> {
+    const fn validate_security_relationships(&self) -> ConfigurationResult<()> {
         if !self.security.validate_external_input {
             return Err(ConfigurationError::SecurityPolicyViolation(
                 "external configuration validation cannot be disabled",
@@ -1156,7 +1173,7 @@ pub enum CapabilityName {
 // Decoder
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DecoderConfig {
     /// Primary decoder.
     pub strategy: DecoderStrategy,
@@ -1195,6 +1212,9 @@ impl Default for DecoderConfig {
 }
 
 impl DecoderConfig {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
     pub fn validate(&self) -> ConfigurationResult<()> {
         if self.max_iterations == 0 {
             return Err(ConfigurationError::InvalidValue {
@@ -1254,6 +1274,10 @@ pub enum LogicalFailurePolicy {
 // ============================================================================
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct NumericalPolicy {
     pub reject_nan: bool,
     pub reject_infinity: bool,
@@ -1283,6 +1307,9 @@ impl Default for NumericalPolicy {
 }
 
 impl NumericalPolicy {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range; or when `validate_finite_nonnegative` fails.
     pub fn validate(&self) -> ConfigurationResult<()> {
         validate_finite_nonnegative("numerical.probability_epsilon", self.probability_epsilon)?;
 
@@ -1349,7 +1376,7 @@ pub enum FloatingPointMode {
 /// `BackendKind` is serialized through its stable textual representation here
 /// because `backend.rs` owns the type and currently does not need to depend on
 /// Serde merely for configuration.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendConfig {
     pub kind: BackendKind,
     pub device_id: Option<String>,
@@ -1371,6 +1398,9 @@ impl Default for BackendConfig {
 }
 
 impl BackendConfig {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
     pub fn validate(&self) -> ConfigurationResult<()> {
         if self.maximum_in_flight_operations == 0 {
             return Err(ConfigurationError::InvalidValue {
@@ -1525,7 +1555,7 @@ fn parse_backend_kind(value: &str) -> Result<BackendKind, String> {
 // Parallelism
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParallelismConfig {
     pub enabled: bool,
     pub max_workers: usize,
@@ -1547,7 +1577,10 @@ impl Default for ParallelismConfig {
 }
 
 impl ParallelismConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.max_workers == 0 {
             return Err(ConfigurationError::InvalidValue {
                 field: "parallelism.max_workers",
@@ -1584,7 +1617,11 @@ impl ParallelismConfig {
 // Determinism
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DeterminismConfig {
     pub enabled: bool,
     pub seed: Option<u64>,
@@ -1606,7 +1643,10 @@ impl Default for DeterminismConfig {
 }
 
 impl DeterminismConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.enabled
             && (!self.deterministic_scheduling
                 || !self.deterministic_reductions
@@ -1626,7 +1666,7 @@ impl DeterminismConfig {
 // Checkpointing
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckpointConfig {
     pub enabled: bool,
     pub interval_events: u64,
@@ -1654,7 +1694,10 @@ impl Default for CheckpointConfig {
 }
 
 impl CheckpointConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if !self.enabled {
             return Ok(());
         }
@@ -1700,7 +1743,7 @@ pub enum CheckpointCompression {
 // Streaming
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StreamingConfig {
     pub enabled: bool,
     pub buffer_capacity_events: u64,
@@ -1724,6 +1767,9 @@ impl Default for StreamingConfig {
 }
 
 impl StreamingConfig {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
     pub fn validate(&self) -> ConfigurationResult<()> {
         if !self.enabled {
             return Ok(());
@@ -1772,7 +1818,7 @@ pub enum BackpressurePolicy {
 // Partitioning
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartitionConfig {
     pub enabled: bool,
     pub partitions: u32,
@@ -1796,7 +1842,10 @@ impl Default for PartitionConfig {
 }
 
 impl PartitionConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.partitions == 0 {
             return Err(ConfigurationError::InvalidValue {
                 field: "partitioning.partitions",
@@ -1839,7 +1888,7 @@ pub enum BoundaryReconciliation {
 // Distributed execution
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DistributedConfig {
     pub enabled: bool,
     pub coordinator: CoordinatorMode,
@@ -1865,7 +1914,10 @@ impl Default for DistributedConfig {
 }
 
 impl DistributedConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if !self.enabled {
             return Ok(());
         }
@@ -1911,7 +1963,11 @@ pub enum CoordinatorMode {
 // Scheduler
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SchedulerConfig {
     pub enabled: bool,
     pub max_queued_jobs: usize,
@@ -1939,7 +1995,10 @@ impl Default for SchedulerConfig {
 }
 
 impl SchedulerConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.max_queued_jobs == 0 {
             return Err(ConfigurationError::InvalidValue {
                 field: "scheduler.max_queued_jobs",
@@ -1988,7 +2047,11 @@ pub enum PriorityPolicy {
 // Memory
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MemoryConfig {
     pub max_bytes: u64,
     pub reserve_bytes: u64,
@@ -2016,7 +2079,10 @@ impl Default for MemoryConfig {
 }
 
 impl MemoryConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.max_bytes == 0 {
             return Err(ConfigurationError::InvalidValue {
                 field: "memory.max_bytes",
@@ -2058,7 +2124,11 @@ pub enum EvictionPolicy {
 // Cache
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CacheConfig {
     pub enabled: bool,
     pub max_bytes: u64,
@@ -2088,7 +2158,10 @@ impl Default for CacheConfig {
 }
 
 impl CacheConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if !self.enabled {
             return Ok(());
         }
@@ -2121,6 +2194,10 @@ impl CacheConfig {
 // ============================================================================
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TelemetryConfig {
     pub enabled: bool,
     pub metrics: bool,
@@ -2150,6 +2227,9 @@ impl Default for TelemetryConfig {
 }
 
 impl TelemetryConfig {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range.
     pub fn validate(&self) -> ConfigurationResult<()> {
         if !self.sampling_rate.is_finite() || !(0.0..=1.0).contains(&self.sampling_rate) {
             return Err(ConfigurationError::InvalidValue {
@@ -2173,7 +2253,11 @@ impl TelemetryConfig {
 // Security
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SecurityConfig {
     pub validate_external_input: bool,
     pub reject_malformed_input: bool,
@@ -2205,7 +2289,10 @@ impl Default for SecurityConfig {
 }
 
 impl SecurityConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if !self.validate_external_input {
             return Err(ConfigurationError::SecurityPolicyViolation(
                 "external configuration validation cannot be disabled",
@@ -2254,7 +2341,11 @@ impl SecurityConfig {
 ///
 /// These values never grant authority. Runtime authorization remains owned by
 /// `capabilities.rs`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CapabilityConfig {
     pub decode: bool,
     pub simulate: bool,
@@ -2310,7 +2401,10 @@ impl Default for CapabilityConfig {
 }
 
 impl CapabilityConfig {
-    pub fn validate(&self) -> ConfigurationResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> ConfigurationResult<()> {
         if self.qpu_submit && !self.qpu_access {
             return Err(ConfigurationError::CapabilityDependency {
                 capability: "qec.qpu_submit",
@@ -2368,7 +2462,11 @@ impl CapabilityConfig {
 // QPU
 // ============================================================================
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QpuConfig {
     pub enabled: bool,
     pub adapter: QpuAdapter,
@@ -2427,6 +2525,9 @@ impl Default for QpuConfig {
 }
 
 impl QpuConfig {
+    /// # Errors
+    ///
+    /// Returns a [`ConfigurationError`] in these cases: numeric configuration value is outside its legal range; or when `validate_timeout` fails.
     pub fn validate(&self) -> ConfigurationResult<()> {
         if !self.enabled {
             return Ok(());
@@ -2462,7 +2563,7 @@ impl QpuConfig {
             });
         }
 
-        if self.max_in_flight_jobs as u64 > self.max_circuits {
+        if u64::from(self.max_in_flight_jobs) > self.max_circuits {
             return Err(ConfigurationError::InvalidValue {
                 field: "qpu.max_in_flight_jobs",
                 reason: "in-flight jobs cannot exceed maximum circuit count",
@@ -2671,7 +2772,7 @@ fn validate_finite_nonnegative(field: &'static str, value: f64) -> Configuration
     Ok(())
 }
 
-fn validate_timeout(field: &'static str, value: u64) -> ConfigurationResult<()> {
+const fn validate_timeout(field: &'static str, value: u64) -> ConfigurationResult<()> {
     if value == 0 {
         return Err(ConfigurationError::InvalidValue {
             field,
@@ -3023,6 +3124,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn scheduler_cannot_exceed_parallelism() {
         let mut config = QecConfig::production();
 
@@ -3032,6 +3137,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn backend_inflight_cannot_exceed_parallelism() {
         let mut config = QecConfig::production();
 

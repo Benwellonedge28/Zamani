@@ -167,6 +167,10 @@ impl DistanceOptions {
     /// Intersects local options with the canonical QEC policy.
     ///
     /// This operation can only make the requested workload more restrictive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistanceError`] in these cases: invalid canonical QEC resource policy; or when `validate` fails.
     pub fn constrain_by_limits(&mut self, limits: &QecLimits) -> Result<(), DistanceError> {
         limits.validate().map_err(DistanceError::LimitPolicy)?;
 
@@ -243,6 +247,10 @@ pub struct CodeDistance {
 
 impl CodeDistance {
     /// Creates an exact result from a validated witness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistanceError`] in these cases: invalid distance value; identity cannot be a logical operator; witness weight does not match the claimed distance.
     pub fn new(distance: usize, logical_operator: PauliString) -> Result<Self, DistanceError> {
         if distance == 0 {
             return Err(DistanceError::InvalidDistance { distance });
@@ -287,7 +295,7 @@ impl CodeDistance {
     }
 
     #[must_use]
-    pub fn logical_operator(&self) -> &PauliString {
+    pub const fn logical_operator(&self) -> &PauliString {
         &self.logical_operator
     }
 
@@ -506,7 +514,7 @@ pub struct SearchBudget {
 
 impl SearchBudget {
     #[must_use]
-    pub fn new(options: &DistanceOptions, started: Instant) -> Self {
+    pub const fn new(options: &DistanceOptions, started: Instant) -> Self {
         Self {
             operations: 0,
             started,
@@ -560,6 +568,10 @@ impl SearchBudget {
 // ============================================================================
 
 /// Computes exact distance using the canonical default QEC policy.
+///
+/// # Errors
+///
+/// Returns a [`DistanceError`] when the computation fails.
 pub fn compute_distance(stabilizers: &StabilizerGroup) -> Result<CodeDistance, DistanceError> {
     let limits = QecLimits::default();
 
@@ -567,6 +579,10 @@ pub fn compute_distance(stabilizers: &StabilizerGroup) -> Result<CodeDistance, D
 }
 
 /// Computes exact distance under explicit QEC limits.
+///
+/// # Errors
+///
+/// Returns a [`DistanceError`] when the computation fails.
 pub fn compute_distance_with_limits(
     stabilizers: &StabilizerGroup,
     limits: &QecLimits,
@@ -580,6 +596,10 @@ pub fn compute_distance_with_limits(
 ///
 /// A result is exact only when every weight below the returned distance has
 /// been exhaustively searched and rejected.
+///
+/// # Errors
+///
+/// Returns a [`DistanceError`] in these cases: invalid canonical QEC resource policy; the stabilizer group encodes zero logical qubits; invalid distance value; no non-trivial logical operator was found across the complete physical support; the configured maximum weight ended before exact verification; or when `validate`, `constrain_by_limits`, `validate_with_limits` or `rank_with_limits` fails.
 pub fn compute_distance_with_options(
     stabilizers: &StabilizerGroup,
     limits: &QecLimits,
@@ -647,6 +667,10 @@ pub fn compute_distance_with_options(
 // ============================================================================
 
 /// Finds a logical operator of exactly `weight` under the default policy.
+///
+/// # Errors
+///
+/// Returns a [`DistanceError`] when the input violates this function's preconditions.
 pub fn find_logical_operator_of_weight(
     stabilizers: &StabilizerGroup,
     weight: usize,
@@ -672,6 +696,10 @@ pub fn find_logical_operator_of_weight(
 }
 
 /// Compatibility entry point for callers that own a search budget.
+///
+/// # Errors
+///
+/// Returns a [`DistanceError`] when the input violates this function's preconditions.
 pub fn find_logical_operator_of_weight_with_options(
     stabilizers: &StabilizerGroup,
     weight: usize,
@@ -751,7 +779,7 @@ fn find_logical_operator_of_weight_with_budget(
     let generators: Vec<&PauliString> = stabilizers
         .generators()
         .iter()
-        .map(|generator| generator.operator())
+        .map(super::stabilizer::StabilizerGenerator::operator)
         .collect();
 
     let mut support: Vec<usize> = (0..weight).collect();
@@ -770,8 +798,8 @@ fn find_logical_operator_of_weight_with_budget(
             options,
             budget,
         )? {
-            Some(found) => found,
-            None => search_support_by_enumeration(
+            EliminationOutcome::Searched(found) => found,
+            EliminationOutcome::NotApplicable => search_support_by_enumeration(
                 stabilizers,
                 &support,
                 num_qubits,
@@ -828,12 +856,12 @@ fn advance_combination(support: &mut [usize], num_qubits: usize) -> Result<bool,
 }
 
 /// Pauli on one qubit from its symplectic bits.
-fn pauli_from_bits(x: bool, z: bool) -> Pauli {
+const fn pauli_from_bits(x: bool, z: bool) -> Pauli {
     Pauli::from_bits(x, z)
 }
 
 /// Position of a Pauli in the plain enumeration order (X, Y, Z).
-fn enumeration_digit(pauli: Pauli) -> u8 {
+const fn enumeration_digit(pauli: Pauli) -> u8 {
     match pauli {
         Pauli::X => 0,
         Pauli::Y => 1,
@@ -875,6 +903,15 @@ fn is_nontrivial_logical(
         && !stabilizers.contains_with_limits(operator, limits)?)
 }
 
+/// What the elimination search found for one support.
+enum EliminationOutcome {
+    /// The support is too wide for elimination; enumerate it instead.
+    NotApplicable,
+    /// Elimination ran: the lowest-weight logical operator on the support,
+    /// if there is one.
+    Searched(Option<PauliString>),
+}
+
 /// Solves the commutation constraints restricted to one support.
 ///
 /// Unknowns are `(x_0..x_{w-1}, z_0..z_{w-1})` for the support qubits. Each
@@ -892,13 +929,13 @@ fn search_support_by_elimination(
     limits: &QecLimits,
     options: &DistanceOptions,
     budget: &mut SearchBudget,
-) -> Result<Option<Option<PauliString>>, DistanceError> {
+) -> Result<EliminationOutcome, DistanceError> {
     let weight = support.len();
 
     let width = 2 * weight;
 
     if width > 128 {
-        return Ok(None);
+        return Ok(EliminationOutcome::NotApplicable);
     }
 
     budget.next()?;
@@ -938,13 +975,13 @@ fn search_support_by_elimination(
 
         let pivot = rows.swap_remove(index);
 
-        for row in rows.iter_mut() {
+        for row in &mut rows {
             if *row & bit != 0 {
                 *row ^= pivot;
             }
         }
 
-        for (_, existing) in pivots.iter_mut() {
+        for (_, existing) in &mut pivots {
             if *existing & bit != 0 {
                 *existing ^= pivot;
             }
@@ -967,7 +1004,7 @@ fn search_support_by_elimination(
             .is_some_and(|assignments| (1_u128 << dimension) > assignments);
 
     if enumeration_is_cheaper {
-        return Ok(None);
+        return Ok(EliminationOutcome::NotApplicable);
     }
 
     let mut best: Option<(Vec<u8>, PauliString)> = None;
@@ -1002,7 +1039,7 @@ fn search_support_by_elimination(
             })
             .collect();
 
-        if paulis.iter().any(|pauli| *pauli == Pauli::I) {
+        if paulis.contains(&Pauli::I) {
             continue;
         }
 
@@ -1029,7 +1066,9 @@ fn search_support_by_elimination(
         }
     }
 
-    Ok(Some(best.map(|(_, operator)| operator)))
+    Ok(EliminationOutcome::Searched(
+        best.map(|(_, operator)| operator),
+    ))
 }
 
 /// Tries all `3^weight` Pauli assignments on one support.
@@ -1052,9 +1091,7 @@ fn search_support_by_enumeration(
 
         budget.check()?;
 
-        for value in candidate.iter_mut() {
-            *value = Pauli::I;
-        }
+        candidate.fill(Pauli::I);
 
         for (slot, &qubit) in support.iter().enumerate() {
             candidate[qubit] = match pauli_digits[slot] {
@@ -1143,8 +1180,7 @@ fn check_cancellation(token: Option<&CancellationToken>) -> Result<(), DistanceE
         if token.is_cancelled() {
             let reason = token
                 .reason()
-                .map(|reason| reason.to_string())
-                .unwrap_or_else(|| "requested".to_string());
+                .map_or_else(|| "requested".to_string(), |reason| reason.to_string());
 
             return Err(DistanceError::Cancelled { reason });
         }
@@ -1190,6 +1226,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn finds_exact_repetition_code_distance() {
         let group = repetition_group();
 

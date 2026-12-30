@@ -133,7 +133,7 @@ pub const MAX_BUFFER_CAPACITY: usize = 1_000_000;
 /* ========================================================================== */
 
 /// Controls what telemetry is permitted to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TelemetryPolicy {
     /// Do not collect, retain, or export telemetry.
     Disabled,
@@ -141,6 +141,7 @@ pub enum TelemetryPolicy {
     /// Retain aggregate telemetry locally.
     ///
     /// Remote export is prohibited.
+    #[default]
     LocalOnly,
 
     /// Retain aggregate telemetry locally as aggregate observations.
@@ -155,16 +156,19 @@ pub enum TelemetryPolicy {
 
 impl TelemetryPolicy {
     /// Returns whether telemetry collection is enabled.
+    #[must_use]
     pub const fn enabled(self) -> bool {
         !matches!(self, Self::Disabled)
     }
 
     /// Returns whether remote export is permitted by policy.
+    #[must_use]
     pub const fn permits_remote(self) -> bool {
         matches!(self, Self::ExplicitRemote)
     }
 
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -172,12 +176,6 @@ impl TelemetryPolicy {
             Self::Aggregated => "aggregated",
             Self::ExplicitRemote => "explicit_remote",
         }
-    }
-}
-
-impl Default for TelemetryPolicy {
-    fn default() -> Self {
-        Self::LocalOnly
     }
 }
 
@@ -211,6 +209,10 @@ pub trait TelemetryAuthorization: Send + Sync {
 /// This structure contains only runtime controls specifically belonging to
 /// telemetry retention, sampling, and aggregate field selection.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TelemetryRuntimeConfig {
     /// Telemetry policy.
     pub policy: TelemetryPolicy,
@@ -250,6 +252,10 @@ impl Default for TelemetryRuntimeConfig {
 
 impl TelemetryRuntimeConfig {
     /// Construct runtime telemetry configuration from the central QEC config.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: persisted QEC configuration contains invalid telemetry settings; or when `validate` fails.
     pub fn from_qec_config(config: &QecConfig) -> Result<Self, TelemetryError> {
         config
             .telemetry
@@ -282,6 +288,10 @@ impl TelemetryRuntimeConfig {
     }
 
     /// Validate telemetry configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: runtime configuration is invalid.
     pub fn validate(&self) -> Result<(), TelemetryError> {
         if self.max_buffer_records == 0 || self.max_buffer_records > MAX_BUFFER_CAPACITY {
             return Err(TelemetryError::InvalidConfiguration(
@@ -332,6 +342,7 @@ pub enum TelemetryEventKind {
 
 impl TelemetryEventKind {
     /// Stable machine-readable event name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MetricsSnapshot => "metrics_snapshot",
@@ -572,6 +583,10 @@ pub trait TelemetryExporter: Send + Sync {
     /// Export one already-sanitized aggregate record.
     ///
     /// Returning an error does not fail the QEC operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn export(&self, record: &TelemetryRecord) -> Result<(), String>;
 }
 
@@ -649,6 +664,10 @@ impl fmt::Debug for TelemetryCollector {
 
 impl TelemetryCollector {
     /// Create a bounded telemetry collector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate` fails.
     pub fn new(config: TelemetryRuntimeConfig) -> Result<Self, TelemetryError> {
         config.validate()?;
 
@@ -673,6 +692,10 @@ impl TelemetryCollector {
     /// Create a collector with explicitly enabled remote export.
     ///
     /// Authorization is still required when a record is emitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: remote exporter was requested without explicit remote policy.
     pub fn with_exporter(
         config: TelemetryRuntimeConfig,
         exporter: Arc<dyn TelemetryExporter>,
@@ -688,6 +711,10 @@ impl TelemetryCollector {
     }
 
     /// Construct telemetry from the central QEC configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `from_qec_config` fails.
     pub fn from_qec_config(config: &QecConfig) -> Result<Self, TelemetryError> {
         Self::new(TelemetryRuntimeConfig::from_qec_config(config)?)
     }
@@ -704,11 +731,19 @@ impl TelemetryCollector {
     /// Record aggregate metrics.
     ///
     /// Local telemetry never requires a remote authorization object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_metrics(&self, metrics: &MetricsSnapshot) -> QecResult<()> {
         self.record_metrics_authorized(metrics, None)
     }
 
     /// Record aggregate metrics with optional remote authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_metrics_authorized(
         &self,
         metrics: &MetricsSnapshot,
@@ -728,11 +763,19 @@ impl TelemetryCollector {
     }
 
     /// Record aggregate resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_resources(&self, resources: &ResourceSnapshot) -> QecResult<()> {
         self.record_resources_authorized(resources, None)
     }
 
     /// Record aggregate resources with optional remote authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_resources_authorized(
         &self,
         resources: &ResourceSnapshot,
@@ -752,6 +795,10 @@ impl TelemetryCollector {
     }
 
     /// Record the preferred combined decoder execution summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_execution(
         &self,
         metrics: &MetricsSnapshot,
@@ -762,6 +809,10 @@ impl TelemetryCollector {
 
     /// Record the preferred combined decoder execution summary with
     /// optional remote authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
     pub fn record_execution_authorized(
         &self,
         metrics: &MetricsSnapshot,
@@ -793,6 +844,14 @@ impl TelemetryCollector {
     ///
     /// Backend and calibration identifiers are accepted only as already
     /// redacted stable digests.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn record_qpu_summary(
         &self,
         shots: u64,
@@ -816,6 +875,14 @@ impl TelemetryCollector {
     }
 
     /// Record aggregate QPU information with optional remote authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the record is rejected.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn record_qpu_summary_authorized(
         &self,
         shots: u64,
@@ -1031,9 +1098,8 @@ impl TelemetryCollector {
             ));
         }
 
-        let authorized = authorization
-            .map(TelemetryAuthorization::permits_remote_telemetry)
-            .unwrap_or(false);
+        let authorized =
+            authorization.is_some_and(TelemetryAuthorization::permits_remote_telemetry);
 
         if !authorized {
             return Err(QecError::unsupported(
@@ -1092,8 +1158,12 @@ impl std::error::Error for TelemetryError {}
 /// Convert a duration to a bounded nanosecond count.
 ///
 /// Overflow is saturated rather than wrapped.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_nanos(duration: Duration) -> u64 {
-    duration.as_nanos().min(u64::MAX as u128) as u64
+    duration.as_nanos().min(u128::from(u64::MAX)) as u64
 }
 
 /// Deterministic sampling.
@@ -1107,6 +1177,10 @@ fn duration_nanos(duration: Duration) -> u64 {
 ///
 /// Consequently, a sequence number always produces the same sampling
 /// decision for a given rate.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn sample_sequence(sequence: u64, rate: f64) -> bool {
     if rate <= 0.0 {
         return false;
@@ -1128,12 +1202,12 @@ fn sample_sequence(sequence: u64, rate: f64) -> bool {
 /// This is deliberately NOT a cryptographic hash and must never be used
 /// for authentication, integrity, or secrecy.
 fn stable_digest_u64(value: u64) -> u64 {
-    let mut hash = 0xcbf29ce484222325u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     for byte in value.to_le_bytes() {
-        hash ^= byte as u64;
+        hash ^= u64::from(byte);
 
-        hash = hash.wrapping_mul(0x100000001b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
     hash

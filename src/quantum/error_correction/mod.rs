@@ -508,6 +508,10 @@ pub const fn supported_execution_environments() -> &'static [ExecutionEnvironmen
 ///
 /// Authorization remains owned by `capabilities.rs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecCapabilities {
     /* Mathematics */
     pub stabilizer_algebra: bool,
@@ -704,6 +708,10 @@ impl std::error::Error for QecSelfCheckError {}
 ///
 /// It verifies that the public root integration is connected to the
 /// mathematical surface-code layer.
+///
+/// # Errors
+///
+/// Returns a [`QecSelfCheckError`] in these cases: the public subsystem metadata is inconsistent; surface-code construction or validation failed; or when `validate` or `validate_logical_operators` fails.
 pub fn self_check() -> Result<(), QecSelfCheckError> {
     if QEC_SUBSYSTEM_NAME.is_empty() || QEC_API_VERSION.is_empty() || QEC_ARCHITECTURE.is_empty() {
         return Err(QecSelfCheckError::MetadataInvariant);
@@ -759,8 +767,7 @@ mod unit_tests {
         for environment in environments {
             assert!(
                 capabilities().supports_execution(*environment),
-                "missing capability inventory entry for {:?}",
-                environment
+                "missing capability inventory entry for {environment:?}"
             );
         }
     }

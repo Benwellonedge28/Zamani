@@ -259,7 +259,11 @@ fn usize_to_u64(value: usize, resource: LimitKind) -> SparseResult<u64> {
     u64::try_from(value).map_err(|_| SparseError::ArithmeticOverflow { resource })
 }
 
-fn map_limit_error(error: LimitError) -> SparseError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+const fn map_limit_error(error: LimitError) -> SparseError {
     match error {
         LimitError::Exceeded {
             resource,
@@ -335,6 +339,10 @@ impl SparseResourceEstimate {
     }
 
     /// Adds another estimate using checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(&self, other: &Self) -> SparseResult<Self> {
         Ok(Self {
             memory_bytes: checked_add(
@@ -370,6 +378,10 @@ impl SparseResourceEstimate {
     }
 
     /// Validates the estimate against canonical QEC policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` fails.
     pub fn validate_against(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
 
@@ -443,7 +455,11 @@ pub struct SparsePauli {
 
 impl SparsePauli {
     /// Creates the identity on `num_qubits`.
-    pub fn identity(num_qubits: usize) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits.
+    pub const fn identity(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
@@ -456,6 +472,10 @@ impl SparsePauli {
     }
 
     /// Creates a Pauli from explicit X/Z supports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `identity`, `insert_x` or `insert_z` fails.
     pub fn from_supports<I, J>(num_qubits: usize, x_support: I, z_support: J) -> SparseResult<Self>
     where
         I: IntoIterator<Item = usize>,
@@ -482,35 +502,51 @@ impl SparsePauli {
 
     /// X support.
     #[must_use]
-    pub fn x_support(&self) -> &BTreeSet<usize> {
+    pub const fn x_support(&self) -> &BTreeSet<usize> {
         &self.x_support
     }
 
     /// Z support.
     #[must_use]
-    pub fn z_support(&self) -> &BTreeSet<usize> {
+    pub const fn z_support(&self) -> &BTreeSet<usize> {
         &self.z_support
     }
 
     /// Inserts an X component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_qubit` fails.
     pub fn insert_x(&mut self, qubit: usize) -> SparseResult<bool> {
         self.validate_qubit(qubit)?;
         Ok(self.x_support.insert(qubit))
     }
 
     /// Inserts a Z component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_qubit` fails.
     pub fn insert_z(&mut self, qubit: usize) -> SparseResult<bool> {
         self.validate_qubit(qubit)?;
         Ok(self.z_support.insert(qubit))
     }
 
     /// Removes an X component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_qubit` fails.
     pub fn remove_x(&mut self, qubit: usize) -> SparseResult<bool> {
         self.validate_qubit(qubit)?;
         Ok(self.x_support.remove(&qubit))
     }
 
     /// Removes a Z component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_qubit` fails.
     pub fn remove_z(&mut self, qubit: usize) -> SparseResult<bool> {
         self.validate_qubit(qubit)?;
         Ok(self.z_support.remove(&qubit))
@@ -571,6 +607,14 @@ impl SparsePauli {
     ///
     /// `0` means commuting.
     /// `1` means anti-commuting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `ensure_same_dimension` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn symplectic_product(&self, other: &Self) -> SparseResult<u8> {
         self.ensure_same_dimension(other)?;
 
@@ -582,11 +626,19 @@ impl SparsePauli {
     }
 
     /// Returns whether two sparse Paulis commute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `symplectic_product` fails.
     pub fn commutes_with(&self, other: &Self) -> SparseResult<bool> {
         Ok(self.symplectic_product(other)? == 0)
     }
 
     /// Multiplies modulo global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `ensure_same_dimension` fails.
     pub fn multiply(&self, other: &Self) -> SparseResult<Self> {
         self.ensure_same_dimension(other)?;
 
@@ -615,6 +667,10 @@ impl SparsePauli {
     }
 
     /// Conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `usize_to_u64` fails.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
         let entries = usize_to_u64(self.support_size(), LimitKind::MemoryBytes)?;
 
@@ -622,6 +678,10 @@ impl SparsePauli {
     }
 
     /// Validates all invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits; an internal structural invariant is invalid.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: 0 });
@@ -643,6 +703,10 @@ impl SparsePauli {
     }
 
     /// Validates this Pauli against canonical QEC policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` or `estimated_memory_bytes` fails.
     pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         self.validate()?;
 
@@ -666,7 +730,7 @@ impl SparsePauli {
         Ok(())
     }
 
-    fn validate_qubit(&self, qubit: usize) -> SparseResult<()> {
+    const fn validate_qubit(&self, qubit: usize) -> SparseResult<()> {
         if qubit >= self.num_qubits {
             return Err(SparseError::IndexOutOfRange {
                 index: qubit,
@@ -678,7 +742,7 @@ impl SparsePauli {
         Ok(())
     }
 
-    fn ensure_same_dimension(&self, other: &Self) -> SparseResult<()> {
+    const fn ensure_same_dimension(&self, other: &Self) -> SparseResult<()> {
         if self.num_qubits != other.num_qubits {
             return Err(SparseError::DimensionMismatch {
                 left: self.num_qubits,
@@ -704,7 +768,11 @@ pub struct SparseStabilizerMatrix {
 
 impl SparseStabilizerMatrix {
     /// Creates an empty matrix.
-    pub fn new(num_qubits: usize) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits.
+    pub const fn new(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
@@ -716,6 +784,10 @@ impl SparseStabilizerMatrix {
     }
 
     /// Creates a matrix from rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `insert` fails.
     pub fn from_rows<I>(num_qubits: usize, rows: I) -> SparseResult<Self>
     where
         I: IntoIterator<Item = (usize, SparsePauli)>,
@@ -759,6 +831,10 @@ impl SparseStabilizerMatrix {
     }
 
     /// Inserts or replaces a stabilizer row.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: two representations have incompatible dimensions; an operation would introduce an invalid value; or when `validate` fails.
     pub fn insert(&mut self, row: usize, pauli: SparsePauli) -> SparseResult<Option<SparsePauli>> {
         if pauli.num_qubits() != self.num_qubits {
             return Err(SparseError::DimensionMismatch {
@@ -785,6 +861,10 @@ impl SparseStabilizerMatrix {
     }
 
     /// Validates all rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits; two representations have incompatible dimensions; or when `validate` fails.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: 0 });
@@ -806,6 +886,10 @@ impl SparseStabilizerMatrix {
     }
 
     /// Conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `usize_to_u64` fails.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
         let rows = usize_to_u64(self.rows.len(), LimitKind::Stabilizers)?;
 
@@ -823,6 +907,10 @@ impl SparseStabilizerMatrix {
     }
 
     /// Canonical QEC preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` or `estimated_memory_bytes` fails.
     pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
@@ -885,7 +973,11 @@ pub struct SparseGraph {
 
 impl SparseGraph {
     /// Creates an empty graph with `node_count` nodes.
-    pub fn new(node_count: usize) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero nodes.
+    pub const fn new(node_count: usize) -> SparseResult<Self> {
         if node_count == 0 {
             return Err(SparseError::InvalidNodeCount { nodes: node_count });
         }
@@ -928,12 +1020,16 @@ impl SparseGraph {
 
         self.adjacency
             .get(&from)
-            .map_or(false, |neighbors| neighbors.contains(&to))
+            .is_some_and(|neighbors| neighbors.contains(&to))
     }
 
     /// Adds an undirected edge.
     ///
     /// Adding an existing edge is idempotent and returns `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an edge refers to itself when self-edges are prohibited; A checked calculation overflowed; or when `validate_node` fails.
     pub fn add_edge(&mut self, from: usize, to: usize) -> SparseResult<bool> {
         self.validate_node(from)?;
         self.validate_node(to)?;
@@ -961,6 +1057,10 @@ impl SparseGraph {
     }
 
     /// Removes an undirected edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an internal structural invariant is invalid; or when `validate_node` fails.
     pub fn remove_edge(&mut self, from: usize, to: usize) -> SparseResult<bool> {
         self.validate_node(from)?;
         self.validate_node(to)?;
@@ -1003,6 +1103,10 @@ impl SparseGraph {
     }
 
     /// Validates graph invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero nodes; an edge refers to itself when self-edges are prohibited; an internal structural invariant is invalid; A checked calculation overflowed; or when `validate_node` fails.
     pub fn validate(&self) -> SparseResult<()> {
         if self.node_count == 0 {
             return Err(SparseError::InvalidNodeCount { nodes: 0 });
@@ -1023,7 +1127,7 @@ impl SparseGraph {
                 if !self
                     .adjacency
                     .get(&neighbor)
-                    .map_or(false, |set| set.contains(&node))
+                    .is_some_and(|set| set.contains(&node))
                 {
                     return Err(SparseError::InvalidInvariant {
                         message: "graph adjacency is not symmetric",
@@ -1051,6 +1155,10 @@ impl SparseGraph {
     }
 
     /// Conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `usize_to_u64` fails.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
         let nodes = usize_to_u64(self.adjacency.len(), LimitKind::GraphNodes)?;
 
@@ -1064,6 +1172,10 @@ impl SparseGraph {
     }
 
     /// Canonical QEC preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` or `estimated_memory_bytes` fails.
     pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
@@ -1097,7 +1209,7 @@ impl SparseGraph {
         Ok(())
     }
 
-    fn validate_node(&self, node: usize) -> SparseResult<()> {
+    const fn validate_node(&self, node: usize) -> SparseResult<()> {
         if node >= self.node_count {
             return Err(SparseError::IndexOutOfRange {
                 index: node,
@@ -1155,6 +1267,10 @@ impl SparseSyndromeEvent {
     }
 
     /// Sets confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an operation would introduce an invalid value.
     pub fn with_confidence(mut self, confidence: f64) -> SparseResult<Self> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(SparseError::InvalidValue {
@@ -1188,7 +1304,11 @@ pub struct SparseSyndrome {
 
 impl SparseSyndrome {
     /// Creates an empty syndrome representation.
-    pub fn new(max_rounds: usize, max_stabilizers: usize) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an operation would introduce an invalid value.
+    pub const fn new(max_rounds: usize, max_stabilizers: usize) -> SparseResult<Self> {
         if max_rounds == 0 {
             return Err(SparseError::InvalidValue {
                 message: "syndrome must support at least one round",
@@ -1227,6 +1347,10 @@ impl SparseSyndrome {
     }
 
     /// Inserts/replaces an event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_event` fails.
     pub fn insert(
         &mut self,
         event: SparseSyndromeEvent,
@@ -1258,6 +1382,10 @@ impl SparseSyndrome {
     }
 
     /// Validates all events.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an internal structural invariant is invalid; or when `validate_event` fails.
     pub fn validate(&self) -> SparseResult<()> {
         if self.max_rounds == 0 || self.max_stabilizers == 0 {
             return Err(SparseError::InvalidInvariant {
@@ -1273,6 +1401,10 @@ impl SparseSyndrome {
     }
 
     /// Conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `usize_to_u64` fails.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
         let count = usize_to_u64(self.events.len(), LimitKind::SyndromeEvents)?;
 
@@ -1284,6 +1416,10 @@ impl SparseSyndrome {
     }
 
     /// Canonical QEC preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` or `estimated_memory_bytes` fails.
     pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
@@ -1379,7 +1515,11 @@ pub struct SparseCorrectionEntry {
 
 impl SparseCorrectionEntry {
     /// Creates a correction entry.
-    pub fn new(qubit: usize, operation: u8) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an operation would introduce an invalid value.
+    pub const fn new(qubit: usize, operation: u8) -> SparseResult<Self> {
         if operation > 3 {
             return Err(SparseError::InvalidValue {
                 message: "correction operation must be 0, 1, 2, or 3",
@@ -1408,7 +1548,11 @@ pub struct SparseCorrection {
 
 impl SparseCorrection {
     /// Creates an empty correction.
-    pub fn new(num_qubits: usize) -> SparseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits.
+    pub const fn new(num_qubits: usize) -> SparseResult<Self> {
         if num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: num_qubits });
         }
@@ -1446,6 +1590,10 @@ impl SparseCorrection {
     /// Inserts a correction.
     ///
     /// Identity removes an existing correction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: an operation would introduce an invalid value; or when `validate_qubit` fails.
     pub fn insert(&mut self, entry: SparseCorrectionEntry) -> SparseResult<Option<u8>> {
         self.validate_qubit(entry.qubit)?;
 
@@ -1463,6 +1611,10 @@ impl SparseCorrection {
     }
 
     /// Removes a correction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `validate_qubit` fails.
     pub fn remove(&mut self, qubit: usize) -> SparseResult<Option<u8>> {
         self.validate_qubit(qubit)?;
         Ok(self.entries.remove(&qubit))
@@ -1478,6 +1630,10 @@ impl SparseCorrection {
     /// Composes another correction modulo global phase.
     ///
     /// Pauli composition is represented by XOR of the binary X/Z bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: two representations have incompatible dimensions.
     pub fn compose(&mut self, other: &Self) -> SparseResult<()> {
         if self.num_qubits != other.num_qubits {
             return Err(SparseError::DimensionMismatch {
@@ -1503,6 +1659,10 @@ impl SparseCorrection {
     }
 
     /// Validates invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A representation cannot contain zero qubits; an internal structural invariant is invalid; or when `validate_qubit` fails.
     pub fn validate(&self) -> SparseResult<()> {
         if self.num_qubits == 0 {
             return Err(SparseError::InvalidQubitCount { qubits: 0 });
@@ -1522,6 +1682,10 @@ impl SparseCorrection {
     }
 
     /// Conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] when `usize_to_u64` fails.
     pub fn estimated_memory_bytes(&self) -> SparseResult<u64> {
         let entries = usize_to_u64(self.entries.len(), LimitKind::MemoryBytes)?;
 
@@ -1529,6 +1693,10 @@ impl SparseCorrection {
     }
 
     /// Canonical QEC preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SparseError`] in these cases: A resource limit was exceeded during preflight; or when `validate` or `estimated_memory_bytes` fails.
     pub fn preflight(&self, limits: &QecLimits) -> SparseResult<()> {
         limits.validate().map_err(map_limit_error)?;
         self.validate()?;
@@ -1562,7 +1730,7 @@ impl SparseCorrection {
         Ok(())
     }
 
-    fn validate_qubit(&self, qubit: usize) -> SparseResult<()> {
+    const fn validate_qubit(&self, qubit: usize) -> SparseResult<()> {
         if qubit >= self.num_qubits {
             return Err(SparseError::IndexOutOfRange {
                 index: qubit,
@@ -1617,6 +1785,10 @@ pub const fn compose_pauli_codes(left: u8, right: u8) -> u8 {
 ///
 /// The function deliberately does not reserve memory. `memory.rs` owns that
 /// responsibility.
+///
+/// # Errors
+///
+/// Returns a [`SparseError`] when `validate`, `preflight`, `estimated_memory_bytes` or `validate_against` fails.
 pub fn preflight(
     limits: &QecLimits,
     pauli: Option<&SparsePauli>,
@@ -1817,7 +1989,7 @@ mod tests {
             .insert(SparseSyndromeEvent::new(2, 7, true))
             .unwrap();
 
-        assert_eq!(syndrome.get(2, 7).unwrap().value, true);
+        assert!(syndrome.get(2, 7).unwrap().value);
         assert_eq!(syndrome.event_count(), 1);
     }
 

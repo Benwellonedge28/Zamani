@@ -59,14 +59,11 @@
 //! integration belongs to hardware integration tests and must be explicitly
 //! provisioned by the execution layer.
 
-use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::error_correction::{Pauli, PauliString, QubitIndex, SurfaceCode};
 
-use crate::quantum::error_correction::decoder::{
-    Correction, Decoder, DecoderId, IdentityDecoder, StabilizerDecoder,
-};
+use crate::quantum::error_correction::decoder::{DecoderId, IdentityDecoder, StabilizerDecoder};
 
 #[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 use crate::quantum::hardware::backend::{
@@ -253,9 +250,7 @@ fn stabilizer_group_does_not_contain_nontrivial_single_qubit_error() {
                 !group
                     .contains(&error)
                     .expect("membership calculation must succeed"),
-                "single-qubit {:?} error on q{} must not be a stabilizer",
-                pauli,
-                index
+                "single-qubit {pauli:?} error on q{index} must not be a stabilizer"
             );
         }
     }
@@ -548,9 +543,7 @@ fn nontrivial_single_qubit_errors_are_detected() {
 
             assert!(
                 !syndrome.is_trivial(),
-                "weight-1 {:?} error on q{} must be detected",
-                pauli,
-                index
+                "weight-1 {pauli:?} error on q{index} must be detected"
             );
         }
     }

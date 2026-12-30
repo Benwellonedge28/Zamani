@@ -68,7 +68,7 @@ pub const MAX_SAMPLES_PER_POINT: usize = 1_000_000;
 pub const MAX_TOTAL_SAMPLES: u64 = 10_000_000;
 
 /// Default deterministic seed.
-pub const DEFAULT_SEED: u64 = 0x5A4D_414E_495F5145;
+pub const DEFAULT_SEED: u64 = 0x5A4D_414E_495F_5145;
 
 // ============================================================================
 // Benchmark configuration
@@ -222,6 +222,10 @@ impl ThresholdPoint {
         })
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn physical_error_rate(&self) -> f64 {
         if self.samples == 0 {
             return 0.0;
@@ -230,6 +234,10 @@ impl ThresholdPoint {
         self.physical_errors as f64 / self.samples as f64
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn logical_error_rate(&self) -> f64 {
         if self.samples == 0 {
             return 0.0;
@@ -238,6 +246,10 @@ impl ThresholdPoint {
         self.logical_failures as f64 / self.samples as f64
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn decoder_failure_rate(&self) -> f64 {
         if self.samples == 0 {
             return 0.0;
@@ -312,6 +324,10 @@ impl BenchmarkRng {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn next_unit_f64(&mut self) -> f64 {
         let value = self.next_u64() >> 11;
 
@@ -332,6 +348,10 @@ impl BenchmarkRng {
 /// This is preferable to reporting only a raw percentage because threshold
 /// curves can otherwise be misleading when the number of observed failures
 /// is small.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(successes: u64, trials: u64, z: f64) -> Result<(f64, f64), ThresholdError> {
     if trials == 0 {
         return Err(ThresholdError::ZeroSamples);
@@ -368,7 +388,7 @@ fn validate_distance(distance: usize) -> Result<(), ThresholdError> {
         return Err(ThresholdError::InvalidDistance { distance });
     }
 
-    if distance % 2 == 0 {
+    if distance.is_multiple_of(2) {
         return Err(ThresholdError::EvenDistance { distance });
     }
 
@@ -528,6 +548,10 @@ impl std::error::Error for ThresholdError {}
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

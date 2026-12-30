@@ -119,7 +119,7 @@ pub enum VerificationKind {
 // ============================================================================
 
 /// Controls how verification is performed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationMode {
     /// Perform the strongest exact verification permitted by the resource
     /// limits.
@@ -128,16 +128,11 @@ pub enum VerificationMode {
     /// Perform verification while respecting the supplied resource limits.
     ///
     /// This is the normal production mode.
+    #[default]
     Bounded,
 
     /// Validate only structural invariants.
     Structural,
-}
-
-impl Default for VerificationMode {
-    fn default() -> Self {
-        Self::Bounded
-    }
 }
 
 // ============================================================================
@@ -280,7 +275,7 @@ pub struct VerificationReport {
 }
 
 impl VerificationReport {
-    fn new(
+    const fn new(
         kind: VerificationKind,
         mode: VerificationMode,
         status: VerificationStatus,
@@ -412,9 +407,9 @@ fn check_operation_budget(operations: usize, limits: &QecLimits) -> QecResult<()
     if requested > limits.max_verification_operations {
         return Err(QecError::resource_limit(
             super::errors::ResourceKind::Operations,
-            requested as u128,
+            u128::from(requested),
             0,
-            limits.max_verification_operations as u128,
+            u128::from(limits.max_verification_operations),
             "verification exceeds the configured operation budget",
         ));
     }
@@ -427,19 +422,22 @@ fn check_operation_budget(operations: usize, limits: &QecLimits) -> QecResult<()
 // ============================================================================
 
 /// Verifies the structural invariants of a stabilizer group.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits`, `check_operation_budget` or `validate_group` fails.
 pub fn verify_stabilizer_group(
     group: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
     validate_limits(limits)?;
 
-    let operations = group
-        .len()
-        .checked_mul(group.len())
-        .ok_or(QecError::numerical_failure(
+    let operations = group.len().checked_mul(group.len()).ok_or_else(|| {
+        QecError::numerical_failure(
             super::errors::NumericalOperation::Multiplication,
             "stabilizer verification operation count overflowed",
-        ))?;
+        )
+    })?;
 
     check_operation_budget(operations, limits)?;
     validate_group(group, limits)?;
@@ -459,6 +457,10 @@ pub fn verify_stabilizer_group(
 // ============================================================================
 
 /// Verifies whether a Pauli operator is the phase-free identity.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits` or `validate_operator` fails.
 pub fn verify_identity(
     operator: &PauliString,
     limits: &QecLimits,
@@ -490,6 +492,10 @@ pub fn verify_identity(
 ///
 /// An operator is in the normalizer exactly when it commutes with every
 /// stabilizer generator.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `check_operation_budget` fails.
 pub fn verify_normalizer_membership(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -526,6 +532,10 @@ pub fn verify_normalizer_membership(
 }
 
 /// Produces a structured normalizer verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` fails.
 pub fn verify_normalizer(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -565,6 +575,10 @@ pub fn verify_normalizer(
 ///
 /// The operator must first be shown to commute with the stabilizer group.
 /// A non-normalizer operator cannot be a member of the stabilizer group.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_stabilizer_membership(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -645,14 +659,16 @@ fn next_verification_generator_id(group: &StabilizerGroup) -> QecResult<usize> {
     group
         .generators()
         .iter()
-        .map(|generator| generator.id())
+        .map(super::stabilizer::StabilizerGenerator::id)
         .max()
         .unwrap_or(0)
         .checked_add(1)
-        .ok_or(QecError::numerical_failure(
-            super::errors::NumericalOperation::Addition,
-            "verification generator ID + 1 overflowed",
-        ))
+        .ok_or_else(|| {
+            QecError::numerical_failure(
+                super::errors::NumericalOperation::Addition,
+                "verification generator ID + 1 overflowed",
+            )
+        })
 }
 
 // ============================================================================
@@ -672,6 +688,10 @@ fn next_verification_generator_id(group: &StabilizerGroup) -> QecResult<usize> {
 ///
 /// Since the Pauli representation is phase-free, multiplication is also
 /// phase-insensitive for the purpose of this test.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_dimensions`, `validate_operator` or `validate_group` fails.
 pub fn verify_stabilizer_equivalence(
     first: &PauliString,
     second: &PauliString,
@@ -710,6 +730,10 @@ pub fn verify_stabilizer_equivalence(
 }
 
 /// Produces a structured stabilizer-equivalence report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_stabilizer_equivalence` fails.
 pub fn verify_operator_pair(
     first: &PauliString,
     second: &PauliString,
@@ -750,6 +774,10 @@ pub fn verify_operator_pair(
 /// ```text
 /// P ∈ N(S) \\ S
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_logical_operator(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -769,6 +797,10 @@ pub fn verify_logical_operator(
 }
 
 /// Produces a logical-operator verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` or `verify_stabilizer_membership` fails.
 pub fn verify_logical_operator_report(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -818,6 +850,10 @@ pub fn verify_logical_operator_report(
 ///
 /// This deliberately does not decide whether the correction is the *best*
 /// —optimality belongs to the decoder layer.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` fails.
 pub fn verify_correction(
     correction: &PauliString,
     group: &StabilizerGroup,
@@ -829,6 +865,10 @@ pub fn verify_correction(
 }
 
 /// Produces a structured correction-verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_correction` fails.
 pub fn verify_correction_report(
     correction: &PauliString,
     group: &StabilizerGroup,
@@ -881,6 +921,10 @@ pub fn verify_correction_report(
 /// outside normalizer
 ///                  -> VerifiedDetectableError
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_all(
     operator: &PauliString,
     group: &StabilizerGroup,

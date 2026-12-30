@@ -127,7 +127,7 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::limits::{LimitError, LimitKind, QecLimits};
+use super::limits::{LimitError, QecLimits};
 use super::syndrome::{DetectionEvent, MeasurementConfidence, MeasurementRound, StabilizerId};
 
 // ============================================================================
@@ -163,7 +163,7 @@ pub const MAX_WEIGHT: u64 = 1_000_000_000_000_000;
 
 /// Fixed-point approximation of `ln(2) * LOG_WEIGHT_SCALE`.
 ///
-/// 0.693147 * 1_000_000 = 693147.
+/// 0.693147 * `1_000_000` = 693147.
 const LN_2_SCALED: i128 = 693_147;
 
 /// Conservative per-detection-node memory estimate.
@@ -190,6 +190,10 @@ pub struct SpatialCoordinate {
 
 impl SpatialCoordinate {
     /// Creates a validated spatial coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `checked_abs` fails.
     pub fn new(values: Vec<i64>) -> Result<Self, DecodingGraphError> {
         if values.is_empty() {
             return Err(DecodingGraphError::EmptyCoordinate);
@@ -216,18 +220,26 @@ impl SpatialCoordinate {
     }
 
     /// Creates a two-dimensional coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the input violates this function's preconditions.
     pub fn xy(x: i64, y: i64) -> Result<Self, DecodingGraphError> {
         Self::new(vec![x, y])
     }
 
     /// Creates a three-dimensional coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the input violates this function's preconditions.
     pub fn xyz(x: i64, y: i64, z: i64) -> Result<Self, DecodingGraphError> {
         Self::new(vec![x, y, z])
     }
 
     /// Returns the dimensionality.
     #[must_use]
-    pub fn dimensions(&self) -> usize {
+    pub const fn dimensions(&self) -> usize {
         self.values.len()
     }
 
@@ -244,6 +256,10 @@ impl SpatialCoordinate {
     }
 
     /// Computes Manhattan distance with checked arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `checked_abs` fails.
     pub fn manhattan_distance(&self, other: &Self) -> Result<u64, DecodingGraphError> {
         if self.dimensions() != other.dimensions() {
             return Err(DecodingGraphError::DimensionMismatch);
@@ -301,6 +317,10 @@ pub struct SpaceTimeCoordinate {
 
 impl SpaceTimeCoordinate {
     /// Creates a validated space-time coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the arguments are invalid.
     pub fn new(
         spatial: SpatialCoordinate,
         round: MeasurementRound,
@@ -316,7 +336,7 @@ impl SpaceTimeCoordinate {
 
     /// Returns the spatial coordinate.
     #[must_use]
-    pub fn spatial(&self) -> &SpatialCoordinate {
+    pub const fn spatial(&self) -> &SpatialCoordinate {
         &self.spatial
     }
 
@@ -417,7 +437,7 @@ impl DetectionNode {
 
     /// Returns the node coordinate.
     #[must_use]
-    pub fn coordinate(&self) -> &SpaceTimeCoordinate {
+    pub const fn coordinate(&self) -> &SpaceTimeCoordinate {
         &self.coordinate
     }
 
@@ -460,7 +480,7 @@ impl BoundaryNode {
 
     /// Returns the boundary coordinate.
     #[must_use]
-    pub fn coordinate(&self) -> &SpaceTimeCoordinate {
+    pub const fn coordinate(&self) -> &SpaceTimeCoordinate {
         &self.coordinate
     }
 }
@@ -532,6 +552,10 @@ impl EdgeWeight {
     pub const ZERO: Self = Self(0);
 
     /// Creates a validated edge weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the arguments are invalid.
     pub const fn new(value: u64) -> Result<Self, DecodingGraphError> {
         if value > MAX_WEIGHT {
             return Err(DecodingGraphError::WeightOutOfRange { value });
@@ -556,12 +580,16 @@ impl EdgeWeight {
     /// The result is approximately:
     ///
     /// `-ln(p) * LOG_WEIGHT_SCALE`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `checked_neg` fails.
     pub fn from_probability(probability: u64) -> Result<Self, DecodingGraphError> {
         if probability == 0 || probability > PROBABILITY_SCALE {
             return Err(DecodingGraphError::InvalidProbability);
         }
 
-        let scaled_probability = probability as i128;
+        let scaled_probability = i128::from(probability);
 
         let mut normalized = scaled_probability;
 
@@ -572,7 +600,7 @@ impl EdgeWeight {
          *
          * This keeps the atanh-series convergence fast and deterministic.
          */
-        while normalized < PROBABILITY_SCALE as i128 / 2 {
+        while normalized < i128::from(PROBABILITY_SCALE) / 2 {
             normalized = normalized
                 .checked_mul(2)
                 .ok_or(DecodingGraphError::ArithmeticOverflow)?;
@@ -582,7 +610,7 @@ impl EdgeWeight {
                 .ok_or(DecodingGraphError::ArithmeticOverflow)?;
         }
 
-        while normalized > PROBABILITY_SCALE as i128 {
+        while normalized > i128::from(PROBABILITY_SCALE) {
             normalized /= 2;
 
             exponent = exponent
@@ -604,14 +632,14 @@ impl EdgeWeight {
         let scale = LOG_WEIGHT_SCALE;
 
         let numerator = normalized
-            .checked_sub(PROBABILITY_SCALE as i128)
+            .checked_sub(i128::from(PROBABILITY_SCALE))
             .ok_or(DecodingGraphError::ArithmeticOverflow)?;
 
         let denominator = normalized
-            .checked_add(PROBABILITY_SCALE as i128)
+            .checked_add(i128::from(PROBABILITY_SCALE))
             .ok_or(DecodingGraphError::ArithmeticOverflow)?;
 
-        let mut z = numerator
+        let z = numerator
             .checked_mul(scale)
             .ok_or(DecodingGraphError::ArithmeticOverflow)?
             / denominator;
@@ -644,7 +672,7 @@ impl EdgeWeight {
         /*
          * ln(p) = ln(normalized) - exponent * ln(2)
          */
-        let exponent_component = (exponent as i128)
+        let exponent_component = i128::from(exponent)
             .checked_mul(LN_2_SCALED)
             .ok_or(DecodingGraphError::ArithmeticOverflow)?;
 
@@ -682,6 +710,10 @@ pub struct GraphEdge {
 
 impl GraphEdge {
     /// Creates an edge and canonicalizes its endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the arguments are invalid.
     pub fn new(
         first: GraphEndpoint,
         second: GraphEndpoint,
@@ -762,13 +794,17 @@ impl GraphEdge {
 /// Decoding-graph construction configuration.
 ///
 /// `QecLimits` remains the only production resource-policy source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct DecodingGraphConfig {
     limits: QecLimits,
 }
 
 impl DecodingGraphConfig {
     /// Creates a graph configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `validate` fails.
     pub fn new(limits: QecLimits) -> Result<Self, DecodingGraphError> {
         limits.validate().map_err(DecodingGraphError::Limit)?;
 
@@ -779,14 +815,6 @@ impl DecodingGraphConfig {
     #[must_use]
     pub const fn limits(&self) -> QecLimits {
         self.limits
-    }
-}
-
-impl Default for DecodingGraphConfig {
-    fn default() -> Self {
-        Self {
-            limits: QecLimits::new(),
-        }
     }
 }
 
@@ -805,6 +833,10 @@ pub struct GraphResourceEstimate {
 
 impl GraphResourceEstimate {
     /// Calculates a graph resource estimate without allocating graph storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the input violates this function's preconditions.
     pub fn calculate(
         detection_nodes: usize,
         boundary_nodes: usize,
@@ -869,6 +901,10 @@ impl GraphResourceEstimate {
     }
 
     /// Validates the estimate against canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `validate`, `validate_graph` or `validate_memory` fails.
     pub fn validate_against(&self, limits: &QecLimits) -> Result<(), DecodingGraphError> {
         limits.validate().map_err(DecodingGraphError::Limit)?;
 
@@ -917,12 +953,22 @@ impl DecodingGraph {
     ///
     /// The default policy is a repository invariant and therefore this
     /// constructor cannot fail under normal operation.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if the built-in default limits are invalid, which the
+    /// crate's own tests rule out.
+    #[must_use]
     pub fn new() -> Self {
         Self::with_config(DecodingGraphConfig::default())
             .expect("canonical default QEC limits must be valid")
     }
 
     /// Creates an empty graph with explicit limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the arguments are invalid.
     pub fn new_with_limits(limits: &QecLimits) -> Result<Self, DecodingGraphError> {
         let config = DecodingGraphConfig::new(*limits)?;
 
@@ -930,6 +976,10 @@ impl DecodingGraph {
     }
 
     /// Creates an empty graph from explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `validate` fails.
     pub fn with_config(config: DecodingGraphConfig) -> Result<Self, DecodingGraphError> {
         config
             .limits()
@@ -961,6 +1011,10 @@ impl DecodingGraph {
     }
 
     /// Performs allocation-free resource preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `calculate` or `validate_against` fails.
     pub fn preflight(
         limits: &QecLimits,
         detection_nodes: usize,
@@ -1038,6 +1092,10 @@ impl DecodingGraph {
 
     /// Adds a validated active detection event with a supplied spatial
     /// coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the item cannot be added, for example because it is already present.
     pub fn add_detection_event(
         &mut self,
         event: DetectionEvent,
@@ -1053,6 +1111,10 @@ impl DecodingGraph {
     }
 
     /// Adds a detection node after complete preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `check_node_capacity` fails.
     pub fn add_detection_node(
         &mut self,
         coordinate: SpaceTimeCoordinate,
@@ -1092,6 +1154,10 @@ impl DecodingGraph {
     }
 
     /// Adds a physical or logical boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `check_node_capacity` fails.
     pub fn add_boundary(
         &mut self,
         coordinate: SpaceTimeCoordinate,
@@ -1123,6 +1189,10 @@ impl DecodingGraph {
     /// Adds a graph edge.
     ///
     /// Endpoint existence is checked before graph mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `ensure_endpoint_exists` or `check_edge_capacity` fails.
     pub fn add_edge(
         &mut self,
         first: GraphEndpoint,
@@ -1191,6 +1261,10 @@ impl DecodingGraph {
     }
 
     /// Validates the entire graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when `validate`, `preflight` or `ensure_endpoint_exists` fails.
     pub fn validate(&self) -> Result<(), DecodingGraphError> {
         self.limits()
             .validate()
@@ -1278,6 +1352,10 @@ impl DecodingGraph {
     }
 
     /// Returns the current graph resource estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecodingGraphError`] when the input violates this function's preconditions.
     pub fn resource_estimate(&self) -> Result<GraphResourceEstimate, DecodingGraphError> {
         GraphResourceEstimate::calculate(
             self.node_count(),
@@ -1530,6 +1608,7 @@ impl std::error::Error for DecodingGraphError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::error_correction::limits::LimitKind;
 
     fn limits() -> QecLimits {
         let mut limits = QecLimits::new();

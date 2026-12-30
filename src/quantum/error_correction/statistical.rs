@@ -126,7 +126,7 @@
 
 use core::fmt;
 
-use super::errors::{NumericalOperation, QecError, QecResult};
+use super::errors::{NumericalOperation, QecError};
 
 /// Statistical API schema version.
 ///
@@ -156,7 +156,7 @@ pub const MAX_SAMPLE_COUNT: u64 = u64::MAX;
 pub type StatisticalResult<T> = Result<T, StatisticalError>;
 
 /// Errors produced by the statistical subsystem.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StatisticalError {
     /// A statistical parameter is outside its valid mathematical domain.
     InvalidParameter {
@@ -219,28 +219,28 @@ impl std::error::Error for StatisticalError {}
 impl From<StatisticalError> for QecError {
     fn from(error: StatisticalError) -> Self {
         match error {
-            StatisticalError::InvalidParameter { parameter, message } => QecError::invalid_input(
+            StatisticalError::InvalidParameter { parameter, message } => Self::invalid_input(
                 format!("invalid statistical parameter `{parameter}`: {message}"),
             ),
 
             StatisticalError::InvalidSample {
                 failures,
                 observations,
-            } => QecError::invalid_input(format!(
+            } => Self::invalid_input(format!(
                 "invalid statistical sample: {failures}/{observations}"
             )),
 
-            StatisticalError::CounterOverflow { counter } => QecError::numerical_failure(
+            StatisticalError::CounterOverflow { counter } => Self::numerical_failure(
                 NumericalOperation::Accumulation,
                 format!("statistical counter overflow: {counter}"),
             ),
 
-            StatisticalError::NonFiniteResult { operation } => QecError::numerical_failure(
+            StatisticalError::NonFiniteResult { operation } => Self::numerical_failure(
                 operation,
                 "statistical calculation produced a non-finite result",
             ),
 
-            StatisticalError::InsufficientSample { required, observed } => QecError::invalid_input(
+            StatisticalError::InsufficientSample { required, observed } => Self::invalid_input(
                 format!("insufficient statistical sample: {observed}/{required}"),
             ),
         }
@@ -248,9 +248,10 @@ impl From<StatisticalError> for QecError {
 }
 
 /// Confidence interval method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ConfidenceIntervalMethod {
     /// Wilson score interval.
+    #[default]
     Wilson,
 
     /// Exact Clopper-Pearson interval.
@@ -258,12 +259,6 @@ pub enum ConfidenceIntervalMethod {
 
     /// Normal approximation.
     NormalApproximation,
-}
-
-impl Default for ConfidenceIntervalMethod {
-    fn default() -> Self {
-        Self::Wilson
-    }
 }
 
 /// Statistical sample containing only aggregate counters.
@@ -278,6 +273,7 @@ pub struct BinomialSample {
 
 impl BinomialSample {
     /// Creates an empty sample.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             successes: 0,
@@ -286,6 +282,10 @@ impl BinomialSample {
     }
 
     /// Creates a sample from successes and failures.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate` fails.
     pub fn from_counts(successes: u64, failures: u64) -> StatisticalResult<Self> {
         let sample = Self {
             successes,
@@ -297,6 +297,10 @@ impl BinomialSample {
     }
 
     /// Creates a sample where `failures` is the measured event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A sample contains more failures than observations.
     pub fn from_failures(failures: u64, observations: u64) -> StatisticalResult<Self> {
         if failures > observations {
             return Err(StatisticalError::InvalidSample {
@@ -309,11 +313,16 @@ impl BinomialSample {
     }
 
     /// Returns the total number of observations.
+    #[must_use]
     pub const fn observations(self) -> u64 {
         self.successes.saturating_add(self.failures)
     }
 
     /// Validates the sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when validation finds a violated invariant.
     pub const fn validate(self) -> StatisticalResult<()> {
         // The representation itself guarantees failures and successes are
         // non-negative. Their sum is permitted to saturate only for the
@@ -323,6 +332,14 @@ impl BinomialSample {
     }
 
     /// Returns the observed event rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A confidence interval cannot be constructed from the supplied sample.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn rate(self) -> StatisticalResult<f64> {
         let observations = self.observations();
 
@@ -339,6 +356,10 @@ impl BinomialSample {
     }
 
     /// Adds another sample without permitting integer overflow.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A bounded counter cannot represent another observation.
     pub fn checked_add(&mut self, other: Self) -> StatisticalResult<()> {
         self.successes = self.successes.checked_add(other.successes).ok_or(
             StatisticalError::CounterOverflow {
@@ -357,6 +378,10 @@ impl BinomialSample {
     }
 
     /// Returns a merged sample without mutating either input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when the input violates this function's preconditions.
     pub fn merged(self, other: Self) -> StatisticalResult<Self> {
         let mut merged = self;
         merged.checked_add(other)?;
@@ -391,26 +416,31 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Returns the interval width.
+    #[must_use]
     pub fn width(self) -> f64 {
         self.upper - self.lower
     }
 
     /// Returns the half-width.
+    #[must_use]
     pub fn half_width(self) -> f64 {
         self.width() / 2.0
     }
 
     /// Returns whether the interval contains zero.
+    #[must_use]
     pub fn contains_zero(self) -> bool {
         self.lower <= 0.0
     }
 
     /// Returns whether the interval contains one.
+    #[must_use]
     pub fn contains_one(self) -> bool {
         self.upper >= 1.0
     }
 
     /// Returns whether the interval is statistically valid.
+    #[must_use]
     pub fn is_valid(self) -> bool {
         self.lower.is_finite()
             && self.upper.is_finite()
@@ -475,6 +505,10 @@ impl Default for StatisticalConfig {
 
 impl StatisticalConfig {
     /// Validates the statistical configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A statistical parameter is outside its valid mathematical domain; or when `validate_confidence_level` fails.
     pub fn validate(self) -> StatisticalResult<()> {
         validate_confidence_level(self.confidence_level)?;
 
@@ -515,6 +549,7 @@ pub struct StatisticalAccumulator {
 
 impl StatisticalAccumulator {
     /// Creates an empty accumulator.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             sample: BinomialSample::new(),
@@ -522,6 +557,10 @@ impl StatisticalAccumulator {
     }
 
     /// Records one successful observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A bounded counter cannot represent another observation.
     pub fn record_success(&mut self) -> StatisticalResult<()> {
         self.sample.successes =
             self.sample
@@ -535,6 +574,10 @@ impl StatisticalAccumulator {
     }
 
     /// Records one failed observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A bounded counter cannot represent another observation.
     pub fn record_failure(&mut self) -> StatisticalResult<()> {
         self.sample.failures =
             self.sample
@@ -548,6 +591,10 @@ impl StatisticalAccumulator {
     }
 
     /// Records a batch of successful observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A bounded counter cannot represent another observation.
     pub fn record_successes(&mut self, count: u64) -> StatisticalResult<()> {
         self.sample.successes =
             self.sample
@@ -561,6 +608,10 @@ impl StatisticalAccumulator {
     }
 
     /// Records a batch of failed observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: A bounded counter cannot represent another observation.
     pub fn record_failures(&mut self, count: u64) -> StatisticalResult<()> {
         self.sample.failures =
             self.sample
@@ -574,16 +625,22 @@ impl StatisticalAccumulator {
     }
 
     /// Returns the aggregate sample.
+    #[must_use]
     pub const fn sample(self) -> BinomialSample {
         self.sample
     }
 
     /// Returns the number of observations.
+    #[must_use]
     pub const fn observations(self) -> u64 {
         self.sample.successes + self.sample.failures
     }
 
     /// Produces a confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when the input violates this function's preconditions.
     pub fn confidence_interval(
         self,
         config: StatisticalConfig,
@@ -592,6 +649,10 @@ impl StatisticalAccumulator {
     }
 
     /// Determines whether sequential execution should stop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate` or `confidence_interval` fails.
     pub fn stopping_condition(
         self,
         requested_samples: u64,
@@ -656,6 +717,10 @@ pub struct StatisticalReport {
 
 impl StatisticalReport {
     /// Creates a report from a sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate` or `estimate` fails.
     pub fn from_sample(
         sample: BinomialSample,
         config: StatisticalConfig,
@@ -676,6 +741,10 @@ impl StatisticalReport {
 }
 
 /// Estimates a binomial confidence interval.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] when `validate` fails.
 pub fn estimate(
     sample: BinomialSample,
     config: StatisticalConfig,
@@ -700,6 +769,14 @@ pub fn estimate(
 ///
 /// This is the preferred default interval for QEC Monte Carlo experiments
 /// because it remains well-behaved near probabilities of zero and one.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] in these cases: A confidence interval cannot be constructed from the supplied sample; or when `validate_confidence_level` or `standard_normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(
     sample: BinomialSample,
     confidence_level: f64,
@@ -733,8 +810,11 @@ pub fn wilson_interval(
 
     let margin = z * variance.sqrt() / denominator;
 
-    let lower = clamp_probability(centre - margin);
-    let upper = clamp_probability(centre + margin);
+    // The Wilson interval always contains the observed rate, and with no
+    // failures (or all failures) its end is exactly 0 (or 1). Rounding can
+    // land a hair on the wrong side, so hold the ends to the estimate.
+    let lower = clamp_probability((centre - margin).min(estimate));
+    let upper = clamp_probability((centre + margin).max(estimate));
 
     let interval = ConfidenceInterval {
         lower,
@@ -753,6 +833,14 @@ pub fn wilson_interval(
 ///
 /// This method is provided for comparison and compatibility with experiments
 /// that explicitly require the approximation. Wilson remains the default.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] in these cases: A confidence interval cannot be constructed from the supplied sample; or when `validate_confidence_level` or `standard_normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn normal_interval(
     sample: BinomialSample,
     confidence_level: f64,
@@ -797,6 +885,14 @@ pub fn normal_interval(
 ///
 /// This keeps the statistical API self-contained and avoids adding a
 /// third-party numerical dependency merely for confidence intervals.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] in these cases: A confidence interval cannot be constructed from the supplied sample; or when `validate_confidence_level` or `beta_inverse` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn clopper_pearson_interval(
     sample: BinomialSample,
     confidence_level: f64,
@@ -848,6 +944,14 @@ pub fn clopper_pearson_interval(
 }
 
 /// Returns the binomial standard error.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] in these cases: A confidence interval cannot be constructed from the supplied sample.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn standard_error(sample: BinomialSample) -> StatisticalResult<f64> {
     let n = sample.observations();
 
@@ -867,6 +971,10 @@ pub fn standard_error(sample: BinomialSample) -> StatisticalResult<f64> {
 }
 
 /// Validates a confidence level.
+///
+/// # Errors
+///
+/// Returns a [`StatisticalError`] in these cases: A statistical parameter is outside its valid mathematical domain.
 pub fn validate_confidence_level(confidence_level: f64) -> StatisticalResult<()> {
     if !confidence_level.is_finite()
         || confidence_level <= MIN_CONFIDENCE_LEVEL
@@ -882,7 +990,7 @@ pub fn validate_confidence_level(confidence_level: f64) -> StatisticalResult<()>
 }
 
 /// Clamps a probability into the mathematically valid interval.
-fn clamp_probability(value: f64) -> f64 {
+const fn clamp_probability(value: f64) -> f64 {
     value.clamp(0.0, 1.0)
 }
 
@@ -898,7 +1006,7 @@ fn validate_interval(interval: ConfidenceInterval) -> StatisticalResult<Confiden
 }
 
 /// Ensures a floating-point result is finite.
-fn ensure_finite(value: f64, operation: NumericalOperation) -> StatisticalResult<f64> {
+const fn ensure_finite(value: f64, operation: NumericalOperation) -> StatisticalResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -910,6 +1018,10 @@ fn ensure_finite(value: f64, operation: NumericalOperation) -> StatisticalResult
 ///
 /// Uses the Acklam rational approximation. Accuracy is sufficient for
 /// confidence intervals while avoiding an external statistics dependency.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn standard_normal_quantile(probability: f64) -> StatisticalResult<f64> {
     if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
         return Err(StatisticalError::InvalidParameter {
@@ -919,36 +1031,36 @@ fn standard_normal_quantile(probability: f64) -> StatisticalResult<f64> {
     }
 
     const A: [f64; 6] = [
-        -3.969683028665376e1,
-        2.209460984245205e2,
-        -2.759285104469687e2,
-        1.38357751867269e2,
-        -3.066479806614716e1,
-        2.506628277459239,
+        -3.969_683_028_665_376e1,
+        2.209_460_984_245_205e2,
+        -2.759_285_104_469_687e2,
+        1.383_577_518_672_69e2,
+        -3.066_479_806_614_716e1,
+        2.506_628_277_459_239,
     ];
 
     const B: [f64; 5] = [
-        -5.447609879822406e1,
-        1.615858368580409e2,
-        -1.556989798598866e2,
-        6.680131188771972e1,
-        -1.328068155288572e1,
+        -5.447_609_879_822_406e1,
+        1.615_858_368_580_409e2,
+        -1.556_989_798_598_866e2,
+        6.680_131_188_771_972e1,
+        -1.328_068_155_288_572e1,
     ];
 
     const C: [f64; 6] = [
-        -7.784894002430293e-3,
-        -3.223964580411365e-1,
-        -2.400758277161838,
-        -2.549732539343734,
-        4.374664141464968,
-        2.938163982698783,
+        -7.784_894_002_430_293e-3,
+        -3.223_964_580_411_365e-1,
+        -2.400_758_277_161_838,
+        -2.549_732_539_343_734,
+        4.374_664_141_464_968,
+        2.938_163_982_698_783,
     ];
 
     const D: [f64; 4] = [
-        7.784695709041462e-3,
-        3.224671290700398e-1,
-        2.445134137142996,
-        3.754408661907416,
+        7.784_695_709_041_462e-3,
+        3.224_671_290_700_398e-1,
+        2.445_134_137_142_996,
+        3.754_408_661_907_416,
     ];
 
     const LOW: f64 = 0.02425;
@@ -959,19 +1071,48 @@ fn standard_normal_quantile(probability: f64) -> StatisticalResult<f64> {
     if probability < LOW {
         let q = (-2.0 * probability.ln()).sqrt();
 
-        result = (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     } else if probability <= HIGH {
         let q = probability - 0.5;
         let r = q * q;
 
-        result = (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1.0);
+        result = A[0]
+            .mul_add(r, A[1])
+            .mul_add(r, A[2])
+            .mul_add(r, A[3])
+            .mul_add(r, A[4])
+            .mul_add(r, A[5])
+            * q
+            / B[0]
+                .mul_add(r, B[1])
+                .mul_add(r, B[2])
+                .mul_add(r, B[3])
+                .mul_add(r, B[4])
+                .mul_add(r, 1.0);
     } else {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        result = -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1.0);
+        result = -C[0]
+            .mul_add(q, C[1])
+            .mul_add(q, C[2])
+            .mul_add(q, C[3])
+            .mul_add(q, C[4])
+            .mul_add(q, C[5])
+            / D[0]
+                .mul_add(q, D[1])
+                .mul_add(q, D[2])
+                .mul_add(q, D[3])
+                .mul_add(q, 1.0);
     }
 
     ensure_finite(result, NumericalOperation::StatisticalEstimate)
@@ -980,14 +1121,17 @@ fn standard_normal_quantile(probability: f64) -> StatisticalResult<f64> {
 /// Regularized incomplete beta function.
 ///
 /// Continued-fraction implementation based on the standard Lentz method.
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn regularized_beta(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
     if !x.is_finite()
         || !a.is_finite()
         || !b.is_finite()
         || a <= 0.0
         || b <= 0.0
-        || x < 0.0
-        || x > 1.0
+        || !(0.0..=1.0).contains(&x)
     {
         return Err(StatisticalError::InvalidParameter {
             parameter: "beta_distribution",
@@ -1005,13 +1149,13 @@ fn regularized_beta(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
 
     let log_beta = ln_gamma(a) + ln_gamma(b) - ln_gamma(a + b);
 
-    let front = (a * x.ln() + b * (1.0 - x).ln() - log_beta).exp() / a;
+    let front = (b.mul_add((1.0 - x).ln(), a * x.ln()) - log_beta).exp() / a;
 
     let result = if x < (a + 1.0) / (a + b + 2.0) {
         front * beta_continued_fraction(x, a, b)?
     } else {
-        1.0 - ((b * (1.0 - x).ln() + a * x.ln() - log_beta).exp() / b)
-            * beta_continued_fraction(1.0 - x, b, a)?
+        ((a.mul_add(x.ln(), b * (1.0 - x).ln()) - log_beta).exp() / b)
+            .mul_add(-beta_continued_fraction(1.0 - x, b, a)?, 1.0)
     };
 
     ensure_finite(
@@ -1036,7 +1180,7 @@ fn beta_inverse(target: f64, a: f64, b: f64) -> StatisticalResult<f64> {
 
     // Fixed iteration count makes the result deterministic.
     for _ in 0..100 {
-        let middle = (lower + upper) / 2.0;
+        let middle = f64::midpoint(lower, upper);
 
         let value = regularized_beta(middle, a, b)?;
 
@@ -1047,10 +1191,18 @@ fn beta_inverse(target: f64, a: f64, b: f64) -> StatisticalResult<f64> {
         }
     }
 
-    Ok((lower + upper) / 2.0)
+    Ok(f64::midpoint(lower, upper))
 }
 
 /// Continued fraction for the incomplete beta function.
+#[allow(
+    clippy::many_single_char_names,
+    reason = "names follow the notation of the published formula"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn beta_continued_fraction(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
     const MAX_ITERATIONS: usize = 200;
     const EPSILON: f64 = 3.0e-14;
@@ -1122,17 +1274,21 @@ fn beta_continued_fraction(x: f64, a: f64, b: f64) -> StatisticalResult<f64> {
 /// Natural logarithm of the gamma function.
 ///
 /// Lanczos approximation.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn ln_gamma(value: f64) -> f64 {
     const COEFFICIENTS: [f64; 9] = [
-        0.9999999999998099,
-        676.5203681218851,
-        -1259.1392167224028,
-        771.3234287776531,
-        -176.6150291621406,
-        12.507343278686905,
-        -0.13857109526572012,
-        9.984369578019572e-6,
-        1.5056327351493116e-7,
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
     ];
 
     if value < 0.5 {
@@ -1151,10 +1307,14 @@ fn ln_gamma(value: f64) -> f64 {
 
     let t = adjusted + 7.5;
 
-    0.5 * (2.0 * core::f64::consts::PI).ln() + (adjusted + 0.5) * t.ln() - t + x.ln()
+    (adjusted + 0.5).mul_add(t.ln(), 0.5 * (2.0 * core::f64::consts::PI).ln()) - t + x.ln()
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

@@ -285,7 +285,7 @@ impl Deadline {
     /// Returns whether the deadline has expired.
     #[must_use]
     pub fn expired(self) -> bool {
-        self.0.map_or(false, |deadline| Instant::now() >= deadline)
+        self.0.is_some_and(|deadline| Instant::now() >= deadline)
     }
 
     /// Returns remaining time.
@@ -338,13 +338,17 @@ impl ResourceRequest {
     }
 
     /// Validates this request against the canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when validation finds a violated invariant.
     pub fn validate_against(&self, limits: &QecLimits) -> SchedulerResult<()> {
         if self.memory_bytes > limits.max_memory_bytes {
             return Err(resource_error(
                 ResourceKind::MemoryBytes,
-                self.memory_bytes as u128,
+                u128::from(self.memory_bytes),
                 0,
-                limits.max_memory_bytes as u128,
+                u128::from(limits.max_memory_bytes),
                 "scheduler memory request exceeds QecLimits",
             ));
         }
@@ -421,9 +425,9 @@ impl ReservationSnapshot {
         if memory > limits.max_memory_bytes {
             return Err(resource_error(
                 ResourceKind::MemoryBytes,
-                memory as u128,
+                u128::from(memory),
                 0,
-                limits.max_memory_bytes as u128,
+                u128::from(limits.max_memory_bytes),
                 "aggregate scheduler reservation exceeds memory limit",
             ));
         }
@@ -466,7 +470,7 @@ impl ReservationSnapshot {
         })
     }
 
-    fn subtract(self, request: ResourceRequest) -> Self {
+    const fn subtract(self, request: ResourceRequest) -> Self {
         Self {
             memory_bytes: self.memory_bytes.saturating_sub(request.memory_bytes),
 
@@ -491,9 +495,17 @@ impl ReservationSnapshot {
 /// Implementations must make `reserve` atomic and must release exactly once.
 pub trait ResourceAccounting: Send + Sync {
     /// Atomically reserves resources for an admitted job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when capacity is exhausted.
     fn reserve(&self, job_id: JobId, request: ResourceRequest) -> SchedulerResult<()>;
 
     /// Releases a previous reservation exactly once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
     fn release(&self, job_id: JobId, request: ResourceRequest) -> SchedulerResult<()>;
 }
 
@@ -521,6 +533,10 @@ impl ResourceAccounting for NoopResourceAccounting {
 ///
 /// This structure describes requirements only. It does not grant authority.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CapabilityRequirement {
     pub decode: bool,
     pub simulate: bool,
@@ -654,6 +670,10 @@ pub struct JobSpec {
 
 impl JobSpec {
     /// Validates the job specification before admission.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate_against` fails.
     pub fn validate(&self, limits: &QecLimits) -> SchedulerResult<()> {
         self.resources.validate_against(limits)?;
 
@@ -733,6 +753,10 @@ pub struct ExecutionContext {
 
 impl ExecutionContext {
     /// Checks cancellation and deadline before expensive work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `check` fails.
     pub fn check(&self) -> SchedulerResult<()> {
         self.cancellation.check()?;
 
@@ -752,6 +776,9 @@ impl ExecutionContext {
 ///
 /// The scheduler does not interpret the executor's domain-specific result.
 pub trait JobExecutor: Send + Sync + 'static {
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
     fn execute(&self, context: ExecutionContext) -> SchedulerResult<JobOutput>;
 }
 
@@ -814,7 +841,7 @@ impl fmt::Debug for JobRecord {
             .field("submitted_at", &self.submitted_at)
             .field("started_at", &self.started_at)
             .field("completed_at", &self.completed_at)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -869,7 +896,7 @@ impl fmt::Debug for Scheduler {
         let inner = self
             .inner
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         f.debug_struct("Scheduler")
             .field("limits", &inner.limits)
@@ -877,12 +904,16 @@ impl fmt::Debug for Scheduler {
             .field("jobs", &inner.jobs.len())
             .field("reservations", &inner.reservations)
             .field("workers", &inner.workers.len())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl Scheduler {
     /// Creates a scheduler from canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate` fails.
     pub fn new(limits: QecLimits) -> SchedulerResult<Self> {
         limits
             .validate()
@@ -899,6 +930,10 @@ impl Scheduler {
     }
 
     /// Creates a scheduler from the canonical QEC configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate` fails.
     pub fn from_config(config: &QecConfig) -> SchedulerResult<Self> {
         config
             .validate()
@@ -940,6 +975,14 @@ impl Scheduler {
     /// Registers an available worker.
     ///
     /// Registration is idempotent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn register_worker(&self, worker_id: WorkerId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
         inner.workers.insert(worker_id, true);
@@ -949,6 +992,14 @@ impl Scheduler {
     /// Removes a worker from future scheduling.
     ///
     /// Existing work is not forcefully terminated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn unregister_worker(&self, worker_id: WorkerId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
         inner.workers.remove(&worker_id);
@@ -976,6 +1027,18 @@ impl Scheduler {
     ///     ↓
     /// queue
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `validate`, `try_add` or `reserve` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn submit(&self, spec: JobSpec, executor: Arc<dyn JobExecutor>) -> SchedulerResult<JobId> {
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1059,6 +1122,14 @@ impl Scheduler {
     // ------------------------------------------------------------------------
 
     /// Cancels a job cooperatively.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn cancel(&self, job_id: JobId, reason: CancellationReason) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1079,7 +1150,7 @@ impl Scheduler {
                 .get_mut(&job_id)
                 .ok_or_else(|| unknown_job(job_id))?;
 
-            job.cancellation.cancel_with_reason(reason);
+            let _ = job.cancellation.cancel_with_reason(reason);
 
             if matches!(
                 job.state,
@@ -1090,9 +1161,10 @@ impl Scheduler {
             }
         }
 
-        let should_release = inner.jobs.get(&job_id).map_or(false, |job| {
-            job.state == JobState::Cancelled && job.reservation_accounted
-        });
+        let should_release = inner
+            .jobs
+            .get(&job_id)
+            .is_some_and(|job| job.state == JobState::Cancelled && job.reservation_accounted);
 
         if should_release {
             release_job_resources(&self.accounting, &mut inner, job_id)?;
@@ -1102,6 +1174,10 @@ impl Scheduler {
     }
 
     /// Ordinary user-requested cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
     pub fn cancel_requested(&self, job_id: JobId) -> SchedulerResult<()> {
         self.cancel(job_id, CancellationReason::Requested)
     }
@@ -1113,6 +1189,18 @@ impl Scheduler {
     /// Runs the next eligible job on a registered worker.
     ///
     /// The executor runs completely outside the scheduler mutex.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn run_next(&self, worker_id: WorkerId) -> SchedulerResult<Option<JobId>> {
         let selected = {
             let mut inner = lock_inner(&self.inner)?;
@@ -1120,7 +1208,7 @@ impl Scheduler {
             if !inner.workers.get(&worker_id).copied().unwrap_or(false) {
                 return Err(QecError::BackendFailure {
                     backend: "scheduler".into(),
-                    message: format!("worker {:?} is not registered", worker_id),
+                    message: format!("worker {worker_id:?} is not registered"),
                 });
             }
 
@@ -1131,7 +1219,7 @@ impl Scheduler {
                     break None;
                 };
 
-                let eligible = inner.jobs.get(&entry.job_id).map_or(false, |job| {
+                let eligible = inner.jobs.get(&entry.job_id).is_some_and(|job| {
                     matches!(job.state, JobState::Admitted | JobState::Resuming)
                 });
 
@@ -1156,12 +1244,12 @@ impl Scheduler {
             let pre_cancelled = inner
                 .jobs
                 .get(&entry.job_id)
-                .map_or(false, |job| job.cancellation.is_cancelled());
+                .is_some_and(|job| job.cancellation.is_cancelled());
 
             let pre_expired = inner
                 .jobs
                 .get(&entry.job_id)
-                .map_or(false, |job| job.spec.deadline.expired());
+                .is_some_and(|job| job.spec.deadline.expired());
 
             if pre_cancelled || pre_expired {
                 let state = if pre_expired {
@@ -1232,7 +1320,7 @@ impl Scheduler {
          */
         let execution_result = context
             .check()
-            .and_then(|_| executor.execute(context.clone()));
+            .and_then(|()| executor.execute(context.clone()));
 
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1350,6 +1438,14 @@ impl Scheduler {
     // ------------------------------------------------------------------------
 
     /// Returns a stable public job-status snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn status(&self, job_id: JobId) -> SchedulerResult<JobStatus> {
         let inner = lock_inner(&self.inner)?;
 
@@ -1372,6 +1468,14 @@ impl Scheduler {
     ///
     /// Executors should use this token rather than creating a second
     /// cancellation mechanism.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn cancellation_token(&self, job_id: JobId) -> SchedulerResult<CancellationToken> {
         let inner = lock_inner(&self.inner)?;
 
@@ -1387,6 +1491,14 @@ impl Scheduler {
     /// Marks a running job as checkpointing.
     ///
     /// Serialization remains owned by `checkpoint.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn begin_checkpoint(&self, job_id: JobId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1409,6 +1521,14 @@ impl Scheduler {
     }
 
     /// Moves a successfully checkpointed job to paused state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn pause_after_checkpoint(&self, job_id: JobId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1429,6 +1549,14 @@ impl Scheduler {
     }
 
     /// Requeues a paused job.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn resume(&self, job_id: JobId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
 
@@ -1500,7 +1628,7 @@ impl Scheduler {
     pub fn reservation_snapshot(&self) -> ReservationSnapshot {
         self.inner
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .reservations
     }
 
@@ -1509,7 +1637,7 @@ impl Scheduler {
     pub fn job_count(&self) -> usize {
         self.inner
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .jobs
             .len()
     }
@@ -1519,7 +1647,7 @@ impl Scheduler {
     pub fn queue_depth(&self) -> usize {
         self.inner
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .queue
             .len()
     }

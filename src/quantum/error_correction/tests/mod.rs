@@ -296,7 +296,6 @@ mod mathematical_contract_tests {
 
 #[cfg(test)]
 mod suite_contract_tests {
-    use super::*;
 
     #[test]
     fn mathematical_verification_suite_is_registered() {

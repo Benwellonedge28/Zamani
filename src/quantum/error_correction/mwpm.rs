@@ -254,6 +254,10 @@ pub struct MatchingPair {
 
 impl MatchingPair {
     /// Creates a canonical event/event pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MwpmError`] in these cases: A pair attempted to match an event to itself; A matching pair was not canonical.
     pub fn new(
         first: MatchingEvent,
         second: MatchingEvent,
@@ -407,13 +411,13 @@ impl CorrectionPath {
 
     /// Returns edge count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.edges.len()
     }
 
     /// Returns true when the path contains no edges.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.edges.is_empty()
     }
 }
@@ -526,7 +530,7 @@ impl MwpmResult {
 
     /// Returns number of matching decisions.
     #[must_use]
-    pub fn pair_count(&self) -> usize {
+    pub const fn pair_count(&self) -> usize {
         self.matchings.len()
     }
 
@@ -541,7 +545,7 @@ impl MwpmResult {
 
     /// Returns whether no matching was required.
     #[must_use]
-    pub fn is_trivial(&self) -> bool {
+    pub const fn is_trivial(&self) -> bool {
         self.matchings.is_empty()
     }
 
@@ -579,6 +583,10 @@ impl MwpmResult {
 /// independent hidden ceiling is introduced. Actual admission is determined
 /// by the active `QecLimits`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct MwpmConfig {
     max_events: usize,
     max_graph_nodes: usize,
@@ -606,6 +614,10 @@ impl MwpmConfig {
     ///
     /// These values may reduce the active workload but can never enlarge the
     /// canonical `QecLimits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MwpmError`] in these cases: invalid algorithm preference.
     pub const fn new(
         max_events: usize,
         max_graph_nodes: usize,
@@ -700,6 +712,10 @@ impl MwpmDecoder {
     }
 
     /// Decodes using the graph's resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MwpmError`] when the input cannot be decoded.
     pub fn decode_graph(&self, graph: &DecodingGraph) -> Result<MwpmResult, MwpmError> {
         let limits = graph.limits();
         let cancellation = CancellationToken::new();
@@ -710,6 +726,10 @@ impl MwpmDecoder {
     /// Decodes with explicit resource policy and cancellation.
     ///
     /// The graph's own policy is never weakened by the supplied policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MwpmError`] in these cases: canonical QEC limit policy rejected the operation; cooperative cancellation; decoding graph validation failed; or when `validate`, `check`, `preflight_graph` or `collect_detection_events` fails.
     pub fn decode_graph_with_context(
         &self,
         graph: &DecodingGraph,
@@ -756,6 +776,10 @@ impl MwpmDecoder {
     /// MWPM intentionally consumes `DecodingGraph` here because topology and
     /// boundary semantics cannot be reconstructed safely from a primitive
     /// syndrome alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A required capability was not granted; or when `check` fails.
     pub fn decode_graph_with_decode_context(
         &self,
         graph: &DecodingGraph,
@@ -791,6 +815,10 @@ impl Default for MwpmDecoder {
 /// Immutable intersection between the graph policy, caller policy and
 /// algorithm preferences.
 #[derive(Debug, Clone, Copy)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 struct EffectiveLimits {
     max_syndrome_events: usize,
     max_graph_nodes: usize,
@@ -881,7 +909,7 @@ struct WorkBudget<'a> {
 }
 
 impl<'a> WorkBudget<'a> {
-    fn new(maximum: u64, deadline: Deadline, cancellation: &'a CancellationToken) -> Self {
+    const fn new(maximum: u64, deadline: Deadline, cancellation: &'a CancellationToken) -> Self {
         Self {
             maximum,
             work: 0,
@@ -891,7 +919,7 @@ impl<'a> WorkBudget<'a> {
         }
     }
 
-    fn poll(&mut self) -> Result<(), MwpmError> {
+    fn poll(&self) -> Result<(), MwpmError> {
         self.cancellation.poll().map_err(MwpmError::Cancellation)?;
 
         self.deadline.check()
@@ -926,11 +954,11 @@ impl<'a> WorkBudget<'a> {
         Ok(())
     }
 
-    fn work_units(&self) -> u64 {
+    const fn work_units(&self) -> u64 {
         self.work
     }
 
-    fn relaxations(&self) -> u64 {
+    const fn relaxations(&self) -> u64 {
         self.relaxations
     }
 }
@@ -1101,6 +1129,10 @@ fn collect_detection_events(
 /* ========================================================================== */
 
 #[derive(Debug, Clone)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct ShortestPathMetric {
     events: Vec<MatchingEvent>,
     boundaries: Vec<BoundaryId>,
@@ -1125,7 +1157,7 @@ impl ShortestPathMetric {
 
         let boundaries = graph
             .boundaries()
-            .map(|boundary| boundary.id())
+            .map(super::decoding_graph::BoundaryNode::id)
             .collect::<Vec<_>>();
 
         let mut distances = vec![vec![INF; count]; count];
@@ -1235,7 +1267,7 @@ impl ShortestPathMetric {
         })
     }
 
-    fn event_count(&self) -> usize {
+    const fn event_count(&self) -> usize {
         self.events.len()
     }
 
@@ -1359,12 +1391,10 @@ fn dijkstra_from_event(
             let update = match distances.get(&neighbour) {
                 None => true,
 
-                Some(&current) => {
-                    if candidate < current {
-                        true
-                    } else if candidate > current {
-                        false
-                    } else {
+                Some(&current) => match candidate.cmp(&current) {
+                    std::cmp::Ordering::Less => true,
+                    std::cmp::Ordering::Greater => false,
+                    std::cmp::Ordering::Equal => {
                         /*
                          * Equal distance:
                          * choose the smaller predecessor
@@ -1375,7 +1405,7 @@ fn dijkstra_from_event(
                             Some(&existing) => entry.endpoint < existing,
                         }
                     }
-                }
+                },
             };
 
             if update {
@@ -1727,7 +1757,11 @@ fn solve_mask(
     Ok(best)
 }
 
-fn is_better_choice(
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn is_better_choice(
     total: u64,
     candidate: MatchChoice,
     current_best: u64,
@@ -1792,7 +1826,7 @@ fn matching_cmp(first: &Matching, second: &Matching) -> Ordering {
     matching_sort_key(first).cmp(&matching_sort_key(second))
 }
 
-fn matching_sort_key(matching: &Matching) -> (u8, usize, usize) {
+const fn matching_sort_key(matching: &Matching) -> (u8, usize, usize) {
     match matching {
         Matching::EventPair(pair) => (0, pair.first().node().index(), pair.second().node().index()),
 
@@ -1800,7 +1834,7 @@ fn matching_sort_key(matching: &Matching) -> (u8, usize, usize) {
     }
 }
 
-fn first_set_bit(mask: u64) -> Option<usize> {
+const fn first_set_bit(mask: u64) -> Option<usize> {
     if mask == 0 {
         None
     } else {
@@ -1834,17 +1868,17 @@ fn materialize_result(
 
         let edges = match matching {
             Matching::EventPair(pair) => {
-                metric
-                    .path(pair.first(), pair.second())
-                    .ok_or(MwpmError::UnreachablePair {
+                metric.path(pair.first(), pair.second()).ok_or_else(|| {
+                    MwpmError::UnreachablePair {
                         first: pair.first().node(),
                         second: pair.second().node(),
-                    })?
+                    }
+                })?
             }
 
             Matching::BoundaryPair(pair) => metric
                 .boundary_path(pair.event(), pair.boundary())
-                .ok_or(MwpmError::UnreachableBoundary {
+                .ok_or_else(|| MwpmError::UnreachableBoundary {
                     event: pair.event().node(),
                     boundary: pair.boundary(),
                 })?,
@@ -1990,6 +2024,10 @@ pub enum MwpmError {
 impl MwpmError {
     /// Converts the local error to the canonical QEC error boundary.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn into_qec_error(self) -> QecError {
         match self {
             Self::Graph(error) => QecError::invalid_graph(error.to_string()),
@@ -2170,6 +2208,10 @@ impl MwpmError {
 }
 
 impl fmt::Display for MwpmError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(error) => {
@@ -2330,6 +2372,10 @@ impl From<MwpmError> for QecError {
 /* ========================================================================== */
 
 /// Decodes a graph with the production exact MWPM decoder.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input cannot be decoded.
 pub fn decode(graph: &DecodingGraph) -> QecResult<MwpmResult> {
     MwpmDecoder::new()
         .decode_graph(graph)
@@ -2337,6 +2383,10 @@ pub fn decode(graph: &DecodingGraph) -> QecResult<MwpmResult> {
 }
 
 /// Decodes a graph with explicit limits and cancellation.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input cannot be decoded.
 pub fn decode_with_context(
     graph: &DecodingGraph,
     limits: &QecLimits,
@@ -2369,6 +2419,10 @@ mod tests {
         .expect("valid space-time coordinate")
     }
 
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     fn graph_with_line(count: usize) -> DecodingGraph {
         let mut graph = DecodingGraph::new();
 
@@ -2536,7 +2590,7 @@ mod tests {
 
         let cancellation = CancellationToken::new();
 
-        cancellation.request();
+        let _ = cancellation.request();
 
         let limits = graph.limits();
 

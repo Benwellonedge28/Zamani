@@ -185,7 +185,7 @@ impl DecodeInput {
     /// This constructor does not perform policy validation. Full admission is
     /// performed by [`DecodeContext::preflight`].
     #[must_use]
-    pub fn new(syndrome: Syndrome) -> Self {
+    pub const fn new(syndrome: Syndrome) -> Self {
         Self {
             syndrome,
             num_qubits: None,
@@ -197,7 +197,7 @@ impl DecodeInput {
     /// Decoders and result validation use the count to check correction
     /// width.
     #[must_use]
-    pub fn with_num_qubits(syndrome: Syndrome, num_qubits: usize) -> Self {
+    pub const fn with_num_qubits(syndrome: Syndrome, num_qubits: usize) -> Self {
         Self {
             syndrome,
             num_qubits: Some(num_qubits),
@@ -212,7 +212,7 @@ impl DecodeInput {
 
     /// Returns the syndrome.
     #[must_use]
-    pub fn syndrome(&self) -> &Syndrome {
+    pub const fn syndrome(&self) -> &Syndrome {
         &self.syndrome
     }
 
@@ -230,12 +230,20 @@ impl DecodeInput {
 
     /// Returns the number of syndrome events represented by this input.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn len(&self) -> usize {
         self.syndrome.len()
     }
 
     /// Returns whether the input contains no syndrome events.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.syndrome.is_empty()
     }
@@ -328,7 +336,7 @@ pub struct DecodeContext<'a> {
 impl<'a> DecodeContext<'a> {
     /// Creates a decoder execution context.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         config: &'a QecConfig,
         resources: &'a ResourceManager,
         cancellation: &'a CancellationToken,
@@ -389,6 +397,10 @@ impl<'a> DecodeContext<'a> {
     /// - access a QPU;
     /// - spawn workers;
     /// - mutate decoder state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; A required capability was not granted; or when `check`, `validate` or `validate_syndrome` fails.
     pub fn preflight(&self, input: &DecodeInput) -> QecResult<()> {
         self.cancellation.check()?;
 
@@ -467,11 +479,19 @@ pub trait Decoder: Send + Sync {
     /// - periodic cancellation polling;
     /// - deterministic ordering;
     /// - producing a canonical result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `preflight`, `check`, `decode` or `validate_decoder_result` fails.
     fn decode(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult>;
 
     /// Executes the decoder through the canonical admission boundary.
     ///
     /// This is the preferred production entry point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `preflight`, `check`, `decode` or `validate_decoder_result` fails.
     fn decode_with_context(
         &self,
         input: &DecodeInput,
@@ -526,6 +546,10 @@ pub trait Decoder: Send + Sync {
 /// It does NOT prove logical correctness.
 ///
 /// Logical correctness belongs to `logical_equivalence.rs`.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
 pub fn validate_decoder_result(
     metadata: &DecoderMetadata,
     input: &DecodeInput,
@@ -588,7 +612,7 @@ pub fn validate_decoder_result(
 /// This helper provides the conservative contract used by this module:
 /// a correction must represent at least the syndrome's referenced physical
 /// support. A zero-event syndrome is validated separately.
-fn correction_qubit_count(input: &DecodeInput) -> Option<usize> {
+const fn correction_qubit_count(input: &DecodeInput) -> Option<usize> {
     input.num_qubits()
 }
 
@@ -617,6 +641,10 @@ impl DecoderRegistry {
     /// Creates a registry with an initial decoder set.
     ///
     /// Registration order is normalized by decoder ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `register` fails.
     pub fn from_decoders(decoders: Vec<Box<dyn Decoder>>) -> QecResult<Self> {
         let mut registry = Self::new();
 
@@ -630,13 +658,17 @@ impl DecoderRegistry {
     /// Registers a decoder.
     ///
     /// Decoder IDs must be unique.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
     pub fn register(&mut self, decoder: Box<dyn Decoder>) -> QecResult<()> {
         let id = decoder.id();
 
         if self.decoders.iter().any(|entry| entry.id() == id) {
             return Err(QecError::DecoderFailure {
                 decoder: decoder.kind(),
-                message: format!("duplicate decoder identity {}", id),
+                message: format!("duplicate decoder identity {id}"),
             });
         }
 
@@ -653,7 +685,7 @@ impl DecoderRegistry {
         self.decoders
             .iter()
             .find(|decoder| decoder.id() == id)
-            .map(|decoder| decoder.as_ref())
+            .map(std::convert::AsRef::as_ref)
     }
 
     /// Returns all registered decoder IDs in deterministic order.
@@ -675,6 +707,10 @@ impl DecoderRegistry {
     }
 
     /// Executes a decoder selected by stable ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
     pub fn decode(
         &self,
         id: DecoderId,
@@ -758,6 +794,7 @@ pub fn is_trivial_input(input: &DecodeInput) -> bool {
 ///
 /// Concrete decoders should use this before expensive graph construction or
 /// matching work.
+#[must_use]
 pub fn decode_trivial_or_continue(decoder: DecoderId, input: &DecodeInput) -> Option<DecodeResult> {
     if input.is_trivial() {
         Some(trivial_result_with_width(
@@ -789,6 +826,10 @@ impl IdentityDecoder {
     pub const ALGORITHM_VERSION: &'static str = "1.0.0";
 
     /// Creates an identity decoder for a code with `num_qubits` data qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new(id: DecoderId, num_qubits: usize) -> QecResult<Self> {
         if num_qubits == 0 {
             return Err(QecError::invalid_input(
@@ -817,6 +858,10 @@ impl IdentityDecoder {
     ///
     /// A trivial syndrome yields the identity correction; any detected
     /// event is reported as a decoder failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input cannot be decoded.
     pub fn decode(&self, syndrome: &Syndrome) -> QecResult<DecodeResult> {
         if !syndrome.is_trivial() {
             return Err(QecError::decoder_failure(
@@ -844,7 +889,7 @@ impl Decoder for IdentityDecoder {
     fn decode(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult> {
         context.cancellation().check()?;
 
-        IdentityDecoder::decode(self, input.syndrome())
+        Self::decode(self, input.syndrome())
     }
 }
 
@@ -873,11 +918,19 @@ impl StabilizerDecoder {
     pub const DEFAULT_MAX_WEIGHT: usize = 3;
 
     /// Creates a decoder for a validated stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new(id: DecoderId, group: StabilizerGroup) -> QecResult<Self> {
         Self::with_max_weight(id, group, Self::DEFAULT_MAX_WEIGHT)
     }
 
     /// Creates a decoder that searches corrections up to `max_weight`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn with_max_weight(
         id: DecoderId,
         group: StabilizerGroup,
@@ -905,7 +958,7 @@ impl StabilizerDecoder {
 
     /// Returns the stabilizer group used for decoding.
     #[must_use]
-    pub fn group(&self) -> &StabilizerGroup {
+    pub const fn group(&self) -> &StabilizerGroup {
         &self.group
     }
 
@@ -916,6 +969,10 @@ impl StabilizerDecoder {
     }
 
     /// Computes the syndrome an error produces on this decoder's group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `syndrome` fails.
     pub fn syndrome_for_error(&self, error: &PauliString) -> QecResult<Syndrome> {
         Ok(self.group.syndrome(error)?)
     }
@@ -925,6 +982,10 @@ impl StabilizerDecoder {
     /// Returns `Ok(None)` when no operator of weight at most `max_weight`
     /// reproduces the syndrome. `max_candidates` bounds the number of Pauli
     /// operators evaluated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `supports` fails.
     pub fn find_correction(
         &self,
         syndrome: &Syndrome,
@@ -1115,6 +1176,10 @@ impl Decoder for StabilizerDecoder {
 /// - sparse matrix operations;
 /// - streaming batches;
 /// - distributed worker loops.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the check fails.
 pub fn check_cancellation(context: &DecodeContext<'_>) -> QecResult<()> {
     context.cancellation().check()
 }
@@ -1177,6 +1242,10 @@ pub fn decoder_error<T: fmt::Display>(decoder: &DecoderMetadata, error: T) -> Qe
 /// This is intended for tests, debug validation and integration self-checks.
 ///
 /// It does not perform a full logical-equivalence proof.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn assert_result_contract(
     metadata: &DecoderMetadata,
     input: &DecodeInput,
@@ -1190,6 +1259,10 @@ pub fn assert_result_contract(
 ///
 /// An input without a known qubit count has nothing to compare against and
 /// is accepted.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
 pub fn validate_correction_width(input: &DecodeInput, correction: &Correction) -> QecResult<()> {
     let Some(expected) = input.num_qubits() else {
         return Ok(());
@@ -1305,6 +1378,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn registry_orders_decoders_by_id() {
         let first = Box::new(TestDecoder::new());
 

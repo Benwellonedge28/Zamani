@@ -67,6 +67,10 @@ use crate::quantum::error_correction::{
 // Test helpers
 // ============================================================================
 
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn test_limits() -> QecLimits {
     let mut limits = QecLimits::default();
 

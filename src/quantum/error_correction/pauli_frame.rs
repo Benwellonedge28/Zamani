@@ -173,11 +173,19 @@ impl PauliFrame {
     // ========================================================================
 
     /// Creates an identity Pauli frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when the arguments are invalid.
     pub fn new(num_qubits: usize) -> Result<Self, PauliFrameError> {
         Self::new_with_limits(num_qubits, &QecLimits::default())
     }
 
     /// Creates an identity Pauli frame after resource-policy validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `validate_limits` or `validate_num_qubits` fails.
     pub fn new_with_limits(num_qubits: usize, limits: &QecLimits) -> Result<Self, PauliFrameError> {
         validate_limits(limits)?;
 
@@ -190,12 +198,20 @@ impl PauliFrame {
     }
 
     /// Creates a frame from an existing Pauli operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when the input is invalid.
     pub fn from_operator(operator: PauliString) -> Result<Self, PauliFrameError> {
         Self::from_operator_with_limits(operator, &QecLimits::default())
     }
 
     /// Creates a frame from an existing Pauli operator using explicit
     /// resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `validate_limits` or `validate_num_qubits` fails.
     pub fn from_operator_with_limits(
         operator: PauliString,
         limits: &QecLimits,
@@ -228,7 +244,7 @@ impl PauliFrame {
 
     /// Returns the frame's Pauli operator by reference.
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
@@ -257,6 +273,10 @@ impl PauliFrame {
     }
 
     /// Returns the Pauli acting on a specific physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: stabilizer algebra rejected an operation; or when `check_qubit` fails.
     pub fn pauli_at(&self, qubit: usize) -> Result<Pauli, PauliFrameError> {
         self.check_qubit(qubit)?;
 
@@ -272,6 +292,10 @@ impl PauliFrame {
     /// Replaces the Pauli correction on one qubit.
     ///
     /// This is replacement semantics, not multiplication semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: stabilizer algebra rejected an operation; or when `check_qubit`, `pauli_at`, `set_pauli` or `bump_revision` fails.
     pub fn set(&mut self, qubit: usize, pauli: Pauli) -> Result<(), PauliFrameError> {
         self.check_qubit(qubit)?;
 
@@ -296,6 +320,10 @@ impl PauliFrame {
     /// Accumulates a decoder correction into the frame.
     ///
     /// This uses Pauli multiplication modulo global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when the input violates this function's preconditions.
     pub fn accumulate(&mut self, correction: &PauliString) -> Result<(), PauliFrameError> {
         self.compose(correction)
     }
@@ -303,7 +331,11 @@ impl PauliFrame {
     /// Composes a Pauli correction into the frame.
     ///
     /// The operation is transactional: the frame is only modified after the
-    /// resulting PauliString has been successfully calculated.
+    /// resulting `PauliString` has been successfully calculated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: stabilizer algebra rejected an operation; or when `check_compatible`, `multiply` or `bump_revision` fails.
     pub fn compose(&mut self, correction: &PauliString) -> Result<(), PauliFrameError> {
         self.check_compatible(correction)?;
 
@@ -327,6 +359,10 @@ impl PauliFrame {
     ///
     /// The operation is transactional: cancellation occurring after the
     /// multiplication but before commit leaves the original frame unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `check_compatible` or `bump_revision` fails.
     pub fn compose_with_cancellation(
         &mut self,
         correction: &PauliString,
@@ -358,6 +394,10 @@ impl PauliFrame {
     }
 
     /// Composes multiple corrections in caller-specified deterministic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `compose` fails.
     pub fn compose_many(&mut self, corrections: &[PauliString]) -> Result<(), PauliFrameError> {
         for correction in corrections {
             self.compose(correction)?;
@@ -367,6 +407,10 @@ impl PauliFrame {
     }
 
     /// Composes multiple corrections with cancellation support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` or `compose_with_cancellation` fails.
     pub fn compose_many_with_cancellation(
         &mut self,
         corrections: &[PauliString],
@@ -384,6 +428,10 @@ impl PauliFrame {
     /// Returns a new frame containing the composed correction.
     ///
     /// The current frame remains unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `compose` fails.
     pub fn composed(&self, correction: &PauliString) -> Result<Self, PauliFrameError> {
         let mut result = self.clone();
 
@@ -393,6 +441,10 @@ impl PauliFrame {
     }
 
     /// Clears all pending corrections while preserving qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `bump_revision` fails.
     pub fn clear(&mut self) -> Result<(), PauliFrameError> {
         if self.is_identity() {
             return Ok(());
@@ -408,6 +460,10 @@ impl PauliFrame {
     /// Resets the frame to identity.
     ///
     /// The represented physical-qubit count never changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when the input violates this function's preconditions.
     pub fn reset(&mut self) -> Result<(), PauliFrameError> {
         self.clear()
     }
@@ -417,6 +473,10 @@ impl PauliFrame {
     // ========================================================================
 
     /// Returns true when the frame commutes with an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: stabilizer algebra rejected an operation; or when `check_compatible` fails.
     pub fn commutes_with(&self, observable: &PauliString) -> Result<bool, PauliFrameError> {
         self.check_compatible(observable)?;
 
@@ -426,6 +486,10 @@ impl PauliFrame {
     }
 
     /// Returns true when the frame anticommutes with an observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: stabilizer algebra rejected an operation; or when `check_compatible` fails.
     pub fn anticommutes_with(&self, observable: &PauliString) -> Result<bool, PauliFrameError> {
         self.check_compatible(observable)?;
 
@@ -438,6 +502,10 @@ impl PauliFrame {
     ///
     /// For a binary Pauli measurement, an anticommute relation flips the
     /// classical result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when the input violates this function's preconditions.
     pub fn measurement_flips(&self, observable: &PauliString) -> Result<bool, PauliFrameError> {
         self.anticommutes_with(observable)
     }
@@ -445,6 +513,10 @@ impl PauliFrame {
     /// Interprets a raw binary measurement result.
     ///
     /// This operation is read-only and never changes the frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `interpret_measurement` fails.
     pub fn correct_measurement(
         &self,
         raw_result: bool,
@@ -456,6 +528,10 @@ impl PauliFrame {
     }
 
     /// Produces a structured measurement interpretation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] when `measurement_flips` fails.
     pub fn interpret_measurement(
         &self,
         raw_result: bool,
@@ -493,6 +569,10 @@ impl PauliFrame {
     }
 
     /// Restores a frame from an immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: the frame representation version is unsupported; the frame cannot represent zero qubits; snapshot dimensions disagree; or when `validate_num_qubits` fails.
     pub fn from_snapshot(
         snapshot: PauliFrameSnapshot,
         limits: &QecLimits,
@@ -548,6 +628,10 @@ impl PauliFrame {
     /// This validates the structural checkpoint contract but does not perform
     /// cryptographic authentication. Authenticated persistence belongs to
     /// `checkpoint.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: the checkpoint schema version is unsupported; the frame representation version is unsupported; the frame cannot represent zero qubits; checkpoint dimensions disagree; or when `validate_num_qubits` fails.
     pub fn restore_checkpoint(
         checkpoint: PauliFrameCheckpoint,
         limits: &QecLimits,
@@ -589,7 +673,7 @@ impl PauliFrame {
     // Internal validation
     // ========================================================================
 
-    fn check_qubit(&self, qubit: usize) -> Result<(), PauliFrameError> {
+    const fn check_qubit(&self, qubit: usize) -> Result<(), PauliFrameError> {
         if qubit >= self.num_qubits() {
             return Err(PauliFrameError::QubitOutOfRange {
                 qubit,
@@ -600,7 +684,7 @@ impl PauliFrame {
         Ok(())
     }
 
-    fn check_compatible(&self, correction: &PauliString) -> Result<(), PauliFrameError> {
+    const fn check_compatible(&self, correction: &PauliString) -> Result<(), PauliFrameError> {
         let expected = self.num_qubits();
 
         let actual = correction.num_qubits();
@@ -646,7 +730,11 @@ pub struct PauliFrameSnapshot {
 
 impl PauliFrameSnapshot {
     /// Validates the snapshot against the current frame format.
-    pub fn validate(&self) -> Result<(), PauliFrameError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: the frame representation version is unsupported; the frame cannot represent zero qubits; snapshot dimensions disagree.
+    pub const fn validate(&self) -> Result<(), PauliFrameError> {
         if self.format_version != PAULI_FRAME_FORMAT_VERSION {
             return Err(PauliFrameError::UnsupportedFormatVersion {
                 version: self.format_version,
@@ -699,7 +787,11 @@ pub struct PauliFrameCheckpoint {
 
 impl PauliFrameCheckpoint {
     /// Validates checkpoint structure without allocating or mutating state.
-    pub fn validate(&self) -> Result<(), PauliFrameError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliFrameError`] in these cases: the checkpoint schema version is unsupported; the frame representation version is unsupported; the frame cannot represent zero qubits; checkpoint dimensions disagree.
+    pub const fn validate(&self) -> Result<(), PauliFrameError> {
         if self.schema_version != PAULI_FRAME_CHECKPOINT_VERSION {
             return Err(PauliFrameError::UnsupportedCheckpointVersion {
                 version: self.schema_version,
@@ -872,10 +964,14 @@ impl fmt::Display for PauliFrameError {
 impl std::error::Error for PauliFrameError {}
 
 impl From<PauliFrameError> for QecError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn from(error: PauliFrameError) -> Self {
         match error {
             PauliFrameError::ZeroQubits => {
-                QecError::invalid_input(
+                Self::invalid_input(
                     "Pauli frame must contain at least one qubit",
                 )
             }
@@ -884,7 +980,7 @@ impl From<PauliFrameError> for QecError {
                 qubit,
                 num_qubits,
             } => {
-                QecError::invalid_input(format!(
+                Self::invalid_input(format!(
                     "qubit index {qubit} is outside frame of {num_qubits} qubits",
                 ))
             }
@@ -893,7 +989,7 @@ impl From<PauliFrameError> for QecError {
                 expected,
                 actual,
             } => {
-                QecError::invalid_input(format!(
+                Self::invalid_input(format!(
                     "Pauli-frame dimension mismatch: expected {expected}, got {actual}",
                 ))
             }
@@ -902,7 +998,7 @@ impl From<PauliFrameError> for QecError {
                 declared,
                 actual,
             } => {
-                QecError::CheckpointInvalid {
+                Self::CheckpointInvalid {
                     message: format!(
                         "snapshot dimension mismatch: declared {declared}, actual {actual}",
                     ),
@@ -913,7 +1009,7 @@ impl From<PauliFrameError> for QecError {
                 declared,
                 actual,
             } => {
-                QecError::CheckpointInvalid {
+                Self::CheckpointInvalid {
                     message: format!(
                         "checkpoint dimension mismatch: declared {declared}, actual {actual}",
                     ),
@@ -923,7 +1019,7 @@ impl From<PauliFrameError> for QecError {
             PauliFrameError::InvalidLimits {
                 message,
             } => {
-                QecError::invalid_input(format!(
+                Self::invalid_input(format!(
                     "invalid QEC limits: {message}",
                 ))
             }
@@ -933,7 +1029,7 @@ impl From<PauliFrameError> for QecError {
                 requested,
                 limit,
             } => {
-                QecError::ResourceLimitExceeded {
+                Self::ResourceLimitExceeded {
                     resource,
                     requested,
                     current: 0,
@@ -945,7 +1041,7 @@ impl From<PauliFrameError> for QecError {
             }
 
             PauliFrameError::Stabilizer(error) => {
-                QecError::invalid_stabilizer(
+                Self::invalid_stabilizer(
                     error.to_string(),
                 )
             }
@@ -953,7 +1049,7 @@ impl From<PauliFrameError> for QecError {
             PauliFrameError::UnsupportedFormatVersion {
                 version,
             } => {
-                QecError::VersionMismatch {
+                Self::VersionMismatch {
                     component:
                         "pauli_frame".to_string(),
                     expected:
@@ -969,7 +1065,7 @@ impl From<PauliFrameError> for QecError {
             PauliFrameError::UnsupportedCheckpointVersion {
                 version,
             } => {
-                QecError::VersionMismatch {
+                Self::VersionMismatch {
                     component:
                         "pauli_frame_checkpoint".to_string(),
                     expected:
@@ -983,7 +1079,7 @@ impl From<PauliFrameError> for QecError {
             }
 
             PauliFrameError::RevisionOverflow => {
-                QecError::InternalInvariantViolation {
+                Self::InternalInvariantViolation {
                     invariant:
                         "pauli_frame_revision".to_string(),
                     message:
@@ -1007,7 +1103,7 @@ fn validate_limits(limits: &QecLimits) -> Result<(), PauliFrameError> {
         })
 }
 
-fn validate_num_qubits(num_qubits: usize, limits: &QecLimits) -> Result<(), PauliFrameError> {
+const fn validate_num_qubits(num_qubits: usize, limits: &QecLimits) -> Result<(), PauliFrameError> {
     if num_qubits == 0 {
         return Err(PauliFrameError::ZeroQubits);
     }

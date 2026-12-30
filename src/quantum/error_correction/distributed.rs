@@ -77,7 +77,7 @@
 //! The implementation intentionally uses only stable standard-library APIs and
 //! the existing QEC subsystem contracts.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -104,6 +104,7 @@ impl DistributedJobId {
     ///
     /// This identifier is suitable for coordination identity, not as a
     /// cryptographic nonce.
+    #[must_use]
     pub fn generate() -> Self {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -130,6 +131,7 @@ pub struct TaskKey {
 }
 
 impl TaskKey {
+    #[must_use]
     pub const fn new(job_id: DistributedJobId, partition_id: PartitionId) -> Self {
         Self {
             job_id,
@@ -145,6 +147,9 @@ pub struct Attempt(pub u32);
 impl Attempt {
     pub const FIRST: Self = Self(0);
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn next(self) -> QecResult<Self> {
         self.0.checked_add(1).map(Self).ok_or_else(|| {
             QecError::numerical_failure(
@@ -179,10 +184,12 @@ pub struct DistributedCapabilitySet {
 }
 
 impl DistributedCapabilitySet {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn allow(mut self, capability: DistributedCapability) -> Self {
         self.capabilities.insert(capability);
         self
@@ -192,10 +199,14 @@ impl DistributedCapabilitySet {
         self.capabilities.insert(capability);
     }
 
+    #[must_use]
     pub fn contains(&self, capability: DistributedCapability) -> bool {
         self.capabilities.contains(&capability)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn require(&self, capability: DistributedCapability) -> QecResult<()> {
         if self.contains(capability) {
             Ok(())
@@ -208,6 +219,7 @@ impl DistributedCapabilitySet {
         }
     }
 
+    #[must_use]
     pub fn attenuate(&self, requested: impl IntoIterator<Item = DistributedCapability>) -> Self {
         let mut result = Self::new();
 
@@ -239,6 +251,9 @@ pub struct AuthenticatedWorker {
 /// implementation. The distributed coordinator deliberately does not pretend
 /// that a hash/fingerprint is equivalent to authentication.
 pub trait WorkerAuthenticator: Send + Sync {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn authenticate(
         &self,
         worker_id: WorkerId,
@@ -255,10 +270,12 @@ pub struct WorkerCredential {
 }
 
 impl WorkerCredential {
-    pub fn new(material: Vec<u8>) -> Self {
+    #[must_use]
+    pub const fn new(material: Vec<u8>) -> Self {
         Self { material }
     }
 
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.material
     }
@@ -274,6 +291,7 @@ pub struct StaticWorkerAuthenticator {
 }
 
 impl StaticWorkerAuthenticator {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -320,7 +338,8 @@ pub enum WorkerState {
 }
 
 impl WorkerState {
-    pub fn accepts_work(self) -> bool {
+    #[must_use]
+    pub const fn accepts_work(self) -> bool {
         matches!(self, Self::Registered | Self::Ready)
     }
 }
@@ -368,7 +387,8 @@ pub enum DistributedJobState {
 }
 
 impl DistributedJobState {
-    pub fn is_terminal(self) -> bool {
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
 }
@@ -485,6 +505,9 @@ pub struct AuthenticatedPartitionResult {
 
 /// Result authentication abstraction.
 pub trait ResultAuthenticator: Send + Sync {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn authenticate(
         &self,
         worker: &AuthenticatedWorker,
@@ -518,6 +541,9 @@ impl ResultAuthenticator for NoopResultAuthenticator {
 /// Networking, serialization, encryption, retry at the transport layer, and
 /// connection management remain outside this module.
 pub trait DistributedTransport: Send + Sync {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn submit(&self, worker: &AuthenticatedWorker, work: PartitionWork) -> QecResult<()>;
 }
 
@@ -530,10 +556,14 @@ pub struct RecordingTransport {
 }
 
 impl RecordingTransport {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: an internal invariant was violated.
     pub fn submissions(&self) -> QecResult<Vec<(WorkerId, PartitionWork)>> {
         self.submissions
             .lock()
@@ -700,7 +730,7 @@ impl Default for DistributedConfig {
             max_in_flight_tasks: 64,
             max_attempts: 3,
             worker_timeout: Duration::from_secs(30),
-            task_timeout: Duration::from_secs(300),
+            task_timeout: Duration::from_mins(5),
             deterministic: true,
             accept_idempotent_duplicates: true,
             require_reconciliation: true,
@@ -709,6 +739,9 @@ impl Default for DistributedConfig {
 }
 
 impl DistributedConfig {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input.
     pub fn validate(&self) -> QecResult<()> {
         if self.max_in_flight_tasks == 0 {
             return Err(QecError::InvalidInput {
@@ -763,6 +796,9 @@ pub struct DistributedCoordinator {
 }
 
 impl DistributedCoordinator {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn new(
         config: DistributedConfig,
         limits: QecLimits,
@@ -793,6 +829,13 @@ impl DistributedCoordinator {
     // Worker management
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `check`, `lock_metrics` or `lock_workers` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn register_worker(
         &self,
         worker_id: WorkerId,
@@ -830,6 +873,13 @@ impl DistributedCoordinator {
         Ok(identity)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `lock_workers` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn unregister_worker(&self, worker_id: WorkerId) -> QecResult<()> {
         let mut workers = self.lock_workers()?;
 
@@ -852,6 +902,13 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `lock_workers` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn mark_worker_ready(&self, worker_id: WorkerId) -> QecResult<()> {
         let mut workers = self.lock_workers()?;
 
@@ -873,6 +930,13 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `lock_workers` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn heartbeat(&self, worker_id: WorkerId) -> QecResult<()> {
         let mut workers = self.lock_workers()?;
 
@@ -897,6 +961,13 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `lock_workers` or `lock_metrics` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn detect_failed_workers(&self) -> QecResult<Vec<WorkerId>> {
         let now = Instant::now();
         let timeout = self.config.worker_timeout;
@@ -923,6 +994,9 @@ impl DistributedCoordinator {
         Ok(failed)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `lock_workers` fails.
     pub fn workers(&self) -> QecResult<Vec<WorkerRecord>> {
         Ok(self.lock_workers()?.values().cloned().collect())
     }
@@ -931,6 +1005,9 @@ impl DistributedCoordinator {
     // Admission
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `check`, `validate_partition` or `lock_workers` fails.
     pub fn admit_partition_plan(&self, plan: &PartitionPlan) -> QecResult<()> {
         self.cancellation.check()?;
 
@@ -975,6 +1052,14 @@ impl DistributedCoordinator {
     ///
     /// The task is recorded before transport submission so that a result cannot
     /// arrive without an ownership record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; an internal invariant was violated; or when `check`, `authenticate_worker`, `require` or `admit_task` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn schedule_partition(
         &self,
         job_id: DistributedJobId,
@@ -1067,6 +1152,10 @@ impl DistributedCoordinator {
     }
 
     /// Schedules a retry for a failed task.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; an internal invariant was violated; or when `check`, `next`, `authenticate_worker` or `require` fails.
     pub fn retry_partition(
         &self,
         work: &PartitionWork,
@@ -1149,6 +1238,17 @@ impl DistributedCoordinator {
     // Result submission
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; an internal invariant was violated; or when `check`, `lock_workers`, `authenticate` or `require` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn submit_result(
         &self,
         result: AuthenticatedPartitionResult,
@@ -1174,12 +1274,11 @@ impl DistributedCoordinator {
 
         self.result_authenticator
             .authenticate(&worker.authenticated_identity, &result)
-            .map_err(|error| {
+            .inspect_err(|_| {
                 if let Ok(mut metrics) = self.metrics.lock() {
                     metrics.authentication_failures =
                         metrics.authentication_failures.saturating_add(1);
                 }
-                error
             })?;
 
         worker
@@ -1276,6 +1375,9 @@ impl DistributedCoordinator {
     // Reconciliation
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; or when `check`, `lock_metrics`, `lock_results` or `reconcile_boundaries` fails.
     pub fn reconcile(&self, plan: &PartitionPlan) -> QecResult<DistributedReconciliationResult> {
         self.cancellation.check()?;
 
@@ -1347,6 +1449,9 @@ impl DistributedCoordinator {
     // Job result
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `lock_results` fails.
     pub fn collect_results(&self, job_id: DistributedJobId) -> QecResult<Vec<PartitionWorkResult>> {
         let mut results = Vec::new();
 
@@ -1361,6 +1466,9 @@ impl DistributedCoordinator {
         Ok(results)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `collect_results` fails.
     pub fn job_complete(
         &self,
         job_id: DistributedJobId,
@@ -1374,6 +1482,9 @@ impl DistributedCoordinator {
     // Cancellation/failure
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `lock_tasks`, `get_mut` or `decrement_worker_active` fails.
     pub fn cancel_task(&self, task: TaskKey) -> QecResult<()> {
         let mut tasks = self.lock_tasks()?;
 
@@ -1396,10 +1507,17 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn fail_task(&self, task: TaskKey) -> QecResult<()> {
         self.fail_task_internal(task)
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn fail_task_internal(&self, task: TaskKey) -> QecResult<()> {
         let worker_id = {
             let mut tasks = self.lock_tasks()?;
@@ -1424,6 +1542,9 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn cancellation_reason(&self) -> QecResult<Option<CancellationReason>> {
         Ok(self.cancellation.reason())
     }
@@ -1432,10 +1553,16 @@ impl DistributedCoordinator {
     // Introspection
     // -------------------------------------------------------------------------
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `lock_metrics` fails.
     pub fn metrics(&self) -> QecResult<DistributedMetrics> {
         Ok(self.lock_metrics()?.clone())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `lock_tasks` fails.
     pub fn task_state(&self, task: TaskKey) -> QecResult<Option<String>> {
         let tasks = self.lock_tasks()?;
 
@@ -1448,6 +1575,10 @@ impl DistributedCoordinator {
     // Internal helpers
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn authenticate_worker(
         &self,
         worker_id: WorkerId,
@@ -1510,6 +1641,10 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn increment_worker_active(&self, worker_id: WorkerId) -> QecResult<()> {
         let mut workers = self.lock_workers()?;
 
@@ -1540,6 +1675,10 @@ impl DistributedCoordinator {
         Ok(())
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn decrement_worker_active(&self, worker_id: WorkerId) -> QecResult<()> {
         let mut workers = self.lock_workers()?;
 
@@ -1707,6 +1846,7 @@ pub struct DistributedJob {
 }
 
 impl DistributedJob {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             id: DistributedJobId::generate(),
@@ -1715,46 +1855,74 @@ impl DistributedJob {
         }
     }
 
-    pub fn id(&self) -> DistributedJobId {
+    #[must_use]
+    pub const fn id(&self) -> DistributedJobId {
         self.id
     }
 
-    pub fn state(&self) -> DistributedJobState {
+    #[must_use]
+    pub const fn state(&self) -> DistributedJobState {
         self.state
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn start_validation(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Validating)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn admit(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Admitted)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn start(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Running)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn start_reconciliation(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Reconciling)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn complete(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Completed)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn fail(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Failed)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn cancel(&mut self) -> QecResult<()> {
         self.transition(DistributedJobState::Cancelled)
     }
 
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn transition(&mut self, next: DistributedJobState) -> QecResult<()> {
         let valid = match (self.state, next) {
             (DistributedJobState::Created, DistributedJobState::Validating) => true,
@@ -1807,6 +1975,10 @@ impl Default for DistributedJob {
 /// Aggregates partition results in stable partition order.
 ///
 /// This function intentionally does not inspect decoder semantics.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: an internal invariant was violated.
 pub fn aggregate_results(
     mut results: Vec<PartitionWorkResult>,
 ) -> QecResult<Vec<PartitionWorkResult>> {
@@ -1834,12 +2006,13 @@ pub fn aggregate_results(
 ///
 /// This function is intentionally NOT presented as a security primitive.
 /// Production integrity/authentication must use `ResultAuthenticator`.
+#[must_use]
 pub fn deterministic_fingerprint(data: &[u8]) -> String {
-    let mut hash: u64 = 0xcbf29ce484222325;
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
 
     for byte in data {
         hash ^= u64::from(*byte);
-        hash = hash.wrapping_mul(0x100000001b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
     format!("{hash:016x}")

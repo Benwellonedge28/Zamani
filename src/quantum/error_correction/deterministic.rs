@@ -76,7 +76,7 @@
 use core::fmt;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::hash::{Hash, Hasher};
+use std::hash::Hash;
 
 use super::cancellation::CancellationToken;
 use super::configuration::{FloatingPointMode, QecConfig};
@@ -197,40 +197,38 @@ impl std::error::Error for DeterministicError {}
 impl From<DeterministicError> for QecError {
     fn from(error: DeterministicError) -> Self {
         match error {
-            DeterministicError::ArithmeticOverflow { operation } => QecError::NumericalFailure {
+            DeterministicError::ArithmeticOverflow { operation } => Self::NumericalFailure {
                 operation: super::errors::NumericalOperation::Addition,
                 message: format!("deterministic arithmetic overflow: {operation}"),
             },
 
-            DeterministicError::InvalidFloatingPoint { operation } => QecError::NumericalFailure {
+            DeterministicError::InvalidFloatingPoint { operation } => Self::NumericalFailure {
                 operation: super::errors::NumericalOperation::FloatingPointConversion,
                 message: format!("invalid floating-point value: {operation}"),
             },
 
             DeterministicError::ConfigurationValidation { message } => {
-                QecError::InvalidInput { message }
+                Self::InvalidInput { message }
             }
 
-            DeterministicError::InvalidConfiguration { reason } => {
-                QecError::UnsupportedConfiguration {
-                    feature: "deterministic_execution".to_owned(),
-                    message: reason,
-                }
-            }
+            DeterministicError::InvalidConfiguration { reason } => Self::UnsupportedConfiguration {
+                feature: "deterministic_execution".to_owned(),
+                message: reason,
+            },
 
-            DeterministicError::SequenceExhausted => QecError::InternalInvariantViolation {
+            DeterministicError::SequenceExhausted => Self::InternalInvariantViolation {
                 invariant: "deterministic_sequence_must_not_wrap".to_owned(),
                 message: "deterministic sequence exhausted".to_owned(),
             },
 
             DeterministicError::InvariantViolation { invariant } => {
-                QecError::InternalInvariantViolation {
+                Self::InternalInvariantViolation {
                     invariant: invariant.to_owned(),
                     message: "deterministic execution invariant violated".to_owned(),
                 }
             }
 
-            other => QecError::InvalidInput {
+            other => Self::InvalidInput {
                 message: other.to_string(),
             },
         }
@@ -245,9 +243,10 @@ pub type DeterministicResult<T> = Result<T, DeterministicError>;
 // ============================================================================
 
 /// Execution-level determinism mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DeterminismMode {
     /// Deterministic execution is disabled.
+    #[default]
     Disabled,
 
     /// Canonical scheduling, ordering and reductions are required.
@@ -255,12 +254,6 @@ pub enum DeterminismMode {
 
     /// Deterministic execution plus strict numerical validation.
     Strict,
-}
-
-impl Default for DeterminismMode {
-    fn default() -> Self {
-        Self::Disabled
-    }
 }
 
 /// Compatibility alias used by older QEC tests/callers.
@@ -275,6 +268,10 @@ pub type DeterministicMode = DeterminismMode;
 /// `configuration.rs` remains the owner of user-facing policy.
 /// This structure is the execution representation of that policy.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DeterministicRuntimeConfig {
     pub mode: DeterminismMode,
     pub seed: u64,
@@ -301,6 +298,10 @@ impl Default for DeterministicRuntimeConfig {
 
 impl DeterministicRuntimeConfig {
     /// Builds execution state from the canonical `QecConfig`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when `validate` fails.
     pub fn from_qec_config(config: &QecConfig) -> DeterministicResult<Self> {
         config
             .validate()
@@ -339,6 +340,10 @@ impl DeterministicRuntimeConfig {
     }
 
     /// Validates execution invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when validation finds a violated invariant.
     pub fn validate(&self) -> DeterministicResult<()> {
         if self.worker_count == 0 {
             return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
@@ -368,10 +373,12 @@ impl DeterministicRuntimeConfig {
         Ok(())
     }
 
+    #[must_use]
     pub const fn is_enabled(&self) -> bool {
         !matches!(self.mode, DeterminismMode::Disabled)
     }
 
+    #[must_use]
     pub const fn is_strict(&self) -> bool {
         matches!(self.mode, DeterminismMode::Strict)
     }
@@ -413,6 +420,9 @@ impl Default for DeterministicConfig {
 }
 
 impl DeterministicConfig {
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when validation finds a violated invariant.
     pub fn validate(&self) -> DeterministicResult<()> {
         if self.worker_count == 0 {
             return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
@@ -436,6 +446,9 @@ impl DeterministicConfig {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when `validate` fails.
     pub fn runtime(&self) -> DeterministicResult<DeterministicRuntimeConfig> {
         self.validate()?;
 
@@ -474,6 +487,7 @@ impl Default for DeterministicSequence {
 }
 
 impl DeterministicSequence {
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             next: 0,
@@ -481,6 +495,7 @@ impl DeterministicSequence {
         }
     }
 
+    #[must_use]
     pub const fn from(start: u64) -> Self {
         Self {
             next: start,
@@ -488,13 +503,18 @@ impl DeterministicSequence {
         }
     }
 
+    #[must_use]
     pub const fn peek(&self) -> u64 {
         self.next
     }
 
     /// Returns the next value. `u64::MAX` is returned once; the call after
     /// it reports exhaustion instead of wrapping.
-    pub fn next(&mut self) -> DeterministicResult<u64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the input violates this function's preconditions.
+    pub const fn next(&mut self) -> DeterministicResult<u64> {
         if self.exhausted {
             return Err(DeterministicError::SequenceExhausted);
         }
@@ -509,7 +529,7 @@ impl DeterministicSequence {
         Ok(value)
     }
 
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.next = 0;
         self.exhausted = false;
     }
@@ -524,11 +544,13 @@ impl DeterministicSequence {
 pub struct StableOrdering;
 
 impl StableOrdering {
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Returns a stable ordering for primitive identifiers.
+    #[must_use]
     pub fn compare_u64(left: u64, right: u64) -> Ordering {
         left.cmp(&right)
     }
@@ -564,10 +586,14 @@ impl Default for StableOrdering {
 pub struct DeterministicReduction;
 
 impl DeterministicReduction {
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the input violates this function's preconditions.
     pub fn sum_u64(values: &[u64]) -> DeterministicResult<u64> {
         let mut ordered = values.to_vec();
         ordered.sort_unstable();
@@ -585,6 +611,7 @@ impl DeterministicReduction {
         Ok(result)
     }
 
+    #[must_use]
     pub fn xor_u64(values: &[u64]) -> u64 {
         let mut ordered = values.to_vec();
         ordered.sort_unstable();
@@ -592,7 +619,7 @@ impl DeterministicReduction {
         ordered.into_iter().fold(0_u64, |acc, value| acc ^ value)
     }
 
-    pub fn count<T>(values: &[T]) -> usize {
+    pub const fn count<T>(values: &[T]) -> usize {
         values.len()
     }
 }
@@ -614,7 +641,10 @@ pub struct WorkerAssignment {
 }
 
 impl WorkerAssignment {
-    pub fn new(worker_count: usize) -> DeterministicResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the arguments are invalid.
+    pub const fn new(worker_count: usize) -> DeterministicResult<Self> {
         if worker_count == 0 {
             return Err(DeterministicError::InvalidWorkerCount { workers: 0 });
         }
@@ -622,15 +652,24 @@ impl WorkerAssignment {
         Ok(Self { worker_count })
     }
 
+    #[must_use]
     pub const fn worker_count(&self) -> usize {
         self.worker_count
     }
 
-    pub fn worker_for(&self, job_id: u64) -> usize {
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub const fn worker_for(&self, job_id: u64) -> usize {
         (job_id % self.worker_count as u64) as usize
     }
 
-    pub fn validate_worker(&self, worker_id: usize) -> DeterministicResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when validation finds a violated invariant.
+    pub const fn validate_worker(&self, worker_id: usize) -> DeterministicResult<()> {
         if worker_id >= self.worker_count {
             return Err(DeterministicError::InvalidWorkerId {
                 worker_id,
@@ -657,6 +696,7 @@ pub struct ReproducibleRng {
 }
 
 impl ReproducibleRng {
+    #[must_use]
     pub const fn from_seed(seed: u64) -> Self {
         Self {
             state: if seed == 0 {
@@ -667,11 +707,12 @@ impl ReproducibleRng {
         }
     }
 
+    #[must_use]
     pub const fn seed(&self) -> u64 {
         self.state
     }
 
-    pub fn next_u64(&mut self) -> u64 {
+    pub const fn next_u64(&mut self) -> u64 {
         let mut x = self.state;
 
         x ^= x >> 12;
@@ -683,10 +724,17 @@ impl ReproducibleRng {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn next_bool(&mut self) -> bool {
         self.next_u64() & 1 == 1
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the input violates this function's preconditions.
     pub fn next_bounded(&mut self, upper_exclusive: u64) -> DeterministicResult<u64> {
         if upper_exclusive == 0 {
             return Err(DeterministicError::InvalidConfiguration {
@@ -707,18 +755,22 @@ impl ReproducibleRng {
 pub struct ExecutionFingerprint([u8; FINGERPRINT_SIZE]);
 
 impl ExecutionFingerprint {
+    #[must_use]
     pub const fn zero() -> Self {
         Self([0; FINGERPRINT_SIZE])
     }
 
+    #[must_use]
     pub const fn bytes(&self) -> &[u8; FINGERPRINT_SIZE] {
         &self.0
     }
 
-    pub fn from_bytes(bytes: [u8; FINGERPRINT_SIZE]) -> Self {
+    #[must_use]
+    pub const fn from_bytes(bytes: [u8; FINGERPRINT_SIZE]) -> Self {
         Self(bytes)
     }
 
+    #[must_use]
     pub fn hex(&self) -> String {
         let mut output = String::with_capacity(FINGERPRINT_SIZE * 2);
 
@@ -754,6 +806,9 @@ pub struct DeterministicContext {
 }
 
 impl DeterministicContext {
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when `validate` fails.
     pub fn new(runtime: DeterministicRuntimeConfig) -> DeterministicResult<Self> {
         runtime.validate()?;
 
@@ -767,50 +822,83 @@ impl DeterministicContext {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when `from_qec_config` fails.
     pub fn from_qec_config(config: &QecConfig) -> DeterministicResult<Self> {
         Self::new(DeterministicRuntimeConfig::from_qec_config(config)?)
     }
 
+    #[must_use]
     pub const fn runtime(&self) -> &DeterministicRuntimeConfig {
         &self.runtime
     }
 
+    #[must_use]
     pub const fn mode(&self) -> DeterminismMode {
         self.runtime.mode
     }
 
+    #[must_use]
     pub const fn seed(&self) -> u64 {
         self.runtime.seed
     }
 
+    #[must_use]
     pub const fn worker_count(&self) -> usize {
         self.runtime.worker_count
     }
 
+    #[must_use]
     pub const fn is_enabled(&self) -> bool {
         !matches!(self.runtime.mode, DeterminismMode::Disabled)
     }
 
+    #[must_use]
     pub const fn is_strict(&self) -> bool {
         matches!(self.runtime.mode, DeterminismMode::Strict)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn next_sequence(&mut self) -> DeterministicResult<u64> {
         self.sequence.next()
     }
 
+    #[must_use]
     pub const fn sequence_position(&self) -> u64 {
         self.sequence.peek()
     }
 
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn worker_for(&self, job_id: u64) -> usize {
         self.worker_assignment.worker_for(job_id)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate_worker(&self, worker_id: usize) -> DeterministicResult<()> {
         self.worker_assignment.validate_worker(worker_id)
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn random_u64(&mut self) -> u64 {
         self.rng.next_u64()
     }
@@ -819,11 +907,18 @@ impl DeterministicContext {
         self.rng.next_bool()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicError`] when the input violates this function's preconditions.
     pub fn random_bounded(&mut self, upper_exclusive: u64) -> DeterministicResult<u64> {
         self.rng.next_bounded(upper_exclusive)
     }
 
     /// Checks cancellation at a deterministic execution boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the check fails.
     pub fn check_cancellation(&self, cancellation: &CancellationToken) -> QecResult<()> {
         cancellation.check()
     }
@@ -832,6 +927,7 @@ impl DeterministicContext {
     ///
     /// This is deliberately a stable internal fingerprint rather than a
     /// cryptographic security primitive.
+    #[must_use]
     pub fn fingerprint(
         &self,
         algorithm_id: u64,
@@ -873,7 +969,7 @@ fn stable_fingerprint(bytes: &[u8]) -> ExecutionFingerprint {
     for (index, byte) in bytes.iter().enumerate() {
         let lane = index & 3;
 
-        lanes[lane] ^= (*byte as u64).wrapping_add(index as u64);
+        lanes[lane] ^= u64::from(*byte).wrapping_add(index as u64);
 
         lanes[lane] = lanes[lane]
             .rotate_left(13)
@@ -902,6 +998,10 @@ fn stable_fingerprint(bytes: &[u8]) -> ExecutionFingerprint {
 // ============================================================================
 
 /// Builds a canonical map independent of insertion order.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when the input violates this function's preconditions.
 pub fn canonical_map<K, V, I>(entries: I) -> DeterministicResult<BTreeMap<K, V>>
 where
     K: Ord,
@@ -925,6 +1025,10 @@ where
 // ============================================================================
 
 /// Returns identifiers in canonical order.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when the input violates this function's preconditions.
 pub fn canonical_ids(ids: &[u64]) -> DeterministicResult<Vec<u64>> {
     let mut result = ids.to_vec();
     result.sort_unstable();
@@ -939,6 +1043,10 @@ pub fn canonical_ids(ids: &[u64]) -> DeterministicResult<Vec<u64>> {
 }
 
 /// Canonically sorts `(identifier, value)` pairs.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when the input violates this function's preconditions.
 pub fn canonical_pairs<T>(pairs: &[(u64, T)]) -> DeterministicResult<Vec<(u64, T)>>
 where
     T: Clone,
@@ -961,7 +1069,11 @@ where
 // ============================================================================
 
 /// Validates a floating-point value for deterministic execution.
-pub fn validate_f64(value: f64, operation: &'static str) -> DeterministicResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when validation finds a violated invariant.
+pub const fn validate_f64(value: f64, operation: &'static str) -> DeterministicResult<f64> {
     if !value.is_finite() {
         return Err(DeterministicError::InvalidFloatingPoint { operation });
     }
@@ -970,6 +1082,10 @@ pub fn validate_f64(value: f64, operation: &'static str) -> DeterministicResult<
 }
 
 /// Deterministically compares two finite floating-point values.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when `validate_f64` fails.
 pub fn compare_f64(left: f64, right: f64) -> DeterministicResult<Ordering> {
     validate_f64(left, "comparison")?;
     validate_f64(right, "comparison")?;
@@ -985,7 +1101,11 @@ pub fn compare_f64(left: f64, right: f64) -> DeterministicResult<Ordering> {
 // ============================================================================
 
 /// Deterministically assigns partitions to workers.
-pub fn assign_partition(
+///
+/// # Errors
+///
+/// Returns a [`DeterministicError`] when the input violates this function's preconditions.
+pub const fn assign_partition(
     partition_id: usize,
     partitions: usize,
     workers: usize,
@@ -1012,6 +1132,10 @@ pub fn assign_partition(
 // ============================================================================
 
 /// Checks cancellation without changing deterministic state.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the check fails.
 #[inline]
 pub fn check_cancellation(token: &CancellationToken) -> QecResult<()> {
     token.check()

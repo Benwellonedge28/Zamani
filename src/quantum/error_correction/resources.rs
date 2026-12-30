@@ -165,6 +165,7 @@ pub enum ResourceKind {
 
 impl ResourceKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MemoryBytes => "memory_bytes",
@@ -190,6 +191,7 @@ impl ResourceKind {
     }
 
     /// Converts the runtime dimension to the canonical QEC error dimension.
+    #[must_use]
     pub const fn to_qec_kind(self) -> QecResourceKind {
         match self {
             Self::MemoryBytes => QecResourceKind::MemoryBytes,
@@ -252,6 +254,7 @@ impl Default for ResourceLimits {
 
 #[allow(deprecated)]
 impl ResourceLimits {
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_memory_bytes: UNLIMITED_U64,
@@ -264,7 +267,10 @@ impl ResourceLimits {
         }
     }
 
-    pub fn validate(&self) -> Result<(), ResourceError> {
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ResourceError> {
         if self.max_memory_bytes == 0
             || self.max_syndrome_events == 0
             || self.max_graph_nodes == 0
@@ -280,6 +286,13 @@ impl ResourceLimits {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate`, `checked_u64_to_usize` or `duration_to_u64_nanos` fails.
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     pub fn into_qec_limits(self) -> Result<QecLimits, ResourceError> {
         self.validate()?;
 
@@ -305,7 +318,8 @@ impl ResourceLimits {
         Ok(limits)
     }
 
-    pub fn from_qec_limits(limits: &QecLimits) -> Self {
+    #[must_use]
+    pub const fn from_qec_limits(limits: &QecLimits) -> Self {
         Self {
             max_memory_bytes: limits.max_memory_bytes,
             max_syndrome_events: limits.max_syndrome_events as u64,
@@ -353,7 +367,10 @@ pub struct ResourceQuota {
 }
 
 impl ResourceQuota {
-    pub fn validate(&self) -> Result<(), ResourceError> {
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ResourceError> {
         macro_rules! require_nonzero {
             ($value:expr, $reason:expr) => {
                 if let Some(value) = $value {
@@ -511,7 +528,8 @@ pub struct ResourceSnapshot {
 }
 
 impl ResourceSnapshot {
-    pub fn is_idle(&self) -> bool {
+    #[must_use]
+    pub const fn is_idle(&self) -> bool {
         self.allocated_bytes == 0 && self.parallel_workers == 0
     }
 }
@@ -764,6 +782,10 @@ pub struct ResourceManager {
 
 impl ResourceManager {
     /// Creates a manager from canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the arguments are invalid.
     pub fn new(limits: QecLimits) -> Result<Self, ResourceError> {
         Self::with_cancellation(limits, CancellationToken::new())
     }
@@ -779,6 +801,10 @@ impl ResourceManager {
     /// - distributed.rs;
     /// - checkpoint.rs;
     /// - QPU execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate` fails.
     pub fn with_cancellation(
         limits: QecLimits,
         cancellation: CancellationToken,
@@ -794,11 +820,19 @@ impl ResourceManager {
     }
 
     /// Explicit canonical constructor alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_qec_limits(limits: QecLimits) -> Result<Self, ResourceError> {
         Self::new(limits)
     }
 
     /// Legacy constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `into_qec_limits` fails.
     #[allow(deprecated)]
     pub fn from_resource_limits(limits: ResourceLimits) -> Result<Self, ResourceError> {
         Self::new(limits.into_qec_limits()?)
@@ -815,13 +849,18 @@ impl ResourceManager {
     }
 
     /// Creates a shareable manager.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn shared(limits: QecLimits) -> Result<Arc<Self>, ResourceError> {
         Ok(Arc::new(Self::new(limits)?))
     }
 
     /// Requests cancellation through the canonical cancellation subsystem.
     pub fn cancel(&self) {
-        self.cancellation.request();
+        // Whether this call or an earlier one asked first does not matter here.
+        let _ = self.cancellation.request();
     }
 
     /// Returns whether the workload is cancelled.
@@ -830,6 +869,10 @@ impl ResourceManager {
     }
 
     /// Checks cancellation and the global wall-clock budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check` fails.
     pub fn check(&self) -> Result<(), ResourceError> {
         self.cancellation
             .check()
@@ -846,6 +889,10 @@ impl ResourceManager {
     }
 
     /// Canonical QEC-error form of [`Self::check`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the check fails.
     pub fn check_qec(&self) -> QecResult<()> {
         self.check().map_err(Into::into)
     }
@@ -906,6 +953,14 @@ impl ResourceManager {
     /* ---------------------------------------------------------------------- */
 
     /// Validates a complete workload request without changing runtime state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check`, `validate` or `check_request_limit` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn preflight(&self, request: &ResourceRequest) -> Result<(), ResourceError> {
         self.check()?;
         request.validate()?;
@@ -1046,6 +1101,9 @@ impl ResourceManager {
     /* Memory reservations                                                     */
     /* ---------------------------------------------------------------------- */
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `reserve_memory_with_quota` fails.
     pub fn reserve_memory(&self, bytes: u64) -> Result<MemoryReservation<'_>, ResourceError> {
         self.reserve_memory_with_quota(bytes, None)?;
 
@@ -1056,6 +1114,9 @@ impl ResourceManager {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check` or `try_add_u64` fails.
     pub fn reserve_memory_with_quota(
         &self,
         bytes: u64,
@@ -1076,6 +1137,9 @@ impl ResourceManager {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn release_memory(&self, bytes: u64) -> Result<(), ResourceError> {
         release_u64_checked(
             ResourceKind::MemoryBytes,
@@ -1088,6 +1152,9 @@ impl ResourceManager {
     /* Cumulative counters                                                      */
     /* ---------------------------------------------------------------------- */
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_syndrome_events(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::SyndromeEvents,
@@ -1098,6 +1165,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_graph_nodes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphNodes,
@@ -1108,6 +1178,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_graph_edges(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphEdges,
@@ -1118,6 +1191,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_decoder_iterations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::DecoderIterations,
@@ -1128,6 +1204,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qpu_shots(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuShots,
@@ -1138,6 +1217,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qpu_circuits(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuCircuits,
@@ -1148,6 +1230,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_verification_operations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::VerificationOperations,
@@ -1162,6 +1247,9 @@ impl ResourceManager {
     /* Cumulative usize resources                                               */
     /* ---------------------------------------------------------------------- */
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `usize_to_u64` or `check_request_limit` fails.
     pub fn record_code_distance(&self, distance: usize) -> Result<(), ResourceError> {
         let distance_u64 = usize_to_u64(distance, ResourceKind::CodeDistance)?;
 
@@ -1176,6 +1264,9 @@ impl ResourceManager {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qubits(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Qubits,
@@ -1185,6 +1276,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_stabilizers(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Stabilizers,
@@ -1194,6 +1288,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_measurement_rounds(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::MeasurementRounds,
@@ -1203,6 +1300,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_checkpoint_bytes(&self, bytes: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::CheckpointSizeBytes,
@@ -1213,6 +1313,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_partitions(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Partitions,
@@ -1222,6 +1325,9 @@ impl ResourceManager {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_stream_buffer_events(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::StreamBufferEvents,
@@ -1235,6 +1341,9 @@ impl ResourceManager {
     /* Worker reservations                                                      */
     /* ---------------------------------------------------------------------- */
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `acquire_workers_with_quota` fails.
     pub fn acquire_workers(&self, workers: usize) -> Result<WorkerReservation<'_>, ResourceError> {
         self.acquire_workers_with_quota(workers, None)?;
 
@@ -1245,6 +1354,9 @@ impl ResourceManager {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed; or when `check` fails.
     pub fn acquire_workers_with_quota(
         &self,
         workers: usize,
@@ -1295,6 +1407,9 @@ impl ResourceManager {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn release_workers(&self, workers: usize) -> Result<(), ResourceError> {
         release_usize_checked(
             ResourceKind::ParallelWorkers,
@@ -1307,6 +1422,9 @@ impl ResourceManager {
     /* Compute time                                                             */
     /* ---------------------------------------------------------------------- */
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed; or when `duration_to_u64_nanos` fails.
     pub fn record_compute_time(&self, duration: Duration) -> Result<(), ResourceError> {
         let nanos = duration_to_u64_nanos(duration)?;
 
@@ -1335,11 +1453,14 @@ impl ResourceManager {
     /* Operation scopes                                                        */
     /* ---------------------------------------------------------------------- */
 
-    pub fn scope<'a>(
-        &'a self,
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate` or `check` fails.
+    pub fn scope(
+        &self,
         name: impl Into<String>,
         quota: ResourceQuota,
-    ) -> Result<ResourceScope<'a>, ResourceError> {
+    ) -> Result<ResourceScope<'_>, ResourceError> {
         quota.validate()?;
         self.check()?;
 
@@ -1401,6 +1522,10 @@ impl ResourceManager {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn try_add_u64(
         &self,
         resource: ResourceKind,
@@ -1444,7 +1569,11 @@ impl ResourceManager {
         }
     }
 
-    fn check_request_limit(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_request_limit(
         &self,
         resource: ResourceKind,
         requested: u64,
@@ -1512,7 +1641,10 @@ pub struct ResourceRequest {
 }
 
 impl ResourceRequest {
-    pub fn validate(&self) -> Result<(), ResourceError> {
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ResourceError> {
         if self.parallel_workers == usize::MAX {
             return Err(ResourceError::InvalidLimit {
                 reason: "parallel worker request cannot use usize::MAX",
@@ -1525,6 +1657,10 @@ impl ResourceRequest {
     /// Builds a conservative surface-code resource estimate.
     ///
     /// No allocation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed; or when `usize_to_u64` or `checked_u64_to_usize` fails.
     pub fn surface_code(distance: usize, stabilizer_weight: usize) -> Result<Self, ResourceError> {
         let distance_u64 = usize_to_u64(distance, ResourceKind::CodeDistance)?;
 
@@ -1566,6 +1702,10 @@ impl ResourceRequest {
     /// Builds a conservative graph resource estimate.
     ///
     /// No allocation is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed; or when `usize_to_u64` fails.
     pub fn graph(nodes: usize, edges: usize) -> Result<Self, ResourceError> {
         let nodes_u64 = usize_to_u64(nodes, ResourceKind::GraphNodes)?;
 
@@ -1624,14 +1764,16 @@ impl fmt::Debug for MemoryReservation<'_> {
     }
 }
 
-impl<'a> MemoryReservation<'a> {
-    pub fn bytes(&self) -> u64 {
+impl MemoryReservation<'_> {
+    #[must_use]
+    pub const fn bytes(&self) -> u64 {
         self.bytes
     }
 
     /// Explicitly releases the reservation.
     ///
     /// Consumes the guard so a second release cannot occur.
+    #[must_use]
     pub fn release(mut self) -> bool {
         if !self.active {
             return false;
@@ -1675,12 +1817,14 @@ impl fmt::Debug for WorkerReservation<'_> {
     }
 }
 
-impl<'a> WorkerReservation<'a> {
-    pub fn workers(&self) -> usize {
+impl WorkerReservation<'_> {
+    #[must_use]
+    pub const fn workers(&self) -> usize {
         self.workers
     }
 
     /// Explicitly releases the worker reservation.
+    #[must_use]
     pub fn release(mut self) -> bool {
         if !self.active {
             return false;
@@ -1725,18 +1869,24 @@ pub struct ResourceScope<'a> {
 }
 
 impl<'a> ResourceScope<'a> {
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    pub fn quota(&self) -> ResourceQuota {
+    #[must_use]
+    pub const fn quota(&self) -> ResourceQuota {
         self.quota
     }
 
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check` fails.
     pub fn check(&self) -> Result<(), ResourceError> {
         self.manager.check()?;
 
@@ -1751,14 +1901,21 @@ impl<'a> ResourceScope<'a> {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the check fails.
     pub fn check_qec(&self) -> QecResult<()> {
         self.check().map_err(Into::into)
     }
 
+    #[must_use]
     pub fn cancellation_token(&self) -> CancellationToken {
         self.manager.cancellation_token()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check` or `reserve_memory_with_quota` fails.
     pub fn reserve_memory(&self, bytes: u64) -> Result<MemoryReservation<'a>, ResourceError> {
         self.check()?;
 
@@ -1772,6 +1929,9 @@ impl<'a> ResourceScope<'a> {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_syndrome_events(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::SyndromeEvents,
@@ -1781,24 +1941,33 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_graph_nodes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphNodes,
             count,
             self.manager.limits.max_graph_nodes as u64,
-            self.quota.max_graph_nodes.map(|v| v as u64),
+            self.quota.max_graph_nodes,
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_graph_edges(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::GraphEdges,
             count,
             self.manager.limits.max_graph_edges as u64,
-            self.quota.max_graph_edges.map(|v| v as u64),
+            self.quota.max_graph_edges,
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_decoder_iterations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::DecoderIterations,
@@ -1808,6 +1977,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qpu_shots(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuShots,
@@ -1817,6 +1989,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qpu_circuits(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::QpuCircuits,
@@ -1826,6 +2001,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_verification_operations(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::VerificationOperations,
@@ -1835,6 +2013,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_qubits(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Qubits,
@@ -1844,6 +2025,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_stabilizers(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Stabilizers,
@@ -1853,6 +2037,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_measurement_rounds(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::MeasurementRounds,
@@ -1862,6 +2049,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_partitions(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::Partitions,
@@ -1871,6 +2061,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_stream_buffer_events(&self, count: usize) -> Result<(), ResourceError> {
         self.record_usize(
             ResourceKind::StreamBufferEvents,
@@ -1880,6 +2073,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the record is rejected.
     pub fn record_checkpoint_bytes(&self, count: u64) -> Result<(), ResourceError> {
         self.record_u64(
             ResourceKind::CheckpointSizeBytes,
@@ -1889,6 +2085,9 @@ impl<'a> ResourceScope<'a> {
         )
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `check` or `acquire_workers_with_quota` fails.
     pub fn acquire_workers(&self, workers: usize) -> Result<WorkerReservation<'a>, ResourceError> {
         self.check()?;
 
@@ -1905,6 +2104,10 @@ impl<'a> ResourceScope<'a> {
     /// Performs global and operation-local preflight.
     ///
     /// No runtime counters are modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed; or when `check` or `preflight` fails.
     pub fn preflight(&self, request: &ResourceRequest) -> Result<(), ResourceError> {
         self.check()?;
         self.manager.preflight(request)?;
@@ -1999,6 +2202,7 @@ impl<'a> ResourceScope<'a> {
         Ok(())
     }
 
+    #[must_use]
     pub fn snapshot(&self) -> ResourceSnapshot {
         self.manager.snapshot()
     }
@@ -2063,11 +2267,11 @@ impl<'a> ResourceScope<'a> {
 impl From<ResourceError> for QecError {
     fn from(error: ResourceError) -> Self {
         match error {
-            ResourceError::InvalidLimit { reason } => QecError::InvalidInput {
+            ResourceError::InvalidLimit { reason } => Self::InvalidInput {
                 message: reason.to_owned(),
             },
 
-            ResourceError::PolicyInvalid { resource, message } => QecError::ResourceLimitExceeded {
+            ResourceError::PolicyInvalid { resource, message } => Self::ResourceLimitExceeded {
                 resource: resource_to_qec_kind(resource),
                 requested: 0,
                 current: 0,
@@ -2082,18 +2286,18 @@ impl From<ResourceError> for QecError {
                 limit,
             } => {
                 if resource == ResourceKind::MemoryBytes {
-                    QecError::MemoryLimitExceeded {
+                    Self::MemoryLimitExceeded {
                         requested_bytes: requested,
                         current_bytes: current,
                         limit_bytes: limit,
                         message: "QEC memory resource limit exceeded".to_owned(),
                     }
                 } else {
-                    QecError::ResourceLimitExceeded {
+                    Self::ResourceLimitExceeded {
                         resource: resource.to_qec_kind(),
-                        requested: requested as u128,
-                        current: current as u128,
-                        limit: limit as u128,
+                        requested: u128::from(requested),
+                        current: u128::from(current),
+                        limit: u128::from(limit),
                         message: "QEC resource limit exceeded".to_owned(),
                     }
                 }
@@ -2103,7 +2307,7 @@ impl From<ResourceError> for QecError {
                 requested,
                 current,
                 limit,
-            } => QecError::ResourceLimitExceeded {
+            } => Self::ResourceLimitExceeded {
                 resource: QecResourceKind::Parallelism,
                 requested: requested as u128,
                 current: current as u128,
@@ -2116,11 +2320,11 @@ impl From<ResourceError> for QecError {
                 requested,
                 current,
                 limit,
-            } => QecError::ResourceLimitExceeded {
+            } => Self::ResourceLimitExceeded {
                 resource: resource.to_qec_kind(),
-                requested: requested as u128,
-                current: current as u128,
-                limit: limit as u128,
+                requested: u128::from(requested),
+                current: u128::from(current),
+                limit: u128::from(limit),
                 message: "QEC operation quota exceeded".to_owned(),
             },
 
@@ -2128,7 +2332,7 @@ impl From<ResourceError> for QecError {
                 requested,
                 current,
                 limit,
-            } => QecError::ResourceLimitExceeded {
+            } => Self::ResourceLimitExceeded {
                 resource: QecResourceKind::Parallelism,
                 requested: requested as u128,
                 current: current as u128,
@@ -2136,20 +2340,18 @@ impl From<ResourceError> for QecError {
                 message: "QEC operation parallelism quota exceeded".to_owned(),
             },
 
-            ResourceError::ArithmeticOverflow { resource } => QecError::NumericalFailure {
+            ResourceError::ArithmeticOverflow { resource } => Self::NumericalFailure {
                 operation: NumericalOperation::IntegerConversion,
                 message: format!("resource accounting overflow for {resource}"),
             },
 
-            ResourceError::WallTimeLimitExceeded { elapsed, limit } => {
-                QecError::TimeLimitExceeded {
-                    elapsed_nanos: duration_to_u64_nanos_saturating(elapsed),
-                    limit_nanos: duration_to_u64_nanos_saturating(limit),
-                    message: "QEC wall-time limit exceeded".to_owned(),
-                }
-            }
+            ResourceError::WallTimeLimitExceeded { elapsed, limit } => Self::TimeLimitExceeded {
+                elapsed_nanos: duration_to_u64_nanos_saturating(elapsed),
+                limit_nanos: duration_to_u64_nanos_saturating(limit),
+                message: "QEC wall-time limit exceeded".to_owned(),
+            },
 
-            ResourceError::Cancelled => QecError::CancellationRequested {
+            ResourceError::Cancelled => Self::CancellationRequested {
                 message: "QEC resource operation cancelled".to_owned(),
             },
 
@@ -2157,7 +2359,7 @@ impl From<ResourceError> for QecError {
                 resource,
                 attempted_release,
                 current,
-            } => QecError::InternalInvariantViolation {
+            } => Self::InternalInvariantViolation {
                 invariant: format!("{resource} release cannot exceed current reservation"),
                 message: format!(
                     "attempted release={attempted_release}, \
@@ -2173,11 +2375,19 @@ impl From<ResourceError> for QecError {
 /* ========================================================================== */
 
 /// Creates a shareable canonical resource manager.
+///
+/// # Errors
+///
+/// Returns a [`ResourceError`] when the input violates this function's preconditions.
 pub fn shared(limits: QecLimits) -> Result<Arc<ResourceManager>, ResourceError> {
     ResourceManager::shared(limits)
 }
 
 /// Compatibility shared constructor.
+///
+/// # Errors
+///
+/// Returns a [`ResourceError`] when the input violates this function's preconditions.
 #[allow(deprecated)]
 pub fn shared_legacy(limits: ResourceLimits) -> Result<Arc<ResourceManager>, ResourceError> {
     ResourceManager::from_resource_limits(limits).map(Arc::new)
@@ -2266,7 +2476,7 @@ fn release_usize_checked(
     }
 }
 
-fn resource_to_qec_kind(resource: LimitKind) -> QecResourceKind {
+const fn resource_to_qec_kind(resource: LimitKind) -> QecResourceKind {
     match resource {
         LimitKind::CodeDistance => QecResourceKind::CodeDistance,
 
@@ -2310,10 +2520,10 @@ fn resource_to_qec_kind(resource: LimitKind) -> QecResourceKind {
     }
 }
 
-fn counter_for_u64<'a>(
+const fn counter_for_u64(
     resource: ResourceKind,
-    counters: &'a ResourceCounters,
-) -> Result<&'a AtomicU64, ResourceError> {
+    counters: &ResourceCounters,
+) -> Result<&AtomicU64, ResourceError> {
     match resource {
         ResourceKind::SyndromeEvents => Ok(&counters.syndrome_events),
 
@@ -2339,10 +2549,10 @@ fn counter_for_u64<'a>(
     }
 }
 
-fn counter_for_usize<'a>(
+const fn counter_for_usize(
     resource: ResourceKind,
-    counters: &'a ResourceCounters,
-) -> Result<&'a AtomicUsize, ResourceError> {
+    counters: &ResourceCounters,
+) -> Result<&AtomicUsize, ResourceError> {
     match resource {
         ResourceKind::Qubits => Ok(&counters.qubits),
 
@@ -2361,6 +2571,10 @@ fn counter_for_usize<'a>(
 }
 
 impl ResourceManager {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn try_add_usize(
         &self,
         resource: ResourceKind,
@@ -2413,6 +2627,10 @@ impl ResourceManager {
 mod tests {
     use super::*;
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn limits() -> QecLimits {
         let mut limits = QecLimits::default();
 
@@ -2487,7 +2705,7 @@ mod tests {
 
         let manager = ResourceManager::with_cancellation(limits(), token.clone()).unwrap();
 
-        token.request();
+        let _ = token.request();
 
         assert!(matches!(manager.check(), Err(ResourceError::Cancelled)));
     }

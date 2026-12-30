@@ -222,7 +222,11 @@ pub struct FiniteF64(f64);
 
 impl FiniteF64 {
     /// Creates a finite floating-point value.
-    pub fn new(value: f64) -> ArithmeticResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] in these cases: A floating-point value is NaN; A floating-point value is infinite.
+    pub const fn new(value: f64) -> ArithmeticResult<Self> {
         if value.is_nan() {
             return Err(ArithmeticError::NaN);
         }
@@ -279,6 +283,10 @@ pub struct Probability(f64);
 
 impl Probability {
     /// Creates a validated probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] in these cases: A probability is negative; A probability is invalid; or when `validate_finite` fails.
     pub fn new(value: f64) -> ArithmeticResult<Self> {
         validate_finite(value)?;
 
@@ -307,11 +315,19 @@ impl Probability {
 
     /// Returns whether the probability is one.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn is_one(self) -> bool {
         self.0 == 1.0
     }
 
     /// Converts this probability into a positive probability when possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
     pub fn positive(self) -> ArithmeticResult<PositiveProbability> {
         PositiveProbability::new(self.0)
     }
@@ -337,6 +353,10 @@ pub struct PositiveProbability(f64);
 
 impl PositiveProbability {
     /// Creates a strictly positive probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] in these cases: A probability is invalid; or when `validate_finite` fails.
     pub fn new(value: f64) -> ArithmeticResult<Self> {
         validate_finite(value)?;
 
@@ -354,6 +374,10 @@ impl PositiveProbability {
     }
 
     /// Converts the probability into a decoder weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
     pub fn to_weight(self) -> ArithmeticResult<NonNegativeWeight> {
         probability_to_weight(self)
     }
@@ -379,6 +403,10 @@ pub struct NonNegativeWeight(f64);
 
 impl NonNegativeWeight {
     /// Creates a finite non-negative weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArithmeticError`] in these cases: A decoder weight is negative; or when `validate_finite` fails.
     pub fn new(value: f64) -> ArithmeticResult<Self> {
         validate_finite(value)?;
 
@@ -417,7 +445,11 @@ impl From<NonNegativeWeight> for f64 {
 }
 
 /// Validates that a floating-point value is finite.
-pub fn validate_finite(value: f64) -> ArithmeticResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A floating-point value is NaN; A floating-point value is infinite.
+pub const fn validate_finite(value: f64) -> ArithmeticResult<()> {
     if value.is_nan() {
         return Err(ArithmeticError::NaN);
     }
@@ -430,11 +462,19 @@ pub fn validate_finite(value: f64) -> ArithmeticResult<()> {
 }
 
 /// Validates a probability in `[0, 1]`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when validation finds a violated invariant.
 pub fn validate_probability(value: f64) -> ArithmeticResult<()> {
     Probability::new(value).map(|_| ())
 }
 
 /// Validates a strictly positive probability in `(0, 1]`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when validation finds a violated invariant.
 pub fn validate_positive_probability(value: f64) -> ArithmeticResult<()> {
     PositiveProbability::new(value).map(|_| ())
 }
@@ -444,6 +484,10 @@ pub fn validate_positive_probability(value: f64) -> ArithmeticResult<()> {
 /// ```text
 /// w = -ln(p)
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A decoder weight is negative; or when `validate_finite` fails.
 pub fn probability_to_weight(
     probability: PositiveProbability,
 ) -> ArithmeticResult<NonNegativeWeight> {
@@ -460,6 +504,10 @@ pub fn probability_to_weight(
 }
 
 /// Converts an `f64` probability directly into a decoder weight.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn probability_to_weight_f64(probability: f64) -> ArithmeticResult<NonNegativeWeight> {
     PositiveProbability::new(probability).and_then(probability_to_weight)
 }
@@ -468,6 +516,10 @@ pub fn probability_to_weight_f64(probability: f64) -> ArithmeticResult<NonNegati
 ///
 /// Zero probability is deliberately rejected because no finite decoder
 /// weight can represent `-ln(0)`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn negative_ln(value: f64) -> ArithmeticResult<NonNegativeWeight> {
     probability_to_weight_f64(value)
 }
@@ -482,6 +534,10 @@ pub const fn zero_probability_weight() -> Option<NonNegativeWeight> {
 }
 
 /// Computes a checked natural logarithm.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A logarithm received zero; A logarithm received a negative value; or when `validate_finite` fails.
 pub fn checked_ln(value: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(value)?;
 
@@ -497,6 +553,10 @@ pub fn checked_ln(value: f64) -> ArithmeticResult<FiniteF64> {
 }
 
 /// Computes a checked base-2 logarithm.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A logarithm received zero; A logarithm received a negative value; or when `validate_finite` fails.
 pub fn checked_log2(value: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(value)?;
 
@@ -512,17 +572,29 @@ pub fn checked_log2(value: f64) -> ArithmeticResult<FiniteF64> {
 }
 
 /// Checked addition for `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: addition overflowed.
 pub fn checked_add_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     lhs.checked_add(rhs).ok_or(ArithmeticError::IntegerOverflow)
 }
 
 /// Checked subtraction for `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: subtraction underflowed.
 pub fn checked_sub_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     lhs.checked_sub(rhs)
         .ok_or(ArithmeticError::IntegerUnderflow)
 }
 
 /// Checked multiplication for `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: multiplication overflowed.
 pub fn checked_mul_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     lhs.checked_mul(rhs)
         .ok_or(ArithmeticError::IntegerMultiplicationOverflow)
@@ -533,13 +605,21 @@ pub fn checked_mul_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
 /// Useful for flattened indexing:
 ///
 /// `index = base * stride + offset`
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_mul_usize` fails.
 pub fn checked_mul_add_usize(base: usize, stride: usize, offset: usize) -> ArithmeticResult<usize> {
     let product = checked_mul_usize(base, stride)?;
     checked_add_usize(product, offset)
 }
 
 /// Checked division for `usize`.
-pub fn checked_div_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: division by zero was requested.
+pub const fn checked_div_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     if rhs == 0 {
         return Err(ArithmeticError::DivisionByZero);
     }
@@ -548,7 +628,11 @@ pub fn checked_div_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
 }
 
 /// Checked remainder for `usize`.
-pub fn checked_rem_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: division by zero was requested.
+pub const fn checked_rem_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     if rhs == 0 {
         return Err(ArithmeticError::DivisionByZero);
     }
@@ -557,24 +641,40 @@ pub fn checked_rem_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
 }
 
 /// Checked addition for `u64`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: addition overflowed.
 pub fn checked_add_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
     lhs.checked_add(rhs).ok_or(ArithmeticError::IntegerOverflow)
 }
 
 /// Checked subtraction for `u64`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: subtraction underflowed.
 pub fn checked_sub_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
     lhs.checked_sub(rhs)
         .ok_or(ArithmeticError::IntegerUnderflow)
 }
 
 /// Checked multiplication for `u64`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: multiplication overflowed.
 pub fn checked_mul_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
     lhs.checked_mul(rhs)
         .ok_or(ArithmeticError::IntegerMultiplicationOverflow)
 }
 
 /// Checked division for `u64`.
-pub fn checked_div_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: division by zero was requested.
+pub const fn checked_div_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
     if rhs == 0 {
         return Err(ArithmeticError::DivisionByZero);
     }
@@ -583,24 +683,40 @@ pub fn checked_div_u64(lhs: u64, rhs: u64) -> ArithmeticResult<u64> {
 }
 
 /// Checked addition for `u128`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: addition overflowed.
 pub fn checked_add_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
     lhs.checked_add(rhs).ok_or(ArithmeticError::IntegerOverflow)
 }
 
 /// Checked subtraction for `u128`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: subtraction underflowed.
 pub fn checked_sub_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
     lhs.checked_sub(rhs)
         .ok_or(ArithmeticError::IntegerUnderflow)
 }
 
 /// Checked multiplication for `u128`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: multiplication overflowed.
 pub fn checked_mul_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
     lhs.checked_mul(rhs)
         .ok_or(ArithmeticError::IntegerMultiplicationOverflow)
 }
 
 /// Checked division for `u128`.
-pub fn checked_div_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: division by zero was requested.
+pub const fn checked_div_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
     if rhs == 0 {
         return Err(ArithmeticError::DivisionByZero);
     }
@@ -609,7 +725,11 @@ pub fn checked_div_u128(lhs: u128, rhs: u128) -> ArithmeticResult<u128> {
 }
 
 /// Safely computes the absolute value of an `i64`.
-pub fn checked_abs_i64(value: i64) -> ArithmeticResult<u64> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A signed absolute value cannot be represented.
+pub const fn checked_abs_i64(value: i64) -> ArithmeticResult<u64> {
     if value == i64::MIN {
         return Err(ArithmeticError::AbsoluteValueOverflow);
     }
@@ -619,17 +739,21 @@ pub fn checked_abs_i64(value: i64) -> ArithmeticResult<u64> {
 
 /// Safely computes the absolute difference of two `usize` coordinates.
 #[must_use]
-pub fn abs_diff_usize(lhs: usize, rhs: usize) -> usize {
+pub const fn abs_diff_usize(lhs: usize, rhs: usize) -> usize {
     lhs.abs_diff(rhs)
 }
 
 /// Safely computes the absolute difference of two `u64` coordinates.
 #[must_use]
-pub fn abs_diff_u64(lhs: u64, rhs: u64) -> u64 {
+pub const fn abs_diff_u64(lhs: u64, rhs: u64) -> u64 {
     lhs.abs_diff(rhs)
 }
 
 /// Safely computes the Manhattan distance of two 2-D `usize` coordinates.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn manhattan_distance_usize(
     x1: usize,
     y1: usize,
@@ -643,6 +767,10 @@ pub fn manhattan_distance_usize(
 }
 
 /// Safely computes the Manhattan distance of two 2-D `u64` coordinates.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn manhattan_distance_u64(x1: u64, y1: u64, x2: u64, y2: u64) -> ArithmeticResult<u64> {
     let dx = abs_diff_u64(x1, x2);
     let dy = abs_diff_u64(y1, y2);
@@ -651,11 +779,19 @@ pub fn manhattan_distance_u64(x1: u64, y1: u64, x2: u64, y2: u64) -> ArithmeticR
 }
 
 /// Safely squares a `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_square_usize(value: usize) -> ArithmeticResult<usize> {
     checked_mul_usize(value, value)
 }
 
 /// Safely cubes a `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_square_usize` fails.
 pub fn checked_cube_usize(value: usize) -> ArithmeticResult<usize> {
     let square = checked_square_usize(value)?;
     checked_mul_usize(square, value)
@@ -665,6 +801,10 @@ pub fn checked_cube_usize(value: usize) -> ArithmeticResult<usize> {
 ///
 /// This uses exponentiation by squaring, so it does not perform `exponent`
 /// multiplications unnecessarily.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_mul_usize` fails.
 pub fn checked_pow_usize(mut base: usize, mut exponent: usize) -> ArithmeticResult<usize> {
     let mut result = 1usize;
 
@@ -684,6 +824,10 @@ pub fn checked_pow_usize(mut base: usize, mut exponent: usize) -> ArithmeticResu
 }
 
 /// Computes `base^exponent` for `u64`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_mul_u64` fails.
 pub fn checked_pow_u64(mut base: u64, mut exponent: u32) -> ArithmeticResult<u64> {
     let mut result = 1u64;
 
@@ -705,11 +849,19 @@ pub fn checked_pow_u64(mut base: u64, mut exponent: u32) -> ArithmeticResult<u64
 /// Computes `3^weight` safely.
 ///
 /// This operation is important for exact Pauli-search distance algorithms.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_three_to_weight(weight: usize) -> ArithmeticResult<usize> {
     checked_pow_usize(3, weight)
 }
 
 /// Computes `2^bits` safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_two_to_bits(bits: usize) -> ArithmeticResult<usize> {
     checked_pow_usize(2, bits)
 }
@@ -720,6 +872,10 @@ pub fn checked_two_to_bits(bits: usize) -> ArithmeticResult<usize> {
 /// avoids unnecessary intermediate growth.
 ///
 /// Returns an error if the exact result cannot fit in `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A combination calculation cannot be represented; or when `checked_mul_usize` fails.
 pub fn checked_binomial(n: usize, k: usize) -> ArithmeticResult<usize> {
     if k > n {
         return Ok(0);
@@ -753,7 +909,9 @@ pub fn checked_binomial(n: usize, k: usize) -> ArithmeticResult<usize> {
         let result_reduced = result / gcd_b;
         let denominator_remaining = denominator_reduced / gcd_b;
 
-        if denominator_remaining != 1 {
+        if denominator_remaining == 1 {
+            result = checked_mul_usize(result_reduced, numerator_reduced)?;
+        } else {
             /*
              * The exact binomial recurrence guarantees divisibility of the
              * complete product. If reduction above leaves a denominator,
@@ -766,8 +924,6 @@ pub fn checked_binomial(n: usize, k: usize) -> ArithmeticResult<usize> {
             }
 
             result = product / denominator_remaining;
-        } else {
-            result = checked_mul_usize(result_reduced, numerator_reduced)?;
         }
     }
 
@@ -781,6 +937,10 @@ pub fn checked_binomial(n: usize, k: usize) -> ArithmeticResult<usize> {
 /// `X`, `Y`, `Z`
 ///
 /// Therefore the count is `3^weight`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_pauli_assignments(weight: usize) -> ArithmeticResult<usize> {
     checked_three_to_weight(weight)
 }
@@ -791,6 +951,10 @@ pub fn checked_pauli_assignments(weight: usize) -> ArithmeticResult<usize> {
 /// The result is:
 ///
 /// `C(n, k) * 3^k`
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_binomial` or `checked_three_to_weight` fails.
 pub fn checked_weight_k_paulis(n: usize, k: usize) -> ArithmeticResult<usize> {
     let combinations = checked_binomial(n, k)?;
     let assignments = checked_three_to_weight(k)?;
@@ -804,6 +968,10 @@ pub fn checked_weight_k_paulis(n: usize, k: usize) -> ArithmeticResult<usize> {
 /// The result is:
 ///
 /// `sum(C(n, k) * 3^k)` for `k = 1..=max_weight`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A distance is invalid; or when `checked_weight_k_paulis` or `checked_add_usize` fails.
 pub fn checked_pauli_search_space(n: usize, max_weight: usize) -> ArithmeticResult<usize> {
     if max_weight > n {
         return Err(ArithmeticError::InvalidDistance);
@@ -822,6 +990,10 @@ pub fn checked_pauli_search_space(n: usize, max_weight: usize) -> ArithmeticResu
 /// Computes `d^2` safely.
 ///
 /// Surface-code construction should use this before allocation.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A distance is invalid.
 pub fn checked_distance_squared(distance: usize) -> ArithmeticResult<usize> {
     if distance == 0 {
         return Err(ArithmeticError::InvalidDistance);
@@ -831,6 +1003,10 @@ pub fn checked_distance_squared(distance: usize) -> ArithmeticResult<usize> {
 }
 
 /// Computes the number of cells in a rectangular grid safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A distance is invalid.
 pub fn checked_grid_size(width: usize, height: usize) -> ArithmeticResult<usize> {
     if width == 0 || height == 0 {
         return Err(ArithmeticError::InvalidDistance);
@@ -842,6 +1018,10 @@ pub fn checked_grid_size(width: usize, height: usize) -> ArithmeticResult<usize>
 /// Computes a checked byte size from an element count and element size.
 ///
 /// This is intended for memory preflight. It performs no allocation.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A numeric conversion cannot be represented safely; or when `checked_mul_usize` fails.
 pub fn checked_memory_size(element_count: usize, element_size: usize) -> ArithmeticResult<u64> {
     let bytes = checked_mul_usize(element_count, element_size)?;
 
@@ -849,26 +1029,46 @@ pub fn checked_memory_size(element_count: usize, element_size: usize) -> Arithme
 }
 
 /// Computes a checked byte size using `u64` operands.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_memory_size_u64(element_count: u64, element_size: u64) -> ArithmeticResult<u64> {
     checked_mul_u64(element_count, element_size)
 }
 
 /// Adds a byte count safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_add_bytes(current: u64, additional: u64) -> ArithmeticResult<u64> {
     checked_add_u64(current, additional)
 }
 
 /// Converts `usize` to `u64` safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A numeric conversion cannot be represented safely.
 pub fn checked_usize_to_u64(value: usize) -> ArithmeticResult<u64> {
     u64::try_from(value).map_err(|_| ArithmeticError::ConversionOverflow)
 }
 
 /// Converts `u64` to `usize` safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A numeric conversion cannot be represented safely.
 pub fn checked_u64_to_usize(value: u64) -> ArithmeticResult<usize> {
     usize::try_from(value).map_err(|_| ArithmeticError::ConversionOverflow)
 }
 
 /// Converts `u128` to `usize` safely.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A numeric conversion cannot be represented safely.
 pub fn checked_u128_to_usize(value: u128) -> ArithmeticResult<usize> {
     usize::try_from(value).map_err(|_| ArithmeticError::ConversionOverflow)
 }
@@ -884,6 +1084,10 @@ pub const fn usize_to_u128(value: usize) -> u128 {
 /// Computes a checked inclusive range length.
 ///
 /// Returns zero when `start > end`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_sub_usize` fails.
 pub fn checked_inclusive_range_len(start: usize, end: usize) -> ArithmeticResult<usize> {
     if start > end {
         return Ok(0);
@@ -896,6 +1100,10 @@ pub fn checked_inclusive_range_len(start: usize, end: usize) -> ArithmeticResult
 /// Computes a checked exclusive range length.
 ///
 /// Returns zero when `start >= end`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_exclusive_range_len(start: usize, end: usize) -> ArithmeticResult<usize> {
     if start >= end {
         return Ok(0);
@@ -908,7 +1116,11 @@ pub fn checked_exclusive_range_len(start: usize, end: usize) -> ArithmeticResult
 ///
 /// This is intentionally not connected to `QecLimits`; it is a local
 /// arithmetic guard that can be used by higher-level preflight code.
-pub fn ensure_within(value: usize, maximum: usize) -> ArithmeticResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated quantity exceeded an explicit arithmetic bound.
+pub const fn ensure_within(value: usize, maximum: usize) -> ArithmeticResult<usize> {
     if value > maximum {
         return Err(ArithmeticError::LimitExceeded);
     }
@@ -917,7 +1129,11 @@ pub fn ensure_within(value: usize, maximum: usize) -> ArithmeticResult<usize> {
 }
 
 /// Checks a `u64` value against an explicit bound.
-pub fn ensure_u64_within(value: u64, maximum: u64) -> ArithmeticResult<u64> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated quantity exceeded an explicit arithmetic bound.
+pub const fn ensure_u64_within(value: u64, maximum: u64) -> ArithmeticResult<u64> {
     if value > maximum {
         return Err(ArithmeticError::LimitExceeded);
     }
@@ -926,6 +1142,10 @@ pub fn ensure_u64_within(value: u64, maximum: u64) -> ArithmeticResult<u64> {
 }
 
 /// Checks a finite floating-point value against an inclusive range.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A requested operation is mathematically invalid; A calculated quantity exceeded an explicit arithmetic bound; or when `validate_finite` fails.
 pub fn ensure_f64_in_range(value: f64, minimum: f64, maximum: f64) -> ArithmeticResult<f64> {
     validate_finite(value)?;
     validate_finite(minimum)?;
@@ -943,6 +1163,10 @@ pub fn ensure_f64_in_range(value: f64, minimum: f64, maximum: f64) -> Arithmetic
 }
 
 /// Adds two finite floating-point values and rejects a non-finite result.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_add_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(lhs)?;
     validate_finite(rhs)?;
@@ -952,6 +1176,10 @@ pub fn checked_add_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
 
 /// Subtracts two finite floating-point values and rejects a non-finite
 /// result.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_sub_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(lhs)?;
     validate_finite(rhs)?;
@@ -961,6 +1189,10 @@ pub fn checked_sub_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
 
 /// Multiplies two finite floating-point values and rejects a non-finite
 /// result.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_mul_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(lhs)?;
     validate_finite(rhs)?;
@@ -970,6 +1202,10 @@ pub fn checked_mul_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
 
 /// Divides two finite floating-point values and rejects zero denominators and
 /// non-finite results.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: division by zero was requested; A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_div_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(lhs)?;
     validate_finite(rhs)?;
@@ -984,6 +1220,10 @@ pub fn checked_div_f64(lhs: f64, rhs: f64) -> ArithmeticResult<FiniteF64> {
 /// Computes a finite square root.
 ///
 /// Negative values are rejected rather than producing NaN.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A requested operation is mathematically invalid; A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_sqrt(value: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(value)?;
 
@@ -995,6 +1235,10 @@ pub fn checked_sqrt(value: f64) -> ArithmeticResult<FiniteF64> {
 }
 
 /// Computes a finite exponential.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_exp(value: f64) -> ArithmeticResult<FiniteF64> {
     validate_finite(value)?;
 
@@ -1002,6 +1246,10 @@ pub fn checked_exp(value: f64) -> ArithmeticResult<FiniteF64> {
 }
 
 /// Computes `base.powi(exponent)` while validating the result.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A calculated floating-point value became non-finite; or when `validate_finite` fails.
 pub fn checked_powi(base: f64, exponent: i32) -> ArithmeticResult<FiniteF64> {
     validate_finite(base)?;
 
@@ -1012,6 +1260,10 @@ pub fn checked_powi(base: f64, exponent: i32) -> ArithmeticResult<FiniteF64> {
 ///
 /// This performs checked floating-point accumulation and rejects a
 /// non-finite intermediate or final result.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_add_f64` fails.
 pub fn checked_sum_f64(values: &[f64]) -> ArithmeticResult<FiniteF64> {
     let mut total = 0.0;
 
@@ -1025,6 +1277,14 @@ pub fn checked_sum_f64(values: &[f64]) -> ArithmeticResult<FiniteF64> {
 /// Computes a finite weighted average.
 ///
 /// Empty input is rejected because there is no mathematically defined mean.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A requested operation is mathematically invalid; or when `checked_sum_f64` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn checked_mean_f64(values: &[f64]) -> ArithmeticResult<FiniteF64> {
     if values.is_empty() {
         return Err(ArithmeticError::InvalidOperation);
@@ -1039,7 +1299,7 @@ pub fn checked_mean_f64(values: &[f64]) -> ArithmeticResult<FiniteF64> {
 ///
 /// This function is total and deterministic.
 #[must_use]
-pub fn gcd_usize(mut lhs: usize, mut rhs: usize) -> usize {
+pub const fn gcd_usize(mut lhs: usize, mut rhs: usize) -> usize {
     while rhs != 0 {
         let remainder = lhs % rhs;
         lhs = rhs;
@@ -1052,6 +1312,10 @@ pub fn gcd_usize(mut lhs: usize, mut rhs: usize) -> usize {
 /// Least common multiple for `usize`.
 ///
 /// Returns an error when the result cannot be represented.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_lcm_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
     if lhs == 0 || rhs == 0 {
         return Ok(0);
@@ -1066,11 +1330,19 @@ pub fn checked_lcm_usize(lhs: usize, rhs: usize) -> ArithmeticResult<usize> {
 /// Checked triangular number.
 ///
 /// `n * (n + 1) / 2`
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_add_usize` or `checked_div_usize` fails.
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
 pub fn checked_triangular_number(n: usize) -> ArithmeticResult<usize> {
     let a;
     let b;
 
-    if n % 2 == 0 {
+    if n.is_multiple_of(2) {
         a = n / 2;
         b = checked_add_usize(n, 1)?;
     } else {
@@ -1086,7 +1358,11 @@ pub fn checked_triangular_number(n: usize) -> ArithmeticResult<usize> {
 /// Odd-distance requirements are deliberately not imposed here because
 /// different QEC codes have different valid distance semantics. Topology
 /// validation belongs to `surface_code.rs`.
-pub fn validate_distance(distance: usize) -> ArithmeticResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] in these cases: A distance is invalid.
+pub const fn validate_distance(distance: usize) -> ArithmeticResult<usize> {
     if distance == 0 {
         return Err(ArithmeticError::InvalidDistance);
     }
@@ -1097,6 +1373,10 @@ pub fn validate_distance(distance: usize) -> ArithmeticResult<usize> {
 /// Computes the number of unordered pairs among `n` elements.
 ///
 /// `C(n, 2)`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_pair_count(n: usize) -> ArithmeticResult<usize> {
     checked_binomial(n, 2)
 }
@@ -1104,6 +1384,10 @@ pub fn checked_pair_count(n: usize) -> ArithmeticResult<usize> {
 /// Computes the number of unordered triples among `n` elements.
 ///
 /// `C(n, 3)`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the input violates this function's preconditions.
 pub fn checked_triple_count(n: usize) -> ArithmeticResult<usize> {
     checked_binomial(n, 3)
 }
@@ -1115,6 +1399,10 @@ pub const fn checked_usize_as_u128(value: usize) -> u128 {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

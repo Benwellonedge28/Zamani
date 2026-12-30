@@ -144,9 +144,9 @@ pub const PARTITION_SCHEMA_VERSION: u16 = 4;
 /// This is an arithmetic-safety guard, not a QEC resource policy.
 pub const DEFAULT_MAX_COORDINATE_ABS: i64 = 1_000_000_000_000;
 
-/// ============================================================================
-/// Coordinates
-/// ============================================================================
+// ============================================================================
+// Coordinates
+// ============================================================================
 
 /// Signed lattice coordinate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -163,7 +163,11 @@ impl Coordinate {
     }
 
     /// Validates coordinate-domain safety.
-    pub fn validate(self) -> Result<(), PartitionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), PartitionError> {
         let maximum = DEFAULT_MAX_COORDINATE_ABS as u64;
 
         if self.x.unsigned_abs() > maximum
@@ -177,6 +181,10 @@ impl Coordinate {
     }
 
     /// Performs checked coordinate translation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] in these cases: checked arithmetic detected an unrepresentable total; or when `validate` fails.
     pub fn checked_offset(self, dx: i64, dy: i64, dz: i64) -> Result<Self, PartitionError> {
         let coordinate = Self {
             x: self
@@ -199,9 +207,9 @@ impl Coordinate {
     }
 }
 
-/// ============================================================================
-/// Geometry
-/// ============================================================================
+// ============================================================================
+// Geometry
+// ============================================================================
 
 /// Axis used for deterministic partition splitting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -230,6 +238,9 @@ pub struct Bounds {
 }
 
 impl Bounds {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn new(min: Coordinate, max: Coordinate) -> Result<Self, PartitionError> {
         min.validate()?;
         max.validate()?;
@@ -242,7 +253,7 @@ impl Bounds {
     }
 
     #[must_use]
-    pub fn contains(&self, coordinate: Coordinate) -> bool {
+    pub const fn contains(&self, coordinate: Coordinate) -> bool {
         coordinate.x >= self.min.x
             && coordinate.x <= self.max.x
             && coordinate.y >= self.min.y
@@ -252,6 +263,10 @@ impl Bounds {
     }
 
     /// Inclusive lattice length along an axis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when the input violates this function's preconditions.
     pub fn axis_length(&self, axis: PartitionAxis) -> Result<u64, PartitionError> {
         checked_axis_length(axis.coordinate(self.min), axis.coordinate(self.max))
     }
@@ -259,6 +274,10 @@ impl Bounds {
     /// Geometric lattice volume.
     ///
     /// This is deliberately NOT interpreted as the number of physical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] in these cases: checked arithmetic detected an unrepresentable total; or when `axis_length` fails.
     pub fn checked_volume(&self) -> Result<u64, PartitionError> {
         let x = self.axis_length(PartitionAxis::X)?;
         let y = self.axis_length(PartitionAxis::Y)?;
@@ -296,6 +315,10 @@ impl Bounds {
     }
 
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn intersects(&self, other: &Self) -> bool {
         intervals_overlap(self.min.x, self.max.x, other.min.x, other.max.x)
             && intervals_overlap(self.min.y, self.max.y, other.min.y, other.max.y)
@@ -303,9 +326,9 @@ impl Bounds {
     }
 }
 
-/// ============================================================================
-/// Strategy
-/// ============================================================================
+// ============================================================================
+// Strategy
+// ============================================================================
 
 /// Deterministic partition strategy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -320,9 +343,9 @@ pub enum PartitionStrategy {
     FixedCount { partitions: usize },
 }
 
-/// ============================================================================
-/// Boundary identity
-/// ============================================================================
+// ============================================================================
+// Boundary identity
+// ============================================================================
 
 /// Boundary classification.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -342,7 +365,7 @@ pub enum BoundaryKind {
 
 impl BoundaryKind {
     #[must_use]
-    fn merge(self, other: Self) -> Self {
+    const fn merge(self, other: Self) -> Self {
         match (self, other) {
             (Self::Mixed, _) | (_, Self::Mixed) => Self::Mixed,
 
@@ -368,6 +391,13 @@ pub struct BoundaryKey {
 }
 
 impl BoundaryKey {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> Result<(), PartitionError> {
         self.coordinate.validate()
     }
@@ -393,6 +423,9 @@ pub struct BoundaryElement {
 }
 
 impl BoundaryElement {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), PartitionError> {
         self.key.validate()?;
 
@@ -412,9 +445,9 @@ impl BoundaryElement {
     }
 }
 
-/// ============================================================================
-/// Workload
-/// ============================================================================
+// ============================================================================
+// Workload
+// ============================================================================
 
 /// Physical/stabilizer item assigned to a partition.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -427,6 +460,9 @@ pub struct PartitionItem {
 }
 
 impl PartitionItem {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` or `validate_stabilizer` fails.
     pub fn validate(&self, limits: &QecLimits) -> Result<(), PartitionError> {
         self.coordinate.validate()?;
 
@@ -462,6 +498,13 @@ pub struct PartitionEvent {
 }
 
 impl PartitionEvent {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> Result<(), PartitionError> {
         self.coordinate.validate()
     }
@@ -483,7 +526,7 @@ pub struct QecPartition {
 
 impl QecPartition {
     #[must_use]
-    pub fn new(id: PartitionId, bounds: Bounds) -> Self {
+    pub const fn new(id: PartitionId, bounds: Bounds) -> Self {
         Self {
             id,
             bounds,
@@ -493,6 +536,9 @@ impl QecPartition {
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate_partition`, `validate_syndrome` or `validate` fails.
     pub fn validate(&self, limits: &QecLimits) -> Result<(), PartitionError> {
         limits
             .validate_partition(1, self.items.len())
@@ -559,9 +605,9 @@ impl QecPartition {
     }
 }
 
-/// ============================================================================
-/// Input
-/// ============================================================================
+// ============================================================================
+// Input
+// ============================================================================
 
 /// Input to deterministic partition planning.
 #[derive(Debug, Clone)]
@@ -577,6 +623,9 @@ pub struct PartitionInput {
 }
 
 impl PartitionInput {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn validate(&self, limits: &QecLimits) -> Result<(), PartitionError> {
         self.bounds.min.validate()?;
         self.bounds.max.validate()?;
@@ -646,9 +695,9 @@ impl PartitionInput {
     }
 }
 
-/// ============================================================================
-/// Resource snapshot
-/// ============================================================================
+// ============================================================================
+// Resource snapshot
+// ============================================================================
 
 /// Operation-local partitioning accounting.
 ///
@@ -683,9 +732,9 @@ impl PartitionResources {
     }
 }
 
-/// ============================================================================
-/// Boundary reconciliation
-/// ============================================================================
+// ============================================================================
+// Boundary reconciliation
+// ============================================================================
 
 /// Logical parity crossing a boundary.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -718,6 +767,9 @@ pub struct BoundaryChainLink {
 }
 
 impl BoundaryChainLink {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), PartitionError> {
         if self.from.is_none() && self.to.is_none() {
             return Err(PartitionError::InvalidBoundaryChain);
@@ -750,7 +802,10 @@ pub struct ReconciliationMetadata {
 }
 
 impl ReconciliationMetadata {
-    pub fn validate(&self) -> Result<(), PartitionError> {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), PartitionError> {
         if self.schema_version != PARTITION_SCHEMA_VERSION {
             return Err(PartitionError::UnsupportedSchemaVersion {
                 version: self.schema_version,
@@ -794,6 +849,9 @@ pub struct PartitionBoundary {
 }
 
 impl PartitionBoundary {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), PartitionError> {
         if self.partition_a == self.partition_b {
             return Err(PartitionError::SelfNeighbor {
@@ -832,6 +890,9 @@ pub struct BoundaryReconciliation {
 }
 
 impl BoundaryReconciliation {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), PartitionError> {
         self.contract.validate()?;
 
@@ -852,9 +913,9 @@ impl BoundaryReconciliation {
     }
 }
 
-/// ============================================================================
-/// Partition plan
-/// ============================================================================
+// ============================================================================
+// Partition plan
+// ============================================================================
 
 /// Deterministic partitioning result.
 #[derive(Debug, Clone)]
@@ -876,6 +937,9 @@ pub struct PartitionPlan {
 }
 
 impl PartitionPlan {
+    /// # Errors
+    ///
+    /// Returns a [`PartitionError`] when `validate_partition` or `validate` fails.
     pub fn validate(&self, limits: &QecLimits) -> Result<(), PartitionError> {
         if self.schema_version != PARTITION_SCHEMA_VERSION {
             return Err(PartitionError::UnsupportedSchemaVersion {
@@ -980,9 +1044,9 @@ impl PartitionPlan {
     }
 }
 
-/// ============================================================================
-/// Partitioner
-/// ============================================================================
+// ============================================================================
+// Partitioner
+// ============================================================================
 
 /// Deterministic bounded partition planner.
 #[derive(Debug, Clone, Copy)]
@@ -993,6 +1057,9 @@ pub struct Partitioner {
 }
 
 impl Partitioner {
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` or `validate_partition` fails.
     pub fn new(strategy: PartitionStrategy, limits: QecLimits) -> QecResult<Self> {
         limits.validate().map_err(map_limit_error)?;
 
@@ -1022,6 +1089,10 @@ impl Partitioner {
     }
 
     /// Creates a partition plan using a fresh active cancellation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn partition(&self, input: PartitionInput) -> QecResult<PartitionPlan> {
         let cancellation = CancellationToken::new();
 
@@ -1029,6 +1100,14 @@ impl Partitioner {
     }
 
     /// Creates a partition plan using caller-owned cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `validate`, `calculate_bounds` or `validate_partition` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn partition_with_cancellation(
         &self,
         input: PartitionInput,
@@ -1120,6 +1199,10 @@ impl Partitioner {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn split_axis(
         &self,
         bounds: &Bounds,
@@ -1308,6 +1391,10 @@ impl Partitioner {
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn construct_boundaries(
         &self,
         input: &PartitionInput,
@@ -1466,12 +1553,16 @@ impl Partitioner {
     }
 }
 
-/// ============================================================================
-/// Boundary construction
-/// ============================================================================
+// ============================================================================
+// Boundary construction
+// ============================================================================
 
 /// Builds one deterministic reconciliation contract per adjacent partition
 /// pair.
+///
+/// # Errors
+///
+/// Returns a [`PartitionError`] in these cases: checked arithmetic detected an unrepresentable total; or when `check`, `find`, `build_boundary_chain` or `validate` fails.
 pub fn build_boundary_contracts(
     partitions: &[QecPartition],
     adjacency: &BTreeMap<PartitionId, BTreeSet<PartitionId>>,
@@ -1582,6 +1673,10 @@ pub fn build_boundary_contracts(
 }
 
 /// Creates reconciliation views for a complete plan.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate` or `check` fails.
 pub fn reconciliation_units(
     plan: &PartitionPlan,
     limits: &QecLimits,
@@ -1645,9 +1740,9 @@ pub fn reconciliation_units(
     Ok(units)
 }
 
-/// ============================================================================
-/// Partition execution integration
-/// ============================================================================
+// ============================================================================
+// Partition execution integration
+// ============================================================================
 
 /// Backend-independent local partition executor.
 ///
@@ -1656,6 +1751,9 @@ pub fn reconciliation_units(
 pub trait PartitionExecutor: Send + Sync {
     type Output;
 
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         partition: &QecPartition,
@@ -1678,6 +1776,10 @@ pub struct PartitionExecution<O> {
 
 impl<O> PartitionExecution<O> {
     /// Executes partitions in deterministic ID order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate`, `check` or `execute` fails.
     pub fn execute(
         plan: &PartitionPlan,
         limits: &QecLimits,
@@ -1711,9 +1813,9 @@ impl<O> PartitionExecution<O> {
     }
 }
 
-/// ============================================================================
-/// Geometry helpers
-/// ============================================================================
+// ============================================================================
+// Geometry helpers
+// ============================================================================
 
 fn checked_axis_length(min: i64, max: i64) -> Result<u64, PartitionError> {
     if min > max {
@@ -1734,7 +1836,7 @@ fn checked_axis_length(min: i64, max: i64) -> Result<u64, PartitionError> {
     u64::try_from(length).map_err(|_| PartitionError::ArithmeticOverflow)
 }
 
-fn intervals_overlap(a_min: i64, a_max: i64, b_min: i64, b_max: i64) -> bool {
+const fn intervals_overlap(a_min: i64, a_max: i64, b_min: i64, b_max: i64) -> bool {
     a_min <= b_max && b_min <= a_max
 }
 
@@ -1815,9 +1917,9 @@ fn maximum_partition_size_by_bounds(input: &PartitionInput, bounds: &[Bounds]) -
         .unwrap_or(1)
 }
 
-/// ============================================================================
-/// Boundary helpers
-/// ============================================================================
+// ============================================================================
+// Boundary helpers
+// ============================================================================
 
 fn find_qubit_at(partition: &QecPartition, coordinate: Coordinate) -> Option<QubitId> {
     partition
@@ -1886,6 +1988,10 @@ fn coordinate_is_on_face_with(coordinate: Coordinate, own: &Bounds, other: &Boun
         || (z_face && x_overlap && y_overlap)
 }
 
+#[allow(
+    clippy::many_single_char_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn shared_face_anchor(a: &Bounds, b: &Bounds) -> Result<Coordinate, PartitionError> {
     let x = if a.max.x.checked_add(1) == Some(b.min.x) {
         a.max.x
@@ -2075,9 +2181,9 @@ fn build_boundary_chain(
     Ok(links)
 }
 
-/// ============================================================================
-/// Errors
-/// ============================================================================
+// ============================================================================
+// Errors
+// ============================================================================
 
 /// Local partitioning diagnostic error.
 ///
@@ -2205,6 +2311,10 @@ pub enum PartitionError {
 }
 
 impl PartitionError {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn from_qec_error(error: QecError) -> Self {
         match error {
             QecError::CancellationRequested { .. } => Self::CancellationRequested,
@@ -2297,6 +2407,10 @@ impl PartitionError {
 }
 
 impl fmt::Display for PartitionError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidBounds { min, max } => {
@@ -2464,9 +2578,9 @@ impl fmt::Display for PartitionError {
 
 impl std::error::Error for PartitionError {}
 
-/// ============================================================================
-/// Error mapping
-/// ============================================================================
+// ============================================================================
+// Error mapping
+// ============================================================================
 
 fn limit_to_partition_error(error: LimitError) -> PartitionError {
     match error {
@@ -2496,6 +2610,10 @@ impl From<PartitionError> for QecError {
     }
 }
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn map_limit_error(error: LimitError) -> QecError {
     match error {
         LimitError::InvalidLimit { resource, value } => {
@@ -2536,7 +2654,11 @@ fn map_limit_error(error: LimitError) -> QecError {
     }
 }
 
-fn qec_resource_to_limit(resource: ResourceKind) -> LimitKind {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn qec_resource_to_limit(resource: ResourceKind) -> LimitKind {
     match resource {
         ResourceKind::CodeDistance => LimitKind::CodeDistance,
 
@@ -2581,7 +2703,7 @@ fn qec_resource_to_limit(resource: ResourceKind) -> LimitKind {
     }
 }
 
-fn resource_to_qec_kind(resource: LimitKind) -> ResourceKind {
+const fn resource_to_qec_kind(resource: LimitKind) -> ResourceKind {
     match resource {
         LimitKind::CodeDistance => ResourceKind::CodeDistance,
 
@@ -2623,14 +2745,18 @@ fn resource_to_qec_kind(resource: LimitKind) -> ResourceKind {
     }
 }
 
-/// ============================================================================
-/// Tests
-/// ============================================================================
+// ============================================================================
+// Tests
+// ============================================================================
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn limits() -> QecLimits {
         let mut limits = QecLimits::default();
 
@@ -2840,7 +2966,7 @@ mod tests {
 
         let source = super::super::cancellation::CancellationSource::new();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let input = PartitionInput {
             bounds: bounds(),
