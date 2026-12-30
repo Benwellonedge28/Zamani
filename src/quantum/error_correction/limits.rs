@@ -561,45 +561,18 @@ impl QecLimits {
         )?;
 
         /*
-         * These invariants are intentionally conservative and describe the
-         * canonical stabilizer-code execution model.
+         * Each ceiling is an independent upper bound on its own dimension.
+         *
+         * Some ceilings are implied by others: a code on at most
+         * `max_qubits` qubits has at most that many independent stabilizer
+         * generators and logical/partition supports of at most that weight,
+         * and a stream buffer never holds more than `max_syndrome_events`.
+         * A looser dependent ceiling is therefore simply not binding; it is
+         * not a contradiction. Rejecting it made every policy that tightened
+         * a single ceiling (for example `max_qubits` for a small code)
+         * invalid, including the limits `StabilizerGroup::add_generator`
+         * derives for itself, so these relations are not validation errors.
          */
-
-        if self.max_stabilizers > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::Stabilizers,
-                related_resource: LimitKind::Qubits,
-                reason: "stabilizers cannot exceed qubits under the canonical \
-                     stabilizer-code policy",
-            });
-        }
-
-        if self.max_qubits_per_partition > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::QubitsPerPartition,
-                related_resource: LimitKind::Qubits,
-                reason: "per-partition qubits cannot exceed total allowed \
-                     qubits",
-            });
-        }
-
-        if self.max_stream_buffer_events > self.max_syndrome_events {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::StreamBufferEvents,
-                related_resource: LimitKind::SyndromeEvents,
-                reason: "stream-buffer capacity cannot exceed the total \
-                     syndrome-event policy",
-            });
-        }
-
-        if self.max_logical_operator_weight > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::LogicalOperatorWeight,
-                related_resource: LimitKind::Qubits,
-                reason: "logical-operator weight cannot exceed total allowed \
-                     qubits",
-            });
-        }
 
         Ok(())
     }
@@ -716,12 +689,19 @@ impl QecLimits {
     ) -> Result<(), LimitError> {
         self.check(LimitKind::Partitions, partitions as u128)?;
 
-        self.check(LimitKind::QubitsPerPartition, qubits_per_partition as u128)
+        self.check(LimitKind::QubitsPerPartition, qubits_per_partition as u128)?;
+
+        // A partition is part of the code, so the total qubit ceiling also
+        // binds it.
+        self.check(LimitKind::Qubits, qubits_per_partition as u128)
     }
 
     /// Validates bounded streaming capacity.
     pub fn validate_stream(&self, buffer_events: usize) -> Result<(), LimitError> {
-        self.check(LimitKind::StreamBufferEvents, buffer_events as u128)
+        self.check(LimitKind::StreamBufferEvents, buffer_events as u128)?;
+
+        // Buffered events are syndrome events, so that ceiling also binds.
+        self.check(LimitKind::SyndromeEvents, buffer_events as u128)
     }
 
     /// Validates checkpoint size before persistence.
@@ -748,7 +728,10 @@ impl QecLimits {
 
     /// Validates logical-operator weight.
     pub fn validate_logical_operator(&self, weight: usize) -> Result<(), LimitError> {
-        self.check(LimitKind::LogicalOperatorWeight, weight as u128)
+        self.check(LimitKind::LogicalOperatorWeight, weight as u128)?;
+
+        // A Pauli operator's weight cannot exceed the qubits it acts on.
+        self.check(LimitKind::Qubits, weight as u128)
     }
 
     /// Validates parallel worker count.
@@ -993,35 +976,48 @@ mod tests {
 
     #[test]
     fn partition_invariant_is_enforced() {
+        // A per-partition ceiling above the total qubit ceiling is not
+        // binding rather than invalid (see `validate`); the total ceiling
+        // still bounds every partition.
         let limits = QecLimits {
             max_qubits: 100,
             max_qubits_per_partition: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_partition(1, 100).is_ok());
+        assert!(limits.validate_partition(1, 101).is_err());
     }
 
     #[test]
     fn stream_invariant_is_enforced() {
+        // A stream buffer above the syndrome-event ceiling is not binding
+        // rather than invalid; the event ceiling still bounds the buffer.
         let limits = QecLimits {
             max_syndrome_events: 100,
             max_stream_buffer_events: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_stream(100).is_ok());
+        assert!(limits.validate_stream(101).is_err());
     }
 
     #[test]
     fn logical_weight_invariant_is_enforced() {
+        // A logical-weight ceiling above the qubit ceiling is not binding
+        // rather than invalid; the qubit ceiling still bounds the weight.
         let limits = QecLimits {
             max_qubits: 100,
             max_logical_operator_weight: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_logical_operator(100).is_ok());
+        assert!(limits.validate_logical_operator(101).is_err());
     }
 
     #[test]

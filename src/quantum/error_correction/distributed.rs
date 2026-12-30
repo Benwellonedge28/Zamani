@@ -1894,13 +1894,15 @@ mod tests {
 
     #[test]
     fn capability_attenuation_is_deny_by_default() {
+        // Distributed workers have no QPU capability at all; use a capability
+        // that exists but is not in the base set (`CreateCheckpoint`).
         let set = capabilities().attenuate([
             DistributedCapability::ExecutePartition,
-            DistributedCapability::QpuSubmit,
+            DistributedCapability::CreateCheckpoint,
         ]);
 
         assert!(set.contains(DistributedCapability::ExecutePartition));
-        assert!(!set.contains(DistributedCapability::QpuSubmit));
+        assert!(!set.contains(DistributedCapability::CreateCheckpoint));
     }
 
     #[test]
@@ -1924,16 +1926,12 @@ mod tests {
             execution_fingerprint: "result".into(),
         };
 
-        let results = aggregate_results(vec![
-            make_result(PartitionId(3)),
-            make_result(PartitionId(1)),
-            make_result(PartitionId(2)),
-        ])
-        .unwrap();
+        let results =
+            aggregate_results(vec![make_result(3), make_result(1), make_result(2)]).unwrap();
 
-        assert_eq!(results[0].task.partition_id, PartitionId(1));
-        assert_eq!(results[1].task.partition_id, PartitionId(2));
-        assert_eq!(results[2].task.partition_id, PartitionId(3));
+        assert_eq!(results[0].task.partition_id, 1);
+        assert_eq!(results[1].task.partition_id, 2);
+        assert_eq!(results[2].task.partition_id, 3);
     }
 
     #[test]

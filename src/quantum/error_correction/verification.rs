@@ -584,6 +584,12 @@ pub fn verify_stabilizer_membership(
         });
     }
 
+    // The identity is the product of no generators, so it belongs to every
+    // stabilizer group. It cannot be appended as a generator below.
+    if operator.is_identity() {
+        return Ok(true);
+    }
+
     let normalizer = verify_normalizer_membership(operator, group, limits)?;
 
     if !normalizer.is_in_normalizer() {
@@ -950,6 +956,8 @@ mod tests {
     }
 
     fn pauli(value: &str) -> PauliString {
+        use core::str::FromStr;
+
         PauliString::from_str(value).expect("test Pauli string must be valid")
     }
 

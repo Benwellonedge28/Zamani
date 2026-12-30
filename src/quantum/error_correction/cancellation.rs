@@ -1065,8 +1065,10 @@ mod tests {
 
         let error = token.check().expect_err("cancelled token must fail");
 
-        assert!(error.is_cancellation());
-        assert_eq!(error.code(), "QEC-CANCEL-001");
+        assert!(error.is_cancelled());
+        // `QecError::code` is the stable machine-readable kind name defined
+        // in errors.rs, not a numbered code.
+        assert_eq!(error.code(), "cancellation_requested");
     }
 
     #[test]

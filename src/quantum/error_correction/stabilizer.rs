@@ -441,6 +441,50 @@ impl fmt::Display for PauliString {
     }
 }
 
+/// Error returned when parsing a Pauli string from text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParsePauliStringError {
+    /// Zero-based character position of the invalid symbol.
+    pub position: usize,
+
+    /// The invalid symbol.
+    pub symbol: char,
+}
+
+impl fmt::Display for ParsePauliStringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid Pauli symbol {:?} at position {}; expected I, X, Y or Z",
+            self.symbol, self.position
+        )
+    }
+}
+
+impl std::error::Error for ParsePauliStringError {}
+
+/// Parses the textual form produced by `Display`, one `I`/`X`/`Y`/`Z` symbol
+/// per qubit (lower case is accepted).
+impl core::str::FromStr for PauliString {
+    type Err = ParsePauliStringError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let paulis = text
+            .chars()
+            .enumerate()
+            .map(|(position, symbol)| match symbol.to_ascii_uppercase() {
+                'I' => Ok(Pauli::I),
+                'X' => Ok(Pauli::X),
+                'Y' => Ok(Pauli::Y),
+                'Z' => Ok(Pauli::Z),
+                _ => Err(ParsePauliStringError { position, symbol }),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(Self::from_paulis(&paulis))
+    }
+}
+
 // ============================================================================
 // Stabilizer generator
 // ============================================================================
@@ -1124,9 +1168,19 @@ fn unrestricted_limits(num_qubits: usize) -> Result<QecLimits, StabilizerError> 
 
     let mut limits = QecLimits::new();
 
-    limits.max_qubits = num_qubits;
-    limits.max_stabilizers = usize::MAX;
-    limits.max_stabilizer_weight = usize::MAX;
+    /*
+     * "Unrestricted" must still be a policy that passes
+     * `QecLimits::validate`, which requires stabilizers, per-partition
+     * qubits and logical weight not to exceed the qubit ceiling. Widen the
+     * qubit ceiling to the group size when needed and let the stabilizer
+     * count and weight go up to it (a generator's weight can never exceed
+     * the qubit count anyway).
+     */
+    limits.max_qubits = limits.max_qubits.max(num_qubits);
+    limits.max_stabilizers = limits.max_qubits;
+    limits.max_stabilizer_weight = limits.max_qubits;
+
+    limits.validate().map_err(StabilizerError::InvalidLimits)?;
 
     Ok(limits)
 }

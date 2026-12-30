@@ -739,6 +739,7 @@ struct MetricsCounters {
     worker_count: AtomicU64,
 
     decoder_latency_nanos: AtomicU64,
+    latency_samples: AtomicU64,
     max_decoder_latency_nanos: AtomicU64,
     min_decoder_latency_nanos: AtomicU64,
 
@@ -801,6 +802,7 @@ impl Default for MetricsCounters {
             worker_count: AtomicU64::new(0),
 
             decoder_latency_nanos: AtomicU64::new(0),
+            latency_samples: AtomicU64::new(0),
             max_decoder_latency_nanos: AtomicU64::new(0),
             min_decoder_latency_nanos: AtomicU64::new(u64::MAX),
 
@@ -1123,6 +1125,8 @@ impl MetricsCollector {
 
         saturating_add(&self.counters.decoder_latency_nanos, nanos);
 
+        saturating_increment(&self.counters.latency_samples);
+
         saturating_max(&self.counters.max_decoder_latency_nanos, nanos);
 
         update_min(&self.counters.min_decoder_latency_nanos, nanos);
@@ -1303,6 +1307,8 @@ impl MetricsCollector {
 
         let decoder_latency = Duration::from_nanos(load(&self.counters.decoder_latency_nanos));
 
+        let latency_samples = load(&self.counters.latency_samples);
+
         let min_latency = load(&self.counters.min_decoder_latency_nanos);
 
         let physical_errors = load(&self.counters.physical_error_count);
@@ -1397,8 +1403,11 @@ impl MetricsCollector {
                 Some(Duration::from_nanos(min_latency))
             },
 
-            average_decoder_latency: if decode_operations > 0 {
-                Some(duration_divide(decoder_latency, decode_operations))
+            // Average over the latencies actually recorded: outcomes can be
+            // recorded without `begin_decode`, which would otherwise leave
+            // the average undefined or divide by the wrong count.
+            average_decoder_latency: if latency_samples > 0 {
+                Some(duration_divide(decoder_latency, latency_samples))
             } else {
                 None
             },
@@ -1492,6 +1501,8 @@ impl MetricsCollector {
         self.counters
             .decoder_latency_nanos
             .store(0, Ordering::Release);
+
+        self.counters.latency_samples.store(0, Ordering::Release);
 
         self.counters
             .max_decoder_latency_nanos

@@ -1221,6 +1221,7 @@ mod tests {
             parallel_workers: 2,
             wall_time: Duration::from_millis(5),
             compute_time: Duration::from_millis(4),
+            ..ResourceSnapshot::default()
         }
     }
 

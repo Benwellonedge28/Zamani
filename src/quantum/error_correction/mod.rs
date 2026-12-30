@@ -432,6 +432,8 @@ pub use stabilizer::{
     Pauli, PauliString, QubitIndex, StabilizerError, StabilizerGenerator, StabilizerGroup,
 };
 
+pub use surface_code::{SurfaceCode, SurfaceCodeError};
+
 /* ========================================================================= */
 /* EXECUTION ENVIRONMENT                                                     */
 /* ========================================================================= */

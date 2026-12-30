@@ -153,9 +153,14 @@ fn deterministic_configuration_has_explicit_seed() {
 fn deterministic_runtime_configuration_is_valid() {
     let runtime = runtime_config();
 
-    assert_eq!(
-        runtime.mode,
-        DeterminismMode::Deterministic,
+    // `DeterminismMode::Strict` is documented as deterministic execution
+    // plus strict numerical validation, and the canonical configuration uses
+    // strict floating point, so either mode satisfies this contract.
+    assert!(
+        matches!(
+            runtime.mode,
+            DeterminismMode::Deterministic | DeterminismMode::Strict
+        ),
         "deterministic_test configuration should create deterministic runtime mode"
     );
 

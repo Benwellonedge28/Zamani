@@ -1663,7 +1663,7 @@ mod tests {
     fn cancellation_stops_submission() {
         let (source, token) = super::super::cancellation::CancellationSource::new_pair();
 
-        source.request();
+        source.cancel();
 
         let mut stream =
             SyndromeStream::with_limits_and_cancellation(small_limits(), token).unwrap();

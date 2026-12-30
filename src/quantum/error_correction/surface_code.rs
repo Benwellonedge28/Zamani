@@ -678,14 +678,44 @@ pub struct SurfaceStabilizer {
     kind: StabilizerKind,
     support: Vec<QubitIndex>,
     boundary: Option<Boundary>,
+    operator: PauliString,
 }
 
 impl SurfaceStabilizer {
+    /// Creates a stabilizer whose Pauli operator spans the smallest register
+    /// that contains its support (highest support index + 1).
+    ///
+    /// Stabilizers that belong to a code should be created with
+    /// [`SurfaceStabilizer::new_with_width`] so that [`Self::operator`] spans
+    /// every data qubit of the code.
     pub fn new(
+        id: usize,
+        kind: StabilizerKind,
+        support: Vec<QubitIndex>,
+        boundary: Option<Boundary>,
+    ) -> Result<Self, SurfaceCodeError> {
+        let width = support
+            .iter()
+            .map(|qubit| qubit.index())
+            .max()
+            .map_or(Ok(0), |index| {
+                index
+                    .checked_add(1)
+                    .ok_or(SurfaceCodeError::ArithmeticOverflow {
+                        resource: "surface stabilizer width",
+                    })
+            })?;
+
+        Self::new_with_width(id, kind, support, boundary, width)
+    }
+
+    /// Creates a stabilizer whose Pauli operator spans `num_qubits` qubits.
+    pub fn new_with_width(
         id: usize,
         kind: StabilizerKind,
         mut support: Vec<QubitIndex>,
         boundary: Option<Boundary>,
+        num_qubits: usize,
     ) -> Result<Self, SurfaceCodeError> {
         if support.is_empty() {
             return Err(SurfaceCodeError::EmptyStabilizer { id });
@@ -709,17 +739,27 @@ impl SurfaceStabilizer {
             });
         }
 
+        let operator = pauli_string_for_support(id, kind, &support, num_qubits)?;
+
         Ok(Self {
             id,
             kind,
             support,
             boundary,
+            operator,
         })
     }
 
     #[must_use]
     pub const fn id(&self) -> usize {
         self.id
+    }
+
+    /// Returns the stabilizer as a Pauli operator over the width it was
+    /// created with (every data qubit, for stabilizers owned by a code).
+    #[must_use]
+    pub fn operator(&self) -> &PauliString {
+        &self.operator
     }
 
     #[must_use]
@@ -749,22 +789,7 @@ impl SurfaceStabilizer {
 
     /// Converts this topology into a generic Pauli representation.
     pub fn pauli_string(&self, num_qubits: usize) -> Result<PauliString, SurfaceCodeError> {
-        let mut paulis = vec![Pauli::I; num_qubits];
-
-        for &qubit in &self.support {
-            let index = qubit.index();
-
-            if index >= num_qubits {
-                return Err(SurfaceCodeError::NonexistentQubit {
-                    stabilizer: self.id,
-                    qubit,
-                });
-            }
-
-            paulis[index] = self.kind.pauli();
-        }
-
-        Ok(PauliString::from_paulis(&paulis))
+        pauli_string_for_support(self.id, self.kind, &self.support, num_qubits)
     }
 
     /// Converts the topology into the generic stabilizer IR.
@@ -774,6 +799,30 @@ impl SurfaceStabilizer {
             self.pauli_string(num_qubits)?,
         )?)
     }
+}
+
+fn pauli_string_for_support(
+    id: usize,
+    kind: StabilizerKind,
+    support: &[QubitIndex],
+    num_qubits: usize,
+) -> Result<PauliString, SurfaceCodeError> {
+    let mut paulis = vec![Pauli::I; num_qubits];
+
+    for &qubit in support {
+        let index = qubit.index();
+
+        if index >= num_qubits {
+            return Err(SurfaceCodeError::NonexistentQubit {
+                stabilizer: id,
+                qubit,
+            });
+        }
+
+        paulis[index] = kind.pauli();
+    }
+
+    Ok(PauliString::from_paulis(&paulis))
 }
 
 // ============================================================================
@@ -1821,10 +1870,9 @@ fn build_stabilizers(
         }));
     }
 
-    let expected = checked_sub_usize(
-        checked_square(distance, "surface-code stabilizer construction")?,
-        1,
-    )?;
+    let num_qubits = checked_square(distance, "surface-code stabilizer construction")?;
+
+    let expected = checked_sub_usize(num_qubits, 1)?;
 
     let mut stabilizers = Vec::with_capacity(expected);
 
@@ -1855,7 +1903,9 @@ fn build_stabilizers(
                 StabilizerKind::Z
             };
 
-            stabilizers.push(SurfaceStabilizer::new(next_id, kind, support, None)?);
+            stabilizers.push(SurfaceStabilizer::new_with_width(
+                next_id, kind, support, None, num_qubits,
+            )?);
 
             next_id = checked_add_usize(next_id, 1)?;
         }
@@ -1871,11 +1921,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, checked_add_usize(row, 1)?, 0)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::X,
             support,
             Some(Boundary::Left),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1893,11 +1944,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, checked_add_usize(row, 1)?, right)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::X,
             support,
             Some(Boundary::Right),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1913,11 +1965,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, 0, checked_add_usize(column, 1)?)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::Z,
             support,
             Some(Boundary::Top),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1933,11 +1986,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, right, checked_add_usize(column, 1)?)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::Z,
             support,
             Some(Boundary::Bottom),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;

@@ -1030,20 +1030,25 @@ mod tests {
 
     #[test]
     fn equivalent_operators_have_same_logical_action() {
-        let stabilizer = one(Pauli::Z);
+        // A one-qubit code stabilized by Z encodes no logical qubit (X
+        // anticommutes with Z and Z is itself a stabilizer), so this uses the
+        // two-qubit code <ZZ>, whose logical X is XX and logical Z is ZI.
+        let stabilizer = PauliString::from_paulis(&[Pauli::Z, Pauli::Z]);
 
-        let engine = LogicalEquivalence::from_generators_default(1, &[stabilizer]).unwrap();
+        let engine = LogicalEquivalence::from_generators_default(2, &[stabilizer.clone()]).unwrap();
 
-        let x = one(Pauli::X);
-        let z = one(Pauli::Z);
+        let x = PauliString::from_paulis(&[Pauli::X, Pauli::X]);
+        let z = PauliString::from_paulis(&[Pauli::Z, Pauli::I]);
 
         let basis = LogicalBasis::new(&engine, x.clone(), z).unwrap();
 
-        // With a Z stabilizer, X and X*Z belong to the same
-        // stabilizer coset. Their logical action is therefore equal.
-        let xz = x.multiply(&one(Pauli::Z)).unwrap();
+        // XX and XX*ZZ belong to the same stabilizer coset, so their
+        // logical action is equal.
+        let equivalent = x.multiply(&stabilizer).unwrap();
 
-        assert!(engine.same_logical_action(&x, &xz, &basis,).unwrap());
+        assert!(engine
+            .same_logical_action(&x, &equivalent, &basis,)
+            .unwrap());
     }
 
     #[test]
@@ -1085,9 +1090,12 @@ mod tests {
 
         let result = LogicalEquivalence::from_generators(1, &[z], &limits);
 
+        // limits.rs defines a zero ceiling as an invalid policy, so a zero
+        // verification budget is rejected as invalid limits before any
+        // verification work is counted.
         assert!(matches!(
             result,
-            Err(LogicalEquivalenceError::VerificationBudgetExceeded { .. })
+            Err(LogicalEquivalenceError::InvalidLimits(_))
         ));
     }
 }

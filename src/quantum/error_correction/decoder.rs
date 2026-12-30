@@ -143,11 +143,13 @@ use core::fmt;
 use super::cancellation::CancellationToken;
 use super::capabilities::{Capability, CapabilitySet};
 use super::configuration::QecConfig;
-use super::decoder_result::{Correction, DecodeResult, DecodeTermination, DecoderId};
+use super::decoder_result::DecodeTermination;
+pub use super::decoder_result::{Correction, DecodeResult, DecoderId};
 use super::deterministic::DeterministicContext;
 use super::errors::{DecoderKind, QecError, QecResult};
 use super::resources::ResourceManager;
-use super::stabilizer::{PauliString, Syndrome};
+use super::stabilizer::{Pauli, QubitIndex, StabilizerGroup};
+pub use super::stabilizer::{PauliString, Syndrome};
 
 /* ========================================================================== */
 /* Decoder input                                                              */
@@ -769,6 +771,337 @@ pub fn decode_trivial_or_continue(decoder: DecoderId, input: &DecodeInput) -> Op
 }
 
 /* ========================================================================== */
+/* Reference decoders                                                         */
+/* ========================================================================== */
+
+/// Decoder that always returns the identity correction.
+///
+/// It is the baseline "do nothing" decoder: it accepts only trivial
+/// syndromes, because the identity cannot correct a detected error.
+#[derive(Debug, Clone)]
+pub struct IdentityDecoder {
+    metadata: DecoderMetadata,
+    num_qubits: usize,
+}
+
+impl IdentityDecoder {
+    /// Algorithm version recorded in the decoder metadata.
+    pub const ALGORITHM_VERSION: &'static str = "1.0.0";
+
+    /// Creates an identity decoder for a code with `num_qubits` data qubits.
+    pub fn new(id: DecoderId, num_qubits: usize) -> QecResult<Self> {
+        if num_qubits == 0 {
+            return Err(QecError::invalid_input(
+                "identity decoder requires at least one physical qubit",
+            ));
+        }
+
+        Ok(Self {
+            metadata: DecoderMetadata::new(
+                id,
+                "identity",
+                DecoderKind::Identity,
+                Self::ALGORITHM_VERSION,
+            ),
+            num_qubits,
+        })
+    }
+
+    /// Returns the physical qubit count of corrections produced here.
+    #[must_use]
+    pub const fn num_qubits(&self) -> usize {
+        self.num_qubits
+    }
+
+    /// Decodes a syndrome without an execution context.
+    ///
+    /// A trivial syndrome yields the identity correction; any detected
+    /// event is reported as a decoder failure.
+    pub fn decode(&self, syndrome: &Syndrome) -> QecResult<DecodeResult> {
+        if !syndrome.is_trivial() {
+            return Err(QecError::decoder_failure(
+                DecoderKind::Identity,
+                format!(
+                    "identity decoder cannot correct a syndrome with {} detection events",
+                    syndrome.triggered_count()
+                ),
+            ));
+        }
+
+        Ok(trivial_result_with_width(
+            self.metadata.id(),
+            syndrome.clone(),
+            self.num_qubits,
+        ))
+    }
+}
+
+impl Decoder for IdentityDecoder {
+    fn metadata(&self) -> &DecoderMetadata {
+        &self.metadata
+    }
+
+    fn decode(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult> {
+        context.cancellation().check()?;
+
+        IdentityDecoder::decode(self, input.syndrome())
+    }
+}
+
+/// Exhaustive minimum-weight decoder over an explicit stabilizer group.
+///
+/// For every Pauli weight `w = 1, 2, ..., max_weight` it enumerates supports
+/// in lexicographic order and X/Y/Z assignments in that order, and returns
+/// the first operator whose syndrome equals the input. The result is
+/// therefore a minimum-weight correction (within `max_weight`) chosen
+/// deterministically.
+///
+/// The cost grows as `C(n, w) * 3^w`, so this is a reference decoder for
+/// small codes and for cross-checking scalable decoders.
+#[derive(Debug, Clone)]
+pub struct StabilizerDecoder {
+    metadata: DecoderMetadata,
+    group: StabilizerGroup,
+    max_weight: usize,
+}
+
+impl StabilizerDecoder {
+    /// Algorithm version recorded in the decoder metadata.
+    pub const ALGORITHM_VERSION: &'static str = "1.0.0";
+
+    /// Default largest correction weight searched.
+    pub const DEFAULT_MAX_WEIGHT: usize = 3;
+
+    /// Creates a decoder for a validated stabilizer group.
+    pub fn new(id: DecoderId, group: StabilizerGroup) -> QecResult<Self> {
+        Self::with_max_weight(id, group, Self::DEFAULT_MAX_WEIGHT)
+    }
+
+    /// Creates a decoder that searches corrections up to `max_weight`.
+    pub fn with_max_weight(
+        id: DecoderId,
+        group: StabilizerGroup,
+        max_weight: usize,
+    ) -> QecResult<Self> {
+        group.validate()?;
+
+        if max_weight == 0 {
+            return Err(QecError::invalid_input(
+                "stabilizer decoder search weight must be greater than zero",
+            ));
+        }
+
+        Ok(Self {
+            metadata: DecoderMetadata::new(
+                id,
+                "stabilizer-exhaustive",
+                DecoderKind::LookupTable,
+                Self::ALGORITHM_VERSION,
+            ),
+            group,
+            max_weight,
+        })
+    }
+
+    /// Returns the stabilizer group used for decoding.
+    #[must_use]
+    pub fn group(&self) -> &StabilizerGroup {
+        &self.group
+    }
+
+    /// Returns the largest correction weight searched.
+    #[must_use]
+    pub const fn max_weight(&self) -> usize {
+        self.max_weight
+    }
+
+    /// Computes the syndrome an error produces on this decoder's group.
+    pub fn syndrome_for_error(&self, error: &PauliString) -> QecResult<Syndrome> {
+        Ok(self.group.syndrome(error)?)
+    }
+
+    /// Searches for a minimum-weight correction of `syndrome`.
+    ///
+    /// Returns `Ok(None)` when no operator of weight at most `max_weight`
+    /// reproduces the syndrome. `max_candidates` bounds the number of Pauli
+    /// operators evaluated.
+    pub fn find_correction(
+        &self,
+        syndrome: &Syndrome,
+        cancellation: &CancellationToken,
+        max_candidates: usize,
+    ) -> QecResult<Option<PauliString>> {
+        if syndrome.len() != self.group.len() {
+            return Err(QecError::invalid_syndrome(format!(
+                "syndrome has {} bits but the stabilizer group has {} generators",
+                syndrome.len(),
+                self.group.len()
+            )));
+        }
+
+        let num_qubits = self.group.num_qubits();
+
+        if syndrome.is_trivial() {
+            return Ok(Some(PauliString::identity(num_qubits)));
+        }
+
+        let mut search = ExhaustiveSearch {
+            group: &self.group,
+            target: syndrome,
+            cancellation,
+            num_qubits,
+            evaluated: 0,
+            max_candidates,
+        };
+
+        for weight in 1..=self.max_weight.min(num_qubits) {
+            let mut support = Vec::with_capacity(weight);
+
+            if let Some(found) = search.supports(weight, 0, &mut support)? {
+                return Ok(Some(found));
+            }
+        }
+
+        Ok(None)
+    }
+}
+
+struct ExhaustiveSearch<'a> {
+    group: &'a StabilizerGroup,
+    target: &'a Syndrome,
+    cancellation: &'a CancellationToken,
+    num_qubits: usize,
+    evaluated: usize,
+    max_candidates: usize,
+}
+
+impl ExhaustiveSearch<'_> {
+    fn supports(
+        &mut self,
+        weight: usize,
+        start: usize,
+        support: &mut Vec<usize>,
+    ) -> QecResult<Option<PauliString>> {
+        if support.len() == weight {
+            let mut paulis = Vec::with_capacity(weight);
+
+            return self.assignments(support, &mut paulis);
+        }
+
+        let remaining = weight - support.len();
+
+        for qubit in start..=(self.num_qubits - remaining) {
+            support.push(qubit);
+
+            let found = self.supports(weight, qubit + 1, support)?;
+
+            support.pop();
+
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+
+        Ok(None)
+    }
+
+    fn assignments(
+        &mut self,
+        support: &[usize],
+        paulis: &mut Vec<Pauli>,
+    ) -> QecResult<Option<PauliString>> {
+        if paulis.len() == support.len() {
+            self.cancellation.check()?;
+
+            self.evaluated += 1;
+
+            if self.evaluated > self.max_candidates {
+                return Err(QecError::resource_limit(
+                    super::errors::ResourceKind::DecoderIterations,
+                    self.evaluated as u128,
+                    0,
+                    self.max_candidates as u128,
+                    "exhaustive stabilizer decoding exceeded its candidate budget",
+                ));
+            }
+
+            let mut operator = PauliString::identity(self.num_qubits);
+
+            for (&qubit, &pauli) in support.iter().zip(paulis.iter()) {
+                operator.set_pauli(QubitIndex::new(qubit), pauli)?;
+            }
+
+            if self.group.syndrome(&operator)? == *self.target {
+                return Ok(Some(operator));
+            }
+
+            return Ok(None);
+        }
+
+        for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
+            paulis.push(pauli);
+
+            let found = self.assignments(support, paulis)?;
+
+            paulis.pop();
+
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+
+        Ok(None)
+    }
+}
+
+impl Decoder for StabilizerDecoder {
+    fn metadata(&self) -> &DecoderMetadata {
+        &self.metadata
+    }
+
+    fn decode(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult> {
+        let num_qubits = self.group.num_qubits();
+
+        if let Some(expected) = input.num_qubits() {
+            if expected != num_qubits {
+                return Err(QecError::invalid_input(format!(
+                    "decoder input describes {expected} qubits but the stabilizer group has \
+                     {num_qubits}"
+                )));
+            }
+        }
+
+        let budget = context.config().limits.max_decoder_iterations;
+
+        let correction = self
+            .find_correction(input.syndrome(), context.cancellation(), budget)?
+            .ok_or_else(|| {
+                QecError::decoder_failure(
+                    DecoderKind::LookupTable,
+                    format!(
+                        "no correction of weight at most {} reproduces the syndrome",
+                        self.max_weight
+                    ),
+                )
+            })?;
+
+        let termination = if input.syndrome().is_trivial() {
+            DecodeTermination::TrivialInput
+        } else {
+            DecodeTermination::Completed
+        };
+
+        Ok(DecodeResult::with_execution(
+            self.metadata.id(),
+            input.syndrome().clone(),
+            Correction::new(correction),
+            termination,
+            1,
+        ))
+    }
+}
+
+/* ========================================================================== */
 /* Decoder execution helpers                                                  */
 /* ========================================================================== */
 
@@ -896,7 +1229,7 @@ mod tests {
                 metadata: DecoderMetadata::new(
                     DecoderId::new(1),
                     "test",
-                    DecoderKind::Other,
+                    DecoderKind::Custom,
                     "1.0.0",
                 ),
             }
@@ -917,7 +1250,7 @@ mod tests {
                 return Ok(result);
             }
 
-            let correction = identity_correction(input.syndrome().num_qubits());
+            let correction = identity_correction(input.num_qubits().unwrap_or(0));
 
             Ok(DecodeResult::with_execution(
                 self.id(),
@@ -947,13 +1280,20 @@ mod tests {
         assert_eq!(correction.weight(), 0);
     }
 
+    /// A syndrome is one bit per stabilizer generator and carries no qubit
+    /// count, so these tests give the code width to `DecodeInput` instead of
+    /// to `Syndrome::new`.
+    fn empty_syndrome(stabilizers: usize) -> Syndrome {
+        Syndrome::new(vec![false; stabilizers])
+    }
+
     #[test]
     fn trivial_input_produces_trivial_result() {
-        let syndrome = Syndrome::new(5, Vec::new()).expect("empty syndrome should be valid");
+        let syndrome = empty_syndrome(4);
 
-        let input = DecodeInput::new(syndrome.clone());
+        let input = DecodeInput::with_num_qubits(syndrome.clone(), 5);
 
-        let result = trivial_result(DecoderId::new(1), syndrome);
+        let result = trivial_result_with_width(DecoderId::new(1), syndrome, 5);
 
         assert!(result.is_success());
 
@@ -969,7 +1309,7 @@ mod tests {
         let first = Box::new(TestDecoder::new());
 
         let second_metadata =
-            DecoderMetadata::new(DecoderId::new(2), "second", DecoderKind::Other, "1.0.0");
+            DecoderMetadata::new(DecoderId::new(2), "second", DecoderKind::Custom, "1.0.0");
 
         struct SecondDecoder {
             metadata: DecoderMetadata,
@@ -1012,11 +1352,12 @@ mod tests {
 
     #[test]
     fn result_validation_rejects_wrong_decoder() {
-        let syndrome = Syndrome::new(3, Vec::new()).expect("empty syndrome should be valid");
+        let syndrome = empty_syndrome(2);
 
-        let input = DecodeInput::new(syndrome.clone());
+        let input = DecodeInput::with_num_qubits(syndrome.clone(), 3);
 
-        let metadata = DecoderMetadata::new(DecoderId::new(1), "test", DecoderKind::Other, "1.0.0");
+        let metadata =
+            DecoderMetadata::new(DecoderId::new(1), "test", DecoderKind::Custom, "1.0.0");
 
         let result = trivial_result(DecoderId::new(2), syndrome);
 
@@ -1025,9 +1366,9 @@ mod tests {
 
     #[test]
     fn correction_width_is_checked() {
-        let syndrome = Syndrome::new(4, Vec::new()).expect("empty syndrome should be valid");
+        let syndrome = empty_syndrome(3);
 
-        let input = DecodeInput::new(syndrome);
+        let input = DecodeInput::with_num_qubits(syndrome, 4);
 
         let correction = identity_correction(4);
 

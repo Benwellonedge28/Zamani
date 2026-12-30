@@ -2379,7 +2379,7 @@ mod tests {
                 .add_detection_node(
                     coordinate(index as i64),
                     StabilizerId::new(index),
-                    MeasurementConfidence::certain(),
+                    MeasurementConfidence::FULL,
                 )
                 .expect("valid test node");
 
@@ -2444,7 +2444,7 @@ mod tests {
             .add_detection_node(
                 coordinate(0),
                 StabilizerId::new(0),
-                MeasurementConfidence::certain(),
+                MeasurementConfidence::FULL,
             )
             .expect("node a");
 
@@ -2452,7 +2452,7 @@ mod tests {
             .add_detection_node(
                 coordinate(1),
                 StabilizerId::new(1),
-                MeasurementConfidence::certain(),
+                MeasurementConfidence::FULL,
             )
             .expect("node b");
 
@@ -2460,7 +2460,7 @@ mod tests {
             .add_detection_node(
                 coordinate(2),
                 StabilizerId::new(2),
-                MeasurementConfidence::certain(),
+                MeasurementConfidence::FULL,
             )
             .expect("node c");
 
@@ -2536,7 +2536,7 @@ mod tests {
 
         let cancellation = CancellationToken::new();
 
-        cancellation.cancel();
+        cancellation.request();
 
         let limits = graph.limits();
 

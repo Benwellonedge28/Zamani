@@ -1494,8 +1494,11 @@ mod tests {
 
     #[test]
     fn default_model_is_deterministic() {
-        let first = ResourceEstimator::new().model();
-        let second = ResourceEstimator::new().model();
+        let first_estimator = ResourceEstimator::new();
+        let second_estimator = ResourceEstimator::new();
+
+        let first = first_estimator.model();
+        let second = second_estimator.model();
 
         assert_eq!(first, second);
     }

@@ -253,6 +253,10 @@ impl QecConfig {
         config.parallelism.deterministic_reductions = true;
         config.parallelism.work_stealing = false;
 
+        // Everything that runs concurrently must fit in the single worker.
+        config.scheduler.max_running_jobs = 1;
+        config.backend.maximum_in_flight_operations = 1;
+
         config.streaming.deterministic_order = true;
 
         config

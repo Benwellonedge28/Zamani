@@ -462,6 +462,9 @@ impl DeterministicConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DeterministicSequence {
     next: u64,
+
+    /// Set once `u64::MAX` has been handed out.
+    exhausted: bool,
 }
 
 impl Default for DeterministicSequence {
@@ -472,30 +475,43 @@ impl Default for DeterministicSequence {
 
 impl DeterministicSequence {
     pub const fn new() -> Self {
-        Self { next: 0 }
+        Self {
+            next: 0,
+            exhausted: false,
+        }
     }
 
     pub const fn from(start: u64) -> Self {
-        Self { next: start }
+        Self {
+            next: start,
+            exhausted: false,
+        }
     }
 
     pub const fn peek(&self) -> u64 {
         self.next
     }
 
+    /// Returns the next value. `u64::MAX` is returned once; the call after
+    /// it reports exhaustion instead of wrapping.
     pub fn next(&mut self) -> DeterministicResult<u64> {
+        if self.exhausted {
+            return Err(DeterministicError::SequenceExhausted);
+        }
+
         let value = self.next;
 
-        self.next = self
-            .next
-            .checked_add(1)
-            .ok_or(DeterministicError::SequenceExhausted)?;
+        match self.next.checked_add(1) {
+            Some(next) => self.next = next,
+            None => self.exhausted = true,
+        }
 
         Ok(value)
     }
 
     pub fn reset(&mut self) {
         self.next = 0;
+        self.exhausted = false;
     }
 }
 

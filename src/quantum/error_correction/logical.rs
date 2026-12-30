@@ -1509,7 +1509,9 @@ mod tests {
     }
 
     fn logical_x() -> PauliString {
-        PauliString::from_paulis(&[Pauli::X, Pauli::I])
+        // For the stabilizer group <ZZ>, logical X is XX: the earlier XI
+        // anticommutes with ZZ, so it is a detectable error, not a logical.
+        PauliString::from_paulis(&[Pauli::X, Pauli::X])
     }
 
     fn logical_z() -> PauliString {

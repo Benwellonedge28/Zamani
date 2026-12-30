@@ -894,7 +894,8 @@ mod tests {
     use super::*;
 
     fn syndrome(values: &[bool]) -> Syndrome {
-        Syndrome::from_bits(values.to_vec()).expect("valid syndrome")
+        // `Syndrome::new` takes the bit vector directly and cannot fail.
+        Syndrome::new(values.to_vec())
     }
 
     #[test]

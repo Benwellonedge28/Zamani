@@ -939,11 +939,19 @@ fn cancellation_can_be_reset_between_logical_operations() {
 
     assert!(manager.check().is_err());
 
-    manager.reset_cancellation();
+    // cancellation.rs documents cancellation as monotonic (active ->
+    // cancelled), so a cancelled manager stays cancelled. A new logical
+    // operation starts from a fresh manager with its own token.
+    assert!(
+        manager.check().is_err(),
+        "cancellation must stay requested once requested"
+    );
+
+    let next = ResourceManager::new(manager.limits()).expect("a fresh manager must construct");
 
     assert!(
-        manager.check().is_ok(),
-        "reset must allow a new logical operation"
+        next.check().is_ok(),
+        "a fresh manager must allow a new logical operation"
     );
 }
 

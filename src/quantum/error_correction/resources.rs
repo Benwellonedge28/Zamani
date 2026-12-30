@@ -450,7 +450,7 @@ impl ResourceQuota {
 /* ========================================================================== */
 
 /// Immutable runtime resource state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ResourceSnapshot {
     /// Currently reserved memory.
     pub allocated_bytes: u64,
@@ -1614,6 +1614,16 @@ pub struct MemoryReservation<'a> {
     active: bool,
 }
 
+impl fmt::Debug for MemoryReservation<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("MemoryReservation")
+            .field("bytes", &self.bytes)
+            .field("active", &self.active)
+            .finish()
+    }
+}
+
 impl<'a> MemoryReservation<'a> {
     pub fn bytes(&self) -> u64 {
         self.bytes
@@ -1653,6 +1663,16 @@ pub struct WorkerReservation<'a> {
     manager: &'a ResourceManager,
     workers: usize,
     active: bool,
+}
+
+impl fmt::Debug for WorkerReservation<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("WorkerReservation")
+            .field("workers", &self.workers)
+            .field("active", &self.active)
+            .finish()
+    }
 }
 
 impl<'a> WorkerReservation<'a> {
@@ -2432,7 +2452,8 @@ mod tests {
     fn memory_limit_is_enforced_atomically() {
         let manager = ResourceManager::new(limits()).unwrap();
 
-        manager.reserve_memory(1_024).unwrap();
+        // Hold the RAII reservation: a dropped guard releases its memory.
+        let _held = manager.reserve_memory(1_024).unwrap();
 
         let result = manager.reserve_memory(1);
 
@@ -2496,7 +2517,8 @@ mod tests {
 
         let scope = manager.scope("test", quota).unwrap();
 
-        scope.reserve_memory(100).unwrap();
+        // Hold the RAII reservation: a dropped guard releases its memory.
+        let _held = scope.reserve_memory(100).unwrap();
 
         assert!(scope.reserve_memory(1).is_err());
     }

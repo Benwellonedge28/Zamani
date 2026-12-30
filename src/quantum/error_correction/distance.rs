@@ -739,9 +739,311 @@ fn find_logical_operator_of_weight_with_budget(
      * and requires O(n + weight) working memory.
      */
 
-    let mut candidate = vec![Pauli::I; num_qubits];
+    /*
+     * Supports are enumerated as combinations in lexicographic order. For
+     * each support the normalizer condition is linear over GF(2) in the
+     * support's x/z bits, so the candidates are found by solving that system
+     * instead of trying all 3^weight Pauli assignments. Within a support the
+     * winner is the valid candidate that the plain enumeration (X < Y < Z,
+     * first support qubit varying fastest) would have reached first, so the
+     * reported logical operator does not depend on the search strategy.
+     */
+    let generators: Vec<&PauliString> = stabilizers
+        .generators()
+        .iter()
+        .map(|generator| generator.operator())
+        .collect();
 
     let mut support: Vec<usize> = (0..weight).collect();
+
+    loop {
+        check_cancellation(options.cancellation.as_ref())?;
+
+        budget.check()?;
+
+        let found = match search_support_by_elimination(
+            stabilizers,
+            &generators,
+            &support,
+            num_qubits,
+            limits,
+            options,
+            budget,
+        )? {
+            Some(found) => found,
+            None => search_support_by_enumeration(
+                stabilizers,
+                &support,
+                num_qubits,
+                limits,
+                options,
+                budget,
+            )?,
+        };
+
+        if let Some(operator) = found {
+            return Ok(SearchOutcome::Found(operator));
+        }
+
+        if !advance_combination(&mut support, num_qubits)? {
+            return Ok(SearchOutcome::NotFound);
+        }
+    }
+}
+
+/// Advances `support` to the next `weight`-combination of `0..num_qubits`
+/// in lexicographic order. Returns `false` after the last combination.
+fn advance_combination(support: &mut [usize], num_qubits: usize) -> Result<bool, DistanceError> {
+    let weight = support.len();
+
+    let mut position = weight;
+
+    while position > 0 {
+        position -= 1;
+
+        let maximum =
+            position
+                .checked_add(num_qubits - weight)
+                .ok_or(DistanceError::ArithmeticOverflow {
+                    operation: "support-combination bound",
+                })?;
+
+        if support[position] < maximum {
+            support[position] += 1;
+
+            for index in (position + 1)..weight {
+                support[index] =
+                    support[index - 1]
+                        .checked_add(1)
+                        .ok_or(DistanceError::ArithmeticOverflow {
+                            operation: "support-combination index",
+                        })?;
+            }
+
+            return Ok(true);
+        }
+    }
+
+    Ok(false)
+}
+
+/// Pauli on one qubit from its symplectic bits.
+fn pauli_from_bits(x: bool, z: bool) -> Pauli {
+    Pauli::from_bits(x, z)
+}
+
+/// Position of a Pauli in the plain enumeration order (X, Y, Z).
+fn enumeration_digit(pauli: Pauli) -> u8 {
+    match pauli {
+        Pauli::X => 0,
+        Pauli::Y => 1,
+        Pauli::Z => 2,
+        Pauli::I => 3,
+    }
+}
+
+/// Checks one full-weight candidate against `N(S) \ S`.
+fn is_nontrivial_logical(
+    stabilizers: &StabilizerGroup,
+    operator: &PauliString,
+    weight: usize,
+    limits: &QecLimits,
+) -> Result<bool, DistanceError> {
+    if operator.weight() != weight {
+        return Err(DistanceError::DistanceWeightMismatch {
+            distance: weight,
+            weight: operator.weight(),
+        });
+    }
+
+    /*
+     * These two checks deliberately use the canonical stabilizer layer.
+     *
+     * First:
+     *     P ∈ N(S)
+     *
+     * Second:
+     *     P ∉ S
+     *
+     * Therefore:
+     *     P ∈ N(S) \ S
+     *
+     * which is precisely the mathematical definition of a non-trivial
+     * logical Pauli.
+     */
+    Ok(stabilizers.is_in_normalizer(operator)?
+        && !stabilizers.contains_with_limits(operator, limits)?)
+}
+
+/// Solves the commutation constraints restricted to one support.
+///
+/// Unknowns are `(x_0..x_{w-1}, z_0..z_{w-1})` for the support qubits. Each
+/// generator `g` contributes the equation
+/// `sum_i x_i g_z(q_i) + z_i g_x(q_i) = 0 (mod 2)`. Every solution with no
+/// identity position is a full-weight element of `N(S)` on this support.
+///
+/// Returns `Ok(None)` when the solution space is larger than the plain
+/// enumeration (or wider than 128 bits), so the caller should enumerate.
+fn search_support_by_elimination(
+    stabilizers: &StabilizerGroup,
+    generators: &[&PauliString],
+    support: &[usize],
+    num_qubits: usize,
+    limits: &QecLimits,
+    options: &DistanceOptions,
+    budget: &mut SearchBudget,
+) -> Result<Option<Option<PauliString>>, DistanceError> {
+    let weight = support.len();
+
+    let width = 2 * weight;
+
+    if width > 128 {
+        return Ok(None);
+    }
+
+    budget.next()?;
+
+    let mut rows: Vec<u128> = Vec::with_capacity(generators.len());
+
+    for generator in generators {
+        let x_bits = generator.x_bits();
+        let z_bits = generator.z_bits();
+
+        let mut row = 0_u128;
+
+        for (slot, &qubit) in support.iter().enumerate() {
+            if z_bits[qubit] {
+                row |= 1_u128 << slot;
+            }
+
+            if x_bits[qubit] {
+                row |= 1_u128 << (weight + slot);
+            }
+        }
+
+        if row != 0 {
+            rows.push(row);
+        }
+    }
+
+    // Reduced row echelon form over GF(2).
+    let mut pivots: Vec<(usize, u128)> = Vec::new();
+
+    for column in 0..width {
+        let bit = 1_u128 << column;
+
+        let Some(index) = rows.iter().position(|row| row & bit != 0) else {
+            continue;
+        };
+
+        let pivot = rows.swap_remove(index);
+
+        for row in rows.iter_mut() {
+            if *row & bit != 0 {
+                *row ^= pivot;
+            }
+        }
+
+        for (_, existing) in pivots.iter_mut() {
+            if *existing & bit != 0 {
+                *existing ^= pivot;
+            }
+        }
+
+        pivots.push((column, pivot));
+    }
+
+    let free_columns: Vec<usize> = (0..width)
+        .filter(|column| pivots.iter().all(|(pivot, _)| pivot != column))
+        .collect();
+
+    let dimension = free_columns.len();
+
+    // Compare 2^dimension with 3^weight without overflow.
+    let enumeration_is_cheaper = dimension >= 64
+        || u32::try_from(weight)
+            .ok()
+            .and_then(|weight| 3_u128.checked_pow(weight))
+            .is_some_and(|assignments| (1_u128 << dimension) > assignments);
+
+    if enumeration_is_cheaper {
+        return Ok(None);
+    }
+
+    let mut best: Option<(Vec<u8>, PauliString)> = None;
+
+    for mask in 0_u64..(1_u64 << dimension) {
+        check_cancellation(options.cancellation.as_ref())?;
+
+        let mut solution = 0_u128;
+
+        for (index, &column) in free_columns.iter().enumerate() {
+            if mask & (1 << index) != 0 {
+                solution |= 1_u128 << column;
+            }
+        }
+
+        for &(column, row) in &pivots {
+            // Pivot variable equals the sum of the free variables in its row.
+            let others = row & !(1_u128 << column);
+
+            if (others & solution).count_ones() % 2 == 1 {
+                solution |= 1_u128 << column;
+            }
+        }
+
+        let paulis: Vec<Pauli> = (0..weight)
+            .map(|slot| {
+                // Bit `slot` is x on that qubit, bit `weight + slot` is z.
+                pauli_from_bits(
+                    solution & (1_u128 << slot) != 0,
+                    solution & (1_u128 << (weight + slot)) != 0,
+                )
+            })
+            .collect();
+
+        if paulis.iter().any(|pauli| *pauli == Pauli::I) {
+            continue;
+        }
+
+        // Plain-enumeration order: the last support qubit is most
+        // significant.
+        let key: Vec<u8> = paulis.iter().rev().map(|p| enumeration_digit(*p)).collect();
+
+        if best.as_ref().is_some_and(|(best_key, _)| *best_key <= key) {
+            continue;
+        }
+
+        budget.next()?;
+
+        let mut candidate = vec![Pauli::I; num_qubits];
+
+        for (&qubit, &pauli) in support.iter().zip(paulis.iter()) {
+            candidate[qubit] = pauli;
+        }
+
+        let operator = PauliString::from_paulis(&candidate);
+
+        if is_nontrivial_logical(stabilizers, &operator, weight, limits)? {
+            best = Some((key, operator));
+        }
+    }
+
+    Ok(Some(best.map(|(_, operator)| operator)))
+}
+
+/// Tries all `3^weight` Pauli assignments on one support.
+fn search_support_by_enumeration(
+    stabilizers: &StabilizerGroup,
+    support: &[usize],
+    num_qubits: usize,
+    limits: &QecLimits,
+    options: &DistanceOptions,
+    budget: &mut SearchBudget,
+) -> Result<Option<PauliString>, DistanceError> {
+    let weight = support.len();
+
+    let mut candidate = vec![Pauli::I; num_qubits];
 
     let mut pauli_digits = vec![0_u8; weight];
 
@@ -772,32 +1074,8 @@ fn find_logical_operator_of_weight_with_budget(
 
         let operator = PauliString::from_paulis(&candidate);
 
-        if operator.weight() != weight {
-            return Err(DistanceError::DistanceWeightMismatch {
-                distance: weight,
-                weight: operator.weight(),
-            });
-        }
-
-        /*
-         * These two checks deliberately use the canonical stabilizer layer.
-         *
-         * First:
-         *     P ∈ N(S)
-         *
-         * Second:
-         *     P ∉ S
-         *
-         * Therefore:
-         *     P ∈ N(S) \ S
-         *
-         * which is precisely the mathematical definition of a non-trivial
-         * logical Pauli.
-         */
-        if stabilizers.is_in_normalizer(&operator)?
-            && !stabilizers.contains_with_limits(&operator, limits)?
-        {
-            return Ok(SearchOutcome::Found(operator));
+        if is_nontrivial_logical(stabilizers, &operator, weight, limits)? {
+            return Ok(Some(operator));
         }
 
         // Advance ternary Pauli assignment.
@@ -813,46 +1091,8 @@ fn find_logical_operator_of_weight_with_budget(
             digit += 1;
         }
 
-        if digit < pauli_digits.len() {
-            continue;
-        }
-
-        /*
-         * All 3^weight assignments for the current support have been
-         * exhausted. Advance the support combination.
-         */
-        let mut position = weight;
-        let mut advanced = false;
-
-        while position > 0 {
-            position -= 1;
-
-            let maximum = position.checked_add(num_qubits - weight).ok_or(
-                DistanceError::ArithmeticOverflow {
-                    operation: "support-combination bound",
-                },
-            )?;
-
-            if support[position] < maximum {
-                support[position] += 1;
-
-                for index in (position + 1)..weight {
-                    support[index] = support[index - 1].checked_add(1).ok_or(
-                        DistanceError::ArithmeticOverflow {
-                            operation: "support-combination index",
-                        },
-                    )?;
-                }
-
-                pauli_digits.fill(0);
-
-                advanced = true;
-                break;
-            }
-        }
-
-        if !advanced {
-            return Ok(SearchOutcome::NotFound);
+        if digit == pauli_digits.len() {
+            return Ok(None);
         }
     }
 }
