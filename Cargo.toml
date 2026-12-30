@@ -113,7 +113,9 @@ strip = true
 
 [profile.dev]
 opt-level = 0
-debug = true
+# Line tables keep file and line numbers in backtraces while keeping the
+# test build within the 16 GB that CI runners have.
+debug = "line-tables-only"
 
 [[bench]]
 name = "compiler_bench"
