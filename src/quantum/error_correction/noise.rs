@@ -124,7 +124,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 
 use super::cancellation::CancellationToken;
-use super::errors::{DecoderKind, NumericalOperation, QecError, QecResult, ResourceKind};
+use super::errors::{NumericalOperation, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 
 // ============================================================================
@@ -323,86 +323,91 @@ impl fmt::Display for NoiseError {
 impl std::error::Error for NoiseError {}
 
 impl From<NoiseError> for QecError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn from(error: NoiseError) -> Self {
         match error {
             NoiseError::InvalidQubitId { id } => {
-                QecError::invalid_input(format!("invalid physical qubit id: {id}"))
+                Self::invalid_input(format!("invalid physical qubit id: {id}"))
             }
 
-            NoiseError::InvalidProbability { scaled } => QecError::InvalidProbability {
+            NoiseError::InvalidProbability { scaled } => Self::InvalidProbability {
                 probability: scaled as f64 / PROBABILITY_SCALE as f64,
                 message: format!("fixed-point probability {scaled} exceeds 100%"),
             },
 
-            NoiseError::InvalidPercentage { percent } => QecError::InvalidProbability {
-                probability: percent as f64 / 100.0,
+            NoiseError::InvalidPercentage { percent } => Self::InvalidProbability {
+                probability: f64::from(percent) / 100.0,
                 message: format!("percentage {percent} exceeds 100%"),
             },
 
-            NoiseError::InvalidBasisPoints { basis_points } => QecError::InvalidProbability {
-                probability: basis_points as f64 / 10_000.0,
+            NoiseError::InvalidBasisPoints { basis_points } => Self::InvalidProbability {
+                probability: f64::from(basis_points) / 10_000.0,
                 message: format!("basis points {basis_points} exceed 100%"),
             },
 
-            NoiseError::ArithmeticOverflow => QecError::numerical_failure(
+            NoiseError::ArithmeticOverflow => Self::numerical_failure(
                 NumericalOperation::Accumulation,
                 "noise arithmetic overflow",
             ),
 
             NoiseError::InvalidDistribution => {
-                QecError::invalid_input("noise probability distribution is invalid")
+                Self::invalid_input("noise probability distribution is invalid")
             }
 
             NoiseError::InvalidOperation { operation, message } => {
-                QecError::invalid_input(format!("invalid noise operation {operation}: {message}"))
+                Self::invalid_input(format!("invalid noise operation {operation}: {message}"))
             }
 
             NoiseError::IdentityFault => {
-                QecError::invalid_input("identity cannot be represented as a physical fault")
+                Self::invalid_input("identity cannot be represented as a physical fault")
             }
 
             NoiseError::EmptyCorrelatedFault => {
-                QecError::invalid_input("correlated fault cannot be empty")
+                Self::invalid_input("correlated fault cannot be empty")
             }
 
-            NoiseError::MismatchedCorrelatedLengths { qubits, paulis } => QecError::invalid_input(
+            NoiseError::MismatchedCorrelatedLengths { qubits, paulis } => Self::invalid_input(
                 format!("correlated fault length mismatch: {qubits} qubits, {paulis} Paulis"),
             ),
 
-            NoiseError::CorrelatedFaultTooLarge { requested, maximum } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
+            NoiseError::CorrelatedFaultTooLarge { requested, maximum } => Self::resource_limit(
+                ResourceKind::Allocations,
                 requested as u128,
+                0,
                 maximum as u128,
                 "correlated noise fault exceeds configured safety boundary",
             ),
 
             NoiseError::NonCanonicalCorrelatedQubits => {
-                QecError::invalid_input("correlated fault qubits must be strictly increasing")
+                Self::invalid_input("correlated fault qubits must be strictly increasing")
             }
 
-            NoiseError::FaultLimitExceeded { requested, maximum } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
+            NoiseError::FaultLimitExceeded { requested, maximum } => Self::resource_limit(
+                ResourceKind::Allocations,
                 requested as u128,
+                0,
                 maximum as u128,
                 "noise fault batch exceeds permitted size",
             ),
 
-            NoiseError::InvalidModel(message) => QecError::invalid_input(message),
+            NoiseError::InvalidModel(message) => Self::invalid_input(message),
 
-            NoiseError::UnsupportedModelOperation(message) => QecError::invalid_input(message),
+            NoiseError::UnsupportedModelOperation(message) => Self::invalid_input(message),
 
-            NoiseError::Cancelled => QecError::cancelled("noise sampling cancellation requested"),
+            NoiseError::Cancelled => Self::cancelled("noise sampling cancellation requested"),
 
             NoiseError::ResourceLimitExceeded {
                 resource,
                 requested,
                 maximum,
-            } => QecError::resource_limit(
-                ResourceKind::AllocationCount,
-                requested,
-                maximum,
-                resource,
-            ),
+            } => Self::resource_limit(ResourceKind::Allocations, requested, 0, maximum, resource),
         }
     }
 }
@@ -417,6 +422,10 @@ pub struct QubitId(usize);
 
 impl QubitId {
     /// Creates a validated physical qubit identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: physical qubit identifier is outside the API safety range.
     pub const fn new(id: usize) -> Result<Self, NoiseError> {
         if id > MAX_QUBIT_INDEX {
             return Err(NoiseError::InvalidQubitId { id });
@@ -426,6 +435,7 @@ impl QubitId {
     }
 
     /// Returns the underlying physical index.
+    #[must_use]
     pub const fn index(self) -> usize {
         self.0
     }
@@ -456,6 +466,10 @@ pub struct Probability(u64);
 
 impl Probability {
     /// Creates a probability from fixed-point units.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: fixed-point probability exceeds 100%.
     pub const fn from_scaled(scaled: u64) -> Result<Self, NoiseError> {
         if scaled > PROBABILITY_SCALE {
             return Err(NoiseError::InvalidProbability { scaled });
@@ -465,6 +479,10 @@ impl Probability {
     }
 
     /// Creates a probability from an integer percentage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: percentage exceeds 100; an arithmetic operation could not be completed safely.
     pub fn from_percent(percent: u8) -> Result<Self, NoiseError> {
         if percent > 100 {
             return Err(NoiseError::InvalidPercentage { percent });
@@ -478,6 +496,10 @@ impl Probability {
     }
 
     /// Creates a probability from basis points.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: basis points exceed 10,000; an arithmetic operation could not be completed safely.
     pub fn from_basis_points(basis_points: u16) -> Result<Self, NoiseError> {
         if basis_points > 10_000 {
             return Err(NoiseError::InvalidBasisPoints { basis_points });
@@ -491,31 +513,41 @@ impl Probability {
     }
 
     /// Returns the fixed-point representation.
+    #[must_use]
     pub const fn scaled(self) -> u64 {
         self.0
     }
 
     /// Converts the value to `f64` for presentation/statistical APIs.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_f64(self) -> f64 {
         self.0 as f64 / PROBABILITY_SCALE as f64
     }
 
     /// Returns the complement.
+    #[must_use]
     pub const fn complement(self) -> Self {
         Self(PROBABILITY_SCALE - self.0)
     }
 
     /// Returns true for zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns true for one.
+    #[must_use]
     pub const fn is_one(self) -> bool {
         self.0 == PROBABILITY_SCALE
     }
 
     /// Returns true when the probability is strictly between zero and one.
+    #[must_use]
     pub const fn is_partial(self) -> bool {
         self.0 != 0 && self.0 != PROBABILITY_SCALE
     }
@@ -544,17 +576,24 @@ pub enum PauliError {
 
 impl PauliError {
     /// Returns true for identity.
+    #[must_use]
     pub const fn is_identity(self) -> bool {
         matches!(self, Self::I)
     }
 
     /// Returns true for a physical non-identity Pauli.
+    #[must_use]
     pub const fn is_non_identity(self) -> bool {
         !self.is_identity()
     }
 
     /// Multiplies two Paulis while discarding global phase.
+    #[must_use]
     pub const fn multiply(self, rhs: Self) -> Self {
+        #[allow(
+            clippy::enum_glob_use,
+            reason = "the bare variant names keep the multiplication table readable"
+        )]
         use PauliError::*;
 
         match (self, rhs) {
@@ -571,24 +610,26 @@ impl PauliError {
     }
 
     /// Returns true when the two Paulis commute.
+    #[must_use]
     pub const fn commutes(self, rhs: Self) -> bool {
-        match (self, rhs) {
+        matches!(
+            (self, rhs),
             (Self::I, _)
-            | (_, Self::I)
-            | (Self::X, Self::X)
-            | (Self::Y, Self::Y)
-            | (Self::Z, Self::Z) => true,
-
-            _ => false,
-        }
+                | (_, Self::I)
+                | (Self::X, Self::X)
+                | (Self::Y, Self::Y)
+                | (Self::Z, Self::Z)
+        )
     }
 
     /// Returns true when the two Paulis anticommute.
+    #[must_use]
     pub const fn anticommutes(self, rhs: Self) -> bool {
         !self.commutes(rhs)
     }
 
     /// Stable numeric representation.
+    #[must_use]
     pub const fn as_u8(self) -> u8 {
         match self {
             Self::I => 0,
@@ -613,8 +654,21 @@ pub enum NoiseOperation {
     Idle,
 }
 
+impl fmt::Display for NoiseOperation {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Qubit => "qubit",
+            Self::Gate => "gate",
+            Self::Measurement => "measurement",
+            Self::Reset => "reset",
+            Self::Idle => "idle",
+        })
+    }
+}
+
 impl NoiseOperation {
     /// Returns whether this operation accepts Pauli faults.
+    #[must_use]
     pub const fn supports_pauli(self) -> bool {
         !matches!(self, Self::Measurement)
     }
@@ -637,6 +691,7 @@ pub enum FaultKind {
 
 impl FaultKind {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pauli => "pauli",
@@ -693,6 +748,10 @@ pub enum Fault {
 
 impl Fault {
     /// Creates a single-qubit Pauli fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: an operation is incompatible with a fault type; an identity Pauli was supplied as a physical fault.
     pub fn pauli(
         operation: NoiseOperation,
         qubit: QubitId,
@@ -717,12 +776,17 @@ impl Fault {
     }
 
     /// Creates a measurement fault.
+    #[must_use]
     pub const fn measurement(qubit: QubitId) -> Self {
         Self::Measurement { qubit }
     }
 
     /// Creates a reset fault.
-    pub fn reset(qubit: QubitId, pauli: PauliError) -> Result<Self, NoiseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: an identity Pauli was supplied as a physical fault.
+    pub const fn reset(qubit: QubitId, pauli: PauliError) -> Result<Self, NoiseError> {
         if pauli.is_identity() {
             return Err(NoiseError::IdentityFault);
         }
@@ -731,16 +795,22 @@ impl Fault {
     }
 
     /// Creates a leakage event.
+    #[must_use]
     pub const fn leakage(operation: NoiseOperation, qubit: QubitId) -> Self {
         Self::Leakage { operation, qubit }
     }
 
     /// Creates an erasure event.
+    #[must_use]
     pub const fn erasure(operation: NoiseOperation, qubit: QubitId) -> Self {
         Self::Erasure { operation, qubit }
     }
 
     /// Creates a canonical correlated Pauli fault.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: an operation is incompatible with a fault type; correlated fault contains no qubits; correlated qubit and Pauli arrays differ in length; correlated fault exceeds the explicit safety boundary; an identity Pauli was supplied as a physical fault.
     pub fn correlated(
         operation: NoiseOperation,
         qubits: Vec<QubitId>,
@@ -789,6 +859,7 @@ impl Fault {
     }
 
     /// Returns the fault classification.
+    #[must_use]
     pub const fn kind(&self) -> FaultKind {
         match self {
             Self::Pauli { .. } => FaultKind::Pauli,
@@ -801,7 +872,8 @@ impl Fault {
     }
 
     /// Returns the number of affected qubits.
-    pub fn weight(&self) -> usize {
+    #[must_use]
+    pub const fn weight(&self) -> usize {
         match self {
             Self::Pauli { .. }
             | Self::Measurement { .. }
@@ -814,6 +886,7 @@ impl Fault {
     }
 
     /// Returns the operation associated with the fault.
+    #[must_use]
     pub const fn operation(&self) -> NoiseOperation {
         match self {
             Self::Pauli { operation, .. }
@@ -828,6 +901,7 @@ impl Fault {
     }
 
     /// Returns the primary qubit when one exists.
+    #[must_use]
     pub fn primary_qubit(&self) -> Option<QubitId> {
         match self {
             Self::Pauli { qubit, .. }
@@ -857,7 +931,8 @@ pub struct FaultBatch {
 
 impl FaultBatch {
     /// Creates an empty batch.
-    pub fn new(seed: u64) -> Self {
+    #[must_use]
+    pub const fn new(seed: u64) -> Self {
         Self {
             faults: Vec::new(),
             seed,
@@ -866,11 +941,16 @@ impl FaultBatch {
     }
 
     /// Creates a batch with explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the value is rejected.
     pub fn with_limits(seed: u64, capacity: usize, limits: &QecLimits) -> QecResult<Self> {
-        limits.validate_syndrome(capacity).map_err(|error| {
+        limits.validate_syndrome(capacity, 1).map_err(|error| {
             QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 capacity as u128,
+                0,
                 limits.max_syndrome_events as u128,
                 error.to_string(),
             )
@@ -884,6 +964,10 @@ impl FaultBatch {
     }
 
     /// Adds one fault while enforcing the supplied limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, fault: Fault, limits: &QecLimits) -> QecResult<()> {
         let next = self.faults.len().checked_add(1).ok_or_else(|| {
             QecError::numerical_failure(
@@ -892,10 +976,11 @@ impl FaultBatch {
             )
         })?;
 
-        limits.validate_syndrome(next).map_err(|error| {
+        limits.validate_syndrome(next, 1).map_err(|error| {
             QecError::resource_limit(
-                ResourceKind::AllocationCount,
+                ResourceKind::Allocations,
                 next as u128,
+                0,
                 limits.max_syndrome_events as u128,
                 error.to_string(),
             )
@@ -913,6 +998,10 @@ impl FaultBatch {
     }
 
     /// Adds one fault using the explicit batch safety boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NoiseError`] in these cases: requested fault count exceeds the permitted limit.
     pub fn push_bounded(&mut self, fault: Fault) -> Result<(), NoiseError> {
         if self.faults.len() >= MAX_FAULTS_PER_BATCH {
             return Err(NoiseError::FaultLimitExceeded {
@@ -951,26 +1040,31 @@ impl FaultBatch {
     }
 
     /// Returns the deterministic seed.
+    #[must_use]
     pub const fn seed(&self) -> u64 {
         self.seed
     }
 
     /// Returns the number of faults.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns true when no faults are present.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
     /// Returns the highest referenced qubit count.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Returns an immutable fault slice.
+    #[must_use]
     pub fn as_slice(&self) -> &[Fault] {
         &self.faults
     }
@@ -981,11 +1075,12 @@ impl FaultBatch {
     }
 
     /// Counts faults by classification.
+    #[must_use]
     pub fn counts_by_kind(&self) -> BTreeMap<FaultKind, usize> {
         let mut counts = BTreeMap::new();
 
         for fault in &self.faults {
-            let entry = counts.entry(fault.kind()).or_insert(0);
+            let entry = counts.entry(fault.kind()).or_insert(0_usize);
 
             *entry = entry.saturating_add(1);
         }
@@ -1010,16 +1105,23 @@ pub struct NoiseSeed(u64);
 
 impl NoiseSeed {
     /// Creates a seed.
+    #[must_use]
     pub const fn new(seed: u64) -> Self {
         Self(seed)
     }
 
     /// Returns the raw seed.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
 
     /// Derives a stable child seed.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn derive(self, stream: u64) -> Self {
         Self(splitmix64(self.0 ^ stream.rotate_left(17)))
     }
@@ -1055,6 +1157,7 @@ pub enum NoiseModelKind {
 
 impl NoiseModelKind {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Pauli => "pauli",
@@ -1148,13 +1251,18 @@ impl Default for NoiseConfig {
 
 impl NoiseConfig {
     /// Validates the complete model configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     pub fn validate(&self, limits: &QecLimits) -> QecResult<()> {
         limits
-            .validate_stabilizer_weight(self.correlation_weight)
+            .validate_stabilizer(self.correlation_weight)
             .map_err(|error| {
                 QecError::resource_limit(
-                    ResourceKind::AllocationCount,
+                    ResourceKind::Allocations,
                     self.correlation_weight as u128,
+                    0,
                     limits.max_stabilizer_weight as u128,
                     error.to_string(),
                 )
@@ -1220,9 +1328,17 @@ pub trait NoiseModel: Send + Sync {
     fn name(&self) -> &'static str;
 
     /// Validates model configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     fn validate(&self, limits: &QecLimits) -> QecResult<()>;
 
     /// Samples a bounded fault batch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn sample(
         &self,
         qubits: &[QubitId],
@@ -1246,12 +1362,20 @@ struct DeterministicRng {
 }
 
 impl DeterministicRng {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn new(seed: NoiseSeed) -> Self {
         Self {
             state: splitmix64(seed.value()),
         }
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
@@ -1311,6 +1435,10 @@ pub struct StandardNoiseModel {
 
 impl StandardNoiseModel {
     /// Creates a validated model configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn new(config: NoiseConfig, limits: &QecLimits) -> QecResult<Self> {
         config.validate(limits)?;
 
@@ -1318,7 +1446,8 @@ impl StandardNoiseModel {
     }
 
     /// Returns the immutable configuration.
-    pub fn config(&self) -> &NoiseConfig {
+    #[must_use]
+    pub const fn config(&self) -> &NoiseConfig {
         &self.config
     }
 
@@ -1400,7 +1529,7 @@ impl StandardNoiseModel {
             }
 
             // Periodic cancellation boundary for very large workloads.
-            if index & 0xFF == 0 && cancellation.is_cancelled() {
+            if index.trailing_zeros() >= 8 && cancellation.is_cancelled() {
                 return Err(NoiseError::Cancelled.into());
             }
         }
@@ -1430,7 +1559,7 @@ impl StandardNoiseModel {
                 batch.push(Fault::measurement(qubit), limits)?;
             }
 
-            if index & 0xFF == 0 && cancellation.is_cancelled() {
+            if index.trailing_zeros() >= 8 && cancellation.is_cancelled() {
                 return Err(NoiseError::Cancelled.into());
             }
         }
@@ -1570,6 +1699,10 @@ impl NoiseModel for StandardNoiseModel {
 // ============================================================================
 
 /// Creates a depolarizing noise model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn depolarizing(probability: Probability, limits: &QecLimits) -> QecResult<StandardNoiseModel> {
     StandardNoiseModel::new(
         NoiseConfig {
@@ -1582,6 +1715,10 @@ pub fn depolarizing(probability: Probability, limits: &QecLimits) -> QecResult<S
 }
 
 /// Creates a bit-flip noise model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn bit_flip(probability: Probability, limits: &QecLimits) -> QecResult<StandardNoiseModel> {
     StandardNoiseModel::new(
         NoiseConfig {
@@ -1594,6 +1731,10 @@ pub fn bit_flip(probability: Probability, limits: &QecLimits) -> QecResult<Stand
 }
 
 /// Creates a phase-flip noise model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn phase_flip(probability: Probability, limits: &QecLimits) -> QecResult<StandardNoiseModel> {
     StandardNoiseModel::new(
         NoiseConfig {
@@ -1606,6 +1747,10 @@ pub fn phase_flip(probability: Probability, limits: &QecLimits) -> QecResult<Sta
 }
 
 /// Creates an explicit Pauli noise model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn pauli(
     x: Probability,
     y: Probability,
@@ -1626,6 +1771,10 @@ pub fn pauli(
 }
 
 /// Creates a measurement/readout noise model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn measurement_error(
     probability: Probability,
     limits: &QecLimits,
@@ -1642,6 +1791,10 @@ pub fn measurement_error(
 }
 
 /// Creates a leakage model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn leakage(probability: Probability, limits: &QecLimits) -> QecResult<StandardNoiseModel> {
     StandardNoiseModel::new(
         NoiseConfig {
@@ -1655,6 +1808,10 @@ pub fn leakage(probability: Probability, limits: &QecLimits) -> QecResult<Standa
 }
 
 /// Creates an erasure model.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn erasure(probability: Probability, limits: &QecLimits) -> QecResult<StandardNoiseModel> {
     StandardNoiseModel::new(
         NoiseConfig {
@@ -1674,6 +1831,11 @@ pub fn erasure(probability: Probability, limits: &QecLimits) -> QecResult<Standa
 /// Derives a stable per-shot seed.
 ///
 /// This function intentionally has no global state.
+#[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn derive_shot_seed(base_seed: u64, shot_index: u64) -> NoiseSeed {
     NoiseSeed::new(splitmix64(
         base_seed.wrapping_add(shot_index.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
@@ -1681,6 +1843,11 @@ pub fn derive_shot_seed(base_seed: u64, shot_index: u64) -> NoiseSeed {
 }
 
 /// Derives a stable seed for one operation.
+#[must_use]
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn derive_operation_seed(
     shot_seed: NoiseSeed,
     operation: NoiseOperation,
@@ -1703,8 +1870,8 @@ pub fn derive_operation_seed(
 // Helpers
 // ============================================================================
 
-/// Deterministic SplitMix64 mixing function.
-fn splitmix64(mut value: u64) -> u64 {
+/// Deterministic `SplitMix64` mixing function.
+const fn splitmix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut result = value;
@@ -1881,7 +2048,7 @@ mod tests {
 
         let token = source.token();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let model = depolarizing(
             Probability::from_percent(50).expect("valid probability"),

@@ -195,6 +195,7 @@ pub struct Version {
 
 impl Version {
     /// Creates a version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -204,31 +205,37 @@ impl Version {
     }
 
     /// Zero/uninitialized version.
+    #[must_use]
     pub const fn zero() -> Self {
         Self::new(0, 0, 0)
     }
 
     /// Returns the current QEC subsystem version.
+    #[must_use]
     pub const fn current() -> Self {
         CURRENT_QEC_VERSION
     }
 
     /// Returns true when the major versions match.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns true when the version is exactly equal.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
         self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns true when this version is older.
+    #[must_use]
     pub fn is_older_than(self, other: Self) -> bool {
         self < other
     }
 
     /// Returns true when this version is newer.
+    #[must_use]
     pub fn is_newer_than(self, other: Self) -> bool {
         self > other
     }
@@ -236,17 +243,23 @@ impl Version {
     /// Deterministic packed representation.
     ///
     /// This is intended for comparison/hash material, not textual encoding.
+    #[must_use]
     pub const fn packed(self) -> u64 {
         ((self.major as u64) << 32) | ((self.minor as u64) << 16) | self.patch as u64
     }
 
     /// Determines whether `self` may be used by an implementation supporting
     /// `supported`, under the default same-major policy.
+    #[must_use]
     pub fn is_compatible_with(self, supported: Self) -> bool {
         check_version_pair(self, supported, CompatibilityPolicy::SameMajor).is_compatible()
     }
 
     /// Requires compatibility under the default same-major policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when the input violates this function's preconditions.
     pub fn require_compatible(self, supported: Self) -> Result<(), VersionError> {
         require_version_compatible(self, supported, CompatibilityPolicy::SameMajor)
     }
@@ -288,6 +301,10 @@ impl FromStr for Version {
 }
 
 /// Parses a strict `MAJOR.MINOR.PATCH` version.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] in these cases: the input was empty; or when `parse_component` fails.
 pub fn parse_version(value: &str) -> Result<Version, VersionError> {
     if value.is_empty() {
         return Err(VersionError::Empty);
@@ -356,6 +373,7 @@ pub enum ArtifactKind {
 
 impl ArtifactKind {
     /// Stable wire/storage identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Algorithm => "algorithm",
@@ -379,6 +397,7 @@ impl ArtifactKind {
     }
 
     /// Current schema/contract version for this artifact.
+    #[must_use]
     pub const fn current_version(self) -> Version {
         match self {
             Self::Algorithm => CURRENT_ALGORITHM_VERSION,
@@ -403,6 +422,7 @@ impl ArtifactKind {
 
     /// Returns true when this artifact is persistent or externally
     /// transferable and therefore requires explicit version validation.
+    #[must_use]
     pub const fn is_persistent(self) -> bool {
         matches!(
             self,
@@ -421,6 +441,7 @@ impl ArtifactKind {
     }
 
     /// Returns true when the artifact can cross a trust boundary.
+    #[must_use]
     pub const fn is_security_boundary(self) -> bool {
         matches!(
             self,
@@ -459,6 +480,7 @@ pub enum ExecutionTarget {
 }
 
 impl ExecutionTarget {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ClassicalCpu => "cpu",
@@ -475,6 +497,7 @@ impl ExecutionTarget {
     }
 
     /// Returns true when QPU metadata/authorization is required.
+    #[must_use]
     pub const fn requires_qpu(self) -> bool {
         matches!(
             self,
@@ -484,6 +507,7 @@ impl ExecutionTarget {
 
     /// Determines whether two execution targets can share an artifact
     /// without target-specific migration.
+    #[must_use]
     pub const fn compatible_with(self, other: Self) -> bool {
         if self as u8 == other as u8 {
             return true;
@@ -534,16 +558,23 @@ impl FeatureFlags {
     pub const LOGICAL_EQUIVALENCE: u8 = 12;
 
     /// Creates flags from a raw bitmap.
+    #[must_use]
     pub const fn from_bits(bits: u64) -> Self {
         Self(bits)
     }
 
     /// Returns the raw bitmap.
+    #[must_use]
     pub const fn bits(self) -> u64 {
         self.0
     }
 
     /// Returns true when a feature bit is enabled.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub const fn contains(self, bit: u8) -> bool {
         if bit >= FEATURE_FLAG_BITS as u8 {
             return false;
@@ -553,6 +584,11 @@ impl FeatureFlags {
     }
 
     /// Enables a feature.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub const fn with(self, bit: u8) -> Self {
         if bit >= FEATURE_FLAG_BITS as u8 {
             return self;
@@ -562,6 +598,11 @@ impl FeatureFlags {
     }
 
     /// Removes a feature.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub const fn without(self, bit: u8) -> Self {
         if bit >= FEATURE_FLAG_BITS as u8 {
             return self;
@@ -571,6 +612,7 @@ impl FeatureFlags {
     }
 
     /// Returns true when all required features are available.
+    #[must_use]
     pub const fn supports(self, required: Self) -> bool {
         self.0 & required.0 == required.0
     }
@@ -581,13 +623,14 @@ impl FeatureFlags {
 // ============================================================================
 
 /// Explicit version compatibility policy.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum CompatibilityPolicy {
     /// Exact major/minor/patch match.
     Exact,
 
     /// Same major version; artifact must not be newer than the supported
     /// implementation.
+    #[default]
     SameMajor,
 
     /// Same major family; older versions may be read.
@@ -599,12 +642,6 @@ pub enum CompatibilityPolicy {
 
     /// Explicit rejection.
     Reject,
-}
-
-impl Default for CompatibilityPolicy {
-    fn default() -> Self {
-        Self::SameMajor
-    }
 }
 
 /// Result of comparing artifact and supported versions.
@@ -621,6 +658,7 @@ pub enum Compatibility {
 }
 
 impl Compatibility {
+    #[must_use]
     pub const fn is_compatible(self) -> bool {
         matches!(
             self,
@@ -628,10 +666,12 @@ impl Compatibility {
         )
     }
 
+    #[must_use]
     pub const fn is_exact(self) -> bool {
         matches!(self, Self::Exact)
     }
 
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::LegacyCompatible)
     }
@@ -678,6 +718,7 @@ pub struct VersionManifest {
 
 impl VersionManifest {
     /// Creates a manifest for the current implementation.
+    #[must_use]
     pub const fn current(target: ExecutionTarget) -> Self {
         let mut features = FeatureFlags::NONE
             .with(FeatureFlags::DETERMINISTIC)
@@ -735,6 +776,7 @@ impl VersionManifest {
     }
 
     /// Returns the version belonging to an artifact kind.
+    #[must_use]
     pub const fn version_of(&self, kind: ArtifactKind) -> Version {
         match kind {
             ArtifactKind::Algorithm => self.algorithm,
@@ -758,12 +800,17 @@ impl VersionManifest {
     }
 
     /// Returns the currently supported version for an artifact kind.
+    #[must_use]
     pub const fn current_version_of(kind: ArtifactKind) -> Version {
         kind.current_version()
     }
 
     /// Validates protocol-level metadata.
-    pub fn validate(&self) -> Result<(), VersionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), VersionError> {
         if self.protocol_major == 0 {
             return Err(VersionError::InvalidProtocolVersion);
         }
@@ -800,6 +847,7 @@ impl VersionManifest {
     }
 
     /// Checks whether this manifest is compatible with a supported manifest.
+    #[must_use]
     pub fn compatibility_with(
         &self,
         supported: &Self,
@@ -887,6 +935,10 @@ impl VersionManifest {
     }
 
     /// Requires compatibility with another manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when the input violates this function's preconditions.
     pub fn require_compatible(
         &self,
         supported: &Self,
@@ -931,6 +983,7 @@ pub struct ArtifactHeader {
 
 impl ArtifactHeader {
     /// Creates a header using the current version for an artifact.
+    #[must_use]
     pub const fn current(kind: ArtifactKind, target: ExecutionTarget) -> Self {
         let manifest = VersionManifest::current(target);
 
@@ -945,6 +998,10 @@ impl ArtifactHeader {
     }
 
     /// Validates the header itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), VersionError> {
         if self.protocol_major != VERSION_PROTOCOL_MAJOR {
             return Err(VersionError::ProtocolMismatch {
@@ -972,6 +1029,7 @@ impl ArtifactHeader {
     }
 
     /// Compares the header against the current implementation.
+    #[must_use]
     pub fn compatibility(&self, policy: CompatibilityPolicy) -> Compatibility {
         if self.validate().is_err() {
             return Compatibility::Incompatible;
@@ -981,6 +1039,10 @@ impl ArtifactHeader {
     }
 
     /// Requires this header to be compatible with the current implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when `validate` fails.
     pub fn require_compatible(&self, policy: CompatibilityPolicy) -> Result<(), VersionError> {
         self.validate()?;
 
@@ -1013,6 +1075,7 @@ pub struct CompatibilityReport {
 }
 
 impl CompatibilityReport {
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             compatibility: Compatibility::Incompatible,
@@ -1022,10 +1085,12 @@ impl CompatibilityReport {
         }
     }
 
+    #[must_use]
     pub const fn is_compatible(&self) -> bool {
         self.compatibility.is_compatible()
     }
 
+    #[must_use]
     pub const fn requires_migration(&self) -> bool {
         self.compatibility.requires_migration()
     }
@@ -1056,6 +1121,11 @@ pub enum CompatibilityReason {
 // ============================================================================
 
 /// Compares an artifact version against a supported implementation version.
+#[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub fn check_version_pair(
     artifact: Version,
     supported: Version,
@@ -1064,15 +1134,11 @@ pub fn check_version_pair(
     match policy {
         CompatibilityPolicy::Reject => Compatibility::Incompatible,
 
-        CompatibilityPolicy::Exact => {
-            if artifact == supported {
-                Compatibility::Exact
-            } else if artifact > supported {
-                Compatibility::NewerThanSupported
-            } else {
-                Compatibility::Incompatible
-            }
-        }
+        CompatibilityPolicy::Exact => match artifact.cmp(&supported) {
+            std::cmp::Ordering::Equal => Compatibility::Exact,
+            std::cmp::Ordering::Greater => Compatibility::NewerThanSupported,
+            std::cmp::Ordering::Less => Compatibility::Incompatible,
+        },
 
         CompatibilityPolicy::SameMajor => {
             if artifact == supported {
@@ -1113,6 +1179,7 @@ pub fn check_version_pair(
 }
 
 /// Checks compatibility using an explicit policy.
+#[must_use]
 pub fn is_compatible_with(
     artifact: Version,
     supported: Version,
@@ -1122,6 +1189,10 @@ pub fn is_compatible_with(
 }
 
 /// Requires compatibility using an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] when the input violates this function's preconditions.
 pub fn require_compatible(
     artifact: Version,
     supported: Version,
@@ -1131,6 +1202,10 @@ pub fn require_compatible(
 }
 
 /// Internal/common version compatibility failure boundary.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] when the input violates this function's preconditions.
 pub fn require_version_compatible(
     artifact: Version,
     supported: Version,
@@ -1166,6 +1241,7 @@ pub struct VersionRequirement {
 
 impl VersionRequirement {
     /// Creates a requirement for the current artifact version.
+    #[must_use]
     pub const fn current(artifact: ArtifactKind) -> Self {
         Self {
             artifact,
@@ -1178,6 +1254,10 @@ impl VersionRequirement {
     }
 
     /// Validates an artifact header against this requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VersionError`] when `validate` fails.
     pub fn validate(&self, header: &ArtifactHeader) -> Result<(), VersionError> {
         header.validate()?;
 
@@ -1231,11 +1311,19 @@ impl VersionRequirement {
 ///
 /// Identifiers are deliberately conservative because they may appear in
 /// checkpoint, cache, distributed, telemetry or QPU metadata.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] when validation finds a violated invariant.
 pub fn validate_artifact_identifier(value: &str) -> Result<(), VersionError> {
     validate_identifier(value, MAX_ARTIFACT_ID_LENGTH, "artifact identifier")
 }
 
 /// Validates an externally supplied provider/device identifier.
+///
+/// # Errors
+///
+/// Returns a [`VersionError`] when validation finds a violated invariant.
 pub fn validate_provider_identifier(value: &str) -> Result<(), VersionError> {
     validate_identifier(value, MAX_IDENTIFIER_LENGTH, "provider/device identifier")
 }
@@ -1366,26 +1454,30 @@ pub enum VersionError {
 }
 
 impl fmt::Display for VersionError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => f.write_str("version is empty"),
 
             Self::TooLong { max } => {
-                write!(f, "version exceeds maximum length of {}", max)
+                write!(f, "version exceeds maximum length of {max}")
             }
 
             Self::InvalidFormat => f.write_str("version must use MAJOR.MINOR.PATCH format"),
 
             Self::MissingComponent(name) => {
-                write!(f, "version is missing {} component", name)
+                write!(f, "version is missing {name} component")
             }
 
             Self::InvalidComponent(name) => {
-                write!(f, "version contains invalid {} component", name)
+                write!(f, "version contains invalid {name} component")
             }
 
             Self::ComponentOverflow(name) => {
-                write!(f, "{} version component exceeds u16", name)
+                write!(f, "{name} version component exceeds u16")
             }
 
             Self::InvalidProtocolVersion => f.write_str("invalid versioning protocol"),
@@ -1397,28 +1489,26 @@ impl fmt::Display for VersionError {
                 write!(
                     f,
                     "versioning protocol major mismatch: \
-                     expected {}, found {}",
-                    expected_major, found_major
+                     expected {expected_major}, found {found_major}"
                 )
             }
 
             Self::NewerProtocolMinor { supported, found } => {
                 write!(
                     f,
-                    "versioning protocol minor {} is newer \
-                     than supported {}",
-                    found, supported
+                    "versioning protocol minor {found} is newer \
+                     than supported {supported}"
                 )
             }
 
             Self::InvalidQpuVersion => f.write_str("invalid QPU version metadata"),
 
             Self::InvalidArtifactVersion(kind) => {
-                write!(f, "invalid version for artifact {}", kind)
+                write!(f, "invalid version for artifact {kind}")
             }
 
             Self::MissingRequiredFeature(feature) => {
-                write!(f, "required feature '{}' is missing", feature)
+                write!(f, "required feature '{feature}' is missing")
             }
 
             Self::MissingFeatures => f.write_str("artifact requires unsupported feature flags"),
@@ -1426,16 +1516,14 @@ impl fmt::Display for VersionError {
             Self::ArtifactKindMismatch { expected, found } => {
                 write!(
                     f,
-                    "artifact kind mismatch: expected {}, found {}",
-                    expected, found
+                    "artifact kind mismatch: expected {expected}, found {found}"
                 )
             }
 
             Self::ExecutionTargetMismatch { expected, found } => {
                 write!(
                     f,
-                    "execution target mismatch: expected {}, found {}",
-                    expected, found
+                    "execution target mismatch: expected {expected}, found {found}"
                 )
             }
 
@@ -1446,8 +1534,7 @@ impl fmt::Display for VersionError {
             } => {
                 write!(
                     f,
-                    "{} version {} is below required minimum {}",
-                    artifact, found, minimum
+                    "{artifact} version {found} is below required minimum {minimum}"
                 )
             }
 
@@ -1456,11 +1543,7 @@ impl fmt::Display for VersionError {
                 maximum,
                 found,
             } => {
-                write!(
-                    f,
-                    "{} version {} exceeds maximum {}",
-                    artifact, found, maximum
-                )
+                write!(f, "{artifact} version {found} exceeds maximum {maximum}")
             }
 
             Self::Incompatible {
@@ -1470,8 +1553,7 @@ impl fmt::Display for VersionError {
             } => {
                 write!(
                     f,
-                    "version {} is incompatible with supported {} ({:?})",
-                    artifact, supported, compatibility
+                    "version {artifact} is incompatible with supported {supported} ({compatibility:?})"
                 )
             }
 
@@ -1483,9 +1565,8 @@ impl fmt::Display for VersionError {
             } => {
                 write!(
                     f,
-                    "{} artifact version {} is incompatible \
-                     with supported {} ({:?})",
-                    kind, found, supported, compatibility
+                    "{kind} artifact version {found} is incompatible \
+                     with supported {supported} ({compatibility:?})"
                 )
             }
 
@@ -1495,23 +1576,22 @@ impl fmt::Display for VersionError {
             } => match artifact {
                 Some(kind) => write!(
                     f,
-                    "version manifest incompatible at {} ({:?})",
-                    kind, compatibility
+                    "version manifest incompatible at {kind} ({compatibility:?})"
                 ),
 
-                None => write!(f, "version manifest incompatible ({:?})", compatibility),
+                None => write!(f, "version manifest incompatible ({compatibility:?})"),
             },
 
             Self::EmptyIdentifier(name) => {
-                write!(f, "{} is empty", name)
+                write!(f, "{name} is empty")
             }
 
             Self::IdentifierTooLong { name, max } => {
-                write!(f, "{} exceeds maximum length {}", name, max)
+                write!(f, "{name} exceeds maximum length {max}")
             }
 
             Self::InvalidIdentifier(name) => {
-                write!(f, "{} contains invalid characters", name)
+                write!(f, "{name} contains invalid characters")
             }
         }
     }

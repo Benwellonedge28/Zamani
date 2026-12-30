@@ -236,7 +236,7 @@ pub struct Correction {
 impl Correction {
     /// Creates a correction from a canonical Pauli operator.
     #[must_use]
-    pub fn new(operator: PauliString) -> Self {
+    pub const fn new(operator: PauliString) -> Self {
         Self { operator }
     }
 
@@ -250,13 +250,13 @@ impl Correction {
 
     /// Returns the underlying Pauli operator.
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
     /// Returns the physical-qubit count.
     #[must_use]
-    pub fn num_qubits(&self) -> usize {
+    pub const fn num_qubits(&self) -> usize {
         self.operator.num_qubits()
     }
 
@@ -355,7 +355,7 @@ pub struct DecodeMetadata {
 impl DecodeMetadata {
     /// Creates empty metadata.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -376,7 +376,7 @@ impl DecodeMetadata {
 
     /// Returns deterministic metadata entries.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, String> {
+    pub const fn entries(&self) -> &BTreeMap<String, String> {
         &self.entries
     }
 
@@ -393,9 +393,10 @@ impl DecodeMetadata {
 ///
 /// `logical_equivalence.rs`, `verification.rs`, and future decoder
 /// implementations may attach deterministic proof information here.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum DecodeWitness {
     /// No witness was generated.
+    #[default]
     None,
 
     /// Decoder produced an internal matching/correction witness.
@@ -415,12 +416,6 @@ pub enum DecodeWitness {
         /// Stable replay identifier.
         replay_id: String,
     },
-}
-
-impl Default for DecodeWitness {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 /// Canonical result returned by every decoder.
@@ -493,6 +488,10 @@ impl DecodeResult {
 
     /// Creates a result with explicit execution information.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_execution(
         decoder: DecoderId,
         syndrome: Syndrome,
@@ -528,13 +527,13 @@ impl DecodeResult {
 
     /// Returns the input syndrome.
     #[must_use]
-    pub fn syndrome(&self) -> &Syndrome {
+    pub const fn syndrome(&self) -> &Syndrome {
         &self.syndrome
     }
 
     /// Returns the correction.
     #[must_use]
-    pub fn correction(&self) -> &Correction {
+    pub const fn correction(&self) -> &Correction {
         &self.correction
     }
 
@@ -631,19 +630,19 @@ impl DecodeResult {
     /// This is intentionally the only semantic path for attaching a logical
     /// outcome after construction.
     #[must_use]
-    pub fn with_logical_outcome(mut self, outcome: LogicalOutcome) -> Self {
+    pub const fn with_logical_outcome(mut self, outcome: LogicalOutcome) -> Self {
         self.logical_outcome = Some(outcome);
         self
     }
 
     /// Mutably attaches a logical outcome.
-    pub fn set_logical_outcome(&mut self, outcome: LogicalOutcome) {
+    pub const fn set_logical_outcome(&mut self, outcome: LogicalOutcome) {
         self.logical_outcome = Some(outcome);
     }
 
     /// Attaches resource usage.
     #[must_use]
-    pub fn with_resources(mut self, resources: DecodeResourceUsage) -> Self {
+    pub const fn with_resources(mut self, resources: DecodeResourceUsage) -> Self {
         self.resources = resources;
         self
     }
@@ -664,20 +663,24 @@ impl DecodeResult {
 
     /// Changes the termination classification.
     #[must_use]
-    pub fn with_termination(mut self, termination: DecodeTermination) -> Self {
+    pub const fn with_termination(mut self, termination: DecodeTermination) -> Self {
         self.termination = termination;
         self
     }
 
     /// Changes the iteration count.
     #[must_use]
-    pub fn with_iterations(mut self, iterations: u64) -> Self {
+    pub const fn with_iterations(mut self, iterations: u64) -> Self {
         self.iterations = iterations;
         self
     }
 
     /// Validates all structural invariants that can be checked without
     /// knowing the stabilizer code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; A decoder failed to produce a valid result.
     pub fn validate(&self) -> QecResult<()> {
         if self.format_version != DECODER_RESULT_FORMAT_VERSION {
             return Err(QecError::VersionMismatch {
@@ -716,6 +719,10 @@ impl DecodeResult {
     }
 
     /// Validates the correction against a known physical qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
     pub fn validate_qubit_count(&self, expected: usize) -> QecResult<()> {
         if self.correction.num_qubits() != expected {
             return Err(QecError::DecoderFailure {
@@ -765,6 +772,10 @@ impl DecodeResult {
     /// Converts a failed result into the canonical QEC error boundary.
     ///
     /// Successful results return `Ok(())`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: cooperative cancellation was requested; A configured non-memory resource limit was exceeded; A decoder failed to produce a valid result; or when `validate` fails.
     pub fn into_execution_result(&self) -> QecResult<()> {
         self.validate()?;
 
@@ -811,6 +822,10 @@ pub struct DecodeResultBuilder {
 impl DecodeResultBuilder {
     /// Starts a result builder.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(decoder: DecoderId, syndrome: Syndrome, correction: Correction) -> Self {
         Self {
             decoder,
@@ -827,28 +842,28 @@ impl DecodeResultBuilder {
 
     /// Sets termination.
     #[must_use]
-    pub fn termination(mut self, value: DecodeTermination) -> Self {
+    pub const fn termination(mut self, value: DecodeTermination) -> Self {
         self.termination = value;
         self
     }
 
     /// Sets iteration count.
     #[must_use]
-    pub fn iterations(mut self, value: u64) -> Self {
+    pub const fn iterations(mut self, value: u64) -> Self {
         self.iterations = value;
         self
     }
 
     /// Sets logical outcome.
     #[must_use]
-    pub fn logical_outcome(mut self, value: LogicalOutcome) -> Self {
+    pub const fn logical_outcome(mut self, value: LogicalOutcome) -> Self {
         self.logical_outcome = Some(value);
         self
     }
 
     /// Sets resource usage.
     #[must_use]
-    pub fn resources(mut self, value: DecodeResourceUsage) -> Self {
+    pub const fn resources(mut self, value: DecodeResourceUsage) -> Self {
         self.resources = value;
         self
     }
@@ -868,6 +883,10 @@ impl DecodeResultBuilder {
     }
 
     /// Finalizes and validates the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn build(self) -> QecResult<DecodeResult> {
         let result = DecodeResult {
             format_version: DECODER_RESULT_FORMAT_VERSION,
@@ -894,7 +913,8 @@ mod tests {
     use super::*;
 
     fn syndrome(values: &[bool]) -> Syndrome {
-        Syndrome::from_bits(values.to_vec()).expect("valid syndrome")
+        // `Syndrome::new` takes the bit vector directly and cannot fail.
+        Syndrome::new(values.to_vec())
     }
 
     #[test]

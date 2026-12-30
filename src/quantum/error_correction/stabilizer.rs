@@ -183,18 +183,19 @@ impl Pauli {
     pub const fn anticommutes_with(self, other: Self) -> bool {
         matches!(
             (self, other),
-            (Self::X, Self::Y)
-                | (Self::Y, Self::X)
-                | (Self::X, Self::Z)
-                | (Self::Z, Self::X)
-                | (Self::Y, Self::Z)
-                | (Self::Z, Self::Y)
+            (Self::X | Self::Z, Self::Y)
+                | (Self::Y | Self::Z, Self::X)
+                | (Self::X | Self::Y, Self::Z)
         )
     }
 
     /// Multiplies two Pauli operators modulo global phase.
     #[must_use]
     pub const fn multiply(self, other: Self) -> Self {
+        #[allow(
+            clippy::enum_glob_use,
+            reason = "the bare variant names keep the multiplication table readable"
+        )]
         use Pauli::*;
 
         match (self, other) {
@@ -238,7 +239,7 @@ impl fmt::Display for Pauli {
 /// Multi-qubit Pauli operator in binary-symplectic form.
 ///
 /// Global phase is discarded.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PauliString {
     num_qubits: usize,
     x: Vec<bool>,
@@ -270,6 +271,10 @@ impl PauliString {
     }
 
     /// Creates a Pauli string from binary-symplectic vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input is invalid.
     pub fn from_bits(x: Vec<bool>, z: Vec<bool>) -> Result<Self, StabilizerError> {
         if x.len() != z.len() {
             return Err(StabilizerError::SymplecticDimensionMismatch {
@@ -301,6 +306,10 @@ impl PauliString {
     }
 
     /// Returns the Pauli acting on `qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `check_qubit` fails.
     pub fn pauli_at(&self, qubit: QubitIndex) -> Result<Pauli, StabilizerError> {
         self.check_qubit(qubit)?;
 
@@ -310,6 +319,10 @@ impl PauliString {
     }
 
     /// Sets the Pauli acting on `qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `check_qubit` fails.
     pub fn set_pauli(&mut self, qubit: QubitIndex, pauli: Pauli) -> Result<(), StabilizerError> {
         self.check_qubit(qubit)?;
 
@@ -359,6 +372,10 @@ impl PauliString {
     ///
     /// - `0` when the operators commute;
     /// - `1` when the operators anticommute.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `check_compatible` fails.
     pub fn try_symplectic_product(&self, other: &Self) -> Result<u8, StabilizerError> {
         self.check_compatible(other)?;
 
@@ -373,19 +390,33 @@ impl PauliString {
     }
 
     /// Compatibility alias for the checked symplectic operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn symplectic_product(&self, other: &Self) -> Result<u8, StabilizerError> {
         self.try_symplectic_product(other)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `try_symplectic_product` fails.
     pub fn commutes_with(&self, other: &Self) -> Result<bool, StabilizerError> {
         Ok(self.try_symplectic_product(other)? == 0)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `try_symplectic_product` fails.
     pub fn anticommutes_with(&self, other: &Self) -> Result<bool, StabilizerError> {
         Ok(self.try_symplectic_product(other)? == 1)
     }
 
     /// Multiplies two Pauli strings modulo global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `check_compatible` fails.
     pub fn multiply(&self, other: &Self) -> Result<Self, StabilizerError> {
         self.check_compatible(other)?;
 
@@ -408,7 +439,7 @@ impl PauliString {
             .collect()
     }
 
-    fn check_qubit(&self, qubit: QubitIndex) -> Result<(), StabilizerError> {
+    const fn check_qubit(&self, qubit: QubitIndex) -> Result<(), StabilizerError> {
         if qubit.index() >= self.num_qubits {
             return Err(StabilizerError::QubitOutOfRange {
                 qubit,
@@ -419,7 +450,7 @@ impl PauliString {
         Ok(())
     }
 
-    fn check_compatible(&self, other: &Self) -> Result<(), StabilizerError> {
+    const fn check_compatible(&self, other: &Self) -> Result<(), StabilizerError> {
         if self.num_qubits != other.num_qubits {
             return Err(StabilizerError::QubitCountMismatch {
                 first: self.num_qubits,
@@ -441,6 +472,50 @@ impl fmt::Display for PauliString {
     }
 }
 
+/// Error returned when parsing a Pauli string from text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParsePauliStringError {
+    /// Zero-based character position of the invalid symbol.
+    pub position: usize,
+
+    /// The invalid symbol.
+    pub symbol: char,
+}
+
+impl fmt::Display for ParsePauliStringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "invalid Pauli symbol {:?} at position {}; expected I, X, Y or Z",
+            self.symbol, self.position
+        )
+    }
+}
+
+impl std::error::Error for ParsePauliStringError {}
+
+/// Parses the textual form produced by `Display`, one `I`/`X`/`Y`/`Z` symbol
+/// per qubit (lower case is accepted).
+impl core::str::FromStr for PauliString {
+    type Err = ParsePauliStringError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let paulis = text
+            .chars()
+            .enumerate()
+            .map(|(position, symbol)| match symbol.to_ascii_uppercase() {
+                'I' => Ok(Pauli::I),
+                'X' => Ok(Pauli::X),
+                'Y' => Ok(Pauli::Y),
+                'Z' => Ok(Pauli::Z),
+                _ => Err(ParsePauliStringError { position, symbol }),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(Self::from_paulis(&paulis))
+    }
+}
+
 // ============================================================================
 // Stabilizer generator
 // ============================================================================
@@ -455,6 +530,9 @@ pub struct StabilizerGenerator {
 }
 
 impl StabilizerGenerator {
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the arguments are invalid.
     pub fn new(id: usize, operator: PauliString) -> Result<Self, StabilizerError> {
         if operator.is_identity() {
             return Err(StabilizerError::IdentityGenerator { id });
@@ -469,7 +547,7 @@ impl StabilizerGenerator {
     }
 
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
@@ -492,7 +570,11 @@ pub struct StabilizerGroup {
 
 impl StabilizerGroup {
     /// Creates an empty stabilizer group.
-    pub fn new(num_qubits: usize) -> Result<Self, StabilizerError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the arguments are invalid.
+    pub const fn new(num_qubits: usize) -> Result<Self, StabilizerError> {
         if num_qubits == 0 {
             return Err(StabilizerError::ZeroQubits);
         }
@@ -504,6 +586,10 @@ impl StabilizerGroup {
     }
 
     /// Creates an empty stabilizer group under QEC resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` fails.
     pub fn new_with_limits(num_qubits: usize, limits: &QecLimits) -> Result<Self, StabilizerError> {
         limits.validate().map_err(StabilizerError::InvalidLimits)?;
 
@@ -535,12 +621,12 @@ impl StabilizerGroup {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.generators.len()
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.generators.is_empty()
     }
 
@@ -552,12 +638,20 @@ impl StabilizerGroup {
     /// - non-identity invariant;
     /// - unique ID;
     /// - mutual commutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `unrestricted_limits` fails.
     pub fn add_generator(&mut self, generator: StabilizerGenerator) -> Result<(), StabilizerError> {
         let limits = unrestricted_limits(self.num_qubits)?;
         self.add_generator_with_limits(generator, &limits)
     }
 
     /// Adds a generator under explicit QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A required arithmetic operation overflowed; or when `validate` or `anticommutes_with` fails.
     pub fn add_generator_with_limits(
         &mut self,
         generator: StabilizerGenerator,
@@ -627,6 +721,10 @@ impl StabilizerGroup {
     }
 
     /// Validates the complete group using unconstrained dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `unrestricted_limits` fails.
     pub fn validate(&self) -> Result<(), StabilizerError> {
         let limits = unrestricted_limits(self.num_qubits)?;
 
@@ -634,6 +732,10 @@ impl StabilizerGroup {
     }
 
     /// Validates the complete group under explicit QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` or `anticommutes_with` fails.
     pub fn validate_with_limits(&self, limits: &QecLimits) -> Result<(), StabilizerError> {
         limits.validate().map_err(StabilizerError::InvalidLimits)?;
 
@@ -708,6 +810,10 @@ impl StabilizerGroup {
     // ========================================================================
 
     /// Returns the GF(2) rank of the stabilizer generators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `unrestricted_limits` fails.
     pub fn rank(&self) -> Result<usize, StabilizerError> {
         let limits = unrestricted_limits(self.num_qubits)?;
 
@@ -715,6 +821,10 @@ impl StabilizerGroup {
     }
 
     /// Returns GF(2) rank under explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A required arithmetic operation overflowed; or when `validate_with_limits` or `generator_rows_packed` fails.
     pub fn rank_with_limits(&self, limits: &QecLimits) -> Result<usize, StabilizerError> {
         self.validate_with_limits(limits)?;
 
@@ -739,6 +849,10 @@ impl StabilizerGroup {
     /// ```text
     /// k = n - rank(S)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `rank` fails.
     pub fn logical_qubit_count(&self) -> Result<usize, StabilizerError> {
         let rank = self.rank()?;
 
@@ -755,6 +869,10 @@ impl StabilizerGroup {
     // ========================================================================
 
     /// Determines whether an operator belongs to the stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `unrestricted_limits` fails.
     pub fn contains(&self, operator: &PauliString) -> Result<bool, StabilizerError> {
         let limits = unrestricted_limits(self.num_qubits)?;
 
@@ -762,6 +880,14 @@ impl StabilizerGroup {
     }
 
     /// Determines stabilizer membership under resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A required arithmetic operation overflowed; or when `validate_with_limits`, `generator_rows_packed` or `pack_bits_checked` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn contains_with_limits(
         &self,
         operator: &PauliString,
@@ -815,6 +941,10 @@ impl StabilizerGroup {
     // ========================================================================
 
     /// Returns the product of generators identified by ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate`, `find` or `multiply` fails.
     pub fn product(&self, ids: &[usize]) -> Result<PauliString, StabilizerError> {
         self.validate()?;
 
@@ -841,6 +971,10 @@ impl StabilizerGroup {
     ///
     /// Syndrome bit `i` is one exactly when the error anticommutes with
     /// generator `i`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `unrestricted_limits` fails.
     pub fn syndrome(&self, error: &PauliString) -> Result<Syndrome, StabilizerError> {
         let limits = unrestricted_limits(self.num_qubits)?;
 
@@ -848,6 +982,10 @@ impl StabilizerGroup {
     }
 
     /// Computes a syndrome under explicit resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate_with_limits`, `try_reserve` or `anticommutes_with` fails.
     pub fn syndrome_with_limits(
         &self,
         error: &PauliString,
@@ -889,6 +1027,10 @@ impl StabilizerGroup {
     // ========================================================================
 
     /// Returns whether `operator` commutes with every stabilizer generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate` or `anticommutes_with` fails.
     pub fn is_in_normalizer(&self, operator: &PauliString) -> Result<bool, StabilizerError> {
         self.validate()?;
 
@@ -910,6 +1052,10 @@ impl StabilizerGroup {
 
     /// Returns true when the operator is in the normalizer but not in the
     /// stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `is_in_normalizer` or `contains` fails.
     pub fn is_nontrivial_logical(&self, operator: &PauliString) -> Result<bool, StabilizerError> {
         if !self.is_in_normalizer(operator)? {
             return Ok(false);
@@ -926,6 +1072,10 @@ impl StabilizerGroup {
     /// - commute with every stabilizer;
     /// - not themselves be stabilizers;
     /// - anticommute with each other.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `is_in_normalizer`, `contains` or `anticommutes_with` fails.
     pub fn validate_logical_pair(
         &self,
         logical_x: &PauliString,
@@ -1011,7 +1161,7 @@ pub struct Syndrome {
 
 impl Syndrome {
     #[must_use]
-    pub fn new(bits: Vec<bool>) -> Self {
+    pub const fn new(bits: Vec<bool>) -> Self {
         Self { bits }
     }
 
@@ -1021,12 +1171,12 @@ impl Syndrome {
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bits.len()
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bits.is_empty()
     }
 
@@ -1069,16 +1219,28 @@ impl Syndrome {
 // ============================================================================
 
 /// Returns whether two Pauli operators commute.
+///
+/// # Errors
+///
+/// Returns a [`StabilizerError`] when the input violates this function's preconditions.
 pub fn commutes(first: &PauliString, second: &PauliString) -> Result<bool, StabilizerError> {
     first.commutes_with(second)
 }
 
 /// Returns whether two Pauli operators anticommute.
+///
+/// # Errors
+///
+/// Returns a [`StabilizerError`] when the input violates this function's preconditions.
 pub fn anticommutes(first: &PauliString, second: &PauliString) -> Result<bool, StabilizerError> {
     first.anticommutes_with(second)
 }
 
 /// Returns whether an operator commutes with an entire stabilizer group.
+///
+/// # Errors
+///
+/// Returns a [`StabilizerError`] when the input violates this function's preconditions.
 pub fn commutes_with_stabilizer_group(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -1087,6 +1249,10 @@ pub fn commutes_with_stabilizer_group(
 }
 
 /// Returns whether two logical candidates anticommute.
+///
+/// # Errors
+///
+/// Returns a [`StabilizerError`] when the input violates this function's preconditions.
 pub fn logical_operators_anticommute(
     first: &PauliString,
     second: &PauliString,
@@ -1099,16 +1265,28 @@ pub fn logical_operators_anticommute(
 // ============================================================================
 
 /// Checked commutation operation returning the canonical QEC error type.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the conversion fails.
 pub fn try_commutes(first: &PauliString, second: &PauliString) -> QecResult<bool> {
     first.commutes_with(second).map_err(QecError::from)
 }
 
 /// Checked anti-commutation operation returning the canonical QEC error type.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the conversion fails.
 pub fn try_anticommutes(first: &PauliString, second: &PauliString) -> QecResult<bool> {
     first.anticommutes_with(second).map_err(QecError::from)
 }
 
 /// Validates a stabilizer group through the canonical QEC error boundary.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when validation finds a violated invariant.
 pub fn validate_stabilizer_group(group: &StabilizerGroup, limits: &QecLimits) -> QecResult<()> {
     group.validate_with_limits(limits).map_err(QecError::from)
 }
@@ -1124,9 +1302,19 @@ fn unrestricted_limits(num_qubits: usize) -> Result<QecLimits, StabilizerError> 
 
     let mut limits = QecLimits::new();
 
-    limits.max_qubits = num_qubits;
-    limits.max_stabilizers = usize::MAX;
-    limits.max_stabilizer_weight = usize::MAX;
+    /*
+     * "Unrestricted" must still be a policy that passes
+     * `QecLimits::validate`, which requires stabilizers, per-partition
+     * qubits and logical weight not to exceed the qubit ceiling. Widen the
+     * qubit ceiling to the group size when needed and let the stabilizer
+     * count and weight go up to it (a generator's weight can never exceed
+     * the qubit count anyway).
+     */
+    limits.max_qubits = limits.max_qubits.max(num_qubits);
+    limits.max_stabilizers = limits.max_qubits;
+    limits.max_stabilizer_weight = limits.max_qubits;
+
+    limits.validate().map_err(StabilizerError::InvalidLimits)?;
 
     Ok(limits)
 }
@@ -1214,7 +1402,7 @@ fn get_bit(words: &[u64], index: usize) -> bool {
 
     words
         .get(word)
-        .map_or(false, |value| (*value & (1u64 << bit)) != 0)
+        .is_some_and(|value| (*value & (1u64 << bit)) != 0)
 }
 
 fn xor_packed(destination: &mut [u64], source: &[u64]) {
@@ -1250,6 +1438,10 @@ fn first_set_bit(words: &[u64], width: usize) -> Option<usize> {
 ///
 /// The pivot row is cloned once per pivot, rather than once for every row
 /// operation.
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn gf2_reduce_rows(rows: &mut [Vec<u64>], width: usize) -> usize {
     let mut pivot_row = 0usize;
 
@@ -1478,56 +1670,58 @@ impl From<StabilizerError> for QecError {
             | StabilizerError::LogicalNotInNormalizer { .. }
             | StabilizerError::LogicalOperatorIsStabilizer
             | StabilizerError::LogicalOperatorsDoNotAnticommute => {
-                QecError::invalid_stabilizer(error.to_string())
+                Self::invalid_stabilizer(error.to_string())
             }
 
             StabilizerError::StabilizerLimitExceeded { requested, maximum } => {
-                QecError::resource_limit(
+                Self::resource_limit(
                     ResourceKind::Stabilizers,
                     requested as u128,
+                    0,
                     maximum as u128,
                     error.to_string(),
                 )
             }
 
-            StabilizerError::QubitLimitExceeded { requested, maximum } => QecError::resource_limit(
+            StabilizerError::QubitLimitExceeded { requested, maximum } => Self::resource_limit(
                 ResourceKind::Qubits,
                 requested as u128,
+                0,
                 maximum as u128,
                 error.to_string(),
             ),
 
-            StabilizerError::SyndromeLimitExceeded { requested, maximum } => {
-                QecError::resource_limit(
-                    ResourceKind::SyndromeEvents,
-                    requested as u128,
-                    maximum as u128,
-                    error.to_string(),
-                )
-            }
+            StabilizerError::SyndromeLimitExceeded { requested, maximum } => Self::resource_limit(
+                ResourceKind::SyndromeEvents,
+                requested as u128,
+                0,
+                maximum as u128,
+                error.to_string(),
+            ),
 
             StabilizerError::StabilizerWeightLimitExceeded {
                 requested, maximum, ..
-            } => QecError::resource_limit(
+            } => Self::resource_limit(
                 ResourceKind::StabilizerWeight,
                 requested as u128,
+                0,
                 maximum as u128,
                 error.to_string(),
             ),
 
-            StabilizerError::InvalidLimits(_) => QecError::invalid_input(error.to_string()),
+            StabilizerError::InvalidLimits(_) => Self::invalid_input(error.to_string()),
 
-            StabilizerError::ArithmeticOverflow { .. } => QecError::numerical_failure(
+            StabilizerError::ArithmeticOverflow { .. } => Self::numerical_failure(
                 super::errors::NumericalOperation::IntegerConversion,
                 error.to_string(),
             ),
 
             StabilizerError::AllocationTooLarge { bytes } => {
-                QecError::memory_limit(bytes as u64, u64::MAX, error.to_string())
+                Self::memory_limit(bytes as u64, 0, usize::MAX as u64, error.to_string())
             }
 
             StabilizerError::InvalidRank { .. } => {
-                QecError::invariant("stabilizer_rank <= num_qubits", error.to_string())
+                Self::invariant("stabilizer_rank <= num_qubits", error.to_string())
             }
         }
     }
@@ -1744,7 +1938,7 @@ mod tests {
             true, false, true, false, true, false, false, true, true,
         ]);
 
-        assert_eq!(syndrome.as_bytes(), vec![0b10010101, 0b00000001]);
+        assert_eq!(syndrome.as_bytes(), vec![0b1001_0101, 0b0000_0001]);
     }
 
     #[test]

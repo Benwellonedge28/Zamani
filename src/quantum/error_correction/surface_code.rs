@@ -275,7 +275,7 @@ impl SurfaceCodeResourceEstimate {
 // ============================================================================
 
 /// Errors produced by the surface-code topology/model layer.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SurfaceCodeError {
     InvalidDistance {
         distance: usize,
@@ -399,6 +399,14 @@ pub enum SurfaceCodeError {
     },
 }
 
+impl From<super::arithmetic::ArithmeticError> for SurfaceCodeError {
+    fn from(_error: super::arithmetic::ArithmeticError) -> Self {
+        Self::ArithmeticOverflow {
+            resource: "surface-code index arithmetic",
+        }
+    }
+}
+
 impl From<StabilizerError> for SurfaceCodeError {
     fn from(error: StabilizerError) -> Self {
         Self::Stabilizer(error)
@@ -408,14 +416,14 @@ impl From<StabilizerError> for SurfaceCodeError {
 impl From<SurfaceCodeError> for QecError {
     fn from(error: SurfaceCodeError) -> Self {
         match error {
-            SurfaceCodeError::InvalidDistance { distance } => QecError::invalid_topology(format!(
+            SurfaceCodeError::InvalidDistance { distance } => Self::invalid_topology(format!(
                 "invalid surface-code distance {distance}; \
                          distance must be odd and >= 3"
             )),
 
             SurfaceCodeError::Limit(error) => limit_error_to_qec_error(error),
 
-            SurfaceCodeError::ArithmeticOverflow { resource } => QecError::NumericalFailure {
+            SurfaceCodeError::ArithmeticOverflow { resource } => Self::NumericalFailure {
                 operation: super::errors::NumericalOperation::IndexCalculation,
                 message: format!(
                     "surface-code arithmetic overflow while \
@@ -424,7 +432,7 @@ impl From<SurfaceCodeError> for QecError {
             },
 
             SurfaceCodeError::MemoryPreflightExceeded { estimated, maximum } => {
-                QecError::MemoryLimitExceeded {
+                Self::MemoryLimitExceeded {
                     requested_bytes: estimated,
                     current_bytes: 0,
                     limit_bytes: maximum,
@@ -434,31 +442,34 @@ impl From<SurfaceCodeError> for QecError {
                 }
             }
 
-            SurfaceCodeError::Stabilizer(error) => QecError::invalid_stabilizer(error.to_string()),
+            SurfaceCodeError::Stabilizer(error) => Self::invalid_stabilizer(error.to_string()),
 
-            SurfaceCodeError::DistanceVerification(error) => QecError::invalid_topology(error),
+            SurfaceCodeError::DistanceVerification(error) => Self::invalid_topology(error),
 
             SurfaceCodeError::DimensionMismatch { expected, actual } => {
-                QecError::invalid_input(format!(
+                Self::invalid_input(format!(
                     "surface-code Pauli dimension mismatch: \
                          expected {expected}, actual {actual}"
                 ))
             }
 
-            other => QecError::invalid_topology(other.to_string()),
+            other => Self::invalid_topology(other.to_string()),
         }
     }
 }
 
 impl fmt::Display for SurfaceCodeError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDistance { distance } => {
                 write!(
                     f,
-                    "invalid surface-code distance {}; \
-                     distance must be odd and >= 3",
-                    distance
+                    "invalid surface-code distance {distance}; \
+                     distance must be odd and >= 3"
                 )
             }
 
@@ -477,9 +488,8 @@ impl fmt::Display for SurfaceCodeError {
             Self::MemoryPreflightExceeded { estimated, maximum } => {
                 write!(
                     f,
-                    "surface-code memory preflight {} bytes \
-                     exceeds configured maximum {} bytes",
-                    estimated, maximum
+                    "surface-code memory preflight {estimated} bytes \
+                     exceeds configured maximum {maximum} bytes"
                 )
             }
 
@@ -670,14 +680,52 @@ pub struct SurfaceStabilizer {
     kind: StabilizerKind,
     support: Vec<QubitIndex>,
     boundary: Option<Boundary>,
+    operator: PauliString,
 }
 
 impl SurfaceStabilizer {
+    /// Creates a stabilizer whose Pauli operator spans the smallest register
+    /// that contains its support (highest support index + 1).
+    ///
+    /// Stabilizers that belong to a code should be created with
+    /// [`SurfaceStabilizer::new_with_width`] so that [`Self::operator`] spans
+    /// every data qubit of the code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `map_or` fails.
     pub fn new(
+        id: usize,
+        kind: StabilizerKind,
+        support: Vec<QubitIndex>,
+        boundary: Option<Boundary>,
+    ) -> Result<Self, SurfaceCodeError> {
+        let width = support
+            .iter()
+            .map(|qubit| qubit.index())
+            .max()
+            .map_or(Ok(0), |index| {
+                index
+                    .checked_add(1)
+                    .ok_or(SurfaceCodeError::ArithmeticOverflow {
+                        resource: "surface stabilizer width",
+                    })
+            })?;
+
+        Self::new_with_width(id, kind, support, boundary, width)
+    }
+
+    /// Creates a stabilizer whose Pauli operator spans `num_qubits` qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `pauli_string_for_support` fails.
+    pub fn new_with_width(
         id: usize,
         kind: StabilizerKind,
         mut support: Vec<QubitIndex>,
         boundary: Option<Boundary>,
+        num_qubits: usize,
     ) -> Result<Self, SurfaceCodeError> {
         if support.is_empty() {
             return Err(SurfaceCodeError::EmptyStabilizer { id });
@@ -701,17 +749,27 @@ impl SurfaceStabilizer {
             });
         }
 
+        let operator = pauli_string_for_support(id, kind, &support, num_qubits)?;
+
         Ok(Self {
             id,
             kind,
             support,
             boundary,
+            operator,
         })
     }
 
     #[must_use]
     pub const fn id(&self) -> usize {
         self.id
+    }
+
+    /// Returns the stabilizer as a Pauli operator over the width it was
+    /// created with (every data qubit, for stabilizers owned by a code).
+    #[must_use]
+    pub const fn operator(&self) -> &PauliString {
+        &self.operator
     }
 
     #[must_use]
@@ -730,7 +788,7 @@ impl SurfaceStabilizer {
     }
 
     #[must_use]
-    pub fn weight(&self) -> usize {
+    pub const fn weight(&self) -> usize {
         self.support.len()
     }
 
@@ -740,32 +798,49 @@ impl SurfaceStabilizer {
     }
 
     /// Converts this topology into a generic Pauli representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn pauli_string(&self, num_qubits: usize) -> Result<PauliString, SurfaceCodeError> {
-        let mut paulis = vec![Pauli::I; num_qubits];
-
-        for &qubit in &self.support {
-            let index = qubit.index();
-
-            if index >= num_qubits {
-                return Err(SurfaceCodeError::NonexistentQubit {
-                    stabilizer: self.id,
-                    qubit,
-                });
-            }
-
-            paulis[index] = self.kind.pauli();
-        }
-
-        Ok(PauliString::from_paulis(&paulis))
+        pauli_string_for_support(self.id, self.kind, &self.support, num_qubits)
     }
 
     /// Converts the topology into the generic stabilizer IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn generator(&self, num_qubits: usize) -> Result<StabilizerGenerator, SurfaceCodeError> {
         Ok(StabilizerGenerator::new(
             self.id,
             self.pauli_string(num_qubits)?,
         )?)
     }
+}
+
+fn pauli_string_for_support(
+    id: usize,
+    kind: StabilizerKind,
+    support: &[QubitIndex],
+    num_qubits: usize,
+) -> Result<PauliString, SurfaceCodeError> {
+    let mut paulis = vec![Pauli::I; num_qubits];
+
+    for &qubit in support {
+        let index = qubit.index();
+
+        if index >= num_qubits {
+            return Err(SurfaceCodeError::NonexistentQubit {
+                stabilizer: id,
+                qubit,
+            });
+        }
+
+        paulis[index] = kind.pauli();
+    }
+
+    Ok(PauliString::from_paulis(&paulis))
 }
 
 // ============================================================================
@@ -781,6 +856,9 @@ pub struct LogicalOperator {
 }
 
 impl LogicalOperator {
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the arguments are invalid.
     pub fn new(
         name: &'static str,
         kind: StabilizerKind,
@@ -808,7 +886,7 @@ impl LogicalOperator {
     }
 
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
@@ -834,6 +912,10 @@ pub struct SurfaceCode {
 
 impl SurfaceCode {
     /// Constructs a surface code using the canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the arguments are invalid.
     pub fn new(distance: usize) -> Result<Self, SurfaceCodeError> {
         let limits = QecLimits::default();
 
@@ -844,6 +926,10 @@ impl SurfaceCode {
     ///
     /// This is the preferred production entry point when a validated
     /// `QecConfig` owns the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `preflight`, `build_data_qubits`, `build_stabilizers` or `build_logical_x` fails.
     pub fn new_with_limits(distance: usize, limits: &QecLimits) -> Result<Self, SurfaceCodeError> {
         let estimate = preflight(distance, limits)?;
 
@@ -869,6 +955,10 @@ impl SurfaceCode {
     }
 
     /// Compatibility constructor for explicit distance construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input is invalid.
     pub fn from_distance(distance: usize) -> Result<Self, SurfaceCodeError> {
         Self::new(distance)
     }
@@ -883,12 +973,12 @@ impl SurfaceCode {
     }
 
     #[must_use]
-    pub fn num_data_qubits(&self) -> usize {
+    pub const fn num_data_qubits(&self) -> usize {
         self.data_qubits.len()
     }
 
     #[must_use]
-    pub fn num_stabilizers(&self) -> usize {
+    pub const fn num_stabilizers(&self) -> usize {
         self.stabilizers.len()
     }
 
@@ -909,12 +999,12 @@ impl SurfaceCode {
     }
 
     #[must_use]
-    pub fn logical_x(&self) -> &LogicalOperator {
+    pub const fn logical_x(&self) -> &LogicalOperator {
         &self.logical_x
     }
 
     #[must_use]
-    pub fn logical_z(&self) -> &LogicalOperator {
+    pub const fn logical_z(&self) -> &LogicalOperator {
         &self.logical_z
     }
 
@@ -925,6 +1015,10 @@ impl SurfaceCode {
     }
 
     /// Returns the complete deterministic preflight estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn resource_estimate(
         distance: usize,
     ) -> Result<SurfaceCodeResourceEstimate, SurfaceCodeError> {
@@ -938,6 +1032,10 @@ impl SurfaceCode {
     }
 
     /// Returns a resource estimate under explicit limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn resource_estimate_with_limits(
         distance: usize,
         limits: &QecLimits,
@@ -954,6 +1052,10 @@ impl SurfaceCode {
     // ------------------------------------------------------------------------
 
     /// Converts a lattice coordinate into a physical data qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `checked_qubit_index` fails.
     pub fn qubit_at(&self, coordinate: Coordinate) -> Result<DataQubit, SurfaceCodeError> {
         if coordinate.row() >= self.distance || coordinate.column() >= self.distance {
             return Err(SurfaceCodeError::CoordinateOutOfRange {
@@ -968,6 +1070,10 @@ impl SurfaceCode {
     }
 
     /// Returns the lattice coordinate of a physical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn coordinate_of(&self, qubit: QubitIndex) -> Result<Coordinate, SurfaceCodeError> {
         let index = qubit.index();
 
@@ -982,6 +1088,10 @@ impl SurfaceCode {
     }
 
     /// Returns the four data qubits surrounding a bulk plaquette.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `checked_qubit_index` fails.
     pub fn face_qubits(
         &self,
         row: usize,
@@ -1020,6 +1130,10 @@ impl SurfaceCode {
     ///
     /// `stabilizer.rs` owns the generic algebra. This method only performs
     /// the topology-to-algebra representation bridge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `add_generator` fails.
     pub fn stabilizer_group(&self) -> Result<StabilizerGroup, SurfaceCodeError> {
         let mut group = StabilizerGroup::new(self.num_data_qubits())?;
 
@@ -1031,6 +1145,10 @@ impl SurfaceCode {
     }
 
     /// Extracts the syndrome of a Pauli error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `stabilizer_group` or `syndrome` fails.
     pub fn syndrome(&self, error: &PauliString) -> Result<Syndrome, SurfaceCodeError> {
         if error.num_qubits() != self.num_data_qubits() {
             return Err(SurfaceCodeError::DimensionMismatch {
@@ -1049,6 +1167,10 @@ impl SurfaceCode {
     // ------------------------------------------------------------------------
 
     /// Performs canonical surface-code validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), SurfaceCodeError> {
         let limits = QecLimits::default();
 
@@ -1056,6 +1178,10 @@ impl SurfaceCode {
     }
 
     /// Performs structural and mathematical validation under explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `checked_square`, `checked_sub_usize`, `validate_policy` or `validate_data_qubits` fails.
     pub fn validate_with_limits(&self, limits: &QecLimits) -> Result<(), SurfaceCodeError> {
         let expected_qubits = checked_square(self.distance, "surface-code qubit count")?;
 
@@ -1203,7 +1329,7 @@ impl SurfaceCode {
             .iter()
             .map(|coordinate| coordinate.row())
             .min()
-            .ok_or(SurfaceCodeError::InvalidBulkTopology {
+            .ok_or_else(|| SurfaceCodeError::InvalidBulkTopology {
                 id: stabilizer.id(),
             })?;
 
@@ -1211,7 +1337,7 @@ impl SurfaceCode {
             .iter()
             .map(|coordinate| coordinate.column())
             .min()
-            .ok_or(SurfaceCodeError::InvalidBulkTopology {
+            .ok_or_else(|| SurfaceCodeError::InvalidBulkTopology {
                 id: stabilizer.id(),
             })?;
 
@@ -1242,17 +1368,22 @@ impl SurfaceCode {
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn validate_boundary_stabilizer(
         &self,
         stabilizer: &SurfaceStabilizer,
     ) -> Result<(), SurfaceCodeError> {
-        let boundary = stabilizer
-            .boundary()
-            .ok_or(SurfaceCodeError::InvalidBoundaryTopology {
-                id: stabilizer.id(),
-                boundary: Boundary::Top,
-                kind: stabilizer.kind(),
-            })?;
+        let boundary =
+            stabilizer
+                .boundary()
+                .ok_or_else(|| SurfaceCodeError::InvalidBoundaryTopology {
+                    id: stabilizer.id(),
+                    boundary: Boundary::Top,
+                    kind: stabilizer.kind(),
+                })?;
 
         let coordinates = self.support_coordinates(stabilizer)?;
 
@@ -1290,7 +1421,7 @@ impl SurfaceCode {
                     .iter()
                     .map(|coordinate| coordinate.row())
                     .min()
-                    .ok_or(SurfaceCodeError::InvalidBoundaryTopology {
+                    .ok_or_else(|| SurfaceCodeError::InvalidBoundaryTopology {
                         id: stabilizer.id(),
                         boundary,
                         kind: stabilizer.kind(),
@@ -1359,7 +1490,7 @@ impl SurfaceCode {
                     .iter()
                     .map(|coordinate| coordinate.column())
                     .min()
-                    .ok_or(SurfaceCodeError::InvalidBoundaryTopology {
+                    .ok_or_else(|| SurfaceCodeError::InvalidBoundaryTopology {
                         id: stabilizer.id(),
                         boundary,
                         kind: stabilizer.kind(),
@@ -1466,6 +1597,10 @@ impl SurfaceCode {
     }
 
     /// Validates the canonical logical X/Z operators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `pauli_string` or `anticommutes_with` fails.
     pub fn validate_logical_operators(&self) -> Result<(), SurfaceCodeError> {
         if self.num_logical_qubits() != 1 {
             return Err(SurfaceCodeError::InvalidLogicalQubitCount {
@@ -1532,6 +1667,10 @@ impl SurfaceCode {
     // ------------------------------------------------------------------------
 
     /// Verifies the exact code distance using canonical QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when verification fails.
     pub fn verify_distance(&self) -> Result<usize, SurfaceCodeError> {
         let limits = QecLimits::default();
 
@@ -1539,6 +1678,10 @@ impl SurfaceCode {
     }
 
     /// Verifies the exact code distance under explicit resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `validate_with_limits` or `stabilizer_group` fails.
     pub fn verify_distance_with_limits(
         &self,
         limits: &QecLimits,
@@ -1567,15 +1710,23 @@ impl SurfaceCode {
     // ------------------------------------------------------------------------
 
     /// Returns the number of physical data qubits required by a distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when the input violates this function's preconditions.
     pub fn required_qubits(distance: usize) -> Result<usize, SurfaceCodeError> {
         checked_square(distance, "surface-code qubit count")
     }
 
     /// Returns the number of stabilizer generators required by a distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeError`] when `required_qubits` or `checked_sub_usize` fails.
     pub fn required_stabilizers(distance: usize) -> Result<usize, SurfaceCodeError> {
         let qubits = Self::required_qubits(distance)?;
 
-        checked_sub_usize(qubits, 1)
+        Ok(checked_sub_usize(qubits, 1)?)
     }
 }
 
@@ -1593,7 +1744,7 @@ struct ResourceCounts {
 fn preflight(distance: usize, limits: &QecLimits) -> Result<ResourceCounts, SurfaceCodeError> {
     limits.validate().map_err(SurfaceCodeError::Limit)?;
 
-    if distance < 3 || distance % 2 == 0 {
+    if distance < 3 || distance.is_multiple_of(2) {
         return Err(SurfaceCodeError::InvalidDistance { distance });
     }
 
@@ -1717,6 +1868,10 @@ fn validate_policy(
 /// This is deliberately a policy estimate rather than runtime accounting.
 /// Exact runtime allocation tracking remains the responsibility of
 /// `memory.rs` and `resources.rs`.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn estimate_memory_bytes(distance: usize) -> Result<u64, SurfaceCodeError> {
     let qubits = checked_square(distance, "surface-code memory qubit count")?;
 
@@ -1813,10 +1968,9 @@ fn build_stabilizers(
         }));
     }
 
-    let expected = checked_sub_usize(
-        checked_square(distance, "surface-code stabilizer construction")?,
-        1,
-    )?;
+    let num_qubits = checked_square(distance, "surface-code stabilizer construction")?;
+
+    let expected = checked_sub_usize(num_qubits, 1)?;
 
     let mut stabilizers = Vec::with_capacity(expected);
 
@@ -1847,7 +2001,9 @@ fn build_stabilizers(
                 StabilizerKind::Z
             };
 
-            stabilizers.push(SurfaceStabilizer::new(next_id, kind, support, None)?);
+            stabilizers.push(SurfaceStabilizer::new_with_width(
+                next_id, kind, support, None, num_qubits,
+            )?);
 
             next_id = checked_add_usize(next_id, 1)?;
         }
@@ -1863,11 +2019,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, checked_add_usize(row, 1)?, 0)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::X,
             support,
             Some(Boundary::Left),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1885,11 +2042,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, checked_add_usize(row, 1)?, right)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::X,
             support,
             Some(Boundary::Right),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1905,11 +2063,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, 0, checked_add_usize(column, 1)?)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::Z,
             support,
             Some(Boundary::Top),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -1925,11 +2084,12 @@ fn build_stabilizers(
             checked_qubit_index(distance, right, checked_add_usize(column, 1)?)?,
         ];
 
-        stabilizers.push(SurfaceStabilizer::new(
+        stabilizers.push(SurfaceStabilizer::new_with_width(
             next_id,
             StabilizerKind::Z,
             support,
             Some(Boundary::Bottom),
+            num_qubits,
         )?);
 
         next_id = checked_add_usize(next_id, 1)?;
@@ -2034,6 +2194,10 @@ fn checked_qubit_index(
 // Canonical error conversion helpers
 // ============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn limit_error_to_qec_error(error: LimitError) -> QecError {
     match error {
         LimitError::Exceeded {
@@ -2078,7 +2242,11 @@ fn limit_error_to_qec_error(error: LimitError) -> QecError {
     }
 }
 
-fn limit_kind_to_resource_kind(kind: LimitKind) -> ResourceKind {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn limit_kind_to_resource_kind(kind: LimitKind) -> ResourceKind {
     match kind {
         LimitKind::CodeDistance => ResourceKind::CodeDistance,
 

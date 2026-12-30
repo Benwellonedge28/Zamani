@@ -230,6 +230,7 @@ pub enum ResourceKind {
 
 impl ResourceKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CodeDistance => "code_distance",
@@ -273,7 +274,7 @@ impl fmt::Display for ResourceKind {
 /// Decoder responsible for a decoding failure.
 ///
 /// This is descriptive classification, not decoder authorization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DecoderKind {
     SurfaceCode,
     Mwpm,
@@ -289,6 +290,7 @@ pub enum DecoderKind {
 
 impl DecoderKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SurfaceCode => "surface_code",
@@ -347,6 +349,7 @@ pub enum NumericalOperation {
 
 impl NumericalOperation {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ProbabilityValidation => "probability_validation",
@@ -416,6 +419,7 @@ pub enum QecErrorKind {
 
 impl QecErrorKind {
     /// Stable machine-readable category.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidInput => "invalid_input",
@@ -477,6 +481,7 @@ pub enum QecErrorSeverity {
 
 impl QecErrorSeverity {
     /// Stable machine-readable severity.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Input => "input",
@@ -698,6 +703,7 @@ impl QecError {
     // ========================================================================
 
     /// Returns the stable high-level error category.
+    #[must_use]
     pub const fn kind(&self) -> QecErrorKind {
         match self {
             Self::InvalidInput { .. } => QecErrorKind::InvalidInput,
@@ -725,11 +731,13 @@ impl QecError {
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         self.kind().as_str()
     }
 
     /// Returns the operational severity.
+    #[must_use]
     pub const fn severity(&self) -> QecErrorSeverity {
         match self {
             Self::InvalidInput { .. }
@@ -763,6 +771,7 @@ impl QecError {
     }
 
     /// Returns the decoder involved in the error, when applicable.
+    #[must_use]
     pub const fn decoder(&self) -> Option<DecoderKind> {
         match self {
             Self::DecoderFailure { decoder, .. } => Some(*decoder),
@@ -771,6 +780,7 @@ impl QecError {
     }
 
     /// Returns the resource involved in the error, when applicable.
+    #[must_use]
     pub const fn resource(&self) -> Option<ResourceKind> {
         match self {
             Self::ResourceLimitExceeded { resource, .. } => Some(*resource),
@@ -781,6 +791,7 @@ impl QecError {
     }
 
     /// Returns the numerical operation involved in the error, when applicable.
+    #[must_use]
     pub const fn numerical_operation(&self) -> Option<NumericalOperation> {
         match self {
             Self::NumericalFailure { operation, .. } => Some(*operation),
@@ -789,6 +800,7 @@ impl QecError {
     }
 
     /// Returns whether this failure is caused by resource exhaustion.
+    #[must_use]
     pub const fn is_resource_failure(&self) -> bool {
         matches!(
             self,
@@ -799,11 +811,13 @@ impl QecError {
     }
 
     /// Returns whether this failure is cancellation.
+    #[must_use]
     pub const fn is_cancelled(&self) -> bool {
         matches!(self, Self::CancellationRequested { .. })
     }
 
     /// Returns whether this failure indicates invalid caller input.
+    #[must_use]
     pub const fn is_input_failure(&self) -> bool {
         matches!(
             self,
@@ -817,11 +831,17 @@ impl QecError {
     }
 
     /// Returns whether this failure indicates an internal programming defect.
+    #[must_use]
     pub const fn is_internal_failure(&self) -> bool {
         matches!(self, Self::InternalInvariantViolation { .. })
     }
 
     /// Returns the primary diagnostic message.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn message(&self) -> &str {
         match self {
             Self::InvalidInput { message }
@@ -861,6 +881,7 @@ impl QecError {
     }
 
     /// Returns the capability name for a capability failure.
+    #[must_use]
     pub fn capability(&self) -> Option<&str> {
         match self {
             Self::CapabilityDenied { capability, .. } => Some(capability),
@@ -869,6 +890,7 @@ impl QecError {
     }
 
     /// Returns the operation for a capability or QPU failure.
+    #[must_use]
     pub fn operation(&self) -> Option<&str> {
         match self {
             Self::CapabilityDenied { operation, .. } | Self::QpuFailure { operation, .. } => {
@@ -879,6 +901,7 @@ impl QecError {
     }
 
     /// Returns the backend name for a backend/QPU failure.
+    #[must_use]
     pub fn backend(&self) -> Option<&str> {
         match self {
             Self::BackendFailure { backend, .. } | Self::QpuFailure { backend, .. } => {
@@ -889,6 +912,7 @@ impl QecError {
     }
 
     /// Returns the expected version for a version mismatch.
+    #[must_use]
     pub fn expected_version(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { expected, .. } => Some(expected),
@@ -897,6 +921,7 @@ impl QecError {
     }
 
     /// Returns the actual version for a version mismatch.
+    #[must_use]
     pub fn actual_version(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { actual, .. } => Some(actual),
@@ -905,6 +930,7 @@ impl QecError {
     }
 
     /// Returns the component for a version mismatch.
+    #[must_use]
     pub fn component(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { component, .. } => Some(component),
@@ -913,6 +939,7 @@ impl QecError {
     }
 
     /// Returns the requested resource amount for resource failures.
+    #[must_use]
     pub fn requested_resource(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { requested, .. } => Some(*requested),
@@ -924,6 +951,7 @@ impl QecError {
     }
 
     /// Returns the current resource usage for resource failures.
+    #[must_use]
     pub fn current_resource(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { current, .. } => Some(*current),
@@ -933,6 +961,7 @@ impl QecError {
     }
 
     /// Returns the configured resource limit for resource failures.
+    #[must_use]
     pub fn resource_limit_value(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { limit, .. } => Some(*limit),
@@ -942,7 +971,8 @@ impl QecError {
     }
 
     /// Returns the elapsed duration for a time-limit failure.
-    pub fn elapsed(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn elapsed(&self) -> Option<Duration> {
         match self {
             Self::TimeLimitExceeded { elapsed_nanos, .. } => {
                 Some(Duration::from_nanos(*elapsed_nanos))
@@ -952,7 +982,8 @@ impl QecError {
     }
 
     /// Returns the configured time limit for a time-limit failure.
-    pub fn time_limit_duration(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn time_limit_duration(&self) -> Option<Duration> {
         match self {
             Self::TimeLimitExceeded { limit_nanos, .. } => Some(Duration::from_nanos(*limit_nanos)),
             _ => None,
@@ -965,6 +996,14 @@ impl QecError {
 // ============================================================================
 
 impl fmt::Display for QecError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { message } => {
@@ -1135,6 +1174,10 @@ impl Error for QecError {}
 /// `arithmetic.rs` intentionally remains independent from `errors.rs`.
 /// This conversion belongs here, at the integration boundary.
 impl From<crate::quantum::error_correction::arithmetic::ArithmeticError> for QecError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: crate::quantum::error_correction::arithmetic::ArithmeticError) -> Self {
         use crate::quantum::error_correction::arithmetic::ArithmeticError;
 
@@ -1370,11 +1413,8 @@ mod tests {
     fn time_limit_round_trip_is_safe() {
         let error = QecError::time_limit(5_000_000, 10_000_000, "deadline");
 
-        assert_eq!(error.elapsed(), Some(Duration::from_nanos(5_000_000)));
+        assert_eq!(error.elapsed(), Some(Duration::from_millis(5)));
 
-        assert_eq!(
-            error.time_limit_duration(),
-            Some(Duration::from_nanos(10_000_000))
-        );
+        assert_eq!(error.time_limit_duration(), Some(Duration::from_millis(10)));
     }
 }

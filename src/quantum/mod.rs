@@ -675,7 +675,6 @@ pub mod algorithms;
 pub mod benchmarking;
 
 /// Quantum error correction and fault-tolerant mechanisms.
-#[cfg(feature = "full")]
 pub mod error_correction;
 
 /// Quantum language/external-format frontend and canonical-IR lowering.
@@ -741,7 +740,6 @@ pub mod zqn;
 pub mod prelude {
     pub use super::algorithms;
     pub use super::benchmarking;
-    #[cfg(feature = "full")]
     pub use super::error_correction;
     pub use super::frontend;
     pub use super::hardware;

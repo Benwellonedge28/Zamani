@@ -25,9 +25,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::quantum::error_correction::{
-    Pauli, PauliString, QubitIndex, SurfaceCode, SurfaceCodeError,
-};
+use crate::quantum::error_correction::{Pauli, PauliString, QubitIndex, SurfaceCode};
 
 use crate::quantum::error_correction::surface_code::{Boundary, Coordinate, StabilizerKind};
 

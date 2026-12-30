@@ -327,6 +327,10 @@ impl CapabilitySet {
 
     /// Creates a set from capabilities.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
@@ -418,7 +422,7 @@ impl CapabilitySet {
 
     /// Returns whether all required capabilities are present.
     #[must_use]
-    pub fn contains_all(&self, required: &CapabilitySet) -> bool {
+    pub fn contains_all(&self, required: &Self) -> bool {
         required
             .inner
             .iter()
@@ -427,8 +431,8 @@ impl CapabilitySet {
 
     /// Returns the intersection with another set.
     #[must_use]
-    pub fn intersection(&self, other: &CapabilitySet) -> CapabilitySet {
-        CapabilitySet {
+    pub fn intersection(&self, other: &Self) -> Self {
+        Self {
             inner: self.inner.intersection(&other.inner).copied().collect(),
         }
     }
@@ -439,7 +443,7 @@ impl CapabilitySet {
     ///
     /// `child = parent ∩ requested`
     #[must_use]
-    pub fn attenuate(&self, requested: &CapabilitySet) -> CapabilitySet {
+    pub fn attenuate(&self, requested: &Self) -> Self {
         self.intersection(requested)
     }
 
@@ -625,6 +629,10 @@ impl ResourceRequest {
 
     /// Returns the first policy violation.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn first_violation(&self, limits: &QecLimits) -> Option<(LimitKind, u128, u128)> {
         let checks = [
             (
@@ -664,13 +672,13 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::MemoryBytes,
-                self.memory_bytes as u128,
-                limits.max_memory_bytes as u128,
+                u128::from(self.memory_bytes),
+                u128::from(limits.max_memory_bytes),
             ),
             (
                 LimitKind::DecoderTimeNs,
-                self.decoder_time_ns as u128,
-                limits.max_decoder_time_ns as u128,
+                u128::from(self.decoder_time_ns),
+                u128::from(limits.max_decoder_time_ns),
             ),
             (
                 LimitKind::Parallelism,
@@ -679,8 +687,8 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::CheckpointSizeBytes,
-                self.checkpoint_size_bytes as u128,
-                limits.max_checkpoint_size_bytes as u128,
+                u128::from(self.checkpoint_size_bytes),
+                u128::from(limits.max_checkpoint_size_bytes),
             ),
             (
                 LimitKind::Partitions,
@@ -714,18 +722,18 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::QpuShots,
-                self.qpu_shots as u128,
-                limits.max_qpu_shots as u128,
+                u128::from(self.qpu_shots),
+                u128::from(limits.max_qpu_shots),
             ),
             (
                 LimitKind::QpuCircuits,
-                self.qpu_circuits as u128,
-                limits.max_qpu_circuits as u128,
+                u128::from(self.qpu_circuits),
+                u128::from(limits.max_qpu_circuits),
             ),
             (
                 LimitKind::VerificationOperations,
-                self.verification_operations as u128,
-                limits.max_verification_operations as u128,
+                u128::from(self.verification_operations),
+                u128::from(limits.max_verification_operations),
             ),
         ];
 
@@ -735,6 +743,10 @@ impl ResourceRequest {
     }
 
     /// Checks the request against canonical limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A configured non-memory resource limit was exceeded.
     pub fn validate_against(&self, limits: &QecLimits) -> QecResult<()> {
         if let Some((resource, requested, maximum)) = self.first_violation(limits) {
             return Err(QecError::ResourceLimitExceeded {
@@ -750,7 +762,11 @@ impl ResourceRequest {
     }
 }
 
-fn resource_to_error_kind(kind: LimitKind) -> ResourceKind {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn resource_to_error_kind(kind: LimitKind) -> ResourceKind {
     match kind {
         LimitKind::CodeDistance => ResourceKind::CodeDistance,
         LimitKind::Qubits => ResourceKind::Qubits,
@@ -844,6 +860,10 @@ impl CapabilityGrant {
     }
 
     /// Creates a time-limited grant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the value is rejected.
     pub fn with_expiry(
         id: GrantId,
         capabilities: CapabilitySet,
@@ -865,7 +885,7 @@ impl CapabilityGrant {
 
     /// Returns whether the grant has expired at `now`.
     #[must_use]
-    pub fn is_expired(&self, now_unix_seconds: u64) -> bool {
+    pub const fn is_expired(&self, now_unix_seconds: u64) -> bool {
         match self.expires_at_unix_seconds {
             Some(expiry) => now_unix_seconds >= expiry,
             None => false,
@@ -875,6 +895,10 @@ impl CapabilityGrant {
     /// Creates an attenuated child grant.
     ///
     /// A child can never possess a capability that the parent does not have.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
     pub fn attenuate(
         &self,
         child_id: GrantId,
@@ -941,6 +965,10 @@ impl CapabilityAuthority {
     ///
     /// Reusing an existing grant ID is rejected. This prevents accidental
     /// replacement of an existing authorization record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when registration conflicts with an existing entry.
     pub fn register(&mut self, grant: CapabilityGrant) -> Result<(), CapabilityError> {
         if self.grants.contains_key(&grant.id) {
             return Err(CapabilityError::DuplicateGrant { grant_id: grant.id });
@@ -958,6 +986,10 @@ impl CapabilityAuthority {
     /// Revokes a grant permanently.
     ///
     /// Revocation is monotonic: there is intentionally no un-revoke API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
     pub fn revoke(&mut self, grant_id: GrantId) -> Result<(), CapabilityError> {
         if !self.grants.contains_key(&grant_id) {
             return Err(CapabilityError::UnknownGrant { grant_id });
@@ -981,6 +1013,10 @@ impl CapabilityAuthority {
     }
 
     /// Authorizes a capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A required capability was not granted.
     pub fn authorize(
         &self,
         grant_id: GrantId,
@@ -1027,6 +1063,10 @@ impl CapabilityAuthority {
     ///
     /// Authorization does not replace runtime accounting. A later execution
     /// layer must still reserve actual resources through `resources.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `authorize` or `validate_against` fails.
     pub fn authorize_with_resources(
         &self,
         grant_id: GrantId,
@@ -1043,6 +1083,10 @@ impl CapabilityAuthority {
     }
 
     /// Authorizes a backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn authorize_backend(
         &self,
         grant_id: GrantId,
@@ -1050,8 +1094,9 @@ impl CapabilityAuthority {
         now_unix_seconds: u64,
     ) -> QecResult<()> {
         let required = Capability::required_for_backend(backend)
-            .map(|capability| CapabilitySet::from_iter([capability]))
-            .unwrap_or_else(CapabilitySet::new);
+            .map_or_else(CapabilitySet::new, |capability| {
+                CapabilitySet::from_iter([capability])
+            });
 
         if required.is_empty() {
             return Ok(());
@@ -1061,6 +1106,10 @@ impl CapabilityAuthority {
     }
 
     /// Authorizes an explicit QPU operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn authorize_qpu(
         &self,
         grant_id: GrantId,
@@ -1077,6 +1126,10 @@ impl CapabilityAuthority {
     /// Delegates an attenuated grant.
     ///
     /// The parent grant must be registered and valid at delegation time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `attenuate` fails.
     pub fn delegate(
         &mut self,
         parent_id: GrantId,
@@ -1143,7 +1196,7 @@ pub struct AuthorizationDecision {
 impl AuthorizationDecision {
     /// Creates an allowed decision.
     #[must_use]
-    pub fn allow(capabilities: CapabilitySet) -> Self {
+    pub const fn allow(capabilities: CapabilitySet) -> Self {
         Self {
             granted: true,
             capabilities,
@@ -1152,7 +1205,7 @@ impl AuthorizationDecision {
 
     /// Creates a denied decision.
     #[must_use]
-    pub fn deny() -> Self {
+    pub const fn deny() -> Self {
         Self {
             granted: false,
             capabilities: CapabilitySet::new(),
@@ -1176,6 +1229,10 @@ pub fn requirements_from_config(config: &CapabilityConfig) -> CapabilitySet {
 }
 
 /// Checks whether a configuration requirement set is satisfied by a grant.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn authorize_config(
     authority: &CapabilityAuthority,
     grant_id: GrantId,
@@ -1196,6 +1253,10 @@ pub fn authorize_config(
 /// This is intentionally a small boundary helper. Deterministic tests should
 /// supply explicit timestamps to authorization functions instead of calling
 /// this function.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn current_unix_seconds() -> Result<u64, CapabilityError> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1348,6 +1409,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn configuration_conversion_preserves_requirements() {
         let mut config = CapabilityConfig::default();
 

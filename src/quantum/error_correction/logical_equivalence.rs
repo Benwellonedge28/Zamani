@@ -332,6 +332,10 @@ impl LogicalBasis {
     /// - X and Z anticommute.
     ///
     /// Y is derived as X * Z modulo global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] in these cases: A supplied logical basis operator is invalid; A logical basis operator is actually a stabilizer; A logical basis operator does not commute with all stabilizers; logical X and logical Z do not anticommute; or when `validate_dimension`, `is_stabilizer`, `commutes_with_stabilizers` or `anticommutes_with` fails.
     pub fn new(
         equivalence: &LogicalEquivalence,
         x: PauliString,
@@ -387,19 +391,19 @@ impl LogicalBasis {
 
     /// Logical X operator.
     #[must_use]
-    pub fn x(&self) -> &PauliString {
+    pub const fn x(&self) -> &PauliString {
         &self.x
     }
 
     /// Logical Y operator.
     #[must_use]
-    pub fn y(&self) -> &PauliString {
+    pub const fn y(&self) -> &PauliString {
         &self.y
     }
 
     /// Logical Z operator.
     #[must_use]
-    pub fn z(&self) -> &PauliString {
+    pub const fn z(&self) -> &PauliString {
         &self.z
     }
 }
@@ -423,6 +427,10 @@ impl LogicalEquivalence {
     /// The implementation materializes the complete group, therefore
     /// `limits.max_stabilizers` and `limits.max_verification_operations`
     /// are hard safety boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] in these cases: an operator or code definition requires at least one qubit; an operator has the wrong number of physical qubits; A stabilizer generator was the identity; exact stabilizer-group materialization would exceed the configured number of elements; the verification operation budget would be exceeded; or when `validate_limits`, `validate_commuting_generators` or `multiply` fails.
     pub fn from_generators(
         num_qubits: usize,
         generators: &[PauliString],
@@ -514,6 +522,10 @@ impl LogicalEquivalence {
     }
 
     /// Construct with canonical default resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when the input is invalid.
     pub fn from_generators_default(
         num_qubits: usize,
         generators: &[PauliString],
@@ -538,12 +550,16 @@ impl LogicalEquivalence {
     /// Consumers should prefer [`Self::is_stabilizer`] instead of depending
     /// on this storage representation.
     #[must_use]
-    pub fn stabilizers(&self) -> &BTreeSet<PauliString> {
+    pub const fn stabilizers(&self) -> &BTreeSet<PauliString> {
         &self.stabilizers
     }
 
     /// Validate the physical dimension of an operator.
-    pub fn validate_dimension(&self, operator: &PauliString) -> LogicalEquivalenceResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] in these cases: an operator has the wrong number of physical qubits.
+    pub const fn validate_dimension(&self, operator: &PauliString) -> LogicalEquivalenceResult<()> {
         if operator.num_qubits() != self.num_qubits {
             return Err(LogicalEquivalenceError::DimensionMismatch {
                 expected: self.num_qubits,
@@ -569,6 +585,10 @@ impl LogicalEquivalence {
 
     /// Determine whether an operator is a member of the complete
     /// stabilizer group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension` fails.
     pub fn is_stabilizer(&self, operator: &PauliString) -> LogicalEquivalenceResult<bool> {
         self.validate_dimension(operator)?;
         Ok(self.stabilizers.contains(operator))
@@ -578,6 +598,10 @@ impl LogicalEquivalence {
     ///
     /// An operator is in the normalizer iff it commutes with every
     /// stabilizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension` or `anticommutes_with` fails.
     pub fn commutes_with_stabilizers(
         &self,
         operator: &PauliString,
@@ -594,6 +618,10 @@ impl LogicalEquivalence {
     }
 
     /// Classify an operator relative to the stabilizer code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension`, `is_stabilizer` or `commutes_with_stabilizers` fails.
     pub fn classify(&self, operator: &PauliString) -> LogicalEquivalenceResult<OperatorClass> {
         self.validate_dimension(operator)?;
 
@@ -620,6 +648,10 @@ impl LogicalEquivalence {
     ///
     /// because Pauli operators are self-inverse in the phase-free
     /// representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension`, `multiply` or `is_stabilizer` fails.
     pub fn compare(
         &self,
         left: &PauliString,
@@ -642,6 +674,10 @@ impl LogicalEquivalence {
     }
 
     /// Return whether two operators belong to the same stabilizer coset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `compare` fails.
     pub fn equivalent(
         &self,
         left: &PauliString,
@@ -651,6 +687,10 @@ impl LogicalEquivalence {
     }
 
     /// Compute and classify `error * correction`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension` or `multiply` fails.
     pub fn classify_residual(
         &self,
         error: &PauliString,
@@ -675,6 +715,10 @@ impl LogicalEquivalence {
     /// - `Unknown` when the operator is outside the normalizer or belongs
     ///   to a logical coset not represented by the supplied single-qubit
     ///   basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension`, `is_stabilizer`, `commutes_with_stabilizers` or `equivalent` fails.
     pub fn logical_effect(
         &self,
         operator: &PauliString,
@@ -713,6 +757,10 @@ impl LogicalEquivalence {
     /// logical action.
     ///
     /// This is the canonical decoder-verification entry point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `validate_dimension` or `multiply` fails.
     pub fn analyze_residual(
         &self,
         error: &PauliString,
@@ -731,6 +779,10 @@ impl LogicalEquivalence {
     ///
     /// If either action is `Unknown`, this returns `false` rather than
     /// claiming equivalence from incomplete information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] when `logical_effect` fails.
     pub fn same_logical_action(
         &self,
         left: &PauliString,
@@ -744,6 +796,10 @@ impl LogicalEquivalence {
     }
 
     /// Verify that a supplied logical basis is valid for this code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalEquivalenceError`] in these cases: A supplied logical basis operator is invalid; A logical basis operator is actually a stabilizer; A logical basis operator does not commute with all stabilizers; logical X and logical Z do not anticommute; A logical basis does not form a complete single-logical-qubit Pauli basis; or when `validate_dimension`, `is_stabilizer`, `commutes_with_stabilizers` or `anticommutes_with` fails.
     pub fn validate_basis(&self, basis: &LogicalBasis) -> LogicalEquivalenceResult<()> {
         self.validate_dimension(basis.x())?;
         self.validate_dimension(basis.y())?;
@@ -785,29 +841,29 @@ impl LogicalEquivalence {
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.x)? {
+        if !self.commutes_with_stabilizers(basis.x())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::X,
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.y)? {
+        if !self.commutes_with_stabilizers(basis.y())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::Y,
             });
         }
 
-        if !self.commutes_with_stabilizers(basis.z)? {
+        if !self.commutes_with_stabilizers(basis.z())? {
             return Err(LogicalEquivalenceError::LogicalBasisNotInNormalizer {
                 logical: LogicalPauli::Z,
             });
         }
 
-        if !basis.x().anticommutes_with(basis.z)? {
+        if !basis.x().anticommutes_with(basis.z())? {
             return Err(LogicalEquivalenceError::LogicalBasisDoesNotAnticommute);
         }
 
-        let derived_y = basis.x().multiply(basis.z)?;
+        let derived_y = basis.x().multiply(basis.z())?;
 
         if derived_y != *basis.y() {
             return Err(LogicalEquivalenceError::InvalidLogicalBasisRelation);
@@ -852,7 +908,8 @@ mod tests {
     fn generators_expand_to_complete_group() {
         let z = one(Pauli::Z);
 
-        let engine = LogicalEquivalence::from_generators_default(1, &[z.clone()]).unwrap();
+        let engine =
+            LogicalEquivalence::from_generators_default(1, std::slice::from_ref(&z)).unwrap();
 
         assert_eq!(engine.stabilizer_count(), 2);
         assert!(engine.is_stabilizer(&z).unwrap());
@@ -862,7 +919,8 @@ mod tests {
     fn stabilizer_difference_is_equivalent() {
         let z = one(Pauli::Z);
 
-        let engine = LogicalEquivalence::from_generators_default(1, &[z.clone()]).unwrap();
+        let engine =
+            LogicalEquivalence::from_generators_default(1, std::slice::from_ref(&z)).unwrap();
 
         let identity = PauliString::identity(1);
 
@@ -990,7 +1048,8 @@ mod tests {
     fn stabilizer_has_identity_logical_effect() {
         let z = one(Pauli::Z);
 
-        let engine = LogicalEquivalence::from_generators_default(1, &[z.clone()]).unwrap();
+        let engine =
+            LogicalEquivalence::from_generators_default(1, std::slice::from_ref(&z)).unwrap();
 
         let basis_x = one(Pauli::X);
         let basis_z = one(Pauli::X);
@@ -1030,23 +1089,34 @@ mod tests {
 
     #[test]
     fn equivalent_operators_have_same_logical_action() {
-        let stabilizer = one(Pauli::Z);
+        // A one-qubit code stabilized by Z encodes no logical qubit (X
+        // anticommutes with Z and Z is itself a stabilizer), so this uses the
+        // two-qubit code <ZZ>, whose logical X is XX and logical Z is ZI.
+        let stabilizer = PauliString::from_paulis(&[Pauli::Z, Pauli::Z]);
 
-        let engine = LogicalEquivalence::from_generators_default(1, &[stabilizer]).unwrap();
+        let engine =
+            LogicalEquivalence::from_generators_default(2, std::slice::from_ref(&stabilizer))
+                .unwrap();
 
-        let x = one(Pauli::X);
-        let z = one(Pauli::Z);
+        let x = PauliString::from_paulis(&[Pauli::X, Pauli::X]);
+        let z = PauliString::from_paulis(&[Pauli::Z, Pauli::I]);
 
         let basis = LogicalBasis::new(&engine, x.clone(), z).unwrap();
 
-        // With a Z stabilizer, X and X*Z belong to the same
-        // stabilizer coset. Their logical action is therefore equal.
-        let xz = x.multiply(&one(Pauli::Z)).unwrap();
+        // XX and XX*ZZ belong to the same stabilizer coset, so their
+        // logical action is equal.
+        let equivalent = x.multiply(&stabilizer).unwrap();
 
-        assert!(engine.same_logical_action(&x, &xz, &basis,).unwrap());
+        assert!(engine
+            .same_logical_action(&x, &equivalent, &basis,)
+            .unwrap());
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn different_logical_actions_are_not_equivalent() {
         let engine = LogicalEquivalence::from_generators_default(1, &[]).unwrap();
 
@@ -1059,6 +1129,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn stabilizer_group_growth_is_bounded() {
         let mut limits = QecLimits::default();
 
@@ -1077,17 +1151,21 @@ mod tests {
 
     #[test]
     fn invalid_verification_budget_is_rejected() {
-        let mut limits = QecLimits::default();
-
-        limits.max_verification_operations = 0;
+        let limits = QecLimits {
+            max_verification_operations: 0,
+            ..QecLimits::default()
+        };
 
         let z = one(Pauli::Z);
 
         let result = LogicalEquivalence::from_generators(1, &[z], &limits);
 
+        // limits.rs defines a zero ceiling as an invalid policy, so a zero
+        // verification budget is rejected as invalid limits before any
+        // verification work is counted.
         assert!(matches!(
             result,
-            Err(LogicalEquivalenceError::VerificationBudgetExceeded { .. })
+            Err(LogicalEquivalenceError::InvalidLimits(_))
         ));
     }
 }

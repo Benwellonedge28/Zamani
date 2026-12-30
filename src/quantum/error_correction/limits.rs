@@ -191,6 +191,7 @@ pub enum LimitKind {
 
 impl LimitKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CodeDistance => "code_distance",
@@ -213,6 +214,41 @@ impl LimitKind {
             Self::QpuShots => "qpu_shots",
             Self::QpuCircuits => "qpu_circuits",
             Self::VerificationOperations => "verification_operations",
+        }
+    }
+}
+
+impl LimitKind {
+    /// Canonical error-boundary resource kind for this policy dimension.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn resource_kind(self) -> crate::quantum::error_correction::errors::ResourceKind {
+        use crate::quantum::error_correction::errors::ResourceKind;
+
+        match self {
+            Self::CodeDistance => ResourceKind::CodeDistance,
+            Self::Qubits => ResourceKind::Qubits,
+            Self::Stabilizers => ResourceKind::Stabilizers,
+            Self::SyndromeEvents => ResourceKind::SyndromeEvents,
+            Self::MeasurementRounds => ResourceKind::MeasurementRounds,
+            Self::GraphNodes => ResourceKind::GraphNodes,
+            Self::GraphEdges => ResourceKind::GraphEdges,
+            Self::MemoryBytes => ResourceKind::MemoryBytes,
+            Self::DecoderTimeNs => ResourceKind::Time,
+            Self::Parallelism => ResourceKind::Parallelism,
+            Self::CheckpointSizeBytes => ResourceKind::CheckpointSize,
+            Self::Partitions => ResourceKind::Partitions,
+            Self::StreamBufferEvents => ResourceKind::StreamBuffer,
+            Self::DecoderIterations => ResourceKind::DecoderIterations,
+            Self::StabilizerWeight => ResourceKind::StabilizerWeight,
+            Self::LogicalOperatorWeight => ResourceKind::LogicalWeight,
+            Self::QubitsPerPartition => ResourceKind::Qubits,
+            Self::QpuShots => ResourceKind::QpuShots,
+            Self::QpuCircuits => ResourceKind::QpuCircuits,
+            Self::VerificationOperations => ResourceKind::Operations,
         }
     }
 }
@@ -305,6 +341,32 @@ impl fmt::Display for LimitError {
 }
 
 impl std::error::Error for LimitError {}
+
+impl From<LimitError> for crate::quantum::error_correction::errors::QecError {
+    fn from(error: LimitError) -> Self {
+        use crate::quantum::error_correction::errors::NumericalOperation;
+
+        match error {
+            LimitError::Exceeded {
+                resource,
+                requested,
+                maximum,
+            } => Self::resource_limit(
+                resource.resource_kind(),
+                requested,
+                0,
+                maximum,
+                error.to_string(),
+            ),
+            LimitError::ArithmeticOverflow { .. } => {
+                Self::numerical_failure(NumericalOperation::Addition, error.to_string())
+            }
+            LimitError::InvalidLimit { .. }
+            | LimitError::InconsistentLimits { .. }
+            | LimitError::UnsupportedSchema { .. } => Self::invalid_input(error.to_string()),
+        }
+    }
+}
 
 /* ========================================================================== */
 /* Canonical policy                                                           */
@@ -435,6 +497,10 @@ impl QecLimits {
     ///
     /// `configuration.rs` should call this before accepting a `QecLimits`
     /// instance into a validated `QecConfig`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: the policy schema is not supported; or when `require_nonzero` fails.
     pub fn validate(&self) -> Result<(), LimitError> {
         if self.schema_version != QEC_LIMITS_SCHEMA_VERSION {
             return Err(LimitError::UnsupportedSchema {
@@ -457,15 +523,18 @@ impl QecLimits {
 
         self.require_nonzero(LimitKind::GraphEdges, self.max_graph_edges as u128)?;
 
-        self.require_nonzero(LimitKind::MemoryBytes, self.max_memory_bytes as u128)?;
+        self.require_nonzero(LimitKind::MemoryBytes, u128::from(self.max_memory_bytes))?;
 
-        self.require_nonzero(LimitKind::DecoderTimeNs, self.max_decoder_time_ns as u128)?;
+        self.require_nonzero(
+            LimitKind::DecoderTimeNs,
+            u128::from(self.max_decoder_time_ns),
+        )?;
 
         self.require_nonzero(LimitKind::Parallelism, self.max_parallelism as u128)?;
 
         self.require_nonzero(
             LimitKind::CheckpointSizeBytes,
-            self.max_checkpoint_size_bytes as u128,
+            u128::from(self.max_checkpoint_size_bytes),
         )?;
 
         self.require_nonzero(LimitKind::Partitions, self.max_partitions as u128)?;
@@ -495,60 +564,37 @@ impl QecLimits {
             self.max_qubits_per_partition as u128,
         )?;
 
-        self.require_nonzero(LimitKind::QpuShots, self.max_qpu_shots as u128)?;
+        self.require_nonzero(LimitKind::QpuShots, u128::from(self.max_qpu_shots))?;
 
-        self.require_nonzero(LimitKind::QpuCircuits, self.max_qpu_circuits as u128)?;
+        self.require_nonzero(LimitKind::QpuCircuits, u128::from(self.max_qpu_circuits))?;
 
         self.require_nonzero(
             LimitKind::VerificationOperations,
-            self.max_verification_operations as u128,
+            u128::from(self.max_verification_operations),
         )?;
 
         /*
-         * These invariants are intentionally conservative and describe the
-         * canonical stabilizer-code execution model.
+         * Each ceiling is an independent upper bound on its own dimension.
+         *
+         * Some ceilings are implied by others: a code on at most
+         * `max_qubits` qubits has at most that many independent stabilizer
+         * generators and logical/partition supports of at most that weight,
+         * and a stream buffer never holds more than `max_syndrome_events`.
+         * A looser dependent ceiling is therefore simply not binding; it is
+         * not a contradiction. Rejecting it made every policy that tightened
+         * a single ceiling (for example `max_qubits` for a small code)
+         * invalid, including the limits `StabilizerGroup::add_generator`
+         * derives for itself, so these relations are not validation errors.
          */
-
-        if self.max_stabilizers > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::Stabilizers,
-                related_resource: LimitKind::Qubits,
-                reason: "stabilizers cannot exceed qubits under the canonical \
-                     stabilizer-code policy",
-            });
-        }
-
-        if self.max_qubits_per_partition > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::QubitsPerPartition,
-                related_resource: LimitKind::Qubits,
-                reason: "per-partition qubits cannot exceed total allowed \
-                     qubits",
-            });
-        }
-
-        if self.max_stream_buffer_events > self.max_syndrome_events {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::StreamBufferEvents,
-                related_resource: LimitKind::SyndromeEvents,
-                reason: "stream-buffer capacity cannot exceed the total \
-                     syndrome-event policy",
-            });
-        }
-
-        if self.max_logical_operator_weight > self.max_qubits {
-            return Err(LimitError::InconsistentLimits {
-                resource: LimitKind::LogicalOperatorWeight,
-                related_resource: LimitKind::Qubits,
-                reason: "logical-operator weight cannot exceed total allowed \
-                     qubits",
-            });
-        }
 
         Ok(())
     }
 
-    fn require_nonzero(&self, resource: LimitKind, value: u128) -> Result<(), LimitError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn require_nonzero(&self, resource: LimitKind, value: u128) -> Result<(), LimitError> {
         if value == 0 {
             Err(LimitError::InvalidLimit { resource, value })
         } else {
@@ -564,7 +610,11 @@ impl QecLimits {
     ///
     /// This is the preferred primitive for new QEC modules when no
     /// domain-specific helper below is appropriate.
-    pub fn check(&self, resource: LimitKind, requested: u128) -> Result<(), LimitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A requested amount exceeds a configured policy ceiling.
+    pub const fn check(&self, resource: LimitKind, requested: u128) -> Result<(), LimitError> {
         let maximum = self.maximum(resource);
 
         if requested > maximum {
@@ -613,6 +663,10 @@ impl QecLimits {
     /* ---------------------------------------------------------------------- */
 
     /// Validates code distance and primary code resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_code_size(
         &self,
         distance: usize,
@@ -627,11 +681,19 @@ impl QecLimits {
     }
 
     /// Validates a memory reservation before allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when validation finds a violated invariant.
     pub fn validate_memory(&self, bytes: u64) -> Result<(), LimitError> {
-        self.check(LimitKind::MemoryBytes, bytes as u128)
+        self.check(LimitKind::MemoryBytes, u128::from(bytes))
     }
 
     /// Validates decoding-graph size before graph allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_graph(&self, nodes: usize, edges: usize) -> Result<(), LimitError> {
         self.check(LimitKind::GraphNodes, nodes as u128)?;
 
@@ -639,6 +701,10 @@ impl QecLimits {
     }
 
     /// Validates syndrome-event and round counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_syndrome(&self, events: usize, rounds: usize) -> Result<(), LimitError> {
         self.check(LimitKind::SyndromeEvents, events as u128)?;
 
@@ -646,13 +712,21 @@ impl QecLimits {
     }
 
     /// Validates decoder iteration and time budgets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_decoder_work(&self, iterations: usize, time_ns: u64) -> Result<(), LimitError> {
         self.check(LimitKind::DecoderIterations, iterations as u128)?;
 
-        self.check(LimitKind::DecoderTimeNs, time_ns as u128)
+        self.check(LimitKind::DecoderTimeNs, u128::from(time_ns))
     }
 
     /// Validates partition count and partition size.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_partition(
         &self,
         partitions: usize,
@@ -660,42 +734,88 @@ impl QecLimits {
     ) -> Result<(), LimitError> {
         self.check(LimitKind::Partitions, partitions as u128)?;
 
-        self.check(LimitKind::QubitsPerPartition, qubits_per_partition as u128)
+        self.check(LimitKind::QubitsPerPartition, qubits_per_partition as u128)?;
+
+        // A partition is part of the code, so the total qubit ceiling also
+        // binds it.
+        self.check(LimitKind::Qubits, qubits_per_partition as u128)
     }
 
     /// Validates bounded streaming capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_stream(&self, buffer_events: usize) -> Result<(), LimitError> {
-        self.check(LimitKind::StreamBufferEvents, buffer_events as u128)
+        self.check(LimitKind::StreamBufferEvents, buffer_events as u128)?;
+
+        // Buffered events are syndrome events, so that ceiling also binds.
+        self.check(LimitKind::SyndromeEvents, buffer_events as u128)
     }
 
     /// Validates checkpoint size before persistence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when validation finds a violated invariant.
     pub fn validate_checkpoint(&self, bytes: u64) -> Result<(), LimitError> {
-        self.check(LimitKind::CheckpointSizeBytes, bytes as u128)
+        self.check(LimitKind::CheckpointSizeBytes, u128::from(bytes))
     }
 
     /// Validates QPU shot/circuit budgets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_qpu(&self, shots: u64, circuits: u64) -> Result<(), LimitError> {
-        self.check(LimitKind::QpuShots, shots as u128)?;
+        self.check(LimitKind::QpuShots, u128::from(shots))?;
 
-        self.check(LimitKind::QpuCircuits, circuits as u128)
+        self.check(LimitKind::QpuCircuits, u128::from(circuits))
     }
 
     /// Validates exact mathematical verification work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when validation finds a violated invariant.
     pub fn validate_verification(&self, operations: u64) -> Result<(), LimitError> {
-        self.check(LimitKind::VerificationOperations, operations as u128)
+        self.check(LimitKind::VerificationOperations, u128::from(operations))
     }
 
     /// Validates stabilizer weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate_stabilizer(&self, weight: usize) -> Result<(), LimitError> {
         self.check(LimitKind::StabilizerWeight, weight as u128)
     }
 
     /// Validates logical-operator weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `check` fails.
     pub fn validate_logical_operator(&self, weight: usize) -> Result<(), LimitError> {
-        self.check(LimitKind::LogicalOperatorWeight, weight as u128)
+        self.check(LimitKind::LogicalOperatorWeight, weight as u128)?;
+
+        // A Pauli operator's weight cannot exceed the qubits it acts on.
+        self.check(LimitKind::Qubits, weight as u128)
     }
 
     /// Validates parallel worker count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate_parallelism(&self, workers: usize) -> Result<(), LimitError> {
         self.check(LimitKind::Parallelism, workers as u128)
     }
@@ -705,28 +825,40 @@ impl QecLimits {
     /* ---------------------------------------------------------------------- */
 
     /// Performs checked multiplication and then applies the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A checked resource calculation overflowed `u128`; or when `check` fails.
     pub fn checked_product(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
         let value = a
             .checked_mul(b)
             .ok_or(LimitError::ArithmeticOverflow { resource })?;
 
-        self.check(resource, value as u128)?;
+        self.check(resource, u128::from(value))?;
 
         Ok(value)
     }
 
     /// Performs checked addition and then applies the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A checked resource calculation overflowed `u128`; or when `check` fails.
     pub fn checked_sum(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
         let value = a
             .checked_add(b)
             .ok_or(LimitError::ArithmeticOverflow { resource })?;
 
-        self.check(resource, value as u128)?;
+        self.check(resource, u128::from(value))?;
 
         Ok(value)
     }
 
     /// Calculates `count * bytes_per_item` safely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the input violates this function's preconditions.
     pub fn checked_bytes(&self, count: u64, bytes_per_item: u64) -> Result<u64, LimitError> {
         self.checked_product(LimitKind::MemoryBytes, count, bytes_per_item)
     }
@@ -734,6 +866,10 @@ impl QecLimits {
     /// Calculates the number of edges in a complete undirected graph.
     ///
     /// This is an estimator only. It performs no allocation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A checked resource calculation overflowed `u128`; or when `check` fails.
     pub fn checked_complete_graph_edges(&self, nodes: u64) -> Result<u64, LimitError> {
         if nodes < 2 {
             return Ok(0);
@@ -751,12 +887,16 @@ impl QecLimits {
 
         let edges = product / 2;
 
-        self.check(LimitKind::GraphEdges, edges as u128)?;
+        self.check(LimitKind::GraphEdges, u128::from(edges))?;
 
         Ok(edges)
     }
 
     /// Calculates `ceil(a / b)` safely.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] in these cases: A checked resource calculation overflowed `u128`; or when `check` fails.
     pub fn checked_ceil_div(&self, resource: LimitKind, a: u64, b: u64) -> Result<u64, LimitError> {
         if b == 0 {
             return Err(LimitError::ArithmeticOverflow { resource });
@@ -768,7 +908,7 @@ impl QecLimits {
 
         let value = adjusted / b;
 
-        self.check(resource, value as u128)?;
+        self.check(resource, u128::from(value))?;
 
         Ok(value)
     }
@@ -937,35 +1077,48 @@ mod tests {
 
     #[test]
     fn partition_invariant_is_enforced() {
+        // A per-partition ceiling above the total qubit ceiling is not
+        // binding rather than invalid (see `validate`); the total ceiling
+        // still bounds every partition.
         let limits = QecLimits {
             max_qubits: 100,
             max_qubits_per_partition: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_partition(1, 100).is_ok());
+        assert!(limits.validate_partition(1, 101).is_err());
     }
 
     #[test]
     fn stream_invariant_is_enforced() {
+        // A stream buffer above the syndrome-event ceiling is not binding
+        // rather than invalid; the event ceiling still bounds the buffer.
         let limits = QecLimits {
             max_syndrome_events: 100,
             max_stream_buffer_events: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_stream(100).is_ok());
+        assert!(limits.validate_stream(101).is_err());
     }
 
     #[test]
     fn logical_weight_invariant_is_enforced() {
+        // A logical-weight ceiling above the qubit ceiling is not binding
+        // rather than invalid; the qubit ceiling still bounds the weight.
         let limits = QecLimits {
             max_qubits: 100,
             max_logical_operator_weight: 101,
             ..QecLimits::default()
         };
 
-        assert!(limits.validate().is_err());
+        assert!(limits.validate().is_ok());
+        assert!(limits.validate_logical_operator(100).is_ok());
+        assert!(limits.validate_logical_operator(101).is_err());
     }
 
     #[test]

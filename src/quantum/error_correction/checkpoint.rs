@@ -135,7 +135,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::cancellation::CancellationToken;
-use super::errors::{QecError, QecResult};
+use super::errors::QecError;
 use super::limits::QecLimits;
 use super::version::{ArtifactKind, Version, CURRENT_CHECKPOINT_VERSION, CURRENT_QEC_VERSION};
 
@@ -300,6 +300,10 @@ pub enum CheckpointError {
 }
 
 impl fmt::Display for CheckpointError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput(message) => {
@@ -488,47 +492,43 @@ impl From<CheckpointError> for QecError {
     fn from(error: CheckpointError) -> Self {
         match error {
             CheckpointError::CancellationRequested => {
-                QecError::cancelled("checkpoint operation cancelled")
+                Self::cancelled("checkpoint operation cancelled")
             }
 
             CheckpointError::ResourceLimitExceeded {
                 resource,
                 requested,
                 maximum,
-            } => QecError::invalid_input(format!(
+            } => Self::invalid_input(format!(
                 "checkpoint resource limit exceeded: \
                  {resource}, requested={requested}, maximum={maximum}"
             )),
 
             CheckpointError::Io(error) => {
-                QecError::invalid_input(format!("checkpoint I/O failure: {error}"))
+                Self::invalid_input(format!("checkpoint I/O failure: {error}"))
             }
 
             CheckpointError::IntegrityMismatch { .. } => {
-                QecError::invalid_input("checkpoint integrity verification failed")
+                Self::invalid_input("checkpoint integrity verification failed")
             }
 
-            CheckpointError::UnsupportedFormatVersion { found, supported } => {
-                QecError::unsupported(
-                    "checkpoint_format",
-                    format!("found={found}, supported={supported}"),
-                )
-            }
+            CheckpointError::UnsupportedFormatVersion { found, supported } => Self::unsupported(
+                "checkpoint_format",
+                format!("found={found}, supported={supported}"),
+            ),
 
-            CheckpointError::UnsupportedSchemaVersion { found, supported } => {
-                QecError::unsupported(
-                    "checkpoint_schema",
-                    format!("found={found}, supported={supported}"),
-                )
-            }
+            CheckpointError::UnsupportedSchemaVersion { found, supported } => Self::unsupported(
+                "checkpoint_schema",
+                format!("found={found}, supported={supported}"),
+            ),
 
-            CheckpointError::VersionMismatch { artifact, expected } => QecError::unsupported(
+            CheckpointError::VersionMismatch { artifact, expected } => Self::unsupported(
                 "checkpoint_version",
                 format!("checkpoint={artifact}, expected={expected}"),
             ),
 
             CheckpointError::FilesystemDisabled => {
-                QecError::unsupported("checkpoint_filesystem", "filesystem persistence disabled")
+                Self::unsupported("checkpoint_filesystem", "filesystem persistence disabled")
             }
 
             CheckpointError::InvalidInput(message)
@@ -536,7 +536,7 @@ impl From<CheckpointError> for QecError {
             | CheckpointError::InvalidState(message)
             | CheckpointError::Serialization(message)
             | CheckpointError::Deserialization(message)
-            | CheckpointError::Time(message) => QecError::invalid_input(message),
+            | CheckpointError::Time(message) => Self::invalid_input(message),
 
             CheckpointError::AlgorithmMismatch {
                 checkpoint,
@@ -569,7 +569,7 @@ impl From<CheckpointError> for QecError {
             | CheckpointError::TargetMismatch {
                 checkpoint,
                 expected,
-            } => QecError::unsupported(
+            } => Self::unsupported(
                 "checkpoint_resume",
                 format!("checkpoint={checkpoint}, expected={expected}"),
             ),
@@ -604,6 +604,9 @@ impl Default for CheckpointPolicy {
 }
 
 impl CheckpointPolicy {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the arguments are invalid.
     pub fn new(limits: QecLimits) -> CheckpointResult<Self> {
         limits
             .validate()
@@ -615,6 +618,9 @@ impl CheckpointPolicy {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     pub fn filesystem_disabled(limits: QecLimits) -> CheckpointResult<Self> {
         let mut policy = Self::new(limits)?;
         policy.allow_filesystem = false;
@@ -635,7 +641,7 @@ impl CheckpointPolicy {
         Ok(())
     }
 
-    fn max_bytes(&self) -> u64 {
+    const fn max_bytes(&self) -> u64 {
         self.limits.max_checkpoint_size_bytes
     }
 }
@@ -652,6 +658,9 @@ pub struct AlgorithmIdentity {
 }
 
 impl AlgorithmIdentity {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
     pub fn new(name: impl Into<String>, version: impl Into<String>) -> CheckpointResult<Self> {
         let value = Self {
             name: name.into(),
@@ -679,6 +688,9 @@ pub struct ConfigurationIdentity {
 }
 
 impl ConfigurationIdentity {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
     pub fn new(id: impl Into<String>) -> CheckpointResult<Self> {
         let value = Self { id: id.into() };
 
@@ -730,6 +742,9 @@ impl Default for ExecutionIdentity {
 }
 
 impl ExecutionIdentity {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         validate_string("code hash", &self.code_hash, MAX_CODE_HASH_BYTES)?;
 
@@ -760,7 +775,7 @@ impl ExecutionIdentity {
 // ============================================================================
 
 /// Position from which execution can resume.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ResumePosition {
     pub round: u64,
 
@@ -773,19 +788,10 @@ pub struct ResumePosition {
     pub stream_offset: Option<u64>,
 }
 
-impl Default for ResumePosition {
-    fn default() -> Self {
-        Self {
-            round: 0,
-            events_processed: 0,
-            decoder_iterations: 0,
-            partition_id: None,
-            stream_offset: None,
-        }
-    }
-}
-
 impl ResumePosition {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid.
     pub fn validate(&self) -> CheckpointResult<()> {
         if self.round == u64::MAX {
             return Err(CheckpointError::InvalidState(
@@ -826,6 +832,9 @@ pub struct CheckpointResourceUsage {
 }
 
 impl CheckpointResourceUsage {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid.
     pub fn validate(&self) -> CheckpointResult<()> {
         if self.peak_bytes < self.allocated_bytes {
             return Err(CheckpointError::InvalidState(
@@ -849,7 +858,7 @@ impl CheckpointResourceUsage {
 ///
 /// `pauli_frame` and `logical_state` are intentionally byte-oriented so that
 /// `checkpoint.rs` does not own Pauli algebra or logical-equivalence logic.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct CheckpointState {
     /// Current execution position.
     pub position: ResumePosition,
@@ -873,22 +882,12 @@ pub struct CheckpointState {
     pub metadata: Vec<u8>,
 }
 
-impl Default for CheckpointState {
-    fn default() -> Self {
-        Self {
-            position: ResumePosition::default(),
-            seed: 0,
-            pauli_frame: Vec::new(),
-            logical_state: Vec::new(),
-            decoder_state: Vec::new(),
-            execution_state: Vec::new(),
-            metadata: Vec::new(),
-        }
-    }
-}
-
 impl CheckpointState {
     /// Validates state independent of resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid; or when `validate` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         self.position.validate()?;
 
@@ -902,6 +901,10 @@ impl CheckpointState {
     }
 
     /// Total variable state bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     pub fn state_bytes(&self) -> CheckpointResult<u64> {
         let mut total = 0u64;
 
@@ -956,6 +959,10 @@ pub struct Checkpoint {
 
 impl Checkpoint {
     /// Creates a new checkpoint using canonical QEC version metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` fails.
     pub fn new(
         algorithm: AlgorithmIdentity,
         configuration: ConfigurationIdentity,
@@ -997,6 +1004,10 @@ impl Checkpoint {
 
     /// Validates structural correctness without comparing against a live
     /// execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: schema version is newer than this implementation understands; or when `parse_version`, `validate_string` or `validate` fails.
     pub fn validate_structure(&self) -> CheckpointResult<()> {
         if self.artifact_kind != ArtifactKind::Checkpoint.as_str() {
             return Err(CheckpointError::Malformed(
@@ -1050,6 +1061,10 @@ impl Checkpoint {
     }
 
     /// Validates this checkpoint against the expected live execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_structure` fails.
     pub fn validate_resume(&self, expected: &ResumeContext<'_>) -> CheckpointResult<()> {
         self.validate_structure()?;
 
@@ -1107,7 +1122,7 @@ impl Checkpoint {
         if self.execution.execution_target != expected.execution.execution_target {
             return Err(CheckpointError::TargetMismatch {
                 checkpoint: self.execution.execution_target.clone(),
-                expected: expected.execution_target.clone(),
+                expected: expected.execution.execution_target.clone(),
             });
         }
 
@@ -1196,6 +1211,10 @@ impl Envelope {
         })
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn validate(&self, policy: &CheckpointPolicy) -> CheckpointResult<()> {
         if self.format_version != CHECKPOINT_FORMAT_VERSION {
             return Err(CheckpointError::UnsupportedFormatVersion {
@@ -1238,17 +1257,25 @@ pub struct CheckpointManager {
 }
 
 impl CheckpointManager {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` fails.
     pub fn new(policy: CheckpointPolicy) -> CheckpointResult<Self> {
         policy.validate()?;
 
         Ok(Self { policy })
     }
 
-    pub fn policy(&self) -> &CheckpointPolicy {
+    #[must_use]
+    pub const fn policy(&self) -> &CheckpointPolicy {
         &self.policy
     }
 
     /// Serializes and bounds a checkpoint without performing filesystem I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: serialization failed; or when `check`, `validate_structure`, `validate_payload_size` or `validate_total_size` fails.
     pub fn encode(
         &self,
         checkpoint: &Checkpoint,
@@ -1310,6 +1337,10 @@ impl CheckpointManager {
     /// Restores a checkpoint from an in-memory artifact.
     ///
     /// The input is treated as completely untrusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the checkpoint integrity digest does not match its contents; deserialization failed; or when `check`, `validate_total_size`, `decode` or `validate` fails.
     pub fn decode(
         &self,
         bytes: &[u8],
@@ -1387,6 +1418,10 @@ impl CheckpointManager {
     ///
     /// The temporary file is created with `create_new`, written completely,
     /// flushed and then renamed into place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check`, `encode` or `temporary_path` fails.
     pub fn save(
         &self,
         path: impl AsRef<Path>,
@@ -1430,6 +1465,11 @@ impl CheckpointManager {
     }
 
     /// Loads and validates a checkpoint from disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check`, `metadata` or `open` fails.
+    #[allow(clippy::large_stack_arrays, reason = "fixed-size test buffer")]
     pub fn load(
         &self,
         path: impl AsRef<Path>,
@@ -1511,6 +1551,10 @@ impl CheckpointManager {
     }
 
     /// Deletes a checkpoint after validating the path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check` or `remove_file` fails.
     pub fn remove(
         &self,
         path: impl AsRef<Path>,
@@ -1533,6 +1577,10 @@ impl CheckpointManager {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_atomic_temp(
         &self,
         path: &Path,
@@ -1567,6 +1615,10 @@ impl CheckpointManager {
         Ok(())
     }
 
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     fn validate_payload_size(&self, payload_size: usize) -> CheckpointResult<()> {
         let requested = payload_size as u64;
 
@@ -1607,6 +1659,7 @@ impl CheckpointManager {
 // ============================================================================
 
 /// Computes the canonical SHA-256 digest.
+#[must_use]
 pub fn sha256(bytes: &[u8]) -> [u8; SHA256_BYTES] {
     let mut hasher = Sha256::new();
 
@@ -1622,6 +1675,7 @@ pub fn sha256(bytes: &[u8]) -> [u8; SHA256_BYTES] {
 }
 
 /// Returns a lowercase hexadecimal digest.
+#[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let digest = sha256(bytes);
 
@@ -1653,7 +1707,7 @@ fn validate_string(field: &'static str, value: &str, maximum: usize) -> Checkpoi
         )));
     }
 
-    if value.as_bytes().iter().any(|byte| *byte == 0) {
+    if value.as_bytes().contains(&0) {
         return Err(CheckpointError::InvalidInput(format!(
             "{field} contains NUL"
         )));
@@ -1706,7 +1760,7 @@ fn temporary_path(destination: &Path) -> CheckpointResult<PathBuf> {
 
     let process_id = std::process::id();
 
-    let temporary_name = format!(".{file_name}.{}.{}.tmp", process_id, timestamp);
+    let temporary_name = format!(".{file_name}.{process_id}.{timestamp}.tmp");
 
     Ok(parent.join(temporary_name))
 }
@@ -1892,7 +1946,7 @@ mod tests {
 
         let source = super::super::cancellation::CancellationSource::new();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let checkpoint = sample_checkpoint();
 

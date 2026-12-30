@@ -131,7 +131,7 @@ use core::fmt;
 use sha2::{Digest, Sha256};
 
 use super::configuration::QecConfig;
-use super::decoder::{DecodeContext, DecodeInput, Decoder, DecoderMetadata};
+use super::decoder::{DecodeContext, DecodeInput, DecoderMetadata};
 use super::decoder_result::{DecodeResult, DecoderId};
 use super::errors::{QecError, QecResult};
 use super::version::{
@@ -271,6 +271,10 @@ impl ReplayStatus {
 
 /// Validation and execution policy for replay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReplayOptions {
     /// Require compatible QEC version.
     pub strict_version: bool,
@@ -298,6 +302,21 @@ pub struct ReplayOptions {
 
     /// Perform decoder admission/resource/capability preflight.
     pub resource_preflight: bool,
+
+    /// Fingerprint of the code the replay runs against now.
+    ///
+    /// `strict_code` compares this with the recorded code fingerprint, so a
+    /// strict replay needs it; see [`Self::with_current_code`].
+    pub current_code_fingerprint: Option<ReplayFingerprint>,
+}
+
+impl ReplayOptions {
+    /// Supplies the fingerprint of the code the replay runs against now.
+    #[must_use]
+    pub const fn with_current_code(mut self, fingerprint: ReplayFingerprint) -> Self {
+        self.current_code_fingerprint = Some(fingerprint);
+        self
+    }
 }
 
 impl Default for ReplayOptions {
@@ -312,6 +331,7 @@ impl Default for ReplayOptions {
             strict_seed: true,
             verify_expected_result: true,
             resource_preflight: true,
+            current_code_fingerprint: None,
         }
     }
 }
@@ -342,7 +362,7 @@ pub struct ReplayOutcome {
 impl ReplayOutcome {
     /// Creates a replay outcome.
     #[must_use]
-    fn new(
+    const fn new(
         replay_id: ReplayId,
         status: ReplayStatus,
         result: DecodeResult,
@@ -372,7 +392,7 @@ impl ReplayOutcome {
 
     /// Returns the actual decoder result.
     #[must_use]
-    pub fn result(&self) -> &DecodeResult {
+    pub const fn result(&self) -> &DecodeResult {
         &self.result
     }
 
@@ -474,6 +494,14 @@ impl ReplayRecord {
     /// mathematical verification layer.
     ///
     /// `backend_id` and `backend_version` must contain public identity only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; invalid syndrome or detection-event data; or when `validate_public_identifier` or `configuration_fingerprint` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn from_execution(
         config: &QecConfig,
         decoder: &DecoderMetadata,
@@ -612,7 +640,7 @@ impl ReplayRecord {
 
     /// Returns canonical decoder input.
     #[must_use]
-    pub fn input(&self) -> &DecodeInput {
+    pub const fn input(&self) -> &DecodeInput {
         &self.input
     }
 
@@ -649,6 +677,7 @@ impl ReplayRecord {
     /// Attaches an opaque Pauli-frame fingerprint.
     ///
     /// The Pauli-frame implementation remains outside this module.
+    #[must_use]
     pub fn with_pauli_frame_fingerprint(mut self, fingerprint: ReplayFingerprint) -> Self {
         self.pauli_frame_fingerprint = Some(fingerprint);
         self.recompute_replay_id();
@@ -656,6 +685,10 @@ impl ReplayRecord {
     }
 
     /// Attaches a checkpoint reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate_public_identifier` fails.
     pub fn with_checkpoint_reference(mut self, reference: impl Into<String>) -> QecResult<Self> {
         let reference = reference.into();
 
@@ -671,6 +704,7 @@ impl ReplayRecord {
     ///
     /// This is useful for reproduction-only records where no historical
     /// result is available.
+    #[must_use]
     pub fn without_expected_result(mut self) -> Self {
         self.expected_result_fingerprint = None;
         self.recompute_replay_id();
@@ -678,6 +712,10 @@ impl ReplayRecord {
     }
 
     /// Validates the structural and version portions of this record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; generic malformed or invalid caller input; A checkpoint failed integrity validation; or when `validate_public_identifier` fails.
     pub fn validate(&self) -> QecResult<()> {
         if self.schema_version != ArtifactKind::Replay.current_version() {
             return Err(QecError::VersionMismatch {
@@ -739,6 +777,10 @@ impl ReplayRecord {
     }
 
     /// Validates this record against the current execution environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; an internal invariant was violated; A decoder failed to produce a valid result; A classical backend failed; or when `validate` or `configuration_fingerprint` fails.
     pub fn validate_against(
         &self,
         config: &QecConfig,
@@ -765,14 +807,11 @@ impl ReplayRecord {
             }
         }
 
-        if options.strict_code && self.code_fingerprint != self.code_fingerprint {
-            return Err(QecError::InternalInvariantViolation {
-                invariant: "replay code identity comparison",
-                message: "replay code identity comparison was not supplied with \
-                     a current code identity"
-                    .to_owned(),
-            });
-        }
+        check_code_identity(
+            options.strict_code,
+            self.code_fingerprint,
+            options.current_code_fingerprint,
+        )?;
 
         if options.strict_decoder {
             if decoder.id() != self.decoder_id {
@@ -923,12 +962,20 @@ pub trait ReplayExecutor: Send + Sync {
     /// the requested seed.
     ///
     /// The implementation should delegate to `deterministic.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     fn validate_seed(&self, seed: u64, _context: &DecodeContext<'_>) -> QecResult<()> {
         let _ = seed;
         Ok(())
     }
 
     /// Executes the canonical decoder input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn execute(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult>;
 }
 
@@ -936,7 +983,43 @@ pub trait ReplayExecutor: Send + Sync {
 /* Replay orchestration                                                       */
 /* ========================================================================== */
 
+/// Checks the recorded code identity against the current one.
+///
+/// When `strict` is set, the current fingerprint must be supplied and equal
+/// the recorded one. When it is not set, a supplied fingerprint that differs
+/// is still an error, because the caller has shown that the codes differ.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+fn check_code_identity(
+    strict: bool,
+    recorded: ReplayFingerprint,
+    current: Option<ReplayFingerprint>,
+) -> QecResult<()> {
+    match current {
+        Some(current) if current != recorded => Err(QecError::VersionMismatch {
+            component: "code identity".to_owned(),
+            expected: recorded.to_string(),
+            actual: current.to_string(),
+            message: "replay code differs from the recorded code".to_owned(),
+        }),
+        Some(_) => Ok(()),
+        None if strict => Err(QecError::InternalInvariantViolation {
+            invariant: "replay code identity comparison".to_owned(),
+            message: "strict code replay needs the current code fingerprint; \
+                 supply it with ReplayOptions::with_current_code"
+                .to_owned(),
+        }),
+        None => Ok(()),
+    }
+}
+
 /// Replays one deterministic execution.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; or when `validate`, `validate_against`, `preflight` or `check` fails.
 pub fn replay(
     record: &ReplayRecord,
     executor: &dyn ReplayExecutor,
@@ -1065,7 +1148,7 @@ fn result_fingerprint(result: &DecodeResult) -> ReplayFingerprint {
     hasher.update([result.termination() as u8]);
     hasher.update(result.iterations().to_le_bytes());
 
-    hash_string(&mut hasher, &format!("{:?}", result));
+    hash_string(&mut hasher, &format!("{result:?}"));
 
     ReplayFingerprint::from_bytes(digest_to_array(hasher.finalize()))
 }
@@ -1074,6 +1157,10 @@ fn result_fingerprint(result: &DecodeResult) -> ReplayFingerprint {
 /* Validation helpers                                                         */
 /* ========================================================================== */
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn validate_public_identifier(field: &'static str, value: &str) -> QecResult<()> {
     if value.is_empty() {
         return Err(QecError::InvalidInput {
@@ -1150,6 +1237,36 @@ fn digest_to_array(digest: sha2::digest::Output<Sha256>) -> [u8; REPLAY_FINGERPR
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fingerprint(byte: u8) -> ReplayFingerprint {
+        ReplayFingerprint::from_bytes([byte; REPLAY_FINGERPRINT_SIZE])
+    }
+
+    #[test]
+    fn strict_code_check_needs_the_current_code() {
+        assert!(check_code_identity(true, fingerprint(1), None).is_err());
+        assert!(check_code_identity(true, fingerprint(1), Some(fingerprint(1))).is_ok());
+    }
+
+    #[test]
+    fn a_different_code_is_refused() {
+        assert!(matches!(
+            check_code_identity(true, fingerprint(1), Some(fingerprint(2))),
+            Err(QecError::VersionMismatch { .. })
+        ));
+
+        // Even without the strict switch, a supplied code that differs is
+        // refused.
+        assert!(check_code_identity(false, fingerprint(1), Some(fingerprint(2))).is_err());
+        assert!(check_code_identity(false, fingerprint(1), None).is_ok());
+    }
+
+    #[test]
+    fn current_code_is_carried_by_the_options() {
+        let options = ReplayOptions::default().with_current_code(fingerprint(3));
+
+        assert_eq!(options.current_code_fingerprint, Some(fingerprint(3)));
+    }
 
     #[test]
     fn fingerprint_is_deterministic() {

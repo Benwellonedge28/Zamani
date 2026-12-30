@@ -228,7 +228,15 @@ impl StreamMode {
     }
 
     /// Validates the mode.
-    pub fn validate(self) -> Result<(), StreamingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StreamingError`] in these cases: the configured history size is invalid.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn validate(self) -> Result<(), StreamingError> {
         match self {
             Self::Minimal => Ok(()),
 
@@ -408,9 +416,13 @@ impl fmt::Display for StreamingError {
 impl std::error::Error for StreamingError {}
 
 impl From<StreamingError> for QecError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: StreamingError) -> Self {
         match &error {
-            StreamingError::BufferFull { capacity } => QecError::resource_limit(
+            StreamingError::BufferFull { capacity } => Self::resource_limit(
                 ResourceKind::StreamBuffer,
                 *capacity as u128 + 1,
                 *capacity as u128,
@@ -418,7 +430,7 @@ impl From<StreamingError> for QecError {
                 error.to_string(),
             ),
 
-            StreamingError::SequenceOverflow => QecError::invalid_input(error.to_string()),
+            StreamingError::SequenceOverflow => Self::invalid_input(error.to_string()),
 
             StreamingError::OutOfOrderRound { .. }
             | StreamingError::InvalidHistorySize { .. }
@@ -427,7 +439,7 @@ impl From<StreamingError> for QecError {
             | StreamingError::UnsupportedStateVersion { .. }
             | StreamingError::InvalidState { .. }
             | StreamingError::NotAcceptingInput
-            | StreamingError::TerminalState => QecError::invalid_input(error.to_string()),
+            | StreamingError::TerminalState => Self::invalid_input(error.to_string()),
         }
     }
 }
@@ -500,7 +512,7 @@ pub struct StreamItem {
 
 impl StreamItem {
     /// Creates a stream item.
-    fn new(sequence: u64, syndrome: Syndrome) -> Self {
+    const fn new(sequence: u64, syndrome: Syndrome) -> Self {
         Self { sequence, syndrome }
     }
 
@@ -543,13 +555,13 @@ pub struct StreamOutput {
 impl StreamOutput {
     /// Returns `true` when no detection event was generated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.events.is_empty()
     }
 
     /// Returns the number of detection events.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.events.len()
     }
 }
@@ -642,7 +654,7 @@ impl fmt::Debug for SyndromeStream {
             .field("next_sequence", &self.next_sequence)
             .field("status", &self.status)
             .field("metrics", &self.metrics)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -652,16 +664,28 @@ impl SyndromeStream {
     // ------------------------------------------------------------------------
 
     /// Creates a stream using the canonical QEC limits and cancellation token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new() -> QecResult<Self> {
         Self::with_limits_and_cancellation(QecLimits::default(), CancellationToken::new())
     }
 
     /// Creates a stream with explicit QEC limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the value is rejected.
     pub fn with_limits(limits: QecLimits) -> QecResult<Self> {
         Self::with_limits_and_cancellation(limits, CancellationToken::new())
     }
 
     /// Creates a stream with explicit limits and cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `with_limits` fails.
     pub fn with_limits_and_cancellation(
         limits: QecLimits,
         cancellation: CancellationToken,
@@ -716,6 +740,10 @@ impl SyndromeStream {
     ///
     /// The requested history is checked against the canonical stream-buffer
     /// resource limit before any allocation is attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` or `validate` fails.
     pub fn set_mode(&mut self, mode: StreamMode) -> QecResult<()> {
         self.check_cancelled()?;
 
@@ -756,6 +784,10 @@ impl SyndromeStream {
     ///
     /// Lossy policies cannot be selected until `allow_lossy(true)` has been
     /// explicitly called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` fails.
     pub fn set_backpressure(&mut self, policy: BackpressurePolicy) -> QecResult<()> {
         self.check_cancelled()?;
 
@@ -771,6 +803,10 @@ impl SyndromeStream {
     /// Explicitly authorizes or revokes lossy processing.
     ///
     /// Revoking authorization immediately restores lossless rejection mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` fails.
     pub fn allow_lossy(&mut self, allowed: bool) -> QecResult<()> {
         self.check_cancelled()?;
 
@@ -854,6 +890,10 @@ impl SyndromeStream {
 
     /// Returns the current processor baseline.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn previous_syndrome(&self) -> Option<&Syndrome> {
         self.processor.previous()
     }
@@ -893,7 +933,7 @@ impl SyndromeStream {
     // ------------------------------------------------------------------------
 
     /// Validates the next sequence number without modifying stream state.
-    fn next_sequence_value(&self) -> Result<u64, StreamingError> {
+    const fn next_sequence_value(&self) -> Result<u64, StreamingError> {
         if self.next_sequence > MAX_STREAM_SEQUENCE {
             return Err(StreamingError::SequenceOverflow);
         }
@@ -902,7 +942,7 @@ impl SyndromeStream {
     }
 
     /// Validates syndrome admission without modifying the queue.
-    fn validate_submission(&mut self, syndrome: &Syndrome) -> QecResult<()> {
+    fn validate_submission(&self, syndrome: &Syndrome) -> QecResult<()> {
         syndrome.preflight()?;
 
         let expected_round = if let Some(last) = self.buffer.back().map(StreamItem::syndrome) {
@@ -931,6 +971,10 @@ impl SyndromeStream {
     ///
     /// In lossless mode, a full buffer rejects the submission without
     /// modifying existing buffered data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled`, `validate_submission` or `next_sequence_value` fails.
     pub fn submit(&mut self, syndrome: Syndrome) -> QecResult<u64> {
         self.check_cancelled()?;
 
@@ -1033,6 +1077,10 @@ impl SyndromeStream {
     // ------------------------------------------------------------------------
 
     /// Processes one buffered syndrome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` or `retain_history` fails.
     pub fn process_one(&mut self) -> QecResult<Option<StreamOutput>> {
         self.check_cancelled()?;
 
@@ -1100,6 +1148,10 @@ impl SyndromeStream {
     }
 
     /// Processes up to `max_rounds` buffered syndromes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` or `process_one` fails.
     pub fn poll(&mut self, max_rounds: usize) -> QecResult<Vec<StreamOutput>> {
         if max_rounds == 0 {
             return Err(StreamingError::InvalidPollSize {
@@ -1147,6 +1199,10 @@ impl SyndromeStream {
     /// Processes all currently buffered input.
     ///
     /// This does not close the stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` or `process_one` fails.
     pub fn flush(&mut self) -> QecResult<Vec<StreamOutput>> {
         self.check_cancelled()?;
 
@@ -1172,6 +1228,10 @@ impl SyndromeStream {
     }
 
     /// Closes input and drains all already accepted syndromes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` fails.
     pub fn close(&mut self) -> QecResult<Vec<StreamOutput>> {
         self.check_cancelled()?;
 
@@ -1212,6 +1272,10 @@ impl SyndromeStream {
     // ------------------------------------------------------------------------
 
     /// Creates a deterministic in-memory snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` fails.
     pub fn snapshot(&mut self) -> QecResult<StreamSnapshot> {
         self.check_cancelled()?;
 
@@ -1234,6 +1298,18 @@ impl SyndromeStream {
     }
 
     /// Validates a stream snapshot without constructing a stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` or `preflight` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub fn validate_snapshot(snapshot: &StreamSnapshot, limits: QecLimits) -> QecResult<()> {
         if snapshot.version != STREAM_STATE_VERSION {
             return Err(StreamingError::UnsupportedStateVersion {
@@ -1365,6 +1441,10 @@ impl SyndromeStream {
     ///
     /// The cancellation token is intentionally supplied separately. A
     /// cancellation token is execution state, not durable stream data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate_snapshot`, `with_limits_and_cancellation` or `push` fails.
     pub fn from_snapshot(
         snapshot: StreamSnapshot,
         limits: QecLimits,
@@ -1414,6 +1494,10 @@ impl SyndromeStream {
     ///
     /// Detection-event batches are delivered immediately to `on_output`.
     /// The complete event history is therefore not accumulated by this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled`, `next_syndrome`, `submit` or `process_one` fails.
     pub fn process_source<S, F>(&mut self, source: &mut S, mut on_output: F) -> QecResult<()>
     where
         S: SyndromeSource,
@@ -1422,24 +1506,20 @@ impl SyndromeStream {
         loop {
             self.check_cancelled()?;
 
-            match source.next_syndrome()? {
-                Some(syndrome) => {
-                    self.submit(syndrome)?;
+            if let Some(syndrome) = source.next_syndrome()? {
+                self.submit(syndrome)?;
 
-                    while let Some(output) = self.process_one()? {
-                        on_output(output)?;
-                    }
+                while let Some(output) = self.process_one()? {
+                    on_output(output)?;
+                }
+            } else {
+                self.close()?;
+
+                while let Some(output) = self.process_one()? {
+                    on_output(output)?;
                 }
 
-                None => {
-                    self.close()?;
-
-                    while let Some(output) = self.process_one()? {
-                        on_output(output)?;
-                    }
-
-                    break;
-                }
+                break;
             }
         }
 
@@ -1450,6 +1530,10 @@ impl SyndromeStream {
     ///
     /// This exposes processed buffered input to another execution layer while
     /// retaining FIFO ordering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancelled` fails.
     pub fn next_buffered_syndrome(&mut self) -> QecResult<Option<Syndrome>> {
         self.check_cancelled()?;
 
@@ -1502,6 +1586,10 @@ mod tests {
         syndrome
     }
 
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn small_limits() -> QecLimits {
         let mut limits = QecLimits::default();
 
@@ -1546,7 +1634,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(QecError::InvalidInput { .. }) | Err(QecError::InvalidSyndrome { .. })
+            Err(QecError::InvalidInput { .. } | QecError::InvalidSyndrome { .. })
         ));
 
         assert_eq!(stream.buffered_len(), 1);
@@ -1663,7 +1751,7 @@ mod tests {
     fn cancellation_stops_submission() {
         let (source, token) = super::super::cancellation::CancellationSource::new_pair();
 
-        source.request();
+        let _ = source.cancel();
 
         let mut stream =
             SyndromeStream::with_limits_and_cancellation(small_limits(), token).unwrap();

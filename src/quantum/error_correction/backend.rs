@@ -105,7 +105,6 @@
 
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::cancellation::CancellationToken;
@@ -150,11 +149,13 @@ pub enum BackendKind {
 
 impl BackendKind {
     /// Returns true only for physical QPU execution.
+    #[must_use]
     pub const fn is_physical_qpu(self) -> bool {
         matches!(self, Self::Qpu)
     }
 
     /// Returns true for non-QPU execution environments.
+    #[must_use]
     pub const fn is_software(self) -> bool {
         matches!(
             self,
@@ -169,11 +170,13 @@ impl BackendKind {
     }
 
     /// Returns true for backend types that may involve remote execution.
+    #[must_use]
     pub const fn may_be_remote(self) -> bool {
         matches!(self, Self::Distributed | Self::Qpu)
     }
 
     /// Stable machine-readable backend identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Cpu => "cpu",
@@ -212,12 +215,14 @@ pub enum BackendStatus {
 
 impl BackendStatus {
     /// Whether admission is permitted.
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(self, Self::Available | Self::Degraded)
     }
 
     /// Whether the backend is permanently unavailable for the current
     /// backend instance.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Offline | Self::Unavailable)
     }
@@ -228,23 +233,18 @@ impl BackendStatus {
 // ============================================================================
 
 /// Determinism requirement for backend admission.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DeterminismPolicy {
     /// Determinism is not required.
     Allow,
 
     /// Deterministic execution is required if this backend advertises it.
+    #[default]
     Require,
 
     /// Execution must be rejected unless the backend explicitly guarantees
     /// deterministic behavior.
     Strict,
-}
-
-impl Default for DeterminismPolicy {
-    fn default() -> Self {
-        Self::Require
-    }
 }
 
 // ============================================================================
@@ -257,6 +257,10 @@ impl Default for DeterminismPolicy {
 ///
 /// Authorization remains the responsibility of `capabilities.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BackendCapabilities {
     /// General QEC execution.
     pub qec_execution: bool,
@@ -355,6 +359,7 @@ impl Default for BackendCapabilities {
 
 impl BackendCapabilities {
     /// Returns whether a native operation is supported.
+    #[must_use]
     pub fn supports_operation(&self, operation: &str) -> bool {
         self.native_operations.contains(&normalize_name(operation))
     }
@@ -384,6 +389,14 @@ impl BackendCapabilities {
     }
 
     /// Validates whether this capability set can satisfy a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate_workload(
         &self,
         workload: &QecWorkload,
@@ -491,6 +504,7 @@ impl Default for BackendResourceLimits {
 
 impl BackendResourceLimits {
     /// Creates a capacity description with no backend-specific restriction.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_qubits: None,
@@ -507,6 +521,10 @@ impl BackendResourceLimits {
     }
 
     /// Validates the capacity description itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), BackendError> {
         let values = [
             self.max_qubits.map(|v| v as u128),
@@ -530,7 +548,11 @@ impl BackendResourceLimits {
         Ok(())
     }
 
-    fn check_usize(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_usize(
         &self,
         resource: LimitKind,
         requested: usize,
@@ -549,6 +571,10 @@ impl BackendResourceLimits {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_u64(
         &self,
         resource: LimitKind,
@@ -559,8 +585,8 @@ impl BackendResourceLimits {
             if requested > maximum {
                 return Err(BackendError::CapacityExceeded {
                     resource,
-                    requested: requested as u128,
-                    maximum: maximum as u128,
+                    requested: u128::from(requested),
+                    maximum: u128::from(maximum),
                 });
             }
         }
@@ -569,6 +595,10 @@ impl BackendResourceLimits {
     }
 
     /// Validates workload against physical/backend capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `check_usize` or `check_u64` fails.
     pub fn validate_workload(&self, workload: &QecWorkload) -> Result<(), BackendError> {
         self.check_usize(LimitKind::Qubits, workload.qubits, self.max_qubits)?;
 
@@ -637,7 +667,11 @@ pub struct BackendTopology {
 
 impl BackendTopology {
     /// Creates an empty topology with `qubit_count` qubits.
-    pub fn new(qubit_count: usize) -> Result<Self, BackendError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the arguments are invalid.
+    pub const fn new(qubit_count: usize) -> Result<Self, BackendError> {
         if qubit_count == 0 {
             return Err(BackendError::ZeroQubits);
         }
@@ -649,6 +683,10 @@ impl BackendTopology {
     }
 
     /// Adds an undirected connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_qubit` fails.
     pub fn add_edge(&mut self, a: usize, b: usize) -> Result<(), BackendError> {
         self.validate_qubit(a)?;
         self.validate_qubit(b)?;
@@ -667,6 +705,7 @@ impl BackendTopology {
     }
 
     /// Returns whether two qubits are directly connected.
+    #[must_use]
     pub fn connected(&self, a: usize, b: usize) -> bool {
         if a >= self.qubit_count || b >= self.qubit_count {
             return false;
@@ -676,6 +715,10 @@ impl BackendTopology {
     }
 
     /// Validates the complete topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), BackendError> {
         if self.qubit_count == 0 {
             return Err(BackendError::ZeroQubits);
@@ -698,7 +741,7 @@ impl BackendTopology {
         Ok(())
     }
 
-    fn validate_qubit(&self, qubit: usize) -> Result<(), BackendError> {
+    const fn validate_qubit(&self, qubit: usize) -> Result<(), BackendError> {
         if qubit >= self.qubit_count {
             return Err(BackendError::InvalidQubit {
                 qubit,
@@ -730,6 +773,10 @@ pub struct BackendMetadata {
 
 impl BackendMetadata {
     /// Creates backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when the arguments are invalid.
     pub fn new(
         id: impl Into<String>,
         name: impl Into<String>,
@@ -771,6 +818,10 @@ impl BackendMetadata {
 /// Runtime resource reservation remains the responsibility of `resources.rs`
 /// and `memory.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecWorkload {
     /// Physical/data qubits required.
     pub qubits: usize,
@@ -876,55 +927,59 @@ impl QecWorkload {
 
     /// Requires physical QPU execution.
     #[must_use]
-    pub fn requiring_qpu(mut self) -> Self {
+    pub const fn requiring_qpu(mut self) -> Self {
         self.requires_qpu = true;
         self
     }
 
     /// Requires deterministic execution.
     #[must_use]
-    pub fn requiring_determinism(mut self) -> Self {
+    pub const fn requiring_determinism(mut self) -> Self {
         self.requires_determinism = true;
         self
     }
 
     /// Requires calibration data.
     #[must_use]
-    pub fn requiring_calibration(mut self) -> Self {
+    pub const fn requiring_calibration(mut self) -> Self {
         self.requires_calibration = true;
         self
     }
 
     /// Requires streaming.
     #[must_use]
-    pub fn requiring_streaming(mut self) -> Self {
+    pub const fn requiring_streaming(mut self) -> Self {
         self.streaming = true;
         self
     }
 
     /// Requires partitioning.
     #[must_use]
-    pub fn requiring_partitioning(mut self) -> Self {
+    pub const fn requiring_partitioning(mut self) -> Self {
         self.partitionable = true;
         self
     }
 
     /// Requires distributed execution.
     #[must_use]
-    pub fn requiring_distribution(mut self) -> Self {
+    pub const fn requiring_distribution(mut self) -> Self {
         self.distributable = true;
         self
     }
 
     /// Sets the estimated memory requirement.
     #[must_use]
-    pub fn estimated_memory(mut self, bytes: u64) -> Self {
+    pub const fn estimated_memory(mut self, bytes: u64) -> Self {
         self.memory_bytes = bytes;
         self
     }
 
     /// Validates the workload independently of backend policy.
-    pub fn validate(&self) -> Result<(), BackendError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), BackendError> {
         if self.qubits == 0 {
             return Err(BackendError::InvalidWorkload(
                 "workload must contain at least one qubit",
@@ -969,6 +1024,7 @@ impl BackendPreflight {
     /// Returns whether the workload was admitted.
     ///
     /// Existence of this object represents successful admission.
+    #[must_use]
     pub const fn approved(&self) -> bool {
         true
     }
@@ -1004,6 +1060,10 @@ impl fmt::Debug for BackendExecutionContext {
 
 impl BackendExecutionContext {
     /// Creates an execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn new(
         limits: QecLimits,
         cancellation: CancellationToken,
@@ -1031,6 +1091,10 @@ impl BackendExecutionContext {
     ///
     /// A seed is not required when the workload itself has no stochastic
     /// component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn deterministic_without_seed(
         limits: QecLimits,
         cancellation: CancellationToken,
@@ -1047,36 +1111,49 @@ impl BackendExecutionContext {
     }
 
     /// Returns canonical QEC limits.
-    pub fn limits(&self) -> &QecLimits {
+    #[must_use]
+    pub const fn limits(&self) -> &QecLimits {
         &self.limits
     }
 
     /// Returns the cancellation token.
-    pub fn cancellation(&self) -> &CancellationToken {
+    #[must_use]
+    pub const fn cancellation(&self) -> &CancellationToken {
         &self.cancellation
     }
 
     /// Returns whether deterministic execution is active.
+    #[must_use]
     pub const fn deterministic(&self) -> bool {
         self.deterministic
     }
 
     /// Returns the deterministic seed, if one exists.
+    #[must_use]
     pub const fn seed(&self) -> Option<u64> {
         self.seed
     }
 
     /// Returns elapsed backend execution time.
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started_at.elapsed()
     }
 
     /// Polls cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the check fails.
     pub fn check_cancellation(&self) -> QecResult<()> {
         self.cancellation.check()
     }
 
     /// Checks the configured backend execution time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A time or deadline limit was exceeded.
     pub fn check_time(&self) -> QecResult<()> {
         let elapsed = self.elapsed();
 
@@ -1094,6 +1171,10 @@ impl BackendExecutionContext {
     }
 
     /// Performs all mandatory cooperative execution checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check_cancellation` fails.
     pub fn check_execution_state(&self) -> QecResult<()> {
         self.check_cancellation()?;
         self.check_time()
@@ -1207,6 +1288,10 @@ pub trait QecBackend: Send + Sync {
     ///        ↓
     /// BackendPreflight
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A classical backend failed; A configured non-memory resource limit was exceeded; A requested feature or configuration is unsupported; or when `validate`, `validate_workload` or `validate_against_qec_limits` fails.
     fn preflight(
         &self,
         workload: &QecWorkload,
@@ -1215,7 +1300,7 @@ pub trait QecBackend: Send + Sync {
     ) -> QecResult<BackendPreflight> {
         workload.validate().map_err(BackendError::into_qec_error)?;
 
-        limits.validate().map_err(BackendError::into_qec_error)?;
+        limits.validate().map_err(QecError::from)?;
 
         self.resource_limits()
             .validate()
@@ -1288,6 +1373,10 @@ pub trait QecBackend: Send + Sync {
     /// - never perform unauthorized QPU access;
     /// - return a structured result;
     /// - never turn cancellation into success.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         workload: &QecWorkload,
@@ -1381,9 +1470,9 @@ fn check_u64_limit(resource: ResourceKind, requested: u64, maximum: u64) -> QecR
     if requested > maximum {
         return Err(QecError::ResourceLimitExceeded {
             resource,
-            requested: requested as u128,
+            requested: u128::from(requested),
             current: 0,
-            limit: maximum as u128,
+            limit: u128::from(maximum),
             message: "backend workload exceeds canonical QEC limits".to_owned(),
         });
     }
@@ -1444,6 +1533,11 @@ pub enum BackendError {
 
 impl BackendError {
     /// Converts backend diagnostics to the canonical QEC error boundary.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn into_qec_error(self) -> QecError {
         match self {
             Self::InvalidBackendId => QecError::InvalidInput {
@@ -1581,8 +1675,7 @@ impl fmt::Display for BackendError {
                 write!(
                     f,
                     "backend time limit exceeded: \
-                     elapsed {:?}, limit {:?}",
-                    elapsed, limit
+                     elapsed {elapsed:?}, limit {limit:?}"
                 )
             }
 
@@ -1617,7 +1710,7 @@ fn normalize_name(value: &str) -> String {
     value.trim().to_ascii_lowercase().replace([' ', '-'], "_")
 }
 
-fn canonical_edge(a: usize, b: usize) -> (usize, usize) {
+const fn canonical_edge(a: usize, b: usize) -> (usize, usize) {
     if a < b {
         (a, b)
     } else {
@@ -1625,14 +1718,19 @@ fn canonical_edge(a: usize, b: usize) -> (usize, usize) {
     }
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn duration_to_nanos(duration: Duration) -> u64 {
-    match u64::try_from(duration.as_nanos()) {
-        Ok(value) => value,
-        Err(_) => u64::MAX,
-    }
+    u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
-fn resource_to_resource_kind(resource: LimitKind) -> ResourceKind {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn resource_to_resource_kind(resource: LimitKind) -> ResourceKind {
     match resource {
         LimitKind::CodeDistance => ResourceKind::CodeDistance,
         LimitKind::Qubits => ResourceKind::Qubits,
@@ -1657,7 +1755,7 @@ fn resource_to_resource_kind(resource: LimitKind) -> ResourceKind {
     }
 }
 
-fn backend_status_name(status: BackendStatus) -> &'static str {
+const fn backend_status_name(status: BackendStatus) -> &'static str {
     match status {
         BackendStatus::Available => "available",
         BackendStatus::Busy => "busy",
@@ -1827,6 +1925,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn canonical_limits_are_enforced() {
         let backend = TestBackend::cpu();
 
@@ -1886,7 +1988,7 @@ mod tests {
     fn cancellation_is_not_duplicated_by_backend() {
         let (source, token) = CancellationSource::new_pair();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let context = BackendExecutionContext::new(QecLimits::default(), token, false, None)
             .expect("valid execution context");
@@ -1929,7 +2031,7 @@ mod tests {
 
         let (source, token) = CancellationSource::new_pair();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let context = BackendExecutionContext::new(QecLimits::default(), token, false, None)
             .expect("valid context");

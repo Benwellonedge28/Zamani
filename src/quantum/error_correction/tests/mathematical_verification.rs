@@ -59,20 +59,19 @@
 //! integration belongs to hardware integration tests and must be explicitly
 //! provisioned by the execution layer.
 
-use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::error_correction::{Pauli, PauliString, QubitIndex, SurfaceCode};
 
-use crate::quantum::error_correction::decoder::{
-    Correction, Decoder, DecoderId, IdentityDecoder, StabilizerDecoder,
-};
+use crate::quantum::error_correction::decoder::{DecoderId, IdentityDecoder, StabilizerDecoder};
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 use crate::quantum::hardware::backend::{
     BackendCapabilities, BackendKind, BackendLimits, BackendMetadata, BackendStatus,
     CircuitRequirements, QuantumBackend,
 };
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 use crate::quantum::hardware::topology::HardwareTopology;
 
 // ============================================================================
@@ -251,9 +250,7 @@ fn stabilizer_group_does_not_contain_nontrivial_single_qubit_error() {
                 !group
                     .contains(&error)
                     .expect("membership calculation must succeed"),
-                "single-qubit {:?} error on q{} must not be a stabilizer",
-                pauli,
-                index
+                "single-qubit {pauli:?} error on q{index} must not be a stabilizer"
             );
         }
     }
@@ -546,9 +543,7 @@ fn nontrivial_single_qubit_errors_are_detected() {
 
             assert!(
                 !syndrome.is_trivial(),
-                "weight-1 {:?} error on q{} must be detected",
-                pauli,
-                index
+                "weight-1 {pauli:?} error on q{index} must be detected"
             );
         }
     }
@@ -861,7 +856,8 @@ fn logical_x_and_z_have_the_expected_symplectic_relationship() {
     let z = code.logical_z().operator();
 
     assert_eq!(
-        x.symplectic_product(z),
+        x.symplectic_product(z)
+            .expect("logical operators must have equal dimensions"),
         1,
         "logical X/Z must have odd symplectic product"
     );
@@ -871,6 +867,7 @@ fn logical_x_and_z_have_the_expected_symplectic_relationship() {
 // 8. QPU mathematical/backend contract
 // ============================================================================
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 fn qpu_backend() -> QuantumBackend {
     let topology = HardwareTopology::linear(9).expect("9-qubit QPU topology must construct");
 
@@ -898,6 +895,7 @@ fn qpu_backend() -> QuantumBackend {
     .expect("test QPU backend must construct")
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_is_explicitly_identified_as_qpu() {
     let backend = qpu_backend();
@@ -909,6 +907,7 @@ fn qpu_backend_is_explicitly_identified_as_qpu() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_topology_has_expected_qubit_count() {
     let backend = qpu_backend();
@@ -920,6 +919,7 @@ fn qpu_backend_topology_has_expected_qubit_count() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_validates_qec_sized_circuit_requirements() {
     let backend = qpu_backend();
@@ -953,6 +953,7 @@ fn qpu_backend_validates_qec_sized_circuit_requirements() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_rejects_resource_overflow_before_execution() {
     let backend = qpu_backend();
@@ -970,6 +971,7 @@ fn qpu_backend_rejects_resource_overflow_before_execution() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_backend_math_is_independent_of_hardware_identity() {
     let code = code_d3();
@@ -1000,6 +1002,7 @@ fn qpu_backend_math_is_independent_of_hardware_identity() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_status_is_respected() {
     let mut backend = qpu_backend();
@@ -1019,6 +1022,7 @@ fn qpu_status_is_respected() {
     );
 }
 
+#[cfg(feature = "full")] // needs quantum::hardware::{backend, topology}, still behind `full`
 #[test]
 fn qpu_capability_metadata_cannot_override_qec_mathematics() {
     let backend = qpu_backend();

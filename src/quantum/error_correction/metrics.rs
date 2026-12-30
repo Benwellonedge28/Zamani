@@ -178,6 +178,9 @@ pub enum DecoderId {
 }
 
 impl DecoderId {
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: A metric configuration contains an invalid value.
     pub fn custom(name: impl Into<String>) -> Result<Self, MetricsError> {
         let name = name.into();
 
@@ -190,7 +193,8 @@ impl DecoderId {
         Ok(Self::Custom(name))
     }
 
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::SurfaceCode => "surface_code",
             Self::Mwpm => "mwpm",
@@ -314,7 +318,10 @@ impl Default for MetricsConfig {
 }
 
 impl MetricsConfig {
-    pub fn validate(&self) -> Result<(), MetricsError> {
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), MetricsError> {
         Ok(())
     }
 }
@@ -487,14 +494,14 @@ impl MetricsSnapshot {
     }
 
     #[must_use]
-    pub fn terminal_operations(&self) -> u64 {
+    pub const fn terminal_operations(&self) -> u64 {
         self.decoder_success
             .saturating_add(self.decoder_failure)
             .saturating_add(self.cancellation_count)
     }
 
     #[must_use]
-    pub fn all_decodes_successful(&self) -> bool {
+    pub const fn all_decodes_successful(&self) -> bool {
         self.decode_operations > 0
             && self.decoder_failure == 0
             && self.cancellation_count == 0
@@ -518,6 +525,10 @@ impl MetricsSnapshot {
     /// Boolean failure state uses logical OR.
     ///
     /// Identity must match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] in these cases: two snapshots cannot be safely merged.
     pub fn merge(&mut self, other: &Self) -> Result<(), MetricsError> {
         if self.decoder != other.decoder {
             return Err(MetricsError::IncompatibleSnapshots {
@@ -674,7 +685,7 @@ pub struct ThresholdMetrics {
 
 impl ThresholdMetrics {
     #[must_use]
-    pub fn from_snapshot(
+    pub const fn from_snapshot(
         snapshot: &MetricsSnapshot,
         code_distance: u64,
         physical_error_probability: f64,
@@ -739,6 +750,7 @@ struct MetricsCounters {
     worker_count: AtomicU64,
 
     decoder_latency_nanos: AtomicU64,
+    latency_samples: AtomicU64,
     max_decoder_latency_nanos: AtomicU64,
     min_decoder_latency_nanos: AtomicU64,
 
@@ -801,6 +813,7 @@ impl Default for MetricsCounters {
             worker_count: AtomicU64::new(0),
 
             decoder_latency_nanos: AtomicU64::new(0),
+            latency_samples: AtomicU64::new(0),
             max_decoder_latency_nanos: AtomicU64::new(0),
             min_decoder_latency_nanos: AtomicU64::new(u64::MAX),
 
@@ -851,6 +864,9 @@ pub struct MetricsCollector {
 }
 
 impl MetricsCollector {
+    /// # Errors
+    ///
+    /// Returns a [`MetricsError`] when `validate` fails.
     pub fn new(
         decoder: DecoderId,
         backend: BackendKind,
@@ -879,7 +895,7 @@ impl MetricsCollector {
     }
 
     #[must_use]
-    pub fn decoder(&self) -> &DecoderId {
+    pub const fn decoder(&self) -> &DecoderId {
         &self.decoder
     }
 
@@ -1123,6 +1139,8 @@ impl MetricsCollector {
 
         saturating_add(&self.counters.decoder_latency_nanos, nanos);
 
+        saturating_increment(&self.counters.latency_samples);
+
         saturating_max(&self.counters.max_decoder_latency_nanos, nanos);
 
         update_min(&self.counters.min_decoder_latency_nanos, nanos);
@@ -1303,6 +1321,8 @@ impl MetricsCollector {
 
         let decoder_latency = Duration::from_nanos(load(&self.counters.decoder_latency_nanos));
 
+        let latency_samples = load(&self.counters.latency_samples);
+
         let min_latency = load(&self.counters.min_decoder_latency_nanos);
 
         let physical_errors = load(&self.counters.physical_error_count);
@@ -1397,8 +1417,11 @@ impl MetricsCollector {
                 Some(Duration::from_nanos(min_latency))
             },
 
-            average_decoder_latency: if decode_operations > 0 {
-                Some(duration_divide(decoder_latency, decode_operations))
+            // Average over the latencies actually recorded: outcomes can be
+            // recorded without `begin_decode`, which would otherwise leave
+            // the average undefined or divide by the wrong count.
+            average_decoder_latency: if latency_samples > 0 {
+                Some(duration_divide(decoder_latency, latency_samples))
             } else {
                 None
             },
@@ -1492,6 +1515,8 @@ impl MetricsCollector {
         self.counters
             .decoder_latency_nanos
             .store(0, Ordering::Release);
+
+        self.counters.latency_samples.store(0, Ordering::Release);
 
         self.counters
             .max_decoder_latency_nanos
@@ -1637,6 +1662,10 @@ fn update_min(value: &AtomicU64, candidate: u64) {
     });
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn ratio(numerator: u64, denominator: u64) -> Option<f64> {
     if denominator == 0 {
         None
@@ -1645,30 +1674,46 @@ fn ratio(numerator: u64, denominator: u64) -> Option<f64> {
     }
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_to_nanos_saturating(duration: Duration) -> u64 {
-    duration.as_nanos().min(u64::MAX as u128) as u64
+    duration.as_nanos().min(u128::from(u64::MAX)) as u64
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn saturating_duration_add(a: Duration, b: Duration) -> Duration {
     let nanos = a
         .as_nanos()
         .saturating_add(b.as_nanos())
-        .min(u64::MAX as u128);
+        .min(u128::from(u64::MAX));
 
     Duration::from_nanos(nanos as u64)
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn duration_divide(duration: Duration, divisor: u64) -> Duration {
     if divisor == 0 {
         return Duration::ZERO;
     }
 
-    let nanos = duration.as_nanos() / divisor as u128;
+    let nanos = duration.as_nanos() / u128::from(divisor);
 
-    Duration::from_nanos(nanos.min(u64::MAX as u128) as u64)
+    Duration::from_nanos(nanos.min(u128::from(u64::MAX)) as u64)
 }
 
-fn usize_to_u64_saturating(value: usize) -> u64 {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+const fn usize_to_u64_saturating(value: usize) -> u64 {
     if value > u64::MAX as usize {
         u64::MAX
     } else {

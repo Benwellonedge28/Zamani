@@ -86,10 +86,10 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::cancellation::CancellationToken;
-use super::decoding_graph::{BoundaryId, DecodingGraph, GraphEdge, GraphEndpoint, NodeId};
+use super::decoding_graph::{DecodingGraph, GraphEdge, GraphEndpoint, NodeId};
 use super::errors::{DecoderKind, QecError, QecResult, ResourceKind as QecResourceKind};
 use super::limits::QecLimits;
-use super::resources::ResourceManager;
+use super::resources::{MemoryReservation, ResourceManager};
 
 // ============================================================================
 // Public compatibility aliases
@@ -249,7 +249,7 @@ impl Correction {
         Self { edges: Vec::new() }
     }
 
-    fn new(edges: Vec<GraphEdge>) -> Self {
+    const fn new(edges: Vec<GraphEdge>) -> Self {
         Self { edges }
     }
 
@@ -261,13 +261,13 @@ impl Correction {
 
     /// Returns the number of correction edges.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.edges.len()
     }
 
     /// Returns whether the correction is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.edges.is_empty()
     }
 
@@ -341,7 +341,7 @@ pub struct DecodeResult {
 impl DecodeResult {
     /// Returns the graph-level correction.
     #[must_use]
-    pub fn correction(&self) -> &Correction {
+    pub const fn correction(&self) -> &Correction {
         &self.correction
     }
 
@@ -405,7 +405,7 @@ struct Cluster {
 }
 
 impl Cluster {
-    fn new(index: usize, parity: bool) -> Self {
+    const fn new(index: usize, parity: bool) -> Self {
         Self {
             parent: index,
             rank: 0,
@@ -427,7 +427,10 @@ struct UnionFindState {
 
 impl UnionFindState {
     fn from_graph(graph: &DecodingGraph) -> Result<Self, UnionFindError> {
-        let nodes: Vec<NodeId> = graph.nodes().map(|node| node.id()).collect();
+        let nodes: Vec<NodeId> = graph
+            .nodes()
+            .map(super::decoding_graph::DetectionNode::id)
+            .collect();
 
         let mut indices = BTreeMap::new();
 
@@ -583,6 +586,10 @@ impl UnionFindState {
         Ok((cluster.parity, cluster.has_boundary))
     }
 
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     fn cluster_count(&mut self) -> Result<usize, UnionFindError> {
         let mut roots = BTreeMap::new();
 
@@ -631,6 +638,14 @@ impl UnionFindDecoder {
     /// The caller may provide the repository's shared resource manager and
     /// cancellation token. This keeps the decoder composable with scheduler,
     /// streaming, distributed and QPU execution layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `preflight`, `check`, `reserve_decoder_memory` or `from_graph` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn decode(
         &self,
         graph: &DecodingGraph,
@@ -641,7 +656,7 @@ impl UnionFindDecoder {
 
         self.preflight(graph)?;
 
-        cancellation.check().map_err(QecError::from)?;
+        cancellation.check()?;
 
         let detection_nodes = graph.nodes().count();
 
@@ -666,7 +681,8 @@ impl UnionFindDecoder {
             });
         }
 
-        self.reserve_decoder_memory(detection_nodes, graph_edges, resources)?;
+        let _decoder_memory =
+            self.reserve_decoder_memory(detection_nodes, graph_edges, resources)?;
 
         let mut state = UnionFindState::from_graph(graph).map_err(QecError::from)?;
 
@@ -684,7 +700,7 @@ impl UnionFindDecoder {
          * reached a decoding boundary.
          */
         for edge in &ordered_edges {
-            cancellation.check().map_err(QecError::from)?;
+            cancellation.check()?;
 
             growth_operations = checked_increment(
                 growth_operations,
@@ -740,13 +756,22 @@ impl UnionFindDecoder {
          */
         let mut correction_edges = Vec::new();
 
+        // Each reservation holds capacity until it is dropped, so the list
+        // keeps them alive for the whole peel.
+        #[allow(
+            clippy::collection_is_never_read,
+            reason = "the reservations are guards; keeping them holds the capacity"
+        )]
+        let mut correction_reservations = Vec::new();
+
         for edge in &ordered_edges {
-            cancellation.check().map_err(QecError::from)?;
+            cancellation.check()?;
 
             let should_emit = self.edge_belongs_to_resolved_cluster(edge, &mut state)?;
 
             if should_emit {
-                self.reserve_correction_capacity(correction_edges.len(), resources)?;
+                correction_reservations
+                    .push(self.reserve_correction_capacity(correction_edges.len(), resources)?);
 
                 let next_len = checked_increment(
                     correction_edges.len(),
@@ -792,7 +817,9 @@ impl UnionFindDecoder {
 
     /// Validates graph/resource admission before decoder-state allocation.
     fn preflight(&self, graph: &DecodingGraph) -> QecResult<()> {
-        graph.validate().map_err(QecError::from)?;
+        graph
+            .validate()
+            .map_err(|error| QecError::invalid_graph(error.to_string()))?;
 
         let limits = self.config.limits();
 
@@ -803,27 +830,33 @@ impl UnionFindDecoder {
         let edges = graph.edges().count();
 
         if nodes > limits.max_graph_nodes {
-            return Err(QecError::ResourceLimitExceeded {
-                resource: QecResourceKind::GraphNodes,
-                requested: nodes as u64,
-                limit: limits.max_graph_nodes as u64,
-            });
+            return Err(QecError::resource_limit(
+                QecResourceKind::GraphNodes,
+                nodes as u128,
+                0,
+                limits.max_graph_nodes as u128,
+                "Union-Find graph exceeds the configured GraphNodes limit",
+            ));
         }
 
         if edges > limits.max_graph_edges {
-            return Err(QecError::ResourceLimitExceeded {
-                resource: QecResourceKind::GraphEdges,
-                requested: edges as u64,
-                limit: limits.max_graph_edges as u64,
-            });
+            return Err(QecError::resource_limit(
+                QecResourceKind::GraphEdges,
+                edges as u128,
+                0,
+                limits.max_graph_edges as u128,
+                "Union-Find graph exceeds the configured GraphEdges limit",
+            ));
         }
 
         if boundaries > limits.max_graph_nodes {
-            return Err(QecError::ResourceLimitExceeded {
-                resource: QecResourceKind::GraphNodes,
-                requested: boundaries as u64,
-                limit: limits.max_graph_nodes as u64,
-            });
+            return Err(QecError::resource_limit(
+                QecResourceKind::GraphNodes,
+                boundaries as u128,
+                0,
+                limits.max_graph_nodes as u128,
+                "Union-Find graph exceeds the configured GraphNodes limit",
+            ));
         }
 
         Ok(())
@@ -833,12 +866,16 @@ impl UnionFindDecoder {
     ///
     /// The graph itself is already owned by the caller. This reservation is
     /// for Union-Find state and deterministic indexing only.
-    fn reserve_decoder_memory(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn reserve_decoder_memory<'r>(
         &self,
         nodes: usize,
         edges: usize,
-        resources: &ResourceManager,
-    ) -> QecResult<()> {
+        resources: &'r ResourceManager,
+    ) -> QecResult<MemoryReservation<'r>> {
         let cluster_bytes = nodes
             .checked_mul(std::mem::size_of::<Cluster>())
             .ok_or(UnionFindError::ArithmeticOverflow)?;
@@ -862,11 +899,15 @@ impl UnionFindDecoder {
     }
 
     /// Reserves capacity for a newly emitted correction edge.
-    fn reserve_correction_capacity(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn reserve_correction_capacity<'r>(
         &self,
         current: usize,
-        resources: &ResourceManager,
-    ) -> QecResult<()> {
+        resources: &'r ResourceManager,
+    ) -> QecResult<MemoryReservation<'r>> {
         let element_size = std::mem::size_of::<GraphEdge>();
 
         let next = current
@@ -891,17 +932,31 @@ impl UnionFindDecoder {
     }
 
     /// Records one decoder iteration through the shared resource manager.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn record_iteration(
         &self,
         resources: &ResourceManager,
         cancellation: &CancellationToken,
     ) -> QecResult<()> {
-        cancellation.check().map_err(QecError::from)?;
+        cancellation.check()?;
 
-        resources.record_decoder_iteration().map_err(QecError::from)
+        resources
+            .record_decoder_iterations(1)
+            .map_err(QecError::from)
     }
 
     /// Returns graph edges in deterministic canonical order.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn ordered_edges(&self, graph: &DecodingGraph) -> QecResult<Vec<GraphEdge>> {
         let mut edges = graph.edges().cloned().collect::<Vec<_>>();
 
@@ -914,6 +969,10 @@ impl UnionFindDecoder {
     ///
     /// Union-Find correction extraction uses the final root state rather than
     /// re-running graph growth.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn edge_belongs_to_resolved_cluster(
         &self,
         edge: &GraphEdge,
@@ -948,13 +1007,17 @@ impl UnionFindDecoder {
     }
 
     /// Verifies that no unresolved odd cluster remains.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_terminal_state(
         &self,
         state: &mut UnionFindState,
         cancellation: &CancellationToken,
     ) -> QecResult<()> {
         for index in 0..state.nodes.len() {
-            cancellation.check().map_err(QecError::from)?;
+            cancellation.check()?;
 
             let root = state.find(index).map_err(QecError::from)?;
 
@@ -962,14 +1025,12 @@ impl UnionFindDecoder {
                 continue;
             }
 
-            let cluster =
-                state
-                    .clusters
-                    .get(root)
-                    .ok_or_else(|| QecError::InternalInvariantViolation {
-                        message: "Union-Find root disappeared during terminal validation"
-                            .to_owned(),
-                    })?;
+            let cluster = state.clusters.get(root).ok_or_else(|| {
+                QecError::invariant(
+                    "union_find_root_exists",
+                    "Union-Find root disappeared during terminal validation",
+                )
+            })?;
 
             if cluster.parity && !cluster.has_boundary {
                 return Err(QecError::DecoderFailure {
@@ -1095,23 +1156,23 @@ impl From<UnionFindError> for QecError {
             UnionFindError::UnknownNode { .. }
             | UnionFindError::DuplicateNode { .. }
             | UnionFindError::InternalIndexOutOfRange { .. } => {
-                QecError::InternalInvariantViolation {
-                    message: error.to_string(),
-                }
+                Self::invariant("union_find_internal_state", error.to_string())
             }
 
-            UnionFindError::ArithmeticOverflow => QecError::NumericalFailure {
-                operation: "union-find arithmetic",
-                message: error.to_string(),
-            },
+            UnionFindError::ArithmeticOverflow => Self::numerical_failure(
+                super::errors::NumericalOperation::Accumulation,
+                error.to_string(),
+            ),
 
             UnionFindError::GrowthBudgetExceeded
             | UnionFindError::UnionBudgetExceeded
-            | UnionFindError::PeelBudgetExceeded => QecError::ResourceLimitExceeded {
-                resource: QecResourceKind::DecoderIterations,
-                requested: 1,
-                limit: 0,
-            },
+            | UnionFindError::PeelBudgetExceeded => Self::resource_limit(
+                QecResourceKind::DecoderIterations,
+                1,
+                0,
+                0,
+                error.to_string(),
+            ),
         }
     }
 }
